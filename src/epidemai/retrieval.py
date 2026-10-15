@@ -26,7 +26,6 @@ import time
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 
@@ -39,7 +38,7 @@ STOPWORDS = {
     "de", "da", "do", "das", "dos", "para", "por", "com", "a", "o", "as", "os",
     "e", "em", "na", "no", "nos", "nas", "um", "uma", "uns", "umas", "que",
     "qual", "quais", "quando", "como", "onde", "se", "sem", "sob", "sobre",
-    "ao", "aos", "à", "às", "pelo", "pela", "ou", "e", "é", "foi", "são",
+    "ao", "aos", "à", "às", "pelo", "pela", "ou", "é", "foi", "são",
 }
 
 # '?' e operador do FTS5; o except engolia o erro e devolvia lista vazia,
@@ -156,9 +155,19 @@ class Retriever:
             self._V = self._emb_model.encode(
                 docs, batch_size=self.cfg.embed_batch, normalize_embeddings=True,
                 show_progress_bar=False)
-            self.cfg.garantir_dirs()
-            np.save(cache, self._V)
-            log.info("indexado em %.0fs -> %s", time.perf_counter() - t0, cache.name)
+            # O cache é otimização, não requisito. Se o diretório for
+            # somente-leitura (volume montado :ro), gravar falha — e antes
+            # isso derrubava o serviço DEPOIS de 4 min de encode. Melhor
+            # seguir sem cache e avisar.
+            try:
+                self.cfg.garantir_dirs()
+                np.save(cache, self._V)
+                log.info("indexado em %.0fs -> %s", time.perf_counter() - t0, cache.name)
+            except OSError as e:
+                log.warning(
+                    "embedding calculado em %.0fs mas o cache NÃO foi gravado "
+                    "(%s): %s. O próximo start paga a carga de novo.",
+                    time.perf_counter() - t0, cache, e)
         self._ids = [r[0] for r in self.db.execute(
             "SELECT id FROM chunks ORDER BY id")]
 

@@ -1,0 +1,72 @@
+# EpidemAI — stack do serviço de RAG.
+#
+# Autocontido de propósito: este compose NÃO inclui o SRAGBack nem o
+# SRAGFront. Os três conversam por HTTP e nada mais. Um compose
+# compartilhado seria acoplar os repos, que é o que a revisão de 2026-10-15
+# desfez.
+#
+#   docker compose up -d
+#
+# Os pesos do modelo (3,5 GB) e o índice (data/epidemai.db) entram por
+# volume a partir do host: são estado, não artefato de build.
+
+services:
+  llm:
+    build:
+      context: .
+      target: llm
+    image: epidemai-llm:0.2.0
+    container_name: epidemai-llm
+    restart: unless-stopped
+    ports:
+      # Exposto para o host porque o SRAGBack roda fora do Docker e o
+      # doctor.sh sonda :8081. Não é o caminho do RAG — esse vai pelo
+      # nome do serviço na rede interna.
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ~/.litert-lm:/root/.litert-lm
+    # 4 threads, como llm/config.json. A máquina tem 12 lógicos; deixar o
+    # runtime discovering tudo dá THREADPOISONING (medido em §22).
+    cpus: "4.0"
+
+  api:
+    build:
+      context: .
+      target: api
+    image: epidemai-api:0.2.0
+    container_name: epidemai-api
+    restart: unless-stopped
+    # Publicado no loopback do host: o SRAGBack roda FORA do Docker e chega
+    # pelo host. Sem esta linha o container fica inalcançável (o doctor.sh
+    # sonda :8002 e falharia). O bind em 127.0.0.1 mantém o serviço interno —
+    # ele não tem autenticação, então não deve escutar na rede.
+    ports:
+      - "127.0.0.1:8002:8002"
+    # O serviço é interno: não tem autenticação e escuta em 0.0.0.0 dentro
+    # do container. Quem fala com ele é o SRAGBack. Não publique em 0.0.0.0
+    # achando que o bind é o controle de acesso.
+    depends_on:
+      llm:
+        condition: service_healthy
+    environment:
+      EPIDEMAI_LLM_URL: http://llm:8081/v1
+      EPIDEMAI_INDEX: /srv/data/epidemai.db
+      EPIDEMAI_DOCS: /srv/docs
+      EPIDEMAI_CACHE: /srv/data/cache
+      EPIDEMAI_EMBEDDING: hotchpotch/bekko-embedding-v1-a25m
+      EPIDEMAI_CROSS_ENCODER: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+    volumes:
+      # rw, não :ro. O índice é aberto em mode=ro pelo Retriever, mas o
+      # CACHE DE EMBEDDINGS é escrito em data/cache. Com :ro o primeiro
+      # /perguntar sem cache quebrava no np.save após 4 min de encode.
+      - ./data:/srv/data
+      # Sem isto o container baixa bekko e mmarco do HuggingFace no primeiro
+      # request (medido: 181 s de /buscar, quase tudo download, não cálculo).
+      # Com o cache do host montado, os modelos já estão lá.
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    networks:
+      - rag
+
+networks:
+  rag:
+    driver: bridge

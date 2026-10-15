@@ -14,7 +14,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .config import settings
 from .retrieval import SearchHit
 
 # Abaixo disto o chunk não vale o custo de contexto: é ruído de chunking.
@@ -41,7 +40,7 @@ def build_context(hits: list[SearchHit], limite_caracteres: int = 6000) -> tuple
     para o backend poder exibir as fontes ao usuário."""
     blocos: list[ContextBlock] = []
     usados = 0
-    for i, h in enumerate(hits, start=1):
+    for h in hits:
         if h.score < SCORE_MINIMO:
             continue
         cit = formatar_citacao(h)
@@ -49,7 +48,13 @@ def build_context(hits: list[SearchHit], limite_caracteres: int = 6000) -> tuple
         # Contextual Retrieval; aqui repetimos a citação como cabeçalho para
         # o modelo conseguir citar e o usuário conseguir auditar
         corpo = h.corpo.strip()
-        bloco_texto = f"[Fonte {i}] {cit}\n{corpo}"
+        # Numeração pela POSIÇÃO no contexto, não pelo índice em `hits`.
+        # Se um hit do meio cai abaixo de SCORE_MINIMO, o índice deixaria um
+        # buraco: o contexto teria [Fonte 1],[Fonte 3],... enquanto a lista
+        # `fontes` da API reporta n=1,2,3. O modelo citaria "[Fonte 3]" e o
+        # frontend mostraria o documento errado — falha de auditabilidade.
+        numero = len(blocos) + 1
+        bloco_texto = f"[Fonte {numero}] {cit}\n{corpo}"
         if usados + len(bloco_texto) > limite_caracteres:
             break
         blocos.append(ContextBlock(texto=bloco_texto, citacao=cit))

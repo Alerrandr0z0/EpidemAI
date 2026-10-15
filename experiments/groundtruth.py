@@ -25,8 +25,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-from .config import settings
-from .retrieval import Retriever
+from epidemai.config import settings
+from epidemai.retrieval import Retriever
 
 # Termos que devem aparecer na resposta para ela ser aceita como gabarito.
 # Não é o bastante sozinha (foi o defeito anterior) — é um FILTRO de

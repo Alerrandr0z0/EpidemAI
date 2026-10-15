@@ -1,12 +1,21 @@
-﻿# EpidemAI — infraestrutura de RAG para vigilância epidemiológica
+﻿# EpidemAI — serviço de RAG para vigilância epidemiológica
 #
-# Divisão de responsabilidade (decidida 2026-10-15):
-#   EpidemAI ......... este repo. Indexação, recuperação, avaliação.
-#   SRAGBack ......... expõe POST /api/chat. Casca fina importando esta lib.
-#   SRAGFront ........ consome a API. Nenhum ML no browser.
+# Cadeia (quatro processos, nenhum acoplamento de código entre os repos):
+#   LiteRT-LM  :8081  modelo local (gemma-4-E2B)
+#   EpidemAI   :8002  este repo. Recupera, monta contexto, chama o LLM,
+#                     roda o guard. É o dono da resposta.
+#   SRAGBack   :8001  expõe POST /api/chat como proxy do EpidemAI
+#   SRAGFront  :5174  consome a API. Nenhum ML no browser.
 #
-# O LLM NÃO é responsabilidade desta lib. Ele roda separado (LiteRT-LM em
-# 8081) e o backend fala HTTP com ele. `make doctor` verifica a cadeia toda.
+# `make` cobre as DUAS peças deste repo. O SRAGBack pertence a outro repo e
+# não tem alvo aqui de propósito: subir o backend daqui reintroduziria o
+# acoplamento que a revisão de 2026-10-15 desfez. `make subir` diz o comando
+# exato; `make doctor` verifica se ele está no ar.
+#
+# O caminho rápido:
+#   make subir     sobe LLM + serviço e ESPERA cada um ficar pronto
+#   make doctor    diz o que falta na cadeia inteira
+#   make parar     derruba os dois
 
 PY        := ~/rvenv/bin/python
 DOCS      ?= docs
@@ -17,57 +26,133 @@ CACHE     ?= data/cache
 NUCLEOS   ?= 0,2,4,6
 CPU       := taskset -c $(NUCLEOS)
 
-export PYTHONPATH      := src
+HOST      ?= 127.0.0.1
+PORT      ?= 8002
+LOG       ?= /tmp/epidemai.log
+LOG_LLM   ?= /tmp/epidemai-llm.log
+# O modelo leva ~2 min para carregar; 240 s dá folga sem parecer travado.
+ESPERA_LLM  ?= 240
+ESPERA_SERV ?= 90
+# O engine só carrega na 1ª inferência. AQUECER=0 pula o aquecimento.
+ESPERA_AQUECER ?= 300
+AQUECER        ?= 1
+LLM_MODELO     ?= gemma-4-E2B-it.litertlm
+
+# src para o pacote; experiments para os scripts de medição (não entram no wheel)
+export PYTHONPATH      := src:experiments
 export EPIDEMAI_DOCS   := $(DOCS)
 export EPIDEMAI_INDEX  := $(DB)
 export EPIDEMAI_CACHE  := $(CACHE)
 
-.PHONY: help indexar embeddings avaliar sweep doctor stop limpar-cache \
-        llm llm-instalar llm-parar benchmark
+.PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
+        indexar embeddings avaliar sweep benchmark doctor instalar \
+        limpar-cache status
 
-llm:  ## sobe o LiteRT-LM com o gemma-4-E2B (:8081, ~2 min de carga)
-	@$(CPU) env GGML_VK_VISIBLE_DEVICES=-1 TMPDIR=$(CURDIR)/llm \
-	  nohup ./llm/lrt/bin/litert-lm --config llm/config.json \
-	  serve --port 8081 > /tmp/epidemai-llm.log 2>&1 & \
-	  echo "  LLM subindo (Espere ~2 min). Log: /tmp/epidemai-llm.log"
+# ---------- caminho rápido ----------
+subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
+	@$(MAKE) --no-print-directory llm
+	@$(MAKE) --no-print-directory serve
+	@echo
+	@echo "  EpidemAI no ar. Falta o backend (outro repo):"
+	@echo "    cd ../PET-SRAG/SRAGBack && PYTHONPATH=src .venv/bin/python -m uvicorn srag.api.main:app --port 8001"
+	@echo "  Depois:  make doctor"
+
+parar:  ## derruba o serviço e o LLM
+	@$(MAKE) --no-print-directory serve-parar
+	@$(MAKE) --no-print-directory llm-parar
+
+reiniciar: parar  ## derruba e sobe de novo
+	@sleep 2
+	@$(MAKE) --no-print-directory subir
+
+status:  ## mostra o que está no ar agora
+	@for p in "8081 LiteRT-LM" "8002 EpidemAI" "8001 SRAGBack" "5174 SRAGFront"; do \
+	  set -- $$p; \
+	  if ss -lnt 2>/dev/null | grep -q ":$$1 "; then echo "  ok     :$$1 $$2"; \
+	  else echo "  fora   :$$1 $$2"; fi; \
+	done
+
+# ---------- serviço ----------
+serve:  ## sobe a API do RAG (:8002) e espera o /health
+	@if ss -lnt 2>/dev/null | grep -q ":$(PORT) "; then \
+	  echo "  EpidemAI já no ar (:$(PORT)) — não subi segundo"; \
+	else \
+	  $(CPU) nohup $(PY) -m uvicorn epidemai.api:app \
+	    --host $(HOST) --port $(PORT) --log-level info > $(LOG) 2>&1 & \
+	  bash scripts/esperar.sh http://$(HOST):$(PORT)/health $(ESPERA_SERV) EpidemAI \
+	    || { echo "  veja: tail -20 $(LOG)"; exit 1; }; \
+	fi
+
+serve-parar:  ## derruba a API do RAG
+	@pgrep -f "uvicorn epidema[i].api:app" | while read p; do kill $$p 2>/dev/null; done; \
+	 echo "  EpidemAI parado"
+
+# ---------- modelo ----------
+llm:  ## sobe o LiteRT-LM (:8081), espera o /v1/models e aquece o engine
+	@if ss -lnt 2>/dev/null | grep -q ':8081'; then \
+	  echo "  LiteRT-LM já no ar (:8081) — não subi segundo"; \
+	else \
+	  $(CPU) env GGML_VK_VISIBLE_DEVICES=-1 TMPDIR=$(CURDIR)/llm \
+	    nohup ./llm/lrt/bin/litert-lm --config llm/config.json serve --port 8081 \
+	    > $(LOG_LLM) 2>&1 & \
+	  bash scripts/esperar.sh http://127.0.0.1:8081/v1/models $(ESPERA_LLM) LiteRT-LM \
+	    || { echo "  veja: tail -20 $(LOG_LLM)"; exit 1; }; \
+	fi
+	@# /v1/models NÃO prova que o modelo está carregado: o engine do
+	@# LiteRT-LM inicializa "upon the arrival of the first incoming inference
+	@# request" (docstring de get_or_initialize_server_engine). Sem este
+	@# aquecimento, a primeira pergunta do usuário paga a carga. Medido:
+	@# ~3 s com os pesos no page cache do SO; ~2 min com o cache frio.
+	@if [ "$(AQUECER)" = "1" ]; then \
+	  printf "  LiteRT-LM: aquecendo o engine (primeira inferência) "; \
+	  t0=$$(date +%s); \
+	  if curl -s --max-time $(ESPERA_AQUECER) http://127.0.0.1:8081/v1/chat/completions \
+	       -H 'Content-Type: application/json' \
+	       -d '{"model":"$(LLM_MODELO)","messages":[{"role":"user","content":"ok"}],"max_tokens":1}' \
+	       -o /dev/null; then \
+	    echo "pronto em $$(( $$(date +%s) - t0 ))s"; \
+	  else \
+	    echo "FALHOU em $$(( $$(date +%s) - t0 ))s — o engine não sobe"; exit 1; \
+	  fi; \
+	fi
 
 llm-parar:  ## derruba o servidor do LLM
 	@pgrep -f "litert-[l]m" | while read p; do kill $$p 2>/dev/null; done; \
-	  echo "  LLM parado"
+	 echo "  LiteRT-LM parado"
 
-llm-instalar:  ## instala a lib no venv do SRAGBack (modo editável)
-	@uv pip install --python ~/rvenv/bin/python -q -e . && echo "  ok"
-
-help:  ## lista os alvos
-	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
-	  | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
-
+# ---------- indexação ----------
 indexar:  ## reindexa os PDFs e roda o gate (aborta se algo sujar)
-	@$(PY) $(CPU) -m epidemai.indexar --docs $(DOCS) --db $(DB)
+	@$(CPU) $(PY) -m epidemai.indexar --docs $(DOCS) --db $(DB)
 
 embeddings:  ## pré-computa os embeddings do corpus (247 s; 909 s antes do fix)
-	@$(PY) $(CPU) -c "from epidemai import Retriever; \
+	@$(CPU) $(PY) -c "from epidemai import Retriever; \
 	                   r = Retriever(carregar_modelo=False); \
 	                   r.carregar_embeddings(); print('  corpus', r._V.shape)"
 
+instalar:  ## instala o pacote no venv do EpidemAI (modo editável)
+	@uv pip install --python $(PY) -q -e . && echo "  ok"
+
+# ---------- avaliação (scripts em experiments/, fora do wheel) ----------
 avaliar:  ## recall@k no gabarito verificado
-	@$(PY) $(CPU) -c "import sys; from pathlib import Path; \
-	                   from epidemai.avaliar import run; \
+	@$(CPU) $(PY) -c "from pathlib import Path; \
+	                   from avaliar import run; \
 	                   run(Path('data/perguntas_dominio_v2.json'), \
 	                       Path('$(DB)'), Path('$(CACHE)'))"
 
 sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"
-	@$(PY) $(CPU) -m epidemai.exp_chunk
-
-doctor:  ## verifica a cadeia inteira e diz o que falta
-	@bash scripts/doctor.sh
+	@$(CPU) $(PY) experiments/exp_chunk.py
 
 benchmark:  ## roda os experimentos abertos (rerankers, MonoPTT5)
-	@$(PY) $(CPU) -m epidemai.exp_rerank
+	@$(CPU) $(PY) experiments/exp_rerank.py
 
 limpar-cache:  ## apaga os embeddings em cache (recalcula do zero)
 	@rm -f $(CACHE)/emb_*.npy && echo "  cache limpo"
 
-stop:  ## derruba o servidor do LLM se estiver rodando
-	@pkill -f "lrt/bin/litert-lm" 2>/dev/null && echo "  LLM parado" || echo "  LLM não estava no ar"
+# ---------- diagnóstico ----------
+doctor:  ## verifica a cadeia inteira e diz o que falta
+	@bash scripts/doctor.sh
+
+help:  ## lista os alvos
+	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
+	  | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'

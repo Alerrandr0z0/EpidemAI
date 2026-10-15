@@ -27,10 +27,10 @@ import shutil
 import time
 from pathlib import Path
 
-from .avaliar import carregar_casos
-from .config import Settings
-from .remapear import remapear
-from .retrieval import Retriever
+from avaliar import carregar_casos
+from epidemai.config import Settings
+from remapear import remapear
+from epidemai.retrieval import Retriever
 
 TAMANHOS = [150, 250, 350, 450, 600]   # palavras por chunk
 RAIZ = Path(__file__).resolve().parents[2]

@@ -23,9 +23,9 @@ import sqlite3
 import time
 from pathlib import Path
 
-from .avaliar import carregar_casos, _rrf
-from .config import Settings, settings
-from .retrieval import Retriever
+from avaliar import carregar_casos, _rrf
+from epidemai.config import Settings, settings
+from epidemai.retrieval import Retriever
 
 
 def pool_de_trabalho(r: Retriever, perguntas: list[str], k: int = 20):

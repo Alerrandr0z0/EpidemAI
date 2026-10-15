@@ -1,19 +1,28 @@
 [project]
 name = "epidemai"
-version = "0.1.0"
-description = "Infraestrutura de RAG agêntico para vigilância epidemiológica (SRAG/SIVEP)"
+version = "0.2.0"
+description = "Serviço de RAG para vigilância epidemiológica (SRAG/SIVEP) sobre os Guias de Vigilância do MS"
 requires-python = ">=3.12"
 dependencies = [
+    # --- serviço HTTP ---
+    "fastapi>=0.135.1",
+    "uvicorn[standard]>=0.42.0",
+    "pydantic>=2.7",
+    "httpx>=0.28",
+    # --- recuperação ---
     "docling>=2.139",
     "sentence-transformers>=6.1",
     "torch>=2.14",
     "numpy>=2.0",
-    "httpx>=0.28",
 ]
 
 [project.optional-dependencies]
 # cross-encoder roda em CPU ao lado do LLM; medido em 620 ms para 20 pares
 rerank = ["sentence-transformers>=6.1"]
+
+[project.scripts]
+# `epidemai-serve` é atalho para `uvicorn epidemai.api:app`
+epidemai-serve = "epidemai.api:servir"
 
 [build-system]
 requires = ["hatchling"]

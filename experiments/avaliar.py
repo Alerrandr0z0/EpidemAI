@@ -35,7 +35,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .retrieval import Retriever, sem_acento
+from epidemai.retrieval import Retriever, sem_acento
 
 # Faixas de diagnóstico do rank. O corte em 50 existe porque nem o
 # top-50 do BM25 alcança mais; acima disso é falha real do modelo.
@@ -163,7 +163,7 @@ def run(caminho_gabarito: Path, db: Path, cache_dir: Path, so_ids: set[int] | No
         casos = [c for c in casos if c.pergunta[:40] in so_ids]
 
     r = Retriever.__new__(Retriever)          # sem carregar modelo duas vezes
-    from .config import Settings
+    from epidemai.config import Settings
     r.cfg = Settings(index_db=db, cache_dir=cache_dir)
     r.db = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     from sentence_transformers import SentenceTransformer

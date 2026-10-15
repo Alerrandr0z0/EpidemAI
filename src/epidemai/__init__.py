@@ -1,30 +1,42 @@
 """
-epidemai — infraestrutura de RAG agêntico para vigilância epidemiológica.
+epidemai — serviço de RAG para vigilância epidemiológica.
 
-Separação de responsabilidades (decidida 2026-10-15):
+Separação de responsabilidades (revista em 2026-10-15):
 
-  epidemai/ ......... indexação, recuperação, avaliação, composição de contexto
-  SRAGBack .......... expõe POST /api/chat, fino, importando esta lib
-  SRAGFront ......... consome a API, nada de ML no browser
+  epidemai/ ......... SERVIÇO HTTP. Indexa, recupera, monta contexto, chama
+                     o LLM e roda o guard. Fala com o cliente por
+                     /perguntar, não por import.
+  SRAGBack .......... expõe POST /api/chat, que é um proxy do EpidemAI.
+                     NÃO importa esta lib e NÃO carrega torch.
+  SRAGFront ......... consome a API, nada de ML no browser.
 
 O LLM (gemma-4-E2B via LiteRT-LM) NÃO é responsabilidade desta lib. O
-backend fala com ele em :8081. Aqui só entra texto já recuperado.
+serviço fala com ele em :8081 por HTTP. Aqui só entra texto já recuperado.
+
+Rodar o serviço:
+    python -m uvicorn epidemai.api:app --port 8002
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .config import Settings, settings
-from .retrieval import Retriever, SearchHit
-from .context import build_context, ContextBlock
+from .context import ContextBlock, build_context
 from .guard import CitationGuard, GuardVerdict
+from .llm_client import LlmClient, LlmIndisponivel
+from .pipeline import RagPipeline, pipeline
+from .retrieval import Retriever, SearchHit
 
 __all__ = [
-    "Settings",
-    "settings",
+    "CitationGuard",
+    "ContextBlock",
+    "GuardVerdict",
+    "LlmClient",
+    "LlmIndisponivel",
+    "RagPipeline",
     "Retriever",
     "SearchHit",
+    "Settings",
     "build_context",
-    "ContextBlock",
-    "CitationGuard",
-    "GuardVerdict",
+    "pipeline",
+    "settings",
 ]

@@ -1,0 +1,25 @@
+# Contexto de build do EpidemAI.
+#
+# O que NÃO entra na imagem:
+#   data/       83 MB de índice e caches — é estado, e muda a cada indexação.
+#               O índice entra por volume em modo leitura.
+#   docs/       16 MB de PDFs — o serviço lê texto já extraído, não os PDFs.
+#   experiments/ scripts de medição; não fazem parte do serviço.
+#   .git/       histórico.
+#
+# O que ENTRA, apesar de estar no .gitignore:
+#   llm/lrt/    só é usado pelo alvo `llm` se a cópia for pelo pip; mantemos
+#               fora para não enviar 141 MB de venv local sem necessidade.
+
+.git
+.gitignore
+data/
+docs/
+experiments/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.venv/
+llm/lrt/
+llm/*.litertlm

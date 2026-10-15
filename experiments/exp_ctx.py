@@ -27,9 +27,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .avaliar import carregar_casos
-from .config import Settings
-from .retrieval import Retriever
+from avaliar import carregar_casos
+from epidemai.config import Settings
+from epidemai.retrieval import Retriever
 
 CANDIDATOS = [
     # (modelo, janela declarada, idioma)

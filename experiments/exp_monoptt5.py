@@ -31,9 +31,9 @@ import numpy as np
 import torch
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-from .avaliar import carregar_casos
-from .config import Settings
-from .retrieval import Retriever
+from avaliar import carregar_casos
+from epidemai.config import Settings
+from epidemai.retrieval import Retriever
 
 MODELO = "unicamp-dl/monoptt5-base"
 TEMPLATE = "Pergunta: {query} Documento: {text} Relevante:"
