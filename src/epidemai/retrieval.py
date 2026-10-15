@@ -130,6 +130,13 @@ class Retriever:
         from sentence_transformers import SentenceTransformer
         if self._emb_model is None:
             self._emb_model = SentenceTransformer(self.cfg.embedding_model)
+            # O modelo declara max_seq_length=8192, o que faz a inferência
+            # custar como se TODOS os chunks tivessem 8192 tokens. Medido neste
+            # corpus: 8192 -> 2,1 docs/s; 768 -> 8,1 docs/s. O p90 real dos
+            # chunks é 726, então 768 corta apenas ~2% deles. Indexar os 2192
+            # chunks passou de 1038s para 271s.
+            if self.cfg.embed_max_length:
+                self._emb_model.max_seq_length = self.cfg.embed_max_length
         docs = [r[0] for r in self.db.execute(
             "SELECT texto FROM chunks ORDER BY id")]
         cache = self._chave_cache(self.cfg.embedding_model.split("/")[-1])
@@ -139,7 +146,7 @@ class Retriever:
         else:
             t0 = time.perf_counter()
             self._V = self._emb_model.encode(
-                docs, batch_size=32, normalize_embeddings=True,
+                docs, batch_size=self.cfg.embed_batch, normalize_embeddings=True,
                 show_progress_bar=False)
             self.cfg.garantir_dirs()
             np.save(cache, self._V)

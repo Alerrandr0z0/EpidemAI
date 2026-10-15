@@ -35,6 +35,7 @@ from pathlib import Path
 
 from .config import settings
 from .hierarquia import norm, rastrear
+from .paginas import FICHAS, paginar
 
 MIN_CORPO_PAL = 60
 MAX_PAL_CHUNK = 450
@@ -319,7 +320,7 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
         -- informa nada.
         CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, capitulo TEXT,
             secao TEXT, titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER,
-            n_palavras INTEGER, texto TEXT);
+            n_palavras INTEGER, texto TEXT, pagina INTEGER);
         CREATE VIRTUAL TABLE fts USING fts5(titulo,contexto,corpo,guide,capitulo,
             content='chunks', content_rowid='id',
             tokenize="unicode61 remove_diacritics 2");
@@ -355,6 +356,14 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
                 aceitos += 1
         log(f"    {nome[:48]:50} {aceitos:5} chunks")
     db.commit()
+
+    log("  paginando (pdftotext + offset medido contra o sumário):")
+    paginas = paginar(db, {md.stem[:40]: (docs / (md.stem + ".pdf"), md) for md in mds})
+    for g, n in paginas.items():
+        log(f"    {g[:48]:50} {n:5} chunks com página")
+    dest = db_path.parent / "ficha.json"
+    dest.write_text(json.dumps(FICHAS, ensure_ascii=False, indent=1), encoding="utf-8")
+    log(f"  ficha catalográfica -> {dest.name}")
 
     ok = gate(db)
     db.close()
