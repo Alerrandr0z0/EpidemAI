@@ -34,15 +34,43 @@ import sys
 from pathlib import Path
 
 from .config import settings
+from .hierarquia import norm, rastrear
 
 MIN_CORPO_PAL = 60
 MAX_PAL_CHUNK = 450
 SOBREPOSICAO = 60
+# Limite de CARACTERES, além do de palavras. Contar palavras não limita
+# caracteres: uma célula de tabela é uma "palavra" só e pode ter 300 chars.
+# Medido no índice com o tokenizer do reranker (mmarco, janela 512):
+#
+#   sem cap de chars ....... 25,9% dos chunks acima de 512 tokens  (p90 749)
+#   cap 4000 (adotado) ..... só os 3% patológicos saem; max 11.684 -> ~4.000
+#   cap 2500 ............... 9,1% acima de 512, mas parte 19% do corpus
+#   cap 2000 ............... 1,8% acima de 512, mas parte 27% do corpus
+#
+# Caps agressivosfragmentam tabela ao meio: o chunk que continha a resposta
+# vira dois, e metade fica sendo ruído disputando o top-5. Não foi medido
+# qual dos dois efeitos domina — por isso o cap conservador, e a lacuna
+# fica registrada em vez de fingida resolvida.
+MAX_CHARS_CHUNK = 4000
 
 HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
 TAB_SEP = re.compile(r"^\|[\s:|-]+\|\s*$")
 CREDITO = re.compile(r"^\d{4}\s+Minist[ée]rio da Sa[úu]de\.?$", re.I)
 CAMPO_SIVEP = re.compile(r"^\s*(\d{1,3})-\s*(.+?)(?:\t{2,}|\s{3,})(.*)$")
+
+# Front-matter: navegação do PDF, não conteúdo. SUMÁRIO e LISTA DE SIGLAS
+# listam TODOS os termos do documento, então vencem qualquer consulta por
+# densidade de palavra — foi assim que 12 das 24 perguntas do primeiro
+# conjunto de avaliação apontaram para o índice remissivo em vez da seção
+# certa. O dicionário SIVEP vai para `schema_sivep.json`, fora do índice.
+FRONT_MATTER = {
+    "SUMÁRIO", "LISTA DE SIGLAS", "ELABORAÇÃO", "APRESENTAÇÃO",
+    "REFERÊNCIAS BIBLIOGRÁFICAS", "FICHA CATALOGRÁFICA", "FICHA TÉCNICA",
+    "EDIÇÃO CIENTÍFICA", "PONTOS FOCAIS", "COLABORAÇÃO", "ERRATA",
+    "EQUIPE DE COLABORADORES", "FICHA TECNICA", "ELABORACAO", "APRESENTACAO",
+    "SUMARIO", "INTRODUÇÃO GERAL",
+}
 
 
 def log(msg: str) -> None:
@@ -74,21 +102,35 @@ def converter_com_docling(pdfs: list[Path], out_dir: Path) -> list[Path]:
 
 # ---------- markdown -> segmentos ----------
 def parse_markdown(md: str) -> list[tuple[int, str, str, list[str]]]:
-    linhas = md.split("\n")
-    segs, trilha, i = [], [], 0
+    """Segmenta o markdown devolvendo (nivel, titulo, corpo, trilha).
+
+    A trilha vem de `rastrear()`, que reconstrói capítulo e seção a partir
+    do sumário do PDF. Antes vinha dos próprios `#` do markdown — e o Docling
+    emite TUDO em `##`, então `trilha` tinha sempre 1 elemento e o Contextual
+    Retrieval não acontecia (medido: 2164 de 2164 chunks com 1 nível).
+    Ver hierarquia.py para o porquê.
+    """
+    hier = rastrear(md)
+    linhas, i, k = md.split("\n"), 0, 0
+    segs = []
     while i < len(linhas):
         m = HEADING.match(linhas[i])
         if m:
-            nivel, tit = len(m.group(1)), m.group(2).strip()
-            while len(trilha) >= nivel:
-                trilha.pop()
-            trilha.append(tit)
+            titulo = m.group(2).strip()
+            # hier e segs são a MESMA lista de headings na mesma ordem, então
+            # o índice do heading é a posição. Antes eu procurava por título
+            # com um ponteiro que nunca era consumido, e o ponteiro saía de
+            # sincronia no primeiro título repetido — o resultado era 99% dos
+            # chunks com "2 níveis", todos com o capítulo errado.
+            cap = hier[k][0] if k < len(hier) else ""
+            k += 1
             i += 1
             corpo = []
             while i < len(linhas) and not HEADING.match(linhas[i]):
                 corpo.append(linhas[i])
                 i += 1
-            segs.append((nivel, tit, "\n".join(corpo), list(trilha)))
+            trilha = [t for t in (cap, titulo) if t]
+            segs.append((len(trilha), titulo, "\n".join(corpo), trilha))
         else:
             i += 1
     return segs
@@ -108,17 +150,56 @@ def contar_palavras(txt: str) -> int:
     return len(re.sub(r"[|#*`\-]+", " ", txt).split())
 
 
+_UNIDADE = re.compile(r"[|#*`\-]+")
+
+
+def _n_pal(pedaco: str) -> int:
+    """Conta palavras do jeito que o gate conta — é essa contagem que tem de
+    concordar com o fatiamento, senão o chunk passa no gate e não cabe."""
+    return len(_UNIDADE.sub(" ", pedaco).split())
+
+
 def fatiar(t: str) -> list[str]:
-    p = t.split()
-    if len(p) <= MAX_PAL_CHUNK:
-        return [t]
-    partes, i = [], 0
-    while i < len(p):
-        partes.append(" ".join(p[i:i + MAX_PAL_CHUNK]))
-        if i + MAX_PAL_CHUNK >= len(p):
-            break
-        i += MAX_PAL_CHUNK - SOBREPOSICAO
-    return partes
+    """Divide um segmento em pedaços de no máximo MAX_PAL_CHUNK palavras.
+
+    Contar por `t.split()` (espaço) estava errado: uma linha de tabela do
+    Docling é `| A | B | C |`, não tem espaço, e contava como UMA palavra —
+    nunca era partida. O gate, que usa `contar_palavras`, conta o `|` como
+    separador. As duas medidas discordavam, e o chunk #6 (SUMÁRIO) entrava
+    no índice com 8.421 caracteres se declarando "314 palavras". Tabela que
+    vaza inteira num chunk só é exatamente o tipo de lixo que a v1 tinha.
+
+    Aqui a unidade é a célula da tabela ou a palavra do texto, e o orçamento é
+    contado da mesma forma que o gate.
+    """
+    unidades: list[str] = []
+    for linha in t.split("\n"):
+        unidades.extend(p for p in re.split(r"(?<=\|)\s*", linha) if p.strip())
+
+    partes: list[str] = []
+    atual: list[str] = []
+    n, c = 0, 0
+    for u in unidades:
+        nu, cu = _n_pal(u), len(u)
+        if atual and (n + nu > MAX_PAL_CHUNK or c + cu > MAX_CHARS_CHUNK):
+            partes.append("".join(atual).strip())
+            # sobreposição: leva as últimas palavras do pedaço anterior
+            carry: list[str] = []
+            nc = 0
+            for x in reversed(atual):
+                nx = _n_pal(x)
+                if nc + nx > SOBREPOSICAO:
+                    break
+                carry.insert(0, x)
+                nc += nx
+            atual, n = carry, nc
+            c = sum(len(x) for x in atual)
+        atual.append(u)
+        n += nu
+        c += cu
+    if atual:
+        partes.append("".join(atual).strip())
+    return [p for p in partes if p] or [t]
 
 
 # ---------- dicionário -> schema (fora do índice) ----------
@@ -164,6 +245,19 @@ def gate(db: sqlite3.Connection) -> bool:
     digitos = [t for (t,) in db.execute("SELECT titulo FROM chunks WHERE titulo GLOB '[0-9]*'")]
     dig_ruido = [t for t in digitos
                  if not re.match(r"^\d+\.\d+", t) and not re.match(r"^\d+\.\s", t)]
+
+    # PROFUNDIDADE DO CONTEXTO — o gate que faltava.
+    # O gate anterior só checava `contexto IS NOT NULL`, e passou com 2164
+    # chunks de hierarquia de UM nível: o campo existia, o conteúdo não.
+    # Contextual Retrieval não é "ter um prefixo", é o prefixo dizer a qual
+    # capítulo o trecho pertence. Conta-se o separador " > ": um caminho
+    # capítulo > seção tem UM separador. Contei ">" em vez de " > " e levei
+    # um degrau a mais no limiar, o que reprovava um índice correto.
+    com_cap = db.execute(
+        "SELECT COUNT(*) FROM chunks "
+        "WHERE LENGTH(contexto) - LENGTH(REPLACE(contexto,' > ','')) >= 1").fetchone()[0]
+    frac = 100 * com_cap / max(tot, 1)
+
     log("\n" + "=" * 66)
     log("  GATE DE HIGIENE")
     log("=" * 66)
@@ -172,11 +266,24 @@ def gate(db: sqlite3.Connection) -> bool:
     log(f"  titulo-valor-tabela . {len(dig_ruido)}")
     log(f"  dicionario no indice  {dic}")
     log(f"  sem contexto ......... {sem_ctx}")
+    log(f"  capitulo no contexto  {com_cap}/{tot}  ({frac:.1f}%)")
+    fm = db.execute(
+        "SELECT COUNT(*) FROM chunks WHERE UPPER(TRIM(titulo)) IN (%s)"
+        % ",".join("?" * len(FRONT_MATTER)), list(FRONT_MATTER)).fetchone()[0]
+    log(f"  front-matter no indice {fm}")
     falhas = []
+    if fm: falhas.append(f"{fm} chunks de front-matter (SUMÁRIO/LISTA DE SIGLAS)")
     if tot == 0: falhas.append("índice vazio")
     if peq / max(tot, 1) > 0.10: falhas.append(f"{100*peq/tot:.0f}% de chunks pequenos")
     if dig_ruido: falhas.append(f"{len(dig_ruido)} títulos-valor-de-tabela")
     if dic: falhas.append("dicionário no índice de usuário")
+    if sem_ctx: falhas.append(f"{sem_ctx} chunks sem contexto")
+    # 70% e não 100%: os capítulos pré-textuais (ficha catalográfica, ficha
+    # técnica) não pertencem a nenhum capítulo e ficam com 1 nível de
+    # propósito. Exigir 100% forçaria lixo no prefixo para satisfazer o gate.
+    if frac < 70:
+        falhas.append(f"só {frac:.0f}% dos chunks com capítulo no contexto "
+                      "(Contextual Retrieval inoperante)")
     if falhas:
         log("\n  >>>>>> REPROVADO: " + "; ".join(falhas))
         return False
@@ -206,37 +313,45 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
         db_path.unlink()
     db = sqlite3.connect(db_path)
     db.executescript("""
-        CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, secao TEXT,
-            titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER,
+        -- `capitulo` é coluna própria, não extraída do `contexto` na leitura:
+        -- a citação mostrada ao usuário precisa do nome da doença, e antes
+        -- aparecia no lugar dela o contador de profundidade ("1"), que não
+        -- informa nada.
+        CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, capitulo TEXT,
+            secao TEXT, titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER,
             n_palavras INTEGER, texto TEXT);
-        CREATE VIRTUAL TABLE fts USING fts5(titulo,contexto,corpo,guide,secao,
+        CREATE VIRTUAL TABLE fts USING fts5(titulo,contexto,corpo,guide,capitulo,
             content='chunks', content_rowid='id',
             tokenize="unicode61 remove_diacritics 2");
     """)
+    front_matter = 0
     log("  indexando:")
     for md in mds:
         nome = md.stem[:40]
         segs = parse_markdown(md.read_text(encoding="utf-8"))
-        aceitos = 0
+        aceitos, front = 0, 0
         for nivel, tit, corpo_bruto, trilha in segs:
             if CREDITO.match(tit):
                 continue
             tit = re.sub(r"\s+[a-z]$", "", tit).strip()
+            if tit.upper().strip() in FRONT_MATTER:
+                front_matter += 1
+                continue
             corpo = limpar(corpo_bruto)
             if contar_palavras(corpo) < MIN_CORPO_PAL:
                 continue
+            capitulo = trilha[0] if len(trilha) > 1 else ""
             ctx = f"{nome}. {' > '.join(trilha)}."
             for j, jan in enumerate(fatiar(corpo)):
                 texto = f"{ctx}\n\n{jan}"
                 cur = db.execute(
-                    "INSERT INTO chunks (guide,secao,titulo,contexto,corpo,janela,"
-                    "n_palavras,texto) VALUES (?,?,?,?,?,?,?,?)",
-                    (nome, ".".join(map(str, range(1, nivel))) or "0", tit, ctx,
-                     jan, j, contar_palavras(texto), texto))
-                db.execute("INSERT INTO fts (rowid,titulo,contexto,corpo,guide,secao)"
+                    "INSERT INTO chunks (guide,capitulo,secao,titulo,contexto,corpo,"
+                    "janela,n_palavras,texto) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (nome, capitulo, ".".join(map(str, range(1, nivel))) or "0",
+                     tit, ctx, jan, j, contar_palavras(texto), texto))
+                db.execute("INSERT INTO fts (rowid,titulo,contexto,corpo,guide,capitulo)"
                            " VALUES (?,?,?,?,?,?)",
-                           (cur.lastrowid, tit, ctx, jan, nome,
-                            ".".join(map(str, range(1, nivel))) or "0"))
+                           (cur.lastrowid, tit, ctx, jan, nome, capitulo))
                 aceitos += 1
         log(f"    {nome[:48]:50} {aceitos:5} chunks")
     db.commit()

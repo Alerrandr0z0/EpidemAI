@@ -29,7 +29,10 @@ class ContextBlock:
 
 
 def formatar_citacao(hit: SearchHit) -> str:
-    partes = [p for p in (hit.guia, hit.secao, hit.titulo) if p]
+    # guia > capítulo > seção. O capítulo é o que dá sentido: "AGENTE
+    # ETIOLÓGICO" não informa nada, "LEPTOSPIROSE > AGENTE ETIOLÓGICO" informa
+    # tudo. Antes entrava o contador de profundidade no lugar dele.
+    partes = [p for p in (hit.guia, hit.capitulo, hit.titulo) if p]
     return " › ".join(partes) if partes else f"chunk {hit.chunk_id}"
 
 

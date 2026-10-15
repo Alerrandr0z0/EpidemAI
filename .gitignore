@@ -4,3 +4,6 @@ __pycache__/
 data/*.db
 data/cache/
 data/epidemai.db
+data/epidemai_v4_backup.db
+data/pool.json
+data/perguntas_v2_gabarito.json

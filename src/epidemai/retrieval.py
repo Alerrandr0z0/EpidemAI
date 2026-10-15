@@ -60,6 +60,7 @@ class SearchHit:
     contexto: str
     corpo: str
     guia: str
+    capitulo: str
     secao: str
     # de onde veio, para a auditoria (§7.1 do plano exige rastreabilidade)
     origens: list[str] = field(default_factory=list)
@@ -71,6 +72,7 @@ class SearchHit:
             "titulo": self.titulo,
             "contexto": self.contexto,
             "guia": self.guia,
+            "capitulo": self.capitulo,
             "secao": self.secao,
             "origens": self.origens,
             "trecho": self.corpo[:400],
@@ -145,11 +147,31 @@ class Retriever:
         self._ids = [r[0] for r in self.db.execute(
             "SELECT id FROM chunks ORDER BY id")]
 
+    def _vetor_query(self, pergunta: str) -> np.ndarray:
+        if self._V is None:
+            self.carregar_embeddings()
+        return self._emb_model.encode([pergunta], normalize_embeddings=True)[0]
+
+    def _similaridade(self, pergunta: str) -> dict[int, float]:
+        """Cosseno de cada chunk contra a pergunta, por id.
+
+        `buscar_denso` calcula o mesmo vetor e o mesmo produto matricial. Fazer
+        os dois separated dobra o custo de inferência da pergunta (medido: ~30 ms
+        por encode em CPU) sem acrescentar nada. Aqui fica memoizado por
+        pergunta porque o pipeline chama os dois no mesmo request.
+        """
+        cache = getattr(self, "_sim_cache", None)
+        if cache and cache[0] == pergunta:
+            return cache[1]
+        scores = self._V @ self._vetor_query(pergunta)
+        sim = {self._ids[i]: float(scores[i]) for i in range(len(self._ids))}
+        self._sim_cache = (pergunta, sim)
+        return sim
+
     def buscar_denso(self, pergunta: str, k: int) -> list[int]:
         if self._V is None:
             self.carregar_embeddings()
-        qv = self._emb_model.encode([pergunta], normalize_embeddings=True)[0]
-        scores = self._V @ qv
+        scores = self._V @ self._vetor_query(pergunta)
         top = np.argsort(scores)[::-1][:k]
         return [self._ids[i] for i in top]
 
@@ -170,35 +192,51 @@ class Retriever:
 
     # ---------- pipeline completo ----------
     def buscar(self, pergunta: str, top_k: int | None = None) -> list[SearchHit]:
+        """Denso -> pool de k1 -> reranker multilíngue -> top_k.
+
+        A ordem é o que foi medido, não a ordem da literatura. Ver a tabela
+        em config.py: com o reranker PT, o pool denso-20 chega a 100% @5
+        enquanto a fusão RRF chega a 94,1% e o denso-50 a 84,2%.
+        """
         top_k = top_k or self.cfg.top_k_final
         k1 = self.cfg.top_k_denso
 
-        bm25 = self.buscar_bm25(pergunta, k1)
         denso = self.buscar_denso(pergunta, k1)
-
-        # RRF: intercala as duas ordens sem precisar comparar scales
         score: dict[int, float] = {}
         origens: dict[int, list[str]] = {}
-        for lista, nome in ((bm25, "bm25"), (denso, "denso")):
-            for pos, cid in enumerate(lista, start=1):
-                score[cid] = score.get(cid, 0.0) + 1.0 / (self.cfg.rrf_k + pos)
-                origens.setdefault(cid, []).append(nome)
-        if not score:
-            return []
 
-        ordenada = sorted(score, key=score.get, reverse=True)[:k1]
-        rerank = self.rerank(pergunta, ordenada, top_k)
+        if self.cfg.fusao == "rrf":
+            # Mantido para teste A/B, desligado por padrão. Ver config.py.
+            bm25 = self.buscar_bm25(pergunta, k1)
+            for lista, nome in ((bm25, "bm25"), (denso, "denso")):
+                for pos, cid in enumerate(lista, start=1):
+                    score[cid] = score.get(cid, 0.0) + 1.0 / (self.cfg.rrf_k + pos)
+                    origens.setdefault(cid, []).append(nome)
+            pool = sorted(score, key=score.get, reverse=True)[:k1]
+        else:
+            # só denso. O score aqui é a similaridade de cosseno, não RRF,
+            # e serve para ordenar e para o CitationGuard ter um limiar.
+            sims = self._similaridade(pergunta)
+            pool = denso
+            for cid in denso:
+                score[cid] = float(sims.get(cid, 0.0)) if sims else 1.0
+                origens[cid] = ["denso"]
+
+        if not pool:
+            return []
+        rerank = self.rerank(pergunta, pool, top_k)
 
         # dict() do sqlite exige pares (id, linha). A subquery-seletor de 6
         # colunas quebrava com "length 6; 2 is required" — o SELECT direto
         # numa passagem só é o caminho limpo.
         linhas = {row[0]: row[1:] for row in self.db.execute(
-            "SELECT id, titulo, contexto, corpo, guide, secao FROM chunks"
-            " WHERE id IN (%s)" % ",".join("?" * len(rerank)), rerank)}
+            "SELECT id, titulo, contexto, corpo, guide, capitulo, secao"
+            " FROM chunks WHERE id IN (%s)" % ",".join("?" * len(rerank)), rerank)}
         return [SearchHit(chunk_id=cid, score=score.get(cid, 0.0),
                           titulo=linhas[cid][0] or "", contexto=linhas[cid][1] or "",
                           corpo=linhas[cid][2] or "", guia=linhas[cid][3] or "",
-                          secao=linhas[cid][4] or "", origens=origens.get(cid, []))
+                          capitulo=linhas[cid][4] or "",
+                          secao=linhas[cid][5] or "", origens=origens.get(cid, []))
                 for cid in rerank if cid in linhas]
 
     def fechar(self) -> None:
