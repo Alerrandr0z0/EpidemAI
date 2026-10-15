@@ -1,0 +1,68 @@
+"""
+CITATION GUARD
+==============
+Defesa do §7.1: o LLM nunca deve produzir um número que não veio de uma
+fonte. A checagem é por regex do texto final contra o contexto recuperado.
+
+Por que regex e não LLM-judge: o paper arXiv 2607.01852 mediu 44% de falha
+na métrica de faithfulness do RAGAs em hardware modesto. Um verificador
+baseado em modelo seria tão frágil quanto aquilo que deveria proteger.
+
+Limite honesto: regex pega número solto sem lastro. Não pega alucinação
+qualitativa ("a mortalidade é alta"). Para isso, o selo epistêmico no
+frontend é a segunda camada, não o guard.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+# Números com separador de milhar ou decimal, ou inteiros soltos.
+NUMERO = re.compile(r"\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b|\b\d+,\d+\b|\b\d+\b")
+
+# Unidades que tornam um número um dado epidemiológico.
+UNIDADE = re.compile(
+    r"\b(casos?|óbitos?|mortes?|internaç\w+|internaç\w+|uti|%|por\s+cento|"
+    r"semana\w*|se)\b", re.IGNORECASE)
+
+
+@dataclass
+class GuardVerdict:
+    aprovado: bool
+    numeros_sem_lastro: list[str] = field(default_factory=list)
+    aviso: str = ""
+
+    def como_dict(self) -> dict:
+        return {
+            "aprovado": self.aprovado,
+            "numeros_sem_lastro": self.numeros_sem_lastro,
+            "aviso": self.aviso,
+        }
+
+
+class CitationGuard:
+    """Números da resposta precisam existir no contexto recuperado."""
+
+    def __init__(self, contexto: str):
+        self.contexto = contexto or ""
+        self.contexto_numeros = set(NUMERO.findall(self.contexto))
+
+    def verificar(self, resposta: str) -> GuardVerdict:
+        if not resposta.strip():
+            return GuardVerdict(aprovado=False, aviso="resposta vazia")
+        numeros = NUMERO.findall(resposta)
+        # um número é "com lastro" se existe no contexto OU se é parte de
+        # uma expressão não-quantitativa (ex.: "Fonte 2", "SRAG-UTI")
+        sem_lastro = [n for n in dict.fromkeys(numeros)
+                      if n not in self.contexto_numeros]
+        # ignora números que são referência de fonte ou parte do termo
+        sem_lastro = [n for n in sem_lastro
+                      if not re.match(r"^\d{1,2}$", n) or UNIDADE.search(resposta)]
+        if not sem_lastro:
+            return GuardVerdict(aprovado=True)
+        return GuardVerdict(
+            aprovado=False,
+            numeros_sem_lastro=sem_lastro,
+            aviso=("A resposta cites números que não aparecem no contexto "
+                   "recuperado. Pode ter sido alucinação."),
+        )
