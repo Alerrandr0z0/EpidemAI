@@ -247,3 +247,15 @@ As duas tabelas de recall do `config.py` seguem conflitantes. Ver §30.
 - `/api/chat` fim a fim: 42 s na cadeia nativa com CPU livre (81 s com o
   container Docker disputando 4 núcleos)
 - dashboard sem regressão: 54 rotas, endpoints de dados 200
+
+### Lição operacional — matar por PID, nunca por padrão (2026-10-15)
+Nesta revisão eu derrubei meu próprio shell duas vezes com `pkill -f`. O
+truque do colchete (`uvicorn srag.api.mai[n]`) NÃO basta quando a mesma linha
+de comando contém o literal em outro ponto — foi o que aconteceu: a linha
+tinha `pkill -f "uvicorn srag.api.mai[n]"` no começo e
+`.venv/bin/python -m uvicorn srag.api.main:app` no fim, então o padrão casou
+com o próprio shell.
+
+Os alvos do Makefile são seguros (rodam dentro de um `make <alvo>`, cuja
+linha de comando não contém o padrão). O risco é em comando ad-hoc: coletar os
+PIDs primeiro, conferir, e matar os PIDs.
