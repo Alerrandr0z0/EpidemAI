@@ -23,7 +23,20 @@ export EPIDEMAI_INDEX  := $(DB)
 export EPIDEMAI_CACHE  := $(CACHE)
 
 .PHONY: help indexar embeddings avaliar sweep doctor stop limpar-cache \
-        llm-instalar benchmark
+        llm llm-instalar llm-parar benchmark
+
+llm:  ## sobe o LiteRT-LM com o gemma-4-E2B (:8081, ~2 min de carga)
+	@$(CPU) env GGML_VK_VISIBLE_DEVICES=-1 TMPDIR=$(CURDIR)/llm \
+	  nohup ./llm/lrt/bin/litert-lm --config llm/config.json \
+	  serve --port 8081 > /tmp/epidemai-llm.log 2>&1 & \
+	  echo "  LLM subindo (Espere ~2 min). Log: /tmp/epidemai-llm.log"
+
+llm-parar:  ## derruba o servidor do LLM
+	@pgrep -f "litert-[l]m" | while read p; do kill $$p 2>/dev/null; done; \
+	  echo "  LLM parado"
+
+llm-instalar:  ## instala a lib no venv do SRAGBack (modo editável)
+	@uv pip install --python ~/rvenv/bin/python -q -e . && echo "  ok"
 
 help:  ## lista os alvos
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -49,9 +62,6 @@ sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 
 doctor:  ## verifica a cadeia inteira e diz o que falta
 	@bash scripts/doctor.sh
-
-llm-instalar:  ## instala a lib no venv do SRAGBack (modo editável)
-	@uv pip install --python ~/rvenv/bin/python -q -e . && echo "  ok"
 
 benchmark:  ## roda os experimentos abertos (rerankers, MonoPTT5)
 	@$(PY) $(CPU) -m epidemai.exp_rerank

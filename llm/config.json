@@ -1,0 +1,8 @@
+{
+  "default": {
+    "backend": "cpu",
+    "cpu_thread_count": 4,
+    "speculative_decoding": false,
+    "max_num_tokens": 6144
+  }
+}

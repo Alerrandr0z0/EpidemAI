@@ -58,11 +58,17 @@ npy=$(ls data/cache/emb_*.npy 2>/dev/null | wc -l)
 [ -f data/schema_sivep.json ] && verde "schema_sivep.json presente (lido pelo agente)" \
                             || aviso "sem schema_sivep.json — dicionário não virou schema"
 
-# 6. LLM
+# 6. runtime do LLM + servidor no ar
+if [ -x llm/lrt/bin/litert-lm ]; then
+  verde "runtime LiteRT-LM em llm/lrt (repo)"
+else
+  verm "runtime ausente — copie de ~/.cache/llm-bench/lrt e corrija o shebang"
+  falha=$((falha+1))
+fi
 if ss -lnt 2>/dev/null | grep -q ':8081'; then
   verde "LiteRT-LM no ar (:8081)"
 else
-  aviso "LLM fora do ar (:8081) — o chat responde 'não tenho isso'"
+  aviso "LLM fora do ar (:8081) — suba com: make llm"
 fi
 
 # 7. backend

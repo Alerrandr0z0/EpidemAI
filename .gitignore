@@ -7,3 +7,8 @@ data/epidemai.db
 data/epidemai_v4_backup.db
 data/pool.json
 data/perguntas_v2_gabarito.json
+# Runtime do LiteRT-LM: 141 MB de binários e venv Python, não versionável.
+# O peso do modelo (2.4 GB) NÃO fica aqui — o LiteRT-LM usa o registro
+# próprio em ~/.litert-lm/models/, que é o lugar certo para um binário
+# desse tamanho.
+llm/lrt/
