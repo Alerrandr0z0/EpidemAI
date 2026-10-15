@@ -89,7 +89,15 @@ class Retriever:
                 f"índice não encontrado: {self.cfg.index_db}\n"
                 "Rode: python -m epidemai.indexar"
             )
-        self.db = sqlite3.connect(f"file:{self.cfg.index_db}?mode=ro", uri=True)
+        # check_same_thread=False e' obrigatorio: o FastAPI atende cada request
+        # numa thread do pool, e a conexao nasce na thread que subiu o app.
+        # Sem isso o SQLite recusa com "SQLite objects created in a thread can
+        # only be used in that same thread" no primeiro POST /api/chat.
+        # Seguro porque a conexao e' somente-leitura (mode=ro) e todo acesso
+        # passa pelo lock do RagService, que serializa as consultas.
+        self.db = sqlite3.connect(
+            f"file:{self.cfg.index_db}?mode=ro", uri=True, check_same_thread=False
+        )
         self._emb_model = None
         self._ce_model = None
         self._V: np.ndarray | None = None
