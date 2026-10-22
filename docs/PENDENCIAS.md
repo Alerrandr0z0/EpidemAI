@@ -5508,3 +5508,52 @@ sem alteração nesta fatia.
 - **Dependência de índice**: a página é a do PDF usada na indexação. Se o
   PDF for trocado sem reindexar, o número pode não corresponder ao arquivo
   novo; a reindexação é o que mantém a promessa de auditoria.
+
+## §71 — Citação inline clicável no estilo NotebookLM  ✅ IMPLEMENTADO (2026-10-22)
+
+### 71.1 O problema de usabilidade
+
+O backend já devolvia `[Fonte N]` e a lista de fontes, mas o front mostrava
+`[Fonte N]` como texto puro. No print de referência do NotebookLM as citações
+são **números sobrescritos clicáveis** no meio da frase, e o clique leva à
+fonte. A diferença não era de conteúdo, era de leitura: em uma resposta com
+quatro fontes, o usuário tinha que procurar `[Fonte 1]`, `[Fonte 2]`… no texto
+e depois abrir uma lista separada.
+
+### 71.2 O que mudou
+
+- **Parser de citação** (`chatMarkdown.tsx`). `[Fonte 1]`, `[Fonte 1, Fonte 2]`,
+  `[Fonte 1, 4]` e a forma minúscula são reconhecidos; os números são
+  deduplicados e viram botões. A citação dentro de negrito também é
+  processada, porque o `comInline` é recursivo.
+- **Chip sobrescrito** (`CitacaoFonte`). Cada número é um `<button>` pequeno,
+  com `aria-label="Abrir fonte N"` e `title`; sem handler, o componente
+  mantém o texto literal (fallback seguro para outros usos do renderizador).
+- **Clique abre a fonte certa** (`Chat.tsx`). O citation chip abre o
+  `<details>` externo, abre o `<details>` da fonte correspondente e faz
+  `scrollIntoView` — sem estado global, sem router e sem PDF viewer. O id é
+  `fonte-<msg>-<n>`, então duas respostas na mesma sessão não colidem.
+- **Backend não mudou.** O parser consome o mesmo `[Fonte N]` que o modelo já
+  escrevia; a lista `fontes` continua com `pagina`/`trecho` do §70.
+
+### 71.3 Provas
+
+- `numerosDaCitacao("[Fonte 1, Fonte 2, Fonte 3]")` → `[1, 2, 3]`;
+  `[Fonte 1, 4]` → `[1, 4]`; `[fonte 2]` → `[2]`; texto comum → `null`.
+- Renderização SSR: `[Fonte 1, Fonte 2]` produz dois botões com
+  `aria-label="Abrir fonte 1"` e `"Abrir fonte 2"`; sem handler, o literal é
+  preservado.
+- Front **40 testes** (eram 32; +8 do parser/render), `npm run check` e
+  `npm run build` verdes; `Chat` 21,54 kB.
+- O caminho de backend continua **193 testes**, sem alteração nesta fatia.
+
+### 71.4 Limites
+
+- O clique só funciona quando a fonte existe na lista daquela resposta. Se o
+  modelo citar `[Fonte 9]` sem a fonte 9, o botão é renderizado mas não abre
+  nada — falha de geração, não de UI; o número continua visível para auditoria.
+- A citação não é um link para o PDF; ela abre o trecho/página do §70. O
+  painel do PDF e o destaque exato continuam fora desta fatia.
+- O visual ainda é uma bolha de chat, não o painel documento do NotebookLM.
+  A paridade funcional das citações foi feita; a paridade de layout é uma
+  decisão de produto separada.
