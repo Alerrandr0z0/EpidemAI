@@ -5772,3 +5772,50 @@ mesma, leitura confortável.
   comportamento do exemplo de referência, e fecha com `Esc` ou clique fora.
 - A coluna estreita também vale para telas largas: em monitor grande sobra
   espaço em branco nas laterais, que é o preço da legibilidade.
+
+## §76 — Contraste, leitura e caixa do compositor  ✅ IMPLEMENTADO (2026-10-22)
+
+### 76.1 O que estava errado
+
+O print da interface mostrou texto lavado e um compositor "partido" em duas
+caixas. As causas eram de tema, não de gosto:
+
+- **`bodydark1` (#DEE4EE) e `bodydark2` (#8A99AF) são cores do modo
+  escuro.** Usadas no modo claro, elas viram texto quase invisível: o
+  balão do usuário (#DEE4EE sobre #EFF4FB) e os rótulos (`copiar`,
+  `09:49`, `limpar`, a dica de teclado) estavam abaixo de 3:1 de contraste.
+- **A resposta herdava `text-body` (#64748B)** do `body` global: cinza
+  azulado no lugar de texto de leitura.
+- **O textarea mantinha a borda do navegador**, desenhando um segundo
+  retângulo dentro do compositor.
+- **A altura da página deixava uma faixa vazia** embaixo do compositor
+  (o `calc` descontava 13 rem, mas o cromo real é ~7 rem).
+
+### 76.2 O que mudou
+
+- **Hierarquia de cor:** conteúdo primário em `text-black` (#1C2434) no
+  claro e `dark:text-gray-100`; secundário em `text-body` (#64748B, 4,7:1
+  sobre #F1F5F9); os tokens claros (`bodydark1`/`bodydark2`) só continuam
+  no modo escuro. Vale para a resposta, o balão do usuário, as ações, o
+  cabeçalho, as sugestões, o painel de fonte e o placeholder.
+- **Textarea sem borda nativa** (`border-0 focus:ring-0`): o compositor é
+  uma superfície só.
+- **Altura corrigida** para `calc(100vh-7rem)`: o chat ocupa a dobra e o
+  compositor fica colado no fim, sem faixa vazia.
+- **Esmaecimento no topo da lista** quando há rolagem: o corte do texto
+  continua legível em vez de parecer conteúdo quebrado.
+- **Citação mais visível** (`primary/15` + anel `primary/25`).
+
+### 76.3 Provas
+
+- Front **42 testes**, `npm run check` e `npm run build` verdes; `Chat`
+  27,79 kB.
+- Backend intocado: **194 testes** no EpidemAI, **358** no SRAGBack.
+
+### 76.4 Limites
+
+- As cores do tema (`bodydark1`/`bodydark2`) continuam existindo para o
+  resto do sistema; a correção foi local do chat. Um ajuste global de
+  tema é outra conversa.
+- O contraste foi conferido no modo claro; no escuro os mesmos pares
+  (`gray-100` sobre `boxdark`) passam de 7:1.
