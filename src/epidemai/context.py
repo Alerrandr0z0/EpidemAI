@@ -25,6 +25,10 @@ class ContextBlock:
     texto: str
     citacao: str
     selo: str = "DOCUMENTAL"
+    # Proveniência para a UI: a página do PDF e um trecho curto do corpo.
+    # O trecho não entra no prompt (o prompt usa `texto`); é só auditoria.
+    pagina: int | None = None
+    trecho: str = ""
 
 
 def formatar_citacao(hit: SearchHit) -> str:
@@ -139,7 +143,8 @@ def build_context(hits: list[SearchHit],
             if modo == "break":
                 break
             continue                     # pula e tenta o próximo
-        blocos.append(ContextBlock(texto=bloco_texto, citacao=cit))
+        blocos.append(ContextBlock(texto=bloco_texto, citacao=cit,
+                                   pagina=h.pagina, trecho=corpo[:400]))
         usados += len(bloco_texto)
 
     if not blocos:

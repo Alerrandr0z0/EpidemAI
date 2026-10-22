@@ -47,7 +47,8 @@ SCHEMA = """
 CREATE TABLE chunks (
     id INTEGER PRIMARY KEY,
     guide TEXT, capitulo TEXT, secao TEXT, titulo TEXT,
-    contexto TEXT, corpo TEXT, texto TEXT, janela INTEGER
+    contexto TEXT, corpo TEXT, texto TEXT, janela INTEGER,
+    pagina INTEGER
 );
 """
 
@@ -84,10 +85,10 @@ def db(tmp_path) -> Path:
     con.execute(SCHEMA)
     con.executemany(
         "INSERT INTO chunks (id, guide, capitulo, secao, titulo, contexto,"
-        " corpo, texto, janela) VALUES (?,?,?,?,?,?,?,?,?)",
+        " corpo, texto, janela, pagina) VALUES (?,?,?,?,?,?,?,?,?,?)",
         [
             (_id, "GUIA", capitulo, titulo, titulo, capitulo, corpo,
-             _texto(linha), 0)
+             _texto(linha), 0, None)
             for linha in LINHAS
             for (_id, titulo, corpo, capitulo) in [linha]
         ],
@@ -155,8 +156,9 @@ def _vetor_deterministico(pergunta: str) -> np.ndarray:
 
 
 def hit(chunk_id: int = 1, score: float = 1.0, corpo: str = "texto",
-        titulo: str = "T", guia: str = "G", capitulo: str = "C") -> SearchHit:
+        titulo: str = "T", guia: str = "G", capitulo: str = "C",
+        pagina: int | None = None) -> SearchHit:
     """Atalho para um SearchHit isolado, sem passar pelo banco."""
     return SearchHit(chunk_id=chunk_id, score=score, titulo=titulo,
                      contexto=capitulo, corpo=corpo, guia=guia,
-                     capitulo=capitulo, secao=titulo)
+                     capitulo=capitulo, secao=titulo, pagina=pagina)

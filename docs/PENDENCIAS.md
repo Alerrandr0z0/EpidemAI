@@ -5432,3 +5432,79 @@ resultado do §67/§68; nenhuma divergência nova.
   completo. A regra anti-extrapolação é localizada de propósito.
 - **Pendência:** decidir se a lista final de fontes da Q2 deve ser suprimida
   quando já há citações inline; não vale mexer no prompt global por isso.
+
+## §70 — Fonte clicável com trecho e página no chat  ✅ IMPLEMENTADO (2026-10-22)
+
+### 70.1 O escopo escolhido
+
+O print de referência mostra um chat com citação numerada e o PDF ao lado.
+Foram separadas três capacidades:
+
+| capacidade | decisão |
+|---|---|
+| resposta com citações `[Fonte N]` | já existia |
+| clicar na fonte e ver **trecho + página** | **implementado nesta fatia** |
+| renderizar o PDF na página / destacar o trecho | não nesta fatia |
+| anexar um PDF arbitrário e conversar com ele | não nesta fatia |
+
+A escolha foi “trecho + página” porque usa a coluna `pagina` que o índice já
+tem (1.833 dos 2.192 chunks; 83,6%), não exige reindexação, não adiciona
+PDF.js nem muda o caminho textual do LLM. PDF na tela e upload de PDF ficam
+para fatias separadas.
+
+### 70.2 O que mudou
+
+- **`SearchHit.pagina`** (`retrieval.py`). O `SELECT` final lê a coluna
+  `pagina`; `como_dict()` também a expõe em `recuperacao.chunks`.
+- **`ContextBlock.pagina`/`trecho`** (`context.py`). O empacotamento guarda a
+  página e os primeiros 400 chars do corpo recuperado. O `trecho` é só
+  proveniência para a UI: o prompt continua usando `texto`, com citação e
+  corpo completos.
+- **Contrato aditivo de `fontes`** (`pipeline._fontes`). Cada item passa de
+  `{n, citacao}` para `{n, citacao, pagina, trecho}`. `pagina` é `null`
+  quando o chunk não tem página; `trecho` é string vazia se o corpo for vazio.
+  Quem só conhece `n`/`citacao` continua funcionando.
+- **Front (`Chat.tsx`)**. A lista “N fonte(s)” virou uma lista de fontes
+  expansíveis: cada item mostra `[n] citação` e um selo `p. N` quando a
+  página existe; ao abrir, mostra o trecho recuperado. Sem dependência nova,
+  sem PDF viewer e sem mudança no SSE.
+- **SRAGBack não mudou.** Ele repassa o SSE/payload do EpidemAI; os campos
+  novos atravessam sem contrato próprio.
+
+### 70.3 Provas
+
+**Payload real** (`POST /perguntar`, Q2 do §69):
+
+| fonte | página | trecho |
+|---|---:|---|
+| 1 | 170 | “Além dos medicamentos sintomáticos e da hidratação…” |
+| 2 | 171 | “Para os pacientes com quadro de Srag, recomenda-se…” |
+| 3 | `null` | “Para os pacientes com quadro de Srag, recomenda-se…” |
+
+O chunk 3 é da “Guia - Vigilância integrada da Covid-19”; o paginador não
+alinhou a página, então o front não mostra `p. N` e mantém o trecho — o
+fallback é explícito, não um número inventado.
+
+**SSE pelo SRAGBack**: o evento `inicio` de “Quando iniciar o tratamento
+antiviral na influenza?” veio com 2 fontes; a segunda trouxe `pagina=170` e
+trecho, provando que o campo chega antes do primeiro token (a UI pode exibir
+as fontes enquanto o modelo escreve).
+
+**Testes.** EpidemAI **193** (+2 de proveniência); front **32**;
+`npm run check`, `npm run build` verdes (Chat 20,35 kB). SRAGBack **358**,
+sem alteração nesta fatia.
+
+### 70.4 Limites e próximos passos
+
+- **Não é o PDF ao lado**: a UI mostra trecho e página, não a página
+  renderizada. Para o print completo, o próximo passo é servir os PDFs e
+  abrir um painel com `<iframe src="...pdf#page=N">` — sem PDF.js para a
+  versão página, mas com PDF.js/bbox se quiser destacar o trecho exato.
+- **Não é upload**: o corpus continua fixo. “Conversar com um PDF que o
+  usuário anexa” exige ingestão por sessão, storage temporário e limpeza;
+  é outra fatia, com outro risco.
+- **Página ausente**: 359/2.192 chunks não têm página. A UI esconde o selo
+  `p. N` e mostra o trecho; não tenta inferir página por proximidade.
+- **Dependência de índice**: a página é a do PDF usada na indexação. Se o
+  PDF for trocado sem reindexar, o número pode não corresponder ao arquivo
+  novo; a reindexação é o que mantém a promessa de auditoria.

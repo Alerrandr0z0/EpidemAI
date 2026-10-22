@@ -182,6 +182,18 @@ class TestNumeracao:
         assert build_context([hit(1, score=0.0)])[0] == ""
 
 
+class TestProveniencia:
+    def test_bloco_guarda_pagina_e_trecho_para_a_ui(self):
+        _, blocos = build_context([hit(1, corpo="Z" * 500, pagina=42)])
+        assert blocos[0].pagina == 42
+        assert blocos[0].trecho == "Z" * 400
+
+    def test_pagina_ausente_fica_none(self):
+        _, blocos = build_context([hit(1)])
+        assert blocos[0].pagina is None
+        assert blocos[0].trecho == "texto"
+
+
 class TestFormatarCitacao:
     def test_ordem_e_guia_capitulo_titulo(self):
         h = hit(guia="GUIA", capitulo="LEPTOSPIROSE", titulo="AGENTE")

@@ -29,7 +29,7 @@ def _pipeline(texto: str) -> RagPipeline:
     p.llm = FakeLlm(texto)
     p.recuperar = lambda pergunta: [
         hit(1, corpo="O guia recomenda iniciar oseltamivir após a suspeita.",
-            titulo="MANEJO CLÍNICO")
+            titulo="MANEJO CLÍNICO", pagina=42)
     ]
     return p
 
@@ -52,6 +52,8 @@ def test_resposta_documental_continua_documental():
 
     assert d["selo"] == "DOCUMENTAL"
     assert len(d["fontes"]) == 1
+    assert d["fontes"][0]["pagina"] == 42
+    assert d["fontes"][0]["trecho"].startswith("O guia recomenda")
     assert "[Fonte 1]" in d["resposta"]
 
 

@@ -14,7 +14,8 @@ dele, por isso a forma NÃO muda ao virar serviço):
     {
       "resposta": str,
       "selo": "DOCUMENTAL" | "SEM_RESPOSTA",
-      "fontes": [{"n": int, "citacao": str}],
+      "fontes": [{"n": int, "citacao": str, "pagina": int | None,
+                   "trecho": str}],
       "guard": {"aprovado": bool, "numeros_sem_lastro": [...], "aviso": str},
       "recuperacao": {"n_hits": int, "chunks": [...]}
     }
@@ -37,10 +38,13 @@ log = logging.getLogger(__name__)
 
 # ---------- montadores de payload (única fonte de cada forma) ----------
 def _fontes(blocos) -> list[dict]:
-    """`[{n, citacao}]` pela POSIÇÃO no contexto (1-based, sem buracos) —
-    é a mesma lista em `/perguntar`, `/perguntar-stream` e `/buscar`,
-    e divergência aqui é o que rotula a fonte errada no frontend (§51.1)."""
-    return [{"n": i + 1, "citacao": b.citacao}
+    """`[{n, citacao, pagina, trecho}]` pela POSIÇÃO no contexto (1-based,
+    sem buracos) — é a mesma lista em `/perguntar`, `/perguntar-stream` e
+    `/buscar`, e divergência aqui é o que rotula a fonte errada no frontend
+    (§51.1). `pagina`/`trecho` são aditivos: quem só conhece `n`/`citacao`
+    continua funcionando."""
+    return [{"n": i + 1, "citacao": b.citacao,
+             "pagina": b.pagina, "trecho": b.trecho}
             for i, b in enumerate(blocos)]
 
 

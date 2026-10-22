@@ -48,6 +48,9 @@ class SearchHit:
     secao: str
     # de onde veio, para a auditoria (§7.1 do plano exige rastreabilidade)
     origens: list[str] = field(default_factory=list)
+    # página do PDF de origem; None quando o chunk veio de frontmatter ou o
+    # paginador não conseguiu alinhar. A UI usa "p. N" só quando existe.
+    pagina: int | None = None
 
     def como_dict(self) -> dict:
         return {
@@ -59,6 +62,7 @@ class SearchHit:
             "capitulo": self.capitulo,
             "secao": self.secao,
             "origens": self.origens,
+            "pagina": self.pagina,
             "trecho": self.corpo[:400],
         }
 
@@ -533,13 +537,14 @@ class Retriever:
         # colunas quebrava com "length 6; 2 is required" — o SELECT direto
         # numa passagem só é o caminho limpo.
         linhas = {row[0]: row[1:] for row in self.db.execute(
-            "SELECT id, titulo, contexto, corpo, guide, capitulo, secao"
+            "SELECT id, titulo, contexto, corpo, guide, capitulo, secao, pagina"
             " FROM chunks WHERE id IN (%s)" % ",".join("?" * len(rerank)), rerank)}
         return [SearchHit(chunk_id=cid, score=score.get(cid, 0.0),
                           titulo=linhas[cid][0] or "", contexto=linhas[cid][1] or "",
                           corpo=linhas[cid][2] or "", guia=linhas[cid][3] or "",
                           capitulo=linhas[cid][4] or "",
-                          secao=linhas[cid][5] or "", origens=origens.get(cid, []))
+                          secao=linhas[cid][5] or "", origens=origens.get(cid, []),
+                          pagina=linhas[cid][6])
                 for cid in rerank if cid in linhas]
 
     def fechar(self) -> None:
