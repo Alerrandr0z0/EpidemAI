@@ -5533,6 +5533,10 @@ e depois abrir uma lista separada.
   `<details>` externo, abre o `<details>` da fonte correspondente e faz
   `scrollIntoView` — sem estado global, sem router e sem PDF viewer. O id é
   `fonte-<msg>-<n>`, então duas respostas na mesma sessão não colidem.
+- **Linha final de fontes.** Se o modelo repete no fim um parágrafo contendo
+  só citações (`[Fonte 1, Fonte 2, …]`), o renderizador o remove quando há
+  conteúdo; a lista de fontes abaixo já cumpre o papel. Uma resposta que só
+  tenha citações é preservada, para não sumir.
 - **Backend não mudou.** O parser consome o mesmo `[Fonte N]` que o modelo já
   escrevia; a lista `fontes` continua com `pagina`/`trecho` do §70.
 
@@ -5543,8 +5547,8 @@ e depois abrir uma lista separada.
 - Renderização SSR: `[Fonte 1, Fonte 2]` produz dois botões com
   `aria-label="Abrir fonte 1"` e `"Abrir fonte 2"`; sem handler, o literal é
   preservado.
-- Front **40 testes** (eram 32; +8 do parser/render), `npm run check` e
-  `npm run build` verdes; `Chat` 21,54 kB.
+- Front **41 testes** (eram 32; +9 do parser/render e do filtro de linha
+  final), `npm run check` e `npm run build` verdes; `Chat` 21,72 kB.
 - O caminho de backend continua **193 testes**, sem alteração nesta fatia.
 
 ### 71.4 Limites
