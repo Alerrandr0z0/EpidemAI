@@ -76,10 +76,10 @@ npy=$(ls data/cache/emb_*.npy 2>/dev/null | wc -l)
                             || aviso "sem schema_sivep.json — dicionário não virou schema"
 
 # 7. runtime do LLM + servidor no ar
-if [ -x llm/lrt/bin/litert-lm ]; then
-  verde "runtime LiteRT-LM em llm/lrt (repo)"
+if [ -x ~/.litert-lm/lrt/bin/litert-lm ]; then
+  verde "runtime LiteRT-LM em ~/.litert-lm/lrt (fora do repo)"
 else
-  verm "runtime ausente — copie de ~/.cache/llm-bench/lrt e corrija o shebang"
+  verm "runtime ausente — mova/copie o venv para ~/.litert-lm/lrt"
   falha=$((falha+1))
 fi
 if ss -lnt 2>/dev/null | grep -q ':8081'; then

@@ -25,9 +25,16 @@ services:
       - "127.0.0.1:8081:8081"
     volumes:
       - ~/.litert-lm:/root/.litert-lm
+      # o meta log (§62.25) persiste no host, igual ao do api
+      - ./data:/srv/data
     # 4 threads, como llm/config.json. A máquina tem 12 lógicos; deixar o
     # runtime discovering tudo dá THREADPOISONING (medido em §22).
     cpus: "4.0"
+    # O llm precisa estar na MESMA rede do api: serviços sem `networks` ficam
+    # na default do compose, e o api declara `rag` — ficariam em redes
+    # distintas e o /status live ia reportar llm_disponivel=false.
+    networks:
+      - rag
 
   api:
     build:
@@ -54,13 +61,26 @@ services:
       EPIDEMAI_DOCS: /srv/docs
       EPIDEMAI_CACHE: /srv/data/cache
       EPIDEMAI_EMBEDDING: hotchpotch/bekko-embedding-v1-a25m
-      EPIDEMAI_CROSS_ENCODER: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+      # mMiniLM-L6-v2-PT-v2 (Unicamp) no lugar do mMiniLM multilíngue:
+      # mesmo @3/@5 e 2,6x mais barato por par (34,1 vs 87,5 ms medidos no
+      # corpus, PENDENCIAS §49). A janela 512 é a real do modelo — o
+      # tokenizer declara 514 e o XLM-R quebra além (§48.4).
+      EPIDEMAI_CROSS_ENCODER: unicamp-dl/mMiniLM-L6-v2-pt-v2
+      EPIDEMAI_RERANK_MAXLEN: "512"
+      # BM25 real + denso fundidos por RRF: +0,1 ms, cobertura de pool
+      # 17/19 -> 18/19 e @10 de 89,5 para 94,7 (§48/§49).
+      EPIDEMAI_FUSAO: rrf
+      # medidos (§62.24 e §62.28): 4 threads do torch no rerank (−32%) e
+      # warmup no boot (−18,5 s no 1º request). O default já é esse, mas
+      # explícito para o compose não depender de default silencioso.
+      EPIDEMAI_TORCH_THREADS: "4"
+      EPIDEMAI_WARMUP: "1"
     volumes:
       # rw, não :ro. O índice é aberto em mode=ro pelo Retriever, mas o
       # CACHE DE EMBEDDINGS é escrito em data/cache. Com :ro o primeiro
       # /perguntar sem cache quebrava no np.save após 4 min de encode.
       - ./data:/srv/data
-      # Sem isto o container baixa bekko e mmarco do HuggingFace no primeiro
+      # Sem isto o container baixa bekko e o reranker PT-v2 do HuggingFace no primeiro
       # request (medido: 181 s de /buscar, quase tudo download, não cálculo).
       # Com o cache do host montado, os modelos já estão lá.
       - ~/.cache/huggingface:/root/.cache/huggingface
@@ -70,3 +90,8 @@ services:
 networks:
   rag:
     driver: bridge
+    # O SRAG em container (repo vizinho) alcança o epidemai-api pelo DNS
+    # interno: `make rag` do SRAGBack conecta este container à rede
+    # sragback_srag_network em runtime (docker network connect). Nenhuma porta
+    # extra é exposta por isso — a resolução é container a container, atrás da
+    # publicação em loopback do host, que continua sendo o acesso do doctor.

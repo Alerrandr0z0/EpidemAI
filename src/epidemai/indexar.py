@@ -112,8 +112,23 @@ def parse_markdown(md: str) -> list[tuple[int, str, str, list[str]]]:
     Ver hierarquia.py para o porquê.
     """
     hier = rastrear(md)
-    linhas, i, k = md.split("\n"), 0, 0
+    linhas = md.split("\n")
+    # Verificação de suposição central (antes era silenciosa): hier e segs são
+    # a MESMA lista de headings. `rastrear` conta com {1,6}; o laço abaixo
+    # casa com {1,4}. Se um `#####`/`######` entrar no markdown (docling novo,
+    # guia novo), a contagem diverge e `k` sai de sincronia — o que hoje
+    # deslocaria silenciosamente o capítulo de TODOS os chunks seguintes.
+    # Abortar alto: a reindexação falha com a contagem dos dois lados, e o
+    # índice vigente (atômico) continua servindo. Medido no corpus atual:
+    # 304, 1186, 1385 e 701 headings por guia, iguais dos dois lados.
+    n_hier4 = sum(1 for ln in linhas if HEADING.match(ln))
+    if n_hier4 != len(hier):
+        raise ValueError(
+            f"headings desalinhados: parse conta {n_hier4} ({{1,4}}) e "
+            f"rastrear {len(hier)} ({{1,6}}) — mesmo markdown. Recuse "
+            "indexar com trilha de capítulo deslocada (ver indexar.HEADING).")
     segs = []
+    i, k = 0, 0
     while i < len(linhas):
         m = HEADING.match(linhas[i])
         if m:
@@ -310,9 +325,20 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
         log(f"  dicionário -> schema do agente: {n} campos (fora do índice)")
 
     db_path.parent.mkdir(parents=True, exist_ok=True)
+    # Índice ATÔMICO: constrói em `.tmp`, curso o gate sobre o banco NOVO e
+    # só então troca o de produção. Antes o `unlink()` aqui destruíava o
+    # índice vigente ANTES de qualquer chunk existir — um abort no meio
+    # (PDF corrompido, OEM em CPU após ~1 h de docling) ou um gate que
+    # reprovava deixava o serviço sem índice: Retriever levanta
+    # FileNotFoundError logo no boot e o `/busca` responde 503 até alguém
+    # reindexar de novo. `os.replace` dentro do mesmo diretório é atômico
+    # no POSIX, então o Retriever nunca vê um banco parcial.
+    tmp = db_path.with_name(db_path.name + ".tmp")
+    if tmp.exists():
+        tmp.unlink()
     if db_path.exists():
-        db_path.unlink()
-    db = sqlite3.connect(db_path)
+        log("  índice vigente preservado até o gate aprovar o novo")
+    db = sqlite3.connect(tmp)
     db.executescript("""
         -- `capitulo` é coluna própria, não extraída do `contexto` na leitura:
         -- a citação mostrada ao usuário precisa do nome da doença, e antes
@@ -321,6 +347,9 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
         CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, capitulo TEXT,
             secao TEXT, titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER,
             n_palavras INTEGER, texto TEXT, pagina INTEGER);
+        -- LEGADO: o FTS5 não é mais lido em runtime desde o §25 (o BM25 real
+        -- vive em lexical.py, em cima da tabela `chunks`). Mantido porque
+        -- reindexar custa ~1 h de docling; sai quando o índice for refeito.
         CREATE VIRTUAL TABLE fts USING fts5(titulo,contexto,corpo,guide,capitulo,
             content='chunks', content_rowid='id',
             tokenize="unicode61 remove_diacritics 2");
@@ -367,7 +396,12 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
 
     ok = gate(db)
     db.close()
-    if ok and forcar_emb:
+    if not ok:
+        # o gate reprova: nenhum índice novo. O vigente continua servindo.
+        tmp.unlink(missing_ok=True)
+        return False
+    os.replace(tmp, db_path)          # troca atômica, segundo a falha
+    if forcar_emb:
         log("  pré-computando embeddings...")
         from .retrieval import Retriever
         Retriever().buscar("warmup", top_k=1)

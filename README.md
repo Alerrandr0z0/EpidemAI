@@ -95,7 +95,7 @@ no compose:
    `127.0.0.1`, que dentro do container é o loopback *dele*: nem o port
    mapping nem o serviço `api` alcançam. Verificado escutando `0100007F:1F91`.
 2. **O cache do HuggingFace precisa ser montado.** Sem ele o container baixa
-   bekko e mmarco na primeira requisição — medido: 181 s de `/buscar`, quase
+   bekko e o reranker (`unicamp-dl/mMiniLM-L6-v2-pt-v2`) na primeira requisição — medido: 181 s de `/buscar`, quase
    tudo download, não cálculo.
 
 Os pesos (3,5 GB) e o índice entram por volume, nunca na imagem. O compose é

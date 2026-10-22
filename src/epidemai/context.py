@@ -35,12 +35,85 @@ def formatar_citacao(hit: SearchHit) -> str:
     return " › ".join(partes) if partes else f"chunk {hit.chunk_id}"
 
 
-def build_context(hits: list[SearchHit], limite_caracteres: int = 6000) -> tuple[str, list[ContextBlock]]:
+# Fator caracteres->token medido neste corpus (o tokenizer do gemma-4
+# reproduz `prompt_tokens` do servidor com 0,0% de erro): cada chunk fica
+# entre 3,29 e 3,93 chars/token, mediana ~3,6. O orçamento é mantido em
+# caracteres porque o LLM é externo e o tokenizer não está no caminho de
+# serviço -- então a conta é uma aproximação, e a cobertura foi medida com
+# o orçamento em TOKENS de verdade (§53.4) para saber o que ela vale.
+CHARS_POR_TOKEN = 3.6
+
+# Medido em `exp_orcamento_tokens.py` (holdout de 29, orçamento 900 tokens):
+#   produção   -- break, 6000 chars, sem teto  -> cobertura 86,2
+#   braço B    -- pula, teto 400 tok, 900 tok  -> cobertura 93,1, ~1,64 s menos
+# O `break` para no PRIMEIRO chunk que não cabe: um chunk grande no meio
+# do pool descarta todo o resto, mesmo cabendo os seguintes. O `pula`
+# tenta o próximo.
+#
+# §54.7 varreu orçamento × teto e o resultado manda no default:
+#
+#   variante                     cob    nº preserv.  cortados  tok
+#   break 6000 SEM teto (antigo)  93,1      89,9%        0      1344
+#   pula  3400 teto  1500         93,1      70,6%        9       748   <- destrói
+#   pula  3400 SEM teto           82,8      71,4%        0       740   <- cobertura cai
+#   pula  4600 teto  3000         93,1      89,1%        2       996   <- teto inútil
+#   pula  4600 SEM teto           93,1      89,9%        0      1000   <- ADOTADO
+#   pula  6000 SEM teto           93,1      89,9%        0      1345   <- igual ao antigo
+#
+# Conclusão: **o teto por chunk não compra nada**. O teto 1500 economizava
+# 8 tokens e cortava 9 dos 27 chunks do gabarito (números 89,9% -> 70,6% —
+# e é por isso que o e2e acusou "número sem lastro": o número NÃO estava no
+# contexto). O teto 3000 economiza 4 tokens e corta 2 chunks. Já o `pula`
+# é o que compra cobertura: sem ele, 3400 chars só dão 82,8%.
+#
+# O ponto Pareto é 4600 chars SEM teto: mesma cobertura e mesmos números
+# intactos do `break` de 6000, com 26% menos contexto (-344 tokens ≈
+# -1,2 s de prefill). Mais que isso (6000) é o antigo, e menos que 4600
+# perde cobertura.
+ORCAMENTO_CARACTERES = 4600        # ~1200 tokens
+TETO_CARACTERES = None              # ver §54.7: o teto por chunk não compra nada
+
+
+def build_context(hits: list[SearchHit],
+                  limite_caracteres: int = ORCAMENTO_CARACTERES,
+                  teto_caracteres: int | None = TETO_CARACTERES,
+                  modo: str = "pula",
+                  ordem: str = "score") -> tuple[str, list[ContextBlock]]:
     """Monta o bloco de contexto e devolve também os blocos individuais,
-    para o backend poder exibir as fontes ao usuário."""
+    para o backend poder exibir as fontes ao usuário.
+
+    `modo="pula"` em vez de `break`: o `break` legado encerra o
+    empacotamento no primeiro chunk que não cabe no orçamento, descartando
+    os seguintes mesmo que caibam — foi ele que segurou a cobertura em
+    86,2% (medido, §53.4). Com `pula` sobe para 93,1%.
+
+    `teto_caracteres=None` por default: o teto por chunk **não compra
+    cobertura e corta o gabarito** (§54.7 — 89,9% -> 70,6% dos números
+    preservados com teto 1500). O parâmetro continua existindo porque é o
+    mecanismo de "não deixar um chunk só consumir o orçamento", útil se o
+    orçamento for grande demais para caber em um chunk; no regime medido,
+    ele é ativo e não padrão.
+
+    ### `ordem` — por score ou por relevância÷custo (§63.2)
+
+    `ordem="score"` (default) empacota na ordem do reranker. `ordem="custo"`
+    ordena por `score ÷ caracteres`, para que um chunk **pequeno e relevante**
+    seja tentado antes de um chunk grande: medido, no laço guloso por score o
+    orçamento é gasto por **tamanho**, não por relevância — no #29 o gabarito
+    (rank 4, pequeno) era despejado por um chunk de rank 2 com 2.600 chars, e
+    subir o orçamento piorava a cobertura (§63.2: 5.200 chars dava 28/29 e
+    5.800 dava 27/29). Custo de latência: **zero** — mesmos chunks, outra
+    ordem de tentativa.
+    """
     blocos: list[ContextBlock] = []
     usados = 0
-    for h in hits:
+    candidatos = hits
+    if ordem == "custo":
+        def _custo(h: SearchHit) -> int:
+            return max(1, len(h.corpo.strip()) + len(formatar_citacao(h)) + 12)
+
+        candidatos = sorted(hits, key=lambda h: -(h.score / _custo(h)))
+    for h in candidatos:
         if h.score < SCORE_MINIMO:
             continue
         cit = formatar_citacao(h)
@@ -55,8 +128,17 @@ def build_context(hits: list[SearchHit], limite_caracteres: int = 6000) -> tuple
         # frontend mostraria o documento errado — falha de auditabilidade.
         numero = len(blocos) + 1
         bloco_texto = f"[Fonte {numero}] {cit}\n{corpo}"
+        if teto_caracteres:
+            # o teto corta o CORPO preservando a citação: um bloco truncado
+            # ainda é auditável (a fonte continua nomeada), o que uma
+            # truncagem cega do bloco inteiro não seria.
+            prefixo = f"[Fonte {numero}] {cit}\n"
+            if len(bloco_texto) > teto_caracteres:
+                bloco_texto = prefixo + corpo[:teto_caracteres - len(prefixo)].rstrip()
         if usados + len(bloco_texto) > limite_caracteres:
-            break
+            if modo == "break":
+                break
+            continue                     # pula e tenta o próximo
         blocos.append(ContextBlock(texto=bloco_texto, citacao=cit))
         usados += len(bloco_texto)
 

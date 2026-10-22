@@ -22,7 +22,7 @@ NUMERO = re.compile(r"\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b|\b\d+,\d+\b|\b\d+\b")
 
 # Unidades que tornam um número um dado epidemiológico.
 UNIDADE = re.compile(
-    r"\b(casos?|óbitos?|mortes?|internaç\w+|internaç\w+|uti|%|por\s+cento|"
+    r"\b(casos?|óbitos?|mortes?|internaç\w+|uti|%|por\s+cento|"
     r"semana\w*|se)\b", re.IGNORECASE)
 
 
@@ -63,6 +63,31 @@ class CitationGuard:
         return GuardVerdict(
             aprovado=False,
             numeros_sem_lastro=sem_lastro,
-            aviso=("A resposta cites números que não aparecem no contexto "
+            aviso=("A resposta cita números que não aparecem no contexto "
                    "recuperado. Pode ter sido alucinação."),
         )
+
+    def verificar_parcial(self, parcial: str) -> GuardVerdict:
+        """Veredito sobre um PREFIXO da resposta.
+
+        Para o stream (§54.1): o mesmo regex, sem custo relevante, sobre o que
+        já saiu. Serve para o frontend poder marcar enquanto escreve — mas
+        **não** para reprovar no meio do stream, porque o número pode ser
+        "completado" nos próximos tokens (um `9` vira `9,5%`). Por isso o
+        veredito definitivo é sempre o do texto inteiro, emitido no `fim`.
+
+        A diferença para `verificar` é a tolerância: aqui um número que ainda
+        não apareceu no contexto entra em `numeros_sem_lastro` sem a
+        exceção dos inteiros de 1-2 dígitos, porque a checagem é
+        necessariamente provisória.
+        """
+        if not parcial.strip():
+            return GuardVerdict(aprovado=True, aviso="parcial vazio")
+        numeros = NUMERO.findall(parcial)
+        return GuardVerdict(
+            aprovado=False,
+            numeros_sem_lastro=[n for n in dict.fromkeys(numeros)
+                                if n not in self.contexto_numeros],
+            aviso="veredito provisório: resposta parcial",
+        ) if any(n not in self.contexto_numeros for n in numeros) else \
+            GuardVerdict(aprovado=True, aviso="veredito provisório: ok")

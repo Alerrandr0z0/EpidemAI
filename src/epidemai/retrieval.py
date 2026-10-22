@@ -1,17 +1,18 @@
 """
-RETRIEVAL HÍBRIDO — BM25 + denso (bekko) + RRF + cross-encoder
-================================================================
-Por que este arranjo, e não outro (tudo medido, §22 do plano):
+RETRIEVAL HÍBRIDO — denso (bekko) + BM25 + RRF + reranker PT
+===========================================================
+Por que este arranjo, e não outro (tudo medido em exp_frenteira_hibrida,
+data/sweep/hibrido_fronteira.json, 19 perguntas com gabarito verificado):
 
-  BM25 puro ............ 55,0% recall@5   0,3 ms
-  denso (bekko) ........ 76,7% recall@5  32 ms
-  cross-encoder ........ +620 ms, gain de 85%->100% de precisão (medido
-                        pelo autor da técnica, NÃO por nós — ainda falta
-                        medir em recall aqui, por isso rerank_enabled)
+  BM25 real ......... @1 52,6  @20 89,5  @50 100,0   0,1 ms  (§48)
+  denso (bekko) ...... @1 52,6  @20 89,5             83 ms
+  mMiniLM-L6-v2-pt-v2  @1 42,1  @3 84,2  @5 89,5     34,1 ms/par  (§49)
 
-BM25 e denso erram diferente: BM25 acerta o termo técnico exato
-("DT_SIN_PRI"), o denso acerta a paráfrase ("falecer" -> "óbito"). A fusão
-RRF não precisa saber qual é melhor — só intercala as duas ordens.
+BM25 e denso erram diferente: BM25 acerta o termo exato ("prazo",
+"notificar", "dt_sin_pri"), o denso acerta a paráfrase ("falecer" ->
+"óbito"). A RRF não precisa saber qual é melhor — só intercala as ordens.
+O ganho real do BM25 aqui NÃO é @3 (fica em 84,2): é o pool ganhar a
+cobertura 17/19 -> 18/19 e o @10 ir de 89,5 para 94,7, por 0,1 ms.
 
 O embedding é cacheado em disco com chave = hash do corpus. Sem isso,
 indexar 2.164 chunks em CPU leva ~30 min e acontece a cada execução.
@@ -30,25 +31,9 @@ from pathlib import Path
 import numpy as np
 
 from .config import Settings, settings
+from .lexical import BM25Lexical, sem_acento
 
 log = logging.getLogger(__name__)
-
-# Stopwords PT-BR足以 para não afogar o BM25 com "de/da/que/o"
-STOPWORDS = {
-    "de", "da", "do", "das", "dos", "para", "por", "com", "a", "o", "as", "os",
-    "e", "em", "na", "no", "nos", "nas", "um", "uma", "uns", "umas", "que",
-    "qual", "quais", "quando", "como", "onde", "se", "sem", "sob", "sobre",
-    "ao", "aos", "à", "às", "pelo", "pela", "ou", "é", "foi", "são",
-}
-
-# '?' e operador do FTS5; o except engolia o erro e devolvia lista vazia,
-# fazendo o BM25 medir 0% bugado em vez do valor real.
-_FTS_INVALID = re.compile(r"[^\w\s]", re.UNICODE)
-
-
-def sem_acento(s: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", s)
-                   if unicodedata.category(c) != "Mn").lower()
 
 
 @dataclass
@@ -79,7 +64,7 @@ class SearchHit:
 
 
 class Retriever:
-    """Busca híbrida sobre o índice FTS5 + embeddings."""
+    """Busca híbrida: denso (bekko) + BM25 (lexical.py) + RRF + cross-encoder."""
 
     def __init__(self, cfg: Settings | None = None, carregar_modelo: bool = True):
         self.cfg = cfg or settings
@@ -98,39 +83,91 @@ class Retriever:
             f"file:{self.cfg.index_db}?mode=ro", uri=True, check_same_thread=False
         )
         self._emb_model = None
-        self._ce_model = None
+        self._ce_models: dict = {}
+        self._dedup_cache: dict[int, str] = {}
+        self._lex_model: BM25Lexical | None = None
         self._V: np.ndarray | None = None
         self._ids: list[int] = []
+        # Threads do torch: medido, não palpite (§62.24). O default desta
+        # máquina é 8 e dá 1.400 ms no reranker; com 4 dá 952 ms — **−32%**,
+        # com scores idênticos (`allclose` em 8 combinações), ou seja a seleção
+        # de chunks e portanto o prompt são os mesmos. A máquina é híbrida
+        # (4 P-cores + 4 E-cores) e o torch, com 8 threads, usa os lentos.
+        #
+        # Onde: aqui, e não em `_ce()`, porque é um global do torch e mudar
+        # dentro do laço de request seria efeito colateral por request.
+        try:
+            import torch
+            torch.set_num_threads(self.cfg.torch_threads)
+        except Exception:  # noqa: BLE001 - torch é dependência do reranker
+            pass
         if carregar_modelo:
             self.carregar_embeddings()
 
     # ---------- BM25 ----------
-    def _query_fts(self, pergunta: str) -> str:
-        palavras = sem_acento(pergunta).split()
-        termos = [_FTS_INVALID.sub("", p) for p in palavras
-                  if len(p) > 2 and p not in STOPWORDS]
-        termos = [t for t in termos if t]
-        return " OR ".join(termos)
+    def _lexical(self) -> BM25Lexical:
+        """Índice lexical preguiçoso: 0,5 s de build que só é pago se a
+        fusão estiver ligada. O cache em disco é DESNECESSÁRIO de propósito
+        (ver lexical.py)."""
+        if self._lex_model is None:
+            ids, textos = self._corpus()
+            lex = BM25Lexical(k1=self.cfg.bm25_k1, b=self.cfg.bm25_b,
+                              com_stem=self.cfg.bm25_stem)
+            lex.indexar(list(zip(ids, textos)))
+            self._lex_model = lex
+        return self._lex_model
 
     def buscar_bm25(self, pergunta: str, k: int) -> list[int]:
-        q = self._query_fts(pergunta)
-        if not q:
-            return []
+        """Top-k lexical. Nunca falhar em silêncio: um 0% aqui é bug, não
+        resultado (a lição do FTS5 engolindo o '?')."""
         try:
-            rows = self.db.execute(
-                "SELECT rowid FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ?",
-                (q, k))
-            return [r[0] for r in rows]
-        except sqlite3.OperationalError as e:
-            # nunca mais falhar em silêncio: um 0% aqui é bug, não resultado
-            log.warning("FTS5 rejeitou a query %r: %s", q, e)
+            return [cid for cid, _ in self._lexical().buscar(pergunta, k)]
+        except ImportError as e:
+            log.error("bm25s/PyStemmer ausentes (%s) — recuperação lexical "
+                      "desligada; com fusao=rrf o pipeline degrada para "
+                      "denso puro. Instale: uv pip install bm25s PyStemmer", e)
             return []
 
-    # ---------- embeddings ----------
+    # ---------- corpus ----------
+    def _corpus(self) -> tuple[list[int], list[str]]:
+        """`(ids, textos)` do corpus, na ordem de `id`. Lido **uma vez** por
+        processo e compartilhado por todo mundo.
+
+        Correção 2026-10-17: o mesmo `SELECT texto FROM chunks ORDER BY id` era
+        executado em quatro lugares — `_chave_cache` (via `_corpus_hash`),
+        `carregar_embeddings` (duas vezes: uma para o hash, outra para o
+        encode), `_lexical` (que ainda trazia o `id` junto) e o `SELECT id`
+        que preenche `self._ids`. Quatro fontes de verdade para o mesmo par
+        (id, texto) que nada mantinha em sincronia: um `ORDER BY` divergente ou
+        uma linha trocada entre dois deles alinharia `self._ids` contra `self._V`
+        sem nenhum aviso, e o sintoma seriaSimilaridade de outro chunk.
+
+        O invariante que fica explícito aqui: **o corpus é congelado por
+        processo**. Isso já era verdade na prática — `self._V` e o cross-
+        encoder também são memos de processo, e o `ORDER BY id` garante que o
+        cache em disco não muda de significado. Tornado isso explícito, um
+        reindexar precisa reiniciar o serviço, e é o comportamento correto.
+        """
+        cache = getattr(self, "_corpus_cache", None)
+        if cache is None:
+            linhas = list(self.db.execute(
+                "SELECT id, texto FROM chunks ORDER BY id"))
+            cache = self._corpus_cache = (
+                [r[0] for r in linhas], [r[1] for r in linhas])
+        return cache
+
+    def _corpus_hash(self) -> str:
+        """SHA dos textos do corpus, para invalidar o cache de embeddings.
+
+        Espelha `cache_dir/emb_<modelo>_<hash>.npy`: mudar qualquer `texto`
+        invalida os embeddings, e mexer em qualquer outro campo não — que é o
+        desejado, porque o embed só depende do texto.
+        """
+        _, docs = self._corpus()
+        return hashlib.sha256("\x00".join(docs).encode("utf-8")).hexdigest()[:16]
+
     def _chave_cache(self, nome: str) -> Path:
-        docs = [r[0] for r in self.db.execute(
-            "SELECT texto FROM chunks ORDER BY id")]
-        h = hashlib.sha256("\x00".join(docs).encode("utf-8")).hexdigest()[:16]
+        h = self._corpus_hash()
         return self.cfg.cache_dir / f"emb_{nome}_{h}.npy"
 
     def carregar_embeddings(self, forcar: bool = False) -> None:
@@ -144,13 +181,23 @@ class Retriever:
             # chunks passou de 1038s para 271s.
             if self.cfg.embed_max_length:
                 self._emb_model.max_seq_length = self.cfg.embed_max_length
-        docs = [r[0] for r in self.db.execute(
-            "SELECT texto FROM chunks ORDER BY id")]
+        ids, docs = self._corpus()
+        self._ids = ids
         cache = self._chave_cache(self.cfg.embedding_model.split("/")[-1])
         if cache.exists() and not forcar:
-            self._V = np.load(cache)
-            log.info("embeddings do cache: %s %s", cache.name, self._V.shape)
-        else:
+            V = np.load(cache)
+            # O hash do arquivo JÁ garante que os textos são os mesmos. Esta
+            # checagem é para o outro modo de divergir: um .npy truncado ou de
+            # outra execução deixado no diretório compartilhado. Sem ela o
+            # serviço sobe e devolve similaridade de outro chunk — o sintoma
+            # que o §53 custou duas medições para achar.
+            if len(V) != len(ids):
+                log.warning("cache %s tem %d linhas e o corpus tem %d; "
+                            "reindexando", cache.name, len(V), len(ids))
+            else:
+                self._V = V
+                log.info("embeddings do cache: %s %s", cache.name, V.shape)
+        if self._V is None:
             t0 = time.perf_counter()
             self._V = self._emb_model.encode(
                 docs, batch_size=self.cfg.embed_batch, normalize_embeddings=True,
@@ -168,8 +215,6 @@ class Retriever:
                     "embedding calculado em %.0fs mas o cache NÃO foi gravado "
                     "(%s): %s. O próximo start paga a carga de novo.",
                     time.perf_counter() - t0, cache, e)
-        self._ids = [r[0] for r in self.db.execute(
-            "SELECT id FROM chunks ORDER BY id")]
 
     def _vetor_query(self, pergunta: str) -> np.ndarray:
         if self._V is None:
@@ -179,15 +224,21 @@ class Retriever:
     def _similaridade(self, pergunta: str) -> dict[int, float]:
         """Cosseno de cada chunk contra a pergunta, por id.
 
-        `buscar_denso` calcula o mesmo vetor e o mesmo produto matricial. Fazer
-        os dois separated dobra o custo de inferência da pergunta (medido: ~30 ms
-        por encode em CPU) sem acrescentar nada. Aqui fica memoizado por
-        pergunta porque o pipeline chama os dois no mesmo request.
+        Chamada UMA vez por `buscar`, só no ramo `fusao != "rrf"`, e memoizada
+        porque `buscar` precisa dela logo depois de `buscar_denso` ter feito o
+        mesmo encode + o mesmo produto matricial (≈30 ms de inferência que
+        seria dobrada sem isso).
+
+        Correção 2026-10-17: o comentário anterior dizia que `buscar_denso`
+        "calcula o mesmo vetor e o mesmo produto matricial" e que por isso a
+        memoização existia — mas `buscar_denso` **não** consultava a memoização,
+        só recalculava. O comentário descrevia uma intenção que o código não
+        tinha. Agora as duas funções dividem o mesmo caminho.
         """
         cache = getattr(self, "_sim_cache", None)
         if cache and cache[0] == pergunta:
             return cache[1]
-        scores = self._V @ self._vetor_query(pergunta)
+        scores = self._scores_brutos(pergunta)
         sim = {self._ids[i]: float(scores[i]) for i in range(len(self._ids))}
         self._sim_cache = (pergunta, sim)
         return sim
@@ -195,32 +246,182 @@ class Retriever:
     def buscar_denso(self, pergunta: str, k: int) -> list[int]:
         if self._V is None:
             self.carregar_embeddings()
-        scores = self._V @ self._vetor_query(pergunta)
+        scores = self._scores_brutos(pergunta)
         top = np.argsort(scores)[::-1][:k]
         return [self._ids[i] for i in top]
 
+    def _scores_brutos(self, pergunta: str) -> np.ndarray:
+        """Cosseno por posição na matriz de embeddings (não por id).
+
+        Fator comum entre `buscar_denso` e `_similaridade`: uma única
+        passagem. Antes cada uma fazia `self._V @ self._vetor_query(...)`,
+        que inclui o encode da pergunta (~30 ms em CPU) — dobrado no caminho
+        `fusao=rrf`, que é o de produção.
+        """
+        cache = getattr(self, "_score_cache", None)
+        if cache and cache[0] == pergunta:
+            return cache[1]
+        v = self._V @ self._vetor_query(pergunta)
+        self._score_cache = (pergunta, v)
+        return v
+
     # ---------- rerank ----------
-    def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]:
-        if not self.cfg.rerank_enabled or not candidatos:
-            return candidatos[:k]
+    def _ce(self, nome: str, trust: bool, max_len: int, dtype: str | None = None):
+        """CrossEncoder por nome, com cache — a cascata (§49) usa dois.
+
+        A janela nunca pode passar de max_position_embeddings-2: o tokenizer
+        do mMiniLM-PT-v2 declara 514 e o XLM-R estoura além disso ("index 514
+        out of bounds"). A guarda existe porque o default do tokenizer pode
+        ser maior que a janela real do modelo; o config já manda 512.
+
+        `dtype` é explícito porque o DEFAULT É ARMADILHA: o torch é fp32, mas o
+        `gte-multilingual-reranker-base` declara `torch_dtype: float16` no
+        próprio config e sai em meia precisão — nesta CPU (AVX2+VNNI, sem
+        FP16 de hardware) isso custa 4,6x (§41). Verificado nos três modelos:
+        bekko fp32, pt-v2 fp32, gte fp16. `cfg.rerank_dtype` manda float32.
+        """
         from sentence_transformers import CrossEncoder
-        if self._ce_model is None:
-            self._ce_model = CrossEncoder(self.cfg.cross_encoder_model)
+        cache = getattr(self, "_ce_models", None)
+        if cache is None:      # construções manuais (avaliar.py) sem __init__
+            cache = self._ce_models = {}
+        if nome not in cache:
+            if trust:
+                # shims do transformers-5 para XLM-R (posição); o consertar_gte
+                # abaixo vai nos buffers. Idempotente.
+                from .compat import aplicar_shims
+                aplicar_shims()
+            extra = {"max_length": max_len} if max_len else {}
+            dt = dtype or getattr(self.cfg, "rerank_dtype", "")
+            if dt:
+                extra["model_kwargs"] = {"dtype": dt}
+            ce = CrossEncoder(nome, trust_remote_code=trust, **extra)
+            mpe = getattr(getattr(ce, "model", None), "config", None)
+            mpe = getattr(mpe, "max_position_embeddings", 0) or 0
+            atual = (getattr(ce, "max_seq_length", None)
+                     or getattr(ce, "max_length", None) or 0)
+            if mpe and atual > mpe - 2:
+                log.info("cross-encoder %s: janela %d -> %d (janela real)",
+                         nome, atual, mpe - 2)
+                if hasattr(type(ce), "max_seq_length"):
+                    ce.max_seq_length = mpe - 2
+                else:
+                    ce.max_length = mpe - 2
+            if "gte-multilingual" in nome:
+                # correção de compat transformers-5 (buffers não-persistentes +
+                # get_extended_attention_mask removido) — ver compat.py
+                from .compat import consertar_gte
+                consertar_gte(ce.model)
+            cache[nome] = ce
+        return cache[nome]
+
+    def _pontuar(self, ce, pergunta: str, docs: list[int]) -> np.ndarray:
         textos = dict(self.db.execute(
             "SELECT id, texto FROM chunks WHERE id IN (%s)"
-            % ",".join("?" * len(candidatos)), candidatos))
-        pares = [(pergunta, textos.get(c, "")) for c in candidatos]
-        scores = self._ce_model.predict(pares, batch_size=8, show_progress_bar=False)
-        ordem = np.argsort(scores)[::-1]
-        return [candidatos[i] for i in ordem[:k]]
+            % ",".join("?" * len(docs)), docs))
+        pares = [(pergunta, textos.get(c, "")) for c in docs]
+        return np.asarray(ce.predict(pares, batch_size=8,
+                                     show_progress_bar=False))
+
+    def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]:
+        """1º reranker ordena o pool inteiro; 2º (opcional, cascata §49)
+        reordena só os K primeiros — o score de um par não depende do
+        conjunto, então cortar antes não muda o score de ninguém."""
+        if not self.cfg.rerank_enabled or not candidatos:
+            return candidatos[:k]
+        ce = self._ce(self.cfg.cross_encoder_model,
+                      self.cfg.rerank_trust_remote,
+                      self.cfg.rerank_max_length)
+        scores = self._pontuar(ce, pergunta, candidatos)
+        ordem = [candidatos[i] for i in np.argsort(scores)[::-1]]
+
+        if self.cfg.rerank_2_model and self.cfg.rerank_2_k > 0:
+            k2 = min(self.cfg.rerank_2_k, len(ordem))
+            ce2 = self._ce(self.cfg.rerank_2_model,
+                           self.cfg.rerank_2_trust_remote,
+                           self.cfg.rerank_2_max_length)
+            s2 = self._pontuar(ce2, pergunta, ordem[:k2])
+            topo = [ordem[:k2][i] for i in np.argsort(s2)[::-1]]
+            ordem = topo + ordem[k2:]        # nada é perdido, só atrasado
+        return ordem[:k]
 
     # ---------- pipeline completo ----------
-    def buscar(self, pergunta: str, top_k: int | None = None) -> list[SearchHit]:
-        """Denso -> pool de k1 -> reranker multilíngue -> top_k.
+    _CITACAO = re.compile(r"\(brasil[^)]*\)")
 
-        A ordem é o que foi medido, não a ordem da literatura. Ver a tabela
-        em config.py: com o reranker PT, o pool denso-20 chega a 100% @5
-        enquanto a fusão RRF chega a 94,1% e o denso-50 a 84,2%.
+    # Seções de bibliografia/backmatter (§51). O título normalizado é
+    # exatamente um destes — é a seção de referências do PDF, não conteúdo.
+    # 139 chunks (6,3% do corpus) e ZERO deles é resposta de qualquer uma
+    # das 19 perguntas de vigilância. Deixar eles no pool faz o reranker
+    # gastar score (e o prompt gastar prefill) com citações.
+    _BACKMATTER = frozenset({
+        "referencias", "sumario", "lista de siglas", "glossario",
+        "bibliografia", "sumario geral", "lista de siglas e abreviaturas",
+    })
+
+    def _eh_backmatter(self, cid: int) -> bool:
+        cache = getattr(self, "_backmatter_cache", None)
+        if cache is None:
+            cache = self._backmatter_cache = {}
+        v = cache.get(cid)
+        if v is None:
+            row = self.db.execute("SELECT titulo FROM chunks WHERE id=?",
+                                  (cid,)).fetchone()
+            v = Retriever._normalizar(row[0] if row else "") in self._BACKMATTER
+            cache[cid] = v
+        return v
+
+    def _sem_backmatter(self, ordem: list[int]) -> list[int]:
+        return [cid for cid in ordem if not self._eh_backmatter(cid)]
+
+    @staticmethod
+    def _normalizar(texto: str) -> str:
+        """Identidade textual: minúsculo, sem acento, sem citação
+        "(Brasil, 2020o)", sem pontuação, espaços colapsados.
+
+        O corpus INTEIRO, não um prefixo: as definições de caso de dengue,
+        chikungunya e Zika começam com a mesma frase ("Indivíduo que resida em
+        área onde se registrem casos de...") e uma chave de 300 caracteres
+        fundia as três em uma — apagando conteúdo diferente e chegando a
+        descartar o próprio ouro da dengue do pool."""
+        t = "".join(c for c in unicodedata.normalize("NFKD", texto.lower())
+                    if not unicodedata.combining(c))
+        t = Retriever._CITACAO.sub(" ", t)
+        return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", t))
+
+    def _chave_dedup(self, cid: int) -> str:
+        cache = getattr(self, "_dedup_cache", None)
+        if cache is None:
+            cache = self._dedup_cache = {}
+        k = cache.get(cid)
+        if k is None:
+            row = self.db.execute("SELECT corpo FROM chunks WHERE id=?",
+                                  (cid,)).fetchone()
+            k = hashlib.md5(self._normalizar(row[0] if row else "").encode()
+                            ).hexdigest()
+            cache[cid] = k
+        return k
+
+    def _sem_duplicatas(self, ordem: list[int]) -> list[int]:
+        """Mantém o primeiro representante de cada texto quase idêntico, na
+        ordem em que chegam (que é a ordem do RRF). Gêmeos disputam vaga no
+        prompt: medido (§50.10) — tirar 1,9 par por consulta e subir o @3 de
+        84,2 para 89,5 sem mexer no @5."""
+        vistos: set[str] = set()
+        fica: list[int] = []
+        for cid in ordem:
+            k = self._chave_dedup(cid)
+            if k in vistos:
+                continue
+            vistos.add(k)
+            fica.append(cid)
+        return fica or list(ordem)
+
+    def buscar(self, pergunta: str, top_k: int | None = None) -> list[SearchHit]:
+        """BM25-20 + denso-20 -> RRF -> reranker PT -> top_k.
+
+        A ordem é o que foi medido (§49), não a ordem da literatura. Com o
+        reranker PT-v2 a fusão dá @3 84,2 / @5 89,5 com o @10 em 94,7; com
+        o mmarco ela derruba o @3 para 78,9. top_k_final=5 (e não 3)
+        porque @3 < @5 em todos os pipelines com menos de 9,3 s de rerank.
         """
         top_k = top_k or self.cfg.top_k_final
         k1 = self.cfg.top_k_denso
@@ -230,18 +431,40 @@ class Retriever:
         origens: dict[int, list[str]] = {}
 
         if self.cfg.fusao == "rrf":
-            # Mantido para teste A/B, desligado por padrão. Ver config.py.
+            # Fusão por RANQUE (Cormack 2009): não precisa calibrar escala
+            # entre BM25 (ilimitado) e cosseno. k=60 é o default medido como
+            # near-optimal; pesos afinados vencem em 20/20 indexações (arXiv
+            # 2609.22770) mas com n=19 seria overfitting.
             bm25 = self.buscar_bm25(pergunta, k1)
             for lista, nome in ((bm25, "bm25"), (denso, "denso")):
                 for pos, cid in enumerate(lista, start=1):
                     score[cid] = score.get(cid, 0.0) + 1.0 / (self.cfg.rrf_k + pos)
                     origens.setdefault(cid, []).append(nome)
-            pool = sorted(score, key=score.get, reverse=True)[:k1]
+            # Corte do pool: 0 = união inteira (ver config.top_k_pool). O
+            # corte em 20 descartava o ouro da #18, que é o BM25-20 #20 e cai
+            # em 33/33 no RRF — o pt-v2 o promove a 5º quando não é jogado
+            # fora (§50.4: @5 89,5 -> 94,7 com a anotação corrigida).
+            # Dedup ANTES do corte: os gêmeos de texto ocupam a mesma vaga
+            # (§50.10).
+            corte = self.cfg.top_k_pool if self.cfg.top_k_pool > 0 else len(score)
+            ordem = sorted(score, key=score.get, reverse=True)
+            if self.cfg.pool_sem_backmatter:
+                ordem = self._sem_backmatter(ordem)
+            if self.cfg.pool_dedup:
+                ordem = self._sem_duplicatas(ordem)
+            pool = ordem[:corte]
         else:
-            # só denso. O score aqui é a similaridade de cosseno, não RRF,
-            # e serve para ordenar e para o CitationGuard ter um limiar.
+            # só denso. O score aqui é a similaridade de cosseno, não RRF.
+            # serve para ordenar e para o limiar de contexto em context.py
+            # (SCORE_MINIMO=1e-4: passa para os dois tipos de score, mas
+            # um limiar futuro precisa saber em que escala está).
             sims = self._similaridade(pergunta)
-            pool = denso
+            score = {cid: 1.0 for cid in denso}
+            pool = list(denso)
+            if self.cfg.pool_sem_backmatter:
+                pool = self._sem_backmatter(pool)
+            if self.cfg.pool_dedup:
+                pool = self._sem_duplicatas(pool)
             for cid in denso:
                 score[cid] = float(sims.get(cid, 0.0)) if sims else 1.0
                 origens[cid] = ["denso"]

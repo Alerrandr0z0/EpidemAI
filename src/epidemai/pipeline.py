@@ -23,14 +23,52 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 
 from .config import Settings, settings
 from .context import INSTRUCOES, SEM_RESPOSTA, build_context
 from .guard import CitationGuard
-from .llm_client import LlmClient, montar_mensagens
+from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .retrieval import Retriever
 
 log = logging.getLogger(__name__)
+
+
+# ---------- montadores de payload (única fonte de cada forma) ----------
+def _fontes(blocos) -> list[dict]:
+    """`[{n, citacao}]` pela POSIÇÃO no contexto (1-based, sem buracos) —
+    é a mesma lista em `/perguntar`, `/perguntar-stream` e `/buscar`,
+    e divergência aqui é o que rotula a fonte errada no frontend (§51.1)."""
+    return [{"n": i + 1, "citacao": b.citacao}
+            for i, b in enumerate(blocos)]
+
+
+def _payload_sem_resposta(hits) -> dict:
+    """RN06: abaixo do limiar a resposta é "não encontrei", nunca uma resposta
+    do modelo sem lastro no corpus. `n_hits` é len(hits), coerente com o ramo
+    DOCUMENTAL abaixo — antes era 0 fixo, o que contradizia `chunks` vir
+    preenchido (hits existem, só nenhum passou do limiar de contexto)."""
+    return {
+        "resposta": SEM_RESPOSTA,
+        "selo": "SEM_RESPOSTA",
+        "fontes": [],
+        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+        "recuperacao": {"n_hits": len(hits),
+                        "chunks": [h.como_dict() for h in hits]},
+    }
+
+
+def _payload_documental(resposta: str, blocos, guard, hits) -> dict:
+    """Contrato de resposta de `/perguntar` e do evento `fim` do stream —
+    a forma que SRAGFront consome e que NÃO pode mudar."""
+    return {
+        "resposta": resposta,
+        "selo": "DOCUMENTAL",
+        "fontes": _fontes(blocos),
+        "guard": guard.como_dict(),
+        "recuperacao": {"n_hits": len(hits),
+                        "chunks": [h.como_dict() for h in hits]},
+    }
 
 
 class RagPipeline:
@@ -82,6 +120,50 @@ class RagPipeline:
                 self._retriever.carregar_embeddings()
             return self._retriever.buscar(pergunta)
 
+    def warmup(self) -> dict:
+        """Carrega o que hoje só entra no primeiro request (§62.28).
+
+        Medido no log de metadados: o primeiro POST paga **23,2 s** de carga
+        (embedding bekko + cross-encoder pt-v2) e mais ~4 s de kernel frio do
+        motor — o serviço sobe em 4 s e o primeiro usuário paga a diferença.
+        Aqui a diferença é paga no boot, uma vez, por deploy.
+
+        Idempotente e nunca fatally: LLM fora do ar só vira `llm_erro`, porque
+        um warmup que derruba o boot seria pior que o frio que ele evita. O
+        guard de retorno é o **mesmo** request: nenhum texto muda, nenhum
+        prompt muda — o que muda é QUANDO o peso é carregado.
+
+        Devolve a fase e o tempo de cada uma (vai para o log de boot).
+        """
+        marcas: dict = {}
+        if self._retriever is None:
+            return {"erro": self.erro_indice or "índice RAG indisponível"}
+        t0 = time.perf_counter()
+        with self._lock:
+            if self._retriever._V is None:
+                self._retriever.carregar_embeddings()
+            marcas["embeddings_s"] = round(time.perf_counter() - t0, 2)
+        if self.cfg.rerank_enabled:
+            t0 = time.perf_counter()
+            try:
+                self._retriever._ce(self.cfg.cross_encoder_model,
+                                    self.cfg.rerank_trust_remote,
+                                    self.cfg.rerank_max_length)
+            except Exception as e:  # noqa: BLE001 - warmup não derruba o boot
+                marcas["cross_encoder_erro"] = str(e)[:120]
+            marcas["cross_encoder_s"] = round(time.perf_counter() - t0, 2)
+        t0 = time.perf_counter()
+        try:
+            # 1 token basta para aquecer prefill + primeiro passo de decode;
+            # gerar mais só alonga o boot. É a mesma rota do cliente real.
+            self.llm.chat([{"role": "user", "content": "ok"}], max_tokens=1)
+            marcas["llm_s"] = round(time.perf_counter() - t0, 2)
+        except Exception as e:  # noqa: BLE001 - LLM pode estar fora do ar
+            marcas["llm_erro"] = str(e)[:120]
+        marcas["total_s"] = round(
+            sum(v for k, v in marcas.items() if k.endswith("_s")), 2)
+        return marcas
+
     def buscar(self, pergunta: str) -> dict:
         """Recuperação pura, sem LLM. Para depurar o ranking isoladamente."""
         hits = self.recuperar(pergunta)
@@ -90,32 +172,142 @@ class RagPipeline:
             "pergunta": pergunta,
             "contexto": contexto,
             "n_hits": len(hits),
-            "blocos": [{"n": i + 1, "citacao": b.citacao} for i, b in enumerate(blocos)],
+            "blocos": _fontes(blocos),
             "chunks": [h.como_dict() for h in hits],
         }
 
     # ---------- pipeline completo ----------
-    def responder(self, pergunta: str, historico=None) -> dict:
+    def responder_stream(self, pergunta: str, historico=None, midia=None):
+        """Itera a resposta token a token e emite os eventos no fim.
+
+        O ganho é de **latência percebida** (§54.1), e o que ele vale no
+        caminho real foi remedido em 2026-10-17 (3 perguntas, stream e
+        não-stream na mesma pergunta, `taskset -c 0,2,4,6`, LLM no ar):
+
+            recuperação (índice + rerank + empacotamento)   1,2 s
+            prefill até o 1º token                          3,9-5,8 s
+            --------------------------------------------------------
+            1º token, medido do POST                        5,1-7,0 s
+            total do stream                                 8,5-12,1 s
+            total do não-stream                             8,6-12,2 s
+            --------------------------------------------------------
+            **ganho percebido = total - 1º token             3,4-5,2 s**
+
+        Três controles que fazem esses números valerem:
+
+        1. **O stream é de graça.** Total do stream e do não-stream batem
+           dentro de 0,4 s (10,71/11,09; 8,54/8,59; 12,13/12,15) — ligar o
+           streaming não custa throughput.
+        2. **O texto não muda.** 620/620, 618/618 e 809/809 chars, nas três.
+        3. **O tamanho da resposta é controlado**, porque é ele que faz a
+           variância: 131 chars / 39 tokens dão 8,5 s; 872 chars / 253 tokens
+           dão 13,9 s (data/sweep/latencia_e2e.json).
+
+        **Correção 2026-10-17 do número que estava aqui.** O docstring dizia
+        "primeiro token chega ~1,0 s". O número vem do §54.1, que é real, mas
+        foi medido com um prompt **sem contexto**: o experimento mandava
+        `f"Pergunta: {pergunta}\n\nResponda em 2 frases."`, sem as instruções de
+        sistema e sem os ~1.000 tokens recuperados. Prefill de 30 tokens dá
+        1,1 s; prefill de 1.000 tokens dá a tabela acima. O ganho percebido
+        real é ~4 s, não ~9 s — o feature continua valendo, mas por outro
+        valor. (O cabeçalho de `llm_client.chat_stream` já dizia "prefill 2,7 s
+        + primeiro token 6,0 s", bem mais perto do caminho de produção. Os
+        dois docstrings divergiam, e o errado era este.)
+
+        Não há truque de relógio aqui — o trabalho de recuperação e de prefill
+        acontece ANTES do primeiro evento, então o evento `inicio` mede só
+        isso, e (1º `delta` - `inicio`) dá o prefill de verdade.
+
+        Protocolo (SSE, um `data:` por evento):
+
+            {"tipo": "inicio", "n_hits": N, "fontes": [...], "contexto_chars": C}
+            {"tipo": "delta", "texto": "..."}        # repetido
+            {"tipo": "fim", "selo": ..., "guard": {...}, "resposta": "..."}
+
+        Medido hoje: 41 a 61 `delta` para 618 a 809 chars de resposta, ou seja
+        ~12 chars (~3-4 tokens) por evento. **O `delta` não é um token** —
+        quem contar tokens por evento chega a ~1/4 do valor real.
+
+        Por que o `guard` vem no `fim` e não no meio: o `CitationGuard`
+        verifica a resposta INTEIRA, então reprovar exigiria reescrever texto
+        já entregue ao usuário — o que §49 registrou como proibido (o guard
+        marca, não corrige). Emitir os números sem lastro antes do veredito é
+        coerente com essa regra: o selo chega logo atrás do último token, e o
+        frontend decide o que exibir.
+
+        Retorna também a lista de fontes e o selo, para o chamador montar o
+        cabeçalho HTTP antes de o corpo começar -- é o que permite mostrar as
+        fontes enquanto o modelo ainda está escrevendo.
+        """
+        hits = self.recuperar(pergunta)
+        contexto, blocos = build_context(hits)
+        fontes = _fontes(blocos)
+
+        if not blocos:
+            # RN06 — ver `_payload_sem_resposta`.
+            yield {"tipo": "inicio", "n_hits": len(hits), "fontes": [],
+                   "contexto_chars": 0}
+            yield {"tipo": "fim", "resposta": SEM_RESPOSTA, "selo": "SEM_RESPOSTA",
+                   "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                   "fontes": [],
+                   "recuperacao": {"n_hits": len(hits),
+                                   "chunks": [h.como_dict() for h in hits]}}
+            return
+
+        mensagens = montar_mensagens(pergunta, contexto, historico, INSTRUCOES,
+                                     midia=midia)
+        yield {"tipo": "inicio", "n_hits": len(hits), "fontes": _fontes(blocos),
+               "contexto_chars": len(contexto)}
+
+        # guard provisório: o mesmo regex sobre o texto já entregue, para o
+        # frontend poder marcar enquanto escreve. Não reprova (um `9` pode
+        # virar `9,5%` nos próximos tokens); o veredito definitivo é o do
+        # `fim`.
+        parcial, sem_lastro_vistos = "", set()
+        guard_parcial = CitationGuard(contexto)      # o contexto não muda
+        try:
+            for pedaco in self.llm.chat_stream(mensagens):
+                parcial += pedaco
+                yield {"tipo": "delta", "texto": pedaco}
+                novos = set(guard_parcial
+                            .verificar_parcial(parcial).numeros_sem_lastro)
+                if novos - sem_lastro_vistos:
+                    sem_lastro_vistos |= novos
+                    yield {"tipo": "aviso_guard", "provisorio": True,
+                           "numeros_sem_lastro": sorted(sem_lastro_vistos),
+                           "aviso": ("número sem lastro no contexto até aqui; "
+                                     "pode completar nos próximos tokens")}
+        except LlmIndisponivel as e:
+            log.warning("stream interrompido: %s", e)
+            if not parcial:
+                yield {"tipo": "fim", "resposta": SEM_RESPOSTA,
+                       "selo": "SEM_RESPOSTA", "fontes": fontes,
+                       "guard": {"aprovado": False,
+                                 "numeros_sem_lastro": [],
+                                 "aviso": f"LLM indisponível: {e}"}}
+                return
+            # resposta parcial: entrega o que tem, marcada como incompleta
+            yield {"tipo": "fim", "resposta": parcial, "selo": "PARCIAL",
+                   "fontes": fontes,
+                   "guard": CitationGuard(contexto).verificar(parcial).como_dict()}
+            return
+
+        resposta = parcial
+        guard = CitationGuard(contexto).verificar(resposta)
+        if not guard.aprovado:
+            log.warning("stream: guard reprovou: %s", guard.numeros_sem_lastro)
+        yield {"tipo": "fim", **_payload_documental(resposta, blocos, guard, hits)}
+
+    def responder(self, pergunta: str, historico=None, midia=None) -> dict:
         hits = self.recuperar(pergunta)
         contexto, blocos = build_context(hits)
 
         if not blocos:
-            # RN06: abaixo do limiar a resposta é "não encontrei", nunca uma
-            # resposta do modelo sem lastro no corpus.
-            #
-            # n_hits é len(hits), coerente com o ramo DOCUMENTAL abaixo. Antes
-            # era 0 fixo, o que contradizia `chunks` vir preenchido — hits
-            # existem, só que nenhum passou do limiar de contexto.
-            return {
-                "resposta": SEM_RESPOSTA,
-                "selo": "SEM_RESPOSTA",
-                "fontes": [],
-                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
-                "recuperacao": {"n_hits": len(hits),
-                                "chunks": [h.como_dict() for h in hits]},
-            }
+            # RN06 — ver `_payload_sem_resposta`.
+            return _payload_sem_resposta(hits)
 
-        mensagens = montar_mensagens(pergunta, contexto, historico, INSTRUCOES)
+        mensagens = montar_mensagens(pergunta, contexto, historico, INSTRUCOES,
+                                     midia=midia)
         resposta = self.llm.chat(mensagens)
         guard = CitationGuard(contexto).verificar(resposta)
 
@@ -123,15 +315,7 @@ class RagPipeline:
             # o guard NÃO reescreve a resposta: marca e deixa o usuário ver
             log.warning("guard reprovou: %s", guard.numeros_sem_lastro)
 
-        return {
-            "resposta": resposta,
-            "selo": "DOCUMENTAL",
-            "fontes": [{"n": i + 1, "citacao": b.citacao}
-                       for i, b in enumerate(blocos)],
-            "guard": guard.como_dict(),
-            "recuperacao": {"n_hits": len(hits),
-                            "chunks": [h.como_dict() for h in hits]},
-        }
+        return _payload_documental(resposta, blocos, guard, hits)
 
 
 _pipeline: RagPipeline | None = None

@@ -11,6 +11,13 @@
 #
 # O índice (data/epidemai.db) também entra por volume: é estado, e o
 # serviço abre em modo somente-leitura.
+#
+# LLM: em produção o serviço usa o wrapper (src/epidemai/wrapper_litert.py),
+# não o `litert-lm serve` oficial — o oficial paga +0,49 s/request e ignora
+# `max_tokens` (§62.17, §62.18). O wrapper roda no mesmo venv do runtime
+# (`~/.litert-lm/lrt`) e fala o mesmo protocolo SSE, então a troca é transparente
+# para o cliente. O container usa 4 threads (cpus: 4.0) e --host 0.0.0.0
+# (o default loopback é só para o host, §Dockerfile).
 
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -48,26 +55,38 @@ CMD ["python", "-m", "uvicorn", "epidemai.api:app", \
 
 # ------------------------------------------------------------------ LLM
 FROM base AS llm
-# litert_lm 0.18.0 é o mesmo build que roda localmente (llm/lrt). Instalar
+# litert_lm 0.18.0 é o mesmo build que roda localmente (~/.litert-lm/lrt). Instalar
 # pelo pip em vez de copiar o venv evita o shebang absoluto, que aponta para
 # um caminho do meu $HOME e não existe dentro do container.
 RUN pip install "litert_lm==0.18.0"
 
 COPY llm/config.json /srv/config.json
+COPY src/epidemai/wrapper_litert.py /srv/wrapper_litert.py
 # TMPDIR é exigido pelo runtime; sem ele ele cai em /tmp do container.
 ENV TMPDIR=/tmp
 
 EXPOSE 8081
+# /v1/models responde antes do engine existir, então o healthcheck não prova
+# que o modelo carregou; é só liveness. A carga real acontece no 1º request.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=3 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8081/v1/models', timeout=8).status==200 else 1)"
 
-# Invocação por módulo e não pelo console script: o entry point gerado pelo
-# pip tem shebang para o python da imagem, mas o caminho é implícito.
+# O wrapper roda no venv do runtime no host, mas aqui o python da imagem já
+# tem litert_lm (pip). O wrapper fala o mesmo protocolo SSE que o servidor
+# oficial, então a troca é transparente para o cliente.
 #
-# --host 0.0.0.0 é OBRIGATÓRIO aqui. O default do litert-lm é 127.0.0.1, que
-# dentro do container significa loopback do próprio container: nem o port
-# mapping do Docker nem o serviço `api` do compose alcançam (verificado —
-# escutava 0100007F:1F91 e ficava inalcançável). No host o default loopback
-# está certo; no container, não.
-CMD ["python", "-c", "from litert_lm_cli.main import main; import sys; sys.exit(main())", \
-     "--config", "/srv/config.json", "serve", "--host", "0.0.0.0", "--port", "8081"]
+# --host 0.0.0.0: o default loopback é só para o host (ver o original).
+# --threads 4: o container tem cpus: 4.0; 8 threads seria oversubscription.
+# --fila-max 4 --fila-timeout 120: admissão (§62.27).
+# --meta-log /srv/data/wrapper_meta.jsonl: persistido no volume ./data.
+# Imagem é o padrão (fatia B, só imagem): vision_backend no Engine. O texto
+# continua no mesmo caminho; o A/B mediu TTFT/total dentro do ruído e +~150 MB
+# de RSS. `--sem-midia` desliga para A/B ou deployment com pouca memória; aí
+# request com imagem recebe 400 antes do stream. Áudio saiu do escopo
+# (microfone/HTTPS e ganho menor).
+RUN mkdir -p /srv/llm
+CMD ["python", "/srv/wrapper_litert.py", \
+     "--host", "0.0.0.0", "--port", "8081", \
+     "--janela", "4096", "--threads", "4", \
+     "--fila-max", "4", "--fila-timeout", "120", \
+     "--meta-log", "/srv/data/wrapper_meta.jsonl"]

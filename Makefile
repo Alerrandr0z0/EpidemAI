@@ -37,6 +37,11 @@ ESPERA_SERV ?= 90
 ESPERA_AQUECER ?= 300
 AQUECER        ?= 1
 LLM_MODELO     ?= gemma-4-E2B-it.litertlm
+# Perfis de tuning do server (um server por vez, nunca dois):
+#   LLM_CONFIG=llm/perfis/maki.json     make llm   (agente de código, 8k)
+#   LLM_CONFIG=llm/perfis/rag-leve.json make llm   (RAG puro, 4k, 4 threads)
+# O default é o config.json canônico (8k/8 threads), que o Docker COPYa.
+LLM_CONFIG     ?= llm/config.json
 
 # src para o pacote; experiments para os scripts de medição (não entram no wheel)
 export PYTHONPATH      := src:experiments
@@ -84,16 +89,22 @@ serve:  ## sobe a API do RAG (:8002) e espera o /health
 	fi
 
 serve-parar:  ## derruba a API do RAG
-	@pgrep -f "uvicorn epidema[i].api:app" | while read p; do kill $$p 2>/dev/null; done; \
-	 echo "  EpidemAI parado"
+	@pids=$$(pgrep -f "uvicorn epidema[i].api:app" 2>/dev/null); \
+	for p in $$pids; do kill $$p 2>/dev/null; done; \
+	for p in $$pids; do \
+	  for i in $$(seq 1 20); do kill -0 $$p 2>/dev/null || break; sleep 0.5; done; \
+	  kill -9 $$p 2>/dev/null || true; \
+	done; \
+	echo "  EpidemAI parado"
 
 # ---------- modelo ----------
 llm:  ## sobe o LiteRT-LM (:8081), espera o /v1/models e aquece o engine
+	@echo "  LiteRT-LM: perfil em uso: $(LLM_CONFIG)"
 	@if ss -lnt 2>/dev/null | grep -q ':8081'; then \
 	  echo "  LiteRT-LM já no ar (:8081) — não subi segundo"; \
 	else \
-	  $(CPU) env GGML_VK_VISIBLE_DEVICES=-1 TMPDIR=$(CURDIR)/llm \
-	    nohup ./llm/lrt/bin/litert-lm --config llm/config.json serve --port 8081 \
+	  $(CPU) env GGML_VK_VISIBLE_DEVICES=-1 TMPDIR=$(HOME)/.litert-lm \
+	    nohup $(HOME)/.litert-lm/lrt/bin/litert-lm --config $(LLM_CONFIG) serve --port 8081 \
 	    > $(LOG_LLM) 2>&1 & \
 	  bash scripts/esperar.sh http://127.0.0.1:8081/v1/models $(ESPERA_LLM) LiteRT-LM \
 	    || { echo "  veja: tail -20 $(LOG_LLM)"; exit 1; }; \
@@ -106,7 +117,7 @@ llm:  ## sobe o LiteRT-LM (:8081), espera o /v1/models e aquece o engine
 	@if [ "$(AQUECER)" = "1" ]; then \
 	  printf "  LiteRT-LM: aquecendo o engine (primeira inferência) "; \
 	  t0=$$(date +%s); \
-	  if curl -s --max-time $(ESPERA_AQUECER) http://127.0.0.1:8081/v1/chat/completions \
+	  if curl -s -f --max-time $(ESPERA_AQUECER) http://127.0.0.1:8081/v1/chat/completions \
 	       -H 'Content-Type: application/json' \
 	       -d '{"model":"$(LLM_MODELO)","messages":[{"role":"user","content":"ok"}],"max_tokens":1}' \
 	       -o /dev/null; then \
@@ -117,8 +128,13 @@ llm:  ## sobe o LiteRT-LM (:8081), espera o /v1/models e aquece o engine
 	fi
 
 llm-parar:  ## derruba o servidor do LLM
-	@pgrep -f "litert-[l]m" | while read p; do kill $$p 2>/dev/null; done; \
-	 echo "  LiteRT-LM parado"
+	@pids=$$(pgrep -f "litert-[l]m" 2>/dev/null; pgrep -f "wrapper_[l]itert" 2>/dev/null); \
+	for p in $$pids; do kill $$p 2>/dev/null; done; \
+	for p in $$pids; do \
+	  for i in $$(seq 1 40); do kill -0 $$p 2>/dev/null || break; sleep 0.5; done; \
+	  kill -9 $$p 2>/dev/null || true; \
+	done; \
+	echo "  LiteRT-LM/wrapper parado"
 
 # ---------- indexação ----------
 indexar:  ## reindexa os PDFs e roda o gate (aborta se algo sujar)

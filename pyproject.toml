@@ -14,11 +14,31 @@ dependencies = [
     "sentence-transformers>=6.1",
     "torch>=2.14",
     "numpy>=2.0",
+    # BM25 lexical (§25): bm25s = Lucene BM25 exato em matriz esparsa;
+    # PyStemmer = Snowball PT em C. Medido: +10,5 pp @1 contra sem stemming.
+    "bm25s>=0.3.13",
+    "PyStemmer>=3.1",
 ]
 
 [project.optional-dependencies]
-# cross-encoder roda em CPU ao lado do LLM; medido em 620 ms para 20 pares
-rerank = ["sentence-transformers>=6.1"]
+# cross-encoder roda em CPU ao lado do LLM; medido em 620 ms para 20 pares.
+# O extra `rerank` foi REMOVIDO em 2026-10-19: `sentence-transformers` já é
+# dependência obrigatória de produção (retrieval.py importa o CrossEncoder
+# no caminho de toda pergunta), então um extra "opcional" para ela era
+# documentação enganosa — ninguém em `grep` instala esse extra.
+# Suíte de caracterização (tests/, 149 testes coletados, ~1,5 s). Não precisa
+# de modelo, nem de índice, nem de LLM no ar: o `retriever` do conftest troca
+# o lado denso por um vetor determinístico. Sem isso aqui, `pytest` não está
+# no ambiente e a suíte não roda.
+test = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# `conftest.py` é importado pelos testes como módulo (`from conftest import
+# hit`), então `tests/` precisa estar no path — resolvedor `pythonpath` do
+# pytest 7+, sem precisar do pacote instalado em modo editável.
+pythonpath = ["src", "tests"]
+addopts = "--strict-markers"
 
 [project.scripts]
 # `epidemai-serve` é atalho para `uvicorn epidemai.api:app`
