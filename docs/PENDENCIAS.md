@@ -5728,3 +5728,47 @@ Ou seja: o painel estava no DOM, clicável, e mesmo assim invisível.
 - Em viewport estreito o painel ocupa a largura disponível menos 16 px.
 - A caixa ainda mostra **trecho**, não o PDF renderizado; a paridade de
   documento ao lado (NotebookLM) continua fora de escopo.
+
+## §75 — Refinamento de UI/UX do chat (estilo Claude, arejado)  ✅ IMPLEMENTADO (2026-10-22)
+
+### 75.1 A direção
+
+Com o bug do painel resolvido (§74), o que restava era o gosto visual. A
+escolha foi **chat refinado** (Claude/ChatGPT) e **arejado**: conversa
+mesma, leitura confortável.
+
+### 75.2 O que mudou
+
+- **Coluna de leitura** de `max-w-3xl` (era `max-w-5xl`): ~70 caracteres por
+  linha, que é onde o olho cansa menos. A conversa não é mais uma caixa
+  com borda; é uma coluna na página.
+- **Assistente sem balão.** Avatar quadrado `SV` + texto. O selo epistêmico
+  virou pílula com ponto; `copiar`/`tentar de novo` são botões discretos.
+- **Usuário com balão neutro** (cinza, não azul), com a imagem anexada
+  dentro e a hora discreta embaixo.
+- **Tipografia arejada:** corpo do markdown em 15 px com entrelinha 1,75
+  (`leading-7`), parágrafos e listas com mais respiro.
+- **Citações menores** (16 px) e mais discretas, ainda clicáveis/hover.
+- **Compositor como barra flutuante:** textarea largo, botão de imagem
+  discreto à esquerda, contador de caracteres e botão circular de enviar
+  (`↑`) à direita; `Parar` ao lado quando está gerando.
+- **Cabeçalho enxuto:** uma linha com o contexto, o status do modelo e
+  `limpar` — sem faixa pesada.
+- **Estado vazio** com título maior, subtítulo e cartões de sugestão em
+  grade, com seta no hover.
+- **Lista de fontes** em linhas compactas (número em pílula, citação
+  truncada, selo `p. N`) e trecho em área rolável.
+
+### 75.3 Provas
+
+- Front **42 testes**, `npm run check` e `npm run build` verdes; `Chat`
+  27,59 kB.
+- Backend intocado: **194 testes** no EpidemAI, **358** no SRAGBack.
+
+### 75.4 Limites
+
+- Continua sem painel de PDF ao lado (é a próxima fatia, se for pedida).
+- O painel de fonte cobre boa parte da coluna estreita; é o mesmo
+  comportamento do exemplo de referência, e fecha com `Esc` ou clique fora.
+- A coluna estreita também vale para telas largas: em monitor grande sobra
+  espaço em branco nas laterais, que é o preço da legibilidade.
