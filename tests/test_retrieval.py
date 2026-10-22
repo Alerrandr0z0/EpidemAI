@@ -19,7 +19,35 @@ import pytest
 
 from conftest import LINHAS
 
-from epidemai.retrieval import Retriever
+from epidemai.retrieval import Retriever, consulta_ancora
+
+
+# --------------------------------------------------------------------------
+# Âncora de consulta — ponte para o vocabulário do corpus
+# --------------------------------------------------------------------------
+class TestAncora:
+    """A âncora só dispara em gatilhos estreitos; o holdout não pode mudar."""
+
+    def test_janela_de_oportunidade_traz_beneficio_precoce(self):
+        q = "Qual a conduta e a janela de oportunidade do oseltamivir?"
+        ancora = consulta_ancora(q)
+        assert ancora is not None
+        assert "benefício terapêutica precoce" in ancora
+        assert "até cinco dias" in ancora
+
+    def test_shift_traz_variacoes_antigenicas(self):
+        ancora = consulta_ancora("Explique o shift antigênico do influenza.")
+        assert ancora is not None
+        assert "variações antigênicas" in ancora
+
+    def test_rearranjo_genomico_tambem_dispara(self):
+        ancora = consulta_ancora(
+            "Como ocorre o rearranjo genômico do influenza?")
+        assert ancora is not None and "variações antigênicas" in ancora
+
+    def test_sem_gatilho_nao_tem_ancora(self):
+        assert consulta_ancora(
+            "Qual o prazo para notificar um caso de SRAG?") is None
 
 
 # --------------------------------------------------------------------------

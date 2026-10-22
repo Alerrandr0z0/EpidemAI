@@ -204,6 +204,12 @@ class Settings:
     # PT-v2: com o mmarco o @3 cai para 78,9 (perde a pergunta 3).
     fusao: str = os.environ.get("EPIDEMAI_FUSAO", "rrf")
     rrf_k: int = _int("EPIDEMAI_RRF_K", 60)
+    # Expansão de consulta por sinônimos de domínio (retrieval.py). O default
+    # é ligado, mas o mapa é estreito de propósito: só dispara em termos que
+    # o corpus nomeia de outro jeito ("janela de oportunidade" -> "benefício
+    # terapêutica precoce/até 5 dias"; "shift/rearranjo" -> "variações
+    # antigênicas/pandemia"). Não é expansão genérica, que mudaria o holdout.
+    expansao_consultas: bool = _bool("EPIDEMAI_EXPANSAO", True)
 
     # --- LLM (servido pelo backend, apenas o contrato importa aqui)
     llm_url: str = os.environ.get("EPIDEMAI_LLM_URL", "http://127.0.0.1:8081/v1")

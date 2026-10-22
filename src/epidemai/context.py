@@ -150,7 +150,9 @@ def build_context(hits: list[SearchHit],
 
 SEM_RESPOSTA = (
     "Não encontrei essa informação nos guias de vigilância disponíveis. "
-    "Para dados numéricos do município de Mossoró, consulte o dashboard."
+    "O detalhamento solicitado não está no corpus; os guias cobrem definição "
+    "de caso, notificação e manejo. Para dados numéricos do município de "
+    "Mossoró, consulte o dashboard."
 )
 
 INSTRUCOES = """Você é o assistente de vigilância epidemiológica do Brasil.
@@ -163,4 +165,19 @@ REGRAS:
 - Use a sigla SRAG = Síndrome Respiratória Aguda Grave. Nunca expanda de outra forma.
 - SE = semana epidemiológica, convenção SIVEP.
 - Letalidade = óbitos / casos confirmados. Não é mortalidade.
+"""
+
+# Restrição extra só para perguntas que usam um conceito fora do vocabulário do
+# corpus (ver `retrieval.consulta_ancora`). O holdout não tem esses gatilhos e
+# continua recebendo `INSTRUCOES` byte a byte; por isso a regra não pode ser
+# global — medida em 2026-10-22, ela mudou 26/29 respostas do holdout.
+INSTRUCOES_ANCORA = """
+
+RESTRIÇÃO PARA ESTA PERGUNTA:
+- Use apenas o contexto. Não acrescente mecanismo, justificativa ou detalhe
+  que não esteja nele.
+- Se o contexto não trouxer a justificativa pedida, diga que o guia não
+  detalha em vez de completar com conhecimento externo.
+- Quando o contexto trouxer prazo, janela ou condição temporal (por exemplo,
+  "até cinco dias"), inclua o valor exato na resposta.
 """

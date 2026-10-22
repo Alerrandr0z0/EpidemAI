@@ -26,10 +26,11 @@ import threading
 import time
 
 from .config import Settings, settings
-from .context import INSTRUCOES, SEM_RESPOSTA, build_context
+from .context import INSTRUCOES, INSTRUCOES_ANCORA, SEM_RESPOSTA, build_context
 from .guard import CitationGuard
 from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
-from .retrieval import Retriever
+from .recusa import eh_recusa
+from .retrieval import Retriever, consulta_ancora
 
 log = logging.getLogger(__name__)
 
@@ -120,6 +121,31 @@ class RagPipeline:
                 self._retriever.carregar_embeddings()
             return self._retriever.buscar(pergunta)
 
+    def _empacotar(self, pergunta: str, hits):
+        """Contexto do caminho normal é por score; com âncora, por custo.
+
+        A âncora lexical é um chunk pequeno e exato que o reranker pode
+        rebaixar. O empacotamento por custo (§63.2) o mantém no orçamento e
+        descarta o chunk grande que não cabe — sem essa troca, a âncora era
+        inserida no fim e o `pula` a descartava por falta de espaço.
+        """
+        ordem = ("custo" if (self.cfg.expansao_consultas
+                             and consulta_ancora(pergunta))
+                 else "score")
+        return build_context(hits, ordem=ordem)
+
+    def _instrucoes(self, pergunta: str) -> str:
+        """Instruções do prompt; a restrição extra só existe com âncora.
+
+        O prompt global é parte do caminho textual congelado: mudá-lo alterou
+        26/29 respostas do holdout em 2026-10-22. A restrição anti-extrapolação
+        fica restrita às perguntas que usam um conceito fora do vocabulário do
+        corpus, que é exatamente onde o modelo inventou justificativa na Q2.
+        """
+        if self.cfg.expansao_consultas and consulta_ancora(pergunta):
+            return INSTRUCOES + INSTRUCOES_ANCORA
+        return INSTRUCOES
+
     def warmup(self) -> dict:
         """Carrega o que hoje só entra no primeiro request (§62.28).
 
@@ -167,7 +193,7 @@ class RagPipeline:
     def buscar(self, pergunta: str) -> dict:
         """Recuperação pura, sem LLM. Para depurar o ranking isoladamente."""
         hits = self.recuperar(pergunta)
-        contexto, blocos = build_context(hits)
+        contexto, blocos = self._empacotar(pergunta, hits)
         return {
             "pergunta": pergunta,
             "contexto": contexto,
@@ -240,7 +266,7 @@ class RagPipeline:
         fontes enquanto o modelo ainda está escrevendo.
         """
         hits = self.recuperar(pergunta)
-        contexto, blocos = build_context(hits)
+        contexto, blocos = self._empacotar(pergunta, hits)
         fontes = _fontes(blocos)
 
         if not blocos:
@@ -254,7 +280,8 @@ class RagPipeline:
                                    "chunks": [h.como_dict() for h in hits]}}
             return
 
-        mensagens = montar_mensagens(pergunta, contexto, historico, INSTRUCOES,
+        mensagens = montar_mensagens(pergunta, contexto, historico,
+                                     self._instrucoes(pergunta),
                                      midia=midia)
         yield {"tipo": "inicio", "n_hits": len(hits), "fontes": _fontes(blocos),
                "contexto_chars": len(contexto)}
@@ -293,6 +320,13 @@ class RagPipeline:
             return
 
         resposta = parcial
+        # Recusa do modelo não é resposta documental. O detector roda só no
+        # fim porque o `fim` substitui o texto acumulado no frontend; trocar
+        # antes exigiria reescrever um stream já entregue.
+        if eh_recusa(resposta):
+            log.info("stream: recusa convertida em SEM_RESPOSTA")
+            yield {"tipo": "fim", **_payload_sem_resposta(hits)}
+            return
         guard = CitationGuard(contexto).verificar(resposta)
         if not guard.aprovado:
             log.warning("stream: guard reprovou: %s", guard.numeros_sem_lastro)
@@ -300,15 +334,19 @@ class RagPipeline:
 
     def responder(self, pergunta: str, historico=None, midia=None) -> dict:
         hits = self.recuperar(pergunta)
-        contexto, blocos = build_context(hits)
+        contexto, blocos = self._empacotar(pergunta, hits)
 
         if not blocos:
             # RN06 — ver `_payload_sem_resposta`.
             return _payload_sem_resposta(hits)
 
-        mensagens = montar_mensagens(pergunta, contexto, historico, INSTRUCOES,
+        mensagens = montar_mensagens(pergunta, contexto, historico,
+                                     self._instrucoes(pergunta),
                                      midia=midia)
         resposta = self.llm.chat(mensagens)
+        if eh_recusa(resposta):
+            log.info("recusa convertida em SEM_RESPOSTA")
+            return _payload_sem_resposta(hits)
         guard = CitationGuard(contexto).verificar(resposta)
 
         if not guard.aprovado:

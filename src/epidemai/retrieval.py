@@ -63,6 +63,36 @@ class SearchHit:
         }
 
 
+# Âncoras de domínio: o corpus nomeia o conceito de outro jeito. A consulta
+# principal NÃO é alterada — isso mudaria o ranking do holdout. A âncora roda
+# só em uma busca lexical separada e entra como última vaga se o reranker
+# tiver descartado o termo exato.
+_ANCORAS = (
+    # "janela de oportunidade" não aparece no guia; o conceito que existe é
+    # "benefício da terapêutica precoce" e "até cinco dias" (chunk 462/131).
+    (("janela de oportunidade",),
+     "benefício terapêutica precoce oseltamivir até cinco dias"),
+    # O guia fala em "variações antigênicas" e potencial pandêmico, não em
+    # shift/rearranjo (chunk 116); a consulta original não chega nele.
+    (("shift", "rearranjo genomico"),
+     "variações antigênicas influenza pandemia"),
+)
+
+
+def consulta_ancora(pergunta: str) -> str | None:
+    """Consulta lexical extra para o gatilho de domínio, ou None.
+
+    É uma consulta **separada**, não um append: a pergunta original continua
+    sendo a única que o retrieval principal vê. O holdout não deve ver
+    diferença nenhuma.
+    """
+    alvo = sem_acento(pergunta)
+    for gatilhos, ancora in _ANCORAS:
+        if any(g in alvo for g in gatilhos):
+            return ancora
+    return None
+
+
 class Retriever:
     """Busca híbrida: denso (bekko) + BM25 (lexical.py) + RRF + cross-encoder."""
 
@@ -425,10 +455,13 @@ class Retriever:
         """
         top_k = top_k or self.cfg.top_k_final
         k1 = self.cfg.top_k_denso
+        ancora = (consulta_ancora(pergunta)
+                  if self.cfg.expansao_consultas else None)
 
         denso = self.buscar_denso(pergunta, k1)
         score: dict[int, float] = {}
         origens: dict[int, list[str]] = {}
+        bm25: list[int] = []
 
         if self.cfg.fusao == "rrf":
             # Fusão por RANQUE (Cormack 2009): não precisa calibrar escala
@@ -472,6 +505,29 @@ class Retriever:
         if not pool:
             return []
         rerank = self.rerank(pergunta, pool, top_k)
+
+        # Garantia lexical da âncora: a consulta separada existe para achar
+        # um conceito que o vocabulário do corpus nomeia de outro jeito. Se o
+        # BM25 dessa consulta colocou o termo no top 3 e o reranker da
+        # pergunta original o descartou, ele volta como última vaga. Sem
+        # isso, a Q2 achava o chunk 462/131 no BM25 (#1/#2), mas o reranker o
+        # deixava em 15º e o prompt continuava sem o "até cinco dias". Só
+        # roda quando o gatilho existe; o holdout não vê diferença.
+        if ancora:
+            for cid in self.buscar_bm25(ancora, k1)[:3]:
+                if cid in rerank:
+                    continue
+                if cid not in score:
+                    # A âncora pode estar fora do pool do RRF; sem um score
+                    # positivo ela seria descartada por SCORE_MINIMO no
+                    # empacotamento de contexto.
+                    score[cid] = max(score.values(), default=1.0)
+                    origens[cid] = ["ancora"]
+                if len(rerank) >= top_k:
+                    rerank = [*rerank[:-1], cid]
+                else:
+                    rerank = [*rerank, cid]
+                break
 
         # dict() do sqlite exige pares (id, linha). A subquery-seletor de 6
         # colunas quebrava com "length 6; 2 is required" — o SELECT direto

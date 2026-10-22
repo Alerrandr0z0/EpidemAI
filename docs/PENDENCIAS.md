@@ -5310,11 +5310,125 @@ O custo é ~150 MB de RSS do encoder de visão, sem latência mensurável no tex
   contexto, números da imagem no guard, aviso específico no front e selo
   `DOCUMENTAL` quando há fontes (semântica de selo ainda em aberto).
 - **Deploy:** `epidemai-llm` rebuildado e no ar com imagem default; o
-  `epidemai-api` foi atualizado por `docker cp` + restart (rebuild pendente);
-  SRAGBack de teste em `:8001` e Vite em `:5174` para validação. Nada
-  commitado.
+  `epidemai-api` foi atualizado por `docker cp` + restart (o rebuild da imagem
+  foi feito depois, no §69.4); SRAGBack de teste em `:8001` e Vite em `:5174`
+  para validação. Nada commitado.
 - **Pendência de produto:** thumbnail do anexo após o F5 (hoje só chip de
   metadados, porque o base64 é descartado); decidir se imagem deve mudar o
   selo para `PARCIAL`/`PROVISÓRIO`; medir TTFT de imagem separado do decode.
 - **Não fazer:** reintroduzir áudio sem resolver antes HTTPS/microfone e sem
   um caso de uso que pague a complexidade.
+
+## §69 — Recusa com selo correto e âncora para o vocabulário do corpus  ✅ IMPLEMENTADO (2026-10-22)
+
+### 69.1 O problema medido
+
+A avaliação das quatro perguntas de fisiopatologia mostrou dois defeitos
+distintos:
+
+| pergunta | o que acontecia | diagnóstico |
+|---|---|---|
+| Q1 (diabetes/tempestade de citocinas) | resposta dizia “não encontrei”, mas saía `DOCUMENTAL` com fontes | selo errado: `_payload_documental` era o default sempre que havia blocos |
+| Q3 (SDRA/barreira alveolocapilar) | idem | idem |
+| Q4 (shift/RT-qPCR) | idem | idem |
+| Q2 (oseltamivir/janela) | resposta citava “janela de oportunidade” e “interromper a replicação viral”, que não estavam no contexto | alucinação qualitativa: o guard só olha números |
+
+O corpus não tem fisiopatologia (varredura de 2.192 chunks: `tempestade`=0,
+`SDRA`=0, `barreira alveolocapilar`=0, `membrana hialina`=0). A recusa é
+correta; o que estava errado era o contrato da resposta. Na Q2, o chunk 462/131
+(“benefício da terapêutica precoce… mesmo se iniciado até cinco dias”) existia,
+mas o reranker não o trazia ao top 5.
+
+### 69.2 O que mudou
+
+- **Detector de recusa** (`src/epidemai/recusa.py`). Reconhece padrões de
+  recusa **no início** da resposta (“Não encontrou.”, “O contexto fornecido não
+  detalha…”, “Não há informações…”). É pós-hoc: não muda um token gerado e não
+  depende de sentinela no prompt. Resposta que começa com conteúdo e menciona
+  “não” no meio continua `DOCUMENTAL`.
+- **Selo e fontes** (`pipeline.py`). Recusa vira `SEM_RESPOSTA` com
+  `fontes: []` e a mensagem canônica de escopo. Vale para `/perguntar` e para
+  `/perguntar-stream` (no evento `fim`, que substitui o texto acumulado no
+  front).
+- **Mensagem canônica** (`context.py`). Agora diz que o detalhamento não está
+  no corpus e que os guias cobrem definição de caso, notificação e manejo —
+  em vez de só apontar o dashboard.
+- **Âncora de vocabulário** (`retrieval.consulta_ancora`). Duas _queries_
+  lexicais separadas, disparadas por gatilho estreito:
+  - “janela de oportunidade” → “benefício terapêutica precoce oseltamivir até
+    cinco dias”;
+  - “shift” / “rearranjo genômico” → “variações antigênicas influenza
+    pandemia”.
+
+  A consulta principal **não** é alterada. Se o BM25 da âncora coloca um
+  chunk no top 3 e o reranker o descartou, ele entra como última vaga. Para a
+  Q2, o chunk 462 (equivalente ao 131) entra; para a Q4, o 116 entra.
+- **Empacotamento por custo só com âncora** (`pipeline._empacotar`). A âncora
+  é pequena, mas o `ordem="score"` a colocava no fim e o `pula` a descartava
+  por orçamento. Com âncora, o contexto usa `ordem="custo"` (§63.2), que
+  mantém o trecho exato e descarta o chunk grande irrelevante.
+- **Restrição anti-extrapolação só com âncora** (`INSTRUCOES_ANCORA`). Exige
+  usar apenas o contexto, não completar justificativa com conhecimento externo
+  e incluir prazos/janelas que estejam nele. O prompt global **não** mudou.
+- **Config** (`EPIDEMAI_EXPANSAO`, default `1`). Desliga a âncora e o
+  empacotamento por custo sem tocar no resto.
+
+### 69.3 Provas
+
+**Prompt global: rejeitado por medição.** A primeira tentativa colocou as
+regras anti-extrapolação em `INSTRUCOES`, para todas as perguntas. O holdout
+caiu para **3/29 byte-idênticos** (26 respostas mudaram). A regra foi revertida;
+o código final mantém `INSTRUCOES` original e aplica a restrição apenas quando
+há âncora.
+
+**Holdout de 29 pelo caminho de produção** (`exp_holdout_wrapper.py`, API
+local no código novo, referência do §62): **28/29 byte-idênticos**. A única
+diferença é a **#14**, o laço degenerado já conhecido do §62/§63. Mesmo
+resultado do §67/§68; nenhuma divergência nova.
+
+**As quatro perguntas, pelo SRAGBack (`:8001` → EpidemAI `:8002`):**
+
+| pergunta | selo | fontes | chars | tempo | resposta |
+|---|---|---|---|---|---|
+| Q1 | `SEM_RESPOSTA` | 0 | 237 | 7,0 s | mensagem canônica de escopo |
+| Q2 | `DOCUMENTAL` | 3 | 394 | 10,0 s | inicia oseltamivir; “benefícios… até cinco dias” [Fonte 1] |
+| Q3 | `SEM_RESPOSTA` | 0 | 237 | 6,4 s | mensagem canônica |
+| Q4 | `SEM_RESPOSTA` | 0 | 237 | 6,1 s | mensagem canônica |
+
+- **Q2, contexto recuperado:** chunks `59, 134, 465, 635, 462`; com
+  `ordem="custo"`, o contexto de 3.618 chars contém “benefício” e “cinco
+  dias”. A resposta não cita mais “janela de oportunidade” nem “replicação
+  viral” como se viessem do guia.
+- **Q4:** o chunk 116 (“variações antigênicas”, “pandemia”) entra no contexto
+  (chunks `185, 484, 342, 456, 116`, 3.498 chars), mas o guia não fecha a
+  correlação com o aumento de notificações nem os critérios de diferenciação
+  sazonal/pandêmica. A recusa é honesta; é lacuna de corpus, não do detector.
+- **Stream:** Q1 gerou 5 eventos, `fim` com `SEM_RESPOSTA`/0 fontes; Q2 gerou
+  35 eventos, `fim` com `DOCUMENTAL`/3 fontes. O `fim` substitui o texto
+  parcial no front, então a recusa não fica “pela metade”.
+- **Imagem (regressão):** `/api/chat` com imagem “SRAG 2024 / 42 casos /
+  Mossoró/RN”: 11,6 s, 298 chars, leu os três dados; guard marcou `42` e
+  `2024` como `numeros_sem_lastro` (aviso específico de imagem no front).
+- **Áudio:** request antigo com `audios` continua **422** (“áudio não é
+  suportado; anexe uma imagem”).
+- **Testes:** EpidemAI **191** (eram 173; +18 de recusa, pipeline e âncora).
+  SRAGBack/front não foram alterados nesta fatia.
+
+### 69.4 Deploy e limites
+
+- **Deploy:** `epidemai-api:0.2.0` foi rebuildado do fonte e recriado; está
+  healthy em `:8002`. O `epidemai-llm` não mudou. O recreate desconecta a API
+  da rede do SRAGBack; é preciso repetir
+  `docker network connect sragback_srag_network epidemai-api` (o DNS
+  `epidemai-api` volta a resolver). SRAGBack em `:8001` e Vite em `:5174`.
+- **Limite da Q2:** a resposta cita “até cinco dias”, mas ainda lista as
+  fontes também no fim, além das citações inline. É estilo, não contrato; a
+  frase que importa está lastreada no chunk 462/131.
+- **Limite da Q4:** não foi transformada em resposta parcial porque o corpus
+  só tem o conceito adjacente (variações antigênicas), não a correlação
+  pedida. Forçar uma resposta parcial exigiria prompt específico ou ampliar o
+  corpus; a recusa é preferível a inventar.
+- **Não fazer:** voltar a mexer no `INSTRUCOES` global sem rodar o holdout
+  completo. A regra anti-extrapolação é localizada de propósito.
+- **Pendência:** decidir se a lista final de fontes da Q2 deve ser suprimida
+  quando já há citações inline; não vale mexer no prompt global por isso.
