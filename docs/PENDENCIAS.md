@@ -5561,3 +5561,52 @@ e depois abrir uma lista separada.
 - O visual ainda é uma bolha de chat, não o painel documento do NotebookLM.
   A paridade funcional das citações foi feita; a paridade de layout é uma
   decisão de produto separada.
+
+## §72 — Prévia da fonte no hover, sem sair da resposta  ✅ IMPLEMENTADO (2026-10-22)
+
+### 72.1 O problema
+
+O §71 levava ao `<details>` da fonte com `scrollIntoView`. Funcionava, mas
+tirava o leitor do ponto da frase e, em resposta longa, fazia a tela pular.
+O gesto natural é passar o mouse no número e ver a caixa ali mesmo; no toque,
+um clique deve fixar a mesma caixa.
+
+### 72.2 O que mudou
+
+- **`chatFonte.tsx`** isola o chip e a caixa. `hover`/`focus` abrem; clique
+  fixa; segundo clique, `Esc`, clique fora, rolagem ou `resize` fecham. O
+  `onMouseLeave` tem uma folga de 140 ms para o mouse atravessar o vão entre o
+  número e o texto sem a caixa sumir.
+- **Caixa posicionada em `fixed`**, com `z-index` acima do header/sidebar. O
+  topo é calculado a partir do chip; se não couber abaixo, abre acima; a
+  largura e a posição horizontal são limitadas à viewport.
+- **Conteúdo:** `Fonte N · p. N` (página omitida quando `null`), citação e
+  trecho recuperado em área rolável. Sem trecho, mostra um fallback explícito.
+- **Uma prévia por vez:** um evento interno fecha a anterior quando outro chip
+  abre, para não deixar cards fixados empilhados.
+- **`MarkdownLeve` recebe `fontes`** e passa ao chip; sem `fontes`, mantém
+  `[Fonte N]` literal. `Chat.tsx` passa `msg.fontes` e não tem mais
+  `abrirFonte`, `fontesRef`, ids por fonte nem `scrollIntoView`. A lista
+  “N fonte(s)” continua no rodapé, mas não é mais acionada pela citação.
+- **Backend não mudou.** O contrato `fontes` do §70 já bastava.
+
+### 72.3 Provas
+
+- Novo teste em `jsdom` dispara `mouseover` no chip e verifica que o diálogo
+  contém `Fonte 1 · p. 42`, a citação e o trecho.
+- Testes SSR adaptados: com `fontes`, `[Fonte 1, Fonte 2]` vira dois botões;
+  sem `fontes`, o literal é preservado; a linha final só de citações continua
+  filtrada.
+- Front **42 testes** (eram 41), `npm run check` e `npm run build` verdes;
+  `Chat` 24,44 kB (era 21,72 kB).
+- EpidemAI **193** e SRAGBack **358** sem alteração nesta fatia.
+
+### 72.4 Limites
+
+- Hover não existe no toque; lá o clique fixa a caixa. Teclado usa `focus` e
+  `Esc`.
+- A caixa mostra o trecho recuperado, não a página do PDF nem destaque exato.
+- Se o modelo citar `[Fonte 9]` e a resposta não tiver a fonte 9, o número
+  aparece, mas não há caixa para abrir — falha de geração, não de UI.
+- A posição é calculada na abertura; rolar ou redimensionar fecha em vez de
+  reposicionar. É intencional para manter o código pequeno.
