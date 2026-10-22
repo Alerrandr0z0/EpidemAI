@@ -5659,3 +5659,72 @@ usuário confirmou que o overlap não é problema.
 - Não há destaque exato do trecho no PDF; a caixa é textual.
 - Em viewport muito baixa, o painel ocupa quase toda a altura e cobre a
   citação; nesse caso, fechar (`Esc`/clique fora) é o caminho.
+
+## §74 — Painel invisível (bug de containing block) e remodelagem do chat  ✅ IMPLEMENTADO (2026-10-22)
+
+### 74.1 O bug
+
+A caixa com o trecho **não aparecia** e a conversa ganhava uma barra de
+rolagem horizontal. A causa não era o tamanho nem o `z-index`: era o
+`transform` da citação.
+
+`translate-y-[-0.28em]` na linha das citações (`chatMarkdown.tsx`) cria um
+**containing block** para os descendentes `position: fixed`. O painel da
+fonte, que é `fixed` e posicionado em coordenadas de viewport, passava a ser
+interpretado a partir do chip: nascia ~700 px à direita, fora da tela, e
+ainda alargava o documento, criando o scroll horizontal da página.
+
+Ou seja: o painel estava no DOM, clicável, e mesmo assim invisível.
+
+### 74.2 O que mudou
+
+- **Portal no `body`** (`chatFonte.tsx`). O painel é renderizado com
+  `createPortal(..., document.body)`: nenhum ancestral com `transform`,
+  `filter` ou `overflow` consegue mais deslocá-lo. As coordenadas de
+  viewport continuam válidas porque o `body` não é transformado.
+- **Sem `transform` na linha das citações.** O deslocamento de sobrescrito
+  foi para o próprio chip (`relative`/translate no botão), e a lista de
+  citações ficou sem transform.
+- **Eventos corrigidos.** Com o painel fora do chip, o "está sobre o painel?"
+  passou a checar chip **e** painel; rolar o trecho não fecha a caixa e
+  clicar dentro dela não a fecha.
+- **`overflow-x-hidden` na conversa**, para o scroll horizontal não voltar
+  por causa de qualquer conteúdo largo.
+
+### 74.3 Remodelagem da interface
+
+- **Bolha do assistente**: cartão branco de largura cheia, borda fina,
+  selo epistêmico em pílula (`DOCUMENTAL`), ações (`copiar`, `tentar de
+  novo`) com realce suave.
+- **Bolha do usuário**: pílula arredondada, sem quina quebrada, com a
+  imagem anexada dentro.
+- **Lista de fontes**: cada item é uma linha com número em pílula, citação
+  truncada em uma linha e selo `p. N`; o trecho abre em área rolável.
+- **Estado vazio**: título curto + cartões de sugestão em grade, com seta
+  no hover.
+- **Compositor**: campo dentro de um contêiner arredondado com foco
+  destacado, botões em pílula (`Enviar`/`Parar`), dica de teclado embaixo.
+- **Cabeçalho**: uma linha só — contexto dos guias, status do modelo e
+  `Limpar` como botão discreto.
+- **Altura**: o chat agora ocupa a altura útil da dobra
+  (`h-[calc(100vh-14rem)]`), com `min-h-0` na lista; o campo de escrever
+  não desce mais para fora da tela.
+
+### 74.4 Provas
+
+- Teste em `jsdom` faz o `mouseover` no chip e exige que o painel exista em
+  `document.body` e **não** dentro da conversa — é a regressão do bug.
+- Front **42 testes**, `npm run check` e `npm run build` verdes; `Chat`
+  27,33 kB (era 24,63 kB).
+- O dev server (Vite, 5174) já serve o código novo: `chatFonte.tsx` com
+  `createPortal` e `chatMarkdown.tsx` sem `translate-y`.
+- Backend intocado nesta fatia: **194 testes** no EpidemAI, **358** no
+  SRAGBack.
+
+### 74.5 Limites
+
+- O painel é um `dialog` não modal: não prende o foco nem bloqueia a
+  página. Para leitura longa, `Esc` fecha.
+- Em viewport estreito o painel ocupa a largura disponível menos 16 px.
+- A caixa ainda mostra **trecho**, não o PDF renderizado; a paridade de
+  documento ao lado (NotebookLM) continua fora de escopo.
