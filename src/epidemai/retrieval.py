@@ -35,6 +35,11 @@ from .lexical import BM25Lexical, sem_acento
 
 log = logging.getLogger(__name__)
 
+# Trecho de proveniência enviado à UI. Não entra no prompt (o prompt usa
+# `texto` completo); 1.200 chars enchem o painel de fonte sem mandar o chunk
+# inteiro no SSE. É só auditoria, então aumentar não muda ranking nem guard.
+TRECHO_UI = 1200
+
 
 @dataclass
 class SearchHit:
@@ -63,7 +68,7 @@ class SearchHit:
             "secao": self.secao,
             "origens": self.origens,
             "pagina": self.pagina,
-            "trecho": self.corpo[:400],
+            "trecho": self.corpo[:TRECHO_UI],
         }
 
 

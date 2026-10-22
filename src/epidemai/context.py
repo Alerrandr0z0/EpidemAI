@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .retrieval import SearchHit
+from .retrieval import TRECHO_UI, SearchHit
 
 # Abaixo disto o chunk não vale o custo de contexto: é ruído de chunking.
 SCORE_MINIMO = 1e-4
@@ -25,7 +25,7 @@ class ContextBlock:
     texto: str
     citacao: str
     selo: str = "DOCUMENTAL"
-    # Proveniência para a UI: a página do PDF e um trecho curto do corpo.
+    # Proveniência para a UI: a página do PDF e um trecho do corpo.
     # O trecho não entra no prompt (o prompt usa `texto`); é só auditoria.
     pagina: int | None = None
     trecho: str = ""
@@ -144,7 +144,7 @@ def build_context(hits: list[SearchHit],
                 break
             continue                     # pula e tenta o próximo
         blocos.append(ContextBlock(texto=bloco_texto, citacao=cit,
-                                   pagina=h.pagina, trecho=corpo[:400]))
+                                   pagina=h.pagina, trecho=corpo[:TRECHO_UI]))
         usados += len(bloco_texto)
 
     if not blocos:

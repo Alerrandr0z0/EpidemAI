@@ -5610,3 +5610,52 @@ um clique deve fixar a mesma caixa.
   aparece, mas não há caixa para abrir — falha de geração, não de UI.
 - A posição é calculada na abertura; rolar ou redimensionar fecha em vez de
   reposicionar. É intencional para manter o código pequeno.
+
+## §73 — Painel de fonte maior, no estilo do exemplo  ✅ IMPLEMENTADO (2026-10-22)
+
+### 73.1 O ajuste
+
+O §72 abria uma caixa de 360 px, pensada para não cobrir a resposta. O
+exemplo de referência (NotebookLM) mostra o contrário: um painel maior, que
+**pode cobrir o texto**, com o documento legível ao lado da citação. O
+usuário confirmou que o overlap não é problema.
+
+### 73.2 O que mudou
+
+- **Painel de 480 px** (`chatFonte.tsx`), com altura máxima de 460 px ou o
+  que couber na viewport. O topo é escolhido abaixo ou acima do chip; quando
+  não cabe em nenhum dos lados, ele é preso à viewport e pode cobrir a
+  resposta — comportamento intencional.
+- **Cabeçalho fixo e corpo rolável.** `Fonte N · p. N`, citação e trecho
+  ficam em um `flex` vertical com `maxHeight`; só o trecho rola, com
+  `overscroll-contain`. A sombra e o `z-index` continuam acima do
+  header/sidebar.
+- **Trecho maior:** `TRECHO_UI = 1200` em `retrieval.py`, usado por
+  `SearchHit.como_dict` e por `ContextBlock.trecho`. O `trecho` continua
+  fora do prompt (o prompt usa `texto` completo); a mudança é só de payload
+  e UI. 400 chars não enchiam o painel; 1.200 mostram o parágrafo de forma
+  útil sem mandar o chunk inteiro no SSE.
+- **Contrato inalterado:** `fontes` continua `{n, citacao, pagina, trecho}`;
+  só o tamanho de `trecho` mudou. SRAGBack e SRAGFront não precisaram de
+  campo novo.
+
+### 73.3 Provas
+
+- `/perguntar` e o evento `inicio` do SSE devolveram trechos de **1.200** e
+  **902** chars para a Q2; a fonte sem página continua com `pagina: null`.
+- Front **42 testes**, `npm run check` e `npm run build` verdes; `Chat`
+  24,63 kB (era 24,44 kB).
+- EpidemAI **194 testes**; `ruff check` limpo em `context.py` e
+  `test_context.py` (`retrieval.py` mantém avisos antigos fora desta
+  mudança); API reconstruída e `healthy`; rede `sragback_srag_network`
+  reconectada.
+- O holdout não foi rerodado: `trecho` é pós-empacotamento e não entra no
+  prompt. O caminho textual (`texto`, `INSTRUCOES`, guard) ficou intacto.
+
+### 73.4 Limites
+
+- Continua sendo um **trecho**, não o PDF nem o chunk inteiro. Para o
+  documento completo, a próxima fatia é servir o PDF e abrir na página.
+- Não há destaque exato do trecho no PDF; a caixa é textual.
+- Em viewport muito baixa, o painel ocupa quase toda a altura e cobre a
+  citação; nesse caso, fechar (`Esc`/clique fora) é o caminho.

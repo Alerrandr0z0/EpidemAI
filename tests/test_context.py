@@ -25,6 +25,7 @@ from epidemai.context import (
     build_context,
     formatar_citacao,
 )
+from epidemai.retrieval import TRECHO_UI
 
 
 def default_de(nome: str):
@@ -184,9 +185,14 @@ class TestNumeracao:
 
 class TestProveniencia:
     def test_bloco_guarda_pagina_e_trecho_para_a_ui(self):
-        _, blocos = build_context([hit(1, corpo="Z" * 500, pagina=42)])
+        _, blocos = build_context([hit(1, corpo="Z" * (TRECHO_UI + 500), pagina=42)])
         assert blocos[0].pagina == 42
-        assert blocos[0].trecho == "Z" * 400
+        assert blocos[0].trecho == "Z" * TRECHO_UI
+
+    def test_search_hit_usa_o_mesmo_limite_de_trecho(self):
+        d = hit(1, corpo="Z" * (TRECHO_UI + 10), pagina=7).como_dict()
+        assert d["pagina"] == 7
+        assert d["trecho"] == "Z" * TRECHO_UI
 
     def test_pagina_ausente_fica_none(self):
         _, blocos = build_context([hit(1)])
