@@ -52,6 +52,16 @@ def _path_ou_none(name: str, default: str) -> Path | None:
     return Path(v)
 
 
+def _obter_caminho_srag_db() -> Path:
+    env = os.environ.get("EPIDEMAI_SRAG_DB")
+    if env:
+        return Path(env)
+    caminho_proc = RAIZ / "data" / "processed" / "srag_mossoro.db"
+    if caminho_proc.exists():
+        return caminho_proc
+    return RAIZ / "data" / "srag_mossoro.db"
+
+
 @dataclass(frozen=True)
 class Settings:
     # --- corpus
@@ -63,6 +73,7 @@ class Settings:
         os.environ.get("EPIDEMAI_CACHE", str(RAIZ / "data" / "cache"))))
     schema_sivep: Path = field(default_factory=lambda: Path(
         os.environ.get("EPIDEMAI_SCHEMA", str(RAIZ / "data" / "schema_sivep.json"))))
+    srag_db: Path = field(default_factory=_obter_caminho_srag_db)
 
     # --- modelos
     embedding_model: str = os.environ.get(
@@ -210,6 +221,24 @@ class Settings:
     # terapêutica precoce/até 5 dias"; "shift/rearranjo" -> "variações
     # antigênicas/pandemia"). Não é expansão genérica, que mudaria o holdout.
     expansao_consultas: bool = _bool("EPIDEMAI_EXPANSAO", True)
+
+    # --- deepsearch (§78) — busca na web, não mais no corpus
+    # SearXNG self-hosted (container `epidemai-searxng`). Vazio DESLIGA
+    # deepsearch (a dependência `exige_searxng` responde 503).
+    searxng_url: str = os.environ.get("EPIDEMAI_SEARXNG",
+                                      "http://127.0.0.1:8888")
+    # Números da sonda §77 (roda 3, gates ativados). Mudar = re-medir no
+    # gate do §78; `deepsearch_top` é o top-N do SearXNG (a loteria do top-8
+    # derrubou duas respostas; 12 fixou), `top_contexto` é o corte pós-CE
+    # antes do empacotamento (o mesmo papel de `top_k` no corpus).
+    # prioridade pós-CE; `bonus_autoridade` pesa domínios da whitelist no rerank
+    # (decisão de produto §77) — default 0.0 DESLIGADO: só liga com A/B medido.
+    deepsearch_top: int = _int("EPIDEMAI_DEEPSEARCH_TOP", 12)
+    deepsearch_top_pool: int = _int("EPIDEMAI_DEEPSEARCH_TOP_POOL", 40)
+    # §87: com chunks de 800 chars (em vez de 2300), até 6-8 blocos cabem no orçamento
+    deepsearch_top_contexto: int = _int("EPIDEMAI_DEEPSEARCH_TOP_K", 8)
+    deepsearch_bonus_autoridade: float = float(os.environ.get(
+        "EPIDEMAI_DEEPSEARCH_BONUS_AUTORIDADE", "0"))
 
     # --- LLM (servido pelo backend, apenas o contrato importa aqui)
     llm_url: str = os.environ.get("EPIDEMAI_LLM_URL", "http://127.0.0.1:8081/v1")

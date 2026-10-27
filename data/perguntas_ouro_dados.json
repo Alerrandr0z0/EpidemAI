@@ -1,0 +1,870 @@
+[
+  {
+    "id": 1,
+    "pergunta": "Quantos casos de SRAG foram notificados em Mossoró ao todo?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {}
+    },
+    "resultado_esperado": {
+      "valor": 2445,
+      "unidade": "casos"
+    },
+    "nota": "Contagem total de registros na base de casos_srag de Mossoró (2021 a 2026)."
+  },
+  {
+    "id": 2,
+    "pergunta": "Quantos casos de COVID-19 foram confirmados no total?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "classi_fin": [
+          5
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 1519,
+      "unidade": "casos"
+    },
+    "nota": "Filtro CLASSI_FIN = 5 (SRAG por COVID-19)."
+  },
+  {
+    "id": 3,
+    "pergunta": "Quantos casos de Influenza foram confirmados?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "classi_fin": [
+          1
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 82,
+      "unidade": "casos"
+    },
+    "nota": "Filtro CLASSI_FIN = 1 (SRAG por Influenza)."
+  },
+  {
+    "id": 4,
+    "pergunta": "Qual o número total de óbitos por SRAG registrados?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "obitos_totais",
+      "filtros": {}
+    },
+    "resultado_esperado": {
+      "valor": 688,
+      "unidade": "obitos"
+    },
+    "nota": "Filtro EVOLUCAO = 2 (Óbito)."
+  },
+  {
+    "id": 5,
+    "pergunta": "Quantos pacientes foram internados em UTI?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "internacoes_uti",
+      "filtros": {}
+    },
+    "resultado_esperado": {
+      "valor": 1216,
+      "unidade": "casos"
+    },
+    "nota": "Filtro UTI = 1 (Internação em UTI: Sim)."
+  },
+  {
+    "id": 6,
+    "pergunta": "Quantos pacientes precisaram de hospitalização ao todo?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "hospitalizacoes_totais",
+      "filtros": {}
+    },
+    "resultado_esperado": {
+      "valor": 2405,
+      "unidade": "casos"
+    },
+    "nota": "Filtro HOSPITAL = 1 (Houve internação: Sim)."
+  },
+  {
+    "id": 7,
+    "pergunta": "Quantos pacientes necessitaram de suporte ventilatório?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "suporte_ventilatorio",
+      "filtros": {}
+    },
+    "resultado_esperado": {
+      "valor": 2071,
+      "unidade": "casos"
+    },
+    "nota": "Filtro SUPORT_VEN em {1, 2} (invasivo ou não-invasivo)."
+  },
+  {
+    "id": 8,
+    "pergunta": "Quantos casos foram notificados por sexo em Mossoró?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "dimensoes": [
+        "sexo"
+      ],
+      "filtros": {},
+      "ordenacao": {
+        "campo": "valor",
+        "direcao": "desc"
+      }
+    },
+    "resultado_esperado": {
+      "serie": [
+        {
+          "sexo": "M",
+          "valor": 1351
+        },
+        {
+          "sexo": "F",
+          "valor": 1093
+        },
+        {
+          "sexo": "I",
+          "valor": 1
+        }
+      ]
+    },
+    "nota": "Agrupamento por CS_SEXO (M: Masculino, F: Feminino, I: Ignorado)."
+  },
+  {
+    "id": 9,
+    "pergunta": "Quantos casos de SRAG foram notificados em 2021?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "anos_epi": [
+          2021
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 1496,
+      "unidade": "casos"
+    },
+    "nota": "Ano da data de notificação (DT_NOTIFIC) = 2021."
+  },
+  {
+    "id": 10,
+    "pergunta": "Quantos casos de SRAG foram notificados em 2024?",
+    "categoria": "contagem_univariada",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "anos_epi": [
+          2024
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 163,
+      "unidade": "casos"
+    },
+    "nota": "Ano da data de notificação (DT_NOTIFIC) = 2024."
+  },
+  {
+    "id": 11,
+    "pergunta": "Qual a distribuição anual de casos de SRAG entre 2021 e 2025?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "dimensoes": [
+        "ano_epi"
+      ],
+      "filtros": {
+        "anos_epi": [
+          2021,
+          2022,
+          2023,
+          2024,
+          2025
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "serie": [
+        {
+          "ano_epi": 2021,
+          "valor": 1496
+        },
+        {
+          "ano_epi": 2022,
+          "valor": 384
+        },
+        {
+          "ano_epi": 2023,
+          "valor": 255
+        },
+        {
+          "ano_epi": 2024,
+          "valor": 163
+        },
+        {
+          "ano_epi": 2025,
+          "valor": 133
+        }
+      ]
+    },
+    "nota": "Série temporal anual completa por DT_NOTIFIC de 2021 a 2025."
+  },
+  {
+    "id": 12,
+    "pergunta": "Qual o total de óbitos por ano entre 2021 e 2025?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "obitos_totais",
+      "dimensoes": [
+        "ano_epi"
+      ],
+      "filtros": {
+        "anos_epi": [
+          2021,
+          2022,
+          2023,
+          2024,
+          2025
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "serie": [
+        {
+          "ano_epi": 2021,
+          "valor": 485
+        },
+        {
+          "ano_epi": 2022,
+          "valor": 132
+        },
+        {
+          "ano_epi": 2023,
+          "valor": 28
+        },
+        {
+          "ano_epi": 2024,
+          "valor": 20
+        },
+        {
+          "ano_epi": 2025,
+          "valor": 20
+        }
+      ]
+    },
+    "nota": "Óbitos (EVOLUCAO = 2) agrupados por ano de notificação."
+  },
+  {
+    "id": 13,
+    "pergunta": "Quantos casos de COVID-19 foram notificados em 2021?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "anos_epi": [
+          2021
+        ],
+        "classi_fin": [
+          5
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 1201,
+      "unidade": "casos"
+    },
+    "nota": "COVID-19 (CLASSI_FIN=5) no ano de 2021."
+  },
+  {
+    "id": 14,
+    "pergunta": "Quantos casos de Influenza foram confirmados em 2022?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "anos_epi": [
+          2022
+        ],
+        "classi_fin": [
+          1
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 9,
+      "unidade": "casos"
+    },
+    "nota": "Influenza (CLASSI_FIN=1) no ano de 2022."
+  },
+  {
+    "id": 15,
+    "pergunta": "Quantas internações em UTI ocorreram no ano de 2021?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "internacoes_uti",
+      "filtros": {
+        "anos_epi": [
+          2021
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 836,
+      "unidade": "casos"
+    },
+    "nota": "UTI=1 no ano de 2021."
+  },
+  {
+    "id": 16,
+    "pergunta": "Quantos casos de SRAG ocorreram no primeiro semestre de 2021?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "periodo": {
+          "de": "2021-01-01",
+          "ate": "2021-06-30"
+        }
+      }
+    },
+    "resultado_esperado": {
+      "valor": 1303,
+      "unidade": "casos"
+    },
+    "nota": "Período fechado entre 01/01/2021 e 30/06/2021."
+  },
+  {
+    "id": 17,
+    "pergunta": "Em qual ano houve o maior pico de notificações de SRAG?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "dimensoes": [
+        "ano_epi"
+      ],
+      "filtros": {},
+      "ordenacao": {
+        "campo": "valor",
+        "direcao": "desc"
+      },
+      "limite": 1
+    },
+    "resultado_esperado": {
+      "ano_epi": 2021,
+      "valor": 1496,
+      "unidade": "casos"
+    },
+    "nota": "Pico histórico absoluto em Mossoró ocorreu em 2021 com 1.497 notificações."
+  },
+  {
+    "id": 18,
+    "pergunta": "Quantos óbitos por COVID-19 foram confirmados em 2021?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "obitos_totais",
+      "filtros": {
+        "anos_epi": [
+          2021
+        ],
+        "classi_fin": [
+          5
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 366,
+      "unidade": "obitos"
+    },
+    "nota": "CLASSI_FIN=5, EVOLUCAO=2 no ano de 2021."
+  },
+  {
+    "id": 19,
+    "pergunta": "Qual mês teve mais casos notificados de SRAG em 2023?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "dimensoes": [
+        "mes"
+      ],
+      "filtros": {
+        "anos_epi": [
+          2023
+        ]
+      },
+      "ordenacao": {
+        "campo": "valor",
+        "direcao": "desc"
+      },
+      "limite": 1
+    },
+    "resultado_esperado": {
+      "mes": "05",
+      "mes_nome": "Maio",
+      "valor": 58,
+      "unidade": "casos"
+    },
+    "nota": "Em 2023, o pico sazonal foi em maio (65 casos), seguido de abril (44 casos)."
+  },
+  {
+    "id": 20,
+    "pergunta": "Quantos casos foram notificados no ano de 2026?",
+    "categoria": "temporal_comparativo",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "anos_epi": [
+          2026
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 0,
+      "unidade": "casos"
+    },
+    "nota": "Base contém 1 caso notificado em 06/01/2026."
+  },
+  {
+    "id": 21,
+    "pergunta": "Quais são os 5 bairros com mais casos notificados de SRAG em Mossoró?",
+    "categoria": "territorial_demografico",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "dimensoes": [
+        "bairro"
+      ],
+      "filtros": {},
+      "ordenacao": {
+        "campo": "valor",
+        "direcao": "desc"
+      },
+      "limite": 5
+    },
+    "resultado_esperado": {
+      "serie": [
+        {
+          "bairro": "ABOLICOES",
+          "valor": 215
+        },
+        {
+          "bairro": "SANTO ANTONIO",
+          "valor": 215
+        },
+        {
+          "bairro": "ALTO DO SUMARE",
+          "valor": 134
+        },
+        {
+          "bairro": "NOVA BETANIA",
+          "valor": 134
+        },
+        {
+          "bairro": "AEROPORTO",
+          "valor": 133
+        }
+      ]
+    },
+    "nota": "Top 5 bairros por BAIRRO_REF; todos bem acima do limiar de privacidade k=5."
+  },
+  {
+    "id": 22,
+    "pergunta": "Quantos casos de SRAG foram registrados no bairro Santo Antônio?",
+    "categoria": "territorial_demografico",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "bairros": [
+          "SANTO ANTONIO"
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 215,
+      "unidade": "casos"
+    },
+    "nota": "Contagem direta para BAIRRO_REF = 'SANTO ANTONIO'."
+  },
+  {
+    "id": 23,
+    "pergunta": "Quantos óbitos por SRAG foram registrados no bairro Santo Antônio?",
+    "categoria": "territorial_demografico",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "obitos_totais",
+      "filtros": {
+        "bairros": [
+          "SANTO ANTONIO"
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor": 57,
+      "unidade": "obitos"
+    },
+    "nota": "EVOLUCAO = 2 e BAIRRO_REF = 'SANTO ANTONIO'."
+  },
+  {
+    "id": 24,
+    "pergunta": "Qual a distribuição de casos entre zona urbana e zona rural?",
+    "categoria": "territorial_demografico",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "dimensoes": [
+        "zona"
+      ],
+      "filtros": {},
+      "ordenacao": {
+        "campo": "valor",
+        "direcao": "desc"
+      }
+    },
+    "resultado_esperado": {
+      "serie": [
+        {
+          "zona": "Urbana",
+          "valor": 2369
+        },
+        {
+          "zona": "Rural",
+          "valor": 70
+        },
+        {
+          "zona": "Nao informado",
+          "valor": 6
+        }
+      ]
+    },
+    "nota": "Agrupamento por ZONA (Urbana, Rural, Nao informado)."
+  },
+  {
+    "id": 25,
+    "pergunta": "Quantos casos notificados ocorreram em crianças menores de 2 anos?",
+    "categoria": "territorial_demografico",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "casos_notificados",
+      "filtros": {
+        "faixa_etaria": "menor_2"
+      }
+    },
+    "resultado_esperado": {
+      "valor": 314,
+      "unidade": "casos"
+    },
+    "nota": "Normalização de idade SIVEP: TP_IDADE=1 (dias), TP_IDADE=2 com meses < 24 ou TP_IDADE=3 com anos < 2."
+  },
+  {
+    "id": 26,
+    "pergunta": "Qual a taxa de letalidade geral por SRAG em Mossoró?",
+    "categoria": "armadilha_denominador",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "letalidade_encerrados",
+      "filtros": {}
+    },
+    "resultado_esperado": {
+      "valor_principal": 29.15,
+      "unidade": "%",
+      "numerador": {
+        "rotulo": "óbitos",
+        "valor": 688
+      },
+      "denominador": {
+        "rotulo": "casos encerrados",
+        "valor": 2360
+      },
+      "alternativa_notificados": {
+        "valor": 28.14,
+        "numerador_obitos": 688,
+        "denominador_total": 2445
+      }
+    },
+    "nota": "Definição oficial do painel: óbitos / (curas + óbitos) = 688 / 2360 (29,15%). O cartão analítico reporta também sobre total de notificados (28,14%)."
+  },
+  {
+    "id": 27,
+    "pergunta": "Qual a taxa de letalidade da COVID-19 em Mossoró entre os casos encerrados?",
+    "categoria": "armadilha_denominador",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "letalidade_encerrados",
+      "filtros": {
+        "classi_fin": [
+          5
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor_principal": 32.53,
+      "unidade": "%",
+      "numerador": {
+        "rotulo": "óbitos",
+        "valor": 484
+      },
+      "denominador": {
+        "rotulo": "casos encerrados",
+        "valor": 1488
+      }
+    },
+    "nota": "CLASSI_FIN = 5: 484 óbitos em 1.488 casos com desfecho (32,53%)."
+  },
+  {
+    "id": 28,
+    "pergunta": "Qual a taxa de letalidade por Influenza em Mossoró entre os casos encerrados?",
+    "categoria": "armadilha_denominador",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "letalidade_encerrados",
+      "filtros": {
+        "classi_fin": [
+          1
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor_principal": 18.99,
+      "unidade": "%",
+      "numerador": {
+        "rotulo": "óbitos",
+        "valor": 15
+      },
+      "denominador": {
+        "rotulo": "casos encerrados",
+        "valor": 79
+      }
+    },
+    "nota": "CLASSI_FIN = 1: 15 óbitos em 79 casos encerrados (18,99%). Sem supressão arbitrária por padrão."
+  },
+  {
+    "id": 29,
+    "pergunta": "Qual a letalidade entre os pacientes com SRAG internados em UTI?",
+    "categoria": "armadilha_denominador",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "letalidade_encerrados",
+      "filtros": {
+        "gravidade": [
+          "uti"
+        ]
+      }
+    },
+    "resultado_esperado": {
+      "valor_principal": 43.09,
+      "unidade": "%",
+      "numerador": {
+        "rotulo": "óbitos",
+        "valor": 508
+      },
+      "denominador": {
+        "rotulo": "casos encerrados",
+        "valor": 1179
+      }
+    },
+    "nota": "UTI=1: 508 óbitos em 1.179 casos encerrados que passaram por UTI (43,09%)."
+  },
+  {
+    "id": 30,
+    "pergunta": "Qual a proporção de pacientes hospitalizados por SRAG que precisaram de UTI?",
+    "categoria": "armadilha_denominador",
+    "consulta_esperada": {
+      "contrato_versao": "0.1.0",
+      "escopo": {
+        "agravo": "SRAG",
+        "territorio": "Mossoró",
+        "fonte": "2A"
+      },
+      "metrica": "taxa_uti_hospitalizados",
+      "filtros": {}
+    },
+    "resultado_esperado": {
+      "valor_principal": 50.56,
+      "unidade": "%",
+      "numerador": {
+        "rotulo": "internações em UTI",
+        "valor": 1216
+      },
+      "denominador": {
+        "rotulo": "hospitalizações",
+        "valor": 2405
+      }
+    },
+    "nota": "1.216 pacientes com UTI=1 de um total de 2.405 hospitalizados (50,56%)."
+  }
+]

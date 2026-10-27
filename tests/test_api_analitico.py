@@ -1,0 +1,379 @@
+"""
+TESTES DE INTEGRAÇÃO DO AGENTE ANALÍTICO NA API (FATIA 2, FASE 1)
+=================================================================
+Verifica se as rotas /perguntar e /perguntar-stream interceptam e respondem
+consultas quantitativas de SRAG com selo DADO, recusam perguntas fora de escopo
+e mantêm consultas clínicas no RAG documental.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import pytest
+from fastapi.testclient import TestClient
+
+from epidemai.api import app, exige_indice
+from epidemai.analitico import processar_requisicao_analitica
+
+from epidemai.config import settings
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DB_PATH = settings.srag_db
+
+
+class DublePipeline:
+    indice_ok = True
+    erro_indice = ""
+
+    def responder(self, pergunta, historico=None, midia=None):
+        return {
+            "resposta": "Definição documental de SRAG segundo o Guia.",
+            "selo": "DOCUMENTAL",
+            "fontes": [{"n": 1, "citacao": "Guia MS 2023", "pagina": 10}],
+            "guard": {"aprovado": True},
+            "recuperacao": {"n_hits": 1, "chunks": []},
+        }
+
+    def responder_stream(self, pergunta, historico=None, midia=None):
+        yield {"tipo": "inicio", "n_hits": 1, "contexto_chars": 100, "fontes": [{"n": 1, "citacao": "Guia MS 2023"}]}
+        yield {"tipo": "delta", "texto": "Definição documental de SRAG."}
+        yield {"tipo": "fim", "resposta": "Definição documental de SRAG.", "selo": "DOCUMENTAL", "guard": {"aprovado": True}}
+
+
+@pytest.fixture
+def cliente(monkeypatch):
+    app.dependency_overrides[exige_indice] = lambda: DublePipeline()
+    client = TestClient(app)
+    yield client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(cliente):
+    return cliente
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_perguntar_letalidade_acumulada_retorna_dado(cliente):
+    """'Qual é letalidade acumulada atual?' deve emitir cartão com 29,15% e selo DADO_PARCIAL."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Qual é letalidade acumulada atual?"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert "DADO" in dados["selo"]
+    assert "29,15%" in dados["resposta"]
+    assert "688" in dados["resposta"]
+    assert "2.360" in dados["resposta"]
+    assert len(dados["fontes"]) == 1
+    assert "SIVEP-Gripe" in dados["fontes"][0]["citacao"]
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_perguntar_stream_letalidade_em_mossoro(cliente):
+    """'Qual é letalidade acumulada em Mossoró?' em streaming deve emitir início, delta e fim."""
+    resp = cliente.post("/perguntar-stream", json={"mensagem": "Qual é letalidade acumulada em Mossoró?"})
+    assert resp.status_code == 200
+    eventos = []
+    for line in resp.iter_lines():
+        if line.startswith("data:"):
+            payload = line[len("data:"):].strip()
+            if payload:
+                eventos.append(json.loads(payload))
+
+    tipos = [e["tipo"] for e in eventos if "tipo" in e]
+    assert "inicio" in tipos
+    assert "delta" in tipos
+    assert "fim" in tipos
+
+    fim = next(e for e in eventos if e.get("tipo") == "fim")
+    assert "DADO" in fim["selo"]
+    assert "29,15%" in fim["resposta"]
+
+
+def test_recusa_escopo_dengue_na_2a(cliente):
+    """Consulta quantitativa de dengue deve ser recusada com motivo explícito."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Quantos casos de dengue em Mossoró em 2024?"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert "SRAG" in dados["resposta"]
+    assert "DENGUE" in dados["resposta"]
+
+
+def test_recusa_escopo_brasil_na_2a(cliente):
+    """Consulta quantitativa sobre o Brasil deve ser recusada para a base municipal 2A."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Quantos casos de SRAG no Brasil em 2024?"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert "Mossoró/RN" in dados["resposta"]
+    assert "BRASIL" in dados["resposta"]
+
+
+def test_pergunta_clinica_vai_para_rag_documental(cliente):
+    """Pergunta puramente conceitual ou de conduta continua indo para o RAG documental."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Qual a definição de Síndrome Respiratória Aguda Grave?"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["selo"] == "DOCUMENTAL"
+    assert "Definição documental" in dados["resposta"]
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_homens_22_anos_alto_do_sumare_nao_emite_taxa_global(cliente):
+    """Pergunta sobre homens de 22 anos no Alto do Sumaré deve reportar 0 casos, NUNCA 21,37%."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Taxa de letalidade dos homens com 22 anos em alto do sumare"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert "21,37%" not in dados["resposta"]
+    assert "0" in dados["resposta"]
+    assert "Nenhum caso" in dados["resposta"]
+
+
+def test_filtro_nao_suportado_recusa_explicitamente(cliente):
+    """Filtro de comorbidade não disponível deve falhar fechado com aviso educativo."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Letalidade de homens diabéticos com 22 anos em alto do sumare"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert "diabéticos" in dados["resposta"] or "diabeticos" in dados["resposta"]
+
+
+def test_resolver_consulta_analitica_com_idade_e_bairro():
+    from epidemai.analitico import resolver_consulta_analitica
+    consulta, sobras, motivo = resolver_consulta_analitica("Taxa de letalidade dos homens com 22 anos em alto do sumare")
+    assert consulta is not None
+    assert sobras == []
+    assert motivo is None
+    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
+    assert consulta.filtros.sexo == "M"
+    assert consulta.filtros.idade_anos == 22
+
+
+def test_resolver_consulta_analitica_com_sobras():
+    from epidemai.analitico import resolver_consulta_analitica
+    consulta, dominios, motivo = resolver_consulta_analitica("Taxa de letalidade de homens cardiopatas em mossoro")
+    assert "comorbidade" in dominios
+    assert motivo == "criterios_nao_atendidos"
+
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_cartao_analitico_declara_filtros_aplicados(cliente):
+    """O cartão analítico deve explicitar todos os filtros aplicados no cabeçalho."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Taxa de letalidade dos homens com 22 anos em alto do sumare"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    resp_text = dados["resposta"]
+    assert "Bairro: ALTO DO SUMARE" in resp_text or "Bairro: ALTO DO SUMARÉ" in resp_text
+    assert "Sexo: Masculino" in resp_text
+    assert "Idade: 22 anos" in resp_text
+
+
+def test_todas_as_30_perguntas_ouro_passam_pelo_residual_check():
+    """Nenhuma das 30 perguntas-ouro pode ser rejeitada indevidamente pelo Residual Check."""
+    from epidemai.analitico import resolver_consulta_analitica
+
+    ouro_path = BASE_DIR / "data" / "perguntas_ouro_dados.json"
+    with open(ouro_path, "r", encoding="utf-8") as f:
+        perguntas = json.load(f)
+
+    falhas = []
+    for p in perguntas:
+        texto = p["pergunta"]
+        consulta, sobras, motivo = resolver_consulta_analitica(texto)
+        if sobras or consulta is None:
+            falhas.append((p["id"], texto, sobras, motivo))
+
+    assert not falhas, f"Perguntas-ouro rejeitadas pelo residual check: {falhas}"
+
+
+def test_cartao_suprimido_em_contagem_nao_mostra_obitos():
+    """Se a métrica é contagem pura de casos e não há registros, não exibe 'óbitos: 0'."""
+    from epidemai.analitico import formatar_cartao_analitico
+
+    fake_resultado = {
+        "selo": "SEM_RESPOSTA",
+        "metrica": {"rotulo": "Casos Notificados", "tipo": "contagem", "unidade": "casos"},
+        "valor": None,
+        "motivo": "supressao_territorial",
+        "metadados": {},
+        "avisos": [],
+        "consulta": {"filtros": {"bairros": ["ALTO DO SUMARE"]}},
+    }
+    card = formatar_cartao_analitico(fake_resultado)
+    assert "Óbitos apurados" not in card
+    assert "Casos encerrados" not in card
+    assert "Nenhum caso" in card
+
+
+def test_glue_words_nao_existe_mais_no_analitico():
+    import epidemai.analitico as mod_analitico
+    assert not hasattr(mod_analitico, "GLUE_WORDS"), "GLUE_WORDS deve ser completamente aposentado"
+
+
+def test_pergunta_coloquial_morreram_retorna_obitos():
+    from epidemai.analitico import resolver_consulta_analitica
+    c, sobras, motivo = resolver_consulta_analitica("quantos morreram de srag em 2023")
+    assert c is not None
+    assert c.metrica.value == "obitos_totais"
+    assert c.filtros.anos_epi == [2023]
+    assert not sobras
+
+
+def test_homem_singular_extrai_sexo_masculino():
+    """Garante que 'homem' no singular é extraído como sexo Masculino (M)."""
+    from epidemai.analitico import resolver_consulta_analitica
+    c, sobras, motivo = resolver_consulta_analitica("Em todos os casos, não nenhum homem com 22 anos em alto do sumare???")
+    assert c is not None
+    assert c.filtros.sexo == "M", f"Esperava sexo='M', obteve {c.filtros.sexo}"
+    assert c.filtros.idade_anos == 22
+    assert c.filtros.bairros == ["ALTO DO SUMARE"]
+    assert c.metrica.value == "casos_notificados"
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_pergunta_todos_os_casos_homem_22_anos_alto_do_sumare_nao_cai_no_rag(cliente):
+    """A pergunta do usuário deve cair no fluxo analítico e retornar 0 casos em < 1s, NUNCA no RAG documental."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Em todos os casos, não nenhum homem com 22 anos em alto do sumare???"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["selo"] in ("DADO", "DADO_PARCIAL", "SEM_RESPOSTA")
+    assert "Definição documental" not in dados["resposta"]
+    assert "Casos notificados" in dados["resposta"] or "casos" in dados["resposta"].lower()
+    assert "0" in dados["resposta"]
+    assert "ALTO DO SUMARE" in dados["resposta"]
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_ordem_resposta_cartao_antes_da_sintese(cliente):
+    """I3: /perguntar deve compor a resposta na mesma ordem do stream:
+    cartão determinístico primeiro, síntese explicativa no final."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Taxa de letalidade dos homens com 22 anos em alto do sumare"})
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["resposta"].lstrip().startswith("### 📊"), (
+        "Cartão determinístico deve vir antes da síntese (paridade com o stream)"
+    )
+    sintese = dados["resposta"].rsplit("\n\n", 1)[-1]
+    assert sintese.strip() and "###" not in sintese, "Síntese deve ser o parágrafo final da resposta"
+
+
+def test_perguntar_analitico_erro_registra_telemetria_e_502(monkeypatch):
+    """I4: exceção no caminho analítico do /perguntar deve virar 502 com telemetria
+    registrada (concluiu=False), espelhando o tratamento do stream."""
+    from epidemai import api as api_mod
+
+    app.dependency_overrides[exige_indice] = lambda: DublePipeline()
+    eventos: list[dict] = []
+
+    class TlmDuble:
+        def registrar(self, **kw):
+            eventos.append(kw)
+
+    tlm_original = api_mod.telemetria
+    proc_original = api_mod.processar_requisicao_analitica
+
+    def explode(*args, **kwargs):
+        raise RuntimeError("falha simulada")
+
+    api_mod.telemetria = TlmDuble()
+    api_mod.processar_requisicao_analitica = explode
+    try:
+        client = TestClient(app, raise_server_exceptions=False)
+        resp = client.post("/perguntar", json={"mensagem": "Quantos casos de SRAG em Mossoró em 2024?"})
+        assert resp.status_code == 502
+        assert eventos, "Telemetria deve registrar a falha do caminho analítico"
+        assert eventos[-1].get("concluiu") is False
+    finally:
+        api_mod.telemetria = tlm_original
+        api_mod.processar_requisicao_analitica = proc_original
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_continuidade_com_historico_e_sintese():
+    historico = [
+        {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
+        {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE · Sexo: Masculino · Idade: 22 anos*..."},
+    ]
+    pergunta = "Em todos os anos não há nenhum caso??"
+
+    # Processar requisição analítica com histórico
+    res = processar_requisicao_analitica(pergunta, historico=historico)
+
+    assert res["selo"] in ("DADO", "DADO_PARCIAL")
+    assert "ALTO DO SUMARE" in res["resposta"]
+    assert "22 anos" in res["resposta"] or "22" in res["resposta"]
+    # Com cartão primeiro, a síntese é o último parágrafo; ela não deve citar o total municipal
+    sintese = res["resposta"].rsplit("\n\n", 1)[-1]
+    assert "2.445" not in sintese
+    assert res["guard"]["aprovado"] is True
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_sintese_com_cliente_llm_e_rejeicao_de_alucinacao():
+    class FakeLlmConforme:
+        def chat(self, mensagens, max_tokens=150):
+            return "No Alto do Sumaré não há registros para homens de 22 anos entre 2021 e 2025."
+
+    class FakeLlmAlucinador:
+        def chat(self, mensagens, max_tokens=150):
+            return "Foram encontrados 99 casos para essa faixa etária no bairro em 2023."
+
+    historico = [
+        {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
+        {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE · Sexo: Masculino · Idade: 22 anos*..."},
+    ]
+    pergunta = "Em todos os anos não há nenhum caso??"
+
+    # 1. LLM com resposta factual autorizada
+    res_ok = processar_requisicao_analitica(pergunta, historico=historico, cliente_llm=FakeLlmConforme())
+    assert res_ok["guard"]["aprovado"] is True
+    assert "No Alto do Sumaré não há registros" in res_ok["resposta"]
+
+    # 2. LLM alucinador deve ser reprovado pelo guard e descartado em favor do fallback determinístico
+    res_fallback = processar_requisicao_analitica(pergunta, historico=historico, cliente_llm=FakeLlmAlucinador())
+    assert res_fallback["guard"]["aprovado"] is True
+    assert "99" not in res_fallback["resposta"]
+    assert "Confirmando os registros da série histórica" in res_fallback["resposta"]
+
+
+def test_api_stream_analitico_com_historico(client):
+    req_payload = {
+        "mensagem": "Em todos os anos não há nenhum caso??",
+        "historico": [
+            {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
+            {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE*..."},
+        ],
+    }
+    resp = client.post("/perguntar-stream", json=req_payload)
+    assert resp.status_code == 200
+    conteudo = resp.text
+    assert "data: " in conteudo
+    assert "ALTO DO SUMARE" in conteudo
+
+
+def test_api_perguntar_analitico_com_historico(client):
+    req_payload = {
+        "mensagem": "Em todos os anos não há nenhum caso??",
+        "historico": [
+            {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
+            {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE*..."},
+        ],
+    }
+    resp = client.post("/perguntar", json=req_payload)
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["selo"] in ("DADO", "DADO_PARCIAL")
+    assert "ALTO DO SUMARE" in dados["resposta"]
+    assert "22 anos" in dados["resposta"] or "22" in dados["resposta"]
+
+
+
+
+
+
+
+
+
+

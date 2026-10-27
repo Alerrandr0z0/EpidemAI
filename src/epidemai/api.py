@@ -28,8 +28,11 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
 from . import __version__, telemetria
+from .analitico import processar_requisicao_analitica, responder_analitico_stream
+from .deepsearch import BuscaIndisponivel, deepsearch
 from .llm_client import LlmIndisponivel
 from .pipeline import pipeline
+from .roteador import RotaIntencao, avaliar_requisicao
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -150,11 +153,47 @@ def status() -> dict:
 def perguntar(req: Requisicao, p=Depends(exige_indice)) -> dict:
     t0 = time.perf_counter()
     reg = _reg_base("perguntar", req)
+    hist = [m.model_dump() for m in req.historico]
+
+    # Roteamento multimodal (Fatia 2): consultas analíticas e recusas de escopo analítico
+    if not req.imagens:
+        decisao = avaliar_requisicao(req.mensagem, hist)
+        if decisao.rota == RotaIntencao.DADOS or (
+            decisao.rota == RotaIntencao.FORA_DE_ESCOPO
+            and decisao.escopo.motivo_inelegibilidade is not None
+        ):
+            ok_analitico = False
+            try:
+                llm_cliente = getattr(p, "llm", None)
+                resultado = processar_requisicao_analitica(
+                    req.mensagem, historico=hist, cliente_llm=llm_cliente
+                )
+                resultado["latencia_total_s"] = round(time.perf_counter() - t0, 2)
+                reg.update(
+                    n_hits=len(resultado.get("fontes", [])),
+                    chars=len(resultado.get("resposta", "")),
+                    selo=resultado.get("selo"),
+                    guard_ok=bool(resultado.get("guard", {}).get("aprovado")),
+                    total_s=resultado["latencia_total_s"],
+                    concluiu=True,
+                )
+                telemetria.registrar(**reg)
+                ok_analitico = True
+                return resultado
+            except Exception as e:
+                log.exception("falha no processamento analitico")
+                raise HTTPException(status_code=502, detail=f"falha no processamento analítico: {e}") from e
+            finally:
+                if not ok_analitico:
+                    reg["erro"] = "analitico"
+                    reg["total_s"] = round(time.perf_counter() - t0, 2)
+                    reg["concluiu"] = False
+                    telemetria.registrar(**reg)
+
     ok = False
     try:
         # historico vai como dict: o LLM só precisa de role/content, e assim o
         # pipeline não depende de pydantic nem de nada do SRAGBack.
-        hist = [m.model_dump() for m in req.historico]
         resultado = p.responder(req.mensagem, hist, midia=_midia(req))
         ok = True
     except LlmIndisponivel as e:
@@ -249,7 +288,22 @@ async def perguntar_stream(req: Requisicao, p=Depends(exige_indice)) -> Streamin
     t0 = time.perf_counter()
     reg = _reg_base("perguntar-stream", req)
     concluiu = False
-    iterador = p.responder_stream(req.mensagem, hist, midia=_midia(req))
+
+    # Roteamento multimodal (Fatia 2): consultas analíticas e recusas de escopo analítico
+    if not req.imagens:
+        decisao = avaliar_requisicao(req.mensagem, hist)
+        if decisao.rota == RotaIntencao.DADOS or (
+            decisao.rota == RotaIntencao.FORA_DE_ESCOPO
+            and decisao.escopo.motivo_inelegibilidade is not None
+        ):
+            llm_cliente = getattr(p, "llm", None)
+            iterador = responder_analitico_stream(
+                req.mensagem, historico=hist, cliente_llm=llm_cliente
+            )
+        else:
+            iterador = p.responder_stream(req.mensagem, hist, midia=_midia(req))
+    else:
+        iterador = p.responder_stream(req.mensagem, hist, midia=_midia(req))
 
     def proximo_evento():
         """Puxa um evento do pipeline síncrono; None = fim."""
@@ -328,6 +382,137 @@ def buscar(req: Requisicao, p=Depends(exige_indice)) -> dict:
         return p.buscar(req.mensagem)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"falha na recuperação: {e}") from e
+
+
+# ------------------------------------------------------- deepsearch §78 ----
+
+class RequisicaoDeepsearch(BaseModel):
+    """Pergunta para a busca na web. Sem histórico e sem imagem de propósito:
+    o contexto é o que a BUSCA achar nesta rodada — histórico de turno
+    anterior reenviaria contexto de outra rodada `[Fonte N]` com duelo de
+    numeração (mesma exigência de auditabilidade de /perguntar)."""
+    mensagem: str = Field(min_length=1, max_length=500)
+
+
+def exige_searxng():
+    """SearXNG é dependência de serviço do deepsearch.
+
+    Mesmo padrão de `exige_indice`: resolve ANTES da resposta, para o 503
+    sair como status de verdade (e não como stream quebrado)."""
+    d = deepsearch()
+    ok, motivo = d.disponivel()
+    if not ok:
+        raise HTTPException(status_code=503, detail=f"deepsearch indisponível: {motivo}")
+    return d
+
+
+@router.post("/deepsearch")
+def deepsearch_responder(req: RequisicaoDeepsearch, d=Depends(exige_searxng)) -> dict:
+    """Busca na web + resposta com lastro e fontes (selo `WEB`).
+
+    O selo marca que a fonte não é o corpus do MS: cada `fontes[]` carrega
+    `url`, `dominio` e `autoridade` (whitelist §77); `pagina` é sempre
+    `null` — o front que já oculta "p. N" quando null não precisa mudar."""
+    t0 = time.perf_counter()
+    reg = {"rota": "deepsearch", "msg": req.mensagem}
+    ok = False
+    try:
+        resultado = d.pesquisar(req.mensagem)
+        ok = True
+    except BuscaIndisponivel as e:
+        raise HTTPException(status_code=503, detail=f"deepsearch indisponível: {e}") from e
+    except LlmIndisponivel as e:
+        raise HTTPException(status_code=502, detail=f"falha no LLM: {e}") from e
+    except Exception as e:
+        log.exception("falha no deepsearch")
+        raise HTTPException(status_code=502, detail=f"falha no deepsearch: {e}") from e
+    finally:
+        reg["total_s"] = round(time.perf_counter() - t0, 2)
+        reg["concluiu"] = ok
+        if not ok:
+            reg["erro"] = "pipeline"
+        telemetria.registrar(**reg)
+    resultado["latencia_total_s"] = reg["total_s"]
+    return resultado
+
+
+@router.post("/deepsearch-stream")
+def deepsearch_stream(req: RequisicaoDeepsearch,
+                      d=Depends(exige_searxng)) -> StreamingResponse:
+    """Mesmo protocolo de `/perguntar-stream` mais os eventos `passo`.
+
+    Ordem: `passo` (busca/fetch/pool, com latências) → `inicio` (fontes já
+    com url e autoridade) → `delta`... → `aviso_guard` (provisório) → `fim`
+    (resposta completa, selo WEB/SEM_RESPOSTA, guard e passos)."""
+    t0 = time.perf_counter()
+    reg: dict = {"rota": "deepsearch-stream", "msg": req.mensagem}
+    concluiu = False
+    iterador = d.pesquisar_stream(req.mensagem)
+
+    def proximo_evento():
+        try:
+            return next(iterador)
+        except StopIteration:
+            return None
+
+    async def gerar():
+        nonlocal concluiu
+        try:
+            while True:
+                try:
+                    evento = await run_in_threadpool(proximo_evento)
+                except BuscaIndisponivel as e:
+                    log.warning("deepsearch-stream: SearXNG caiu: %s", e)
+                    reg["erro"] = "BuscaIndisponivel"
+                    yield _sse({"tipo": "erro", "erro": f"deepsearch indisponível: {e}"})
+                    break
+                except LlmIndisponivel as e:
+                    log.warning("deepsearch-stream: LLM indisponível: %s", e)
+                    reg["erro"] = "LlmIndisponivel"
+                    yield _sse({"tipo": "erro", "erro": f"falha no LLM: {e}"})
+                    break
+                except Exception as e:
+                    log.exception("deepsearch-stream: falha no pipeline")
+                    reg["erro"] = type(e).__name__
+                    yield _sse({"tipo": "erro", "erro": f"falha no deepsearch: {e}"})
+                    break
+                if evento is None:
+                    concluiu = True
+                    break
+                tipo = evento.get("tipo")
+                if tipo == "passo":
+                    reg["passos"] = evento
+                elif tipo == "inicio":
+                    reg["passos_s"] = round(time.perf_counter() - t0, 2)
+                elif tipo == "delta":
+                    reg.setdefault("primeiro_delta_s",
+                                   round(time.perf_counter() - t0, 2))
+                elif tipo == "fim":
+                    reg["selo"] = evento.get("selo")
+                    reg["chars"] = len(evento.get("resposta") or "")
+                    reg["guard_ok"] = bool((evento.get("guard") or {}).get("aprovado"))
+                elif tipo == "erro":
+                    reg["erro"] = "pipeline"
+                yield _sse(evento)
+        finally:
+            try:
+                iterador.close()
+            except Exception:
+                log.exception("deepsearch-stream: falha ao fechar")
+            reg["total_s"] = round(time.perf_counter() - t0, 2)
+            reg["concluiu"] = concluiu
+            telemetria.registrar(**reg)
+        yield _sse({"tipo": "latencia_total_s",
+                    "valor": round(time.perf_counter() - t0, 2)})
+
+    return StreamingResponse(
+        gerar(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @asynccontextmanager

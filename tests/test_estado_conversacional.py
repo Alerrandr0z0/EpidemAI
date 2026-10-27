@@ -1,0 +1,175 @@
+from epidemai.estado_conversacional import (
+    ContextoAtivo,
+    detectar_elipse,
+    extrair_contexto_ativo,
+    mesclar_filtros_com_historico,
+)
+
+
+def test_heranca_elipse_em_todos_os_anos():
+    historico = [
+        {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
+        {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE · Sexo: Masculino · Idade: 22 anos*..."},
+    ]
+    pergunta_atual = "Em todos os anos não há nenhum caso??"
+    consulta, sobras, eh_elipse = mesclar_filtros_com_historico(pergunta_atual, historico)
+
+    assert eh_elipse is True
+    assert consulta is not None
+    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
+    assert consulta.filtros.sexo == "M"
+    assert consulta.filtros.idade_anos == 22
+    assert consulta.filtros.anos_epi == []
+
+
+def test_substituicao_atributo_e_mulheres():
+    historico = [
+        {"role": "user", "content": "Quantos casos de homens de 22 anos no Alto do Sumaré?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    pergunta_atual = "E mulheres?"
+    consulta, sobras, eh_elipse = mesclar_filtros_com_historico(pergunta_atual, historico)
+
+    assert eh_elipse is True
+    assert consulta is not None
+    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
+    assert consulta.filtros.sexo == "F"
+    assert consulta.filtros.idade_anos == 22
+
+
+def test_pergunta_completa_substitui_contexto():
+    historico = [
+        {"role": "user", "content": "Quantos casos de homens de 22 anos no Alto do Sumaré?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    pergunta_atual = "Quantos casos no Centro em 2024?"
+    consulta, sobras, eh_elipse = mesclar_filtros_com_historico(pergunta_atual, historico)
+
+    assert eh_elipse is False
+    assert consulta is not None
+    assert consulta.filtros.bairros == ["CENTRO"]
+    assert consulta.filtros.anos_epi == [2024]
+    assert consulta.filtros.sexo is None
+    assert consulta.filtros.idade_anos is None
+
+
+def test_detectar_elipse_padroes():
+    assert detectar_elipse("E no Centro?") is True
+    assert detectar_elipse("E mulheres?") is True
+    assert detectar_elipse("Em todos os anos não há nenhum caso??") is True
+    assert detectar_elipse("Qualquer ano?") is True
+    assert detectar_elipse("Tem algum?") is True
+    assert detectar_elipse("E em 2023?") is True
+    assert detectar_elipse("Quantos casos de SRAG foram notificados no município de Mossoró no ano de 2023?") is False
+    # Perguntas clínicas/profiláticas ou interrogativas abertas não são elipses analíticas
+    assert detectar_elipse("E como prevenir?") is False
+    assert detectar_elipse("E qual o tratamento?") is False
+    assert detectar_elipse("E quais os principais sintomas?") is False
+    assert detectar_elipse("E o que diz o protocolo?") is False
+
+
+def test_pergunta_completa_com_ano_e_metrica_nao_eh_elipse():
+    """I2: pergunta completa com ano e métrica próprios não pode herdar
+    silenciosamente filtros antigos (risco de coorte errada)."""
+    historico = [
+        {"role": "user", "content": "Quantos casos de homens de 22 anos no Alto do Sumaré em 2022?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    consulta, _, eh_elipse = mesclar_filtros_com_historico(
+        "Em 2023 quantos casos de SRAG houve?", historico
+    )
+    assert eh_elipse is False
+    assert consulta is not None
+    assert consulta.filtros.bairros == []
+    assert consulta.filtros.sexo is None
+    assert consulta.filtros.idade_anos is None
+    assert consulta.filtros.anos_epi == [2023]
+
+
+def test_metrica_solta_com_ano_nao_eh_elipse():
+    """I2: 'obitos em 2023?' tem conteúdo analítico próprio (métrica + ano)
+    e não deve ser tratado como elipse com herança de coorte."""
+    historico = [
+        {"role": "user", "content": "Quantos casos de homens de 22 anos no Alto do Sumaré em 2022?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    _, _, eh_elipse = mesclar_filtros_com_historico("obitos em 2023?", historico)
+    assert eh_elipse is False
+
+
+def test_fragments_sem_conteudo_analitico_continuam_elipse():
+    """Continuidades genuínas (fragmento curto, sem métrica própria) seguem elipse."""
+    assert detectar_elipse("no Centro?") is True
+    assert detectar_elipse("em 2023?") is True
+    assert detectar_elipse("com gravidade leve?") is True
+    assert detectar_elipse("E mulheres?") is True
+    assert detectar_elipse("E no Centro?") is True
+    assert detectar_elipse("Em todos os anos não há nenhum caso??") is True
+
+
+def test_extrair_contexto_ativo_vazio():
+    assert extrair_contexto_ativo(None) is None
+    assert extrair_contexto_ativo([]) is None
+    assert extrair_contexto_ativo([{"role": "user", "content": "Olá, tudo bem?"}]) is None
+
+
+def test_replay_multi_turnos_acumulativo():
+    historico = [
+        {"role": "user", "content": "Quantos casos de homens no Alto do Sumaré em 2024?"},
+        {"role": "assistant", "content": "..."},
+        {"role": "user", "content": "E com 22 anos?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    pergunta_atual = "E mulheres?"
+    consulta, sobras, eh_elipse = mesclar_filtros_com_historico(pergunta_atual, historico)
+
+    assert eh_elipse is True
+    assert consulta is not None
+    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
+    assert consulta.filtros.anos_epi == [2024]
+    assert consulta.filtros.idade_anos == 22
+    assert consulta.filtros.sexo == "F"
+
+
+def test_limpeza_explicita_anos_quando_havia_ano_anterior():
+    historico = [
+        {"role": "user", "content": "Quantos casos de homens de 22 anos no Alto do Sumaré em 2024?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    pergunta_atual = "Em todos os anos?"
+    consulta, sobras, eh_elipse = mesclar_filtros_com_historico(pergunta_atual, historico)
+
+    assert eh_elipse is True
+    assert consulta is not None
+    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
+    assert consulta.filtros.sexo == "M"
+    assert consulta.filtros.idade_anos == 22
+    assert consulta.filtros.anos_epi == []
+
+
+def test_dominio_proibido_na_elipse():
+    historico = [
+        {"role": "user", "content": "Quantos casos no Alto do Sumaré?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    pergunta_atual = "E a taxa de vacinação?"
+    consulta, dominios_proibidos, eh_elipse = mesclar_filtros_com_historico(pergunta_atual, historico)
+
+    assert eh_elipse is True
+    assert consulta is None
+    assert "vacina" in dominios_proibidos
+
+
+def test_contexto_ativo_propriedades():
+    historico = [
+        {"role": "user", "content": "Quantos casos de mulheres de 30 anos no Centro em 2023?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    contexto = extrair_contexto_ativo(historico)
+    assert contexto is not None
+    assert isinstance(contexto, ContextoAtivo)
+    assert contexto.bairros == ["CENTRO"]
+    assert contexto.sexo == "F"
+    assert contexto.idade_anos == 30
+    assert contexto.anos_epi == [2023]
+

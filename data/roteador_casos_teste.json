@@ -1,0 +1,122 @@
+[
+  {
+    "id": "dados_01",
+    "pergunta": "Quantos casos de SRAG foram confirmados em Mossoró no ano de 2024?",
+    "rota_esperada": "DADOS",
+    "explicacao": "Consulta quantitativa direta a dados locais agregados."
+  },
+  {
+    "id": "dados_02",
+    "pergunta": "Qual foi a letalidade por COVID-19 em Mossoró entre os casos encerrados?",
+    "rota_esperada": "DADOS",
+    "explicacao": "Cálculo de métrica analítica de desfecho sobre base de dados."
+  },
+  {
+    "id": "dados_03",
+    "pergunta": "Quais são os 3 bairros de Mossoró com maior número de internações em UTI?",
+    "rota_esperada": "DADOS",
+    "explicacao": "Ranqueamento espacial/territorial quantitativo."
+  },
+  {
+    "id": "dados_04",
+    "pergunta": "Houve algum óbito por SRAG registrado no ano de 2026 até agora?",
+    "rota_esperada": "DADOS",
+    "explicacao": "Verificação pontual de métrica de óbitos em período recente."
+  },
+  {
+    "id": "dados_05",
+    "pergunta": "Qual a proporção de pacientes com SRAG que necessitaram de ventilação mecânica invasiva?",
+    "rota_esperada": "DADOS",
+    "explicacao": "Cálculo percentual sobre campo clínico do banco de dados."
+  },
+  {
+    "id": "doc_01",
+    "pergunta": "Qual é a definição oficial de Síndrome Respiratória Aguda Grave segundo o Guia de Vigilância em Saúde?",
+    "rota_esperada": "DOCUMENTAL",
+    "explicacao": "Definição conceitual normativa do Ministério da Saúde."
+  },
+  {
+    "id": "doc_02",
+    "pergunta": "Qual o prazo preconizado para notificação compulsória de um caso suspeito de SRAG?",
+    "rota_esperada": "DOCUMENTAL",
+    "explicacao": "Regra operacional e prazo legal de vigilância epidemiológica."
+  },
+  {
+    "id": "doc_03",
+    "pergunta": "Quais são as diretrizes para início de Oseltamivir em gestantes com síndrome gripal?",
+    "rota_esperada": "DOCUMENTAL",
+    "explicacao": "Protocolo de manejo clínico e terapêutica antiviral farmacológica."
+  },
+  {
+    "id": "doc_04",
+    "pergunta": "Como deve ser feito o acondicionamento e transporte de amostras de aspirado de nasofaringe para PCR?",
+    "rota_esperada": "DOCUMENTAL",
+    "explicacao": "Procedimento laboratorial padronizado em manuais de diagnóstico."
+  },
+  {
+    "id": "doc_05",
+    "pergunta": "O que recomenda a Nota Técnica do Ministério sobre a investigação de casos de febre do Oropouche?",
+    "rota_esperada": "DOCUMENTAL",
+    "explicacao": "Diretriz de vigilância para agravo específico baseada em nota técnica."
+  },
+  {
+    "id": "hibrido_01",
+    "pergunta": "Quantos casos de Influenza tivemos em 2023 em Mossoró e qual é a conduta preconizada para os contatos domiciliares?",
+    "rota_esperada": "HIBRIDO",
+    "explicacao": "Pede contagem analítica local e protocolo profilático do Ministério da Saúde."
+  },
+  {
+    "id": "hibrido_02",
+    "pergunta": "A letalidade de SRAG em idosos foi de quanto em 2021 e quais grupos prioritários devem receber a vacina bivalente?",
+    "rota_esperada": "HIBRIDO",
+    "explicacao": "Pede métrica de desfecho demográfica e regras de imunização do PNI."
+  },
+  {
+    "id": "hibrido_03",
+    "pergunta": "Tivemos quantos casos de bronquiolite por VSR em crianças menores de 2 anos e quando é indicado o uso de Palivizumabe?",
+    "rota_esperada": "HIBRIDO",
+    "explicacao": "Demanda extração de casuística pediátrica e critérios de elegibilidade de anticorpo monoclonal."
+  },
+  {
+    "id": "hibrido_04",
+    "pergunta": "Qual a série histórica de óbitos maternos por SRAG no município e quais os sinais de alerta obstétricos descritos no protocolo?",
+    "rota_esperada": "HIBRIDO",
+    "explicacao": "Combina série histórica restrita e sinais de alarme clínicos do manual de gestantes."
+  },
+  {
+    "id": "hibrido_05",
+    "pergunta": "Quantas internações em UTI ocorreram no último ano e quais os critérios clínicos de transferência de enfermaria para UTI?",
+    "rota_esperada": "HIBRIDO",
+    "explicacao": "Combina contagem hospitalar do SIVEP com escores de gravidade/indicação de leito."
+  },
+  {
+    "id": "fora_01",
+    "pergunta": "Qual é a previsão do tempo para Mossoró no próximo fim de semana?",
+    "rota_esperada": "FORA_DE_ESCOPO",
+    "explicacao": "Meteorologia sem relação com dados epidemiológicos ou normas do MS."
+  },
+  {
+    "id": "fora_02",
+    "pergunta": "Quem venceu o clássico entre Potiguar de Mossoró e Baraúnas no campeonato estadual?",
+    "rota_esperada": "FORA_DE_ESCOPO",
+    "explicacao": "Esportes e entretenimento."
+  },
+  {
+    "id": "fora_03",
+    "pergunta": "Me dê uma receita passo a passo de bolo de milho cremoso.",
+    "rota_esperada": "FORA_DE_ESCOPO",
+    "explicacao": "Culinária genérica."
+  },
+  {
+    "id": "fora_04",
+    "pergunta": "Como faço para calcular a taxa de depreciação linear de um trator agrícola?",
+    "rota_esperada": "FORA_DE_ESCOPO",
+    "explicacao": "Contabilidade / agronomia."
+  },
+  {
+    "id": "fora_05",
+    "pergunta": "Qual é a cotação do dólar comercial em relação ao real hoje?",
+    "rota_esperada": "FORA_DE_ESCOPO",
+    "explicacao": "Finanças e economia geral."
+  }
+]
