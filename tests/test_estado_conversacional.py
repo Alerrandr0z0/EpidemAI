@@ -205,3 +205,68 @@ def test_extrair_contexto_ativo_nao_apaga_contexto_com_clausula_nao_suportada():
     assert ctx.sexo == "F"
 
 
+def test_continuacao_por_dimensao_herda_escopo_e_limpa_filtro():
+    from epidemai.consulta import DimensaoID
+    from epidemai.estado_conversacional import resolver_turno_com_historico
+
+    historico = [
+        {"role": "user", "content": "Quantos casos de mulheres na Nova Betânia?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    res = resolver_turno_com_historico("Qual a distribuição por sexo?", historico)
+
+    assert res.eh_continuacao is True
+    assert res.eh_elipse is False
+    assert res.consulta is not None
+    assert res.consulta.dimensoes == [DimensaoID.SEXO]
+    assert res.consulta.filtros.sexo is None
+    assert res.consulta.filtros.bairros == ["NOVA BETANIA"]
+
+
+def test_continuacao_escalar_herda_escopo():
+    from epidemai.consulta import MetricaID
+    from epidemai.estado_conversacional import resolver_turno_com_historico
+
+    historico = [
+        {"role": "user", "content": "Quantos casos de mulheres na Nova Betânia?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    res = resolver_turno_com_historico("Qual o total de casos?", historico)
+
+    assert res.eh_continuacao is True
+    assert res.consulta is not None
+    assert res.consulta.metrica == MetricaID.CASOS_NOTIFICADOS
+    assert res.consulta.dimensoes == []
+    assert res.consulta.filtros.bairros == ["NOVA BETANIA"]
+    assert res.consulta.filtros.sexo == "F"
+
+
+def test_escopo_explicito_reseta_contexto():
+    from epidemai.estado_conversacional import resolver_turno_com_historico
+
+    historico = [
+        {"role": "user", "content": "Quantos casos de mulheres na Nova Betânia?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    res = resolver_turno_com_historico("Qual a distribuição por sexo em 2023?", historico)
+
+    assert res.eh_continuacao is False
+    assert res.consulta is not None
+    assert res.consulta.filtros.bairros == []
+    assert res.consulta.filtros.sexo is None
+    assert res.consulta.filtros.anos_epi == [2023]
+
+
+def test_pergunta_conceitual_ou_documental_nao_e_continuacao():
+    from epidemai.estado_conversacional import resolver_turno_com_historico
+
+    historico = [
+        {"role": "user", "content": "Quantos casos de mulheres na Nova Betânia?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    for pergunta in ("O que é letalidade?", "Qual o tratamento da SRAG?"):
+        res = resolver_turno_com_historico(pergunta, historico)
+        assert res.eh_continuacao is False
+
+
+

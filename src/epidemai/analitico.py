@@ -476,18 +476,18 @@ def _resolver_sentencas(
     pergunta: str,
     historico: list[dict[str, str]] | None = None,
 ) -> tuple[list[tuple[str, Any]], list[tuple[str, list[str]]]]:
-    from .estado_conversacional import mesclar_filtros_com_historico
+    from .estado_conversacional import resolver_turno_com_historico
 
     sentencas_validas: list[tuple[str, Any]] = []
     sentencas_invalidas: list[tuple[str, list[str]]] = []
 
     if historico:
-        consulta_h, sobras_h, eh_elipse = mesclar_filtros_com_historico(pergunta, historico)
-        if eh_elipse:
-            if sobras_h:
-                sentencas_invalidas.append((pergunta, sobras_h))
-            elif consulta_h is not None:
-                sentencas_validas.append((pergunta, consulta_h))
+        res_h = resolver_turno_com_historico(pergunta, historico)
+        if res_h.eh_elipse or res_h.eh_continuacao:
+            if res_h.sobras:
+                sentencas_invalidas.append((pergunta, res_h.sobras))
+            elif res_h.consulta is not None:
+                sentencas_validas.append((pergunta, res_h.consulta))
 
     if not sentencas_validas and not sentencas_invalidas:
         candidatos = dividir_oracoes(pergunta)

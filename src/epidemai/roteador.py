@@ -206,6 +206,15 @@ _PADROES_DADOS = [
 ]
 
 
+def tem_intencao_conceitual_ou_documental(pergunta: str) -> bool:
+    """Verifica se a pergunta possui intenção clínica, normativa ou conceitual pura."""
+    texto = _normalizar_texto(pergunta)
+    return any(
+        re.search(p, texto)
+        for p in (_PADROES_CONCEITUAIS + _PADROES_DOCUMENTAL)
+    )
+
+
 def extrair_escopo(pergunta: str) -> EscopoDetectado:
     """Extrai entidades de agravo e território para blindagem da 2A."""
     texto = _normalizar_texto(pergunta)

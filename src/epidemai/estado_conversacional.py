@@ -334,6 +334,114 @@ def _aplicar_merge(
     return consulta, [], None
 
 
+@dataclass(frozen=True)
+class ResultadoMescla:
+    consulta: Consulta | None
+    sobras: list[str]
+    eh_elipse: bool
+    eh_continuacao: bool
+
+
+def tem_escopo_explicito(consulta: Consulta | None) -> bool:
+    """Verifica se a consulta carrega escopo/filtros explícitos próprios."""
+    if consulta is None:
+        return False
+    f = consulta.filtros
+    return bool(
+        f.bairros
+        or f.sexo is not None
+        or f.anos_epi
+        or f.periodo is not None
+        or f.classi_fin
+        or f.gravidade
+        or f.faixa_etaria is not None
+        or f.idade_anos is not None
+        or f.idade_min is not None
+        or f.idade_max is not None
+    )
+
+
+def detectar_continuacao_analitica(
+    pergunta: str,
+    consulta_atual: Consulta | None,
+    contexto: ContextoAtivo | None,
+) -> bool:
+    """Detecta se uma pergunta completa dá continuidade analítica herdando o recorte anterior."""
+    if contexto is None or consulta_atual is None:
+        return False
+    if detectar_elipse(pergunta):
+        return False
+
+    from epidemai.roteador import tem_intencao_conceitual_ou_documental
+
+    if tem_intencao_conceitual_ou_documental(pergunta):
+        return False
+
+    if tem_escopo_explicito(consulta_atual):
+        return False
+
+    if consulta_atual.dimensoes:
+        return True
+    return _eh_consulta_analitica(pergunta, consulta_atual)
+
+
+def _herdar_escopo(consulta_atual: Consulta, contexto: ContextoAtivo) -> Consulta:
+    """Herda o recorte demográfico/territorial/temporal do contexto, limpando conflitos com dimensões."""
+    dimensoes = list(consulta_atual.dimensoes)
+
+    if DimensaoID.BAIRRO in dimensoes:
+        bairros: list[str] = []
+    else:
+        bairros = list(contexto.filtros.bairros)
+
+    if DimensaoID.SEXO in dimensoes:
+        sexo = None
+    else:
+        sexo = contexto.filtros.sexo
+
+    if DimensaoID.ANO_EPI in dimensoes:
+        anos_epi: list[int] = []
+        periodo = None
+    else:
+        anos_epi = list(contexto.filtros.anos_epi)
+        periodo = contexto.filtros.periodo
+
+    if DimensaoID.CLASSI_FIN in dimensoes:
+        classi_fin: list[int] = []
+    else:
+        classi_fin = list(contexto.filtros.classi_fin)
+
+    gravidade = list(contexto.filtros.gravidade)
+    faixa_etaria = contexto.filtros.faixa_etaria
+    idade_anos = contexto.filtros.idade_anos
+    idade_min = contexto.filtros.idade_min
+    idade_max = contexto.filtros.idade_max
+
+    filtros = Filtros(
+        anos_epi=anos_epi,
+        periodo=periodo,
+        bairros=bairros,
+        classi_fin=classi_fin,
+        gravidade=gravidade,
+        sexo=sexo,
+        faixa_etaria=faixa_etaria,
+        idade_anos=idade_anos,
+        idade_min=idade_min,
+        idade_max=idade_max,
+    )
+
+    metrica = consulta_atual.metrica or contexto.metrica
+
+    return Consulta(
+        escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
+        metrica=metrica,
+        dimensoes=dimensoes,
+        filtros=filtros,
+        ordenacao=consulta_atual.ordenacao,
+        limite=consulta_atual.limite,
+    )
+
+
 def _contexto_de_consulta(consulta: Consulta) -> ContextoAtivo:
     return ContextoAtivo(
         filtros=consulta.filtros.model_copy(deep=True),
@@ -374,31 +482,71 @@ def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAt
                         break
                 else:
                     consulta, sobras, _ = _resolver_com_cache(cl)
-                    if consulta is not None and not sobras and _eh_consulta_analitica(cl, consulta):
-                        contexto = _contexto_de_consulta(consulta)
-                        break
+                    if consulta is not None and not sobras:
+                        if detectar_continuacao_analitica(cl, consulta, contexto):
+                            consulta_herdada = _herdar_escopo(consulta, contexto)
+                            contexto = _contexto_de_consulta(consulta_herdada)
+                            break
+                        elif _eh_consulta_analitica(cl, consulta):
+                            contexto = _contexto_de_consulta(consulta)
+                            break
 
     return contexto
+
+
+def resolver_turno_com_historico(
+    pergunta_atual: str,
+    historico: list[dict[str, str]] | None,
+) -> ResultadoMescla:
+    """Resolve o turno atual considerando histórico, elipses e continuidade analítica."""
+    contexto = extrair_contexto_ativo(historico)
+    consulta_atual, sobras_atual, _ = _resolver_com_cache(pergunta_atual)
+
+    if contexto is None:
+        return ResultadoMescla(
+            consulta=consulta_atual,
+            sobras=sobras_atual,
+            eh_elipse=False,
+            eh_continuacao=False,
+        )
+
+    if detectar_elipse(pergunta_atual):
+        consulta_m, sobras_m, _ = _aplicar_merge(pergunta_atual, contexto)
+        return ResultadoMescla(
+            consulta=consulta_m,
+            sobras=sobras_m,
+            eh_elipse=True,
+            eh_continuacao=False,
+        )
+
+    if detectar_continuacao_analitica(pergunta_atual, consulta_atual, contexto):
+        if sobras_atual:
+            return ResultadoMescla(
+                consulta=None,
+                sobras=sobras_atual,
+                eh_elipse=False,
+                eh_continuacao=True,
+            )
+        consulta_herdada = _herdar_escopo(consulta_atual, contexto)
+        return ResultadoMescla(
+            consulta=consulta_herdada,
+            sobras=[],
+            eh_elipse=False,
+            eh_continuacao=True,
+        )
+
+    return ResultadoMescla(
+        consulta=consulta_atual,
+        sobras=sobras_atual,
+        eh_elipse=False,
+        eh_continuacao=False,
+    )
 
 
 def mesclar_filtros_com_historico(
     pergunta_atual: str,
     historico: list[dict[str, str]] | None,
 ) -> tuple[Consulta | None, list[str], bool]:
-    """Mescla a pergunta atual com os filtros ativos extraídos do histórico.
-
-    Retorna:
-        tuple[Consulta | None, list[str], bool]:
-            - consulta: objeto Consulta compilado/mesclado ou None se inválido
-            - dominios_nao_suportados: lista de domínios rejeitados (ex: vacina)
-            - eh_elipse: booleano indicando se a pergunta foi tratada como elipse conversacional
-    """
-    contexto = extrair_contexto_ativo(historico)
-    eh_elipse = detectar_elipse(pergunta_atual) if contexto is not None else False
-
-    if not eh_elipse or contexto is None:
-        consulta, sobras, _ = _resolver_com_cache(pergunta_atual)
-        return consulta, sobras, False
-
-    consulta_mesclada, sobras, _ = _aplicar_merge(pergunta_atual, contexto)
-    return consulta_mesclada, sobras, True
+    """Mescla a pergunta atual com os filtros ativos extraídos do histórico (wrapper de compatibilidade)."""
+    res = resolver_turno_com_historico(pergunta_atual, historico)
+    return res.consulta, res.sobras, (res.eh_elipse or res.eh_continuacao)

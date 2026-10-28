@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 PROTOTIPOS_METRICAS: dict[MetricaID, list[str]] = {
     MetricaID.CASOS_NOTIFICADOS: [
         "total de casos notificados de SRAG",
+        "qual o total de casos",
+        "número total de casos registrados",
         "quantas notificações foram registradas no sistema",
         "quantas pessoas pegaram ou tiveram a gripe",
         "quantos casos apareceram em Mossoró",
@@ -301,6 +303,9 @@ class ClassificadorSemanticoBiEncoder:
                 score_metrica = 0.95
             elif any(w in t_norm for w in ["uti", "terapia intensiva"]):
                 metrica_identificada = MetricaID.INTERNACOES_UTI
+                score_metrica = 0.95
+            elif any(w in t_norm for w in ["total de casos", "numero de casos", "quantos casos", "volume de casos"]):
+                metrica_identificada = MetricaID.CASOS_NOTIFICADOS
                 score_metrica = 0.95
             elif any(w in t_norm for w in ["hospitalizad", "hospitalizacao", "internad", "internacao"]):
                 metrica_identificada = MetricaID.HOSPITALIZACOES_TOTAIS
