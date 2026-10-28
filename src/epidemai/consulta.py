@@ -185,6 +185,14 @@ CONFIRMED_CLASSI_FIN = {1, 5}
 VENTILACAO_CODES = {1, 2}
 VALID_CLASSI_FIN = {1, 2, 3, 4, 5}
 
+NOMES_CLASSI_FIN: dict[int, str] = {
+    1: "Influenza",
+    2: "Outros Vírus",
+    3: "Outro Agente",
+    4: "Não Especificada",
+    5: "COVID-19",
+}
+
 OFFICIAL_BAIRROS = frozenset(
     {
         "ABOLICOES",
@@ -549,7 +557,7 @@ _DIMENSAO_PARA_SQL: dict[str, str] = {
     DimensaoID.BAIRRO.value: "_bairro",
     DimensaoID.ZONA.value: "_zona",
     DimensaoID.SEXO.value: "CS_SEXO",
-    DimensaoID.CLASSI_FIN.value: "CLASSI_FIN",
+    DimensaoID.CLASSI_FIN.value: "COALESCE(CLASSI_FIN, 4)",
 }
 
 
@@ -634,7 +642,7 @@ def compilar_consulta_sql(consulta: Consulta) -> tuple[str, list[Any]]:
 
     if consulta.filtros.classi_fin:
         placeholders = ", ".join(["?"] * len(consulta.filtros.classi_fin))
-        where.append(f"CLASSI_FIN IN ({placeholders})")
+        where.append(f"COALESCE(CLASSI_FIN, 4) IN ({placeholders})")
         params.extend(consulta.filtros.classi_fin)
 
     for gravidade in consulta.filtros.gravidade:

@@ -101,6 +101,12 @@ PROTOTIPOS_DIMENSOES: dict[DimensaoID, list[str]] = {
         "sazonalidade mensal dos casos",
         "mês com mais registros",
     ],
+    DimensaoID.CLASSI_FIN: [
+        "distribuição por agente etiológico ou causa",
+        "qual foi o principal agente etiológico",
+        "quais os vírus e etiologia mais frequentes",
+        "classificação final dos casos de SRAG",
+    ],
 }
 
 PROTOTIPOS_NAO_SUPORTADOS: dict[str, list[str]] = {
@@ -321,12 +327,18 @@ class ClassificadorSemanticoBiEncoder:
                     metrica_identificada = self._metricas_rotulos[max_idx]
                     score_metrica = float(sims_m[max_idx])
 
-        # Dimensões (apenas se indicar distribuição/agregação)
+        # Dimensões (apenas se indicar distribuição/agregação ou dimensão canônica)
         dimensao_identificada: DimensaoID | None = None
         score_dim = 0.0
-        termos_agregacao = ["por ", "a cada ", "distribuicao", "ranking", "top", "quais ", "em cada"]
-        if any(term in t_norm for term in termos_agregacao):
-            if "bairro" in t_norm:
+        termos_agregacao = ["por ", "a cada ", "distribuicao", "ranking", "top", "quais ", "em cada", "principal", "predominante"]
+        tem_agregacao = any(term in t_norm for term in termos_agregacao)
+        tem_etiologia = any(w in t_norm for w in ["agente", "etiolog", "classificacao final"])
+
+        if tem_agregacao or tem_etiologia:
+            if tem_etiologia:
+                dimensao_identificada = DimensaoID.CLASSI_FIN
+                score_dim = 0.95
+            elif "bairro" in t_norm:
                 dimensao_identificada = DimensaoID.BAIRRO
                 score_dim = 0.95
             elif "ano" in t_norm:

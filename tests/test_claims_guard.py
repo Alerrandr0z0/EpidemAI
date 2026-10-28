@@ -265,3 +265,47 @@ def test_construir_fact_pack_enriquecimento_respeita_filtro_temporal():
     for c in claims_2024:
         assert c.valor != 2445, f"Claim {c} atribuiu indevidamente o total histórico de 5 anos (2445) ao ano de 2024"
 
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco SRAG local não encontrado")
+def test_fact_pack_serie_etiologia_rotula_agentes_e_coorte():
+    from epidemai.consulta import Consulta, DimensaoID, Filtros, MetricaID, Ordenacao, executar_consulta_local
+
+    consulta = Consulta(
+        metrica=MetricaID.CASOS_NOTIFICADOS,
+        dimensoes=[DimensaoID.CLASSI_FIN],
+        filtros=Filtros(bairros=["NOVA BETANIA"], sexo="F"),
+        ordenacao=Ordenacao(campo="valor", direcao="desc"),
+    )
+    res = executar_consulta_local(consulta, DB_PATH, suprimir_territorial=False)
+    pack = construir_fact_pack(res, DB_PATH)
+
+    assert pack.coorte == "mulheres na Nova Betânia"
+    assert any("COVID-19" in c.entidade and c.valor == 34 for c in pack.claims)
+
+
+def test_claims_guard_rejeita_permutacao_entre_agentes_com_mesma_coorte():
+    pack = FactPack(
+        claims=[
+            ClaimTipada("COVID-19 (mulheres na Nova Betânia)", "casos_notificados", 34, "2021 a 2025"),
+            ClaimTipada("Não Especificada (mulheres na Nova Betânia)", "casos_notificados", 14, "2021 a 2025"),
+        ],
+        periodo_extenso="2021 a 2025",
+        coorte="mulheres na Nova Betânia",
+    )
+    guard = ClaimsGuard(pack)
+
+    assert (
+        guard.verificar(
+            "COVID-19 (mulheres na Nova Betânia) teve 34 casos e Não Especificada (mulheres na Nova Betânia) teve 14 casos."
+        ).aprovado
+        is True
+    )
+
+    assert (
+        guard.verificar(
+            "COVID-19 (mulheres na Nova Betânia) teve 14 casos e Não Especificada (mulheres na Nova Betânia) teve 34 casos."
+        ).aprovado
+        is False
+    )
+
+

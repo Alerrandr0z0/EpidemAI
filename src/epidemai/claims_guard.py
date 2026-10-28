@@ -119,6 +119,7 @@ class FactPack:
     """Conjunto autocontido de fatos autorizados para síntese conversacional."""
     claims: list[ClaimTipada] = field(default_factory=list)
     periodo_extenso: str = ""
+    coorte: str = ""
     valores_validos: dict[int | float, list[Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -247,9 +248,16 @@ class ClaimsGuard:
             periodos_mencionados: set[int] = set()
             cl_lower = cl_masked.lower()
 
+            matched_tokens: list[tuple[str, set[int]]] = []
             for token, idxs in tokens_entidade.items():
                 if _regex_token(token).search(cl_lower):
-                    entidades_mencionadas |= idxs
+                    matched_tokens.append((token, idxs))
+
+            if matched_tokens:
+                min_size = min(len(idxs) for _, idxs in matched_tokens)
+                for _, idxs in matched_tokens:
+                    if len(idxs) == min_size:
+                        entidades_mencionadas |= idxs
 
             for token, idxs in tokens_periodo.items():
                 if _regex_token(token).search(cl_lower):
@@ -407,6 +415,13 @@ def construir_fact_pack(
             for d in dimensoes:
                 if d in item and item[d] is not None:
                     rotulo_val = item[d]
+                    if d == "classi_fin":
+                        try:
+                            from .consulta import NOMES_CLASSI_FIN
+
+                            rotulo_val = NOMES_CLASSI_FIN.get(int(rotulo_val), rotulo_val)
+                        except (ValueError, TypeError):
+                            pass
                     break
             if rotulo_val is None:
                 rotulo_val = item.get("rotulo") or item.get("dimensao") or item.get("chave")
@@ -583,4 +598,4 @@ def construir_fact_pack(
             except Exception as e:
                 log.warning("Falha ao consultar vizinhança demográfica: %s", e)
 
-    return FactPack(claims=claims, periodo_extenso=periodo_extenso)
+    return FactPack(claims=claims, periodo_extenso=periodo_extenso, coorte=entidade_principal)

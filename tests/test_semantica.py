@@ -54,3 +54,13 @@ def test_classificador_detecta_dominio_proibido_vacina():
 
     dominios = classificador.detectar_dominios_nao_suportados("qual a taxa de vacina?")
     assert "vacina" in dominios
+
+
+def test_classificador_reconhece_dimensao_etiologia():
+    classificador = ClassificadorSemanticoBiEncoder(carregar_modelo=False)
+    classificador._encoder_fn = lambda textos, **kw: np.ones((len(textos), 4), dtype=np.float32)
+    classificador.inicializar_matrizes()
+
+    res = classificador.classificar_intencao("Qual o principal agente etiológico?")
+    assert res.dimensao == DimensaoID.CLASSI_FIN
+

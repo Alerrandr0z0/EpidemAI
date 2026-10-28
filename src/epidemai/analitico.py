@@ -29,6 +29,7 @@ from typing import Any, Iterator
 
 from .config import settings
 from .consulta import (
+    NOMES_CLASSI_FIN,
     OFFICIAL_BAIRROS,
     SUB_BAIRRO_TO_BAIRRO_MAP,
     Consulta,
@@ -162,6 +163,14 @@ def _extrair_slots_fechados(texto: str) -> tuple[Filtros, list[DimensaoID], Orde
         dimensoes.append(DimensaoID.MES)
         ordenacao = Ordenacao(campo="valor", direcao="desc")
         limite = 1
+    elif re.search(
+        r"\b(agentes?\s+etiologic[oa]s?|etiologia|classificacao\s+final|principal\s+agente)\b",
+        t,
+    ):
+        dimensoes.append(DimensaoID.CLASSI_FIN)
+        ordenacao = Ordenacao(campo="valor", direcao="desc")
+        if re.search(r"\b(principal|predominante|mais\s+comum|maior)\b", t):
+            limite = 1
 
     return filtros, dimensoes, ordenacao, limite
 
@@ -309,7 +318,7 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
             "bairro": "Bairro",
             "zona": "Zona Territorial",
             "sexo": "Sexo Registrado",
-            "classi_fin": "Classificação Final",
+            "classi_fin": "Agente Etiológico",
         }
         nome_col = rotulos_dim.get(dim_nome, dim_nome.capitalize())
         meses_map_rev = {
@@ -327,6 +336,11 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
                 chave_val = f"{chave_val} ({meses_map_rev[chave_val]})"
             elif dim_nome == "sexo" and chave_val in sexo_map:
                 chave_val = sexo_map[chave_val]
+            elif dim_nome == "classi_fin":
+                try:
+                    chave_val = NOMES_CLASSI_FIN.get(int(chave_val), chave_val)
+                except (ValueError, TypeError):
+                    pass
 
             val_formatado = f"{item.get('valor', 0):,}".replace(",", ".")
             linhas.append(f"| **{chave_val}** | {val_formatado} |")

@@ -364,3 +364,64 @@ def test_30_perguntas_ouro_gabarito():
             assert res.get("valor") == esperado["valor"], f"P{q_id:02d} divergência no valor escalar"
         else:
             pytest.fail(f"P{q_id:02d} formato de asserção não reconhecido")
+
+
+def test_resolver_principal_agente_etiologico():
+    from epidemai.analitico import resolver_consulta_analitica
+    from epidemai.consulta import DimensaoID, MetricaID, Ordenacao
+
+    consulta, sobras, erro = resolver_consulta_analitica("Qual foi o principal agente etiológico?")
+
+    assert sobras == []
+    assert erro is None
+    assert consulta is not None
+    assert consulta.metrica == MetricaID.CASOS_NOTIFICADOS
+    assert consulta.dimensoes == [DimensaoID.CLASSI_FIN]
+    assert consulta.ordenacao == Ordenacao(campo="valor", direcao="desc")
+    assert consulta.limite == 1
+
+
+def test_resolver_distribuicao_agentes_etiologicos_sem_limite():
+    from epidemai.analitico import resolver_consulta_analitica
+    from epidemai.consulta import DimensaoID
+
+    consulta, _, _ = resolver_consulta_analitica("Quais os agentes etiológicos?")
+    assert consulta is not None
+    assert consulta.dimensoes == [DimensaoID.CLASSI_FIN]
+    assert consulta.limite is None
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_cartao_serie_etiologia_rotula_agentes():
+    from epidemai.analitico import formatar_cartao_analitico
+    from epidemai.consulta import Consulta, DimensaoID, Filtros, MetricaID, Ordenacao, executar_consulta_local
+
+    consulta = Consulta(
+        metrica=MetricaID.CASOS_NOTIFICADOS,
+        dimensoes=[DimensaoID.CLASSI_FIN],
+        filtros=Filtros(bairros=["NOVA BETANIA"], sexo="F"),
+        ordenacao=Ordenacao(campo="valor", direcao="desc"),
+    )
+    resultado = executar_consulta_local(consulta, DB_PATH, suprimir_territorial=False)
+    cartao = formatar_cartao_analitico(resultado)
+
+    assert "COVID-19" in cartao
+    assert "Não Especificada" in cartao
+    assert "| **5** |" not in cartao
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_classi_fin_agrega_nulos_como_nao_especificada():
+    from epidemai.consulta import Consulta, DimensaoID, Filtros, MetricaID, executar_consulta_local
+
+    consulta = Consulta(
+        metrica=MetricaID.CASOS_NOTIFICADOS,
+        dimensoes=[DimensaoID.CLASSI_FIN],
+        filtros=Filtros(bairros=["NOVA BETANIA"], sexo="F"),
+    )
+    resultado = executar_consulta_local(consulta, DB_PATH, suprimir_territorial=False)
+    itens = [i for i in resultado["serie"] if i["classi_fin"] == 4]
+
+    assert len(itens) == 1
+    assert itens[0]["valor"] == 14
+
