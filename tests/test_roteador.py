@@ -153,5 +153,41 @@ def test_roteador_continuidade_clinica_vai_para_documental():
         )
 
 
+def test_roteador_agente_etiologico_sem_historico():
+    dec = avaliar_requisicao("Qual foi o principal agente etiológico?")
+    assert dec.rota == RotaIntencao.DADOS
+
+
+def test_roteador_continuacao_agente_etiologico_com_contexto():
+    historico = [
+        {
+            "role": "user",
+            "content": "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?",
+        },
+        {"role": "assistant", "content": "..."},
+    ]
+    dec = avaliar_requisicao(
+        "Qual foi o principal agente etiológico?", historico=historico
+    )
+
+    assert dec.rota == RotaIntencao.DADOS
+    assert dec.motivo == "continuacao_analitica_contextual"
+
+
+def test_roteador_vacina_apos_contexto_analitico_vai_para_dados():
+    historico = [
+        {
+            "role": "user",
+            "content": "Qual a letalidade de SRAG em mulheres na Nova Betânia?",
+        },
+        {"role": "assistant", "content": "..."},
+    ]
+    dec = avaliar_requisicao("E a vacinação?", historico=historico)
+
+    assert dec.rota == RotaIntencao.DADOS
+    assert dec.motivo == "elipse_dominio_nao_suportado"
+
+
+
 
 

@@ -203,6 +203,10 @@ _PADROES_DADOS = [
     r"\binternacoes em uti\b",
     r"\branking\b",
     r"\btop\s*\d+\b",
+    r"\bagentes?\s+etiologic[oa]s?\b",
+    r"\betiologia\b",
+    r"\bclassificacao\s+final\b",
+    r"\bprincipal\s+agente\b",
 ]
 
 
@@ -313,13 +317,20 @@ def avaliar_requisicao(
     tem_dados = any(re.search(p, texto) for p in _PADROES_DADOS)
     tem_doc = any(re.search(p, texto) for p in _PADROES_DOCUMENTAL)
 
-    # 3. Continuidade analítica (elipse com turno analítico prévio no histórico)
+    # 3. Continuidade analítica (elipses ou continuidade contextual no histórico)
     if historico:
-        from .estado_conversacional import detectar_elipse, extrair_contexto_ativo
+        from .estado_conversacional import resolver_turno_com_historico
 
-        tem_contexto_ativo = extrair_contexto_ativo(historico) is not None
-        # Perguntas com intenção documental explícita têm precedência sobre elipses analíticas
-        if tem_contexto_ativo and detectar_elipse(pergunta) and not tem_doc:
+        res = resolver_turno_com_historico(pergunta, historico)
+
+        if res.eh_elipse and res.sobras:
+            return DecisaoRoteador(
+                rota=RotaIntencao.DADOS,
+                escopo=escopo,
+                motivo="elipse_dominio_nao_suportado",
+            )
+
+        if (res.eh_elipse or res.eh_continuacao) and res.consulta is not None:
             if not escopo.elegivel_2a:
                 return DecisaoRoteador(
                     rota=RotaIntencao.FORA_DE_ESCOPO,
@@ -329,10 +340,14 @@ def avaliar_requisicao(
             return DecisaoRoteador(
                 rota=RotaIntencao.DADOS,
                 escopo=escopo,
-                motivo="elipse_continuidade_analitica",
+                motivo=(
+                    "elipse_continuidade_analitica"
+                    if res.eh_elipse
+                    else "continuacao_analitica_contextual"
+                ),
             )
 
-    # 3. Perguntas com intenção analítica/quantitativa
+    # 4. Perguntas com intenção analítica/quantitativa
     if tem_dados:
         # Se for sobre agravo diferente de SRAG ou território fora de Mossoró:
         # não pode rotear para DADOS do snapshot local 2A
