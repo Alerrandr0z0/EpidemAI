@@ -369,6 +369,80 @@ def test_api_perguntar_analitico_com_historico(client):
     assert "22 anos" in dados["resposta"] or "22" in dados["resposta"]
 
 
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_transcript_turno_misto_e_followup_etiologico():
+    q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?"
+    res1 = processar_requisicao_analitica(q1)
+    assert res1["rota"] == "DADOS"
+
+    historico = [
+        {"role": "user", "content": q1},
+        {"role": "assistant", "content": res1["resposta"]},
+    ]
+    res2 = processar_requisicao_analitica(
+        "Qual foi o principal agente etiológico?", historico=historico
+    )
+
+    assert res2["rota"] == "DADOS"
+    assert res2["selo"] in ("DADO", "DADO_PARCIAL")
+    assert "COVID-19" in res2["resposta"]
+    assert "NOVA BETANIA" in res2["resposta"]
+    assert "meningite" not in res2["resposta"].lower()
+    assert res2["guard"]["aprovado"] is True
+
+    sintese = res2["resposta"].rsplit("\n\n", 1)[-1]
+    assert "2.445" not in sintese
+    assert "total de Mossoró" not in sintese
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_api_perguntar_followup_etiologico(cliente):
+    q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?"
+    res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
+    historico = [
+        {"role": "user", "content": q1},
+        {"role": "assistant", "content": res1["resposta"]},
+    ]
+    resp = cliente.post(
+        "/perguntar",
+        json={
+            "mensagem": "Qual foi o principal agente etiológico?",
+            "historico": historico,
+        },
+    )
+
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["rota"] == "DADOS"
+    assert "COVID-19" in dados["resposta"]
+    assert "NOVA BETANIA" in dados["resposta"]
+    assert "meningite" not in dados["resposta"].lower()
+
+
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_api_stream_followup_etiologico(cliente):
+    q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?"
+    res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
+    historico = [
+        {"role": "user", "content": q1},
+        {"role": "assistant", "content": res1["resposta"]},
+    ]
+    resp = cliente.post(
+        "/perguntar-stream",
+        json={
+            "mensagem": "Qual foi o principal agente etiológico?",
+            "historico": historico,
+        },
+    )
+
+    assert resp.status_code == 200
+    conteudo = resp.text
+    assert "data: " in conteudo
+    assert "COVID-19" in conteudo
+    assert "meningite" not in conteudo.lower()
+
+
+
 
 
 

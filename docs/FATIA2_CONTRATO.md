@@ -433,6 +433,7 @@ class FactPack:
     """Conjunto autocontido de fatos autorizados para síntese conversacional."""
     claims: list[ClaimTipada]
     periodo_extenso: str
+    coorte: str
     valores_validos: dict[int | float, list[Any]]
 ```
 
@@ -497,6 +498,30 @@ O endpoint `/perguntar-stream` (`epidemai.analitico:responder_analitico_stream`)
    - Envia os fatos autorizados para o cliente LLM (ou fallback determinístico caso LLM esteja ausente ou reprovado).
    - O `ClaimsGuard` audita o texto gerado. Se aprovado, emite os deltas da síntese explicativa antecedendo ou complementando o cartão.
    - Emite o evento final SSE `fim` com o selo (`DADO` / `DADO_PARCIAL`) e metadados de telemetria do guard.
+
+---
+
+### 11.3 Continuidade Conversacional e Contextual
+
+Para permitir diálogos fluídos e auditáveis sem manter sessões server-side (stateless replay via `req.historico`), o assistente implementa:
+
+1. **Segmentação de Turnos Mistos:**
+   Perguntas compostas no histórico (ex.: *"Qual a letalidade em mulheres na Nova Betânia? E a vacinação?"*) são segmentadas por oração via `dividir_oracoes`. A presença de uma cláusula não suportada (como vacinação) não anula o contexto analítico ativo apurado pela cláusula válida (Nova Betânia + Sexo Feminino).
+
+2. **Herança Seletiva de Escopo em Continuações Analíticas:**
+   Quando uma pergunta completa não carrega escopo próprio explícito (bairro, sexo, ano, idade, etiologia) e solicita uma nova métrica ou dimensão (ex.: *"Qual a distribuição por sexo?"* ou *"Qual foi o principal agente etiológico?"*), o assistente detecta continuidade analítica e herda o recorte anterior, limpando apenas o filtro correspondente à nova dimensão solicitada.
+
+3. **Reset por Escopo Explícito:**
+   Se a pergunta subsequente fornecer um novo recorte demográfico, territorial ou temporal (ex.: *"Qual a distribuição por sexo em 2023?"*), os filtros anteriores são resetados, impedindo a contaminação acidental de coortes.
+
+4. **Tratamento de Etiologia e Classificação Final:**
+   A dimensão `classi_fin` agrega valores nulos como código `4` (`Não Especificada`) via `COALESCE(CLASSI_FIN, 4)`. O assistente rotula formalmente os agentes: `1: Influenza`, `2: Outros Vírus`, `3: Outro Agente`, `4: Não Especificada`, `5: COVID-19`. Perguntas contendo termos como *"principal agente"* configuram `ordenacao=valor desc` e `limite=1`.
+
+5. **Síntese Determinística em Prosa:**
+   O fallback de séries e rankings constrói prosa natural (ex.: *"No período de 2021 a 2025, o principal agente etiológico identificado para mulheres na Nova Betânia foi COVID-19, com 34 casos."*), sem despejar listas de enriquecimento com totais municipais.
+
+6. **Segregação de Recusas de Domínio:**
+   Perguntas elípticas sobre domínios não cobertos (ex.: *"E a vacinação?"*) após turnos de dados são direcionadas ao motor analítico para resposta com `rota="CLARIFICAR"`, informando os critérios não atendidos sem cair inadvertidamente no corpus documental.
 
 ---
 
