@@ -1,0 +1,104 @@
+import pytest
+from epidemai.claims_guard import ClaimTipada, FactPack, ClaimsGuard
+from epidemai.analitico import _gerar_fallback_determinista, _montar_prompt_sintese
+
+
+def _pack_etiologia():
+    return FactPack(
+        claims=[
+            ClaimTipada("COVID-19 (mulheres na Nova Betânia)", "casos_notificados", 34, "2021 a 2025"),
+            ClaimTipada("Não Especificada (mulheres na Nova Betânia)", "casos_notificados", 14, "2021 a 2025"),
+            ClaimTipada("Influenza (mulheres na Nova Betânia)", "casos_notificados", 5, "2021 a 2025"),
+            ClaimTipada("total de Mossoró", "casos_notificados", 2445, "2021 a 2025"),
+        ],
+        periodo_extenso="2021 a 2025",
+        coorte="mulheres na Nova Betânia",
+    )
+
+
+def _resultado_etiologia():
+    return {
+        "consulta": {
+            "dimensoes": ["classi_fin"],
+            "metrica": "casos_notificados",
+        },
+        "metrica": {
+            "id": "casos_notificados",
+            "rotulo": "Casos notificados",
+            "tipo": "contagem",
+            "unidade": "casos",
+        },
+        "serie": [
+            {"classi_fin": 5, "valor": 34},
+            {"classi_fin": 4, "valor": 14},
+            {"classi_fin": 1, "valor": 5},
+        ],
+    }
+
+
+def test_fallback_serie_etiologia_em_prosa():
+    pack = _pack_etiologia()
+    res = _resultado_etiologia()
+    texto = _gerar_fallback_determinista(pack, res)
+
+    assert "COVID-19" in texto
+    assert "34" in texto
+    assert "2.445" not in texto
+    assert "total de Mossoró" not in texto
+    assert "distribuição de registros apurada" not in texto
+    guard = ClaimsGuard(pack)
+    verdict = guard.verificar(texto)
+    assert verdict.aprovado is True, f"Guard reprovou fallback: {verdict.aviso} (sem lastro: {verdict.numeros_sem_lastro})"
+
+
+def test_prompt_serie_exclui_totais_de_enriquecimento():
+    pack = _pack_etiologia()
+    res = _resultado_etiologia()
+    mensagens = _montar_prompt_sintese(
+        "Qual o principal agente etiológico?",
+        pack,
+        res,
+    )
+    conteudo = "\n".join(m["content"] for m in mensagens)
+
+    assert "COVID-19" in conteudo
+    assert "2.445" not in conteudo
+    assert "2445" not in conteudo
+    assert "total de Mossoró" not in conteudo
+
+
+def test_fallback_scalar_mantem_coorte_e_numeros_do_guard():
+    pack = FactPack(
+        claims=[
+            ClaimTipada("mulheres na Nova Betânia", "letalidade_encerrados", 21.57, "2021 a 2025"),
+            ClaimTipada("numerador (mulheres na Nova Betânia)", "numerador", 11, "2021 a 2025"),
+            ClaimTipada("denominador (mulheres na Nova Betânia)", "denominador", 51, "2021 a 2025"),
+            ClaimTipada("mulheres na Nova Betânia", "total_casos", 54, "2021 a 2025"),
+            ClaimTipada("total de Mossoró", "casos_notificados", 2445, "2021 a 2025"),
+        ],
+        periodo_extenso="2021 a 2025",
+        coorte="mulheres na Nova Betânia",
+    )
+    resultado = {
+        "consulta": {"dimensoes": []},
+        "metrica": {
+            "id": "letalidade_encerrados",
+            "rotulo": "Letalidade (casos encerrados)",
+            "tipo": "taxa",
+            "unidade": "%",
+        },
+        "numerador": {"rotulo": "óbitos", "valor": 11},
+        "denominador": {"rotulo": "casos encerrados", "valor": 51},
+        "valor": 21.57,
+    }
+    texto = _gerar_fallback_determinista(pack, resultado)
+
+    assert "mulheres na Nova Betânia" in texto
+    assert "21,57%" in texto or "21,57" in texto
+    assert "11" in texto
+    assert "51" in texto
+    assert "2.445" not in texto
+    assert "2445" not in texto
+    guard = ClaimsGuard(pack)
+    verdict = guard.verificar(texto)
+    assert verdict.aprovado is True

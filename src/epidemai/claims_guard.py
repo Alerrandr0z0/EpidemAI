@@ -246,7 +246,7 @@ class ClaimsGuard:
 
             entidades_mencionadas: set[int] = set()
             periodos_mencionados: set[int] = set()
-            cl_lower = cl_masked.lower()
+            cl_lower = cl.lower()
 
             matched_tokens: list[tuple[str, set[int]]] = []
             for token, idxs in tokens_entidade.items():

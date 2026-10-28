@@ -380,11 +380,60 @@ def _gerar_fallback_determinista(fact_pack: FactPack, resultado: dict[str, Any])
         return "Consulta processada com base nos registros oficiais de vigilância de Mossoró/RN."
 
     # 1. Séries temporais ou rankings
-    if resultado.get("serie"):
-        linhas = [f"No período de {fact_pack.periodo_extenso}, a distribuição de registros apurada é:"]
-        for cl in fact_pack.claims[:5]:
-            linhas.append(f"- {cl.entidade}: {cl.valor}")
-        return "\n".join(linhas)
+    serie = resultado.get("serie")
+    if serie:
+        dimensoes = resultado.get("consulta", {}).get("dimensoes") or []
+        dim_nome = dimensoes[0] if dimensoes else ""
+        itens_serie = fact_pack.claims[: len(serie)]
+        coorte_str = f" para {fact_pack.coorte}" if fact_pack.coorte else ""
+
+        if dim_nome == "classi_fin":
+            if len(itens_serie) == 1:
+                c0 = itens_serie[0]
+                nome_agente = c0.entidade.split(" (")[0]
+                return (
+                    f"No período de {fact_pack.periodo_extenso}, o principal agente etiológico identificado"
+                    f"{coorte_str} foi {nome_agente}, com {int(c0.valor)} casos."
+                )
+            partes = [f"{cl.entidade.split(' (')[0]} ({int(cl.valor)} casos)" for cl in itens_serie[:4]]
+            return (
+                f"No período de {fact_pack.periodo_extenso}, os agentes etiológicos identificados"
+                f"{coorte_str} foram: {', '.join(partes)}."
+            )
+
+        if dim_nome == "bairro":
+            partes = []
+            for cl in itens_serie[:3]:
+                nome_b = cl.entidade.split(" (")[0]
+                val_fmt = (
+                    f"{cl.valor:.2f}".replace(".", ",")
+                    if isinstance(cl.valor, float) and not cl.valor.is_integer()
+                    else f"{int(cl.valor):,}".replace(",", ".")
+                )
+                partes.append(f"{nome_b} ({val_fmt})")
+            rotulo_metrica = resultado.get("metrica", {}).get("rotulo", "registros")
+            return (
+                f"No período de {fact_pack.periodo_extenso}, os bairros com os maiores valores de "
+                f"{rotulo_metrica.lower()}{coorte_str} foram: {', '.join(partes)}."
+            )
+
+        if dim_nome == "ano_epi":
+            partes = []
+            for cl in itens_serie:
+                val_fmt = (
+                    f"{int(cl.valor):,}".replace(",", ".")
+                    if isinstance(cl.valor, (int, float)) and int(cl.valor) == cl.valor
+                    else str(cl.valor)
+                )
+                partes.append(f"{cl.periodo}: {val_fmt}")
+            rotulo_metrica = resultado.get("metrica", {}).get("rotulo", "casos notificados")
+            return f"A evolução anual de {rotulo_metrica.lower()}{coorte_str} foi: {', '.join(partes)}."
+
+        partes = [f"{cl.entidade.split(' (')[0]} ({cl.valor})" for cl in itens_serie[:3]]
+        return (
+            f"No período de {fact_pack.periodo_extenso}, a apuração"
+            f"{coorte_str} registrou: {', '.join(partes)}."
+        )
 
     # 2. Resultados escalares
     c0 = fact_pack.claims[0]
@@ -427,11 +476,18 @@ def _gerar_fallback_determinista(fact_pack: FactPack, resultado: dict[str, Any])
     return f"No período de {c0.periodo}, foram registrados {val_fmt} casos para {c0.entidade}."
 
 
-def _montar_prompt_sintese(pergunta: str, fact_pack: FactPack) -> list[dict[str, str]]:
+def _montar_prompt_sintese(
+    pergunta: str,
+    fact_pack: FactPack,
+    resultado: dict[str, Any] | None = None,
+) -> list[dict[str, str]]:
     """Monta mensagens para síntese estritamente ancorada no FactPack."""
     linhas_fatos = []
-    for c in fact_pack.claims:
-        if "total de Mossoró" in c.entidade:
+    itens_serie_len = len(resultado.get("serie", [])) if resultado and resultado.get("serie") else None
+    claims_para_prompt = fact_pack.claims[:itens_serie_len] if itens_serie_len else fact_pack.claims
+
+    for c in claims_para_prompt:
+        if "total de Mossoró" in c.entidade or "total histórico" in c.entidade:
             continue
         linhas_fatos.append(f"- {c.entidade}: {c.valor} ({c.metrica}, período {c.periodo})")
 
@@ -443,8 +499,10 @@ def _montar_prompt_sintese(pergunta: str, fact_pack: FactPack) -> list[dict[str,
         "REGRAS INVIOLÁVEIS:\n"
         "1. Nunca invente ou extrapole números. Use APENAS os valores contidos nos fatos autorizados.\n"
         "2. Se o valor for 0, confirme explicitamente que não há registros ou nenhum caso.\n"
-        "3. Não mencione o total municipal se a pergunta for sobre um bairro específico.\n"
-        "4. Não repita cabeçalhos Markdown, tabelas ou o cartão analítico; responda apenas o texto conversacional explicativo."
+        "3. Não mencione o total municipal se a pergunta for sobre um bairro ou coorte específica.\n"
+        "4. Não invente faixas de idade, anos, taxas ou porcentagens ausentes dos fatos autorizados.\n"
+        "5. Se a pergunta solicitar o 'principal' ou 'maior', destaque o item de maior valor entre os fatos autorizados.\n"
+        "6. Não repita cabeçalhos Markdown, tabelas ou o cartão analítico; responda apenas o texto conversacional explicativo."
     )
     return [
         {"role": "system", "content": sistema},
@@ -547,7 +605,7 @@ def _gerar_sintese_com_guard(
 
     if cliente_llm is not None:
         try:
-            mensagens = _montar_prompt_sintese(pergunta, fact_pack)
+            mensagens = _montar_prompt_sintese(pergunta, fact_pack, resultado_consulta)
             resposta_llm = cliente_llm.chat(mensagens, max_tokens=150).strip()
             verdict = guard.verificar(resposta_llm)
             if verdict.aprovado:
