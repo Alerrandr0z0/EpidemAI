@@ -173,3 +173,35 @@ def test_contexto_ativo_propriedades():
     assert contexto.idade_anos == 30
     assert contexto.anos_epi == [2023]
 
+
+def test_extrair_contexto_ativo_preserva_parte_analitica_de_turno_misto():
+    from epidemai.consulta import MetricaID
+
+    historico = [
+        {
+            "role": "user",
+            "content": "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?",
+        },
+        {"role": "assistant", "content": "### ..."},
+    ]
+    ctx = extrair_contexto_ativo(historico)
+
+    assert ctx is not None
+    assert ctx.bairros == ["NOVA BETANIA"]
+    assert ctx.sexo == "F"
+    assert ctx.metrica == MetricaID.LETALIDADE_ENCERRADOS
+
+
+def test_extrair_contexto_ativo_nao_apaga_contexto_com_clausula_nao_suportada():
+    historico = [
+        {"role": "user", "content": "Quantos casos de mulheres na Nova Betânia?"},
+        {"role": "assistant", "content": "..."},
+        {"role": "user", "content": "E a vacinação?"},
+    ]
+    ctx = extrair_contexto_ativo(historico)
+
+    assert ctx is not None
+    assert ctx.bairros == ["NOVA BETANIA"]
+    assert ctx.sexo == "F"
+
+

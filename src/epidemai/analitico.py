@@ -466,6 +466,12 @@ def _obter_motivo_msg_fora_de_escopo(decisao: Any) -> str:
     )
 
 
+def dividir_oracoes(pergunta: str) -> list[str]:
+    """Divide uma pergunta composta em orações independentes."""
+    partes = [p.strip() for p in re.split(r"[?;]+", pergunta or "") if p.strip()]
+    return partes or ([pergunta.strip()] if pergunta and pergunta.strip() else [])
+
+
 def _resolver_sentencas(
     pergunta: str,
     historico: list[dict[str, str]] | None = None,
@@ -484,9 +490,7 @@ def _resolver_sentencas(
                 sentencas_validas.append((pergunta, consulta_h))
 
     if not sentencas_validas and not sentencas_invalidas:
-        candidatos = [s.strip() for s in pergunta.split("?") if s.strip()]
-        if not candidatos or len(candidatos) == 1:
-            candidatos = [pergunta.strip()]
+        candidatos = dividir_oracoes(pergunta)
 
         for candidato in candidatos:
             consulta_c, sobras_c, _ = resolver_consulta_analitica(candidato)

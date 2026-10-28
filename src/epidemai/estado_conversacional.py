@@ -10,7 +10,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 import re
 
-from epidemai.analitico import _norm, obter_classificador_semantico, resolver_consulta_analitica
+from epidemai.analitico import _norm, dividir_oracoes, obter_classificador_semantico, resolver_consulta_analitica
 from epidemai.consulta import Consulta, DimensaoID, Escopo, Filtros, MetricaID, Ordenacao, Periodo
 
 # Cache LRU do resolver por texto: o replay do histórico reavalia cada turno a cada
@@ -334,6 +334,16 @@ def _aplicar_merge(
     return consulta, [], None
 
 
+def _contexto_de_consulta(consulta: Consulta) -> ContextoAtivo:
+    return ContextoAtivo(
+        filtros=consulta.filtros.model_copy(deep=True),
+        metrica=consulta.metrica,
+        dimensoes=list(consulta.dimensoes),
+        ordenacao=consulta.ordenacao,
+        limite=consulta.limite,
+    )
+
+
 def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAtivo | None:
     """Extrai deterministicamente o contexto analítico ativo reconstruído a partir do histórico."""
     if not historico:
@@ -347,37 +357,26 @@ def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAt
         if not texto:
             continue
 
-        if contexto is None:
-            consulta, _, _ = _resolver_com_cache(texto)
-            if consulta is not None and _eh_consulta_analitica(texto, consulta):
-                contexto = ContextoAtivo(
-                    filtros=consulta.filtros.model_copy(deep=True),
-                    metrica=consulta.metrica,
-                    dimensoes=list(consulta.dimensoes),
-                    ordenacao=consulta.ordenacao,
-                    limite=consulta.limite,
-                )
-        else:
-            if detectar_elipse(texto):
-                consulta, _, _ = _aplicar_merge(texto, contexto)
-                if consulta is not None:
-                    contexto = ContextoAtivo(
-                        filtros=consulta.filtros.model_copy(deep=True),
-                        metrica=consulta.metrica,
-                        dimensoes=list(consulta.dimensoes),
-                        ordenacao=consulta.ordenacao,
-                        limite=consulta.limite,
-                    )
+        clausulas = dividir_oracoes(texto)
+        for cl in clausulas:
+            if not cl:
+                continue
+            if contexto is None:
+                consulta, sobras, _ = _resolver_com_cache(cl)
+                if consulta is not None and not sobras and _eh_consulta_analitica(cl, consulta):
+                    contexto = _contexto_de_consulta(consulta)
+                    break
             else:
-                consulta, _, _ = _resolver_com_cache(texto)
-                if consulta is not None and _eh_consulta_analitica(texto, consulta):
-                    contexto = ContextoAtivo(
-                        filtros=consulta.filtros.model_copy(deep=True),
-                        metrica=consulta.metrica,
-                        dimensoes=list(consulta.dimensoes),
-                        ordenacao=consulta.ordenacao,
-                        limite=consulta.limite,
-                    )
+                if detectar_elipse(cl):
+                    consulta, sobras, _ = _aplicar_merge(cl, contexto)
+                    if consulta is not None and not sobras:
+                        contexto = _contexto_de_consulta(consulta)
+                        break
+                else:
+                    consulta, sobras, _ = _resolver_com_cache(cl)
+                    if consulta is not None and not sobras and _eh_consulta_analitica(cl, consulta):
+                        contexto = _contexto_de_consulta(consulta)
+                        break
 
     return contexto
 
