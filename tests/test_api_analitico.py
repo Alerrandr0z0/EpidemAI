@@ -442,6 +442,38 @@ def test_api_stream_followup_etiologico(cliente):
     assert "meningite" not in conteudo.lower()
 
 
+@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
+def test_dialogo_completo_faixa_etaria_e_duplo_followup(cliente):
+    """Garante que a faixa etária 'faixa 50-60' é capturada e que follow-ups múltiplos
+    ('Qual é letalidade? Também me diga qual foi principal agente etiológico') respondem ambas as partes.
+    """
+    q1 = "Quais são taxa de letalidade entre a faixa 50-60 mulheres no bairro nova betânia? E qual percentagem dos vacinados dessa amostra?"
+    res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
+
+    assert res1["rota"] == "DADOS"
+    assert res1["selo"] in ("DADO", "DADO_PARCIAL")
+    assert "50 a 60 anos" in res1["resposta"]
+    assert "NOVA BETANIA" in res1["resposta"]
+    assert "27,27%" in res1["resposta"]
+    assert "vacina" in res1["resposta"].lower()
+
+    historico = [
+        {"role": "user", "content": q1},
+        {"role": "assistant", "content": res1["resposta"]},
+    ]
+    q2 = "Não entendi... Qual é letalidade dessa amostra? Também me diga qual foi principal agente etiológico."
+    resp2 = cliente.post("/perguntar", json={"mensagem": q2, "historico": historico})
+
+    assert resp2.status_code == 200
+    res2 = resp2.json()
+    assert res2["rota"] == "DADOS"
+    assert res2["selo"] in ("DADO", "DADO_PARCIAL")
+    assert "27,27%" in res2["resposta"]
+    assert "COVID-19" in res2["resposta"]
+    assert "50 a 60 anos" in res2["resposta"]
+
+
+
 
 
 

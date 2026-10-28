@@ -8,6 +8,7 @@ similaridade cosseno via produto escalar vetorial (latência <= 1ms após embedd
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -327,32 +328,46 @@ class ClassificadorSemanticoBiEncoder:
                     metrica_identificada = self._metricas_rotulos[max_idx]
                     score_metrica = float(sims_m[max_idx])
 
-        # Dimensões (apenas se indicar distribuição/agregação ou dimensão canônica)
+        # Dimensões (apenas se indicar distribuição/agregação genuína ou dimensão canônica)
         dimensao_identificada: DimensaoID | None = None
         score_dim = 0.0
-        termos_agregacao = ["por ", "a cada ", "distribuicao", "ranking", "top", "quais ", "em cada", "principal", "predominante"]
-        tem_agregacao = any(term in t_norm for term in termos_agregacao)
-        tem_etiologia = any(w in t_norm for w in ["agente", "etiolog", "classificacao final"])
 
-        if tem_agregacao or tem_etiologia:
-            if tem_etiologia:
-                dimensao_identificada = DimensaoID.CLASSI_FIN
-                score_dim = 0.95
-            elif "bairro" in t_norm:
-                dimensao_identificada = DimensaoID.BAIRRO
-                score_dim = 0.95
-            elif "ano" in t_norm:
-                dimensao_identificada = DimensaoID.ANO_EPI
-                score_dim = 0.95
-            elif "sexo" in t_norm or "genero" in t_norm:
-                dimensao_identificada = DimensaoID.SEXO
-                score_dim = 0.95
-            elif "zona" in t_norm or "rural" in t_norm:
-                dimensao_identificada = DimensaoID.ZONA
-                score_dim = 0.95
-            elif "mes" in t_norm:
-                dimensao_identificada = DimensaoID.MES
-                score_dim = 0.95
+        if re.search(
+            r"\b(agentes?\s+etiologic[oa]s?|etiologia|classificacao\s+final|quais\s+(?:os\s+)?agentes|principal\s+agente)\b",
+            t_norm,
+        ):
+            dimensao_identificada = DimensaoID.CLASSI_FIN
+            score_dim = 0.95
+        elif re.search(
+            r"\b(por\s+bairros?|nos\s+bairros|em\s+cada\s+bairro|quais\s+(?:os\s+)?bairros?|ranking\s+(?:de\s+)?bairros?|bairros?\s+com\s+mais|qual\s+bairro\s+teve\s+mais|distribuicao\s+(?:por\s+|de\s+)?bairros?)\b",
+            t_norm,
+        ):
+            dimensao_identificada = DimensaoID.BAIRRO
+            score_dim = 0.95
+        elif re.search(
+            r"\b(por\s+ano|a\s+cada\s+ano|ao\s+longo\s+dos\s+anos|distribuicao\s+anual|serie\s+anual|serie\s+historica|evolucao\s+anual|em\s+cada\s+ano)\b",
+            t_norm,
+        ):
+            dimensao_identificada = DimensaoID.ANO_EPI
+            score_dim = 0.95
+        elif re.search(
+            r"\b(por\s+sexo|por\s+genero|distribuicao\s+por\s+sexo|entre\s+homens\s+e\s+mulheres)\b",
+            t_norm,
+        ):
+            dimensao_identificada = DimensaoID.SEXO
+            score_dim = 0.95
+        elif re.search(
+            r"\b(por\s+mes|a\s+cada\s+mes|distribuicao\s+por\s+mes|sazonalidade\s+mensal|mes\s+com\s+mais)\b",
+            t_norm,
+        ):
+            dimensao_identificada = DimensaoID.MES
+            score_dim = 0.95
+        elif re.search(
+            r"\b(por\s+zona|distribuicao\s+por\s+zona|comparacao\s+urbana\s+e\s+rural)\b",
+            t_norm,
+        ):
+            dimensao_identificada = DimensaoID.ZONA
+            score_dim = 0.95
 
         return ResultadoIntencaoSemantica(
             metrica=metrica_identificada,

@@ -90,19 +90,25 @@ def _extrair_slots_fechados(texto: str) -> tuple[Filtros, list[DimensaoID], Orde
         filtros.sexo = "F"
 
     # 3. Idade e Faixa Etária
-    m_idade_especifica = re.search(
-        r"\b(?:com|de|idade(?: de)?)\s+(\d{1,3})\s+anos?\b|\b(\d{1,3})\s+anos(?:\s+de\s+idade)?\b",
+    m_idade_intervalo = re.search(
+        r"(?:\b(?:faixa(?:\s+etaria)?|idade)\s+(?:de\s+)?(\d{1,3})\s*(?:a|ate|e|\s)\s*(\d{1,3})\b"
+        r"|\b(?:entre|de)\s+(\d{1,3})\s*(?:a|ate|e)\s*(\d{1,3})\s+anos?\b"
+        r"|\b(\d{1,3})\s*(?:a)\s*(\d{1,3})\s+anos?\b)",
         t,
     )
-    if m_idade_especifica:
-        filtros.idade_anos = int(m_idade_especifica.group(1) or m_idade_especifica.group(2))
-
-    m_idade_intervalo = re.search(
-        r"\b(?:entre|de)\s+(\d{1,3})\s+(?:e|a)\s+(\d{1,3})\s+anos?\b", t
-    )
     if m_idade_intervalo:
-        filtros.idade_min = int(m_idade_intervalo.group(1))
-        filtros.idade_max = int(m_idade_intervalo.group(2))
+        pares = [int(g) for g in m_idade_intervalo.groups() if g is not None]
+        if len(pares) == 2 and pares[0] <= pares[1]:
+            filtros.idade_min = pares[0]
+            filtros.idade_max = pares[1]
+
+    if filtros.idade_min is None:
+        m_idade_especifica = re.search(
+            r"\b(?:com|de|idade(?: de)?)\s+(\d{1,3})\s+anos?\b|\b(\d{1,3})\s+anos(?:\s+de\s+idade)?\b",
+            t,
+        )
+        if m_idade_especifica:
+            filtros.idade_anos = int(m_idade_especifica.group(1) or m_idade_especifica.group(2))
 
     if re.search(r"\b(menor(?:es)? de 2 anos?|criancas pequenas|bebes|lactentes)\b", t):
         filtros.faixa_etaria = "menor_2"
@@ -553,6 +559,29 @@ def _resolver_sentencas(
     sentencas_validas: list[tuple[str, Any]] = []
     sentencas_invalidas: list[tuple[str, list[str]]] = []
 
+    candidatos = dividir_oracoes(pergunta)
+
+    # 1. Se a pergunta é composta por 2+ orações, resolve cada oração individualmente
+    if len(candidatos) > 1:
+        for candidato in candidatos:
+            if historico:
+                res_h = resolver_turno_com_historico(candidato, historico)
+                if res_h.eh_elipse or res_h.eh_continuacao:
+                    if res_h.sobras:
+                        sentencas_invalidas.append((candidato, res_h.sobras))
+                    elif res_h.consulta is not None:
+                        sentencas_validas.append((candidato, res_h.consulta))
+                    continue
+
+            consulta_c, sobras_c, _ = resolver_consulta_analitica(candidato)
+            if sobras_c:
+                sentencas_invalidas.append((candidato, sobras_c))
+            elif consulta_c is not None:
+                sentencas_validas.append((candidato, consulta_c))
+
+        return sentencas_validas, sentencas_invalidas
+
+    # 2. Oracão única: avalia continuidade com histórico primeiro
     if historico:
         res_h = resolver_turno_com_historico(pergunta, historico)
         if res_h.eh_elipse or res_h.eh_continuacao:
@@ -560,16 +589,14 @@ def _resolver_sentencas(
                 sentencas_invalidas.append((pergunta, res_h.sobras))
             elif res_h.consulta is not None:
                 sentencas_validas.append((pergunta, res_h.consulta))
+            return sentencas_validas, sentencas_invalidas
 
-    if not sentencas_validas and not sentencas_invalidas:
-        candidatos = dividir_oracoes(pergunta)
-
-        for candidato in candidatos:
-            consulta_c, sobras_c, _ = resolver_consulta_analitica(candidato)
-            if sobras_c:
-                sentencas_invalidas.append((candidato, sobras_c))
-            elif consulta_c is not None:
-                sentencas_validas.append((candidato, consulta_c))
+    # 3. Resolução isolada de oração única
+    consulta_c, sobras_c, _ = resolver_consulta_analitica(pergunta)
+    if sobras_c:
+        sentencas_invalidas.append((pergunta, sobras_c))
+    elif consulta_c is not None:
+        sentencas_validas.append((pergunta, consulta_c))
 
     return sentencas_validas, sentencas_invalidas
 
@@ -665,12 +692,24 @@ def processar_requisicao_analitica(
         }
 
     # Caso 2b: pelo menos uma sentença válida — responder e avisar sobre as inválidas
-    # Usar a primeira sentença válida (geralmente a mais específica)
-    _, consulta = sentencas_validas[0]
+    # Executa todas as consultas válidas independentes
+    resultados: list[dict[str, Any]] = []
+    cartoes: list[str] = []
+    packs: list[FactPack] = []
+    selos: list[str] = []
 
-    resultado_consulta = executar_consulta_local(consulta, db_path, suprimir_territorial=False)
-    texto_cartao = formatar_cartao_analitico(resultado_consulta)
-    selo = resultado_consulta.get("selo", "DADO")
+    for _, consulta in sentencas_validas:
+        res = executar_consulta_local(consulta, db_path, suprimir_territorial=False)
+        resultados.append(res)
+        cartoes.append(formatar_cartao_analitico(res))
+        packs.append(construir_fact_pack(res, db_path))
+        selos.append(res.get("selo", "DADO"))
+
+    # O selo final é DADO_PARCIAL se houver inválidas ou qualquer DADO_PARCIAL
+    selo = "DADO_PARCIAL" if sentencas_invalidas or any(s == "DADO_PARCIAL" for s in selos) else "DADO"
+
+    # Junta os cartões com separador limpo
+    texto_cartao = "\n\n---\n\n".join(cartoes)
 
     # Se havia partes não suportadas, adicionar aviso ao cartão
     if sentencas_invalidas:
@@ -693,10 +732,29 @@ def processar_requisicao_analitica(
         "trecho": f"Snapshot oficial `{Path(prov.caminho).name}` com {prov.total_registros} registros (SHA-256: {prov.sha256[:12]}...).",
     }
 
-    fact_pack = construir_fact_pack(resultado_consulta, db_path)
-    texto_sintese, guard_verdict = _gerar_sintese_com_guard(
-        pergunta, fact_pack, resultado_consulta, cliente_llm=cliente_llm
+    # Unifica os FactPacks para a síntese global
+    all_claims = []
+    for p in packs:
+        all_claims.extend(p.claims)
+    fact_pack = FactPack(
+        claims=all_claims,
+        periodo_extenso=packs[0].periodo_extenso if packs else "",
+        coorte=packs[0].coorte if packs else "",
     )
+
+    # Se for única consulta, passa o resultado normal; se forem múltiplas, síntese multi-pack
+    if len(resultados) == 1:
+        texto_sintese, guard_verdict = _gerar_sintese_com_guard(
+            pergunta, fact_pack, resultados[0], cliente_llm=cliente_llm
+        )
+    else:
+        # Gera a síntese determinística combinada de cada resultado
+        partes_sintese = [_gerar_fallback_determinista(packs[i], resultados[i]) for i in range(len(resultados))]
+        texto_sintese_candidato = " ".join(p for p in partes_sintese if p)
+        guard = ClaimsGuard(fact_pack)
+        verdict = guard.verificar(texto_sintese_candidato)
+        texto_sintese = texto_sintese_candidato
+        guard_verdict = verdict
 
     resposta_final = _compor_resposta_analitica(texto_cartao, texto_sintese)
 
@@ -705,7 +763,7 @@ def processar_requisicao_analitica(
         "resposta": resposta_final,
         "fontes": [fonte_card],
         "guard": guard_verdict.como_dict(),
-        "resultado_consulta": resultado_consulta,
+        "resultado_consulta": resultados[0],
         "fact_pack": fact_pack,
         "rota": "DADOS",
     }
@@ -768,11 +826,21 @@ def responder_analitico_stream(
         return
 
     # Caso 2b: sentença válida -> Fase 1 (cartão determinístico imediato)
-    _, consulta = sentencas_validas[0]
+    resultados: list[dict[str, Any]] = []
+    cartoes: list[str] = []
+    packs: list[FactPack] = []
+    selos: list[str] = []
 
-    resultado_consulta = executar_consulta_local(consulta, db_path, suprimir_territorial=False)
-    texto_cartao = formatar_cartao_analitico(resultado_consulta)
-    selo = resultado_consulta.get("selo", "DADO")
+    for _, consulta in sentencas_validas:
+        res = executar_consulta_local(consulta, db_path, suprimir_territorial=False)
+        resultados.append(res)
+        cartoes.append(formatar_cartao_analitico(res))
+        packs.append(construir_fact_pack(res, db_path))
+        selos.append(res.get("selo", "DADO"))
+
+    selo = "DADO_PARCIAL" if sentencas_invalidas or any(s == "DADO_PARCIAL" for s in selos) else "DADO"
+
+    texto_cartao = "\n\n---\n\n".join(cartoes)
 
     if sentencas_invalidas:
         termos_nao_sup = []
@@ -797,7 +865,7 @@ def responder_analitico_stream(
     # Emitir inicio imediatamente
     yield {
         "tipo": "inicio",
-        "n_hits": 1,
+        "n_hits": len(resultados),
         "contexto_chars": 0,
         "fontes": [fonte_card],
     }
@@ -807,10 +875,26 @@ def responder_analitico_stream(
         yield {"tipo": "delta", "texto": texto_cartao[i : i + tamanho_delta]}
 
     # Fase 2: Síntese explicativa validada
-    fact_pack = construir_fact_pack(resultado_consulta, db_path)
-    texto_sintese, guard_verdict = _gerar_sintese_com_guard(
-        pergunta, fact_pack, resultado_consulta, cliente_llm=cliente_llm
+    all_claims = []
+    for p in packs:
+        all_claims.extend(p.claims)
+    fact_pack = FactPack(
+        claims=all_claims,
+        periodo_extenso=packs[0].periodo_extenso if packs else "",
+        coorte=packs[0].coorte if packs else "",
     )
+
+    if len(resultados) == 1:
+        texto_sintese, guard_verdict = _gerar_sintese_com_guard(
+            pergunta, fact_pack, resultados[0], cliente_llm=cliente_llm
+        )
+    else:
+        partes_sintese = [_gerar_fallback_determinista(packs[i], resultados[i]) for i in range(len(resultados))]
+        texto_sintese_candidato = " ".join(p for p in partes_sintese if p)
+        guard = ClaimsGuard(fact_pack)
+        verdict = guard.verificar(texto_sintese_candidato)
+        texto_sintese = texto_sintese_candidato
+        guard_verdict = verdict
 
     if texto_sintese:
         separador = "\n\n"
