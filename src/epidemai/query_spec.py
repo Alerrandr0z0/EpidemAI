@@ -141,7 +141,9 @@ class QuerySpec(_ModeloFechado):
     ordenacao: Ordenacao | None = None
     limite: int | None = None
     cobertura: Cobertura = Field(default_factory=Cobertura)
-    proveniencia_intencao: ProvenienciaIntencao
+    proveniencia_intencao: ProvenienciaIntencao = Field(
+        default_factory=lambda: ProvenienciaIntencao(via="planner")
+    )
 
 
 __all__ = [
