@@ -17,7 +17,6 @@ from epidemai.consulta import (
     CONTRATO_VERSAO,
     Consulta,
     MetricaID,
-    Proveniencia,
     _avaliar_avisos_temporais,
     _motivo_denominador_zero,
     obter_proveniencia,
@@ -250,32 +249,36 @@ def executar_consulta_via_query_spec(
         "avisos": _avaliar_avisos_temporais(consulta, prov, hoje),
     }
 
-    # Numerador
-    if res_spec.get("numerador") is not None:
-        resultado["numerador"] = {
-            "rotulo": def_metrica.rotulo_numerador,
-            "valor": res_spec["numerador"]["valor"],
-        }
+    # Numerador e Denominador escalares (apenas quando não há dimensões)
+    if not consulta.dimensoes:
+        if res_spec.get("numerador") is not None:
+            resultado["numerador"] = {
+                "rotulo": def_metrica.rotulo_numerador,
+                "valor": res_spec["numerador"]["valor"],
+            }
 
-    # Denominador (apenas para taxas e proporções)
-    if def_metrica.tipo in {"taxa", "proporcao"}:
-        den_val = (
-            res_spec["denominador"]["valor"]
-            if res_spec.get("denominador") is not None
-            else 0
-        )
-        resultado["denominador"] = {
-            "rotulo": def_metrica.rotulo_denominador,
-            "valor": den_val,
-        }
-        if den_val == 0 or resultado["valor"] is None or resultado["motivo"] in ("denominador_zero", "zero_casos"):
-            motivo = _motivo_denominador_zero(consulta.metrica)
-            resultado["valor"] = None
-            resultado["selo"] = "SEM_RESPOSTA"
-            resultado["motivo"] = motivo
-            resultado["avisos"].append({"codigo": "denominador_zero", "detalhe": motivo})
+        if def_metrica.tipo in {"taxa", "proporcao"}:
+            den_val = (
+                res_spec["denominador"]["valor"]
+                if res_spec.get("denominador") is not None
+                else 0
+            )
+            resultado["denominador"] = {
+                "rotulo": def_metrica.rotulo_denominador,
+                "valor": den_val,
+            }
+            if den_val == 0 or resultado["valor"] is None or resultado["motivo"] in ("denominador_zero", "zero_casos"):
+                motivo = _motivo_denominador_zero(consulta.metrica)
+                resultado["valor"] = None
+                resultado["selo"] = "SEM_RESPOSTA"
+                resultado["motivo"] = motivo
+                resultado["avisos"].append({"codigo": "denominador_zero", "detalhe": motivo})
+        else:
+            resultado["denominador"] = None
     else:
+        resultado["numerador"] = None
         resultado["denominador"] = None
+        resultado["valor"] = None
 
     # Preservar avisos específicos de execução (k-anonimato, denominador pequeno, etc.)
     codigos_existentes = {a["codigo"] for a in resultado["avisos"]}

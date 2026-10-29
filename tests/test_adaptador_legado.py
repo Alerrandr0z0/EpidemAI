@@ -211,6 +211,40 @@ def test_conversao_periodo():
 
 
 @pytest.mark.skipif(not DB.exists(), reason="Banco SRAG não encontrado")
+def test_paridade_taxas_com_dimensoes():
+    """Valida paridade exata para métricas de taxa/proporção agrupadas por dimensões."""
+    consultas_taxas = [
+        Consulta(
+            metrica=MetricaID.LETALIDADE_ENCERRADOS,
+            dimensoes=[DimensaoID.ANO_EPI],
+        ),
+        Consulta(
+            metrica=MetricaID.LETALIDADE_NOTIFICADOS,
+            dimensoes=[DimensaoID.SEXO],
+        ),
+        Consulta(
+            metrica=MetricaID.TAXA_UTI_HOSPITALIZADOS,
+            dimensoes=[DimensaoID.ANO_EPI],
+        ),
+    ]
+
+    for c in consultas_taxas:
+        res_leg = executar_consulta_local(c, DB, hoje=dt.date(2026, 1, 10))
+        res_ad = executar_consulta_via_query_spec(c, DB, hoje=dt.date(2026, 1, 10))
+
+        assert res_ad["selo"] == res_leg["selo"], f"Selo divergente para {c.metrica}"
+        assert res_ad["valor"] is None
+        assert res_ad["numerador"] is None
+        assert res_ad["denominador"] is None
+        assert res_ad["motivo"] == res_leg["motivo"]
+
+        assert res_ad["serie"] is not None
+        assert len(res_ad["serie"]) == len(res_leg["serie"])
+        for item_ad, item_leg in zip(res_ad["serie"], res_leg["serie"]):
+            assert item_ad == item_leg
+
+
+@pytest.mark.skipif(not DB.exists(), reason="Banco SRAG não encontrado")
 def test_paridade_execucao_consulta_local_vs_adaptador():
     """Compara o resultado retornado por executar_consulta_local e executar_consulta_via_query_spec."""
     consultas_teste = [
