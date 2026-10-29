@@ -27,14 +27,26 @@ verificadas por testes de paridade em ``tests/test_consulta_dados.py``.
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
-import sqlite3
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from epidemai.db_utils import (
+    LIMIAR_DENOMINADOR_PEQUENO,
+    LIMIAR_DIAS_DESATUALIZADO,
+    LIMIAR_K_ANONIMATO,
+    Proveniencia,
+    _CACHE_PROVENIENCIA,
+    _anos_incompletos,
+    _aviso,
+    _conectar_readonly,
+    _sha256,
+    anos_incompletos,
+    aviso,
+    conectar_readonly,
+    obter_proveniencia,
+)
 from epidemai.sql_fragmentos import (
     ANO_EPI_SQL,
     BAIRRO_SQL,
@@ -71,11 +83,6 @@ from epidemai.vocabulario import (
     sql_lista,
 )
 from epidemai.vocabulario import __all__ as _vocabulario_all
-
-
-LIMIAR_DENOMINADOR_PEQUENO = 20
-LIMIAR_K_ANONIMATO = 5
-LIMIAR_DIAS_DESATUALIZADO = 90
 
 
 class Periodo(_ModeloFechado):
@@ -390,69 +397,6 @@ def compilar_consulta_sql(consulta: Consulta) -> tuple[str, list[Any]]:
 # ---------------------------------------------------------------------------
 # Proveniência e execução
 # ---------------------------------------------------------------------------
-@dataclass(frozen=True)
-class Proveniencia:
-    caminho: str
-    sha256: str
-    snapshot_ate: str
-    snapshot_epi_ate: str
-    total_registros: int
-
-
-_CACHE_PROVENIENCIA: dict[tuple[str, int, int], Proveniencia] = {}
-
-
-def _sha256(caminho: Path) -> str:
-    digest = hashlib.sha256()
-    with caminho.open("rb") as fh:
-        for bloco in iter(lambda: fh.read(1024 * 1024), b""):
-            digest.update(bloco)
-    return digest.hexdigest()
-
-
-def obter_proveniencia(db_path: str | Path) -> Proveniencia:
-    """Lê metadados e hash do snapshot (cacheado por caminho/mtime/tamanho)."""
-    caminho = Path(db_path).expanduser().resolve()
-    if not caminho.exists():
-        raise FileNotFoundError(f"Snapshot SRAG não encontrado: {caminho}")
-    stat = caminho.stat()
-    chave = (str(caminho), stat.st_mtime_ns, stat.st_size)
-    if chave in _CACHE_PROVENIENCIA:
-        return _CACHE_PROVENIENCIA[chave]
-
-    uri = f"file:{caminho}?mode=ro"
-    with sqlite3.connect(uri, uri=True, timeout=5.0) as conn:
-        conn.execute("PRAGMA query_only = ON")
-        row = conn.execute(
-            "SELECT COUNT(*), MAX(DT_NOTIFIC), MAX(DT_SIN_PRI) FROM casos_srag"
-        ).fetchone()
-    if row is None:
-        raise ValueError("Snapshot sem tabela casos_srag")
-    prov = Proveniencia(
-        caminho=str(caminho),
-        sha256=_sha256(caminho),
-        snapshot_ate=row[1] or "",
-        snapshot_epi_ate=row[2] or "",
-        total_registros=int(row[0] or 0),
-    )
-    _CACHE_PROVENIENCIA[chave] = prov
-    return prov
-
-
-def _conectar_readonly(db_path: str | Path) -> sqlite3.Connection:
-    caminho = Path(db_path).expanduser().resolve()
-    uri = f"file:{caminho}?mode=ro"
-    conn = sqlite3.connect(uri, uri=True, timeout=5.0)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA query_only = ON")
-    return conn
-
-
-def _aviso(codigo: str, detalhe: str | None = None) -> dict[str, str]:
-    aviso = {"codigo": codigo}
-    if detalhe:
-        aviso["detalhe"] = detalhe
-    return aviso
 
 
 def _valor_metrica(metrica: MetricaID, numerador: Any, denominador: Any) -> float | int | None:
@@ -480,16 +424,6 @@ def _motivo_denominador_zero(metrica: MetricaID) -> str:
     if metrica == MetricaID.TAXA_UTI_HOSPITALIZADOS:
         return "sem_hospitalizacoes"
     return "denominador_zero"
-
-
-def _anos_incompletos(snapshot_epi_ate: str) -> set[int]:
-    try:
-        limite = dt.date.fromisoformat(snapshot_epi_ate)
-    except ValueError:
-        return set()
-    if limite < dt.date(limite.year, 12, 31):
-        return {limite.year}
-    return set()
 
 
 def _avaliar_avisos_temporais(
@@ -812,6 +746,9 @@ __all__ = [
     "executar_consulta_local",
     "obter_tool_definition_srag",
     "obter_proveniencia",
+    "conectar_readonly",
+    "aviso",
+    "anos_incompletos",
     "ANO_EPI_SQL",
     "SEMANA_EPI_SQL",
     "BAIRRO_SQL",
@@ -828,6 +765,8 @@ __all__ = [
     "_avaliar_avisos_temporais",
     "_motivo_denominador_zero",
     "_aviso",
+    "_CACHE_PROVENIENCIA",
+    "_sha256",
 ]
 
 

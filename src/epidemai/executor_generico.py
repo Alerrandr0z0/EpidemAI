@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from epidemai.compilador_generico import compilar_query_spec_sql
-from epidemai.consulta import (
+from epidemai.db_utils import (
     LIMIAR_DENOMINADOR_PEQUENO,
     LIMIAR_DIAS_DESATUALIZADO,
     LIMIAR_K_ANONIMATO,
@@ -20,6 +20,9 @@ from epidemai.consulta import (
     _anos_incompletos,
     _aviso,
     _conectar_readonly,
+    anos_incompletos,
+    aviso,
+    conectar_readonly,
     obter_proveniencia,
 )
 from epidemai.query_spec import (

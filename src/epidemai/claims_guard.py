@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import settings
-from .consulta import _conectar_readonly
+from .db_utils import conectar_readonly, _conectar_readonly
 from .guard import GuardVerdict
 
 log = logging.getLogger(__name__)
