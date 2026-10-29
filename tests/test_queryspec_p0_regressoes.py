@@ -10,7 +10,6 @@ Verificação de ponta a ponta dos casos P0 corrigidos pela arquitetura QuerySpe
 6. Anos de borda 2020 e 2026 (2020 retorna 14 casos com periodo_incompleto; 2026 retorna 0 casos com periodo_incompleto)
 """
 import datetime as dt
-import pytest
 
 from epidemai.config import settings
 from epidemai.executor_generico import executar_query_spec_local

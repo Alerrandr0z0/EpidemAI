@@ -322,15 +322,8 @@ def executar_query_spec_local(
     resultado = _resultado_base_spec(spec, prov, gerado_em=agora)
     avisos = _avaliar_avisos_temporais_spec(spec, prov, hoje)
 
-    if spec.idade is not None:
-        if (
-            (spec.idade.unidade == "meses" and spec.idade.valor >= 12)
-            or (
-                spec.idade.unidade_ate == "meses"
-                and spec.idade.valor_ate is not None
-                and spec.idade.valor_ate >= 12
-            )
-        ):
+    if spec.idade is not None and spec.idade.operador == "exato":
+        if spec.idade.unidade == "meses" and spec.idade.valor >= 12:
             anos_equiv = spec.idade.valor // 12
             avisos.append(
                 _aviso(
