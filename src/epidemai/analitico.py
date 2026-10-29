@@ -250,7 +250,7 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
     filtros = consulta.get("filtros", {})
     dimensoes = consulta.get("dimensoes", [])
 
-    linhas = ["### 📊 Vigilância Epidemiológica de SRAG — Mossoró/RN\n"]
+    linhas = ["### Vigilância Epidemiológica · Mossoró/RN\n"]
 
     # Detalhamento dos filtros aplicados
     filtros_aplicados = []
@@ -294,13 +294,17 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
             else:
                 linhas.append(f"- **Valor apurado:** *Indefinido ({motivo})*")
         elif tipo in {"taxa", "proporcao"}:
-            linhas.append(f"- **Métrica:** {rotulo_metrica}")
-            linhas.append(f"- **Taxa oficial apurada:** **{valor:.2f}%**".replace(".", ","))
             num = resultado.get("numerador", {})
             den = resultado.get("denominador", {})
+            val_fmt = f"{valor:.2f}%".replace(".", ",")
             if num and den:
-                linhas.append(f"  - **{num.get('rotulo', 'Numerador').capitalize()}:** {num.get('valor'):,}".replace(",", "."))
-                linhas.append(f"  - **{den.get('rotulo', 'Denominador').capitalize()}:** {den.get('valor'):,}".replace(",", "."))
+                num_val = f"{num.get('valor'):,}".replace(",", ".")
+                den_val = f"{den.get('valor'):,}".replace(",", ".")
+                num_rot = num.get("rotulo", "óbitos")
+                den_rot = den.get("rotulo", "casos encerrados")
+                linhas.append(f"- **{rotulo_metrica}:** **{val_fmt}** ({num_val} {num_rot} em {den_val} {den_rot})")
+            else:
+                linhas.append(f"- **{rotulo_metrica}:** **{val_fmt}**")
 
             if metrica_info.get("id") == MetricaID.LETALIDADE_ENCERRADOS.value and not filtros_aplicados:
                 total_snap = metadados.get("snapshot_registros", 2445)
@@ -311,8 +315,7 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
                     f"a letalidade sobre o total de notificações é de **{taxa_alt:.2f}%** ({obitos_num:,} óbitos).".replace(",", ".")
                 )
         else:
-            linhas.append(f"- **Métrica:** {rotulo_metrica}")
-            linhas.append(f"- **Total apurado:** **{valor:,} {unidade}**".replace(",", "."))
+            linhas.append(f"- **{rotulo_metrica}:** **{valor:,} {unidade}**".replace(",", ".").rstrip())
 
     # Bloco de Série
     else:
@@ -365,7 +368,7 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
             avisos_textos.append("Snapshot defasado em relação à data atual.")
 
     if avisos_textos:
-        linhas.append("\n" + "\n".join(f"> ⚠️ **Aviso:** {t}" for t in avisos_textos))
+        linhas.append("\n" + "\n".join(f"> **Nota:** {t}" for t in avisos_textos))
 
     # Rodapé de proveniência
     snap_data = metadados.get("snapshot_ate", "N/D")
@@ -373,8 +376,7 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
     sha = (metadados.get("snapshot_sha256") or "")[:8]
     linhas.append(
         f"\n---\n"
-        f"*Fonte: SIVEP-Gripe Mossoró (snapshot congelado até {snap_data}, sintomas até {epi_data}, id `{sha}`). "
-        f"Regra de cálculo: {metrica_info.get('fonte_definicao', 'catálogo determinístico')}.*"
+        f"*Fonte: SIVEP-Gripe Mossoró (snapshot até {snap_data}, id `{sha}`).*"
     )
 
     return "\n".join(linhas)

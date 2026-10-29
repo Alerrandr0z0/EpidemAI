@@ -251,7 +251,7 @@ def test_ordem_resposta_cartao_antes_da_sintese(cliente):
     resp = cliente.post("/perguntar", json={"mensagem": "Taxa de letalidade dos homens com 22 anos em alto do sumare"})
     assert resp.status_code == 200
     dados = resp.json()
-    assert dados["resposta"].lstrip().startswith("### 📊"), (
+    assert dados["resposta"].lstrip().startswith("### Vigilância Epidemiológica"), (
         "Cartão determinístico deve vir antes da síntese (paridade com o stream)"
     )
     sintese = dados["resposta"].rsplit("\n\n", 1)[-1]

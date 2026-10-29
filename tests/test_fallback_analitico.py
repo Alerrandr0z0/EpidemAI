@@ -102,3 +102,36 @@ def test_fallback_scalar_mantem_coorte_e_numeros_do_guard():
     guard = ClaimsGuard(pack)
     verdict = guard.verificar(texto)
     assert verdict.aprovado is True
+
+
+def test_cartao_formato_executivo_limpo():
+    from epidemai.analitico import formatar_cartao_analitico
+
+    resultado = {
+        "consulta": {
+            "dimensoes": [],
+            "filtros": {"bairros": ["NOVA BETANIA"], "sexo": "F", "idade_min": 50, "idade_max": 60},
+        },
+        "metrica": {
+            "id": "letalidade_encerrados",
+            "rotulo": "Letalidade (casos encerrados)",
+            "tipo": "taxa",
+            "unidade": "%",
+        },
+        "numerador": {"rotulo": "óbitos", "valor": 3},
+        "denominador": {"rotulo": "casos encerrados", "valor": 11},
+        "valor": 27.27,
+        "avisos": [{"codigo": "dados_desatualizados"}],
+        "metadados": {
+            "snapshot_ate": "2026-01-06",
+            "snapshot_sha256": "77b0de8e300af875816d3d66016fdd5cc4abab94960921d58d3ea5882927748e",
+        },
+    }
+
+    card = formatar_cartao_analitico(resultado)
+    assert "📊" not in card, "Emoji ruidoso não deve estar presente no cabeçalho executivo"
+    assert "### Vigilância Epidemiológica · Mossoró/RN" in card
+    assert "27,27%" in card
+    assert "3 óbitos em 11 casos encerrados" in card
+    assert "Fonte: SIVEP-Gripe Mossoró" in card
+
