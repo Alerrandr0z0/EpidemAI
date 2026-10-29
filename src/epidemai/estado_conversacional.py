@@ -11,15 +11,15 @@ from dataclasses import dataclass, field
 import re
 from typing import Any
 
-from epidemai.analitico import (
+from epidemai.extrasor_slots import normalizar_texto as _norm
+from epidemai.resolvedor import (
+    QuerySpecCompat,
     _DimensaoCompat,
     _FiltrosCompat,
-    _norm,
     dividir_oracoes,
-    obter_classificador_semantico,
     resolver_consulta_analitica,
-    QuerySpecCompat,
 )
+from epidemai.semantica import obter_classificador_semantico
 from epidemai.campos_ativos import Filtros, Periodo
 from epidemai.consulta import Consulta
 from epidemai.intencao import medida_de, spec_de_campos_ativos
