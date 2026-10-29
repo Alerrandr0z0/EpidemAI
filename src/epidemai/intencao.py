@@ -6,7 +6,7 @@ no contrato declarativo composicional QuerySpec.
 """
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Any, Sequence
 
 from epidemai.campos_ativos import Filtros
 from epidemai.query_spec import (
@@ -19,7 +19,14 @@ from epidemai.query_spec import (
     QuerySpec,
     Tempo,
 )
-from epidemai.vocabulario import DimensaoID, MetricaID, Ordenacao
+from epidemai.vocabulario import (
+    CATALOGO_METRICAS,
+    CATALOGO_VERSAO,
+    DefinicaoMetrica,
+    DimensaoID,
+    MetricaID,
+    Ordenacao,
+)
 
 
 def medida_de(metrica: MetricaID) -> Medida:
@@ -177,7 +184,83 @@ def spec_de_campos_ativos(
     )
 
 
+def _normalizar_para_tupla(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return tuple(
+            sorted(
+                (k, _normalizar_para_tupla(v))
+                for k, v in obj.items()
+                if k != "unidade"
+            )
+        )
+    if isinstance(obj, list):
+        try:
+            return tuple(sorted(_normalizar_para_tupla(v) for v in obj))
+        except TypeError:
+            return tuple(_normalizar_para_tupla(v) for v in obj)
+    return obj
+
+
+def _chave_medida(medida: Medida) -> tuple:
+    return _normalizar_para_tupla(medida.model_dump())
+
+
+_DEFINICAO_POR_MEDIDA: dict[tuple, DefinicaoMetrica] = {
+    _chave_medida(medida_de(m)): CATALOGO_METRICAS[m.value]
+    for m in MetricaID
+    if m.value in CATALOGO_METRICAS
+}
+
+
+def definicao_de_medida(spec: QuerySpec) -> DefinicaoMetrica:
+    """
+    Retorna a definição do catálogo correspondente à medida da consulta
+    ou uma DefinicaoMetrica sintética caso não haja correspondência no catálogo.
+    """
+    chave = _chave_medida(spec.medida)
+    if chave in _DEFINICAO_POR_MEDIDA:
+        return _DEFINICAO_POR_MEDIDA[chave]
+
+    tipo_medida = spec.medida.tipo
+    unidade = spec.medida.unidade or (
+        "casos"
+        if tipo_medida.startswith("contagem")
+        else ("%" if tipo_medida == "razao" else "")
+    )
+    rot_num = (
+        f"{tipo_medida} ({spec.medida.campo})"
+        if spec.medida.campo
+        else tipo_medida
+    )
+    return DefinicaoMetrica(
+        id=tipo_medida,
+        rotulo=tipo_medida,
+        descricao=f"Medida sintética: {tipo_medida}",
+        tipo=tipo_medida if tipo_medida in ("contagem", "taxa", "proporcao") else "contagem",  # type: ignore[arg-type]
+        unidade=unidade,
+        fonte_definicao="SIVEP-Gripe",
+        rotulo_numerador=rot_num,
+        rotulo_denominador="denominador" if tipo_medida == "razao" else None,
+    )
+
+
+def motivo_denominador_zero(spec: QuerySpec) -> str:
+    """
+    Retorna o motivo padronizado quando o denominador de uma razão é zero.
+    """
+    defn = definicao_de_medida(spec)
+    if defn.id == MetricaID.LETALIDADE_ENCERRADOS.value:
+        return "sem_casos_encerrados"
+    if defn.id == MetricaID.LETALIDADE_NOTIFICADOS.value:
+        return "sem_casos_notificados"
+    if defn.id == MetricaID.TAXA_UTI_HOSPITALIZADOS.value:
+        return "sem_hospitalizacoes"
+    return "denominador_zero"
+
+
 __all__ = [
+    "definicao_de_medida",
     "medida_de",
+    "motivo_denominador_zero",
     "spec_de_campos_ativos",
 ]

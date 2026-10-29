@@ -30,7 +30,9 @@ from epidemai.query_spec import (
     Medida,
     QuerySpec,
 )
+from epidemai.intencao import definicao_de_medida, motivo_denominador_zero
 from epidemai.registro_campos import RegistroCampos, obter_registro_campos
+from epidemai.vocabulario import CATALOGO_VERSAO
 
 
 def _eh_territorial(spec: QuerySpec) -> bool:
@@ -257,12 +259,7 @@ def _resultado_base_spec(
     *,
     gerado_em: dt.datetime,
 ) -> dict[str, Any]:
-    rot_num, rot_den = _rotulos_medida(spec.medida)
-    unidade = spec.medida.unidade or (
-        "casos"
-        if spec.medida.tipo.startswith("contagem")
-        else ("%" if spec.medida.tipo == "razao" else "")
-    )
+    defn = definicao_de_medida(spec)
     return {
         "selo": "DADO",
         "contrato_versao": CONTRATO_VERSAO_QUERY_SPEC,
@@ -270,13 +267,13 @@ def _resultado_base_spec(
         "spec": spec.model_dump(mode="json"),
         "query_spec": spec.model_dump(mode="json"),
         "metrica": {
-            "id": spec.medida.tipo,
-            "rotulo": rot_num,
-            "unidade": unidade,
-            "tipo": spec.medida.tipo,
-            "fonte_definicao": "SIVEP-Gripe",
-            "rotulo_numerador": rot_num,
-            "rotulo_denominador": rot_den,
+            "id": defn.id,
+            "rotulo": defn.rotulo,
+            "unidade": spec.medida.unidade or defn.unidade,
+            "tipo": defn.tipo,
+            "fonte_definicao": defn.fonte_definicao,
+            "rotulo_numerador": defn.rotulo_numerador,
+            "rotulo_denominador": defn.rotulo_denominador,
         },
         "valor": None,
         "numerador": None,
@@ -291,6 +288,7 @@ def _resultado_base_spec(
             "snapshot_epi_ate": prov.snapshot_epi_ate,
             "snapshot_registros": prov.total_registros,
             "contrato_versao": CONTRATO_VERSAO_QUERY_SPEC,
+            "catalogo_versao": CATALOGO_VERSAO,
             "gerado_em": gerado_em.isoformat(),
         },
         "avisos": [],
@@ -353,7 +351,8 @@ def executar_query_spec_local(
 
     dim_aliases = [d.campo for d in spec.dimensoes]
     territorial = _eh_territorial(spec)
-    rot_num, rot_den = _rotulos_medida(spec.medida)
+    rot_num = resultado["metrica"]["rotulo_numerador"]
+    rot_den = resultado["metrica"]["rotulo_denominador"]
 
     # ------------------------------------------------------------------
     # Resultado escalar (sem dimensões de agrupamento)
@@ -365,13 +364,20 @@ def executar_query_spec_local(
             resultado["numerador"] = {"rotulo": rot_num, "valor": 0}
             if rot_den:
                 resultado["denominador"] = {"rotulo": rot_den, "valor": 0}
+            if spec.medida.tipo == "razao":
+                resultado["motivo"] = motivo_denominador_zero(spec)
+                resultado["selo"] = "SEM_RESPOSTA"
+                avisos.append(
+                    _aviso("denominador_zero", motivo_denominador_zero(spec))
+                )
             resultado["cobertura"] = {
                 "denominador": spec.cobertura.denominador,
                 "n_denominador": 0,
                 "percentual_completude": 0.0,
             }
             resultado["avisos"] = avisos + [_aviso("serie_vazia")]
-            resultado["selo"] = "DADO_PARCIAL"
+            if resultado["selo"] != "SEM_RESPOSTA":
+                resultado["selo"] = "DADO_PARCIAL"
             return resultado
 
         row = rows[0]
@@ -401,8 +407,15 @@ def executar_query_spec_local(
             resultado["numerador"] = {"rotulo": rot_num, "valor": 0}
             if rot_den:
                 resultado["denominador"] = {"rotulo": rot_den, "valor": 0}
+            if spec.medida.tipo == "razao":
+                resultado["motivo"] = motivo_denominador_zero(spec)
+                resultado["selo"] = "SEM_RESPOSTA"
+                avisos.append(
+                    _aviso("denominador_zero", motivo_denominador_zero(spec))
+                )
             resultado["avisos"] = avisos
-            resultado["selo"] = "DADO_PARCIAL" if avisos else "DADO"
+            if resultado["selo"] != "SEM_RESPOSTA":
+                resultado["selo"] = "DADO_PARCIAL" if avisos else "DADO"
             return resultado
 
         # Avaliação de k-anonimato para territorialidade
@@ -448,7 +461,7 @@ def executar_query_spec_local(
             }
             if den_int == 0:
                 avisos.append(_aviso("denominador_zero", "denominador igual a zero"))
-                resultado["motivo"] = "denominador_zero"
+                resultado["motivo"] = motivo_denominador_zero(spec)
                 resultado["selo"] = "SEM_RESPOSTA"
             elif den_int < LIMIAR_DENOMINADOR_PEQUENO:
                 avisos.append(

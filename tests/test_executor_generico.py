@@ -14,6 +14,8 @@ from epidemai.query_spec import (
     Tempo,
 )
 from epidemai.executor_generico import executar_query_spec_local
+from epidemai.intencao import definicao_de_medida, medida_de, motivo_denominador_zero
+from epidemai.vocabulario import CATALOGO_VERSAO, MetricaID
 
 DB = settings.srag_db
 
@@ -345,6 +347,42 @@ def test_executar_ano_fora_do_snapshot_sem_resposta():
     assert res_tempo["valor"] is None
     assert res_tempo["selo"] == "SEM_RESPOSTA"
     assert res_tempo["motivo"] == "ano_fora_do_snapshot"
+
+
+def test_envelope_de_casos_confirmados_usa_rotulo_do_catalogo():
+    spec = QuerySpec(medida=medida_de(MetricaID.CASOS_CONFIRMADOS))
+    d = definicao_de_medida(spec)
+    assert d.id == "casos_confirmados"
+    assert d.rotulo == "Casos confirmados"
+
+
+def test_motivo_de_letalidade_encerrados():
+    spec = QuerySpec(medida=medida_de(MetricaID.LETALIDADE_ENCERRADOS))
+    assert motivo_denominador_zero(spec) == "sem_casos_encerrados"
+
+
+def test_executar_query_spec_envelope_canonico_e_catalogo_versao():
+    spec = QuerySpec(medida=medida_de(MetricaID.CASOS_CONFIRMADOS))
+    res = executar_query_spec_local(spec, DB)
+    assert res["metrica"]["id"] == "casos_confirmados"
+    assert res["metrica"]["rotulo"] == "Casos confirmados"
+    assert res["metadados"]["catalogo_versao"] == CATALOGO_VERSAO
+
+
+def test_executar_query_spec_denominador_zero_taxonomizado():
+    spec = QuerySpec(
+        medida=medida_de(MetricaID.LETALIDADE_ENCERRADOS),
+        filtros=[
+            Condicao(campo="classi_fin", operador="em", valor=[4]),
+            Condicao(campo="ano_epi", operador="=", valor=2026),
+        ],
+    )
+    res = executar_query_spec_local(spec, DB)
+    assert res["valor"] is None
+    assert res["selo"] == "SEM_RESPOSTA"
+    assert res["motivo"] == "sem_casos_encerrados"
+    assert any(a["codigo"] == "denominador_zero" for a in res["avisos"])
+
 
 
 
