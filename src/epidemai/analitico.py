@@ -90,19 +90,28 @@ def _extrair_slots_fechados(texto: str) -> tuple[Filtros, list[DimensaoID], Orde
         filtros.sexo = "F"
 
     # 3. Idade e Faixa Etária
+    # Pares numéricos só viram idade quando há âncora demográfica explícita
+    # ("faixa/idade", "anos" ou sujeito como mulheres/pessoas). Isso evita que
+    # percentuais, contagens, datas e durações sejam interpretados como coorte.
     m_idade_intervalo = re.search(
         r"(?:\b(?:faixa(?:\s+etaria)?|idade)\s+(?:de\s+|dos?\s+)?(\d{1,3})\s*(?:a|ate|e|\s+|aos?)\s*(\d{1,3})\b"
-        r"|\b(?:entre|de)\s+(\d{1,3})\s*(?:a|ate|e|\s+|aos?)\s*(\d{1,3})(?:\s+anos?)?\b"
+        r"|\b(?:entre|de)\s+(\d{1,3})\s*(?:a|ate|e|\s+|aos?)\s*(\d{1,3})"
+        r"\s+(?:anos?|pessoas?|mulheres?|homens?|criancas?|adolescentes?|idos[oa]s?|adultos?|jovens?|bebes?|lactentes?)\b"
         r"|\b(\d{1,3})\s*(?:a|\s+)\s*(\d{1,3})\s+anos?\b)",
         t,
     )
+    intervalo_invalido = False
     if m_idade_intervalo:
         pares = [int(g) for g in m_idade_intervalo.groups() if g is not None]
         if len(pares) == 2 and 0 <= pares[0] <= 120 and 0 <= pares[1] <= 120 and pares[0] <= pares[1]:
             filtros.idade_min = pares[0]
             filtros.idade_max = pares[1]
+        else:
+            # Havia intenção explícita de faixa etária; não cair no extrator de
+            # idade única (ex.: "entre 0 e 130 anos" não vira 130 anos).
+            intervalo_invalido = True
 
-    if filtros.idade_min is None:
+    if filtros.idade_min is None and not intervalo_invalido:
         m_idade_especifica = re.search(
             r"\b(?:com|de|idade(?: de)?)\s+(\d{1,3})\s+anos?\b|\b(\d{1,3})\s+anos(?:\s+de\s+idade)?\b",
             t,
@@ -394,8 +403,6 @@ def formatar_cartao_analitico(resultado: dict[str, Any], avisos_extras: list[str
         f"\n---\n"
         f"*Fonte: SIVEP-Gripe Mossoró (snapshot até {snap_data}, id `{sha}`).*"
     )
-
-    return "\n".join(linhas)
 
     return "\n".join(linhas)
 

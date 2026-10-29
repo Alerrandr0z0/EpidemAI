@@ -152,6 +152,73 @@ def test_regex_faixa_etaria_variacoes_completas():
         assert filtros.idade_max == exp_max, f"Falha ao extrair max de '{frase}' (obteve {filtros.idade_max})"
 
 
+def test_regex_nao_captura_numeros_nao_demograficos():
+    """Pares numéricos que não são idade não podem virar filtro de coorte."""
+    from epidemai.analitico import _extrair_slots_fechados
+
+    casos = [
+        "taxa de 21.57%",
+        "de 2.5% de letalidade",
+        "entre 5 e 10 casos",
+        "de 50 a 60 casos",
+        "casos de 5-10",
+        "de 05-06-2024",
+        "entre 20 e 30 semanas",
+        "entre 3 e 5 dias",
+        "de 10 a 20%",
+        "entre 2021 e 2025",
+        "em 2023",
+    ]
+    for frase in casos:
+        filtros, _, _, _ = _extrair_slots_fechados(frase)
+        assert filtros.idade_min is None, f"'{frase}' gerou idade_min={filtros.idade_min}"
+        assert filtros.idade_max is None, f"'{frase}' gerou idade_max={filtros.idade_max}"
+        assert filtros.idade_anos is None, f"'{frase}' gerou idade_anos={filtros.idade_anos}"
+
+
+def test_regex_intervalo_invalido_nao_vira_idade_unica():
+    from epidemai.analitico import _extrair_slots_fechados
+
+    for frase in ["entre 0 e 130 anos", "de 60 a 50 anos"]:
+        filtros, _, _, _ = _extrair_slots_fechados(frase)
+        assert filtros.idade_min is None, f"'{frase}' gerou idade_min={filtros.idade_min}"
+        assert filtros.idade_max is None, f"'{frase}' gerou idade_max={filtros.idade_max}"
+        assert filtros.idade_anos is None, f"'{frase}' gerou idade_anos={filtros.idade_anos}"
+
+
+def test_cartao_sem_valor_nao_emite_kpi_card():
+    from epidemai.analitico import formatar_cartao_analitico
+
+    resultado = {
+        "metrica": {"id": "casos", "rotulo": "Casos notificados", "unidade": "casos", "tipo": "contagem"},
+        "serie": None,
+        "valor": None,
+        "motivo": "sem_casos_notificados",
+        "consulta": {"filtros": {}, "dimensoes": []},
+        "metadados": {},
+        "avisos": [],
+    }
+    card = formatar_cartao_analitico(resultado)
+    assert "<kpi-card>" not in card
+    assert "Nenhum caso registrado" in card
+
+
+def test_avisos_extras_aparecem_uma_vez():
+    from epidemai.analitico import formatar_cartao_analitico
+
+    resultado = {
+        "metrica": {"id": "casos", "rotulo": "Casos notificados", "unidade": "casos", "tipo": "contagem"},
+        "serie": None,
+        "valor": 42,
+        "consulta": {"filtros": {}, "dimensoes": []},
+        "metadados": {},
+        "avisos": [],
+    }
+    card = formatar_cartao_analitico(resultado, avisos_extras=["Cobertura vacinal não disponível."])
+    assert card.count("> **Nota:**") == 1
+    assert card.count("Cobertura vacinal não disponível.") == 1
+
+
 def test_cartao_com_kpi_card_e_nota_unificada():
     from epidemai.analitico import processar_requisicao_analitica
 
