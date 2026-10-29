@@ -144,9 +144,9 @@ def test_resolver_consulta_analitica_com_idade_e_bairro():
     assert consulta is not None
     assert sobras == []
     assert motivo is None
-    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
-    assert consulta.filtros.sexo == "M"
-    assert consulta.filtros.idade_anos == 22
+    assert any(c.campo == "bairro" and c.valor == ["ALTO DO SUMARE"] for c in consulta.filtros)
+    assert any(c.campo == "sexo" and c.valor == "M" for c in consulta.filtros)
+    assert consulta.idade is not None and consulta.idade.valor == 22
 
 
 def test_resolver_consulta_analitica_com_sobras():
@@ -213,22 +213,26 @@ def test_glue_words_nao_existe_mais_no_analitico():
 
 def test_pergunta_coloquial_morreram_retorna_obitos():
     from epidemai.analitico import resolver_consulta_analitica
+    from epidemai.intencao import medida_de
+    from epidemai.vocabulario import MetricaID
     c, sobras, motivo = resolver_consulta_analitica("quantos morreram de srag em 2023")
     assert c is not None
-    assert c.metrica.value == "obitos_totais"
-    assert c.filtros.anos_epi == [2023]
+    assert c.medida == medida_de(MetricaID.OBITOS_TOTAIS)
+    assert any(cnd.campo == "ano_epi" and cnd.valor == [2023] for cnd in c.filtros)
     assert not sobras
 
 
 def test_homem_singular_extrai_sexo_masculino():
     """Garante que 'homem' no singular é extraído como sexo Masculino (M)."""
     from epidemai.analitico import resolver_consulta_analitica
+    from epidemai.intencao import medida_de
+    from epidemai.vocabulario import MetricaID
     c, sobras, motivo = resolver_consulta_analitica("Em todos os casos, não nenhum homem com 22 anos em alto do sumare???")
     assert c is not None
-    assert c.filtros.sexo == "M", f"Esperava sexo='M', obteve {c.filtros.sexo}"
-    assert c.filtros.idade_anos == 22
-    assert c.filtros.bairros == ["ALTO DO SUMARE"]
-    assert c.metrica.value == "casos_notificados"
+    assert any(cnd.campo == "sexo" and cnd.valor == "M" for cnd in c.filtros)
+    assert c.idade is not None and c.idade.valor == 22
+    assert any(cnd.campo == "bairro" and cnd.valor == ["ALTO DO SUMARE"] for cnd in c.filtros)
+    assert c.medida == medida_de(MetricaID.CASOS_NOTIFICADOS)
 
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
@@ -471,6 +475,22 @@ def test_dialogo_completo_faixa_etaria_e_duplo_followup(cliente):
     assert "27,27%" in res2["resposta"]
     assert "COVID-19" in res2["resposta"]
     assert "50 a 60 anos" in res2["resposta"]
+
+
+def test_resolvedor_retorna_queryspec():
+    from epidemai.analitico import resolver_consulta_analitica
+    from epidemai.query_spec import QuerySpec
+    from epidemai.vocabulario import MetricaID
+
+    spec, sobras, erro = resolver_consulta_analitica(
+        "quantos casos de SRAG em mulheres no Centro em 2023?"
+    )
+    assert erro is None and not sobras
+    assert isinstance(spec, QuerySpec)
+    assert spec.medida.tipo == "contagem"
+    assert any(c.campo == "sexo" and c.valor == "F" for c in spec.filtros)
+    assert any(c.campo == "bairro" and c.valor == ["CENTRO"] for c in spec.filtros)
+
 
 
 

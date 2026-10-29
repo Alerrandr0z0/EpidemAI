@@ -14,6 +14,7 @@ from __future__ import annotations
 import pytest
 from epidemai.analitico import resolver_consulta_analitica
 from epidemai.consulta import MetricaID, DimensaoID
+from epidemai.intencao import medida_de
 
 
 class TestParafrasesSemanticas:
@@ -40,7 +41,7 @@ class TestParafrasesSemanticas:
         consulta, dominios_proibidos, motivo = resolver_consulta_analitica(pergunta)
         assert consulta is not None, f"Falha ao estruturar consulta para '{pergunta}': {motivo}"
         assert not dominios_proibidos, f"Domínio proibido indevidamente detectado em '{pergunta}': {dominios_proibidos}"
-        assert consulta.metrica == metrica_esperada, f"Métrica incorreta para '{pergunta}': {consulta.metrica} != {metrica_esperada}"
+        assert consulta.medida == medida_de(metrica_esperada), f"Métrica incorreta para '{pergunta}': {consulta.medida} != {medida_de(metrica_esperada)}"
 
 
 class TestColoquialismosEAbreviacoes:
@@ -58,7 +59,7 @@ class TestColoquialismosEAbreviacoes:
         consulta, dominios_proibidos, motivo = resolver_consulta_analitica(pergunta)
         assert consulta is not None, f"Falha em '{pergunta}': {motivo}"
         assert not dominios_proibidos
-        assert consulta.metrica == metrica_esperada
+        assert consulta.medida == medida_de(metrica_esperada)
 
 
 class TestRecusasSemanticasCorretas:
@@ -115,10 +116,10 @@ class TestGroundingConversacionalMultiturno:
         c1, sobras1, motivo1 = resolver_consulta_analitica(p1)
         assert c1 is not None
         assert not sobras1
-        assert c1.filtros.bairros == ["ALTO DO SUMARE"]
-        assert c1.filtros.sexo == "M"
-        assert c1.filtros.idade_anos == 22
-        assert c1.metrica == MetricaID.LETALIDADE_ENCERRADOS
+        assert any(c.campo == "bairro" and c.valor == ["ALTO DO SUMARE"] for c in c1.filtros)
+        assert any(c.campo == "sexo" and c.valor == "M" for c in c1.filtros)
+        assert c1.idade is not None and c1.idade.valor == 22
+        assert c1.medida == medida_de(MetricaID.LETALIDADE_ENCERRADOS)
 
         res1 = processar_requisicao_analitica(p1, historico=historico)
         assert res1["guard"]["aprovado"] is True
