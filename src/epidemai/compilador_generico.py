@@ -93,29 +93,45 @@ def _compilar_condicao(
     params: list[Any] = []
     op = cond.operador
 
+    # Normalização de valor para colunas normalizadas em caixa alta (ex: _bairro, _zona)
+    valor = cond.valor
+    if isinstance(valor, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
+        valor = valor.strip().upper()
+
     if op == "=":
         sql = f"{col} = ?"
-        params.append(cond.valor)
+        params.append(valor)
     elif op == "!=":
         sql = f"{col} != ?"
-        params.append(cond.valor)
+        params.append(valor)
     elif op == ">":
         sql = f"{col} > ?"
-        params.append(cond.valor)
+        params.append(valor)
     elif op == ">=":
         sql = f"{col} >= ?"
-        params.append(cond.valor)
+        params.append(valor)
     elif op == "<":
         sql = f"{col} < ?"
-        params.append(cond.valor)
+        params.append(valor)
     elif op == "<=":
         sql = f"{col} <= ?"
-        params.append(cond.valor)
+        params.append(valor)
     elif op == "entre":
+        if cond.valor_ate is None:
+            raise ValueError("Operador 'entre' requer que 'valor_ate' seja informado.")
+        valor_ate = cond.valor_ate
+        if isinstance(valor_ate, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
+            valor_ate = valor_ate.strip().upper()
         sql = f"{col} BETWEEN ? AND ?"
-        params.extend([cond.valor, cond.valor_ate])
+        params.extend([valor, valor_ate])
     elif op == "em":
-        valores = cond.valor if isinstance(cond.valor, (list, tuple, set)) else [cond.valor]
+        valores_raw = cond.valor if isinstance(cond.valor, (list, tuple, set)) else [cond.valor]
+        valores = []
+        for v in valores_raw:
+            if isinstance(v, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
+                valores.append(v.strip().upper())
+            else:
+                valores.append(v)
         if not valores:
             sql = "1 = 0"
         else:
@@ -435,6 +451,9 @@ def compilar_query_spec_sql(
     Retorna:
         tuple[str, list[Any]]: (consulta_sql, lista_de_parametros)
     """
+    if not isinstance(spec, QuerySpec):
+        spec = QuerySpec.model_validate(spec)
+
     if registro is None:
         registro = obter_registro_campos()
 

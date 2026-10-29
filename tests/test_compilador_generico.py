@@ -37,6 +37,24 @@ def test_compilacao_filtro_territorial_rural_agregado():
     assert "AREA RURAL DE MOSSORO" in params
 
 
+def test_compilacao_bairro_minusculo_normalizado():
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        filtros=[Condicao(campo="BAIRRO_REF", operador="=", valor="area rural de mossoro")],
+    )
+    sql, params = compilar_query_spec_sql(spec)
+    assert "AREA RURAL DE MOSSORO" in params
+
+
+def test_compilacao_entre_sem_valor_ate_falha():
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        filtros=[Condicao(campo="NU_IDADE_N", operador="entre", valor=10)],
+    )
+    with pytest.raises(ValueError, match="valor_ate"):
+        compilar_query_spec_sql(spec)
+
+
 def test_compilacao_idade_menor_que_2_anos():
     spec = QuerySpec(
         medida=Medida(tipo="contagem"),
