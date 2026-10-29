@@ -18,13 +18,6 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from epidemai.consulta import (
-    _ANO_EPI_SQL,
-    _BAIRRO_SQL,
-    _SEMANA_EPI_SQL,
-    _ZONA_SQL,
-    _canonical_bairro,
-)
 from epidemai.query_spec import (
     Cobertura,
     Condicao,
@@ -35,6 +28,13 @@ from epidemai.query_spec import (
     Tempo,
 )
 from epidemai.registro_campos import RegistroCampos, obter_registro_campos
+from epidemai.sql_fragmentos import (
+    ANO_EPI_SQL,
+    BAIRRO_SQL,
+    SEMANA_EPI_SQL,
+    ZONA_SQL,
+)
+from epidemai.vocabulario import canonical_bairro
 
 _COLUNAS_VIRTUAIS = {
     "_ano_epi",
@@ -101,7 +101,7 @@ def _compilar_condicao(
         valor = valor.strip().upper()
     if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF" and isinstance(valor, str):
         try:
-            valor = _canonical_bairro(valor)
+            valor = canonical_bairro(valor)
         except ValueError:
             pass
 
@@ -131,7 +131,7 @@ def _compilar_condicao(
             valor_ate = valor_ate.strip().upper()
             if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF":
                 try:
-                    valor_ate = _canonical_bairro(valor_ate)
+                    valor_ate = canonical_bairro(valor_ate)
                 except ValueError:
                     pass
         sql = f"{col} BETWEEN ? AND ?"
@@ -144,7 +144,7 @@ def _compilar_condicao(
                 v = v.strip().upper()
                 if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF":
                     try:
-                        v = _canonical_bairro(v)
+                        v = canonical_bairro(v)
                     except ValueError:
                         pass
                 valores.append(v)
@@ -511,12 +511,12 @@ def compilar_query_spec_sql(
 
     cte = (
         "WITH base AS ("
-        f"SELECT *, {_ANO_EPI_SQL} AS _ano_epi FROM casos_srag"
+        f"SELECT *, {ANO_EPI_SQL} AS _ano_epi FROM casos_srag"
         "), enr AS ("
         "SELECT *, "
-        f"{_SEMANA_EPI_SQL} AS _semana_epi, "
-        f"{_BAIRRO_SQL} AS _bairro, "
-        f"{_ZONA_SQL} AS _zona, "
+        f"{SEMANA_EPI_SQL} AS _semana_epi, "
+        f"{BAIRRO_SQL} AS _bairro, "
+        f"{ZONA_SQL} AS _zona, "
         f"strftime('%m', {data_base}) AS _mes "
         "FROM base"
         ")"
