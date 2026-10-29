@@ -91,14 +91,14 @@ def _extrair_slots_fechados(texto: str) -> tuple[Filtros, list[DimensaoID], Orde
 
     # 3. Idade e Faixa Etária
     m_idade_intervalo = re.search(
-        r"(?:\b(?:faixa(?:\s+etaria)?|idade)\s+(?:de\s+)?(\d{1,3})\s*(?:a|ate|e|\s)\s*(\d{1,3})\b"
-        r"|\b(?:entre|de)\s+(\d{1,3})\s*(?:a|ate|e)\s*(\d{1,3})\s+anos?\b"
-        r"|\b(\d{1,3})\s*(?:a)\s*(\d{1,3})\s+anos?\b)",
+        r"(?:\b(?:faixa(?:\s+etaria)?|idade)\s+(?:de\s+|dos?\s+)?(\d{1,3})\s*(?:a|ate|e|\s+|aos?)\s*(\d{1,3})\b"
+        r"|\b(?:entre|de)\s+(\d{1,3})\s*(?:a|ate|e|\s+|aos?)\s*(\d{1,3})(?:\s+anos?)?\b"
+        r"|\b(\d{1,3})\s*(?:a|\s+)\s*(\d{1,3})\s+anos?\b)",
         t,
     )
     if m_idade_intervalo:
         pares = [int(g) for g in m_idade_intervalo.groups() if g is not None]
-        if len(pares) == 2 and pares[0] <= pares[1]:
+        if len(pares) == 2 and 0 <= pares[0] <= 120 and 0 <= pares[1] <= 120 and pares[0] <= pares[1]:
             filtros.idade_min = pares[0]
             filtros.idade_max = pares[1]
 

@@ -135,3 +135,20 @@ def test_cartao_formato_executivo_limpo():
     assert "3 óbitos em 11 casos encerrados" in card
     assert "Fonte: SIVEP-Gripe Mossoró" in card
 
+
+def test_regex_faixa_etaria_variacoes_completas():
+    from epidemai.analitico import _extrair_slots_fechados
+
+    variacoes = [
+        ("pessoas de 50-60 anos", 50, 60),
+        ("entre 50 e 60 mulheres", 50, 60),
+        ("na faixa dos 50 aos 60 anos", 50, 60),
+        ("mulheres com 50-60 anos", 50, 60),
+        ("faixa de 50 a 60", 50, 60),
+    ]
+    for frase, exp_min, exp_max in variacoes:
+        filtros, _, _, _ = _extrair_slots_fechados(frase)
+        assert filtros.idade_min == exp_min, f"Falha ao extrair min de '{frase}' (obteve {filtros.idade_min})"
+        assert filtros.idade_max == exp_max, f"Falha ao extrair max de '{frase}' (obteve {filtros.idade_max})"
+
+
