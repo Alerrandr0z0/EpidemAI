@@ -51,25 +51,26 @@ def _rotulos_medida(medida: Medida) -> tuple[str, str | None]:
         return "casos notificados", None
 
     if medida.tipo == "contagem_condicional":
+        cond = medida.condicao or medida.numerador
         if (
-            medida.condicao
-            and medida.condicao.campo == "EVOLUCAO"
-            and medida.condicao.valor in (2, "2")
+            cond
+            and cond.campo == "EVOLUCAO"
+            and cond.valor in (2, "2")
         ):
             return "óbitos", None
         if (
-            medida.condicao
-            and medida.condicao.campo == "UTI"
-            and medida.condicao.valor in (1, "1")
+            cond
+            and cond.campo == "UTI"
+            and cond.valor in (1, "1")
         ):
             return "internações em UTI", None
         if (
-            medida.condicao
-            and medida.condicao.campo == "HOSPITAL"
-            and medida.condicao.valor in (1, "1")
+            cond
+            and cond.campo == "HOSPITAL"
+            and cond.valor in (1, "1")
         ):
             return "hospitalizações", None
-        c_nome = medida.campo or (medida.condicao.campo if medida.condicao else "casos")
+        c_nome = medida.campo or (cond.campo if cond else "casos")
         return f"casos ({c_nome})", None
 
     if medida.tipo == "razao":
@@ -244,6 +245,7 @@ def _resultado_base_spec(
         "contrato_versao": CONTRATO_VERSAO_QUERY_SPEC,
         "consulta": spec.model_dump(mode="json"),
         "spec": spec.model_dump(mode="json"),
+        "query_spec": spec.model_dump(mode="json"),
         "metrica": {
             "id": spec.medida.tipo,
             "rotulo": rot_num,
@@ -384,9 +386,13 @@ def executar_query_spec_local(
 
         valor = _calcular_valor_metrica(spec.medida, num_val, den_val)
         resultado["valor"] = valor
+        if spec.medida.tipo in ("media", "duracao_media") and isinstance(num_val, float):
+            num_formatado = round(num_val, 2)
+        else:
+            num_formatado = int(num_val) if (num_val is not None and isinstance(num_val, (int, float))) else num_val
         resultado["numerador"] = {
             "rotulo": rot_num,
-            "valor": int(num_val) if (num_val is not None and isinstance(num_val, (int, float))) else num_val,
+            "valor": num_formatado,
         }
 
         if den_val is not None:
@@ -472,11 +478,14 @@ def executar_query_spec_local(
             spec.medida, row.get("numerador"), row.get("denominador")
         )
         item["valor"] = val
-        item["numerador"] = (
-            int(row["numerador"])
-            if (row.get("numerador") is not None and isinstance(row["numerador"], (int, float)))
-            else row.get("numerador")
-        )
+        if spec.medida.tipo in ("media", "duracao_media") and isinstance(row.get("numerador"), float):
+            item["numerador"] = round(row["numerador"], 2)
+        else:
+            item["numerador"] = (
+                int(row["numerador"])
+                if (row.get("numerador") is not None and isinstance(row["numerador"], (int, float)))
+                else row.get("numerador")
+            )
         item["denominador"] = (
             int(row["denominador"])
             if (row.get("denominador") is not None and isinstance(row["denominador"], (int, float)))
