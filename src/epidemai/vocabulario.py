@@ -324,11 +324,7 @@ def canonical_bairro(valor: str) -> str:
 
 _canonical_bairro = canonical_bairro
 
-
-def sql_lista(valores: Any) -> str:
-    """Literal SQL apenas para constantes internas (nunca entrada do usuário)."""
-    return ", ".join(f"'{v}'" for v in valores)
-
+from epidemai.sql_fragmentos import sql_lista
 
 _sql_lista = sql_lista
 
