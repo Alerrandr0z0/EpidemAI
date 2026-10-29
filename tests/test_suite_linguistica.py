@@ -138,10 +138,10 @@ class TestGroundingConversacionalMultiturno:
         assert elipse2 is True
         assert c2 is not None
         assert not sobras2
-        assert c2.filtros.bairros == ["ALTO DO SUMARE"]
-        assert c2.filtros.sexo == "M"
-        assert c2.filtros.idade_anos == 22
-        assert c2.filtros.anos_epi == []
+        assert any(c.campo == "bairro" and c.valor == ["ALTO DO SUMARE"] for c in c2.filtros)
+        assert any(c.campo == "sexo" and c.valor == "M" for c in c2.filtros)
+        assert c2.idade is not None and c2.idade.valor == 22
+        assert not any(c.campo == "ano_epi" for c in c2.filtros)
 
         res2 = processar_requisicao_analitica(p2, historico=historico)
         assert res2["selo"] in ("DADO", "DADO_PARCIAL")
@@ -163,9 +163,9 @@ class TestGroundingConversacionalMultiturno:
         assert elipse3 is True
         assert c3 is not None
         assert not sobras3
-        assert c3.filtros.bairros == ["ALTO DO SUMARE"]
-        assert c3.filtros.sexo == "F"
-        assert c3.filtros.idade_anos == 22
+        assert any(c.campo == "bairro" and c.valor == ["ALTO DO SUMARE"] for c in c3.filtros)
+        assert any(c.campo == "sexo" and c.valor == "F" for c in c3.filtros)
+        assert c3.idade is not None and c3.idade.valor == 22
 
         res3 = processar_requisicao_analitica(p3, historico=historico)
         assert res3["selo"] in ("DADO", "DADO_PARCIAL")
@@ -184,9 +184,9 @@ class TestGroundingConversacionalMultiturno:
         assert elipse4 is True
         assert c4 is not None
         assert not sobras4
-        assert c4.filtros.bairros == ["CENTRO"]
-        assert c4.filtros.sexo == "F"
-        assert c4.filtros.idade_anos == 22
+        assert any(c.campo == "bairro" and c.valor == ["CENTRO"] for c in c4.filtros)
+        assert any(c.campo == "sexo" and c.valor == "F" for c in c4.filtros)
+        assert c4.idade is not None and c4.idade.valor == 22
 
         res4 = processar_requisicao_analitica(p4, historico=historico)
         assert res4["selo"] in ("DADO", "DADO_PARCIAL")

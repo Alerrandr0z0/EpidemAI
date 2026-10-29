@@ -188,6 +188,17 @@ def test_roteador_vacina_apos_contexto_analitico_vai_para_dados():
     assert dec.motivo == "elipse_dominio_nao_suportado"
 
 
+def test_roteador_elipse_materializa_spec_e_roteia_dados():
+    historico = [
+        {"role": "user", "content": "quantos casos no Centro em 2023?"},
+        {"role": "assistant", "content": "Foram registrados..."},
+    ]
+    dec = avaliar_requisicao("e em mulheres?", historico=historico)
+    assert dec.rota == RotaIntencao.DADOS
+    assert dec.motivo == "elipse_continuidade_analitica"
+
+
+
 
 
 

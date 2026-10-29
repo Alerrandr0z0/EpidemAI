@@ -330,7 +330,7 @@ def avaliar_requisicao(
                 motivo="elipse_dominio_nao_suportado",
             )
 
-        if (res.eh_elipse or res.eh_continuacao) and res.consulta is not None:
+        if (res.eh_elipse or res.eh_continuacao) and res.spec is not None:
             if not escopo.elegivel_2a:
                 return DecisaoRoteador(
                     rota=RotaIntencao.FORA_DE_ESCOPO,

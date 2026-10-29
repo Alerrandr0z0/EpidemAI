@@ -9,29 +9,42 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass, field
 import re
+from typing import Any
 
-from epidemai.analitico import _norm, dividir_oracoes, obter_classificador_semantico, resolver_consulta_analitica
-from epidemai.consulta import Consulta, DimensaoID, Escopo, Filtros, MetricaID, Ordenacao, Periodo
+from epidemai.analitico import (
+    _DimensaoCompat,
+    _FiltrosCompat,
+    _norm,
+    dividir_oracoes,
+    obter_classificador_semantico,
+    resolver_consulta_analitica,
+    QuerySpecCompat,
+)
+from epidemai.campos_ativos import Filtros, Periodo
+from epidemai.consulta import Consulta
+from epidemai.intencao import medida_de, spec_de_campos_ativos
+from epidemai.query_spec import Condicao, IdadeExpressao, QuerySpec, Tempo
+from epidemai.vocabulario import DimensaoID, Escopo, MetricaID, Ordenacao
 
 # Cache LRU do resolver por texto: o replay do histórico reavalia cada turno a cada
 # requisição e compilar a consulta é determinístico, então o resultado é
 # reutilizado. O cache devolve SEMPRE uma cópia profunda — os objetos em cache
 # nunca são expostos a mutação externa.
-_CACHE_RESOLVER: OrderedDict[str, tuple[Consulta | None, list[str], str | None]] = OrderedDict()
+_CACHE_RESOLVER: OrderedDict[str, tuple[QuerySpec | None, list[str], str | None]] = OrderedDict()
 _CACHE_LIMITE = 256
 
 
-def _resolver_com_cache(texto: str) -> tuple[Consulta | None, list[str], str | None]:
+def _resolver_com_cache(texto: str) -> tuple[QuerySpec | None, list[str], str | None]:
     if texto in _CACHE_RESOLVER:
         _CACHE_RESOLVER.move_to_end(texto)
-        consulta, sobras, erro = _CACHE_RESOLVER[texto]
+        spec, sobras, erro = _CACHE_RESOLVER[texto]
     else:
-        consulta, sobras, erro = resolver_consulta_analitica(texto)
+        spec, sobras, erro = resolver_consulta_analitica(texto)
         if len(_CACHE_RESOLVER) >= _CACHE_LIMITE:
             _CACHE_RESOLVER.popitem(last=False)
-        _CACHE_RESOLVER[texto] = (consulta, sobras, erro)
+        _CACHE_RESOLVER[texto] = (spec, sobras, erro)
     return (
-        consulta.model_copy(deep=True) if consulta is not None else None,
+        spec.model_copy(deep=True) if spec is not None else None,
         list(sobras),
         erro,
     )
@@ -86,6 +99,180 @@ class ContextoAtivo:
     @property
     def periodo(self) -> Periodo | None:
         return self.filtros.periodo
+
+
+def _metrica_de_medida(medida: Any) -> MetricaID:
+    for m in MetricaID:
+        try:
+            if medida_de(m) == medida:
+                return m
+        except Exception:
+            pass
+    return MetricaID.CASOS_NOTIFICADOS
+
+
+def _contexto_de_spec(spec: QuerySpec | Consulta) -> ContextoAtivo:
+    """Reconstrói ContextoAtivo a partir de QuerySpec (ou Consulta legada)."""
+    if isinstance(spec, Consulta):
+        return ContextoAtivo(
+            filtros=spec.filtros.model_copy(deep=True),
+            metrica=spec.metrica,
+            dimensoes=list(spec.dimensoes),
+            ordenacao=spec.ordenacao,
+            limite=spec.limite,
+        )
+
+    # 1. Filtros
+    if hasattr(spec.filtros, "_f") and isinstance(spec.filtros._f, Filtros):
+        filtros = spec.filtros._f.model_copy(deep=True)
+    else:
+        anos_epi: list[int] = []
+        bairros: list[str] = []
+        classi_fin: list[int] = []
+        gravidade: list[str] = []
+        sexo: str | None = None
+
+        condicoes = spec.filtros if isinstance(spec.filtros, list) else list(spec.filtros)
+        for c in condicoes:
+            campo = c.campo.strip().lower()
+            if campo == "ano_epi":
+                if c.operador == "em" and isinstance(c.valor, list):
+                    anos_epi.extend([int(x) for x in c.valor])
+                elif c.operador in ("=", "==") and c.valor is not None:
+                    anos_epi.append(int(c.valor))
+            elif campo in ("bairro", "bairro_ref"):
+                if c.operador == "em" and isinstance(c.valor, list):
+                    bairros.extend([str(x) for x in c.valor])
+                elif c.operador in ("=", "==") and c.valor is not None:
+                    bairros.append(str(c.valor))
+            elif campo in ("classi_fin", "classificacao"):
+                if c.operador == "em" and isinstance(c.valor, list):
+                    classi_fin.extend([int(x) for x in c.valor])
+                elif c.operador in ("=", "==") and c.valor is not None:
+                    classi_fin.append(int(c.valor))
+            elif c.campo == "UTI" and c.valor == 1:
+                if "uti" not in gravidade:
+                    gravidade.append("uti")
+            elif c.campo == "HOSPITAL" and c.valor == 1:
+                if "internacao" not in gravidade:
+                    gravidade.append("internacao")
+            elif c.campo == "SUPORT_VEN":
+                if "ventilacao" not in gravidade:
+                    gravidade.append("ventilacao")
+            elif campo == "sexo" and c.operador in ("=", "==") and c.valor is not None:
+                sexo = str(c.valor).strip().upper()
+
+        faixa_etaria: str | None = None
+        idade_anos: int | None = None
+        idade_min: int | None = None
+        idade_max: int | None = None
+        if spec.idade is not None:
+            if spec.idade.operador == "menor" and spec.idade.valor == 2 and spec.idade.unidade == "anos":
+                faixa_etaria = "menor_2"
+            elif spec.idade.operador == "maior_igual" and spec.idade.valor == 60 and spec.idade.unidade == "anos":
+                faixa_etaria = "idoso_60_mais"
+            elif spec.idade.operador == "exato":
+                idade_anos = spec.idade.valor
+            elif spec.idade.operador == "entre":
+                idade_min = spec.idade.valor
+                idade_max = spec.idade.valor_ate
+            elif spec.idade.operador == "maior_igual":
+                idade_min = spec.idade.valor
+            elif spec.idade.operador == "menor_igual":
+                idade_max = spec.idade.valor
+            elif spec.idade.operador == "maior":
+                idade_min = spec.idade.valor + 1
+            elif spec.idade.operador == "menor":
+                idade_max = spec.idade.valor - 1
+
+        periodo: Periodo | None = None
+        if spec.tempo is not None and (spec.tempo.de is not None or spec.tempo.ate is not None):
+            base = "sintomas" if spec.tempo.campo == "DT_SIN_PRI" else "notificacao"
+            if spec.tempo.de is not None and spec.tempo.ate is not None:
+                periodo = Periodo(de=spec.tempo.de, ate=spec.tempo.ate, base=base)
+
+        filtros = Filtros(
+            anos_epi=anos_epi,
+            periodo=periodo,
+            bairros=bairros,
+            classi_fin=classi_fin,
+            gravidade=gravidade,
+            sexo=sexo,  # type: ignore[arg-type]
+            faixa_etaria=faixa_etaria,  # type: ignore[arg-type]
+            idade_anos=idade_anos,
+            idade_min=idade_min,
+            idade_max=idade_max,
+        )
+
+    # 2. Métrica
+    if hasattr(spec, "_metrica") and isinstance(spec._metrica, MetricaID):
+        metrica = spec._metrica
+    elif hasattr(spec, "metrica") and isinstance(spec.metrica, MetricaID):
+        metrica = spec.metrica
+    else:
+        metrica = _metrica_de_medida(spec.medida)
+
+    # 3. Dimensões
+    dimensoes: list[DimensaoID] = []
+    for d in spec.dimensoes:
+        if isinstance(d, DimensaoID):
+            dimensoes.append(d)
+        else:
+            campo = getattr(d, "campo", str(d))
+            try:
+                dimensoes.append(DimensaoID(campo))
+            except ValueError:
+                pass
+
+    return ContextoAtivo(
+        filtros=filtros,
+        metrica=metrica,
+        dimensoes=dimensoes,
+        ordenacao=spec.ordenacao,
+        limite=spec.limite,
+    )
+
+
+def _contexto_de_consulta(consulta: QuerySpec | Consulta) -> ContextoAtivo:
+    return _contexto_de_spec(consulta)
+
+
+def _materializar_spec(contexto: ContextoAtivo) -> QuerySpec:
+    spec = spec_de_campos_ativos(
+        filtros=contexto.filtros,
+        metrica=contexto.metrica,
+        dimensoes=contexto.dimensoes,
+        ordenacao=contexto.ordenacao,
+        limite=contexto.limite,
+        escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
+    )
+    consulta_legada = Consulta(
+        escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
+        metrica=contexto.metrica,
+        dimensoes=list(contexto.dimensoes),
+        filtros=contexto.filtros,
+        ordenacao=contexto.ordenacao,
+        limite=contexto.limite,
+    )
+    dimensoes_compat = [_DimensaoCompat(campo=d.campo, granularidade=d.granularidade) for d in spec.dimensoes]
+    filtros_compat = _FiltrosCompat(spec.filtros, contexto.filtros)
+    spec_compat = QuerySpecCompat.model_construct(
+        contrato_versao=spec.contrato_versao,
+        escopo=spec.escopo,
+        medida=spec.medida,
+        dimensoes=dimensoes_compat,
+        filtros=filtros_compat,
+        idade=spec.idade,
+        tempo=spec.tempo,
+        cobertura=spec.cobertura,
+        ordenacao=spec.ordenacao,
+        limite=spec.limite,
+        proveniencia_intencao=spec.proveniencia_intencao,
+    )
+    spec_compat._metrica = contexto.metrica
+    spec_compat._consulta_legada = consulta_legada
+    spec_compat._filtros_compat = filtros_compat
+    return spec_compat
 
 
 def detectar_elipse(texto: str) -> bool:
@@ -175,24 +362,27 @@ def detectar_elipse(texto: str) -> bool:
     return False
 
 
-def _eh_consulta_analitica(texto: str, consulta: Consulta | None) -> bool:
+def _eh_consulta_analitica(texto: str, consulta: QuerySpec | Consulta | None) -> bool:
     """Verifica se uma consulta contém conteúdo analítico relevante para fixar contexto."""
     if consulta is None:
         return False
-    filtros = consulta.filtros
-    tem_filtros = bool(
-        filtros.bairros
-        or filtros.sexo
-        or filtros.anos_epi
-        or filtros.idade_anos is not None
-        or filtros.idade_min is not None
-        or filtros.idade_max is not None
-        or filtros.faixa_etaria
-        or filtros.gravidade
-        or filtros.classi_fin
-        or filtros.periodo is not None
-        or consulta.dimensoes
-    )
+    if isinstance(consulta, QuerySpec):
+        tem_filtros = bool(consulta.filtros or consulta.idade is not None or consulta.tempo is not None or consulta.dimensoes)
+    else:
+        filtros = consulta.filtros
+        tem_filtros = bool(
+            filtros.bairros
+            or filtros.sexo
+            or filtros.anos_epi
+            or filtros.idade_anos is not None
+            or filtros.idade_min is not None
+            or filtros.idade_max is not None
+            or filtros.faixa_etaria
+            or filtros.gravidade
+            or filtros.classi_fin
+            or filtros.periodo is not None
+            or consulta.dimensoes
+        )
     if tem_filtros:
         return True
 
@@ -209,38 +399,39 @@ def _eh_consulta_analitica(texto: str, consulta: Consulta | None) -> bool:
 def _aplicar_merge(
     texto: str,
     contexto: ContextoAtivo,
-) -> tuple[Consulta | None, list[str], str | None]:
+) -> tuple[QuerySpec | None, list[str], str | None]:
     """Mescla deterministicamente a consulta do texto atual com o contexto ativo."""
     consulta_atual, dominios_proibidos, erro = _resolver_com_cache(texto)
     if dominios_proibidos:
         return None, dominios_proibidos, erro
 
+    ctx_atual = _contexto_de_spec(consulta_atual) if consulta_atual is not None else None
     t_norm = _norm(texto)
 
     # 1. Bairros
-    if consulta_atual and consulta_atual.filtros.bairros:
-        bairros = list(consulta_atual.filtros.bairros)
+    if ctx_atual and ctx_atual.filtros.bairros:
+        bairros = list(ctx_atual.filtros.bairros)
     else:
         bairros = list(contexto.filtros.bairros)
 
     # 2. Sexo
-    if consulta_atual and consulta_atual.filtros.sexo is not None:
-        sexo = consulta_atual.filtros.sexo
+    if ctx_atual and ctx_atual.filtros.sexo is not None:
+        sexo = ctx_atual.filtros.sexo
     else:
         sexo = contexto.filtros.sexo
 
     # 3. Idade / Faixa etária
-    tem_idade = consulta_atual and (
-        consulta_atual.filtros.idade_anos is not None
-        or consulta_atual.filtros.idade_min is not None
-        or consulta_atual.filtros.idade_max is not None
-        or consulta_atual.filtros.faixa_etaria is not None
+    tem_idade = ctx_atual and (
+        ctx_atual.filtros.idade_anos is not None
+        or ctx_atual.filtros.idade_min is not None
+        or ctx_atual.filtros.idade_max is not None
+        or ctx_atual.filtros.faixa_etaria is not None
     )
-    if tem_idade:
-        idade_anos = consulta_atual.filtros.idade_anos
-        idade_min = consulta_atual.filtros.idade_min
-        idade_max = consulta_atual.filtros.idade_max
-        faixa_etaria = consulta_atual.filtros.faixa_etaria
+    if tem_idade and ctx_atual is not None:
+        idade_anos = ctx_atual.filtros.idade_anos
+        idade_min = ctx_atual.filtros.idade_min
+        idade_max = ctx_atual.filtros.idade_max
+        faixa_etaria = ctx_atual.filtros.faixa_etaria
     else:
         idade_anos = contexto.filtros.idade_anos
         idade_min = contexto.filtros.idade_min
@@ -257,25 +448,25 @@ def _aplicar_merge(
     if limpar_anos:
         anos_epi: list[int] = []
         periodo = None
-    elif consulta_atual and consulta_atual.filtros.periodo is not None:
+    elif ctx_atual and ctx_atual.filtros.periodo is not None:
         anos_epi = []
-        periodo = consulta_atual.filtros.periodo
-    elif consulta_atual and consulta_atual.filtros.anos_epi:
-        anos_epi = list(consulta_atual.filtros.anos_epi)
+        periodo = ctx_atual.filtros.periodo
+    elif ctx_atual and ctx_atual.filtros.anos_epi:
+        anos_epi = list(ctx_atual.filtros.anos_epi)
         periodo = None
     else:
         anos_epi = list(contexto.filtros.anos_epi)
         periodo = contexto.filtros.periodo
 
     # 5. Classificação Final (Etiologia)
-    if consulta_atual and consulta_atual.filtros.classi_fin:
-        classi_fin = list(consulta_atual.filtros.classi_fin)
+    if ctx_atual and ctx_atual.filtros.classi_fin:
+        classi_fin = list(ctx_atual.filtros.classi_fin)
     else:
         classi_fin = list(contexto.filtros.classi_fin)
 
     # 6. Gravidade
-    if consulta_atual and consulta_atual.filtros.gravidade:
-        gravidade = list(consulta_atual.filtros.gravidade)
+    if ctx_atual and ctx_atual.filtros.gravidade:
+        gravidade = list(ctx_atual.filtros.gravidade)
     else:
         gravidade = list(contexto.filtros.gravidade)
 
@@ -298,10 +489,10 @@ def _aplicar_merge(
         metrica = contexto.metrica or MetricaID.CASOS_NOTIFICADOS
 
     # 8. Dimensões, ordenação e limite
-    if consulta_atual and consulta_atual.dimensoes:
-        dimensoes = list(consulta_atual.dimensoes)
-        ordenacao = consulta_atual.ordenacao
-        limite = consulta_atual.limite
+    if ctx_atual and ctx_atual.dimensoes:
+        dimensoes = list(ctx_atual.dimensoes)
+        ordenacao = ctx_atual.ordenacao
+        limite = ctx_atual.limite
     else:
         dimensoes = list(contexto.dimensoes)
         ordenacao = contexto.ordenacao
@@ -323,29 +514,62 @@ def _aplicar_merge(
         idade_max=idade_max,
     )
 
-    consulta = Consulta(
-        escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
+    ctx_mesclado = ContextoAtivo(
+        filtros=filtros,
         metrica=metrica,
         dimensoes=dimensoes,
-        filtros=filtros,
         ordenacao=ordenacao,
         limite=limite,
     )
-    return consulta, [], None
+    spec = _materializar_spec(ctx_mesclado)
+    return spec, [], None
 
 
 @dataclass(frozen=True)
 class ResultadoMescla:
-    consulta: Consulta | None
-    sobras: list[str]
-    eh_elipse: bool
-    eh_continuacao: bool
+    spec: QuerySpec | None = None
+    sobras: list[str] = field(default_factory=list)
+    eh_elipse: bool = False
+    eh_continuacao: bool = False
+
+    def __init__(
+        self,
+        spec: QuerySpec | None = None,
+        sobras: list[str] | None = None,
+        eh_elipse: bool = False,
+        eh_continuacao: bool = False,
+        consulta: QuerySpec | None = None,
+    ):
+        object.__setattr__(self, "spec", spec if spec is not None else consulta)
+        object.__setattr__(self, "sobras", list(sobras or []))
+        object.__setattr__(self, "eh_elipse", eh_elipse)
+        object.__setattr__(self, "eh_continuacao", eh_continuacao)
+
+    @property
+    def consulta(self) -> QuerySpec | None:
+        return self.spec
 
 
-def tem_escopo_explicito(consulta: Consulta | None) -> bool:
+def tem_escopo_explicito(consulta: QuerySpec | Consulta | None) -> bool:
     """Verifica se a consulta carrega escopo/filtros explícitos próprios."""
     if consulta is None:
         return False
+    if isinstance(consulta, QuerySpec):
+        if hasattr(consulta.filtros, "_f") and isinstance(consulta.filtros._f, Filtros):
+            f = consulta.filtros._f
+            return bool(
+                f.bairros
+                or f.sexo is not None
+                or f.anos_epi
+                or f.periodo is not None
+                or f.classi_fin
+                or f.gravidade
+                or f.faixa_etaria is not None
+                or f.idade_anos is not None
+                or f.idade_min is not None
+                or f.idade_max is not None
+            )
+        return bool(consulta.filtros or consulta.idade is not None or consulta.tempo is not None)
     f = consulta.filtros
     return bool(
         f.bairros
@@ -363,7 +587,7 @@ def tem_escopo_explicito(consulta: Consulta | None) -> bool:
 
 def detectar_continuacao_analitica(
     pergunta: str,
-    consulta_atual: Consulta | None,
+    consulta_atual: QuerySpec | Consulta | None,
     contexto: ContextoAtivo | None,
 ) -> bool:
     """Detecta se uma pergunta completa dá continuidade analítica herdando o recorte anterior."""
@@ -385,9 +609,10 @@ def detectar_continuacao_analitica(
     return _eh_consulta_analitica(pergunta, consulta_atual)
 
 
-def _herdar_escopo(consulta_atual: Consulta, contexto: ContextoAtivo) -> Consulta:
+def _herdar_escopo(consulta_atual: QuerySpec, contexto: ContextoAtivo) -> QuerySpec:
     """Herda o recorte demográfico/territorial/temporal do contexto, limpando conflitos com dimensões."""
-    dimensoes = list(consulta_atual.dimensoes)
+    ctx_atual = _contexto_de_spec(consulta_atual)
+    dimensoes = list(ctx_atual.dimensoes)
 
     if DimensaoID.BAIRRO in dimensoes:
         bairros: list[str] = []
@@ -430,26 +655,16 @@ def _herdar_escopo(consulta_atual: Consulta, contexto: ContextoAtivo) -> Consult
         idade_max=idade_max,
     )
 
-    metrica = consulta_atual.metrica or contexto.metrica
+    metrica = ctx_atual.metrica or contexto.metrica
 
-    return Consulta(
-        escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
+    ctx_herdado = ContextoAtivo(
+        filtros=filtros,
         metrica=metrica,
         dimensoes=dimensoes,
-        filtros=filtros,
-        ordenacao=consulta_atual.ordenacao,
-        limite=consulta_atual.limite,
+        ordenacao=ctx_atual.ordenacao,
+        limite=ctx_atual.limite,
     )
-
-
-def _contexto_de_consulta(consulta: Consulta) -> ContextoAtivo:
-    return ContextoAtivo(
-        filtros=consulta.filtros.model_copy(deep=True),
-        metrica=consulta.metrica,
-        dimensoes=list(consulta.dimensoes),
-        ordenacao=consulta.ordenacao,
-        limite=consulta.limite,
-    )
+    return _materializar_spec(ctx_herdado)
 
 
 def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAtivo | None:
@@ -472,23 +687,23 @@ def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAt
             if contexto is None:
                 consulta, sobras, _ = _resolver_com_cache(cl)
                 if consulta is not None and not sobras and _eh_consulta_analitica(cl, consulta):
-                    contexto = _contexto_de_consulta(consulta)
+                    contexto = _contexto_de_spec(consulta)
                     break
             else:
                 if detectar_elipse(cl):
                     consulta, sobras, _ = _aplicar_merge(cl, contexto)
                     if consulta is not None and not sobras:
-                        contexto = _contexto_de_consulta(consulta)
+                        contexto = _contexto_de_spec(consulta)
                         break
                 else:
                     consulta, sobras, _ = _resolver_com_cache(cl)
                     if consulta is not None and not sobras:
                         if detectar_continuacao_analitica(cl, consulta, contexto):
                             consulta_herdada = _herdar_escopo(consulta, contexto)
-                            contexto = _contexto_de_consulta(consulta_herdada)
+                            contexto = _contexto_de_spec(consulta_herdada)
                             break
                         elif _eh_consulta_analitica(cl, consulta):
-                            contexto = _contexto_de_consulta(consulta)
+                            contexto = _contexto_de_spec(consulta)
                             break
 
     return contexto
@@ -504,16 +719,16 @@ def resolver_turno_com_historico(
 
     if contexto is None:
         return ResultadoMescla(
-            consulta=consulta_atual,
+            spec=consulta_atual,
             sobras=sobras_atual,
             eh_elipse=False,
             eh_continuacao=False,
         )
 
     if detectar_elipse(pergunta_atual):
-        consulta_m, sobras_m, _ = _aplicar_merge(pergunta_atual, contexto)
+        spec_m, sobras_m, _ = _aplicar_merge(pergunta_atual, contexto)
         return ResultadoMescla(
-            consulta=consulta_m,
+            spec=spec_m,
             sobras=sobras_m,
             eh_elipse=True,
             eh_continuacao=False,
@@ -522,21 +737,21 @@ def resolver_turno_com_historico(
     if detectar_continuacao_analitica(pergunta_atual, consulta_atual, contexto):
         if sobras_atual:
             return ResultadoMescla(
-                consulta=None,
+                spec=None,
                 sobras=sobras_atual,
                 eh_elipse=False,
                 eh_continuacao=True,
             )
-        consulta_herdada = _herdar_escopo(consulta_atual, contexto)
+        spec_herdado = _herdar_escopo(consulta_atual, contexto)
         return ResultadoMescla(
-            consulta=consulta_herdada,
+            spec=spec_herdado,
             sobras=[],
             eh_elipse=False,
             eh_continuacao=True,
         )
 
     return ResultadoMescla(
-        consulta=consulta_atual,
+        spec=consulta_atual,
         sobras=sobras_atual,
         eh_elipse=False,
         eh_continuacao=False,
@@ -546,7 +761,7 @@ def resolver_turno_com_historico(
 def mesclar_filtros_com_historico(
     pergunta_atual: str,
     historico: list[dict[str, str]] | None,
-) -> tuple[Consulta | None, list[str], bool]:
+) -> tuple[QuerySpec | None, list[str], bool]:
     """Mescla a pergunta atual com os filtros ativos extraídos do histórico (wrapper de compatibilidade)."""
     res = resolver_turno_com_historico(pergunta_atual, historico)
-    return res.consulta, res.sobras, (res.eh_elipse or res.eh_continuacao)
+    return res.spec, res.sobras, (res.eh_elipse or res.eh_continuacao)

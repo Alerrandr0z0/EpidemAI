@@ -3,7 +3,20 @@ from epidemai.estado_conversacional import (
     detectar_elipse,
     extrair_contexto_ativo,
     mesclar_filtros_com_historico,
+    resolver_turno_com_historico,
 )
+from epidemai.intencao import medida_de
+from epidemai.query_spec import QuerySpec
+from epidemai.vocabulario import DimensaoID, MetricaID
+
+
+def test_elipse_herda_filtros_e_materializa_spec():
+    historico = [{"role": "user", "content": "quantos casos no Centro em 2023?"}]
+    res = resolver_turno_com_historico("e em mulheres?", historico)
+    assert isinstance(res.spec, QuerySpec)
+    assert any(c.campo == "bairro" for c in res.spec.filtros)
+    assert any(c.campo == "sexo" and c.valor == "F" for c in res.spec.filtros)
+
 
 
 def test_heranca_elipse_em_todos_os_anos():
@@ -16,10 +29,10 @@ def test_heranca_elipse_em_todos_os_anos():
 
     assert eh_elipse is True
     assert consulta is not None
-    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
-    assert consulta.filtros.sexo == "M"
-    assert consulta.filtros.idade_anos == 22
-    assert consulta.filtros.anos_epi == []
+    assert any(c.campo == "bairro" and c.valor == ["ALTO DO SUMARE"] for c in consulta.filtros)
+    assert any(c.campo == "sexo" and c.valor == "M" for c in consulta.filtros)
+    assert consulta.idade is not None and consulta.idade.valor == 22
+    assert not any(c.campo == "ano_epi" for c in consulta.filtros)
 
 
 def test_substituicao_atributo_e_mulheres():
@@ -32,9 +45,9 @@ def test_substituicao_atributo_e_mulheres():
 
     assert eh_elipse is True
     assert consulta is not None
-    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
-    assert consulta.filtros.sexo == "F"
-    assert consulta.filtros.idade_anos == 22
+    assert any(c.campo == "bairro" and c.valor == ["ALTO DO SUMARE"] for c in consulta.filtros)
+    assert any(c.campo == "sexo" and c.valor == "F" for c in consulta.filtros)
+    assert consulta.idade is not None and consulta.idade.valor == 22
 
 
 def test_pergunta_completa_substitui_contexto():
@@ -47,10 +60,10 @@ def test_pergunta_completa_substitui_contexto():
 
     assert eh_elipse is False
     assert consulta is not None
-    assert consulta.filtros.bairros == ["CENTRO"]
-    assert consulta.filtros.anos_epi == [2024]
-    assert consulta.filtros.sexo is None
-    assert consulta.filtros.idade_anos is None
+    assert any(c.campo == "bairro" and c.valor == ["CENTRO"] for c in consulta.filtros)
+    assert any(c.campo == "ano_epi" and c.valor == [2024] for c in consulta.filtros)
+    assert not any(c.campo == "sexo" for c in consulta.filtros)
+    assert consulta.idade is None
 
 
 def test_detectar_elipse_padroes():
@@ -80,10 +93,10 @@ def test_pergunta_completa_com_ano_e_metrica_nao_eh_elipse():
     )
     assert eh_elipse is False
     assert consulta is not None
-    assert consulta.filtros.bairros == []
-    assert consulta.filtros.sexo is None
-    assert consulta.filtros.idade_anos is None
-    assert consulta.filtros.anos_epi == [2023]
+    assert not any(c.campo == "bairro" for c in consulta.filtros)
+    assert not any(c.campo == "sexo" for c in consulta.filtros)
+    assert consulta.idade is None
+    assert any(c.campo == "ano_epi" and c.valor == [2023] for c in consulta.filtros)
 
 
 def test_metrica_solta_com_ano_nao_eh_elipse():
@@ -125,10 +138,10 @@ def test_replay_multi_turnos_acumulativo():
 
     assert eh_elipse is True
     assert consulta is not None
-    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
-    assert consulta.filtros.anos_epi == [2024]
-    assert consulta.filtros.idade_anos == 22
-    assert consulta.filtros.sexo == "F"
+    assert any(c.campo == "bairro" and c.valor == ["ALTO DO SUMARE"] for c in consulta.filtros)
+    assert any(c.campo == "ano_epi" and c.valor == [2024] for c in consulta.filtros)
+    assert consulta.idade is not None and consulta.idade.valor == 22
+    assert any(c.campo == "sexo" and c.valor == "F" for c in consulta.filtros)
 
 
 def test_limpeza_explicita_anos_quando_havia_ano_anterior():
@@ -141,10 +154,10 @@ def test_limpeza_explicita_anos_quando_havia_ano_anterior():
 
     assert eh_elipse is True
     assert consulta is not None
-    assert consulta.filtros.bairros == ["ALTO DO SUMARE"]
-    assert consulta.filtros.sexo == "M"
-    assert consulta.filtros.idade_anos == 22
-    assert consulta.filtros.anos_epi == []
+    assert any(c.campo == "bairro" and c.valor == ["ALTO DO SUMARE"] for c in consulta.filtros)
+    assert any(c.campo == "sexo" and c.valor == "M" for c in consulta.filtros)
+    assert consulta.idade is not None and consulta.idade.valor == 22
+    assert not any(c.campo == "ano_epi" for c in consulta.filtros)
 
 
 def test_dominio_proibido_na_elipse():
@@ -217,10 +230,10 @@ def test_continuacao_por_dimensao_herda_escopo_e_limpa_filtro():
 
     assert res.eh_continuacao is True
     assert res.eh_elipse is False
-    assert res.consulta is not None
-    assert res.consulta.dimensoes == [DimensaoID.SEXO]
-    assert res.consulta.filtros.sexo is None
-    assert res.consulta.filtros.bairros == ["NOVA BETANIA"]
+    assert res.spec is not None
+    assert res.spec.dimensoes == [DimensaoID.SEXO]
+    assert not any(c.campo == "sexo" for c in res.spec.filtros)
+    assert any(c.campo == "bairro" and c.valor == ["NOVA BETANIA"] for c in res.spec.filtros)
 
 
 def test_continuacao_escalar_herda_escopo():
@@ -234,11 +247,11 @@ def test_continuacao_escalar_herda_escopo():
     res = resolver_turno_com_historico("Qual o total de casos?", historico)
 
     assert res.eh_continuacao is True
-    assert res.consulta is not None
-    assert res.consulta.metrica == MetricaID.CASOS_NOTIFICADOS
-    assert res.consulta.dimensoes == []
-    assert res.consulta.filtros.bairros == ["NOVA BETANIA"]
-    assert res.consulta.filtros.sexo == "F"
+    assert res.spec is not None
+    assert res.spec.medida == medida_de(MetricaID.CASOS_NOTIFICADOS)
+    assert res.spec.dimensoes == []
+    assert any(c.campo == "bairro" and c.valor == ["NOVA BETANIA"] for c in res.spec.filtros)
+    assert any(c.campo == "sexo" and c.valor == "F" for c in res.spec.filtros)
 
 
 def test_escopo_explicito_reseta_contexto():
@@ -251,10 +264,10 @@ def test_escopo_explicito_reseta_contexto():
     res = resolver_turno_com_historico("Qual a distribuição por sexo em 2023?", historico)
 
     assert res.eh_continuacao is False
-    assert res.consulta is not None
-    assert res.consulta.filtros.bairros == []
-    assert res.consulta.filtros.sexo is None
-    assert res.consulta.filtros.anos_epi == [2023]
+    assert res.spec is not None
+    assert not any(c.campo == "bairro" for c in res.spec.filtros)
+    assert not any(c.campo == "sexo" for c in res.spec.filtros)
+    assert any(c.campo == "ano_epi" and c.valor == [2023] for c in res.spec.filtros)
 
 
 def test_pergunta_conceitual_ou_documental_nao_e_continuacao():
