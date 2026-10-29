@@ -236,7 +236,7 @@ def resolver_consulta_analitica(
     return consulta, [], None
 
 
-def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
+def formatar_cartao_analitico(resultado: dict[str, Any], avisos_extras: list[str] | None = None) -> str:
     """Formata o ResultadoConsulta em Markdown executivo e auditável."""
     metrica_info = resultado.get("metrica", {})
     rotulo_metrica = metrica_info.get("rotulo", "Dado Epidemiológico")
@@ -297,14 +297,21 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
             num = resultado.get("numerador", {})
             den = resultado.get("denominador", {})
             val_fmt = f"{valor:.2f}%".replace(".", ",")
+            detalhe = ""
             if num and den:
                 num_val = f"{num.get('valor'):,}".replace(",", ".")
                 den_val = f"{den.get('valor'):,}".replace(",", ".")
                 num_rot = num.get("rotulo", "óbitos")
                 den_rot = den.get("rotulo", "casos encerrados")
-                linhas.append(f"- **{rotulo_metrica}:** **{val_fmt}** ({num_val} {num_rot} em {den_val} {den_rot})")
-            else:
-                linhas.append(f"- **{rotulo_metrica}:** **{val_fmt}**")
+                detalhe = f"{num_val} {num_rot} em {den_val} {den_rot}"
+
+            linhas.append(
+                f"<kpi-card>\n"
+                f"{val_fmt}\n"
+                f"{rotulo_metrica}\n"
+                f"{detalhe}\n"
+                f"</kpi-card>"
+            )
 
             if metrica_info.get("id") == MetricaID.LETALIDADE_ENCERRADOS.value and not filtros_aplicados:
                 total_snap = metadados.get("snapshot_registros", 2445)
@@ -315,7 +322,13 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
                     f"a letalidade sobre o total de notificações é de **{taxa_alt:.2f}%** ({obitos_num:,} óbitos).".replace(",", ".")
                 )
         else:
-            linhas.append(f"- **{rotulo_metrica}:** **{valor:,} {unidade}**".replace(",", ".").rstrip())
+            val_fmt = f"{valor:,} {unidade}".replace(",", ".").rstrip()
+            linhas.append(
+                f"<kpi-card>\n"
+                f"{val_fmt}\n"
+                f"{rotulo_metrica}\n"
+                f"</kpi-card>"
+            )
 
     # Bloco de Série
     else:
@@ -367,8 +380,11 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
         elif cod == "dados_desatualizados":
             avisos_textos.append("Snapshot defasado em relação à data atual.")
 
+    if avisos_extras:
+        avisos_textos.extend(avisos_extras)
+
     if avisos_textos:
-        linhas.append("\n" + "\n".join(f"> **Nota:** {t}" for t in avisos_textos))
+        linhas.append("\n" + "> **Nota:** " + " ".join(avisos_textos))
 
     # Rodapé de proveniência
     snap_data = metadados.get("snapshot_ate", "N/D")
@@ -378,6 +394,8 @@ def formatar_cartao_analitico(resultado: dict[str, Any]) -> str:
         f"\n---\n"
         f"*Fonte: SIVEP-Gripe Mossoró (snapshot até {snap_data}, id `{sha}`).*"
     )
+
+    return "\n".join(linhas)
 
     return "\n".join(linhas)
 
@@ -700,10 +718,22 @@ def processar_requisicao_analitica(
     packs: list[FactPack] = []
     selos: list[str] = []
 
-    for _, consulta in sentencas_validas:
+    avisos_extras = []
+    if sentencas_invalidas:
+        termos_nao_sup = []
+        for _, sobras_c in sentencas_invalidas:
+            termos_nao_sup.extend(sobras_c)
+        termos_nao_sup = list(dict.fromkeys(termos_nao_sup))  # dedup mantendo ordem
+        avisos_extras.append(
+            f"A consulta sobre **{', '.join(termos_nao_sup)}** não está disponível no catálogo analítico v0.1 "
+            f"(cobre: Bairros, Sexo, Idade, Ano, Gravidade e Etiologia)."
+        )
+
+    for i, (_, consulta) in enumerate(sentencas_validas):
+        extras = avisos_extras if i == len(sentencas_validas) - 1 else None
         res = executar_consulta_local(consulta, db_path, suprimir_territorial=False)
         resultados.append(res)
-        cartoes.append(formatar_cartao_analitico(res))
+        cartoes.append(formatar_cartao_analitico(res, avisos_extras=extras))
         packs.append(construir_fact_pack(res, db_path))
         selos.append(res.get("selo", "DADO"))
 
@@ -712,19 +742,6 @@ def processar_requisicao_analitica(
 
     # Junta os cartões com separador limpo
     texto_cartao = "\n\n---\n\n".join(cartoes)
-
-    # Se havia partes não suportadas, adicionar aviso ao cartão
-    if sentencas_invalidas:
-        termos_nao_sup = []
-        for _, sobras_c in sentencas_invalidas:
-            termos_nao_sup.extend(sobras_c)
-        termos_nao_sup = list(dict.fromkeys(termos_nao_sup))  # dedup mantendo ordem
-        aviso_parcial = (
-            f"\n\n> ⚠️ **Parte da pergunta não respondida:** A consulta sobre "
-            f"**{', '.join(termos_nao_sup)}** não está disponível no catálogo analítico atual "
-            f"(v0.1 cobre: Bairros, Sexo, Idade, Ano, Gravidade e Etiologia)."
-        )
-        texto_cartao += aviso_parcial
 
     prov = obter_proveniencia(db_path)
     fonte_card = {
@@ -833,28 +850,28 @@ def responder_analitico_stream(
     packs: list[FactPack] = []
     selos: list[str] = []
 
-    for _, consulta in sentencas_validas:
+    avisos_extras = []
+    if sentencas_invalidas:
+        termos_nao_sup = []
+        for _, sobras_c in sentencas_invalidas:
+            termos_nao_sup.extend(sobras_c)
+        termos_nao_sup = list(dict.fromkeys(termos_nao_sup))
+        avisos_extras.append(
+            f"A consulta sobre **{', '.join(termos_nao_sup)}** não está disponível no catálogo analítico v0.1 "
+            f"(cobre: Bairros, Sexo, Idade, Ano, Gravidade e Etiologia)."
+        )
+
+    for i, (_, consulta) in enumerate(sentencas_validas):
+        extras = avisos_extras if i == len(sentencas_validas) - 1 else None
         res = executar_consulta_local(consulta, db_path, suprimir_territorial=False)
         resultados.append(res)
-        cartoes.append(formatar_cartao_analitico(res))
+        cartoes.append(formatar_cartao_analitico(res, avisos_extras=extras))
         packs.append(construir_fact_pack(res, db_path))
         selos.append(res.get("selo", "DADO"))
 
     selo = "DADO_PARCIAL" if sentencas_invalidas or any(s == "DADO_PARCIAL" for s in selos) else "DADO"
 
     texto_cartao = "\n\n---\n\n".join(cartoes)
-
-    if sentencas_invalidas:
-        termos_nao_sup = []
-        for _, sobras_c in sentencas_invalidas:
-            termos_nao_sup.extend(sobras_c)
-        termos_nao_sup = list(dict.fromkeys(termos_nao_sup))
-        aviso_parcial = (
-            f"\n\n> ⚠️ **Parte da pergunta não respondida:** A consulta sobre "
-            f"**{', '.join(termos_nao_sup)}** não está disponível no catálogo analítico atual "
-            f"(v0.1 cobre: Bairros, Sexo, Idade, Ano, Gravidade e Etiologia)."
-        )
-        texto_cartao += aviso_parcial
 
     prov = obter_proveniencia(db_path)
     fonte_card = {

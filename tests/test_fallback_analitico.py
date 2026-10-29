@@ -152,3 +152,17 @@ def test_regex_faixa_etaria_variacoes_completas():
         assert filtros.idade_max == exp_max, f"Falha ao extrair max de '{frase}' (obteve {filtros.idade_max})"
 
 
+def test_cartao_com_kpi_card_e_nota_unificada():
+    from epidemai.analitico import processar_requisicao_analitica
+
+    q = "Quais são taxa de letalidade entre a faixa 50-60 mulheres no bairro nova betânia? E qual percentagem dos vacinados dessa amostra?"
+    res = processar_requisicao_analitica(q)
+    card = res["resposta"]
+    assert "<kpi-card>" in card
+    assert "</kpi-card>" in card
+    assert "27,27%" in card
+    # Apenas um bloco de nota unificado, sem empilhar múltiplos blockquotes
+    assert card.count("> **Nota:**") == 1
+
+
+
