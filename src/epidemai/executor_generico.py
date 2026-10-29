@@ -163,7 +163,8 @@ def _avaliar_avisos_temporais_spec(
     anos_consultados: set[int] = set()
 
     for f in spec.filtros:
-        if f.campo.strip().upper() in ("ANO_EPI", "_ANO_EPI", "ANOS_EPI", "ANO"):
+        campo_up = f.campo.strip().upper()
+        if campo_up in ("ANO_EPI", "_ANO_EPI", "ANOS_EPI", "ANO", "ANO_NOTIFICACAO"):
             if f.operador in ("=", "=="):
                 try:
                     anos_consultados.add(int(f.valor))
@@ -183,6 +184,16 @@ def _avaliar_avisos_temporais_spec(
                     anos_consultados.update(range(v_ini, v_fim + 1))
                 except (ValueError, TypeError):
                     pass
+        elif campo_up in ("DT_SIN_PRI", "DT_NOTIFIC", "DT_EVOLUCA", "DT_INTERNA", "DT_ENTUTI"):
+            for v in (f.valor, f.valor_ate):
+                if v is not None:
+                    try:
+                        if isinstance(v, dt.date):
+                            anos_consultados.add(v.year)
+                        elif isinstance(v, str) and len(v) >= 4 and v[:4].isdigit():
+                            anos_consultados.add(int(v[:4]))
+                    except (ValueError, TypeError):
+                        pass
 
     if spec.tempo:
         if spec.tempo.de:
@@ -192,7 +203,16 @@ def _avaliar_avisos_temporais_spec(
         elif spec.tempo.ate:
             anos_consultados.add(spec.tempo.ate.year)
 
-    atingidos = sorted(anos_consultados & incompletos)
+    fora_snapshot = sorted(a for a in anos_consultados if a < 2020 or a > 2026)
+    if fora_snapshot:
+        avisos.append(
+            _aviso(
+                "ano_fora_do_snapshot",
+                f"ano(s) {fora_snapshot} fora da cobertura do snapshot epidemiológico [2020..2026]",
+            )
+        )
+
+    atingidos = sorted((anos_consultados & incompletos) - set(fora_snapshot))
     if atingidos:
         avisos.append(
             _aviso(
@@ -301,6 +321,23 @@ def executar_query_spec_local(
 
     resultado = _resultado_base_spec(spec, prov, gerado_em=agora)
     avisos = _avaliar_avisos_temporais_spec(spec, prov, hoje)
+
+    if spec.idade is not None:
+        if (
+            (spec.idade.unidade == "meses" and spec.idade.valor >= 12)
+            or (
+                spec.idade.unidade_ate == "meses"
+                and spec.idade.valor_ate is not None
+                and spec.idade.valor_ate >= 12
+            )
+        ):
+            anos_equiv = spec.idade.valor // 12
+            avisos.append(
+                _aviso(
+                    "aproximacao_granularidade_idade",
+                    f"idade de {spec.idade.valor} meses consolidada para {anos_equiv} ano(s) completo(s) conforme granularidade anual do SIVEP-Gripe",
+                )
+            )
 
     sql, params = compilar_query_spec_sql(spec, registro=registro)
     with _conectar_readonly(db_path) as conn:
@@ -448,13 +485,21 @@ def executar_query_spec_local(
     # Avaliar anos incompleto nas linhas da dimensão temporal caso presentes
     incompletos_set = _anos_incompletos(prov.snapshot_epi_ate) | {2020, 2026}
     for d in spec.dimensoes:
-        if d.campo.strip().lower() in ("ano_epi", "_ano_epi"):
+        if d.campo.strip().lower() in ("ano_epi", "_ano_epi", "ano_notificacao"):
             anos_linhas = {
                 int(r[d.campo])
                 for r in rows
                 if r.get(d.campo) is not None
             }
-            atingidos_linhas = sorted(anos_linhas & incompletos_set)
+            fora_linhas = sorted(a for a in anos_linhas if a < 2020 or a > 2026)
+            if fora_linhas and not any(a["codigo"] == "ano_fora_do_snapshot" for a in avisos):
+                avisos.append(
+                    _aviso(
+                        "ano_fora_do_snapshot",
+                        f"ano(s) {fora_linhas} fora da cobertura do snapshot epidemiológico [2020..2026]",
+                    )
+                )
+            atingidos_linhas = sorted((anos_linhas & incompletos_set) - set(fora_linhas))
             if atingidos_linhas and not any(a["codigo"] == "periodo_incompleto" for a in avisos):
                 avisos.append(
                     _aviso(
