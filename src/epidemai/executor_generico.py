@@ -322,6 +322,15 @@ def executar_query_spec_local(
     resultado = _resultado_base_spec(spec, prov, gerado_em=agora)
     avisos = _avaliar_avisos_temporais_spec(spec, prov, hoje)
 
+    if any(a["codigo"] == "ano_fora_do_snapshot" for a in avisos):
+        resultado["valor"] = None
+        resultado["selo"] = "SEM_RESPOSTA"
+        resultado["motivo"] = "ano_fora_do_snapshot"
+        resultado["avisos"] = avisos
+        if spec.dimensoes:
+            resultado["serie"] = []
+        return resultado
+
     if spec.idade is not None and spec.idade.operador == "exato":
         if spec.idade.unidade == "meses" and spec.idade.valor >= 12:
             anos_equiv = spec.idade.valor // 12
@@ -332,7 +341,10 @@ def executar_query_spec_local(
                 )
             )
 
-    sql, params = compilar_query_spec_sql(spec, registro=registro)
+    data_ancora = prov.snapshot_epi_ate or hoje
+    sql, params = compilar_query_spec_sql(
+        spec, registro=registro, data_ancora=data_ancora
+    )
     with _conectar_readonly(db_path) as conn:
         rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
 
@@ -416,7 +428,7 @@ def executar_query_spec_local(
 
         valor = _calcular_valor_metrica(spec.medida, num_val, den_val)
         resultado["valor"] = valor
-        if spec.medida.tipo in ("media", "duracao_media") and isinstance(num_val, float):
+        if spec.medida.tipo in ("media", "duracao_media", "minimo", "maximo") and isinstance(num_val, float):
             num_formatado = round(num_val, 2)
         else:
             num_formatado = int(num_val) if (num_val is not None and isinstance(num_val, (int, float))) else num_val
@@ -516,7 +528,7 @@ def executar_query_spec_local(
             spec.medida, row.get("numerador"), row.get("denominador")
         )
         item["valor"] = val
-        if spec.medida.tipo in ("media", "duracao_media") and isinstance(row.get("numerador"), float):
+        if spec.medida.tipo in ("media", "duracao_media", "minimo", "maximo") and isinstance(row.get("numerador"), float):
             item["numerador"] = round(row["numerador"], 2)
         else:
             item["numerador"] = (

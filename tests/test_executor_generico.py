@@ -265,3 +265,86 @@ def test_executar_cobertura_campo_valido():
     assert abs(res["cobertura"]["percentual_completude"] - 97.51) < 0.1
 
 
+def test_executar_tempo_ultimos_ancorado_no_snapshot():
+    # Consulta os últimos 180 dias relativos à âncora do snapshot
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        tempo=Tempo(ultimos=180, unidade_relativa="dias"),
+    )
+    res = executar_query_spec_local(spec, DB)
+    # Com âncora no snapshot_epi_ate, encontra casos recentes do período
+    assert res["valor"] is not None
+    assert res["valor"] > 0
+    assert res["selo"] in ("DADO", "DADO_PARCIAL")
+
+
+def test_executar_sub_localidades_rurais_canonicalizadas():
+    for label in ("ZONA RURAL", "AREA RURAL", "SITIO MAISA"):
+        spec = QuerySpec(
+            medida=Medida(tipo="contagem"),
+            filtros=[Condicao(campo="BAIRRO_REF", operador="=", valor=label)],
+        )
+        res = executar_query_spec_local(spec, DB)
+        # O banco contém exatamente 133 casos na área rural consolidada
+        assert res["valor"] == 133, f"Esperado 133 casos para '{label}', obteve {res['valor']}"
+        assert res["selo"] in ("DADO", "DADO_PARCIAL")
+
+
+def test_executar_idade_entre_meses():
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        idade=IdadeExpressao(operador="entre", valor=0, valor_ate=12, unidade="meses"),
+    )
+    res = executar_query_spec_local(spec, DB)
+    assert res["valor"] is not None
+    assert res["valor"] > 0
+    assert res["selo"] in ("DADO", "DADO_PARCIAL")
+
+
+def test_executar_agregacoes_estatisticas_idade_normalizada():
+    spec_media = QuerySpec(medida=Medida(tipo="media", campo="NU_IDADE_N"))
+    res_media = executar_query_spec_local(spec_media, DB)
+    assert res_media["valor"] is not None
+    # Idade média esperada em anos no SIVEP Mossoró está entre 40 e 60 anos
+    assert 40.0 <= res_media["valor"] <= 60.0
+    assert res_media["selo"] in ("DADO", "DADO_PARCIAL")
+
+    spec_min = QuerySpec(medida=Medida(tipo="minimo", campo="NU_IDADE_N"))
+    res_min = executar_query_spec_local(spec_min, DB)
+    assert res_min["valor"] is not None
+    assert res_min["valor"] >= 0
+
+
+def test_executar_ano_fora_do_snapshot_sem_resposta():
+    # Teste com ano 2019 (< 2020)
+    spec_2019 = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        filtros=[Condicao(campo="ano_epi", operador="=", valor=2019)],
+    )
+    res_2019 = executar_query_spec_local(spec_2019, DB)
+    assert res_2019["valor"] is None
+    assert res_2019["selo"] == "SEM_RESPOSTA"
+    assert res_2019["motivo"] == "ano_fora_do_snapshot"
+
+    # Teste com ano 2027 (> 2026)
+    spec_2027 = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        filtros=[Condicao(campo="ano_epi", operador="=", valor=2027)],
+    )
+    res_2027 = executar_query_spec_local(spec_2027, DB)
+    assert res_2027["valor"] is None
+    assert res_2027["selo"] == "SEM_RESPOSTA"
+    assert res_2027["motivo"] == "ano_fora_do_snapshot"
+
+    # Teste com intervalo de datas via Tempo fora do snapshot
+    spec_tempo = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        tempo=Tempo(de=dt.date(2018, 1, 1), ate=dt.date(2018, 12, 31)),
+    )
+    res_tempo = executar_query_spec_local(spec_tempo, DB)
+    assert res_tempo["valor"] is None
+    assert res_tempo["selo"] == "SEM_RESPOSTA"
+    assert res_tempo["motivo"] == "ano_fora_do_snapshot"
+
+
+

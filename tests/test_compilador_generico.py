@@ -206,3 +206,83 @@ def test_compilacao_execucao_sqlite_real():
         # Se houver resultados, cada linha tem (ano_epi, numerador, denominador, _n)
         for row in rows:
             assert len(row) == 4
+
+
+def test_compilacao_tempo_ultimos_com_data_ancora():
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        tempo=Tempo(ultimos=30, unidade_relativa="dias"),
+    )
+    # Sem data_ancora -> date('now', ?)
+    sql_now, params_now = compilar_query_spec_sql(spec)
+    assert "DT_SIN_PRI >= date('now', ?)" in sql_now
+    assert params_now == ["-30 days"]
+
+    # Com data_ancora string
+    sql_anc_str, params_anc_str = compilar_query_spec_sql(spec, data_ancora="2024-05-15")
+    assert "DT_SIN_PRI >= date(?, ?)" in sql_anc_str
+    assert params_anc_str == ["2024-05-15", "-30 days"]
+
+    # Com data_ancora dt.date
+    sql_anc_date, params_anc_date = compilar_query_spec_sql(spec, data_ancora=dt.date(2024, 5, 15))
+    assert "DT_SIN_PRI >= date(?, ?)" in sql_anc_date
+    assert params_anc_date == ["2024-05-15", "-30 days"]
+
+
+def test_compilacao_bairro_ref_sub_localidades_rurais_canonicalizacao():
+    for label in ("ZONA RURAL", "AREA RURAL", "SITIO MAISA"):
+        spec = QuerySpec(
+            medida=Medida(tipo="contagem"),
+            filtros=[Condicao(campo="BAIRRO_REF", operador="=", valor=label)],
+        )
+        sql, params = compilar_query_spec_sql(spec)
+        assert "_bairro = ?" in sql
+        assert params == ["AREA RURAL DE MOSSORO"]
+
+    # Operador em com coleção
+    spec_em = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        filtros=[
+            Condicao(
+                campo="BAIRRO_REF",
+                operador="em",
+                valor=["ZONA RURAL", "SITIO MAISA", "CENTRO"],
+            )
+        ],
+    )
+    sql_em, params_em = compilar_query_spec_sql(spec_em)
+    assert "_bairro IN (?, ?, ?)" in sql_em
+    assert params_em == ["AREA RURAL DE MOSSORO", "AREA RURAL DE MOSSORO", "CENTRO"]
+
+
+def test_compilacao_idade_entre_meses():
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        idade=IdadeExpressao(operador="entre", valor=6, valor_ate=12, unidade="meses"),
+    )
+    sql, params = compilar_query_spec_sql(spec)
+    assert (
+        "((TP_IDADE = 2 AND NU_IDADE_N BETWEEN ? AND ?) OR "
+        "(TP_IDADE = 1 AND NU_IDADE_N BETWEEN ? AND ?))"
+    ) in sql
+    assert params == [6, 12, 6 * 30.4, 12 * 30.4]
+
+
+def test_compilacao_normalizacao_idade_em_agregacoes_estatisticas():
+    expr_esperada = (
+        "(CASE WHEN TP_IDADE = 3 OR TP_IDADE IS NULL THEN NU_IDADE_N "
+        "WHEN TP_IDADE = 2 THEN NU_IDADE_N / 12.0 "
+        "WHEN TP_IDADE = 1 THEN NU_IDADE_N / 365.25 ELSE 0 END)"
+    )
+
+    for tipo, func in (
+        ("media", "AVG"),
+        ("duracao_media", "AVG"),
+        ("minimo", "MIN"),
+        ("maximo", "MAX"),
+    ):
+        for campo in ("NU_IDADE_N", "IDADE_ANOS", "IDADE"):
+            spec = QuerySpec(medida=Medida(tipo=tipo, campo=campo))
+            sql, _ = compilar_query_spec_sql(spec)
+            assert f"{func}({expr_esperada}) AS numerador" in sql
+

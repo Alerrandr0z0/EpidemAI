@@ -15,6 +15,7 @@ Invariantes implementados:
 """
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any
 
 from epidemai.consulta import (
@@ -22,6 +23,7 @@ from epidemai.consulta import (
     _BAIRRO_SQL,
     _SEMANA_EPI_SQL,
     _ZONA_SQL,
+    _canonical_bairro,
 )
 from epidemai.query_spec import (
     Cobertura,
@@ -97,6 +99,11 @@ def _compilar_condicao(
     valor = cond.valor
     if isinstance(valor, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
         valor = valor.strip().upper()
+    if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF" and isinstance(valor, str):
+        try:
+            valor = _canonical_bairro(valor)
+        except ValueError:
+            pass
 
     if op == "=":
         sql = f"{col} = ?"
@@ -122,6 +129,11 @@ def _compilar_condicao(
         valor_ate = cond.valor_ate
         if isinstance(valor_ate, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
             valor_ate = valor_ate.strip().upper()
+            if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF":
+                try:
+                    valor_ate = _canonical_bairro(valor_ate)
+                except ValueError:
+                    pass
         sql = f"{col} BETWEEN ? AND ?"
         params.extend([valor, valor_ate])
     elif op == "em":
@@ -129,7 +141,13 @@ def _compilar_condicao(
         valores = []
         for v in valores_raw:
             if isinstance(v, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
-                valores.append(v.strip().upper())
+                v = v.strip().upper()
+                if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF":
+                    try:
+                        v = _canonical_bairro(v)
+                    except ValueError:
+                        pass
+                valores.append(v)
             else:
                 valores.append(v)
         if not valores:
@@ -236,6 +254,19 @@ def _compilar_idade(idade: IdadeExpressao) -> tuple[str, list[Any]]:
         return sql, params
 
     if op == "entre":
+        if unidade == "meses":
+            sql = (
+                "((TP_IDADE = 2 AND NU_IDADE_N BETWEEN ? AND ?) OR "
+                "(TP_IDADE = 1 AND NU_IDADE_N BETWEEN ? AND ?))"
+            )
+            params = [
+                idade.valor,
+                idade.valor_ate,
+                idade.valor * 30.4,
+                idade.valor_ate * 30.4,
+            ]
+            return sql, params
+
         sql = (
             "(CASE WHEN TP_IDADE = 3 OR TP_IDADE IS NULL THEN NU_IDADE_N "
             "WHEN TP_IDADE = 2 THEN CAST(NU_IDADE_N / 12 AS INTEGER) "
@@ -247,7 +278,9 @@ def _compilar_idade(idade: IdadeExpressao) -> tuple[str, list[Any]]:
     raise ValueError(f"Operador de idade desconhecido: '{op}'")
 
 
-def _compilar_tempo(tempo: Tempo) -> tuple[str, list[Any]]:
+def _compilar_tempo(
+    tempo: Tempo, data_ancora: dt.date | str | None = None
+) -> tuple[str, list[Any]]:
     """Compila a cláusula de tempo (de/até ou relativo)."""
     col = tempo.campo
     params: list[Any] = []
@@ -275,8 +308,18 @@ def _compilar_tempo(tempo: Tempo) -> tuple[str, list[Any]]:
             modifier = f"-{tempo.ultimos} years"
         else:
             modifier = f"-{tempo.ultimos} days"
-        parts.append(f"{col} >= date('now', ?)")
-        params.append(modifier)
+
+        if data_ancora is not None:
+            ancora_param = (
+                data_ancora.isoformat()
+                if hasattr(data_ancora, "isoformat")
+                else str(data_ancora)
+            )
+            parts.append(f"{col} >= date(?, ?)")
+            params.extend([ancora_param, modifier])
+        else:
+            parts.append(f"{col} >= date('now', ?)")
+            params.append(modifier)
 
     sql = " AND ".join(parts)
     return sql, params
@@ -377,20 +420,23 @@ def _compilar_medida(
 
         return num_sql, den_sql, params
 
-    if tipo in ("media", "duracao_media"):
+    if tipo in ("media", "duracao_media", "minimo", "maximo"):
         campo_med = medida.campo or "NU_IDADE_N"
-        col = _resolver_coluna_sql(campo_med, registro, context="filter")
-        return f"AVG({col}) AS numerador", "NULL AS denominador", params
+        if campo_med.upper() in ("NU_IDADE_N", "IDADE_ANOS", "IDADE"):
+            col = (
+                "(CASE WHEN TP_IDADE = 3 OR TP_IDADE IS NULL THEN NU_IDADE_N "
+                "WHEN TP_IDADE = 2 THEN NU_IDADE_N / 12.0 "
+                "WHEN TP_IDADE = 1 THEN NU_IDADE_N / 365.25 ELSE 0 END)"
+            )
+        else:
+            col = _resolver_coluna_sql(campo_med, registro, context="filter")
 
-    if tipo == "minimo":
-        campo_med = medida.campo or "NU_IDADE_N"
-        col = _resolver_coluna_sql(campo_med, registro, context="filter")
-        return f"MIN({col}) AS numerador", "NULL AS denominador", params
-
-    if tipo == "maximo":
-        campo_med = medida.campo or "NU_IDADE_N"
-        col = _resolver_coluna_sql(campo_med, registro, context="filter")
-        return f"MAX({col}) AS numerador", "NULL AS denominador", params
+        func = (
+            "AVG"
+            if tipo in ("media", "duracao_media")
+            else ("MIN" if tipo == "minimo" else "MAX")
+        )
+        return f"{func}({col}) AS numerador", "NULL AS denominador", params
 
     raise ValueError(f"Tipo de medida desconhecido: '{tipo}'")
 
@@ -443,7 +489,9 @@ def _compilar_dimensao(
 
 
 def compilar_query_spec_sql(
-    spec: QuerySpec, registro: RegistroCampos | None = None
+    spec: QuerySpec,
+    registro: RegistroCampos | None = None,
+    data_ancora: dt.date | str | None = None,
 ) -> tuple[str, list[Any]]:
     """
     Compila QuerySpec em SQL parametrizado SQLite sobre tabela casos_srag enriquecida.
@@ -504,7 +552,7 @@ def compilar_query_spec_sql(
         where_params.extend(id_params)
 
     if spec.tempo is not None:
-        t_sql, t_params = _compilar_tempo(spec.tempo)
+        t_sql, t_params = _compilar_tempo(spec.tempo, data_ancora=data_ancora)
         if t_sql:
             where_clauses.append(t_sql)
             where_params.extend(t_params)
