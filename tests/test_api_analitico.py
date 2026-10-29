@@ -492,6 +492,37 @@ def test_resolvedor_retorna_queryspec():
     assert any(c.campo == "bairro" and c.valor == ["CENTRO"] for c in spec.filtros)
 
 
+def test_executar_spec_devolve_envelope_canonico():
+    from epidemai.analitico import _executar_spec
+    from epidemai.intencao import medida_de
+    from epidemai.query_spec import QuerySpec
+    from epidemai.vocabulario import MetricaID
+
+    spec = QuerySpec(medida=medida_de(MetricaID.CASOS_NOTIFICADOS))
+    res = _executar_spec(spec, settings.srag_db)
+    assert res["metrica"]["id"] == "casos_notificados"
+    assert res["metrica"]["rotulo"] == "Casos notificados"
+    assert "catalogo_versao" in res["metadados"]
+    assert res["consulta"]["medida"]["tipo"] == "contagem"
+    assert res["contrato_versao"] == "1.0.0"
+    for chave in [
+        "selo",
+        "contrato_versao",
+        "consulta",
+        "metrica",
+        "valor",
+        "numerador",
+        "denominador",
+        "serie",
+        "motivo",
+        "metadados",
+        "avisos",
+        "cobertura",
+    ]:
+        assert chave in res
+
+
+
 
 
 

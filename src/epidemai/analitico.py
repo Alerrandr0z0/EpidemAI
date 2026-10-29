@@ -39,13 +39,18 @@ from .consulta import (
     MetricaID,
     Ordenacao,
     Periodo,
-    executar_consulta_local,
     obter_proveniencia,
 )
 from pydantic import PrivateAttr
 
 from .claims_guard import ClaimsGuard, FactPack, construir_fact_pack
-from .intencao import medida_de, spec_de_campos_ativos
+from .executor_generico import executar_query_spec_local
+from .intencao import (
+    definicao_de_medida,
+    medida_de,
+    motivo_denominador_zero,
+    spec_de_campos_ativos,
+)
 from .query_spec import Condicao, Dimensao, QuerySpec
 from .roteador import RotaIntencao, avaliar_requisicao
 from .semantica import ClassificadorSemanticoBiEncoder, obter_classificador_semantico
@@ -784,6 +789,183 @@ def _gerar_sintese_com_guard(
     return texto_sintese, guard_verdict
 
 
+def _montar_consulta_dict(spec: QuerySpec) -> dict[str, Any]:
+    """Monta a estrutura 'consulta' a partir do spec com compatibilidade para fact pack e cartão."""
+    filtros_dict: dict[str, Any] = {
+        "bairros": [],
+        "sexo": None,
+        "idade_anos": None,
+        "idade_min": None,
+        "idade_max": None,
+        "faixa_etaria": None,
+        "anos_epi": [],
+        "classi_fin": [],
+        "gravidade": [],
+        "periodo": None,
+    }
+
+    if hasattr(spec, "_consulta_legada") and spec._consulta_legada is not None:
+        f_leg = getattr(spec._consulta_legada, "filtros", None)
+        if f_leg is not None:
+            dump_leg = f_leg.model_dump(mode="json") if hasattr(f_leg, "model_dump") else dict(f_leg)
+            for k, v in dump_leg.items():
+                if v is not None and v != []:
+                    filtros_dict[k] = v
+
+    condicoes = spec.filtros if isinstance(spec.filtros, list) else []
+    for c in condicoes:
+        campo = getattr(c, "campo", None) or (c.get("campo") if isinstance(c, dict) else None)
+        valor = getattr(c, "valor", None) if not isinstance(c, dict) else c.get("valor")
+        if not campo:
+            continue
+        campo_up = campo.strip().upper()
+        if campo_up in ("BAIRRO", "BAIRRO_REF"):
+            b_list = valor if isinstance(valor, list) else [valor]
+            filtros_dict["bairros"] = list(dict.fromkeys(filtros_dict["bairros"] + [str(b) for b in b_list]))
+        elif campo_up in ("SEXO", "CS_SEXO"):
+            filtros_dict["sexo"] = str(valor)
+        elif campo_up in ("ANO_EPI", "_ANO_EPI", "ANOS_EPI", "ANO_NOTIFICACAO"):
+            a_list = valor if isinstance(valor, list) else [valor]
+            filtros_dict["anos_epi"] = sorted(list(set(filtros_dict["anos_epi"] + [int(a) for a in a_list])))
+        elif campo_up == "CLASSI_FIN":
+            cf_list = valor if isinstance(valor, list) else [valor]
+            filtros_dict["classi_fin"] = sorted(list(set(filtros_dict["classi_fin"] + [int(cf) for cf in cf_list])))
+        elif campo_up == "UTI" and valor == 1:
+            if "uti" not in filtros_dict["gravidade"]:
+                filtros_dict["gravidade"].append("uti")
+        elif campo_up == "HOSPITAL" and valor == 1:
+            if "internacao" not in filtros_dict["gravidade"]:
+                filtros_dict["gravidade"].append("internacao")
+        elif campo_up == "SUPORT_VEN":
+            if "ventilacao" not in filtros_dict["gravidade"]:
+                filtros_dict["gravidade"].append("ventilacao")
+
+    idade = spec.idade
+    if idade is not None:
+        op = getattr(idade, "operador", None) or (idade.get("operador") if isinstance(idade, dict) else None)
+        val = getattr(idade, "valor", None) if not isinstance(idade, dict) else idade.get("valor")
+        val_ate = getattr(idade, "valor_ate", None) if not isinstance(idade, dict) else idade.get("valor_ate")
+        if op == "exato":
+            filtros_dict["idade_anos"] = val
+        elif op == "entre":
+            filtros_dict["idade_min"] = val
+            filtros_dict["idade_max"] = val_ate
+        elif op == "menor" and val == 2:
+            filtros_dict["faixa_etaria"] = "menor_2"
+        elif op == "maior_igual" and val == 60:
+            filtros_dict["faixa_etaria"] = "idoso_60_mais"
+        elif op == "maior_igual":
+            filtros_dict["idade_min"] = val
+        elif op == "maior":
+            filtros_dict["idade_min"] = val + 1
+        elif op == "menor_igual":
+            filtros_dict["idade_max"] = val
+        elif op == "menor":
+            filtros_dict["idade_max"] = val - 1
+
+    tempo = spec.tempo
+    if tempo is not None:
+        de = getattr(tempo, "de", None) if not isinstance(tempo, dict) else tempo.get("de")
+        ate = getattr(tempo, "ate", None) if not isinstance(tempo, dict) else tempo.get("ate")
+        campo_t = getattr(tempo, "campo", None) if not isinstance(tempo, dict) else tempo.get("campo")
+        if de or ate:
+            filtros_dict["periodo"] = {
+                "de": de,
+                "ate": ate,
+                "base": "sintomas" if campo_t == "DT_SIN_PRI" else "notificacao",
+            }
+
+    dimensoes_list = [
+        d.campo if hasattr(d, "campo") else (d["campo"] if isinstance(d, dict) else str(d))
+        for d in spec.dimensoes
+    ]
+
+    consulta_dict = spec.model_dump(mode="json")
+    consulta_dict["filtros"] = filtros_dict
+    consulta_dict["dimensoes"] = dimensoes_list
+    if spec.idade is not None:
+        consulta_dict["idade"] = (
+            spec.idade.model_dump(mode="json")
+            if hasattr(spec.idade, "model_dump")
+            else spec.idade
+        )
+    else:
+        consulta_dict["idade"] = None
+    if spec.tempo is not None:
+        consulta_dict["tempo"] = (
+            spec.tempo.model_dump(mode="json")
+            if hasattr(spec.tempo, "model_dump")
+            else spec.tempo
+        )
+    else:
+        consulta_dict["tempo"] = None
+
+    return consulta_dict
+
+
+def _executar_spec(
+    spec: QuerySpec,
+    db_path: Path | str,
+    *,
+    suprimir_territorial: bool = False,
+    hoje: dt.date | None = None,
+    agora: dt.datetime | None = None,
+) -> dict[str, Any]:
+    """Executa consulta analítica via executor genérico e compõe envelope canônico."""
+    if hasattr(spec, "_consulta_legada") and not isinstance(spec, QuerySpec):
+        spec = spec._consulta_legada
+    if isinstance(spec, Consulta):
+        from .adaptador_legado import converter_consulta_para_query_spec
+
+        spec = converter_consulta_para_query_spec(spec)
+    elif not isinstance(spec, QuerySpec):
+        spec = QuerySpec.model_validate(spec)
+
+    res = executar_query_spec_local(
+        spec,
+        db_path,
+        suprimir_territorial=suprimir_territorial,
+        hoje=hoje,
+        agora=agora,
+    )
+
+    defn = definicao_de_medida(spec)
+    if res.get("motivo") in ("denominador_zero", "zero_denominador") or (
+        res.get("motivo") == "zero_casos" and getattr(spec.medida, "tipo", "") == "razao"
+    ):
+        res["motivo"] = motivo_denominador_zero(spec)
+
+    den = res.get("denominador")
+    if den and isinstance(den, dict) and den.get("valor") == 0:
+        res["motivo"] = motivo_denominador_zero(spec)
+        res["selo"] = "SEM_RESPOSTA"
+
+    if res.get("metrica"):
+        if not res["metrica"].get("rotulo_numerador"):
+            res["metrica"]["rotulo_numerador"] = defn.rotulo_numerador
+        if not res["metrica"].get("rotulo_denominador"):
+            res["metrica"]["rotulo_denominador"] = defn.rotulo_denominador
+        if defn.rotulo and res["metrica"].get("rotulo") in ("contagem", "contagem_condicional", "razao"):
+            res["metrica"]["rotulo"] = defn.rotulo
+        if defn.id and res["metrica"].get("id") in ("contagem", "contagem_condicional", "razao"):
+            res["metrica"]["id"] = defn.id
+    else:
+        res["metrica"] = {
+            "id": defn.id,
+            "rotulo": defn.rotulo,
+            "unidade": spec.medida.unidade or defn.unidade,
+            "tipo": defn.tipo,
+            "fonte_definicao": defn.fonte_definicao,
+            "rotulo_numerador": defn.rotulo_numerador,
+            "rotulo_denominador": defn.rotulo_denominador,
+        }
+
+    res["consulta"] = _montar_consulta_dict(spec)
+    res["contrato_versao"] = "1.0.0"
+
+    return res
+
+
 def processar_requisicao_analitica(
     pergunta: str,
     db_path: Path | str | None = None,
@@ -841,8 +1023,7 @@ def processar_requisicao_analitica(
 
     for i, (_, consulta) in enumerate(sentencas_validas):
         extras = avisos_extras if i == len(sentencas_validas) - 1 else None
-        consulta_exec = getattr(consulta, "_consulta_legada", consulta)
-        res = executar_consulta_local(consulta_exec, db_path, suprimir_territorial=False)
+        res = _executar_spec(consulta, db_path)
         resultados.append(res)
         cartoes.append(formatar_cartao_analitico(res, avisos_extras=extras))
         packs.append(construir_fact_pack(res, db_path))
@@ -974,8 +1155,7 @@ def responder_analitico_stream(
 
     for i, (_, consulta) in enumerate(sentencas_validas):
         extras = avisos_extras if i == len(sentencas_validas) - 1 else None
-        consulta_exec = getattr(consulta, "_consulta_legada", consulta)
-        res = executar_consulta_local(consulta_exec, db_path, suprimir_territorial=False)
+        res = _executar_spec(consulta, db_path)
         resultados.append(res)
         cartoes.append(formatar_cartao_analitico(res, avisos_extras=extras))
         packs.append(construir_fact_pack(res, db_path))
