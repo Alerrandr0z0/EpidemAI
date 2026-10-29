@@ -303,6 +303,8 @@ _sem_acento = sem_acento
 
 def canonical_bairro(valor: str) -> str:
     """Normaliza um label de bairro para a categoria canônica do painel."""
+    if valor is None:
+        raise ValueError("Bairro não pode ser nulo")
     bruto = " ".join(sem_acento(str(valor)).strip().upper().split())
     if not bruto:
         raise ValueError("Bairro vazio não é um label válido")

@@ -204,3 +204,58 @@ def test_query_spec_completo():
 
     restaurado = QuerySpec.model_validate(dump)
     assert restaurado == spec
+
+
+def _spec(**kw):
+    base = dict(medida=Medida(tipo="contagem"))
+    base.update(kw)
+    return QuerySpec(**base)
+
+
+def test_bairro_com_typo_falha_fechado():
+    with pytest.raises(ValidationError):
+        _spec(filtros=[Condicao(campo="bairro", operador="em", valor=["CENTROO"])])
+
+
+def test_bairro_rural_e_canonicalizado_no_modelo():
+    s = _spec(filtros=[Condicao(campo="bairro", operador="=", valor="ZONA RURAL")])
+    assert s.filtros[0].valor == "AREA RURAL DE MOSSORO"
+
+
+def test_sexo_invalido_rejeitado():
+    with pytest.raises(ValidationError):
+        _spec(filtros=[Condicao(campo="sexo", operador="=", valor="X")])
+
+
+def test_classi_fin_fora_do_dominio_rejeitado():
+    with pytest.raises(ValidationError):
+        _spec(filtros=[Condicao(campo="classi_fin", operador="em", valor=[9])])
+
+
+def test_anos_e_periodo_sao_exclusivos():
+    with pytest.raises(ValidationError):
+        _spec(
+            filtros=[Condicao(campo="ano_epi", operador="em", valor=[2023])],
+            tempo=Tempo(
+                de=__import__("datetime").date(2023, 1, 1),
+                ate=__import__("datetime").date(2023, 12, 31),
+            ),
+        )
+
+
+def test_limite_fora_da_faixa_rejeitado():
+    with pytest.raises(ValidationError):
+        _spec(limite=1001)
+
+
+def test_dimensoes_duplicadas_rejeitadas():
+    with pytest.raises(ValidationError):
+        _spec(dimensoes=[Dimensao(campo="bairro"), Dimensao(campo="bairro")])
+
+
+def test_ordenacao_fora_do_select_rejeitada():
+    from epidemai.vocabulario import Ordenacao
+
+    with pytest.raises(ValidationError):
+        _spec(dimensoes=[Dimensao(campo="bairro")], ordenacao=Ordenacao(campo="sexo"))
+
