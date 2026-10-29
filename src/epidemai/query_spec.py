@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from epidemai.consulta import Escopo, Ordenacao
+from epidemai.vocabulario import Escopo, Ordenacao
 
 CONTRATO_VERSAO_QUERY_SPEC = "1.0.0"
 
