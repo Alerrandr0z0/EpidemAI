@@ -29,9 +29,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import sqlite3
-import unicodedata
 from dataclasses import dataclass
-from enum import Enum
 from pathlib import Path
 from typing import Any, Literal
 
@@ -838,10 +836,6 @@ __all__ = [
     "FiltrosConsulta",
     "PeriodoFiltro",
     "OrdenacaoConsulta",
-    "Aviso",
-    "LinhaResultado",
-    "MetadadosConsulta",
-    "ResultadoConsulta",
     "Proveniencia",
     "compilar_consulta_sql",
     "executar_consulta_local",

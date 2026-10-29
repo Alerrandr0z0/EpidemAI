@@ -64,6 +64,8 @@ def test_catalogo_cobre_as_nove_metricas():
 
 
 def test_constantes_vigilancia_e_territorio():
+    assert CONTRATO_VERSAO == "0.1.0"
+    assert CATALOGO_VERSAO == "v0.1"
     assert DEATH_OUTCOMES == {2}
     assert CONFIRMED_CLASSI_FIN == {1, 5}
     assert VENTILACAO_CODES == {1, 2}
@@ -105,3 +107,9 @@ def test_compatibilidade_aliases():
     assert _sem_acento is sem_acento
     assert _ModeloFechado is ModeloFechado
     assert _sql_lista is sql_lista
+
+
+def test_consulta_star_import():
+    import epidemai.consulta as mod
+    for name in mod.__all__:
+        assert hasattr(mod, name), f"consulta.__all__ define {name} inexistente"
