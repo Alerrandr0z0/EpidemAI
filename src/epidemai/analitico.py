@@ -26,9 +26,9 @@ import re
 from pathlib import Path
 from typing import Any, Iterator
 
+from .cartao import formatar_cartao_analitico
 from .config import settings
 from .consulta import (
-    NOMES_CLASSI_FIN,
     Consulta,
     DimensaoID,
     Escopo,
@@ -61,321 +61,21 @@ from .resolvedor import (
 )
 from .roteador import RotaIntencao, avaliar_requisicao
 from .semantica import ClassificadorSemanticoBiEncoder, obter_classificador_semantico
+from .sintetizador import (
+    compor_resposta_analitica,
+    compor_resposta_analitica as _compor_resposta_analitica,
+    gerar_fallback_determinista,
+    gerar_fallback_determinista as _gerar_fallback_determinista,
+    gerar_sintese_com_guard,
+    gerar_sintese_com_guard as _gerar_sintese_com_guard,
+    montar_prompt_sintese,
+    montar_prompt_sintese as _montar_prompt_sintese,
+)
 
 log = logging.getLogger(__name__)
 
 _norm = normalizar_texto
 _extrair_slots_fechados = extrair_slots_fechados
-
-
-def formatar_cartao_analitico(resultado: dict[str, Any], avisos_extras: list[str] | None = None) -> str:
-    """Formata o ResultadoConsulta em Markdown executivo e auditável."""
-    metrica_info = resultado.get("metrica", {})
-    rotulo_metrica = metrica_info.get("rotulo", "Dado Epidemiológico")
-    unidade = metrica_info.get("unidade", "")
-    tipo = metrica_info.get("tipo", "contagem")
-    metadados = resultado.get("metadados", {})
-    avisos = resultado.get("avisos", [])
-    serie = resultado.get("serie")
-    valor = resultado.get("valor")
-    consulta = resultado.get("consulta", {})
-    filtros = consulta.get("filtros", {})
-    dimensoes = consulta.get("dimensoes", [])
-
-    linhas = ["### Vigilância Epidemiológica · Mossoró/RN\n"]
-
-    # Detalhamento dos filtros aplicados
-    filtros_aplicados = []
-    if filtros.get("bairros"):
-        filtros_aplicados.append(f"Bairro: {', '.join(filtros['bairros'])}")
-    if filtros.get("sexo"):
-        sexo_str = "Masculino" if filtros["sexo"] == "M" else "Feminino"
-        filtros_aplicados.append(f"Sexo: {sexo_str}")
-    if filtros.get("idade_anos") is not None:
-        filtros_aplicados.append(f"Idade: {filtros['idade_anos']} anos")
-    elif filtros.get("idade_min") is not None and filtros.get("idade_max") is not None:
-        filtros_aplicados.append(f"Idade: {filtros['idade_min']} a {filtros['idade_max']} anos")
-    elif filtros.get("faixa_etaria") == "menor_2":
-        filtros_aplicados.append("Faixa etária: Menores de 2 anos")
-    elif filtros.get("faixa_etaria") == "idoso_60_mais":
-        filtros_aplicados.append("Faixa etária: Idosos (60+ anos)")
-    if filtros.get("anos_epi"):
-        filtros_aplicados.append(f"Ano: {', '.join(str(a) for a in filtros['anos_epi'])}")
-    if filtros.get("classi_fin"):
-        nomes_cf = {1: "Influenza", 5: "COVID-19"}
-        filtros_aplicados.append(f"Etiologia: {', '.join(nomes_cf.get(c, str(c)) for c in filtros['classi_fin'])}")
-    if filtros.get("gravidade"):
-        filtros_aplicados.append(f"Gravidade: {', '.join(g.upper() for g in filtros['gravidade'])}")
-
-    if filtros_aplicados:
-        linhas.append(f"*{' · '.join(filtros_aplicados)}*\n")
-
-    # Bloco Escalar
-    if serie is None:
-        if valor is None:
-            motivo = resultado.get("motivo", "sem_dados")
-            linhas.append(f"- **Métrica:** {rotulo_metrica}")
-            if motivo in ("supressao_territorial", "sem_casos_encerrados", "sem_casos_notificados"):
-                if tipo in {"taxa", "proporcao"} or "letalidade" in str(metrica_info.get("id", "")):
-                    linhas.append("- **Resultado:** *Nenhum caso com desfecho registrado no recorte especificado (ou n < 5).*")
-                    linhas.append("  - **Óbitos apurados:** 0")
-                    linhas.append("  - **Casos encerrados:** 0")
-                else:
-                    linhas.append("- **Resultado:** *Nenhum caso registrado no recorte especificado (ou n < 5).*")
-                    linhas.append(f"  - **Total apurado:** 0 {unidade}".rstrip())
-            else:
-                linhas.append(f"- **Valor apurado:** *Indefinido ({motivo})*")
-        elif tipo in {"taxa", "proporcao"}:
-            num = resultado.get("numerador", {})
-            den = resultado.get("denominador", {})
-            val_fmt = f"{valor:.2f}%".replace(".", ",")
-            detalhe = ""
-            if num and den:
-                num_val = f"{num.get('valor'):,}".replace(",", ".")
-                den_val = f"{den.get('valor'):,}".replace(",", ".")
-                num_rot = num.get("rotulo", "óbitos")
-                den_rot = den.get("rotulo", "casos encerrados")
-                detalhe = f"{num_val} {num_rot} em {den_val} {den_rot}"
-
-            linhas.append(
-                f"<kpi-card>\n"
-                f"{val_fmt}\n"
-                f"{rotulo_metrica}\n"
-                f"{detalhe}\n"
-                f"</kpi-card>"
-            )
-
-            if metrica_info.get("id") == MetricaID.LETALIDADE_ENCERRADOS.value and not filtros_aplicados:
-                total_snap = metadados.get("snapshot_registros", 2445)
-                obitos_num = num.get("valor", 688) if num else 688
-                taxa_alt = (obitos_num / total_snap * 100) if total_snap else 28.14
-                linhas.append(
-                    f"\n> **Alternativa contextual:** Considerando o total acumulado de {total_snap:,} fichas notificadas, "
-                    f"a letalidade sobre o total de notificações é de **{taxa_alt:.2f}%** ({obitos_num:,} óbitos).".replace(",", ".")
-                )
-        else:
-            val_fmt = f"{valor:,} {unidade}".replace(",", ".").rstrip()
-            linhas.append(
-                f"<kpi-card>\n"
-                f"{val_fmt}\n"
-                f"{rotulo_metrica}\n"
-                f"</kpi-card>"
-            )
-
-    # Bloco de Série
-    else:
-        dim_nome = dimensoes[0] if dimensoes else "Categoria"
-        rotulos_dim = {
-            "ano_epi": "Ano Epidemiológico",
-            "semana_epi": "Semana Epidemiológica",
-            "mes": "Mês",
-            "bairro": "Bairro",
-            "zona": "Zona Territorial",
-            "sexo": "Sexo Registrado",
-            "classi_fin": "Agente Etiológico",
-        }
-        nome_col = rotulos_dim.get(dim_nome, dim_nome.capitalize())
-        meses_map_rev = {
-            "01": "Janeiro", "02": "Fevereiro", "03": "Março", "04": "Abril",
-            "05": "Maio", "06": "Junho", "07": "Julho", "08": "Agosto",
-            "09": "Setembro", "10": "Outubro", "11": "Novembro", "12": "Dezembro",
-        }
-        sexo_map = {"M": "Masculino", "F": "Feminino", "I": "Ignorado"}
-
-        linhas.append(f"| {nome_col} | {rotulo_metrica} ({unidade}) |")
-        linhas.append("| :--- | :--- |")
-        for item in serie:
-            chave_val = str(item.get(dim_nome, ""))
-            if dim_nome == "mes" and chave_val in meses_map_rev:
-                chave_val = f"{chave_val} ({meses_map_rev[chave_val]})"
-            elif dim_nome == "sexo" and chave_val in sexo_map:
-                chave_val = sexo_map[chave_val]
-            elif dim_nome == "classi_fin":
-                try:
-                    chave_val = NOMES_CLASSI_FIN.get(int(chave_val), chave_val)
-                except (ValueError, TypeError):
-                    pass
-
-            val_formatado = f"{item.get('valor', 0):,}".replace(",", ".")
-            linhas.append(f"| **{chave_val}** | {val_formatado} |")
-
-    # Avisos metodológicos e de privacidade
-    avisos_textos = []
-    for av in avisos:
-        cod = av.get("codigo")
-        if cod == "supressao_territorial":
-            avisos_textos.append("Células territoriais com menos de 5 casos foram suprimidas para garantia de privacidade (k-anonimato).")
-        elif cod == "denominador_pequeno":
-            avisos_textos.append("Denominador amostral reduzido (< 20 casos). O valor pontual foi mantido sem supressão.")
-        elif cod == "periodo_incompleto":
-            avisos_textos.append(f"Período incompleto no snapshot ({metadados.get('snapshot_epi_ate', '')}).")
-        elif cod == "dados_desatualizados":
-            avisos_textos.append("Snapshot defasado em relação à data atual.")
-
-    if avisos_extras:
-        avisos_textos.extend(avisos_extras)
-
-    if avisos_textos:
-        linhas.append("\n" + "> **Nota:** " + " ".join(avisos_textos))
-
-    # Rodapé de proveniência
-    snap_data = metadados.get("snapshot_ate", "N/D")
-    epi_data = metadados.get("snapshot_epi_ate", "N/D")
-    sha = (metadados.get("snapshot_sha256") or "")[:8]
-    linhas.append(
-        f"\n---\n"
-        f"*Fonte: SIVEP-Gripe Mossoró (snapshot até {snap_data}, id `{sha}`).*"
-    )
-
-    return "\n".join(linhas)
-
-
-def _gerar_fallback_determinista(fact_pack: FactPack, resultado: dict[str, Any]) -> str:
-    """Gera síntese em linguagem natural determinística a partir do FactPack."""
-    if not fact_pack.claims:
-        return "Consulta processada com base nos registros oficiais de vigilância de Mossoró/RN."
-
-    # 1. Séries temporais ou rankings
-    serie = resultado.get("serie")
-    if serie:
-        dimensoes = resultado.get("consulta", {}).get("dimensoes") or []
-        dim_nome = dimensoes[0] if dimensoes else ""
-        itens_serie = fact_pack.claims[: len(serie)]
-        coorte_str = f" para {fact_pack.coorte}" if fact_pack.coorte else ""
-
-        if dim_nome == "classi_fin":
-            if len(itens_serie) == 1:
-                c0 = itens_serie[0]
-                nome_agente = c0.entidade.split(" (")[0]
-                return (
-                    f"No período de {fact_pack.periodo_extenso}, o principal agente etiológico identificado"
-                    f"{coorte_str} foi {nome_agente}, com {int(c0.valor)} casos."
-                )
-            partes = [f"{cl.entidade.split(' (')[0]} ({int(cl.valor)} casos)" for cl in itens_serie[:4]]
-            return (
-                f"No período de {fact_pack.periodo_extenso}, os agentes etiológicos identificados"
-                f"{coorte_str} foram: {', '.join(partes)}."
-            )
-
-        if dim_nome == "bairro":
-            partes = []
-            for cl in itens_serie[:3]:
-                nome_b = cl.entidade.split(" (")[0]
-                val_fmt = (
-                    f"{cl.valor:.2f}".replace(".", ",")
-                    if isinstance(cl.valor, float) and not cl.valor.is_integer()
-                    else f"{int(cl.valor):,}".replace(",", ".")
-                )
-                partes.append(f"{nome_b} ({val_fmt})")
-            rotulo_metrica = resultado.get("metrica", {}).get("rotulo", "registros")
-            return (
-                f"No período de {fact_pack.periodo_extenso}, os bairros com os maiores valores de "
-                f"{rotulo_metrica.lower()}{coorte_str} foram: {', '.join(partes)}."
-            )
-
-        if dim_nome == "ano_epi":
-            partes = []
-            for cl in itens_serie:
-                val_fmt = (
-                    f"{int(cl.valor):,}".replace(",", ".")
-                    if isinstance(cl.valor, (int, float)) and int(cl.valor) == cl.valor
-                    else str(cl.valor)
-                )
-                partes.append(f"{cl.periodo}: {val_fmt}")
-            rotulo_metrica = resultado.get("metrica", {}).get("rotulo", "casos notificados")
-            return f"A evolução anual de {rotulo_metrica.lower()}{coorte_str} foi: {', '.join(partes)}."
-
-        partes = [f"{cl.entidade.split(' (')[0]} ({cl.valor})" for cl in itens_serie[:3]]
-        return (
-            f"No período de {fact_pack.periodo_extenso}, a apuração"
-            f"{coorte_str} registrou: {', '.join(partes)}."
-        )
-
-    # 2. Resultados escalares
-    c0 = fact_pack.claims[0]
-    metrica_dict = resultado.get("metrica") or {}
-    metrica_rotulo = metrica_dict.get("rotulo", "Casos notificados")
-    metrica_tipo = metrica_dict.get("tipo", "contagem")
-    motivo = resultado.get("motivo")
-
-    claim_coorte = next((c for c in fact_pack.claims if c.metrica == "total_casos"), None)
-
-    # Caso zero casos / sem desfechos apurados / supressão
-    if c0.valor == 0 or motivo in ("zero_casos", "sem_casos_encerrados", "supressao_territorial"):
-        if metrica_tipo in ("taxa", "proporcao"):
-            texto = f"Confirmando os registros da série histórica ({c0.periodo}), não há casos com desfecho apurado para {c0.entidade}."
-        else:
-            texto = f"Confirmando os registros da série histórica ({c0.periodo}), não há casos notificados para {c0.entidade}."
-
-        if claim_coorte and claim_coorte.valor:
-            texto += f" No total, foram registrados {claim_coorte.valor} casos para {claim_coorte.entidade} no período."
-        return texto
-
-    # Caso taxa / proporção com valor positivo
-    if metrica_tipo in ("taxa", "proporcao"):
-        claim_num = next((c for c in fact_pack.claims if c.metrica == "numerador"), None)
-        claim_den = next((c for c in fact_pack.claims if c.metrica == "denominador"), None)
-        val_fmt = f"{c0.valor:.2f}".replace(".", ",")
-        num_rotulo = resultado.get("numerador", {}).get("rotulo", "óbitos")
-        den_rotulo = resultado.get("denominador", {}).get("rotulo", "casos encerrados")
-
-        if claim_num and claim_den:
-            den_fmt = f"{claim_den.valor:,}".replace(",", ".")
-            return (
-                f"No período de {c0.periodo}, a {metrica_rotulo.lower()} para {c0.entidade} "
-                f"foi de {val_fmt}%, com {claim_num.valor} {num_rotulo} em {den_fmt} {den_rotulo}."
-            )
-        return f"No período de {c0.periodo}, a {metrica_rotulo.lower()} para {c0.entidade} foi de {val_fmt}%."
-
-    # Caso contagem positiva
-    val_fmt = f"{int(c0.valor):,}".replace(",", ".") if isinstance(c0.valor, (int, float)) and int(c0.valor) == c0.valor else str(c0.valor)
-    return f"No período de {c0.periodo}, foram registrados {val_fmt} casos para {c0.entidade}."
-
-
-def _montar_prompt_sintese(
-    pergunta: str,
-    fact_pack: FactPack,
-    resultado: dict[str, Any] | None = None,
-) -> list[dict[str, str]]:
-    """Monta mensagens para síntese estritamente ancorada no FactPack."""
-    linhas_fatos = []
-    itens_serie_len = len(resultado.get("serie", [])) if resultado and resultado.get("serie") else None
-    claims_para_prompt = fact_pack.claims[:itens_serie_len] if itens_serie_len else fact_pack.claims
-
-    for c in claims_para_prompt:
-        if "total de Mossoró" in c.entidade or "total histórico" in c.entidade:
-            continue
-        linhas_fatos.append(f"- {c.entidade}: {c.valor} ({c.metrica}, período {c.periodo})")
-
-    fatos_str = "\n".join(linhas_fatos)
-    sistema = (
-        "Você é o assistente EpidemAI especializado em vigilância epidemiológica de SRAG em Mossoró/RN.\n"
-        "Responda à pergunta do usuário de forma concisa, direta e natural (1 a 3 frases), "
-        "baseando-se ESTRITAMENTE nos fatos autorizados abaixo.\n"
-        "REGRAS INVIOLÁVEIS:\n"
-        "1. Nunca invente ou extrapole números. Use APENAS os valores contidos nos fatos autorizados.\n"
-        "2. Se o valor for 0, confirme explicitamente que não há registros ou nenhum caso.\n"
-        "3. Não mencione o total municipal se a pergunta for sobre um bairro ou coorte específica.\n"
-        "4. Não invente faixas de idade, anos, taxas ou porcentagens ausentes dos fatos autorizados.\n"
-        "5. Se a pergunta solicitar o 'principal' ou 'maior', destaque o item de maior valor entre os fatos autorizados.\n"
-        "6. Não repita cabeçalhos Markdown, tabelas ou o cartão analítico; responda apenas o texto conversacional explicativo."
-    )
-    return [
-        {"role": "system", "content": sistema},
-        {"role": "user", "content": f"Fatos autorizados:\n{fatos_str}\n\nPergunta do usuário: {pergunta}"},
-    ]
-
-
-def _compor_resposta_analitica(texto_cartao: str, texto_sintese: str | None) -> str:
-    """Compõe a resposta analítica unificando o formato síncrono e streaming.
-
-    Ordem determinística-first (paridade com a Fase 1 do streaming SSE):
-    cartão determinístico com proveniência primeiro, seguido pela síntese
-    explicativa em linguagem natural validada pelo ClaimsGuard.
-    """
-    if texto_sintese and texto_sintese.strip():
-        return f"{texto_cartao}\n\n{texto_sintese.strip()}"
-    return texto_cartao
 
 
 def _obter_motivo_msg_fora_de_escopo(decisao: Any) -> str:
@@ -462,40 +162,6 @@ def _obter_msg_filtros_nao_suportados(
         "Ano (2020 a 2026), Gravidade (UTI, hospitalização, ventilação) e Etiologia (COVID-19, Influenza)."
     )
     return msg_refusa, todos_sobras
-
-
-def _gerar_sintese_com_guard(
-    pergunta: str,
-    fact_pack: FactPack,
-    resultado_consulta: dict[str, Any],
-    cliente_llm: Any | None = None,
-) -> tuple[str, Any]:
-    guard = ClaimsGuard(fact_pack)
-    texto_sintese = None
-    guard_verdict = None
-
-    if cliente_llm is not None:
-        try:
-            mensagens = _montar_prompt_sintese(pergunta, fact_pack, resultado_consulta)
-            resposta_llm = cliente_llm.chat(mensagens, max_tokens=150).strip()
-            verdict = guard.verificar(resposta_llm)
-            if verdict.aprovado:
-                texto_sintese = resposta_llm
-                guard_verdict = verdict
-            else:
-                log.warning(
-                    "Síntese LLM reprovada pelo ClaimsGuard: %s (números sem lastro: %s)",
-                    verdict.aviso,
-                    verdict.numeros_sem_lastro,
-                )
-        except Exception as e:
-            log.warning("Falha ao executar síntese com cliente_llm: %s", e)
-
-    if not texto_sintese:
-        texto_sintese = _gerar_fallback_determinista(fact_pack, resultado_consulta)
-        guard_verdict = guard.verificar(texto_sintese)
-
-    return texto_sintese, guard_verdict
 
 
 def _montar_consulta_dict(spec: QuerySpec) -> dict[str, Any]:
