@@ -341,13 +341,13 @@ def _executar_spec(
     return res
 
 
-def processar_requisicao_analitica(
+def _executar_analitico_interno(
     pergunta: str,
     db_path: Path | str | None = None,
     historico: list[dict[str, str]] | None = None,
     cliente_llm: Any | None = None,
 ) -> dict[str, Any]:
-    """Processa a requisição completa de dados analíticos na subfatia 2A."""
+    """Núcleo comum de execução analítica: roteamento, resolução, execução, guard e síntese."""
     db_path = db_path or settings.srag_db
     decisao = avaliar_requisicao(pergunta, historico=historico)
 
@@ -357,10 +357,17 @@ def processar_requisicao_analitica(
         return {
             "selo": "SEM_RESPOSTA",
             "resposta": motivo_msg,
-            "fontes": [],
-            "guard": {"aprovado": True},
+            "cartoes": [],
+            "packs": [],
             "rota": "FORA_DE_ESCOPO",
             "motivo": decisao.motivo,
+            "resultados": [],
+            "fontes": [],
+            "guard": {"aprovado": True},
+            "fact_pack": None,
+            "resultado_consulta": None,
+            "texto_cartao": "",
+            "texto_sintese": "",
         }
 
     # 2. Resolução de consulta (com histórico se fornecido)
@@ -372,10 +379,17 @@ def processar_requisicao_analitica(
         return {
             "selo": "SEM_RESPOSTA",
             "resposta": msg_refusa,
-            "fontes": [],
-            "guard": {"aprovado": True},
+            "cartoes": [],
+            "packs": [],
             "rota": "CLARIFICAR",
             "motivo": f"criterios_nao_atendidos: {todos_sobras}",
+            "resultados": [],
+            "fontes": [],
+            "guard": {"aprovado": True},
+            "fact_pack": None,
+            "resultado_consulta": None,
+            "texto_cartao": "",
+            "texto_sintese": "",
         }
 
     # Caso 2b: pelo menos uma sentença válida — responder e avisar sobre as inválidas
@@ -447,11 +461,59 @@ def processar_requisicao_analitica(
     return {
         "selo": selo,
         "resposta": resposta_final,
+        "cartoes": cartoes,
+        "packs": packs,
+        "rota": "DADOS",
+        "motivo": None,
+        "resultados": resultados,
         "fontes": [fonte_card],
         "guard": guard_verdict.como_dict(),
-        "resultado_consulta": resultados[0],
         "fact_pack": fact_pack,
-        "rota": "DADOS",
+        "resultado_consulta": resultados[0] if resultados else None,
+        "texto_cartao": texto_cartao,
+        "texto_sintese": texto_sintese,
+    }
+
+
+def processar_requisicao_analitica(
+    pergunta: str,
+    db_path: Path | str | None = None,
+    historico: list[dict[str, str]] | None = None,
+    cliente_llm: Any | None = None,
+) -> dict[str, Any]:
+    """Processa a requisição completa de dados analíticos na subfatia 2A."""
+    interno = _executar_analitico_interno(
+        pergunta=pergunta,
+        db_path=db_path,
+        historico=historico,
+        cliente_llm=cliente_llm,
+    )
+    if interno["rota"] == "FORA_DE_ESCOPO":
+        return {
+            "selo": interno["selo"],
+            "resposta": interno["resposta"],
+            "fontes": interno["fontes"],
+            "guard": interno["guard"],
+            "rota": interno["rota"],
+            "motivo": interno["motivo"],
+        }
+    if interno["rota"] == "CLARIFICAR":
+        return {
+            "selo": interno["selo"],
+            "resposta": interno["resposta"],
+            "fontes": interno["fontes"],
+            "guard": interno["guard"],
+            "rota": interno["rota"],
+            "motivo": interno["motivo"],
+        }
+    return {
+        "selo": interno["selo"],
+        "resposta": interno["resposta"],
+        "fontes": interno["fontes"],
+        "guard": interno["guard"],
+        "resultado_consulta": interno["resultado_consulta"],
+        "fact_pack": interno["fact_pack"],
+        "rota": interno["rota"],
     }
 
 
@@ -466,133 +528,53 @@ def responder_analitico_stream(
     Fase 1: Emite o evento 'inicio' e imediatamente os deltas do cartão determinístico (TTFT ~10ms).
     Fase 2: Gera e valida a síntese explicativa ancorada (ClaimsGuard) e emite seus deltas, finalizando com 'fim'.
     """
-    db_path = db_path or settings.srag_db
-    decisao = avaliar_requisicao(pergunta, historico=historico)
+    info = _executar_analitico_interno(
+        pergunta=pergunta,
+        db_path=db_path,
+        historico=historico,
+        cliente_llm=cliente_llm,
+    )
     tamanho_delta = 40
 
-    # 1. Fora de escopo territorial ou agravo diferente
-    if decisao.rota == RotaIntencao.FORA_DE_ESCOPO:
-        motivo_msg = _obter_motivo_msg_fora_de_escopo(decisao)
+    if info["rota"] != "DADOS":
         yield {
             "tipo": "inicio",
             "n_hits": 0,
             "contexto_chars": 0,
             "fontes": [],
         }
-        for i in range(0, len(motivo_msg), tamanho_delta):
-            yield {"tipo": "delta", "texto": motivo_msg[i : i + tamanho_delta]}
+        for i in range(0, len(info["resposta"]), tamanho_delta):
+            yield {"tipo": "delta", "texto": info["resposta"][i : i + tamanho_delta]}
         yield {
             "tipo": "fim",
-            "resposta": motivo_msg,
-            "selo": "SEM_RESPOSTA",
-            "guard": {"aprovado": True},
+            "resposta": info["resposta"],
+            "selo": info["selo"],
+            "guard": info["guard"],
         }
         return
 
-    # 2. Resolução de consulta
-    sentencas_validas, sentencas_invalidas = _resolver_sentencas(pergunta, historico=historico)
-
-    # Caso 2a: nenhuma sentença válida encontrada
-    if not sentencas_validas:
-        msg_refusa, _ = _obter_msg_filtros_nao_suportados(sentencas_invalidas)
-        yield {
-            "tipo": "inicio",
-            "n_hits": 0,
-            "contexto_chars": 0,
-            "fontes": [],
-        }
-        for i in range(0, len(msg_refusa), tamanho_delta):
-            yield {"tipo": "delta", "texto": msg_refusa[i : i + tamanho_delta]}
-        yield {
-            "tipo": "fim",
-            "resposta": msg_refusa,
-            "selo": "SEM_RESPOSTA",
-            "guard": {"aprovado": True},
-        }
-        return
-
-    # Caso 2b: sentença válida -> Fase 1 (cartão determinístico imediato)
-    resultados: list[dict[str, Any]] = []
-    cartoes: list[str] = []
-    packs: list[FactPack] = []
-    selos: list[str] = []
-
-    avisos_extras = []
-    if sentencas_invalidas:
-        termos_nao_sup = []
-        for _, sobras_c in sentencas_invalidas:
-            termos_nao_sup.extend(sobras_c)
-        termos_nao_sup = list(dict.fromkeys(termos_nao_sup))
-        avisos_extras.append(
-            f"A consulta sobre **{', '.join(termos_nao_sup)}** não está disponível no catálogo analítico v0.1 "
-            f"(cobre: Bairros, Sexo, Idade, Ano, Gravidade e Etiologia)."
-        )
-
-    for i, (_, consulta) in enumerate(sentencas_validas):
-        extras = avisos_extras if i == len(sentencas_validas) - 1 else None
-        res = _executar_spec(consulta, db_path)
-        resultados.append(res)
-        cartoes.append(formatar_cartao_analitico(res, avisos_extras=extras))
-        packs.append(construir_fact_pack(res, db_path))
-        selos.append(res.get("selo", "DADO"))
-
-    selo = "DADO_PARCIAL" if sentencas_invalidas or any(s == "DADO_PARCIAL" for s in selos) else "DADO"
-
-    texto_cartao = "\n\n---\n\n".join(cartoes)
-
-    prov = obter_proveniencia(db_path)
-    fonte_card = {
-        "n": 1,
-        "citacao": "Base de Notificações SIVEP-Gripe (Mossoró/RN)",
-        "pagina": None,
-        "trecho": f"Snapshot oficial `{Path(prov.caminho).name}` com {prov.total_registros} registros (SHA-256: {prov.sha256[:12]}...).",
-    }
-
-    # Emitir inicio imediatamente
+    # Rota DADOS
     yield {
         "tipo": "inicio",
-        "n_hits": len(resultados),
+        "n_hits": len(info["resultados"]),
         "contexto_chars": 0,
-        "fontes": [fonte_card],
+        "fontes": info["fontes"],
     }
 
-    # Fase 1: Emitir deltas do cartão determinístico
+    texto_cartao = info.get("texto_cartao") or "\n\n---\n\n".join(info["cartoes"])
     for i in range(0, len(texto_cartao), tamanho_delta):
         yield {"tipo": "delta", "texto": texto_cartao[i : i + tamanho_delta]}
 
-    # Fase 2: Síntese explicativa validada
-    all_claims = []
-    for p in packs:
-        all_claims.extend(p.claims)
-    fact_pack = FactPack(
-        claims=all_claims,
-        periodo_extenso=packs[0].periodo_extenso if packs else "",
-        coorte=packs[0].coorte if packs else "",
-    )
-
-    if len(resultados) == 1:
-        texto_sintese, guard_verdict = _gerar_sintese_com_guard(
-            pergunta, fact_pack, resultados[0], cliente_llm=cliente_llm
-        )
-    else:
-        partes_sintese = [_gerar_fallback_determinista(packs[i], resultados[i]) for i in range(len(resultados))]
-        texto_sintese_candidato = " ".join(p for p in partes_sintese if p)
-        guard = ClaimsGuard(fact_pack)
-        verdict = guard.verificar(texto_sintese_candidato)
-        texto_sintese = texto_sintese_candidato
-        guard_verdict = verdict
-
+    texto_sintese = info.get("texto_sintese", "")
     if texto_sintese:
         separador = "\n\n"
         yield {"tipo": "delta", "texto": separador}
         for i in range(0, len(texto_sintese), tamanho_delta):
             yield {"tipo": "delta", "texto": texto_sintese[i : i + tamanho_delta]}
 
-    resposta_completa = _compor_resposta_analitica(texto_cartao, texto_sintese)
-
     yield {
         "tipo": "fim",
-        "resposta": resposta_completa,
-        "selo": selo,
-        "guard": guard_verdict.como_dict(),
+        "resposta": info["resposta"],
+        "selo": info["selo"],
+        "guard": info["guard"],
     }

@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from epidemai.api import app, exige_indice
-from epidemai.analitico import processar_requisicao_analitica
+from epidemai.analitico import processar_requisicao_analitica, responder_analitico_stream
 
 from epidemai.config import settings
 
@@ -520,6 +520,35 @@ def test_executar_spec_devolve_envelope_canonico():
         "cobertura",
     ]:
         assert chave in res
+
+
+def test_nucleo_comum_alimenta_json_e_stream():
+    pergunta = "quantos casos em 2023?"
+    res = processar_requisicao_analitica(pergunta)
+    eventos = list(responder_analitico_stream(pergunta))
+    assert eventos[0]["tipo"] == "inicio"
+    assert eventos[-1]["tipo"] == "fim"
+    assert eventos[-1]["resposta"] == res["resposta"]
+    assert eventos[-1]["selo"] == res["selo"]
+
+
+def test_executar_analitico_interno_chaves_decisao():
+    from epidemai.analitico import _executar_analitico_interno
+
+    pergunta = "quantos casos em 2023?"
+    res = _executar_analitico_interno(pergunta)
+    for chave in [
+        "selo",
+        "resposta",
+        "cartoes",
+        "packs",
+        "rota",
+        "motivo",
+        "resultados",
+        "fontes",
+    ]:
+        assert chave in res
+
 
 
 
