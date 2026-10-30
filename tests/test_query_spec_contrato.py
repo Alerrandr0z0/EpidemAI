@@ -2,7 +2,7 @@ import datetime as dt
 import pytest
 from pydantic import ValidationError
 
-from epidemai.consulta import Escopo, Ordenacao
+from epidemai.vocabulario import Escopo, Ordenacao
 from epidemai.query_spec import (
     Cobertura,
     Condicao,
@@ -122,7 +122,7 @@ def test_cobertura_defaults():
 
 
 def test_proveniencia_intencao_vias():
-    for via in ["gramatica", "planner", "adaptador_legado"]:
+    for via in ["gramatica", "planner"]:
         p = ProvenienciaIntencao(via=via)
         assert p.via == via
         assert p.termos_consumidos == []

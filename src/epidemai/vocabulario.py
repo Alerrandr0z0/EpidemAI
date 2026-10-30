@@ -130,7 +130,7 @@ CATALOGO_METRICAS: dict[str, DefinicaoMetrica] = {
         descricao="Percentual de óbitos em relação ao universo total de notificações.",
         tipo="taxa",
         unidade="%",
-        fonte_definicao="epidemai.consulta (alternativa contextual ao painel)",
+        fonte_definicao="epidemai.vocabulario (alternativa contextual ao painel)",
         rotulo_numerador="óbitos",
         rotulo_denominador="casos notificados",
     ),

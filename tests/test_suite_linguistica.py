@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 from epidemai.analitico import resolver_consulta_analitica
-from epidemai.consulta import MetricaID, DimensaoID
+from epidemai.vocabulario import MetricaID, DimensaoID
 from epidemai.intencao import medida_de
 
 

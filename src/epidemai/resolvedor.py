@@ -12,7 +12,6 @@ from typing import Any
 from pydantic import PrivateAttr
 
 from .campos_ativos import Filtros, Periodo
-from .consulta import Consulta
 from .extrasor_slots import extrair_slots_fechados, normalizar_texto
 from .intencao import spec_de_campos_ativos
 from .query_spec import Condicao, Dimensao, QuerySpec
@@ -88,7 +87,6 @@ class _FiltrosCompat(list):
 
 class QuerySpecCompat(QuerySpec):
     _metrica: Any = PrivateAttr(default=None)
-    _consulta_legada: Any = PrivateAttr(default=None)
     _filtros_compat: Any = PrivateAttr(default=None)
 
     @property
@@ -153,14 +151,6 @@ def resolver_consulta_analitica(
         escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
     )
 
-    consulta_legada = Consulta(
-        escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
-        metrica=metrica,
-        dimensoes=dimensoes,
-        filtros=filtros,
-        ordenacao=ordenacao,
-        limite=limite,
-    )
     dimensoes_compat = [_DimensaoCompat(campo=d.campo, granularidade=d.granularidade) for d in spec.dimensoes]
     filtros_compat = _FiltrosCompat(spec.filtros, filtros)
     spec_compat = QuerySpecCompat.model_construct(
@@ -177,7 +167,6 @@ def resolver_consulta_analitica(
         proveniencia_intencao=spec.proveniencia_intencao,
     )
     spec_compat._metrica = metrica
-    spec_compat._consulta_legada = consulta_legada
     spec_compat._filtros_compat = filtros_compat
     return spec_compat, [], None
 

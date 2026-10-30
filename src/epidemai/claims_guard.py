@@ -367,35 +367,136 @@ def _formatar_periodo_extenso(filtros: dict[str, Any]) -> str:
     return "2021 a 2025"
 
 
+def _extrair_slots_consulta(consulta: dict[str, Any]) -> dict[str, Any]:
+    """Extrai slots demográficos, territoriais e temporais de um dict de consulta ou QuerySpec."""
+    filtros_raw = consulta.get("filtros") or {}
+    idade_raw = consulta.get("idade")
+    tempo_raw = consulta.get("tempo")
+
+    bairros: list[str] = []
+    sexo: str | None = None
+    anos_epi: list[int] = []
+    classi_fin: list[int] = []
+    idade_anos: int | None = None
+    idade_min: int | None = None
+    idade_max: int | None = None
+    faixa_etaria: str | None = None
+    periodo: dict[str, Any] | None = None
+
+    if isinstance(filtros_raw, list):
+        for cond in filtros_raw:
+            if not isinstance(cond, dict):
+                cond = getattr(cond, "__dict__", {})
+            campo = str(cond.get("campo", "")).strip().lower()
+            val = cond.get("valor")
+            if campo in ("bairro", "bairro_ref"):
+                if isinstance(val, list):
+                    bairros.extend(str(v) for v in val)
+                elif val:
+                    bairros.append(str(val))
+            elif campo in ("sexo", "cs_sexo"):
+                sexo = str(val) if val else None
+            elif campo in ("ano_epi", "ano"):
+                if isinstance(val, list):
+                    anos_epi.extend(int(v) for v in val)
+                elif val is not None:
+                    anos_epi.append(int(val))
+            elif campo == "classi_fin":
+                if isinstance(val, list):
+                    classi_fin.extend(int(v) for v in val)
+                elif val is not None:
+                    classi_fin.append(int(val))
+    elif isinstance(filtros_raw, dict):
+        bairros = list(filtros_raw.get("bairros") or [])
+        sexo = filtros_raw.get("sexo")
+        anos_epi = list(filtros_raw.get("anos_epi") or [])
+        classi_fin = list(filtros_raw.get("classi_fin") or [])
+        idade_anos = filtros_raw.get("idade_anos")
+        idade_min = filtros_raw.get("idade_min")
+        idade_max = filtros_raw.get("idade_max")
+        faixa_etaria = filtros_raw.get("faixa_etaria")
+        periodo = filtros_raw.get("periodo")
+
+    # Idade expressa
+    if idade_raw and isinstance(idade_raw, dict):
+        op = idade_raw.get("operador")
+        val = idade_raw.get("valor")
+        val_ate = idade_raw.get("valor_ate")
+        if op == "exato":
+            idade_anos = val
+        elif op == "entre":
+            idade_min, idade_max = val, val_ate
+        elif op == "menor" and val == 2:
+            faixa_etaria = "menor_2"
+        elif op == "maior_igual" and val == 60:
+            faixa_etaria = "idoso_60_mais"
+        elif op == "maior_igual":
+            idade_min = val
+        elif op == "menor_igual":
+            idade_max = val
+
+    # Tempo
+    if tempo_raw and isinstance(tempo_raw, dict):
+        periodo = {"de": tempo_raw.get("de"), "ate": tempo_raw.get("ate")}
+
+    # Dimensões canônicas como lista de str
+    dimensoes_raw = consulta.get("dimensoes") or []
+    dimensoes: list[str] = []
+    for d in dimensoes_raw:
+        if isinstance(d, dict):
+            campo = d.get("campo")
+            if campo:
+                dimensoes.append(str(campo))
+        elif hasattr(d, "campo"):
+            dimensoes.append(str(d.campo))
+        elif hasattr(d, "value"):
+            dimensoes.append(str(d.value))
+        elif isinstance(d, str):
+            dimensoes.append(d)
+
+    return {
+        "bairros": bairros,
+        "sexo": sexo,
+        "anos_epi": anos_epi,
+        "classi_fin": classi_fin,
+        "idade_anos": idade_anos,
+        "idade_min": idade_min,
+        "idade_max": idade_max,
+        "faixa_etaria": faixa_etaria,
+        "periodo": periodo,
+        "dimensoes": dimensoes,
+    }
+
+
 def construir_fact_pack(
     resultado: dict[str, Any],
     db_path: Path | str | None = None,
 ) -> FactPack:
     """Compila o FactPack a partir do ResultadoConsulta e executa enriquecimento de coorte."""
     consulta = resultado.get("consulta") or {}
-    filtros = consulta.get("filtros") or {}
+    slots = _extrair_slots_consulta(consulta)
     metrica_dict = resultado.get("metrica") or {}
     metrica_id = metrica_dict.get("id", "casos_notificados")
-    periodo_extenso = _formatar_periodo_extenso(filtros)
+    periodo_extenso = _formatar_periodo_extenso(slots)
     claims: list[ClaimTipada] = []
 
     # Extração de demografia
-    sexo = filtros.get("sexo")
+    sexo = slots["sexo"]
     sexo_str = "homens" if sexo == "M" else ("mulheres" if sexo == "F" else "pessoas")
-    idade = filtros.get("idade_anos")
+    idade = slots["idade_anos"]
 
     if idade is not None:
         demog = f"{sexo_str} de {idade} anos"
-    elif filtros.get("idade_min") is not None and filtros.get("idade_max") is not None:
-        demog = f"{sexo_str} de {filtros['idade_min']} a {filtros['idade_max']} anos"
-    elif filtros.get("faixa_etaria") == "menor_2":
+    elif slots["idade_min"] is not None and slots["idade_max"] is not None:
+        demog = f"{sexo_str} de {slots['idade_min']} a {slots['idade_max']} anos"
+    elif slots["faixa_etaria"] == "menor_2":
         demog = f"{sexo_str} menores de 2 anos"
-    elif filtros.get("faixa_etaria") == "idoso_60_mais":
+    elif slots["faixa_etaria"] == "idoso_60_mais":
         demog = f"{sexo_str} idosos (60+ anos)"
     else:
         demog = sexo_str if sexo_str != "pessoas" else "casos"
 
-    bairros = filtros.get("bairros") or []
+    bairros = slots["bairros"]
     if bairros:
         nome_b = _formatar_nome_bairro(bairros[0])
         prep_b = _preposicao_bairro(nome_b)
@@ -409,7 +510,7 @@ def construir_fact_pack(
         # I1: o rótulo do item da série vem da dimensão em análise (ex: "ano_epi"),
         # e a claim temporal recebe o período próprio do item (ex: "2021") —
         # nunca entidade vazia nem rótulos idênticos entre itens.
-        dimensoes = consulta.get("dimensoes") or []
+        dimensoes = slots["dimensoes"]
         for item in serie:
             rotulo_val = None
             for d in dimensoes:
@@ -417,7 +518,7 @@ def construir_fact_pack(
                     rotulo_val = item[d]
                     if d == "classi_fin":
                         try:
-                            from .consulta import NOMES_CLASSI_FIN
+                            from .vocabulario import NOMES_CLASSI_FIN
 
                             rotulo_val = NOMES_CLASSI_FIN.get(int(rotulo_val), rotulo_val)
                         except (ValueError, TypeError):
@@ -486,8 +587,8 @@ def construir_fact_pack(
             try:
                 with _conectar_readonly(db) as conn:
                     # Filtro temporal para a coorte e vizinhos (evita estampar números de 5 anos em ano único)
-                    anos = filtros.get("anos_epi") or []
-                    periodo_filtro = filtros.get("periodo")
+                    anos = slots["anos_epi"]
+                    periodo_filtro = slots["periodo"]
                     cond_temporal = ""
                     params_temporal: list[Any] = []
                     if anos:

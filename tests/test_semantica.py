@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from epidemai.consulta import MetricaID, DimensaoID
+from epidemai.vocabulario import MetricaID, DimensaoID
 from epidemai.semantica import ClassificadorSemanticoBiEncoder, ResultadoIntencaoSemantica
 
 

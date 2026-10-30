@@ -3,8 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .consulta import MetricaID
-from .vocabulario import NOMES_CLASSI_FIN
+from .vocabulario import MetricaID, NOMES_CLASSI_FIN
 
 
 def _extrair_filtros_aplicados(consulta: Any) -> list[str]:

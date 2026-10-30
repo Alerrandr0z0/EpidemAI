@@ -28,16 +28,9 @@ from typing import Any, Iterator
 
 from .cartao import formatar_cartao_analitico
 from .config import settings
-from .consulta import (
-    Consulta,
-    DimensaoID,
-    Escopo,
-    Filtros,
-    MetricaID,
-    Ordenacao,
-    Periodo,
-    obter_proveniencia,
-)
+from .campos_ativos import Filtros, Periodo
+from .db_utils import obter_proveniencia
+from .vocabulario import DimensaoID, Escopo, MetricaID, Ordenacao
 from .claims_guard import ClaimsGuard, FactPack, construir_fact_pack
 from .executor_generico import executar_query_spec_local
 from .extrasor_slots import (
@@ -287,13 +280,7 @@ def _executar_spec(
     agora: dt.datetime | None = None,
 ) -> dict[str, Any]:
     """Executa consulta analítica via executor genérico e compõe envelope canônico."""
-    if hasattr(spec, "_consulta_legada") and not isinstance(spec, QuerySpec):
-        spec = spec._consulta_legada
-    if isinstance(spec, Consulta):
-        from .adaptador_legado import converter_consulta_para_query_spec
-
-        spec = converter_consulta_para_query_spec(spec)
-    elif not isinstance(spec, QuerySpec):
+    if not isinstance(spec, QuerySpec):
         spec = QuerySpec.model_validate(spec)
 
     res = executar_query_spec_local(

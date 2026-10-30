@@ -226,7 +226,7 @@ class Cobertura(_ModeloFechado):
 class ProvenienciaIntencao(_ModeloFechado):
     """Auditoria de proveniência do parse da intenção do usuário."""
 
-    via: Literal["gramatica", "planner", "adaptador_legado"]
+    via: Literal["gramatica", "planner"]
     termos_consumidos: list[str] = Field(default_factory=list)
     termos_nao_resolvidos: list[str] = Field(default_factory=list)
     confianca: float = 1.0

@@ -21,7 +21,6 @@ from epidemai.resolvedor import (
 )
 from epidemai.semantica import obter_classificador_semantico
 from epidemai.campos_ativos import Filtros, Periodo
-from epidemai.consulta import Consulta
 from epidemai.intencao import medida_de, spec_de_campos_ativos
 from epidemai.query_spec import Condicao, IdadeExpressao, QuerySpec, Tempo
 from epidemai.vocabulario import DimensaoID, Escopo, MetricaID, Ordenacao
@@ -111,17 +110,8 @@ def _metrica_de_medida(medida: Any) -> MetricaID:
     return MetricaID.CASOS_NOTIFICADOS
 
 
-def _contexto_de_spec(spec: QuerySpec | Consulta) -> ContextoAtivo:
-    """Reconstrói ContextoAtivo a partir de QuerySpec (ou Consulta legada)."""
-    if isinstance(spec, Consulta):
-        return ContextoAtivo(
-            filtros=spec.filtros.model_copy(deep=True),
-            metrica=spec.metrica,
-            dimensoes=list(spec.dimensoes),
-            ordenacao=spec.ordenacao,
-            limite=spec.limite,
-        )
-
+def _contexto_de_spec(spec: QuerySpec) -> ContextoAtivo:
+    """Reconstrói ContextoAtivo a partir de QuerySpec."""
     # 1. Filtros
     if hasattr(spec.filtros, "_f") and isinstance(spec.filtros._f, Filtros):
         filtros = spec.filtros._f.model_copy(deep=True)
@@ -233,7 +223,7 @@ def _contexto_de_spec(spec: QuerySpec | Consulta) -> ContextoAtivo:
     )
 
 
-def _contexto_de_consulta(consulta: QuerySpec | Consulta) -> ContextoAtivo:
+def _contexto_de_consulta(consulta: QuerySpec) -> ContextoAtivo:
     return _contexto_de_spec(consulta)
 
 
@@ -245,14 +235,6 @@ def _materializar_spec(contexto: ContextoAtivo) -> QuerySpec:
         ordenacao=contexto.ordenacao,
         limite=contexto.limite,
         escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
-    )
-    consulta_legada = Consulta(
-        escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
-        metrica=contexto.metrica,
-        dimensoes=list(contexto.dimensoes),
-        filtros=contexto.filtros,
-        ordenacao=contexto.ordenacao,
-        limite=contexto.limite,
     )
     dimensoes_compat = [_DimensaoCompat(campo=d.campo, granularidade=d.granularidade) for d in spec.dimensoes]
     filtros_compat = _FiltrosCompat(spec.filtros, contexto.filtros)
@@ -270,7 +252,6 @@ def _materializar_spec(contexto: ContextoAtivo) -> QuerySpec:
         proveniencia_intencao=spec.proveniencia_intencao,
     )
     spec_compat._metrica = contexto.metrica
-    spec_compat._consulta_legada = consulta_legada
     spec_compat._filtros_compat = filtros_compat
     return spec_compat
 
@@ -362,27 +343,11 @@ def detectar_elipse(texto: str) -> bool:
     return False
 
 
-def _eh_consulta_analitica(texto: str, consulta: QuerySpec | Consulta | None) -> bool:
+def _eh_consulta_analitica(texto: str, consulta: QuerySpec | None) -> bool:
     """Verifica se uma consulta contém conteúdo analítico relevante para fixar contexto."""
     if consulta is None:
         return False
-    if isinstance(consulta, QuerySpec):
-        tem_filtros = bool(consulta.filtros or consulta.idade is not None or consulta.tempo is not None or consulta.dimensoes)
-    else:
-        filtros = consulta.filtros
-        tem_filtros = bool(
-            filtros.bairros
-            or filtros.sexo
-            or filtros.anos_epi
-            or filtros.idade_anos is not None
-            or filtros.idade_min is not None
-            or filtros.idade_max is not None
-            or filtros.faixa_etaria
-            or filtros.gravidade
-            or filtros.classi_fin
-            or filtros.periodo is not None
-            or consulta.dimensoes
-        )
+    tem_filtros = bool(consulta.filtros or consulta.idade is not None or consulta.tempo is not None or consulta.dimensoes)
     if tem_filtros:
         return True
 
@@ -550,44 +515,30 @@ class ResultadoMescla:
         return self.spec
 
 
-def tem_escopo_explicito(consulta: QuerySpec | Consulta | None) -> bool:
+def tem_escopo_explicito(consulta: QuerySpec | None) -> bool:
     """Verifica se a consulta carrega escopo/filtros explícitos próprios."""
     if consulta is None:
         return False
-    if isinstance(consulta, QuerySpec):
-        if hasattr(consulta.filtros, "_f") and isinstance(consulta.filtros._f, Filtros):
-            f = consulta.filtros._f
-            return bool(
-                f.bairros
-                or f.sexo is not None
-                or f.anos_epi
-                or f.periodo is not None
-                or f.classi_fin
-                or f.gravidade
-                or f.faixa_etaria is not None
-                or f.idade_anos is not None
-                or f.idade_min is not None
-                or f.idade_max is not None
-            )
-        return bool(consulta.filtros or consulta.idade is not None or consulta.tempo is not None)
-    f = consulta.filtros
-    return bool(
-        f.bairros
-        or f.sexo is not None
-        or f.anos_epi
-        or f.periodo is not None
-        or f.classi_fin
-        or f.gravidade
-        or f.faixa_etaria is not None
-        or f.idade_anos is not None
-        or f.idade_min is not None
-        or f.idade_max is not None
-    )
+    if hasattr(consulta.filtros, "_f") and isinstance(consulta.filtros._f, Filtros):
+        f = consulta.filtros._f
+        return bool(
+            f.bairros
+            or f.sexo is not None
+            or f.anos_epi
+            or f.periodo is not None
+            or f.classi_fin
+            or f.gravidade
+            or f.faixa_etaria is not None
+            or f.idade_anos is not None
+            or f.idade_min is not None
+            or f.idade_max is not None
+        )
+    return bool(consulta.filtros or consulta.idade is not None or consulta.tempo is not None)
 
 
 def detectar_continuacao_analitica(
     pergunta: str,
-    consulta_atual: QuerySpec | Consulta | None,
+    consulta_atual: QuerySpec | None,
     contexto: ContextoAtivo | None,
 ) -> bool:
     """Detecta se uma pergunta completa dá continuidade analítica herdando o recorte anterior."""

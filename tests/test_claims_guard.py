@@ -204,17 +204,18 @@ def test_claims_guard_texto_vazio_e_sem_numeros():
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco SRAG local não encontrado")
 def test_construir_fact_pack_com_vizinhanca_demografica():
-    from epidemai.consulta import Consulta, Filtros, MetricaID, executar_consulta_local
+    from epidemai.query_spec import Condicao, IdadeExpressao, Medida, QuerySpec
+    from epidemai.executor_generico import executar_query_spec_local
 
-    consulta = Consulta(
-        metrica=MetricaID.CASOS_NOTIFICADOS,
-        filtros=Filtros(
-            bairros=["ALTO DO SUMARE"],
-            sexo="M",
-            idade_anos=22,
-        ),
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        filtros=[
+            Condicao(campo="bairro", operador="em", valor=["ALTO DO SUMARE"]),
+            Condicao(campo="sexo", operador="=", valor="M"),
+        ],
+        idade=IdadeExpressao(operador="exato", valor=22, unidade="anos"),
     )
-    res = executar_consulta_local(consulta, DB_PATH, suprimir_territorial=False)
+    res = executar_query_spec_local(spec, DB_PATH, suprimir_territorial=False)
 
     pack = construir_fact_pack(res, DB_PATH)
 
@@ -246,18 +247,19 @@ def test_construir_fact_pack_com_vizinhanca_demografica():
 def test_construir_fact_pack_enriquecimento_respeita_filtro_temporal():
     """Para consultas com ano específico (ex: 2024), o enriquecimento demográfico
     não pode estampar números de 5 anos (como 2445) como se fossem de 2024."""
-    from epidemai.consulta import Consulta, Filtros, MetricaID, executar_consulta_local
+    from epidemai.query_spec import Condicao, IdadeExpressao, Medida, QuerySpec
+    from epidemai.executor_generico import executar_query_spec_local
 
-    consulta = Consulta(
-        metrica=MetricaID.CASOS_NOTIFICADOS,
-        filtros=Filtros(
-            bairros=["ALTO DO SUMARE"],
-            sexo="M",
-            idade_anos=22,
-            anos_epi=[2024],
-        ),
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        filtros=[
+            Condicao(campo="bairro", operador="em", valor=["ALTO DO SUMARE"]),
+            Condicao(campo="sexo", operador="=", valor="M"),
+            Condicao(campo="ano_epi", operador="em", valor=[2024]),
+        ],
+        idade=IdadeExpressao(operador="exato", valor=22, unidade="anos"),
     )
-    res = executar_consulta_local(consulta, DB_PATH, suprimir_territorial=False)
+    res = executar_query_spec_local(spec, DB_PATH, suprimir_territorial=False)
     pack = construir_fact_pack(res, DB_PATH)
 
     assert pack.periodo_extenso == "2024"
@@ -268,15 +270,19 @@ def test_construir_fact_pack_enriquecimento_respeita_filtro_temporal():
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco SRAG local não encontrado")
 def test_fact_pack_serie_etiologia_rotula_agentes_e_coorte():
-    from epidemai.consulta import Consulta, DimensaoID, Filtros, MetricaID, Ordenacao, executar_consulta_local
+    from epidemai.query_spec import Condicao, Dimensao, Medida, Ordenacao, QuerySpec
+    from epidemai.executor_generico import executar_query_spec_local
 
-    consulta = Consulta(
-        metrica=MetricaID.CASOS_NOTIFICADOS,
-        dimensoes=[DimensaoID.CLASSI_FIN],
-        filtros=Filtros(bairros=["NOVA BETANIA"], sexo="F"),
+    spec = QuerySpec(
+        medida=Medida(tipo="contagem"),
+        dimensoes=[Dimensao(campo="classi_fin")],
+        filtros=[
+            Condicao(campo="bairro", operador="em", valor=["NOVA BETANIA"]),
+            Condicao(campo="sexo", operador="=", valor="F"),
+        ],
         ordenacao=Ordenacao(campo="valor", direcao="desc"),
     )
-    res = executar_consulta_local(consulta, DB_PATH, suprimir_territorial=False)
+    res = executar_query_spec_local(spec, DB_PATH, suprimir_territorial=False)
     pack = construir_fact_pack(res, DB_PATH)
 
     assert pack.coorte == "mulheres na Nova Betânia"

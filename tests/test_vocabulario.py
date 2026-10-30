@@ -108,8 +108,3 @@ def test_compatibilidade_aliases():
     assert _ModeloFechado is ModeloFechado
     assert _sql_lista is sql_lista
 
-
-def test_consulta_star_import():
-    import epidemai.consulta as mod
-    for name in mod.__all__:
-        assert hasattr(mod, name), f"consulta.__all__ define {name} inexistente"

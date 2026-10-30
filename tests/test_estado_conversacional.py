@@ -188,7 +188,7 @@ def test_contexto_ativo_propriedades():
 
 
 def test_extrair_contexto_ativo_preserva_parte_analitica_de_turno_misto():
-    from epidemai.consulta import MetricaID
+    from epidemai.vocabulario import MetricaID
 
     historico = [
         {
@@ -219,7 +219,7 @@ def test_extrair_contexto_ativo_nao_apaga_contexto_com_clausula_nao_suportada():
 
 
 def test_continuacao_por_dimensao_herda_escopo_e_limpa_filtro():
-    from epidemai.consulta import DimensaoID
+    from epidemai.vocabulario import DimensaoID
     from epidemai.estado_conversacional import resolver_turno_com_historico
 
     historico = [
@@ -237,7 +237,7 @@ def test_continuacao_por_dimensao_herda_escopo_e_limpa_filtro():
 
 
 def test_continuacao_escalar_herda_escopo():
-    from epidemai.consulta import MetricaID
+    from epidemai.vocabulario import MetricaID
     from epidemai.estado_conversacional import resolver_turno_com_historico
 
     historico = [

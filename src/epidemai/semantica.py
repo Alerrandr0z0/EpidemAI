@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from .consulta import DimensaoID, MetricaID
+from .vocabulario import DimensaoID, MetricaID
 
 log = logging.getLogger(__name__)
 
