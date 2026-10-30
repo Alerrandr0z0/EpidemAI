@@ -100,7 +100,6 @@ class QuerySpecCompat(QuerySpec):
 
 def resolver_consulta_analitica(
     pergunta: str,
-    cliente_llm: Any = None,
     classificador: ClassificadorSemanticoBiEncoder | None = None,
 ) -> tuple[QuerySpec | None, list[str], str | None]:
     """Resolve a pergunta em um contrato QuerySpec via Bi-Encoder e slots determinísticos.

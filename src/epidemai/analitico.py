@@ -1,22 +1,9 @@
 """
-AGENTE E COMPILADOR DE DADOS ANALÍTICOS (FATIA 2, FASE 1)
-=========================================================
+Agente e orquestrador de dados analíticos (Fatia 2).
+===================================================
 Converte perguntas de linguagem natural sobre a base de SRAG de Mossoró
-em contratos tipados `Consulta`, executa deterministicamente contra o snapshot
+em contratos tipados `QuerySpec`, executa deterministicamente contra o snapshot
 read-only e formata cartões analíticos com selo epistêmico DADO / DADO_PARCIAL.
-
-Invariantes e Blindagens:
-1. Sem Silent Drop: Filtros não compreendidos ou não suportados pelo catálogo
-   nunca são ignorados em silêncio; perguntas com critérios residuais não atendidos
-   são recusadas com explicação clara, impedindo cálculos sobre coortes erradas.
-2. Extração semântica granular:
-   - Sexo (M / F)
-   - Idade específica, faixas e grupos etários
-   - Bairros canônicos e sub-bairros mapeados
-   - Gravidade clínica (UTI, hospitalização, ventilação)
-   - Agente etiológico (COVID-19, Influenza)
-   - Séries temporais e rankings
-3. Paridade epidemiológica estrita com o SRAGBack.
 """
 from __future__ import annotations
 
@@ -27,48 +14,27 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .cartao import formatar_cartao_analitico
-from .config import settings
-from .campos_ativos import Filtros, Periodo
-from .db_utils import obter_proveniencia
-from .vocabulario import DimensaoID, Escopo, MetricaID, Ordenacao
 from .claims_guard import ClaimsGuard, FactPack, construir_fact_pack
+from .config import settings
+from .db_utils import obter_proveniencia
 from .executor_generico import executar_query_spec_local
-from .extrasor_slots import (
-    MESES_MAP,
-    extrair_slots_fechados,
-    normalizar_texto,
-)
 from .intencao import (
     definicao_de_medida,
-    medida_de,
     motivo_denominador_zero,
-    spec_de_campos_ativos,
 )
 from .query_spec import QuerySpec
 from .resolvedor import (
-    QuerySpecCompat,
-    _DimensaoCompat,
-    _FiltrosCompat,
     dividir_oracoes,
     resolver_consulta_analitica,
 )
 from .roteador import RotaIntencao, avaliar_requisicao
-from .semantica import ClassificadorSemanticoBiEncoder, obter_classificador_semantico
 from .sintetizador import (
     compor_resposta_analitica,
-    compor_resposta_analitica as _compor_resposta_analitica,
     gerar_fallback_determinista,
-    gerar_fallback_determinista as _gerar_fallback_determinista,
     gerar_sintese_com_guard,
-    gerar_sintese_com_guard as _gerar_sintese_com_guard,
-    montar_prompt_sintese,
-    montar_prompt_sintese as _montar_prompt_sintese,
 )
 
 log = logging.getLogger(__name__)
-
-_norm = normalizar_texto
-_extrair_slots_fechados = extrair_slots_fechados
 
 
 def _obter_motivo_msg_fora_de_escopo(decisao: Any) -> str:
@@ -171,14 +137,6 @@ def _montar_consulta_dict(spec: QuerySpec) -> dict[str, Any]:
         "gravidade": [],
         "periodo": None,
     }
-
-    if hasattr(spec, "_consulta_legada") and spec._consulta_legada is not None:
-        f_leg = getattr(spec._consulta_legada, "filtros", None)
-        if f_leg is not None:
-            dump_leg = f_leg.model_dump(mode="json") if hasattr(f_leg, "model_dump") else dict(f_leg)
-            for k, v in dump_leg.items():
-                if v is not None and v != []:
-                    filtros_dict[k] = v
 
     condicoes = spec.filtros if isinstance(spec.filtros, list) else []
     for c in condicoes:
@@ -431,19 +389,19 @@ def _executar_analitico_interno(
 
     # Se for única consulta, passa o resultado normal; se forem múltiplas, síntese multi-pack
     if len(resultados) == 1:
-        texto_sintese, guard_verdict = _gerar_sintese_com_guard(
+        texto_sintese, guard_verdict = gerar_sintese_com_guard(
             pergunta, fact_pack, resultados[0], cliente_llm=cliente_llm
         )
     else:
         # Gera a síntese determinística combinada de cada resultado
-        partes_sintese = [_gerar_fallback_determinista(packs[i], resultados[i]) for i in range(len(resultados))]
+        partes_sintese = [gerar_fallback_determinista(packs[i], resultados[i]) for i in range(len(resultados))]
         texto_sintese_candidato = " ".join(p for p in partes_sintese if p)
         guard = ClaimsGuard(fact_pack)
         verdict = guard.verificar(texto_sintese_candidato)
         texto_sintese = texto_sintese_candidato
         guard_verdict = verdict
 
-    resposta_final = _compor_resposta_analitica(texto_cartao, texto_sintese)
+    resposta_final = compor_resposta_analitica(texto_cartao, texto_sintese)
 
     return {
         "selo": selo,

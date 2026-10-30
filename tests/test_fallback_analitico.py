@@ -1,6 +1,9 @@
 import pytest
+from epidemai.cartao import formatar_cartao_analitico
 from epidemai.claims_guard import ClaimTipada, FactPack, ClaimsGuard
-from epidemai.analitico import _gerar_fallback_determinista, _montar_prompt_sintese
+from epidemai.extrasor_slots import extrair_slots_fechados
+from epidemai.resolvedor import resolver_consulta_analitica
+from epidemai.sintetizador import gerar_fallback_determinista, montar_prompt_sintese
 
 
 def _pack_etiologia():
@@ -39,7 +42,7 @@ def _resultado_etiologia():
 def test_fallback_serie_etiologia_em_prosa():
     pack = _pack_etiologia()
     res = _resultado_etiologia()
-    texto = _gerar_fallback_determinista(pack, res)
+    texto = gerar_fallback_determinista(pack, res)
 
     assert "COVID-19" in texto
     assert "34" in texto
@@ -54,7 +57,7 @@ def test_fallback_serie_etiologia_em_prosa():
 def test_prompt_serie_exclui_totais_de_enriquecimento():
     pack = _pack_etiologia()
     res = _resultado_etiologia()
-    mensagens = _montar_prompt_sintese(
+    mensagens = montar_prompt_sintese(
         "Qual o principal agente etiológico?",
         pack,
         res,
@@ -91,7 +94,7 @@ def test_fallback_scalar_mantem_coorte_e_numeros_do_guard():
         "denominador": {"rotulo": "casos encerrados", "valor": 51},
         "valor": 21.57,
     }
-    texto = _gerar_fallback_determinista(pack, resultado)
+    texto = gerar_fallback_determinista(pack, resultado)
 
     assert "mulheres na Nova Betânia" in texto
     assert "21,57%" in texto or "21,57" in texto
@@ -105,8 +108,6 @@ def test_fallback_scalar_mantem_coorte_e_numeros_do_guard():
 
 
 def test_cartao_formato_executivo_limpo():
-    from epidemai.analitico import formatar_cartao_analitico
-
     resultado = {
         "consulta": {
             "dimensoes": [],
@@ -137,8 +138,6 @@ def test_cartao_formato_executivo_limpo():
 
 
 def test_regex_faixa_etaria_variacoes_completas():
-    from epidemai.analitico import _extrair_slots_fechados
-
     variacoes = [
         ("pessoas de 50-60 anos", 50, 60),
         ("entre 50 e 60 mulheres", 50, 60),
@@ -147,15 +146,13 @@ def test_regex_faixa_etaria_variacoes_completas():
         ("faixa de 50 a 60", 50, 60),
     ]
     for frase, exp_min, exp_max in variacoes:
-        filtros, _, _, _ = _extrair_slots_fechados(frase)
+        filtros, _, _, _ = extrair_slots_fechados(frase)
         assert filtros.idade_min == exp_min, f"Falha ao extrair min de '{frase}' (obteve {filtros.idade_min})"
         assert filtros.idade_max == exp_max, f"Falha ao extrair max de '{frase}' (obteve {filtros.idade_max})"
 
 
 def test_regex_nao_captura_numeros_nao_demograficos():
     """Pares numéricos que não são idade não podem virar filtro de coorte."""
-    from epidemai.analitico import _extrair_slots_fechados
-
     casos = [
         "taxa de 21.57%",
         "de 2.5% de letalidade",
@@ -170,25 +167,21 @@ def test_regex_nao_captura_numeros_nao_demograficos():
         "em 2023",
     ]
     for frase in casos:
-        filtros, _, _, _ = _extrair_slots_fechados(frase)
+        filtros, _, _, _ = extrair_slots_fechados(frase)
         assert filtros.idade_min is None, f"'{frase}' gerou idade_min={filtros.idade_min}"
         assert filtros.idade_max is None, f"'{frase}' gerou idade_max={filtros.idade_max}"
         assert filtros.idade_anos is None, f"'{frase}' gerou idade_anos={filtros.idade_anos}"
 
 
 def test_regex_intervalo_invalido_nao_vira_idade_unica():
-    from epidemai.analitico import _extrair_slots_fechados
-
     for frase in ["entre 0 e 130 anos", "de 60 a 50 anos"]:
-        filtros, _, _, _ = _extrair_slots_fechados(frase)
+        filtros, _, _, _ = extrair_slots_fechados(frase)
         assert filtros.idade_min is None, f"'{frase}' gerou idade_min={filtros.idade_min}"
         assert filtros.idade_max is None, f"'{frase}' gerou idade_max={filtros.idade_max}"
         assert filtros.idade_anos is None, f"'{frase}' gerou idade_anos={filtros.idade_anos}"
 
 
 def test_cartao_sem_valor_nao_emite_kpi_card():
-    from epidemai.analitico import formatar_cartao_analitico
-
     resultado = {
         "metrica": {"id": "casos", "rotulo": "Casos notificados", "unidade": "casos", "tipo": "contagem"},
         "serie": None,
@@ -204,8 +197,6 @@ def test_cartao_sem_valor_nao_emite_kpi_card():
 
 
 def test_avisos_extras_aparecem_uma_vez():
-    from epidemai.analitico import formatar_cartao_analitico
-
     resultado = {
         "metrica": {"id": "casos", "rotulo": "Casos notificados", "unidade": "casos", "tipo": "contagem"},
         "serie": None,
@@ -232,4 +223,8 @@ def test_cartao_com_kpi_card_e_nota_unificada():
     assert card.count("> **Nota:**") == 1
 
 
-
+def test_resolucao_direta_via_modulo_resolvedor():
+    spec, dominios, motivo = resolver_consulta_analitica("quantos óbitos em 2022?")
+    assert spec is not None
+    assert dominios == []
+    assert motivo is None
