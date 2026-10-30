@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-
-def sql_lista(valores: Any) -> str:
-    """Literal SQL apenas para constantes internas (nunca entrada do usuário)."""
-    return ", ".join(f"'{v}'" for v in valores)
-
-
 from epidemai.vocabulario import (
     BAIRRO_LABELS,
     MISSING_BAIRRO_LABEL,
     RURAL_AGGREGATE_LABEL,
+    sql_lista,
 )
 
 BAIRRO_SQL = (

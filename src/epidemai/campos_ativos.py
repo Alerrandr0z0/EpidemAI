@@ -13,12 +13,12 @@ from pydantic import Field, field_validator, model_validator
 
 from epidemai.vocabulario import (
     VALID_CLASSI_FIN,
-    _ModeloFechado,
+    ModeloFechado,
     canonical_bairro,
 )
 
 
-class Periodo(_ModeloFechado):
+class Periodo(ModeloFechado):
     de: dt.date
     ate: dt.date
     base: Literal["sintomas", "notificacao"] = "sintomas"
@@ -30,7 +30,7 @@ class Periodo(_ModeloFechado):
         return self
 
 
-class Filtros(_ModeloFechado):
+class Filtros(ModeloFechado):
     anos_epi: list[int] = Field(default_factory=list)
     periodo: Periodo | None = None
     bairros: list[str] = Field(default_factory=list)

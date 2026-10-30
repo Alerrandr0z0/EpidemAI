@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-import re
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -72,8 +71,8 @@ def _resolver_sentencas(
                 if res_h.eh_elipse or res_h.eh_continuacao:
                     if res_h.sobras:
                         sentencas_invalidas.append((candidato, res_h.sobras))
-                    elif res_h.consulta is not None:
-                        sentencas_validas.append((candidato, res_h.consulta))
+                    elif res_h.spec is not None:
+                        sentencas_validas.append((candidato, res_h.spec))
                     continue
 
             consulta_c, sobras_c, _ = resolver_consulta_analitica(candidato)
@@ -90,8 +89,8 @@ def _resolver_sentencas(
         if res_h.eh_elipse or res_h.eh_continuacao:
             if res_h.sobras:
                 sentencas_invalidas.append((pergunta, res_h.sobras))
-            elif res_h.consulta is not None:
-                sentencas_validas.append((pergunta, res_h.consulta))
+            elif res_h.spec is not None:
+                sentencas_validas.append((pergunta, res_h.spec))
             return sentencas_validas, sentencas_invalidas
 
     # 3. Resolução isolada de oração única
@@ -351,7 +350,7 @@ def _executar_analitico_interno(
             termos_nao_sup.extend(sobras_c)
         termos_nao_sup = list(dict.fromkeys(termos_nao_sup))  # dedup mantendo ordem
         avisos_extras.append(
-            f"A consulta sobre **{', '.join(termos_nao_sup)}** não está disponível no catálogo analítico v0.1 "
+            f"A consulta sobre **{', '.join(termos_nao_sup)}** não está disponível no catálogo analítico v1.0 "
             f"(cobre: Bairros, Sexo, Idade, Ano, Gravidade e Etiologia)."
         )
 

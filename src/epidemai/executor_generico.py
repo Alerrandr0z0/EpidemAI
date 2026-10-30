@@ -17,9 +17,6 @@ from epidemai.db_utils import (
     LIMIAR_DIAS_DESATUALIZADO,
     LIMIAR_K_ANONIMATO,
     Proveniencia,
-    _anos_incompletos,
-    _aviso,
-    _conectar_readonly,
     anos_incompletos,
     aviso,
     conectar_readonly,
@@ -48,68 +45,6 @@ def _eh_territorial(spec: QuerySpec) -> bool:
         if cond and cond.campo.strip().upper() in nomes_territorio:
             return True
     return False
-
-
-def _rotulos_medida(medida: Medida) -> tuple[str, str | None]:
-    """Determina os rótulos humanos de numerador e denominador da medida."""
-    if medida.tipo == "contagem":
-        return "casos notificados", None
-
-    if medida.tipo == "contagem_condicional":
-        cond = medida.condicao or medida.numerador
-        if (
-            cond
-            and cond.campo == "EVOLUCAO"
-            and cond.valor in (2, "2")
-        ):
-            return "óbitos", None
-        if (
-            cond
-            and cond.campo == "UTI"
-            and cond.valor in (1, "1")
-        ):
-            return "internações em UTI", None
-        if (
-            cond
-            and cond.campo == "HOSPITAL"
-            and cond.valor in (1, "1")
-        ):
-            return "hospitalizações", None
-        c_nome = medida.campo or (cond.campo if cond else "casos")
-        return f"casos ({c_nome})", None
-
-    if medida.tipo == "razao":
-        rot_num = (
-            "óbitos"
-            if (medida.numerador and medida.numerador.campo == "EVOLUCAO")
-            else (
-                "internações em UTI"
-                if (medida.numerador and medida.numerador.campo == "UTI")
-                else "numerador"
-            )
-        )
-        rot_den = (
-            "casos encerrados"
-            if (medida.denominador and medida.denominador.campo == "EVOLUCAO")
-            else (
-                "hospitalizações"
-                if (medida.denominador and medida.denominador.campo == "HOSPITAL")
-                else (
-                    "casos notificados"
-                    if medida.denominador is None
-                    else "denominador"
-                )
-            )
-        )
-        return rot_num, rot_den
-
-    if medida.tipo in ("media", "duracao_media"):
-        return f"média ({medida.campo or 'valor'})", None
-    if medida.tipo == "minimo":
-        return f"mínimo ({medida.campo or 'valor'})", None
-    if medida.tipo == "maximo":
-        return f"máximo ({medida.campo or 'valor'})", None
-    return "valor", None
 
 
 def _calcular_valor_metrica(
@@ -156,7 +91,7 @@ def _avaliar_avisos_temporais_spec(
             defasagem = (hoje - corte).days
             if defasagem > LIMIAR_DIAS_DESATUALIZADO:
                 avisos.append(
-                    _aviso(
+                    aviso(
                         "dados_desatualizados",
                         f"snapshot até {prov.snapshot_ate} ({defasagem} dias de defasagem)",
                     )
@@ -164,7 +99,7 @@ def _avaliar_avisos_temporais_spec(
         except ValueError:
             pass
 
-    incompletos = _anos_incompletos(prov.snapshot_epi_ate) | {2020, 2026}
+    incompletos = anos_incompletos(prov.snapshot_epi_ate) | {2020, 2026}
     anos_consultados: set[int] = set()
 
     for f in spec.filtros:
@@ -211,7 +146,7 @@ def _avaliar_avisos_temporais_spec(
     fora_snapshot = sorted(a for a in anos_consultados if a < 2020 or a > 2026)
     if fora_snapshot:
         avisos.append(
-            _aviso(
+            aviso(
                 "ano_fora_do_snapshot",
                 f"ano(s) {fora_snapshot} fora da cobertura do snapshot epidemiológico [2020..2026]",
             )
@@ -220,7 +155,7 @@ def _avaliar_avisos_temporais_spec(
     atingidos = sorted((anos_consultados & incompletos) - set(fora_snapshot))
     if atingidos:
         avisos.append(
-            _aviso(
+            aviso(
                 "periodo_incompleto",
                 f"ano(s) {atingidos} sem os 12 meses no snapshot "
                 f"(última data de sintomas: {prov.snapshot_epi_ate})",
@@ -336,7 +271,7 @@ def executar_query_spec_local(
         if spec.idade.unidade == "meses" and spec.idade.valor >= 12:
             anos_equiv = spec.idade.valor // 12
             avisos.append(
-                _aviso(
+                aviso(
                     "aproximacao_granularidade_idade",
                     f"idade de {spec.idade.valor} meses consolidada para {anos_equiv} ano(s) completo(s) conforme granularidade anual do SIVEP-Gripe",
                 )
@@ -346,7 +281,7 @@ def executar_query_spec_local(
     sql, params = compilar_query_spec_sql(
         spec, registro=registro, data_ancora=data_ancora
     )
-    with _conectar_readonly(db_path) as conn:
+    with conectar_readonly(db_path) as conn:
         rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
 
     dim_aliases = [d.campo for d in spec.dimensoes]
@@ -368,14 +303,14 @@ def executar_query_spec_local(
                 resultado["motivo"] = motivo_denominador_zero(spec)
                 resultado["selo"] = "SEM_RESPOSTA"
                 avisos.append(
-                    _aviso("denominador_zero", motivo_denominador_zero(spec))
+                    aviso("denominador_zero", motivo_denominador_zero(spec))
                 )
             resultado["cobertura"] = {
                 "denominador": spec.cobertura.denominador,
                 "n_denominador": 0,
                 "percentual_completude": 0.0,
             }
-            resultado["avisos"] = avisos + [_aviso("serie_vazia")]
+            resultado["avisos"] = avisos + [aviso("serie_vazia")]
             if resultado["selo"] != "SEM_RESPOSTA":
                 resultado["selo"] = "DADO_PARCIAL"
             return resultado
@@ -411,7 +346,7 @@ def executar_query_spec_local(
                 resultado["motivo"] = motivo_denominador_zero(spec)
                 resultado["selo"] = "SEM_RESPOSTA"
                 avisos.append(
-                    _aviso("denominador_zero", motivo_denominador_zero(spec))
+                    aviso("denominador_zero", motivo_denominador_zero(spec))
                 )
             resultado["avisos"] = avisos
             if resultado["selo"] != "SEM_RESPOSTA":
@@ -428,7 +363,7 @@ def executar_query_spec_local(
                 resultado["selo"] = "SEM_RESPOSTA"
                 resultado["motivo"] = "supressao_territorial"
                 avisos.append(
-                    _aviso(
+                    aviso(
                         "supressao_territorial",
                         f"célula com {n_registros} registro(s) < k={LIMIAR_K_ANONIMATO}",
                     )
@@ -436,7 +371,7 @@ def executar_query_spec_local(
                 resultado["avisos"] = avisos
                 return resultado
             avisos.append(
-                _aviso(
+                aviso(
                     "celula_pequena",
                     f"célula com {n_registros} registro(s) < k={LIMIAR_K_ANONIMATO}",
                 )
@@ -460,12 +395,12 @@ def executar_query_spec_local(
                 "valor": den_int,
             }
             if den_int == 0:
-                avisos.append(_aviso("denominador_zero", "denominador igual a zero"))
+                avisos.append(aviso("denominador_zero", "denominador igual a zero"))
                 resultado["motivo"] = motivo_denominador_zero(spec)
                 resultado["selo"] = "SEM_RESPOSTA"
             elif den_int < LIMIAR_DENOMINADOR_PEQUENO:
                 avisos.append(
-                    _aviso(
+                    aviso(
                         "denominador_pequeno",
                         f"denominador {den_int} < {LIMIAR_DENOMINADOR_PEQUENO}; "
                         "valor não suprimido por decisão de produto",
@@ -504,7 +439,7 @@ def executar_query_spec_local(
     }
 
     # Avaliar anos incompleto nas linhas da dimensão temporal caso presentes
-    incompletos_set = _anos_incompletos(prov.snapshot_epi_ate) | {2020, 2026}
+    incompletos_set = anos_incompletos(prov.snapshot_epi_ate) | {2020, 2026}
     for d in spec.dimensoes:
         if d.campo.strip().lower() in ("ano_epi", "_ano_epi", "ano_notificacao"):
             anos_linhas = {
@@ -515,7 +450,7 @@ def executar_query_spec_local(
             fora_linhas = sorted(a for a in anos_linhas if a < 2020 or a > 2026)
             if fora_linhas and not any(a["codigo"] == "ano_fora_do_snapshot" for a in avisos):
                 avisos.append(
-                    _aviso(
+                    aviso(
                         "ano_fora_do_snapshot",
                         f"ano(s) {fora_linhas} fora da cobertura do snapshot epidemiológico [2020..2026]",
                     )
@@ -523,7 +458,7 @@ def executar_query_spec_local(
             atingidos_linhas = sorted((anos_linhas & incompletos_set) - set(fora_linhas))
             if atingidos_linhas and not any(a["codigo"] == "periodo_incompleto" for a in avisos):
                 avisos.append(
-                    _aviso(
+                    aviso(
                         "periodo_incompleto",
                         f"ano(s) {atingidos_linhas} sem os 12 meses no snapshot "
                         f"(última data de sintomas: {prov.snapshot_epi_ate})",
@@ -561,14 +496,14 @@ def executar_query_spec_local(
 
     if suprimidos:
         avisos.append(
-            _aviso(
+            aviso(
                 "supressao_territorial",
                 f"{suprimidos} célula(s) de bairro suprimida(s) por k={LIMIAR_K_ANONIMATO}",
             )
         )
     if celulas_pequenas:
         avisos.append(
-            _aviso(
+            aviso(
                 "celula_pequena",
                 f"{celulas_pequenas} célula(s) com registros < k={LIMIAR_K_ANONIMATO}",
             )
@@ -582,11 +517,11 @@ def executar_query_spec_local(
         if suprimidos:
             resultado["selo"] = "SEM_RESPOSTA"
             resultado["motivo"] = "supressao_territorial"
-            avisos.append(_aviso("supressao_territorial", "todas as células foram suprimidas"))
+            avisos.append(aviso("supressao_territorial", "todas as células foram suprimidas"))
             return resultado
         resultado["valor"] = 0 if spec.medida.tipo.startswith("contagem") else None
         resultado["motivo"] = "zero_casos"
-        avisos.append(_aviso("serie_vazia"))
+        avisos.append(aviso("serie_vazia"))
         resultado["selo"] = "DADO_PARCIAL"
         return resultado
 

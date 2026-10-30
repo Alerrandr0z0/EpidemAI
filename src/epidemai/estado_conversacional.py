@@ -22,7 +22,7 @@ from epidemai.resolvedor import (
 from epidemai.semantica import obter_classificador_semantico
 from epidemai.campos_ativos import Filtros, Periodo
 from epidemai.intencao import medida_de, spec_de_campos_ativos
-from epidemai.query_spec import Condicao, IdadeExpressao, QuerySpec, Tempo
+from epidemai.query_spec import QuerySpec
 from epidemai.vocabulario import DimensaoID, Escopo, MetricaID, Ordenacao
 
 # Cache LRU do resolver por texto: o replay do histórico reavalia cada turno a cada

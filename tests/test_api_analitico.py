@@ -548,18 +548,3 @@ def test_executar_analitico_interno_chaves_decisao():
         "fontes",
     ]:
         assert chave in res
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

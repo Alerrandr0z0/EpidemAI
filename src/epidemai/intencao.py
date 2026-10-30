@@ -21,7 +21,6 @@ from epidemai.query_spec import (
 )
 from epidemai.vocabulario import (
     CATALOGO_METRICAS,
-    CATALOGO_VERSAO,
     DefinicaoMetrica,
     DimensaoID,
     MetricaID,

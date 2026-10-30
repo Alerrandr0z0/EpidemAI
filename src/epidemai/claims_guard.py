@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import settings
-from .db_utils import conectar_readonly, _conectar_readonly
+from .db_utils import conectar_readonly
 from .guard import GuardVerdict
 
 log = logging.getLogger(__name__)
@@ -585,7 +585,7 @@ def construir_fact_pack(
 
         if db and Path(db).exists():
             try:
-                with _conectar_readonly(db) as conn:
+                with conectar_readonly(db) as conn:
                     # Filtro temporal para a coorte e vizinhos (evita estampar números de 5 anos em ano único)
                     anos = slots["anos_epi"]
                     periodo_filtro = slots["periodo"]

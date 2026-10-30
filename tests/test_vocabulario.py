@@ -64,7 +64,7 @@ def test_catalogo_cobre_as_nove_metricas():
 
 
 def test_constantes_vigilancia_e_territorio():
-    assert CONTRATO_VERSAO == "0.1.0"
+    assert CONTRATO_VERSAO == "1.0.0"
     assert CATALOGO_VERSAO == "v0.1"
     assert DEATH_OUTCOMES == {2}
     assert CONFIRMED_CLASSI_FIN == {1, 5}

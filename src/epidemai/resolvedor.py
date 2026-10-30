@@ -16,7 +16,7 @@ from .extrasor_slots import extrair_slots_fechados, normalizar_texto
 from .intencao import spec_de_campos_ativos
 from .query_spec import Condicao, Dimensao, QuerySpec
 from .semantica import ClassificadorSemanticoBiEncoder, obter_classificador_semantico
-from .vocabulario import DimensaoID, Escopo, MetricaID, Ordenacao
+from .vocabulario import Escopo, MetricaID
 
 __all__ = [
     "QuerySpecCompat",

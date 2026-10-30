@@ -2,8 +2,7 @@
 KERNEL DE VOCABULÁRIO, TAXONOMIAS E CONSTANTES TERRITORIAIS
 ============================================================
 Centraliza enums, definições de métricas, taxonomias epidemiológicas
-e mapeamentos territoriais de Mossoró compartilhados entre os contratos
-Consulta v0.1 e QuerySpec v1.0.
+e mapeamentos territoriais de Mossoró do contrato QuerySpec v1.0.
 """
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-CONTRATO_VERSAO = "0.1.0"
+CONTRATO_VERSAO = "1.0.0"
 CATALOGO_VERSAO = "v0.1"
 
 
@@ -326,7 +325,11 @@ def canonical_bairro(valor: str) -> str:
 
 _canonical_bairro = canonical_bairro
 
-from epidemai.sql_fragmentos import sql_lista
+
+def sql_lista(valores: Any) -> str:
+    """Literal SQL apenas para constantes internas (nunca entrada do usuário)."""
+    return ", ".join(f"'{v}'" for v in valores)
+
 
 _sql_lista = sql_lista
 
