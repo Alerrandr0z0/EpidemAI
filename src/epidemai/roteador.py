@@ -347,7 +347,32 @@ def avaliar_requisicao(
                 ),
             )
 
-    # 4. Perguntas com intenção analítica/quantitativa
+    # 4. Proteção OOS via tópico ativo: quando o tópico ativo da conversa
+    # não é coberto pela base analítica local (SIVEP/SRAG), consulta
+    # com intenção analítica sem citar agravo explicitamente é FORA_DE_ESCOPO.
+    if historico:
+        intencao_analitica = tem_dados or (
+            any(termo in texto for termo in ["obitos", "casos", "uti", "internacoes", "letalidade"])
+            and bool(re.search(r"\b202\d\b", texto))
+        )
+        if intencao_analitica:
+            from .estado_conversacional import extrair_topico_ativo
+
+            topico = extrair_topico_ativo(historico)
+            eh_topico_local = topico in {"SRAG", "COVID-19", "Influenza"}
+            t_norm = _normalizar_texto(pergunta)
+            agravo_explicito = (
+                any(re.search(rf"\b{re.escape(k)}\b", t_norm) for k in _OUTROS_AGRAVOS)
+                or any(re.search(rf"\b{re.escape(t)}\b", t_norm) for t in _TERMOS_SRAG)
+            )
+            if not eh_topico_local and not agravo_explicito:
+                return DecisaoRoteador(
+                    rota=RotaIntencao.FORA_DE_ESCOPO,
+                    escopo=escopo,
+                    motivo=f"analitica_fora_de_escopo_topico_ativo_{topico.lower()}",
+                )
+
+    # 5. Perguntas com intenção analítica/quantitativa
     if tem_dados:
         # Se for sobre agravo diferente de SRAG ou território fora de Mossoró:
         # não pode rotear para DADOS do snapshot local 2A

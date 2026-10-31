@@ -202,3 +202,45 @@ def test_roteador_elipse_materializa_spec_e_roteia_dados():
 
 
 
+
+
+# ---------- proteção cross-route OOS via tópico ativo ----------
+
+
+def test_analitica_sem_agravo_apos_dengue_fora_de_escopo():
+    hist = [
+        {"role": "user", "content": "Quantos casos de dengue?"},
+        {"role": "assistant", "content": "Dados documentais da dengue."},
+    ]
+    dec = avaliar_requisicao("Quantos casos em 2024?", historico=hist)
+    assert dec.rota == RotaIntencao.FORA_DE_ESCOPO
+    assert "dengue" in dec.motivo.lower()
+
+
+def test_analitica_com_agravo_explicito_depende_do_escopo():
+    hist = [
+        {"role": "user", "content": "Quantos casos de dengue?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    dec = avaliar_requisicao("Quantos casos de SRAG em Mossoró?", historico=hist)
+    assert dec.rota == RotaIntencao.DADOS
+
+
+def test_analitica_sem_historico_continua_local():
+    dec = avaliar_requisicao("Quantos casos em 2024?", historico=None)
+    assert dec.rota in {RotaIntencao.DADOS, RotaIntencao.DOCUMENTAL}
+
+
+def test_analitica_apos_conversa_srag_local():
+    hist = [
+        {"role": "user", "content": "Quantos casos de SRAG?"},
+        {"role": "assistant", "content": "215."},
+    ]
+    dec = avaliar_requisicao("E quantos óbitos?", historico=hist)
+    assert dec.rota == RotaIntencao.DADOS
+
+
+def test_analitica_apos_covid_local():
+    hist = [{"role": "user", "content": "Casos de covid?"}]
+    dec = avaliar_requisicao("E a letalidade?", historico=hist)
+    assert dec.rota == RotaIntencao.DADOS
