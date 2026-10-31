@@ -95,3 +95,78 @@ def test_stream_documental_nao_muda():
     assert fim["tipo"] == "fim"
     assert fim["selo"] == "DOCUMENTAL"
     assert len(fim["fontes"]) == 1
+
+
+# ---------- gated retrieval: dependência conversacional ----------
+
+from epidemai.pipeline import _ancorar_pergunta, _eh_pergunta_dependente
+
+
+def test_dependente_historico_vazio():
+    assert _eh_pergunta_dependente("E quando coletar?", None) is False
+    assert _eh_pergunta_dependente("E quando coletar?", []) is False
+
+
+def test_dependente_conectivo_continuidade():
+    hist = [{"role": "user", "content": "Quais os critérios de SRAG?"},
+            {"role": "assistant", "content": "SRAG é..."}]
+    assert _eh_pergunta_dependente("E quando coletar?", hist) is True
+    assert _eh_pergunta_dependente("E quais os sintomas?", hist) is True
+
+
+def test_dependente_anafora():
+    # Frase de 8 palavras para isolar a regra de anáfora da de <= 5 palavras
+    hist = [{"role": "user", "content": "Quais os critérios de SRAG?"},
+            {"role": "assistant", "content": "..."}]
+    assert _eh_pergunta_dependente(
+        "Quais são os critérios de coleta disso?", hist) is True
+
+
+def test_nao_dependente_pergunta_com_agravo():
+    hist = [{"role": "user", "content": "Casos de SRAG."},
+            {"role": "assistant", "content": "..."}]
+    assert _eh_pergunta_dependente(
+        "Quando coletar amostras de dengue?", hist) is False
+
+
+def test_nao_dependente_pergunta_conceitual():
+    hist = [{"role": "user", "content": "Quantos casos?"},
+            {"role": "assistant", "content": "..."}]
+    assert _eh_pergunta_dependente("O que é letalidade?", hist) is False
+    assert _eh_pergunta_dependente("O que é SRAG?", hist) is False
+
+
+def test_dependente_consulta_clinica_curta_sem_agravo():
+    hist = [{"role": "user", "content": "Casos de SRAG."},
+            {"role": "assistant", "content": "..."}]
+    assert _eh_pergunta_dependente("Quais os sintomas?", hist) is True
+
+
+def test_nao_dependente_consulta_clinica_longa():
+    hist = [{"role": "user", "content": "Casos de SRAG."},
+            {"role": "assistant", "content": "..."}]
+    assert _eh_pergunta_dependente(
+        "Quais os critérios de internação em UTI?", hist) is False
+
+
+def test_ancorar_pergunta_sem_historico():
+    assert _ancorar_pergunta("E quando coletar?", None) == "E quando coletar?"
+
+
+def test_ancorar_pergunta_dependente_usa_topico():
+    hist = [{"role": "user", "content": "Critérios de SRAG"},
+            {"role": "assistant", "content": "..."}]
+    assert _ancorar_pergunta("E quando coletar?", hist) == "E quando coletar? SRAG"
+
+
+def test_ancorar_pergunta_dependente_com_dengue():
+    hist = [{"role": "user", "content": "Casos de dengue"},
+            {"role": "assistant", "content": "..."}]
+    assert _ancorar_pergunta("E quando coletar?", hist) == "E quando coletar? Dengue"
+
+
+def test_ancorar_pergunta_autonoma_nao_altera():
+    hist = [{"role": "user", "content": "Critérios de SRAG"},
+            {"role": "assistant", "content": "..."}]
+    q = "Quais os critérios de notificação de SRAG no Sivep-Gripe?"
+    assert _ancorar_pergunta(q, hist) == q

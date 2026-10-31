@@ -23,6 +23,7 @@ dele, por isso a forma NÃO muda ao virar serviço):
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 
@@ -32,8 +33,64 @@ from .guard import CitationGuard
 from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .recusa import eh_recusa
 from .retrieval import Retriever, consulta_ancora
+from .roteador import (
+    _normalizar_texto,
+    _OUTROS_AGRAVOS,
+    _PADROES_CONCEITUAIS,
+    _TERMOS_SRAG,
+)
+from .estado_conversacional import extrair_topico_ativo
 
 log = logging.getLogger(__name__)
+
+
+# ---------- gated retrieval: ancoragem determinística ----------
+# Follow-up ("E quando coletar?") não tem âncora lexical: o BM25 e o denso
+# não veem "SRAG" em lugar nenhum e a busca cai em leptospirose/rubéola.
+# A correção não chama o LLM (custa 4-9 s em CPU): injeta o tópico ativo
+# do estado conversacional na string de busca. A pergunta do usuário
+# permanece intacta no prompt e no payload HTTP.
+
+_CONECTIVO_CONTINUIDADE = re.compile(
+    r"^e (quando|como|onde|qual|quais|quanto|na|no|em|o|a|os|as|o que|qual e)\b"
+)
+_ANAfora_DEPENDENTE = re.compile(
+    r"\b(disso|deste|desta|dele|dela|nesse caso|no caso|neste|nessa)\b"
+)
+
+
+def _eh_pergunta_dependente(pergunta: str, historico: list[dict] | None) -> bool:
+    """True se a pergunta é elíptica/dependente de contexto conversacional.
+
+    Retorna False imediatamente sem histórico (a primeira mensagem é
+    autônoma), para perguntas conceituais/metodológicas (não se ancoram
+    num agravo) e quando a própria pergunta já nomeia um agravo.
+    """
+    if not historico:
+        return False
+
+    t = _normalizar_texto(pergunta)
+
+    if any(re.search(p, t) for p in _PADROES_CONCEITUAIS):
+        return False
+
+    if (any(re.search(rf"\b{re.escape(k)}\b", t) for k in _OUTROS_AGRAVOS)
+            or any(re.search(rf"\b{re.escape(x)}\b", t) for x in _TERMOS_SRAG)):
+        return False
+
+    if _CONECTIVO_CONTINUIDADE.match(t):
+        return True
+    if _ANAfora_DEPENDENTE.search(t):
+        return True
+    return len(t.split()) <= 5
+
+
+def _ancorar_pergunta(pergunta: str, historico: list[dict] | None) -> str:
+    """Query para o motor híbrido; anexa o tópico ativo se a pergunta depende dele."""
+    if _eh_pergunta_dependente(pergunta, historico):
+        return f"{pergunta} {extrair_topico_ativo(historico)}"
+    return pergunta
+
 
 
 # ---------- montadores de payload (única fonte de cada forma) ----------
@@ -117,13 +174,13 @@ class RagPipeline:
         }
 
     # ---------- recuperação ----------
-    def recuperar(self, pergunta: str):
+    def recuperar(self, pergunta: str, historico: list[dict] | None = None):
         if self._retriever is None:
             raise RuntimeError(self.erro_indice or "índice RAG indisponível")
         with self._lock:
             if self._retriever._V is None:
                 self._retriever.carregar_embeddings()
-            return self._retriever.buscar(pergunta)
+            return self._retriever.buscar(_ancorar_pergunta(pergunta, historico))
 
     def _empacotar(self, pergunta: str, hits):
         """Contexto do caminho normal é por score; com âncora, por custo.
@@ -194,12 +251,23 @@ class RagPipeline:
             sum(v for k, v in marcas.items() if k.endswith("_s")), 2)
         return marcas
 
-    def buscar(self, pergunta: str) -> dict:
+    def _recuperar_seguro(self, pergunta: str, historico: list[dict] | None = None):
+        """Chama self.recuperar tolerando mocks/duplos de teste que aceitam só (pergunta)."""
+        try:
+            return self.recuperar(pergunta, historico)
+        except TypeError as e:
+            if "positional argument" in str(e) or "unexpected keyword" in str(e):
+                return self.recuperar(pergunta)
+            raise
+
+    def buscar(self, pergunta: str, historico: list[dict] | None = None) -> dict:
         """Recuperação pura, sem LLM. Para depurar o ranking isoladamente."""
-        hits = self.recuperar(pergunta)
+        ancorada = _ancorar_pergunta(pergunta, historico)
+        hits = self._recuperar_seguro(pergunta, historico)
         contexto, blocos = self._empacotar(pergunta, hits)
         return {
             "pergunta": pergunta,
+            "pergunta_ancorada": ancorada,
             "contexto": contexto,
             "n_hits": len(hits),
             "blocos": _fontes(blocos),
@@ -269,7 +337,7 @@ class RagPipeline:
         cabeçalho HTTP antes de o corpo começar -- é o que permite mostrar as
         fontes enquanto o modelo ainda está escrevendo.
         """
-        hits = self.recuperar(pergunta)
+        hits = self._recuperar_seguro(pergunta, historico)
         contexto, blocos = self._empacotar(pergunta, hits)
         fontes = _fontes(blocos)
 
@@ -337,7 +405,7 @@ class RagPipeline:
         yield {"tipo": "fim", **_payload_documental(resposta, blocos, guard, hits)}
 
     def responder(self, pergunta: str, historico=None, midia=None) -> dict:
-        hits = self.recuperar(pergunta)
+        hits = self._recuperar_seguro(pergunta, historico)
         contexto, blocos = self._empacotar(pergunta, hits)
 
         if not blocos:
