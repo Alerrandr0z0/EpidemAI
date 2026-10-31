@@ -354,7 +354,8 @@ class RagPipeline:
 
         mensagens = montar_mensagens(pergunta, contexto, historico,
                                      self._instrucoes(pergunta),
-                                     midia=midia)
+                                     midia=midia,
+                                     modo="documental")
         yield {"tipo": "inicio", "n_hits": len(hits), "fontes": _fontes(blocos),
                "contexto_chars": len(contexto)}
 
@@ -414,7 +415,8 @@ class RagPipeline:
 
         mensagens = montar_mensagens(pergunta, contexto, historico,
                                      self._instrucoes(pergunta),
-                                     midia=midia)
+                                     midia=midia,
+                                     modo="documental")
         resposta = self.llm.chat(mensagens)
         if eh_recusa(resposta):
             log.info("recusa convertida em SEM_RESPOSTA")

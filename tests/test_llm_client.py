@@ -337,3 +337,96 @@ class TestThreadsDoTorch:
             assert torch.get_num_threads() == llm_client.settings.torch_threads
         finally:
             torch.set_num_threads(antes)
+
+
+# ---------- higienização de histórico e injeção seletiva ----------
+
+from epidemai.llm_client import _higienizar_historico_documental, montar_mensagens
+from epidemai.context import INSTRUCOES
+
+CARTAO_ANALITICO = (
+    "Vigilância Epidemiológica · Mossoró/RN\n"
+    "29,15% Letalidade — 688 óbitos em 2.360 casos\n"
+    "Fonte: SIVEP-Gripe Mossoró (snapshot até 2026-01-06)."
+)
+RESPOSTA_DOC = "SRAG é definido como indivíduo com SG que apresente dispneia..."
+
+
+def test_higienizar_historico_vazio():
+    assert _higienizar_historico_documental(None) == []
+    assert _higienizar_historico_documental([]) == []
+
+
+def test_higienizar_preserva_turnos_documentais():
+    hist = [
+        {"role": "user", "content": "Quais os critérios de SRAG?"},
+        {"role": "assistant", "content": RESPOSTA_DOC},
+    ]
+    resultado = _higienizar_historico_documental(hist)
+    assert len(resultado) == 2
+    assert resultado[1]["content"] == RESPOSTA_DOC
+
+
+def test_higienizar_substitui_cartao_analitico():
+    hist = [
+        {"role": "user", "content": "Qual a letalidade?"},
+        {"role": "assistant", "content": CARTAO_ANALITICO},
+    ]
+    resultado = _higienizar_historico_documental(hist)
+    assert len(resultado) == 2
+    assert resultado[1]["content"] == "[Consulta analítica sobre dados locais]"
+
+
+def test_higienizar_historico_misto():
+    hist = [
+        {"role": "user", "content": "Qual a letalidade?"},
+        {"role": "assistant", "content": CARTAO_ANALITICO},
+        {"role": "user", "content": "O que é SRAG?"},
+        {"role": "assistant", "content": RESPOSTA_DOC},
+    ]
+    resultado = _higienizar_historico_documental(hist)
+    assert resultado[1]["content"] == "[Consulta analítica sobre dados locais]"
+    assert resultado[3]["content"] == RESPOSTA_DOC
+
+
+def test_higienizar_preserva_turnos_usuario_intactos():
+    hist = [
+        {"role": "user", "content": "Qual a letalidade?"},
+        {"role": "assistant", "content": CARTAO_ANALITICO},
+    ]
+    resultado = _higienizar_historico_documental(hist)
+    assert resultado[0]["content"] == "Qual a letalidade?"
+
+
+def test_montar_mensagens_modo_documental_expurga_cartao():
+    hist = [
+        {"role": "user", "content": "Qual a letalidade?"},
+        {"role": "assistant", "content": CARTAO_ANALITICO},
+    ]
+    msgs = montar_mensagens(
+        "Quais critérios definem a notificação?",
+        "contexto de teste",
+        hist,
+        INSTRUCOES,
+        modo="documental",
+    )
+    assistant_msgs = [m for m in msgs if m.get("role") == "assistant"]
+    assert all("SIVEP-Gripe Mossoró (snapshot" not in m["content"]
+               for m in assistant_msgs)
+
+
+def test_montar_mensagens_modo_padrao_mantem_cartao():
+    hist = [
+        {"role": "user", "content": "Qual a letalidade?"},
+        {"role": "assistant", "content": CARTAO_ANALITICO},
+    ]
+    msgs = montar_mensagens(
+        "Quais critérios definem a notificação?",
+        "contexto de teste",
+        hist,
+        INSTRUCOES,
+        modo="padrao",
+    )
+    assistant_msgs = [m for m in msgs if m.get("role") == "assistant"]
+    assert any("SIVEP-Gripe Mossoró (snapshot" in m["content"]
+               for m in assistant_msgs)

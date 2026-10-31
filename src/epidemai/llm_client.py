@@ -317,10 +317,38 @@ REGRA_MIDIA = """
 """
 
 
+_MARCADORES_ANALITICOS = (
+    "Vigilância Epidemiológica · Mossoró",
+    "SIVEP-Gripe Mossoró (snapshot",
+)
+
+
+def _higienizar_historico_documental(historico: list[dict] | None) -> list[dict]:
+    """Remove conteúdo analítico estruturado de mensagens anteriores do assistente.
+
+    Substitui tabelas e cartões telegráficos por um marcador neutro
+    "[Consulta analítica sobre dados locais]", preservando as perguntas
+    do usuário e a integridade de alternância user/assistant.
+    Evita in-context style mimicry em modelos pequenos (Gemma-4-E2B).
+    """
+    if not historico:
+        return []
+    novo_hist = []
+    for m in historico:
+        if m.get("role") == "assistant":
+            conteudo = m.get("content", "")
+            if any(marcador in conteudo for marcador in _MARCADORES_ANALITICOS):
+                novo_hist.append({"role": "assistant", "content": "[Consulta analítica sobre dados locais]"})
+                continue
+        novo_hist.append(dict(m))
+    return novo_hist
+
+
 def montar_mensagens(pergunta: str, contexto: str, historico,
                      instrucoes: str, n_historico: int = 6,
                      limite_prompt_tokens: int | None = LIMITE_PROMPT_TOKENS,
-                     midia: dict | None = None
+                     midia: dict | None = None,
+                     modo: str = "documental",
                      ) -> list[dict]:
     """Instruções + histórico recente + a pergunta com o contexto.
 
@@ -342,7 +370,12 @@ def montar_mensagens(pergunta: str, contexto: str, historico,
     partes = _partes_midia(midia)
     msgs: list[dict] = [{"role": "system",
                          "content": instrucoes + (REGRA_MIDIA if partes else "")}]
-    for m in (historico or [])[-n_historico:]:
+    hist_efetivo = (
+        _higienizar_historico_documental(historico)
+        if modo == "documental"
+        else (historico or [])
+    )
+    for m in hist_efetivo[-n_historico:]:
         conteudo = m["content"]
         if m.get("role") == "user":
             conteudo = _sem_contexto_recuperado(conteudo)
