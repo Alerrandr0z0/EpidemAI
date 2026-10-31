@@ -5819,3 +5819,39 @@ caixas. As causas eram de tema, não de gosto:
   tema é outra conversa.
 - O contraste foi conferido no modo claro; no escuro os mesmos pares
   (`gray-100` sobre `boxdark`) passam de 7:1.
+
+---
+
+## 77. Benchmark Comparativo: LiquidAI LFM3-1.7B vs Gemma-4-E2B (2026-10-31)
+
+### 77.1 Motivação e Hipótese
+Investigar se o modelo tri-híbrido **LiquidAI LFM3-1.7B** (convoluções curtas gated + sliding-window + atenção global) conseguiria reduzir a pegada de RAM e aumentar o throughput (tok/s) em CPU x86 (`i5-12450H`, 4 núcleos físicos via `taskset -c 0,2,4,6`), substituindo o **Gemma-4-E2B** no EpidemAI.
+
+### 77.2 Resultados Medidos (Inferência Real no Corpus dos Guias)
+
+1. **Variação de Janela no LFM3-1.7B Q4_K_M (`llama-server`, `--reasoning off`):**
+   - **8k (8.192):** RAM pico 2.022 MB | TTFT 9,54 s | Decode 23,4 tok/s | Guard: 100% Aprovado
+   - **16k (16.384):** RAM pico 2.130 MB | TTFT 9,75 s | Decode 23,8 tok/s | Guard: 100% Aprovado
+   - **24k (24.576):** RAM pico 2.227 MB | TTFT 10,00 s | Decode 22,0 tok/s | Guard: 100% Aprovado
+   - **32k (32.768):** RAM pico 2.337 MB | TTFT 10,18 s | Decode 20,4 tok/s | Guard: 100% Aprovado
+   - *Conclusão de janela:* A arquitetura tri-híbrida escala a RAM linearmente de forma suave (+314 MB para 4× mais contexto), mas janelas > 8k aumentam o tempo total sem ganho para o RAG do EpidemAI.
+
+2. **Comparativo Lado a Lado (Janela 4096, 4 threads, Prompt Real de ~1100 tokens):**
+   - **Gemma-4-E2B (LiteRT-LM com MTP):**
+     - RAM Pico de Inferência: **1.599 MB**
+     - Prefill: **347,0 tok/s**
+     - Decode: **32,6 tok/s** (taxa de acerto MTP: 29,1%)
+     - Tempo Total (150 tokens): **5,48 s**
+   - **LFM3-1.7B (llama.cpp nativo com `-fa 1`):**
+     - RAM Pico de Inferência: **1.874 MB**
+     - Prefill: **144,4 tok/s** (133,6 sem Flash Attention)
+     - Decode: **28,5 tok/s**
+     - Tempo Total (150 tokens): **7,91 s**
+   - **LFM3-1.7B (LiteRT-LM oficial `LFM3-1.7B_mixed_int4_ekv4096.litertlm`):**
+     - RAM Pico: **2.309 MB** | Prefill: **81,2 tok/s** | Decode: **16,8 tok/s** | Tempo Total: **12,83 s**
+     - Sem suporte a MTP embutido (`RET_CHECK failure: embedding_lookup != nullptr`).
+
+### 77.3 Veredito de Engenharia
+- **Gemma-4-E2B permanece como o modelo oficial de produção:**
+  1. O co-design vertical da Google (Gemma + LiteRT-LM + kernels XNNPACK AVX-VNNI + MTP embutido) entrega geração 2,43 s mais rápida por consulta e prefill 2,4× superior em CPU x86.
+  2. O LFM3-1.7B é notável pelo tamanho compacto em disco (1,02 GB vs 2,59 GB), mas a ausência de speculative decoding nativo e a imaturidade de microkernels SIMD para convoluções 1D em compiladores abertos limitam seu throughput prático em CPU.
