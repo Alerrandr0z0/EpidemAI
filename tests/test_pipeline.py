@@ -170,3 +170,52 @@ def test_ancorar_pergunta_autonoma_nao_altera():
             {"role": "assistant", "content": "..."}]
     q = "Quais os critérios de notificação de SRAG no Sivep-Gripe?"
     assert _ancorar_pergunta(q, hist) == q
+
+
+# ---------- testes de integração: pipeline com ancoragem ----------
+
+from unittest.mock import MagicMock
+
+
+def _fake_hits(texto="Critério de notificação de SRAG hospitalizados."):
+    from epidemai.retrieval import SearchHit
+    return [SearchHit(
+        chunk_id=484, score=0.9, titulo="NOTIFICAÇÃO",
+        contexto="Guia vol.1", corpo=texto, guia="Guia vol.1",
+        capitulo="Influenza sazonal", secao="1",
+    )]
+
+
+def test_recuperar_ancora_pergunta_dependente():
+    """_retriever.buscar deve ser chamado com a string ancorada."""
+    p = RagPipeline.__new__(RagPipeline)
+    p._lock = __import__("threading").Lock()
+    mock_retriever = MagicMock()
+    mock_retriever._V = True
+    mock_retriever.buscar.return_value = _fake_hits()
+    p._retriever = mock_retriever
+    hist = [
+        {"role": "user", "content": "Quais critérios de SRAG?"},
+        {"role": "assistant", "content": "SRAG é..."},
+    ]
+    p.recuperar("E quando coletar?", historico=hist)
+    chamada = mock_retriever.buscar.call_args[0][0]
+    assert "SRAG" in chamada
+    assert chamada != "E quando coletar?"
+
+
+def test_recuperar_nao_ancora_pergunta_autonoma():
+    p = RagPipeline.__new__(RagPipeline)
+    p._lock = __import__("threading").Lock()
+    mock_retriever = MagicMock()
+    mock_retriever._V = True
+    mock_retriever.buscar.return_value = _fake_hits()
+    p._retriever = mock_retriever
+    hist = [
+        {"role": "user", "content": "Quais critérios de SRAG?"},
+        {"role": "assistant", "content": "SRAG é..."},
+    ]
+    q = "Quais os critérios de notificação de SRAG no Sivep-Gripe?"
+    p.recuperar(q, historico=hist)
+    chamada = mock_retriever.buscar.call_args[0][0]
+    assert chamada == q
