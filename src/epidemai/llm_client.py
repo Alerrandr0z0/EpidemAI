@@ -336,7 +336,7 @@ def _higienizar_historico_documental(historico: list[dict] | None) -> list[dict]
     novo_hist = []
     for m in historico:
         if m.get("role") == "assistant":
-            conteudo = m.get("content", "")
+            conteudo = m.get("content") or ""
             if any(marcador in conteudo for marcador in _MARCADORES_ANALITICOS):
                 novo_hist.append({"role": "assistant", "content": "[Consulta analítica sobre dados locais]"})
                 continue

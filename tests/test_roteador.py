@@ -244,3 +244,25 @@ def test_analitica_apos_covid_local():
     hist = [{"role": "user", "content": "Casos de covid?"}]
     dec = avaliar_requisicao("E a letalidade?", historico=hist)
     assert dec.rota == RotaIntencao.DADOS
+
+
+def test_continuidade_analitica_apos_mudanca_para_dengue_nao_ressuscita_srag():
+    hist = [
+        {"role": "user", "content": "Quantos casos de SRAG em 2024?"},
+        {"role": "assistant", "content": "215 casos."},
+        {"role": "user", "content": "E na dengue, quais os sintomas?"},
+        {"role": "assistant", "content": "Febre e dores..."},
+    ]
+    dec = avaliar_requisicao("E quantos óbitos?", historico=hist)
+    assert dec.rota == RotaIntencao.FORA_DE_ESCOPO
+    assert "dengue" in dec.motivo.lower()
+    assert dec.escopo.motivo_inelegibilidade is not None
+
+
+def test_analitica_fora_de_escopo_configura_motivo_inelegibilidade():
+    hist = [{"role": "user", "content": "Quantos casos de dengue?"}]
+    dec = avaliar_requisicao("Quantos casos em 2024?", historico=hist)
+    assert dec.rota == RotaIntencao.FORA_DE_ESCOPO
+    assert dec.escopo.elegivel_2a is False
+    assert dec.escopo.motivo_inelegibilidade is not None
+    assert "dengue" in dec.escopo.motivo_inelegibilidade.lower()

@@ -660,14 +660,15 @@ def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAt
     return contexto
 
 
-# Mapa de patógenos respiratórios com capítulo próprio no corpus.
+# Mapa de patógenos respiratórios com capítulo próprio no corpus e termos centrais.
 # As chaves já estão na forma normalizada por `extrasor_slots.normalizar_texto`
 # (sem acento, pontuação virou espaço): "covid-19" chega como "covid 19".
 _MAPA_SRAG_ESPECIFICO = {
-    "covid": "COVID-19", "covid 19": "COVID-19",
+    "covid": "COVID-19", "covid 19": "COVID-19", "covid19": "COVID-19",
     "coronavirus": "COVID-19", "sarscov2": "COVID-19", "sars cov 2": "COVID-19",
     "influenza": "Influenza", "gripe": "Influenza",
     "h1n1": "Influenza", "h3n2": "Influenza", "flurona": "Influenza",
+    "srag": "SRAG", "sivep": "SRAG", "sindrome respiratoria": "SRAG",
 }
 
 
@@ -680,8 +681,9 @@ def extrair_topico_ativo(historico: list[dict[str, str]] | None) -> str:
     da função) para quebrar o ciclo de imports existente.
 
     A menção mais recente prevalece: uma troca explícita de agravo
-    ("E na dengue?") atualiza o tópico. Sem menção alguma, o padrão é
-    "SRAG", o domínio central da aplicação.
+    ("E na dengue?") atualiza o tópico, e uma volta a SRAG ("Voltando a SRAG")
+    retorna ao domínio padrão. Se múltiplos agravos forem citados na mesma
+    frase, o último mencionado no texto é o selecionado.
     """
     from .roteador import _OUTROS_AGRAVOS  # lazy: quebra o ciclo de imports
 
@@ -692,19 +694,27 @@ def extrair_topico_ativo(historico: list[dict[str, str]] | None) -> str:
     for msg in historico:
         if msg.get("role") != "user":
             continue
-        texto = _norm(msg.get("content", ""))
+        texto = _norm(msg.get("content") or "")
         if not texto:
             continue
 
+        ultimo_pos = -1
+        novo_topico = None
+
         for chave, entidade in _MAPA_SRAG_ESPECIFICO.items():
-            if re.search(rf"\b{re.escape(chave)}\b", texto):
-                topico = entidade
-                break
-        else:
-            for chave in _OUTROS_AGRAVOS:
-                if re.search(rf"\b{re.escape(chave)}\b", texto):
-                    topico = chave.title()
-                    break
+            for m in re.finditer(rf"\b{re.escape(chave)}\b", texto):
+                if m.start() > ultimo_pos:
+                    ultimo_pos = m.start()
+                    novo_topico = entidade
+
+        for chave in _OUTROS_AGRAVOS:
+            for m in re.finditer(rf"\b{re.escape(chave)}\b", texto):
+                if m.start() > ultimo_pos:
+                    ultimo_pos = m.start()
+                    novo_topico = chave.title()
+
+        if novo_topico:
+            topico = novo_topico
 
     return topico
 

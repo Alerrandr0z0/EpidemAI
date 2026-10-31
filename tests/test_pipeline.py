@@ -219,3 +219,22 @@ def test_recuperar_nao_ancora_pergunta_autonoma():
     p.recuperar(q, historico=hist)
     chamada = mock_retriever.buscar.call_args[0][0]
     assert chamada == q
+
+
+def test_dependente_grupos_clinicos_e_medicamentos_sao_ancorados():
+    hist = [
+        {"role": "user", "content": "Quais os critérios de SRAG?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    assert _eh_pergunta_dependente("E em gestantes?", hist) is True
+    assert _ancorar_pergunta("E em gestantes?", hist) == "E em gestantes? SRAG"
+    assert _eh_pergunta_dependente("E quanto ao oseltamivir?", hist) is True
+
+
+def test_dependente_anafora_plural():
+    hist = [
+        {"role": "user", "content": "Quais os critérios de SRAG?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    assert _eh_pergunta_dependente(
+        "Quais as manifestações clínicas destas infecções?", hist) is True

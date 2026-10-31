@@ -378,8 +378,9 @@ async def perguntar_stream(req: Requisicao, p=Depends(exige_indice)) -> Streamin
 @router.post("/buscar")
 def buscar(req: Requisicao, p=Depends(exige_indice)) -> dict:
     """Recuperação sem LLM. Útil para ver o ranking antes de gastar uma inferência."""
+    hist = [m.model_dump() for m in req.historico] if req.historico else None
     try:
-        return p.buscar(req.mensagem)
+        return p.buscar(req.mensagem, hist)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"falha na recuperação: {e}") from e
 

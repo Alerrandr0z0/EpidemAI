@@ -341,3 +341,19 @@ def test_topico_srag_permanece_sem_troca():
 def test_topico_leptospirose():
     hist = [{"role": "user", "content": "O que causa leptospirose?"}]
     assert extrair_topico_ativo(hist) == "Leptospirose"
+
+
+def test_topico_consegue_voltar_para_srag_apos_dengue():
+    hist = [
+        {"role": "user", "content": "Quantos casos de dengue?"},
+        {"role": "assistant", "content": "Dengue não está nos dados locais."},
+        {"role": "user", "content": "Voltando a SRAG, quais os critérios?"},
+    ]
+    assert extrair_topico_ativo(hist) == "SRAG"
+
+
+def test_topico_multiplos_agravos_na_mesma_frase_escolhe_ultimo():
+    hist = [
+        {"role": "user", "content": "Estávamos falando de dengue, mas e a leptospirose?"}
+    ]
+    assert extrair_topico_ativo(hist) == "Leptospirose"

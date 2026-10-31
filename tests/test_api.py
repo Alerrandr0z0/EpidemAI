@@ -452,3 +452,16 @@ def _falha(erro):
     if erro:
         raise erro
     return "ok"
+
+
+def test_buscar_repassa_historico(cliente):
+    class DubleBuscar(Duble):
+        def buscar(self, pergunta, historico=None):
+            return {"pergunta": pergunta, "hist_recebido": historico}
+
+    r = cliente(DubleBuscar()).post("/buscar", json={
+        "mensagem": "E quando coletar?",
+        "historico": [{"role": "user", "content": "Critérios de SRAG"}]
+    })
+    assert r.status_code == 200
+    assert r.json().get("hist_recebido") is not None
