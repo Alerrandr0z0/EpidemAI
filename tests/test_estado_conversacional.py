@@ -283,3 +283,61 @@ def test_pergunta_conceitual_ou_documental_nao_e_continuacao():
 
 
 
+
+
+# ---------- rastreamento de tópico epidemiológico ativo ----------
+
+from epidemai.estado_conversacional import extrair_topico_ativo
+
+
+def test_topico_padrao_sem_historico():
+    assert extrair_topico_ativo(None) == "SRAG"
+    assert extrair_topico_ativo([]) == "SRAG"
+
+
+def test_topico_padrao_historico_so_assistente():
+    hist = [{"role": "assistant", "content": "Resposta sobre notificações."}]
+    assert extrair_topico_ativo(hist) == "SRAG"
+
+
+def test_topico_dengue_detectado():
+    hist = [{"role": "user", "content": "Quantos casos de dengue em 2024?"}]
+    assert extrair_topico_ativo(hist) == "Dengue"
+
+
+def test_topico_covid_detectado():
+    hist = [{"role": "user", "content": "Quais os sintomas da covid-19?"}]
+    assert extrair_topico_ativo(hist) == "COVID-19"
+
+
+def test_topico_influenza_detectado_como_entidade_propria():
+    hist = [{"role": "user", "content": "Como tratar a influenza sazonal?"}]
+    assert extrair_topico_ativo(hist) == "Influenza"
+
+
+def test_topico_gripe_colapsa_em_influenza():
+    hist = [{"role": "user", "content": "Casos de gripe em Mossoró?"}]
+    assert extrair_topico_ativo(hist) == "Influenza"
+
+
+def test_topico_atualiza_para_mais_recente():
+    hist = [
+        {"role": "user", "content": "Quais casos de SRAG em Mossoró?"},
+        {"role": "assistant", "content": "215 casos."},
+        {"role": "user", "content": "E na dengue, quais os sintomas?"},
+    ]
+    assert extrair_topico_ativo(hist) == "Dengue"
+
+
+def test_topico_srag_permanece_sem_troca():
+    hist = [
+        {"role": "user", "content": "Quais os critérios de SRAG?"},
+        {"role": "assistant", "content": "SRAG é definido como..."},
+        {"role": "user", "content": "E quando coletar amostras?"},
+    ]
+    assert extrair_topico_ativo(hist) == "SRAG"
+
+
+def test_topico_leptospirose():
+    hist = [{"role": "user", "content": "O que causa leptospirose?"}]
+    assert extrair_topico_ativo(hist) == "Leptospirose"

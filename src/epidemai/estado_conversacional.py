@@ -660,6 +660,55 @@ def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAt
     return contexto
 
 
+# Mapa de patógenos respiratórios com capítulo próprio no corpus.
+# As chaves já estão na forma normalizada por `extrasor_slots.normalizar_texto`
+# (sem acento, pontuação virou espaço): "covid-19" chega como "covid 19".
+_MAPA_SRAG_ESPECIFICO = {
+    "covid": "COVID-19", "covid 19": "COVID-19",
+    "coronavirus": "COVID-19", "sarscov2": "COVID-19", "sars cov 2": "COVID-19",
+    "influenza": "Influenza", "gripe": "Influenza",
+    "h1n1": "Influenza", "h3n2": "Influenza", "flurona": "Influenza",
+}
+
+
+def extrair_topico_ativo(historico: list[dict[str, str]] | None) -> str:
+    """Retorna o patógeno/agravo em foco no histórico, ou "SRAG" como padrão.
+
+    Analisa APENAS mensagens com role == "user" em ordem cronológica.
+    Usa _norm (normalização de extrasor_slots) já presente no módulo;
+    importa os dicionários canônicos de roteador via import lazy (dentro
+    da função) para quebrar o ciclo de imports existente.
+
+    A menção mais recente prevalece: uma troca explícita de agravo
+    ("E na dengue?") atualiza o tópico. Sem menção alguma, o padrão é
+    "SRAG", o domínio central da aplicação.
+    """
+    from .roteador import _OUTROS_AGRAVOS  # lazy: quebra o ciclo de imports
+
+    if not historico:
+        return "SRAG"
+
+    topico = "SRAG"
+    for msg in historico:
+        if msg.get("role") != "user":
+            continue
+        texto = _norm(msg.get("content", ""))
+        if not texto:
+            continue
+
+        for chave, entidade in _MAPA_SRAG_ESPECIFICO.items():
+            if re.search(rf"\b{re.escape(chave)}\b", texto):
+                topico = entidade
+                break
+        else:
+            for chave in _OUTROS_AGRAVOS:
+                if re.search(rf"\b{re.escape(chave)}\b", texto):
+                    topico = chave.title()
+                    break
+
+    return topico
+
+
 def resolver_turno_com_historico(
     pergunta_atual: str,
     historico: list[dict[str, str]] | None,
