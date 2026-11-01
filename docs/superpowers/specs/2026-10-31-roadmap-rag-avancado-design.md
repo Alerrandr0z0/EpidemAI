@@ -48,17 +48,19 @@ Para mitigar riscos e manter a suíte de testes 100% verde a cada entrega, as 4 
   [Contexto Clínico: Guia Vigilância Integrada Covid/Influenza | Capítulo: INFLUENZA SAZONAL | Agravo: SRAG/Influenza | Nível: Hospitalar]
   {corpo_original_do_chunk}
   ```
+- **Estado atual medido (2026-11-01):** o índice **já grava** um prefixo em `texto` (`indexar.py:374-376`): `ctx = f"{nome}. {' > '.join(trilha)}."` — breadcrumb com o *stem* do arquivo (nomes diacríticos-perdidos, truncados a 40 chars) e o capítulo. Embeddings e BM25 já rodam sobre esse `texto`. O delta desta fase é **substituir** o breadcrumb pelo cabeçalho canônico abaixo (guia real vindo de `ficha.json`), **não** criar um prefixo do zero.
 - **Mecanismo:** 
-  - Atualização do pipeline de indexação em `src/epidemai/indexar.py`.
-  - Re-computação da matriz de embeddings densos do Bekko (`emb_bekko-embedding-v1-a25m_*.npy`) e do índice BM25s.
-  - Manutenção do campo `texto_original` para exibição limpa no frontend, enquanto `texto_indexado` recebe o prefixo contextual.
+  - Atualização do pipeline de indexação em `src/epidemai/indexar.py` (função `montar_contexto`).
+  - Re-computação da matriz de embeddings densos do Bekko (`emb_bekko-embedding-v1-a25m_*.npy`) e BM25s — automático: o corpus hash do cache muda com o novo `texto`.
+  - Exibição limpa **não exige campo novo** (`texto_original`): citação e `SearchHit` já usam os campos estruturados (`corpo`, `guia`, `capitulo`, `secao`) e o frontend nunca mostra `texto`.
+  - *Agravo/Tipo/Nível* extras do exemplo abaixo: `Agravo` = `trilha[0]` (o capítulo); `Tipo` limitado a um mapa canônico de 3 entradas respiratórias; *Nível* fora do escopo desta fase (extensão futura no léxico da Fase 3).
 - **Impacto em CPU / RAM:** Zero acréscimo de RAM ou latência em tempo de execução; ganho brutal de precisão semântica na primeira etapa de busca.
 
 ### Fase 2: *ColBERT Ultraleve* via FastEmbed/ONNX (`retrieval.py`)
 - **Modelo Selecionado:** `answerdotai/answerai-colbert-small-v1`
   - Parâmetros: 33 Milhões (~130 MB).
   - Dimensões de vetor por token: 96 dimensões (redução de 25% em memória em relação ao ColBERT padrão).
-  - Suporte a Português: Validado no benchmark mMARCO.
+  - Suporte a Português: base multilingual; **a validar com o gabarito próprio** (`data/perguntas_dominio_v2.json`) antes de virar o motor default — o modelo foi treinado em MS MARCO (inglês), e a alegação de validação em mMARCO-PT não está comprovada para esta versão.
 - **Execução:** 
   - Execução via `fastembed` / `onnxruntime` com aceleração nativa **AVX2 + AVX-VNNI** do Core i5-12450H.
   - Reranker opcional comutável via variável de ambiente `EPIDEMAI_RERANK_ENGINE="colbert"` (fallback seguro para `cross-encoder` legado).
@@ -76,16 +78,18 @@ Para mitigar riscos e manter a suíte de testes 100% verde a cada entrega, as 4 
   - Chunks conectados aos nós de maior probabilidade recebem boost associativo em um único passo matricial (< 10 ms em CPU).
 - **Determinismo:** 100% determinístico e auditável via pesos matemáticos de arestas.
 
-### Fase 4: *SURE-RAG / NLI Entailment Filter* (`guard.py` / `pipeline.py`)
-- **Conceito:** Micro-modelo de Inferência em Linguagem Natural (NLI) rodando em ONNX (ex.: MobileBERT-NLI ou DeBERTa-small quantizado, ~40 MB).
-- **Atuação:** Valida se os chunks selecionados possuem relação de *Entailment* (Implicação) ou se são *Contradições / Neutros* em relação à pergunta clínica antes de entrar no prompt do LLM.
+### Fase 4: *SURE-RAG / NLI Entailment Filter* (`nli.py` / `pipeline.py`)
+- **Conceito:** Micro-modelo de Inferência em Linguagem Natural (NLI) rodando em ONNX dinamicamente quantizado (INT8).
+- **Modelo (correção 2026-11-01):** `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` — XNLI cobre **português**. MobileBERT-NLI (inglês) **não atende** a um corpus em PT e foi descartado. Tamanho real: ~110–150 MB em INT8 (mDeBERTa-v3-base ≈ 279M parâmetros), não os ~40 MB especulados antes.
+- **Formulação:** premissa = `corpo` do chunk; hipótese = pergunta do usuário (topical match assintótico). Rótulos XNLI: `entailment` mantém o chunk; `neutral`/`contradiction` descartam.
+- **Atuação:** Valida se os chunks selecionados sustentam a pergunta clínica antes de entrar no prompt do LLM. Acoplamento em `pipeline.py` (entre `Retriever.buscar` e `build_context`); `guard.py`/`CitationGuard` permanece pós-LLM, intocado.
 
 ---
 
 ## 4. Requisitos e Restrições de Engenharia
 
 1. **Hardware Alvo:** Intel Core i5-12450H (4 P-cores + 4 E-cores, AVX2, AVX-VNNI, sem AVX-512).
-2. **Orçamento de RAM:** O acréscimo total somado de todas as fases não deve exceder 500 MB de RAM.
+2. **Orçamento de RAM:** O acréscimo total somado de todas as fases não deve exceder 500 MB de RAM. Contagem real: Fase 2 ≈ 250 MB (pesos ONNX ~130 MB + índice multi-vetorial ~80 MB + libs onnxruntime/fastembed ~40 MB), Fase 3 ≈ 15 MB (matriz esparsa CSR), Fase 4 ≈ 150 MB (ONNX INT8 do mDeBERTa + tokenizer). Total ≈ 415 MB **antes** das libs compartilhadas — ok com margem, mas cada fase precisa medir RSS no benchmark.
 3. **Auditabilidade Estrita:** A proveniência de cada trecho (Página, Capítulo, Guia) deve permanecer idêntica para o contrato com o `SRAGFront`.
 4. **Retrocompatibilidade:** A suíte de 521 testes unitários e de integração deve permanecer verde a cada fase concluída.
 
