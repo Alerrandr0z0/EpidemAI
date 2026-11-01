@@ -1,12 +1,12 @@
-# Roadmap de RAG Clínico Avançado em CPU — Plano de Implementação (v2)
+# Roadmap de RAG Clínico Avançado em CPU — Plano de Implementação (v3)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implementar o RAG Clínico de 2ª Geração do EpidemAI no Intel Core i5-12450H (AVX2/AVX-VNNI): (1) cabeçalho canônico de Contextual Chunking, (2) reranker ColBERT ultraleve via FastEmbed/ONNX, (3) difusão associativa HippoRAG com Personalized PageRank em SciPy, (4) filtro NLI pré-LLM.
+**Goal:** Implementar o RAG Clínico de 2ª Geração do EpidemAI no Intel Core i5-12450H (AVX2/AVX-VNNI): (1) cabeçalho canônico de Contextual Chunking, (2) reranker ColBERT ultraleve via FastEmbed/ONNX, (3) difusão associativa HippoRAG com Personalized PageRank em SciPy. A Fase 4 (NLI) foi **medida e cancelada** em 2026-11-01 — ver `data/sweep/nli_2026-11-01.md`.
 
 **Architecture:** Cada fase é um deploy independente atrás de feature flag com **default no motor legado**; o gabarito de 24 perguntas (`data/perguntas_dominio_v2.json`) é a régua de aceite de cada fase. A suíte de pytest roda **sem modelo, índice nem LLM** (conftest troca o lado denso por vetor determinístico) — todo teste de comportamento de modelo é feito com mock, e a validação real acontece nos scripts de avaliação fora da suíte.
 
-**Tech Stack:** Python 3.12, SQLite, FastEmbed (Late Interaction) + ONNX Runtime, SciPy (CSR/PPR), mDeBERTa-v3-XNLI (INT8 ONNX), Pytest.
+**Tech Stack:** Python 3.12, SQLite, FastEmbed (Late Interaction) + ONNX Runtime, SciPy (CSR/PPR), Pytest. (Sem mDeBERTa/NLI — fase cancelada.)
 
 **Spec:** `docs/superpowers/specs/2026-10-31-roadmap-rag-avancado-design.md`
 
@@ -16,12 +16,12 @@
 - Testes do formato de `texto` vivem em `tests/conftest.py:72-75` (`_texto` reproduz o que `indexar.py` grava) — qualquer mudança de formato **tem que** atualizar esse seam na mesma task, ou a suíte quebra.
 - Gabarito existente: 24 perguntas com chunk ids esperados em `data/perguntas_dominio_v2.json`. Chunk ids sobrevivem à reindexação (ordem de inserção é estável).
 - Rerank atual: `Retriever.rerank()` (`retrieval.py:364-384`) sobre `unicamp-dl/mMiniLM-L6-v2-pt-v2` com flag `EPIDEMAI_RERANK`.
-- `guard.py` (CitationGuard) é pós-LLM e **não** recebe o filtro NLI — o filtro fica por conta própria em `nli.py`, acoplado ao `pipeline.py`.
+- `guard.py` (CitationGuard) é pós-LLM e permanece **intocado**: a alternativa de gate pré-LLM foi medida e descartada (ver Task 4 — NLI cancelado; o cross-encoder de rerank já cobre o caso com 0 MB extra).
 
 ## Global Constraints
 
 - Hardware: Intel Core i5-12450H — AVX2 e AVX-VNNI; sem AVX-512, sem GPU.
-- Orçamento de RAM: acréscimo total das fases ≤ 500 MB; contagem real ≈ 415 MB (Fase 2 ≈ 250, Fase 3 ≈ 15, Fase 4 ≈ 150). RSS medido no benchmark de cada fase.
+- Orçamento de RAM: acréscimo total das fases ≤ 500 MB; contagem após medição: Fase 2 ≈ 250 MB + Fase 3 ≈ 15 MB = **≈ 265 MB** (Fase 4 cancelada: NLI custaria +187 a +622 MB por AUC ≤ 0,61). RSS medido no benchmark de cada fase.
 - Integridade de testes: os 521 testes existentes permanecem verdes ao fim de **cada task**, com `pytest tests -q` rodando sem modelo/índice/LLM.
 - Auditabilidade: proveniência (Guia, Capítulo, Seção, Página) intacta para o `SRAGFront`; campos estruturados do `SearchHit` não mudam.
 - Respostas: 100% lastreadas no contexto, `CitationGuard` aprovado — nenhuma fase remove essa verificação.
@@ -33,29 +33,30 @@
 1. **Reindexação não quebra `gate()` nem infla chunks** → Task 1: teste do cabeçalho exato + suíte integral + `gate()` real na reindexação.
 2. **ColBERT INT8: ≤ 150 MB RAM e p50 < 150 ms para 30 candidatos** → Task 2: benchmark (script da Task 0) quando `EPIDEMAI_RERANK_ENGINE=colbert`; na suíte, só o dispatch determinístico com motor falso.
 3. **PPR em CSR esparso, < 10 ms** → Task 3: invariantes matemáticos determinísticos na suíte; tempo real só no benchmark fora da suíte.
-4. **NLI não descarta chunks legítimos com formulação indireta** → Task 4: 0 descartes dos chunks do gabarito, medidos no script da Task 0; na suíte, mock do classificador.
-5. **Rollback para o motor legado sempre disponível** → Tasks 2/3/4: teste de defaults (`Settings()` sem env: `rerank_engine=="cross-encoder"`, `hippo_enabled is False`, `nli_filter is False`).
+4. **NLI descartado por medição (2026-11-01)** → Task 4 removida: com pergunta como hipótese, NLI tem AUC ≤ 0,61 (MiniLMv2-L6 int8) e o mDeBERTa rejeita 100% dos chunks do gabarito; o cross-encoder de produção já separa melhor (AUC 0,798) a 0 MB extra. Evidência: `data/sweep/nli_2026-11-01.md`.
+5. **Rollback para o motor legado sempre disponível** → Tasks 2/3: teste de defaults (`Settings()` sem env: `rerank_engine=="cross-encoder"`, `hippo_enabled is False`).
 
 ---
 
-### Task 0: Harness de avaliação com o gabarito existente (`scripts/avaliar_rag.py`)
+### Task 0: Agregados @1/@3/@5 no harness existente (`experiments/avaliar.py`)
 
 **Files:**
-- Create: `scripts/avaliar_rag.py`
+- Modify: `experiments/avaliar.py` (já rodado por `make avaliar`; hoje imprime diagnóstico por pergunta/faixa de rank)
 
 **Interfaces:**
-- Consumes: `Retriever` (`src/epidemai/retrieval.py`), `data/perguntas_dominio_v2.json` (lista de `{pergunta, tema, gabarito: list[int]}`).
-- Produces: comando `python scripts/avaliar_rag.py [--limite N]` → tabela por pergunta (rank do melhor chunk do gabarito, rank do pior, ausentes) + agregados `@1 @3 @5` (fração de perguntas com ≥1 chunk do gabarito no top-k) + ms p50 de busca e ms p50 de rerank (via `Retriever.rerank` isolado). Reúso nas Tasks 1, 2, 3, 4.
+- Consumes: `run(caminho_gabarito, db, cache_dir)` existente; `data/perguntas_dominio_v2.json` (24 perguntas com `gabarito: list[int]`).
+- Produces: `run()` passa a imprimir (e devolver no dict) agregados `@1 @3 @5` — fração de perguntas com ≥1 chunk do gabarito no top-k — e `ms p50` de busca e de rerank. Mesmo comando `make avaliar` usado como aceite nas Tasks 1-3.
 
-- [ ] **Step 1: Escrever o script** (~60-80 linhas): carrega gabarito, chama `Retriever().buscar(p, top_k=50)` por pergunta, computa ranks de ids do gabarito, imprime agregados.
-- [ ] **Step 2: Smoke test fora da suíte**
-  Run: `python scripts/avaliar_rag.py --limite 5`
-  Expected: tabela com 5 perguntas e agregados numéricos (ex.: `@1 0.6 | @3 0.8 | @5 0.8 | p50 busca 240 ms`). Não é teste de pytest — exige índice real + modelos no ambiente.
-- [ ] **Step 3: Baseline antes da Fase 1** — Rodar completo e registrar números no commit:
+- [ ] **Step 1: Estender `run()`** com o agregado @k e os p50 (o rank por pergunta já é calculado em `ranquear`; falta agregar e imprimir no bloco final).
+- [ ] **Step 2: Baseline fora da suíte**:
   ```bash
-  python scripts/avaliar_rag.py > data/sweep/baseline_$(date +%F).txt
-  git add scripts/avaliar_rag.py data/sweep/baseline_*.txt
-  git commit -m "eval(harness): avaliador @1/@3/@5 sobre o gabarito de dominio (24 perguntas) + baseline"
+  make avaliar | tee data/sweep/baseline_$(date +%F).txt
+  ```
+  Expected: bloco `AGREGADOS @1 … @3 … @5 … p50 busca … p50 rerank …`. Exige índice + modelos reais (não roda na suíte de 521).
+- [ ] **Step 3: Commit**
+  ```bash
+  git add experiments/avaliar.py data/sweep/baseline_*.txt
+  git commit -m "eval(harness): agregados @1/@3/@5 e p50 de busca/rerank no make avaliar + baseline"
   ```
 
 ---
@@ -100,7 +101,7 @@
 - [ ] **Step 6: Reindexação real + gate + gabarito** (fora da suíte, ~1 h de docling; PDFs de `docs/`):
   ```bash
   python -m epidemai.indexar --forcar        # gate() TEM que aprovar (troca atômica)
-  python scripts/avaliar_rag.py              # @1/@3/@5 ≥ baseline da Task 0
+  make avaliar                               # @1/@3/@5 ≥ baseline da Task 0
   ```
   Expected: gate aprova (`índice vigente preservado` NÃO aparecer); @1/@3/@5 não pioram — é a métrica do Review Focus 1. Se @ cair, reportar no commit e NÃO virar default sem validação.
 - [ ] **Step 7: Commit**
@@ -147,8 +148,8 @@
 
   def test_maxsim_soma_maximos_por_token_da_query():
       q = np.array([[1.0, 0.0], [0.0, 1.0]])          # 2 tokens, dim 2
-      d = np.array([[0.0, 1.0], [1.0, 0.0]])          # doc: token1 casa exato, token2 ortogonal
-      assert pontuar_maxsim(q, d) == np.float32(1.5).item()
+      d = np.array([[0.0, 1.0], [1.0, 0.0]])          # cada token da query tem um par cosseno 1.0 no doc
+      assert pontuar_maxsim(q, d) == 2.0               # soma dos máximos (1.0 + 1.0)
 
   def test_maxsim_deterministico_em_dim_96():
       rng = np.random.default_rng(7)
@@ -165,7 +166,7 @@
 - [ ] **Step 5: Suíte integral** — Run: `python -m pytest tests -q` — Expected: 521 + 2 + demais PASS.
 - [ ] **Step 6: Gabarito + benchmark (fora da suíte, i5-12450H)**:
   ```bash
-  EPIDEMAI_RERANK_ENGINE=colbert python scripts/avaliar_rag.py
+  EPIDEMAI_RERANK_ENGINE=colbert make avaliar
   ```
   Aceite (Review Focus 2): @1/@3/@5 **não pioram** vs baseline e p50 de rerank < 150 ms para ≤ 30 candidatos. Se o ColBERT perder em PT (base MS MARCO/EN — risco declarado no spec), o default permanece `cross-encoder` e a conclusão entra no commit; o flag fica como caminho de baixa latência documentado.
 - [ ] **Step 7: Commit**
@@ -252,8 +253,8 @@
 - [ ] **Step 4: Integrar boost + flag** — patch no `buscar` conforme Integração; Run: `python -m pytest tests -q` — Expected: integral PASS (521 + anteriores + novos).
 - [ ] **Step 5: Gabarito on/off (fora da suíte)**:
   ```bash
-  EPIDEMAI_HIPPO=1 python scripts/avaliar_rag.py > data/sweep/hippo_on.txt
-  python scripts/avaliar_rag.py > data/sweep/hippo_off.txt
+  EPIDEMAI_HIPPO=1 make avaliar > data/sweep/hippo_on.txt
+  make avaliar > data/sweep/hippo_off.txt
   ```
   Aceite (Review Focus 3): @ não piora e o passo matricial < 10 ms (medido no benchmark; na suíte só os invariantes). Se não ganhar, **não vira default** — concluído no commit.
 - [ ] **Step 6: Commit**
@@ -264,78 +265,26 @@
 
 ---
 
-### Task 4 (Fase 4): Filtro NLI pré-LLM (`nli.py`, hook no `pipeline.py`)
+### Task 4 (Fase 4): NLI pré-LLM — CANCELADA por medição (2026-11-01)
 
-**Files:**
-- Modify: `src/epidemai/config.py`, `src/epidemai/pipeline.py` (~205-225, método que chama `self._retriever.buscar(...)` na linha 211)
-- Create: `src/epidemai/nli.py`, `tests/test_nli.py`
+Nenhum código entra nesta fase. A decisão tem evidência registrada em `data/sweep/nli_2026-11-01.md` (script `experiments/exp_nli.py`; 24 perguntas do gabarito, 248 pares):
 
-**Interfaces:**
-- Consumes: `SearchHit.corpo` (premissa), pergunta (hipótese); `settings.cache_dir` para o ONNX quantizado; onnxruntime da Task 2.
-- Produces:
-  ```python
-  # nli.py
-  class FiltroNLI:
-      def __init__(self, modelo: str, caminho_cache: Path) -> None
-      def carregar(self) -> None     # lazy; exporta/quantiza ONNX (INT8 via quantize_dynamic) na 1ª execução
-      def classificar(self, premissa: str, hipotese: str) -> str    # 'entailment' | 'neutro' | 'contradicao'
-      def filtrar(self, pergunta: str, hits: list[SearchHit]) -> tuple[list[SearchHit], dict]
-          # premissa = h.corpo; hipótese = pergunta textual; descarta 'neutro'/'contradicao'
-          # dict de relatório: {"avaliados": n, "descartados": n, por_label: {...}}
-  ```
-  - **Config:** `nli_filter: bool = _bool("EPIDEMAI_NLI_FILTER", False)`; `nli_model: str = os.environ.get("EPIDEMAI_NLI_MODEL", "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7")` (PT-capável — correção do spec 2026-11-01).
-  - **Hook no `pipeline.py`** logo após `hits = self._retriever.buscar(_ancorar_pergunta(...), topico=topico)`:
-    ```python
-    if self.cfg.nli_filter:
-        hits, _relatorio_nli = self._filtro_nli().filtrar(pergunta, hits)   # singleton lazy como self._ce
-    ```
-    `guard.py`/CitationGuard intocado (pós-LLM).
+| modelo | disco | RAM pico | lat p50 | mantém positivos do gabarito | AUC |
+|---|---:|---:|---:|---:|---:|
+| NLI MiniLMv2-L6-mnli-xnli int8 (107M) | 107 MB | +187 MB | 12 ms | 55,4% | 0,607 |
+| NLI mDeBERTa-v3-base-xnli int8 (279M) | 338 MB | +622 MB | 144–159 ms | **0,0%** | 0,239–0,531 |
+| CE produção `mMiniLM-L6-v2-pt-v2` (já carregado) | 428 MB fp32 | **0 MB marginal** | 24 ms | 60,7% | **0,798** |
 
-- [ ] **Step 1: Testes (RED)** — `tests/test_nli.py` (sem modelo — suíte não baixa pesos; a pureza fica em funções de módulo e o modelo deriva dentro da classe):
-  ```python
-  from epidemai.retrieval import SearchHit
-  from epidemai.nli import filtrar_hits
-
-  def hit(corpo: str) -> SearchHit:
-      return SearchHit(chunk_id=7, score=1.0, titulo="T", contexto="C", corpo=corpo,
-                       guia="G", capitulo="CAP", secao="S")
-
-  def test_descarta_quando_nao_entailment():
-      saida, rel = filtrar_hits("quais critérios definem um caso de SRAG?",
-                                [hit("O mosquito Aedes aegypti transmite dengue.")],
-                                classificador=lambda p, h: "neutro")
-      assert saida == [] and rel["descartados"] == 1
-
-  def test_mantem_entailment_e_relatorio():
-      saida, rel = filtrar_hits("qual o agente etiológico da dengue?",
-                                 [hit("A dengue é causada pelo mosquito Aedes aegypti.")],
-                                 classificador=lambda p, h: "entailment")
-      assert len(saida) == 1 and rel["descartados"] == 0
-
-  def test_flag_default_off():
-      from epidemai.config import Settings
-      s = Settings()
-      assert s.nli_filter is False and "mDeBERTa" in s.nli_model   # Review Focus 4/5
-  ```
-  Assinatura decidida: `filtrar_hits(pergunta: str, hits: list[SearchHit], classificador: Callable[[str, str], str]) -> tuple[list[SearchHit], dict]` (função de módulo pura, testada com classificador injetado) e `hit_pertinente(classificador, corpo, pergunta) -> bool`; `FiltroNLI.filtrar` delega a ela com `self.classificar`. A verificação de zero-falsos-descartes (Review Focus 4) é aceita offline no Step 5.
-- [ ] **Step 2: Rodar e validar falha** — Run: `python -m pytest tests/test_nli.py -q` — Expected: FAIL `No module named 'epidemai.nli'`.
-- [ ] **Step 3: Implementar `nli.py`** — `hit_pertinente` = `classificar(corpo[:512], pergunta[:128]) == "entailment"` (limites de tokens fixados: premissa 512 chars truncados, hipótese = 128); exportação ONNX em `carregar()` com `torch.onnx.export` + `quantize_dynamic`; labels XNLI mapeados `{0: 'contradicao', 1: 'neutro', 2: 'entailment'}` (ordem do config do modelo).
-- [ ] **Step 4: Hook + suíte GREEN** — patch do `pipeline.py` conforme Interfaces; Run: `python -m pytest tests -q` — Expected: integral PASS.
-- [ ] **Step 5: Gabarito com filtro (fora da suíte)**:
-  ```bash
-  EPIDEMAI_NLI_FILTER=1 python scripts/avaliar_rag.py
-  ```
-  Aceite: **0 chunks do gabarito descartados** (Review Focus 4 — formulação indireta sobrevive) e @1/@3/@5 não pioram. Contrário → flag permanece False e conclusão no commit.
-- [ ] **Step 6: Commit**
-  ```bash
-  git add src/epidemai/config.py src/epidemai/nli.py src/epidemai/pipeline.py tests/test_nli.py
-  git commit -m "feat(nli): filtro de implicacao logica pre-LLM em ONNX INT8 (XNLI pt) com flag EPIDEMAI_NLI_FILTER"
-  ```
+- O mDeBERTa rejeita **100% dos chunks do gabarito** (falso-descarte 56/56) — esvaziaria o contexto em produção.
+- 4 formulações de hipótese testadas (pergunta verbatim, "Informações sobre…", "Este texto responde…", pergunta na premissa): nenhuma passa de AUC 0,61.
+- Modelo menor pesquisado e testado: `multilingual-MiniLMv2-L6-mnli-xnli` (107M) é o menor NLI multilíngue 3-classes credível (o PT `bert-base-portuguese-cased-nli-assin-2` é BertModel/ST sem cabeça). Menor não resolve — a limitação é da tarefa.
+- O cross-encoder de produção **já é o melhor gate** e custa 0 MB extra; `Horizon-Labs/multilingual-reranker-small` (AUC 0,864) custa +451 MB e 81 ms — não compensa.
+- **Follow-up opcional (fora deste plano):** piso *relativo* no score do rerank existente, calibrado em `make avaliar` — implementar apenas se o harness mostrar ganho de contexto sem falso-descarte.
 
 ---
 
 ## Notas de execução
 
-- Ordem: Task 0 → 1 → 2 → 3 → 4. A Fase 1 antes das demais é pré-requisito do token de escopo; as Fases 3/4 consomem o léxico/mensuração das anteriores.
-- `scripts/avaliar_rag.py` e reindexação NÃO entram na suíte de 521 (exigem índice, modelos e ~1 h); são gates manuais com saída registrada em `data/sweep/`.
+- Ordem: Task 0 → 1 → 2 → 3. A Fase 1 antes das demais é pré-requisito do token de escopo; a Fase 3 consome o léxico/mensuração da anterior. A Task 4 é registro da decisão de cancelamento do NLI (sem código).
+- `make avaliar` (harness `experiments/avaliar.py`) e reindexação NÃO entram na suíte de 521 (exigem índice, modelos e ~1 h); são gates manuais com saída registrada em `data/sweep/`.
 - Backmatter (139 chunks de referências) e dedup continuam valendo — nenhum filtro novo os substitui.

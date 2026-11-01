@@ -35,7 +35,8 @@ Para mitigar riscos e manter a suíte de testes 100% verde a cada entrega, as 4 
 [ Fase 3: HippoRAG em Grafo ]   ──► (Raciocínio multi-capítulo via Personalized PageRank em SciPy, <10ms)
               │
               ▼
-[ Fase 4: NLI Entailment Filter ]──► (Filtro de implicação lógica pré-LLM contra alucinações residuais)
+[ Fase 4: NLI Entailment ]      ──► DESCARTADA em 2026-11-01: AUC ≤ 0,61 e +187–622 MB medidos;
+                                    o cross-encoder de produção já separa melhor (AUC 0,798, 0 MB extra)
 ```
 
 ---
@@ -78,18 +79,21 @@ Para mitigar riscos e manter a suíte de testes 100% verde a cada entrega, as 4 
   - Chunks conectados aos nós de maior probabilidade recebem boost associativo em um único passo matricial (< 10 ms em CPU).
 - **Determinismo:** 100% determinístico e auditável via pesos matemáticos de arestas.
 
-### Fase 4: *SURE-RAG / NLI Entailment Filter* (`nli.py` / `pipeline.py`)
-- **Conceito:** Micro-modelo de Inferência em Linguagem Natural (NLI) rodando em ONNX dinamicamente quantizado (INT8).
-- **Modelo (correção 2026-11-01):** `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` — XNLI cobre **português**. MobileBERT-NLI (inglês) **não atende** a um corpus em PT e foi descartado. Tamanho real: ~110–150 MB em INT8 (mDeBERTa-v3-base ≈ 279M parâmetros), não os ~40 MB especulados antes.
-- **Formulação:** premissa = `corpo` do chunk; hipótese = pergunta do usuário (topical match assintótico). Rótulos XNLI: `entailment` mantém o chunk; `neutral`/`contradiction` descartam.
-- **Atuação:** Valida se os chunks selecionados sustentam a pergunta clínica antes de entrar no prompt do LLM. Acoplamento em `pipeline.py` (entre `Retriever.buscar` e `build_context`); `guard.py`/`CitationGuard` permanece pós-LLM, intocado.
+### Fase 4: *SURE-RAG / NLI Entailment Filter* — **DESCARTADA (medida em 2026-11-01)**
+
+- **Medição:** `experiments/exp_nli.py` sobre o gabarito de 24 perguntas (248 pares; negativos = chunks do gabarito de *outras* perguntas, i.e., distratores de outro agravo). Relatório completo em `data/sweep/nli_2026-11-01.md`.
+- **RAM:** MiniLMv2-L6-mnli-xnli int8 (107M) = 107 MB em disco, **+187 MB RSS**, 12 ms/par; mDeBERTa-v3-base-xnli int8 (279M) = 338 MB, **+622 MB RSS**, 144–159 ms/par. O "~40 MB" original era irreal; mesmo o "~150 MB" não se confirmou.
+- **Benefício (AUC relevante vs distrator):** MiniLM 0,607 (moeda); mDeBERTa 0,239–0,531 — este rejeita **100% dos chunks do gabarito** (falso-descarte 56/56) e esvaziaria o contexto em produção. Testadas 4 formulações de hipótese (pergunta verbatim, "Informações sobre…", "Este texto responde…", pergunta na premissa): nenhuma separa.
+- **Modelo menor existe e foi testado:** `multilingual-MiniLMv2-L6-mnli-xnli` (107M) é o menor NLI multilíngue 3-classes credível; o PT-específico `bert-base-portuguese-cased-nli-assin-2` não tem cabeça de classificação (BertModel/ST). Menor não resolve — a limitação é de tarefa, não de tamanho.
+- **Alternativa que já existe:** o cross-encoder de rerank de produção (`unicamp-dl/mMiniLM-L6-v2-pt-v2`, **já carregado**, custo marginal 0 MB) separa melhor: AUC 0,798, descarta 84,9% dos distratores mantendo 60,7% dos positivos. O `Horizon-Labs/multilingual-reranker-small` chega a AUC 0,864, mas custa +451 MB e 81 ms/par.
+- **Decisão:** a Fase 4 do roadmap fica **cancelada**. Se um gate for desejado, a única opção honesta é um piso *relativo* no score do rerank existente, calibrado no harness `make avaliar` — sem modelo novo. Não há `nli.py` nem dependência nova.
 
 ---
 
 ## 4. Requisitos e Restrições de Engenharia
 
 1. **Hardware Alvo:** Intel Core i5-12450H (4 P-cores + 4 E-cores, AVX2, AVX-VNNI, sem AVX-512).
-2. **Orçamento de RAM:** O acréscimo total somado de todas as fases não deve exceder 500 MB de RAM. Contagem real: Fase 2 ≈ 250 MB (pesos ONNX ~130 MB + índice multi-vetorial ~80 MB + libs onnxruntime/fastembed ~40 MB), Fase 3 ≈ 15 MB (matriz esparsa CSR), Fase 4 ≈ 150 MB (ONNX INT8 do mDeBERTa + tokenizer). Total ≈ 415 MB **antes** das libs compartilhadas — ok com margem, mas cada fase precisa medir RSS no benchmark.
+2. **Orçamento de RAM:** O acréscimo total somado de todas as fases não deve exceder 500 MB de RAM. Contagem após a medição de 2026-11-01: Fase 2 ≈ 250 MB (pesos ONNX ~130 MB + índice multi-vetorial ~80 MB + libs onnxruntime/fastembed ~40 MB), Fase 3 ≈ 15 MB (matriz esparsa CSR), **Fase 4 cancelada (NLI não entrega separação: AUC ≤ 0,61; custaria +187 a +622 MB)**. Total previsto ≈ 265 MB. Cada fase mede RSS no benchmark; teto de 500 MB folgado.
 3. **Auditabilidade Estrita:** A proveniência de cada trecho (Página, Capítulo, Guia) deve permanecer idêntica para o contrato com o `SRAGFront`.
 4. **Retrocompatibilidade:** A suíte de 521 testes unitários e de integração deve permanecer verde a cada fase concluída.
 
