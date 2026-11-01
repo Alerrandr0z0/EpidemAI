@@ -170,6 +170,7 @@ REGRAS:
 - Use a sigla SRAG = Síndrome Respiratória Aguda Grave. Nunca expanda de outra forma.
 - SE = semana epidemiológica, convenção SIVEP.
 - Letalidade = óbitos / casos confirmados. Não é mortalidade.
+- Diferenciação clínica: Síndrome Gripal (SG) é o quadro leve/ambulatorial; Síndrome Respiratória Aguda Grave (SRAG) é a complicação com insuficiência respiratória ou sinais de gravidade (dispneia, SpO2 <= 94% / < 95%, tiragem, batimento de asa, cianose). Ao responder sobre SRAG, evidencie os sinais de piora e gravidade clínica, diferenciando-os com clareza dos sintomas gripais comuns.
 """
 
 # Restrição extra só para perguntas que usam um conceito fora do vocabulário do

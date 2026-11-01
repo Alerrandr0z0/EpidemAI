@@ -212,3 +212,14 @@ class TestFormatarCitacao:
     def test_sem_nenhum_campo_cai_para_o_id(self):
         h = hit(chunk_id=77, guia="", capitulo="", titulo="")
         assert formatar_citacao(h) == "chunk 77"
+
+
+class TestInstrucoes:
+    def test_instrucoes_contem_diretriz_diferenciacao_sg_srag(self):
+        from epidemai.context import INSTRUCOES
+        assert "Síndrome Gripal (SG)" in INSTRUCOES
+        assert "Síndrome Respiratória Aguda Grave (SRAG)" in INSTRUCOES
+        assert (
+            "sinais de agravamento" in INSTRUCOES.lower()
+            or "sinais de piora" in INSTRUCOES.lower()
+        )
