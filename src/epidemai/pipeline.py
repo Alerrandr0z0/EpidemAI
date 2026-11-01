@@ -51,12 +51,6 @@ log = logging.getLogger(__name__)
 # do estado conversacional na string de busca. A pergunta do usuário
 # permanece intacta no prompt e no payload HTTP.
 
-_CONECTIVO_CONTINUIDADE = re.compile(
-    r"^e (quando|como|onde|qual|quais|quanto|na|no|em|o|a|os|as|o que|qual e)\b"
-)
-_ANAfora_DEPENDENTE = re.compile(
-    r"\b(disso|deste|desta|destes|destas|dele|dela|deles|delas|nesses?|nessas?|nestes?|nestas?|nesse caso|no caso)\b"
-)
 _AGRAVOS_SRAG_NUCLEO = _TERMOS_SRAG - {
     "gestante", "gestantes", "oseltamivir", "tamiflu", "respiratorio"
 }
@@ -68,6 +62,8 @@ def _eh_pergunta_dependente(pergunta: str, historico: list[dict] | None) -> bool
     Retorna False imediatamente sem histórico (a primeira mensagem é
     autônoma), para perguntas conceituais/metodológicas (não se ancoram
     num agravo) e quando a própria pergunta já nomeia um agravo.
+    Qualquer pergunta clínica/epidemiológica em diálogo subsequente que
+    não nomeie explicitamente um agravo herda o tópico ativo da conversa.
     """
     if not historico:
         return False
@@ -81,11 +77,7 @@ def _eh_pergunta_dependente(pergunta: str, historico: list[dict] | None) -> bool
             or any(re.search(rf"\b{re.escape(x)}\b", t) for x in _AGRAVOS_SRAG_NUCLEO)):
         return False
 
-    if _CONECTIVO_CONTINUIDADE.match(t):
-        return True
-    if _ANAfora_DEPENDENTE.search(t):
-        return True
-    return len(t.split()) <= 5
+    return True
 
 
 def _ancorar_pergunta(pergunta: str, historico: list[dict] | None) -> str:

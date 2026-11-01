@@ -136,17 +136,14 @@ def test_nao_dependente_pergunta_conceitual():
     assert _eh_pergunta_dependente("O que é SRAG?", hist) is False
 
 
-def test_dependente_consulta_clinica_curta_sem_agravo():
+def test_dependente_consulta_clinica_sem_agravo():
     hist = [{"role": "user", "content": "Casos de SRAG."},
             {"role": "assistant", "content": "..."}]
     assert _eh_pergunta_dependente("Quais os sintomas?", hist) is True
-
-
-def test_nao_dependente_consulta_clinica_longa():
-    hist = [{"role": "user", "content": "Casos de SRAG."},
-            {"role": "assistant", "content": "..."}]
     assert _eh_pergunta_dependente(
-        "Quais os critérios de internação em UTI?", hist) is False
+        "Quais os critérios de internação em UTI?", hist) is True
+    assert _eh_pergunta_dependente(
+        "Há mais algum sintoma além dos apresentados? Ou sintomas específicos para determinadas faixas etárias?", hist) is True
 
 
 def test_ancorar_pergunta_sem_historico():
@@ -157,12 +154,31 @@ def test_ancorar_pergunta_dependente_usa_topico():
     hist = [{"role": "user", "content": "Critérios de SRAG"},
             {"role": "assistant", "content": "..."}]
     assert _ancorar_pergunta("E quando coletar?", hist) == "E quando coletar? SRAG"
+    pergunta_faixas = (
+        "Há mais algum sintoma além dos apresentados? "
+        "Ou sintomas específicos para determinadas faixas etárias?"
+    )
+    assert _ancorar_pergunta(pergunta_faixas, hist) == f"{pergunta_faixas} SRAG"
 
 
 def test_ancorar_pergunta_dependente_com_dengue():
     hist = [{"role": "user", "content": "Casos de dengue"},
             {"role": "assistant", "content": "..."}]
     assert _ancorar_pergunta("E quando coletar?", hist) == "E quando coletar? Dengue"
+    assert (
+        _ancorar_pergunta("Há mais algum sintoma além dos apresentados?", hist)
+        == "Há mais algum sintoma além dos apresentados? Dengue"
+    )
+
+
+def test_nao_ancorar_quando_troca_explicitamente_para_outro_agravo():
+    hist = [{"role": "user", "content": "Quais os critérios de SRAG?"},
+            {"role": "assistant", "content": "..."}]
+    # Tuberculose e sarampo são agravos conhecidos fora do núcleo de SRAG
+    q_tb = "E na tuberculose, quais os sintomas?"
+    assert _ancorar_pergunta(q_tb, hist) == q_tb
+    q_sarampo = "E no sarampo, como coletar?"
+    assert _ancorar_pergunta(q_sarampo, hist) == q_sarampo
 
 
 def test_ancorar_pergunta_autonoma_nao_altera():

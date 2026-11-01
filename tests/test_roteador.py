@@ -289,3 +289,10 @@ def test_roteador_continuidade_documental_nao_deve_virar_dados():
     assert dec2.rota == RotaIntencao.DOCUMENTAL
     assert "continuidade_documental" in dec2.motivo
 
+    dec3 = avaliar_requisicao(
+        "Há mais algum sintoma além dos apresentados? Ou sintomas específicos para determinadas faixas etárias?",
+        historico=hist,
+    )
+    assert dec3.rota == RotaIntencao.DOCUMENTAL
+
+

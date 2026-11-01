@@ -86,6 +86,22 @@ _OUTROS_AGRAVOS = {
     "meningite": "MENINGITE",
     "mpox": "MPOX",
     "poliomielite": "POLIOMIELITE",
+    "sarampo": "SARAMPO",
+    "coqueluche": "COQUELUCHE",
+    "difteria": "DIFTERIA",
+    "rubeola": "RUBEOLA",
+    "rubéola": "RUBEOLA",
+    "tetano": "TETANO",
+    "tétano": "TETANO",
+    "caxumba": "CAXUMBA",
+    "colera": "COLERA",
+    "cólera": "COLERA",
+    "botulismo": "BOTULISMO",
+    "chagas": "CHAGAS",
+    "rotavirose": "ROTAVIROSE",
+    "hantavirose": "HANTAVIROSE",
+    "febre maculosa": "FEBRE_MACULOSA",
+    "esquistossomose": "ESQUISTOSSOMOSE",
 }
 
 _TERMOS_SRAG = {
@@ -448,7 +464,7 @@ def avaliar_requisicao(
 
         if _eh_pergunta_dependente(pergunta, historico):
             topico = extrair_topico_ativo(historico)
-            if topico in {"SRAG", "COVID-19", "Influenza"} or topico in _OUTROS_AGRAVOS:
+            if topico in {"SRAG", "COVID-19", "Influenza"} or topico.lower() in _OUTROS_AGRAVOS or topico in _OUTROS_AGRAVOS:
                 return DecisaoRoteador(
                     rota=RotaIntencao.DOCUMENTAL,
                     escopo=escopo,
