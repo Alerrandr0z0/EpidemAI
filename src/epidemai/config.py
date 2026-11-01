@@ -101,6 +101,10 @@ class Settings:
         "EPIDEMAI_RERANK_ENGINE", "cross-encoder")
     colbert_model: str = os.environ.get(
         "EPIDEMAI_COLBERT", "answerdotai/answerai-colbert-small-v1")
+
+    # HippoRAG: difusão associativa via Personalized PageRank em grafo CSR
+    hippo_enabled: bool = _bool("EPIDEMAI_HIPPO", False)
+    hippo_alpha: float = float(os.environ.get("EPIDEMAI_HIPPO_ALPHA", "0.5"))
     # Alguns rerankers (gte-multilingual, jina-v2) trazem código próprio no
     # repositório HF e exigem trust_remote_code. Desligado por padrão porque
     # isso EXECUTA código baixado da internet — o experimento liga de forma

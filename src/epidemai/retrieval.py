@@ -379,6 +379,17 @@ class Retriever:
         return self._colbert().pontuar(
             pergunta, [textos.get(cid, "") for cid in docs])
 
+    def _hippo(self):
+        bundle = getattr(self, "_hippo_bundle", None)
+        if bundle is None:
+            from .hippo import construir_grafo, carregar_lexico
+            ids, textos = self._corpus()
+            corpus = list(zip(ids, textos))
+            lex = carregar_lexico()
+            W, ents, chunk_ent = construir_grafo(corpus, lex)
+            bundle = self._hippo_bundle = (W, ents, chunk_ent, lex)
+        return bundle
+
     def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]:
         """1º reranker ordena o pool inteiro; 2º (opcional, cascata §49)
         reordena só os K primeiros — o score de um par não depende do
@@ -539,6 +550,16 @@ class Retriever:
                 for pos, cid in enumerate(lista, start=1):
                     score[cid] = score.get(cid, 0.0) + 1.0 / (self.cfg.rrf_k + pos)
                     origens.setdefault(cid, []).append(nome)
+            if getattr(self.cfg, "hippo_enabled", False):
+                from .hippo import sementes_da_pergunta, difundir_pagerank, boost_chunks
+                W, ents, chunk_ent, lex = self._hippo()
+                sem_nomes = sementes_da_pergunta(pergunta, ents, lex)
+                if sem_nomes:
+                    sem_idx = {ents[k]: w for k, w in sem_nomes.items() if k in ents}
+                    p = difundir_pagerank(sem_idx, W)
+                    boost = boost_chunks(p, chunk_ent)
+                    for cid in score:
+                        score[cid] *= (1.0 + self.cfg.hippo_alpha * boost.get(cid, 0.0))
             # Corte do pool: 0 = união inteira (ver config.top_k_pool). O
             # corte em 20 descartava o ouro da #18, que é o BM25-20 #20 e cai
             # em 33/33 no RRF — o pt-v2 o promove a 5º quando não é jogado
