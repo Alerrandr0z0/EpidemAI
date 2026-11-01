@@ -168,7 +168,9 @@ def run(caminho_gabarito: Path, db: Path, cache_dir: Path, so_ids: set[int] | No
     r.db = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     from sentence_transformers import SentenceTransformer
     r._emb_model = SentenceTransformer(r.cfg.embedding_model)
-    r._ce_model = None
+    r._ce_models = {}
+    r._dedup_cache = {}
+    r._lex_model = None
     r._V = None
     r._ids = []
     r.carregar_embeddings()
@@ -238,5 +240,36 @@ def run(caminho_gabarito: Path, db: Path, cache_dir: Path, so_ids: set[int] | No
             marca = ">>>" if h.chunk_id in c.gabarito else "   "
             print(f"     {marca} #{h.chunk_id:<5} {h.titulo[:60]}")
             print(f"         {h.corpo[:150].replace(chr(10),' ')}")
+
+    # EIXO 6 — latência do caminho de produção. p50 (mediana) porque a média
+    # é arrastada pelo primeiro request, que carrega o cross-encoder.
+    t_busca: list[float] = []
+    t_rerank: list[float] = []
+    for c in casos:
+        t0 = time.perf_counter()
+        r.buscar(c.pergunta, top_k=10)
+        t_busca.append((time.perf_counter() - t0) * 1000)
+        t0 = time.perf_counter()
+        r.rerank(c.pergunta, r.buscar_denso(c.pergunta, 20), 10)
+        t_rerank.append((time.perf_counter() - t0) * 1000)
+    p50_busca = float(np.percentile(t_busca, 50))
+    p50_rerank = float(np.percentile(t_rerank, 50))
+
+    print("\n" + "=" * 78)
+    print("  EIXO 6 — LATÊNCIA p50 DO CAMINHO DE PRODUÇÃO")
+    print("=" * 78)
+    print(f"  busca completa: {p50_busca:7.1f} ms | rerank isolado (pool denso-20): {p50_rerank:7.1f} ms")
+
+    # Linha única de agregados: é o critério de aceite das fases do roadmap.
+    pipeline = "pipeline"
+    agg = {k: sum(1 for c in casos
+                  if c.ranks.get(pipeline) and c.ranks[pipeline] <= k)
+           for k in (1, 3, 5)}
+    print(f"  AGREGADOS @1 {100*agg[1]/len(casos):5.1f}%  @3 {100*agg[3]/len(casos):5.1f}%  "
+          f"@5 {100*agg[5]/len(casos):5.1f}%  |  p50 busca {p50_busca:.1f} ms  "
+          f"|  p50 rerank {p50_rerank:.1f} ms")
+
     r.db.close()
-    return {"resumo": resumo, "casos": [c.__dict__ for c in casos]}
+    return {"resumo": resumo, "casos": [c.__dict__ for c in casos],
+            "latencia_ms": {"busca_p50": round(p50_busca, 1),
+                            "rerank_p50": round(p50_rerank, 1)}}
