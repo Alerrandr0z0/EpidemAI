@@ -154,11 +154,20 @@ def test_ancorar_pergunta_dependente_usa_topico():
     hist = [{"role": "user", "content": "Critérios de SRAG"},
             {"role": "assistant", "content": "..."}]
     assert _ancorar_pergunta("E quando coletar?", hist) == "E quando coletar? SRAG"
+
+
+def test_ancorar_pergunta_clinica_srag_inclui_termos_gravidade():
+    hist = [{"role": "user", "content": "Critérios de SRAG"},
+            {"role": "assistant", "content": "..."}]
     pergunta_faixas = (
         "Há mais algum sintoma além dos apresentados? "
         "Ou sintomas específicos para determinadas faixas etárias?"
     )
-    assert _ancorar_pergunta(pergunta_faixas, hist) == f"{pergunta_faixas} SRAG"
+    ancorado = _ancorar_pergunta(pergunta_faixas, hist)
+    assert "SRAG" in ancorado
+    assert "sinais de agravamento" in ancorado
+    assert "alerta" in ancorado
+    assert "complicacoes" in ancorado
 
 
 def test_ancorar_pergunta_dependente_com_dengue():

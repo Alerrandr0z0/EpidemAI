@@ -80,10 +80,24 @@ def _eh_pergunta_dependente(pergunta: str, historico: list[dict] | None) -> bool
     return True
 
 
+_TERMOS_MANIFESTACAO_CLINICA = re.compile(
+    r"\b(sintomas?|sinais?|manifestac\w*|quadro clinico|faixas? etarias?|criancas?|bebes?|lactentes?|idosos?|gravidade|alerta|complicac\w*)\b"
+)
+
+
 def _ancorar_pergunta(pergunta: str, historico: list[dict] | None) -> str:
-    """Query para o motor híbrido; anexa o tópico ativo se a pergunta depende dele."""
+    """Query para o motor híbrido; anexa o tópico ativo se a pergunta depende dele.
+
+    Para perguntas sobre manifestações clínicas sob SRAG, expande com o vocabulário
+    normativo de gravidade e complicações hospitalares do Ministério da Saúde,
+    evitando que a busca plana favoreça chunks de resfriado/SG comum.
+    """
     if _eh_pergunta_dependente(pergunta, historico):
-        return f"{pergunta} {extrair_topico_ativo(historico)}"
+        topico = extrair_topico_ativo(historico)
+        t = _normalizar_texto(pergunta)
+        if topico == "SRAG" and _TERMOS_MANIFESTACAO_CLINICA.search(t):
+            return f"{pergunta} SRAG sinais de agravamento alerta complicacoes"
+        return f"{pergunta} {topico}"
     return pergunta
 
 
