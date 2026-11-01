@@ -307,3 +307,29 @@ def test_pipeline_recuperar_passa_topico_efetivo_ao_retriever():
     assert kwargs.get("topico") == "SRAG"
 
 
+def test_pipeline_responder_injeta_topico_em_pergunta_dependente():
+    from epidemai.pipeline import RagPipeline
+
+    pipe = RagPipeline.__new__(RagPipeline)
+    pipe.cfg = MagicMock()
+    pipe.cfg.expansao_consultas = False
+    pipe._recuperar_seguro = lambda p, h=None: _fake_hits(
+        "Critério de notificação de SRAG hospitalizados."
+    )
+    pipe.llm = MagicMock()
+    pipe.llm.chat.return_value = "Critérios de SRAG."
+
+    hist = [
+        {"role": "user", "content": "O que é srag?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    p = "Existe sintomas específico em alguma faixa etária?"
+    pipe.responder(p, hist)
+
+    pipe.llm.chat.assert_called_once()
+    msgs = pipe.llm.chat.call_args[0][0]
+    user_msg = msgs[-1]["content"]
+    assert "[Tópico em foco: SRAG]" in user_msg
+
+
+

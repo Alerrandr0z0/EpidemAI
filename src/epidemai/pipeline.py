@@ -388,7 +388,13 @@ class RagPipeline:
                                    "chunks": [h.como_dict() for h in hits]}}
             return
 
-        mensagens = montar_mensagens(pergunta, contexto, historico,
+        topico = self._identificar_topico_busca(pergunta, historico)
+        pergunta_prompt = (
+            f"[Tópico em foco: {topico}] {pergunta}"
+            if topico and _eh_pergunta_dependente(pergunta, historico)
+            else pergunta
+        )
+        mensagens = montar_mensagens(pergunta_prompt, contexto, historico,
                                      self._instrucoes(pergunta),
                                      midia=midia,
                                      modo="documental")
@@ -449,7 +455,13 @@ class RagPipeline:
             # RN06 — ver `_payload_sem_resposta`.
             return _payload_sem_resposta(hits)
 
-        mensagens = montar_mensagens(pergunta, contexto, historico,
+        topico = self._identificar_topico_busca(pergunta, historico)
+        pergunta_prompt = (
+            f"[Tópico em foco: {topico}] {pergunta}"
+            if topico and _eh_pergunta_dependente(pergunta, historico)
+            else pergunta
+        )
+        mensagens = montar_mensagens(pergunta_prompt, contexto, historico,
                                      self._instrucoes(pergunta),
                                      midia=midia,
                                      modo="documental")
