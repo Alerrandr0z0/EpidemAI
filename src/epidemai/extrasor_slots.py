@@ -132,7 +132,7 @@ def extrair_slots_fechados(
     # 6. Agente Etiológico
     if re.search(r"\b(covid|covid-19|sars-cov-2|coronavirus)\b", t):
         filtros.classi_fin = [5]
-    elif re.search(r"\b(influenza|gripe|h1n1|h3n2|flurona)\b", t):
+    elif re.search(r"(?<!sivep\s)(?<!sivep-)\b(influenza|gripe|h1n1|h3n2|flurona)\b", t):
         filtros.classi_fin = [1]
 
     # 7. Dimensões e Agrupamentos explícitos

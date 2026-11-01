@@ -282,6 +282,13 @@ def detectar_elipse(texto: str) -> bool:
     ):
         return False
 
+    # Rejeita follow-ups conversacionais genéricos de ampliação ("Mais alguma coisa?", "Mas algum coisa?", "Algo mais?")
+    if re.search(
+        r"^\s*(?:e\s+|mas\s+|mas\s+e\s+|alem\s+disso\s+)?(?:mais\s+(?:algum[ao]?\s+)?coisa|mas\s+algum[ao]?\s+coisa|algo\s+mais|mais\s+algo|algum[ao]?\s+outr[ao]\s+coisa)\s*$",
+        t_norm,
+    ):
+        return False
+
     # 1. Conectivos explícitos no início (ex: "E mulheres?", "E no Centro?", "E em 2024?")
     # Rejeita se o conectivo for seguido por interrogativas abertas não quantitativas (ex: "E como...", "E quais...", "E o que...")
     if re.search(r"^\s*(e|mas|mas\s+e|alem\s+disso|entao|ja)\b", t_norm):
@@ -347,15 +354,21 @@ def _eh_consulta_analitica(texto: str, consulta: QuerySpec | None) -> bool:
     """Verifica se uma consulta contém conteúdo analítico relevante para fixar contexto."""
     if consulta is None:
         return False
+
+    from .roteador import tem_intencao_conceitual_ou_documental, _PADROES_DADOS
+
+    t_norm = _norm(texto)
+    tem_dados = any(re.search(p, t_norm) for p in _PADROES_DADOS)
+    if tem_intencao_conceitual_ou_documental(texto) and not tem_dados:
+        return False
+
     tem_filtros = bool(consulta.filtros or consulta.idade is not None or consulta.tempo is not None or consulta.dimensoes)
     if tem_filtros:
         return True
 
-    t_norm = _norm(texto)
     termos_analiticos = (
         "caso", "casos", "obito", "obitos", "morte", "mortes", "letalidade",
-        "interna", "hospital", "uti", "ventilacao", "respirador", "srag",
-        "covid", "influenza", "gripe", "notificad", "notificacao", "notificacoes",
+        "interna", "hospital", "uti", "ventilacao", "respirador",
         "quantos", "quantas", "taxa", "incidencia", "pico"
     )
     return any(re.search(r"\b" + re.escape(termo), t_norm) for termo in termos_analiticos)
@@ -635,6 +648,13 @@ def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAt
         for cl in clausulas:
             if not cl:
                 continue
+
+            from .roteador import tem_intencao_conceitual_ou_documental, _PADROES_DADOS
+
+            cl_norm = _norm(cl)
+            if tem_intencao_conceitual_ou_documental(cl) and not any(re.search(p, cl_norm) for p in _PADROES_DADOS):
+                continue
+
             if contexto is None:
                 consulta, sobras, _ = _resolver_com_cache(cl)
                 if consulta is not None and not sobras and _eh_consulta_analitica(cl, consulta):
@@ -725,6 +745,22 @@ def resolver_turno_com_historico(
 ) -> ResultadoMescla:
     """Resolve o turno atual considerando histórico, elipses e continuidade analítica."""
     contexto = extrair_contexto_ativo(historico)
+
+    from .roteador import tem_intencao_conceitual_ou_documental, _PADROES_DADOS
+
+    t_norm = _norm(pergunta_atual)
+    tem_dados = any(re.search(p, t_norm) for p in _PADROES_DADOS)
+
+    # Se não há contexto analítico prévio e a pergunta atual não possui padrão de dados analíticos,
+    # não é elipse nem continuação e não há necessidade de resolver QuerySpec pesado.
+    if contexto is None and not tem_dados:
+        return ResultadoMescla(
+            spec=None,
+            sobras=[],
+            eh_elipse=False,
+            eh_continuacao=False,
+        )
+
     consulta_atual, sobras_atual, _ = _resolver_com_cache(pergunta_atual)
 
     if contexto is None:

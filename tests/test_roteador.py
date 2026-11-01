@@ -266,3 +266,26 @@ def test_analitica_fora_de_escopo_configura_motivo_inelegibilidade():
     assert dec.escopo.elegivel_2a is False
     assert dec.escopo.motivo_inelegibilidade is not None
     assert "dengue" in dec.escopo.motivo_inelegibilidade.lower()
+
+
+def test_roteador_continuidade_documental_nao_deve_virar_dados():
+    from epidemai.estado_conversacional import extrair_contexto_ativo
+
+    hist = [
+        {"role": "user", "content": "Quais critérios definem a notificação de SRAG no Sivep-Gripe?"},
+        {"role": "assistant", "content": "Os critérios que definem a notificação de SRAG no Sivep-Gripe incluem..."},
+        {"role": "user", "content": "Certo, mas quais são os sintomas que define SRAG?"},
+        {"role": "assistant", "content": "Os sintomas que definem a Síndrome Respiratória Aguda Grave (SRAG) são..."},
+    ]
+    # 1. Diálogo puramente documental não deve gerar contexto analítico ativo (SQL)
+    assert extrair_contexto_ativo(hist) is None
+
+    # 2. Continuação ou follow-up conversacional não deve cair em DADOS nem em FORA_DE_ESCOPO
+    dec1 = avaliar_requisicao("Mas algum coisa?", historico=hist)
+    assert dec1.rota == RotaIntencao.DOCUMENTAL
+    assert "continuidade_documental" in dec1.motivo
+
+    dec2 = avaliar_requisicao("Mais alguma coisa?", historico=hist)
+    assert dec2.rota == RotaIntencao.DOCUMENTAL
+    assert "continuidade_documental" in dec2.motivo
+

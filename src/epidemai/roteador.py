@@ -142,7 +142,9 @@ _PADROES_DOCUMENTAL = [
     r"\bcomo deve ser feito\b",
     r"\bcomo coletar\b",
     r"\bquando ([eé] )?indicad[ao]\b",
-    r"\bquais ([eé] )?os criterios\b",
+    r"\bquais\s+(?:[eé]\s+)?(?:os\s+)?crit[eé]rios\b",
+    r"\bcrit[eé]rios\s+(?:que\s+)?defin\w*\b",
+    r"\bdefin(?:e|em|i[cç][aã]o)\s+de\s+notifica[cç][aã]o\b",
     r"\bcriterios clinicos\b",
     r"\bgrupos prioritarios\b",
     r"\bsinais de alerta\b",
@@ -439,7 +441,21 @@ def avaliar_requisicao(
             motivo="consulta_nominal_quantitativa_com_ano",
         )
 
-    # 6. Fallback seguro para contexto em saúde: DOCUMENTAL
+    # 6. Continuidade conversacional dependente do histórico (tópico ativo do diálogo)
+    if historico:
+        from .pipeline import _eh_pergunta_dependente
+        from .estado_conversacional import extrair_topico_ativo
+
+        if _eh_pergunta_dependente(pergunta, historico):
+            topico = extrair_topico_ativo(historico)
+            if topico in {"SRAG", "COVID-19", "Influenza"} or topico in _OUTROS_AGRAVOS:
+                return DecisaoRoteador(
+                    rota=RotaIntencao.DOCUMENTAL,
+                    escopo=escopo,
+                    motivo=f"continuidade_documental_topico_{topico.lower()}",
+                )
+
+    # 7. Fallback seguro para contexto em saúde: DOCUMENTAL
     termos_saude_geral = _TERMOS_SRAG | set(_OUTROS_AGRAVOS.keys()) | {
         "saude", "vigilancia", "epidemiologia", "vacina", "sintoma"
     }
