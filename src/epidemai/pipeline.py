@@ -28,7 +28,13 @@ import threading
 import time
 
 from .config import Settings, settings
-from .context import INSTRUCOES, INSTRUCOES_ANCORA, SEM_RESPOSTA, build_context
+from .context import (
+    INSTRUCOES,
+    INSTRUCOES_ANCORA,
+    SEM_RESPOSTA,
+    build_context,
+    sanitizar_saida_latex,
+)
 from .guard import CitationGuard
 from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .recusa import eh_recusa
@@ -409,7 +415,7 @@ class RagPipeline:
                    "guard": CitationGuard(contexto).verificar(parcial).como_dict()}
             return
 
-        resposta = parcial
+        resposta = sanitizar_saida_latex(parcial)
         # Recusa do modelo não é resposta documental. O detector roda só no
         # fim porque o `fim` substitui o texto acumulado no frontend; trocar
         # antes exigiria reescrever um stream já entregue.
@@ -434,7 +440,7 @@ class RagPipeline:
                                      self._instrucoes(pergunta),
                                      midia=midia,
                                      modo="documental")
-        resposta = self.llm.chat(mensagens)
+        resposta = sanitizar_saida_latex(self.llm.chat(mensagens))
         if eh_recusa(resposta):
             log.info("recusa convertida em SEM_RESPOSTA")
             return _payload_sem_resposta(hits)

@@ -223,3 +223,15 @@ class TestInstrucoes:
             "sinais de agravamento" in INSTRUCOES.lower()
             or "sinais de piora" in INSTRUCOES.lower()
         )
+
+    def test_instrucoes_proibe_latex(self):
+        from epidemai.context import INSTRUCOES
+        assert "LaTeX" in INSTRUCOES
+        assert "Markdown" in INSTRUCOES
+
+    def test_sanitizar_saida_latex(self):
+        from epidemai.context import sanitizar_saida_latex
+        entrada = r"hipoxemia ($\text{SpO}_2 \le 94\%$) e saturação de $\text{O}_2$. Miosite com ($\ge 2$ a $3$ vezes)."
+        esperado = "hipoxemia (SpO2 ≤ 94%) e saturação de O2. Miosite com (≥ 2 a 3 vezes)."
+        assert sanitizar_saida_latex(entrada) == esperado
+

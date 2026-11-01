@@ -13,6 +13,7 @@ O selo epistêmico é atribuído aqui, não pelo modelo:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 
 from .retrieval import TRECHO_UI, SearchHit
 
@@ -171,7 +172,26 @@ REGRAS:
 - SE = semana epidemiológica, convenção SIVEP.
 - Letalidade = óbitos / casos confirmados. Não é mortalidade.
 - Diferenciação clínica: Síndrome Gripal (SG) é o quadro leve/ambulatorial; Síndrome Respiratória Aguda Grave (SRAG) é a complicação com insuficiência respiratória ou sinais de gravidade (dispneia, SpO2 <= 94% / < 95%, tiragem, batimento de asa, cianose). Ao responder sobre SRAG, evidencie os sinais de piora e gravidade clínica, diferenciando-os com clareza dos sintomas gripais comuns.
+- Formatação: Responda SEMPRE em Markdown limpo e legível. NUNCA use formatação LaTeX ou delimitadores matemáticos ($ ou $$). Escreva termos médicos e unidades em texto simples (por exemplo: escreva 'O2', 'SpO2 <= 94%' ou 'SpO2 ≤ 94%', e nunca '$\\text{O}_2$' ou '$\\text{SpO}_2$').
 """
+
+
+def sanitizar_saida_latex(texto: str) -> str:
+    """Limpa delimitadores LaTeX matemáticos e converte fórmulas médicas comuns.
+
+    Converte $\\text{O}_2$ -> O2, $\\text{SpO}_2 \\le 94\\%$ -> SpO2 ≤ 94%,
+    removendo artefatos gerados por LLMs com priors de fine-tuning em STEM.
+    """
+    if not texto or ("$" not in texto and "\\" not in texto):
+        return texto
+    t = re.sub(r"\\text\{([^}]+)\}", r"\1", texto)
+    t = t.replace(r"\le", "≤").replace(r"\ge", "≥").replace(r"\pm", "±").replace(r"\times", "×")
+    t = t.replace(r"\%", "%")
+    t = re.sub(r"_\{?([0-9a-zA-Z]+)\}?", r"\1", t)
+    t = re.sub(r"\$\$([^\$]+)\$\$", r"\1", t)
+    t = re.sub(r"\$([^\$]+)\$", r"\1", t)
+    t = t.replace("\\", "")
+    return t
 
 # Restrição extra só para perguntas que usam um conceito fora do vocabulário do
 # corpus (ver `retrieval.consulta_ancora`). O holdout não tem esses gatilhos e

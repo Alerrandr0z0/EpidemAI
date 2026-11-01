@@ -264,3 +264,25 @@ def test_dependente_anafora_plural():
     ]
     assert _eh_pergunta_dependente(
         "Quais as manifestações clínicas destas infecções?", hist) is True
+
+
+def test_pipeline_responder_limpa_latex():
+    from epidemai.pipeline import RagPipeline
+
+    pipe = RagPipeline.__new__(RagPipeline)
+    pipe.cfg = MagicMock()
+    pipe.cfg.expansao_consultas = False
+    pipe._recuperar_seguro = lambda p, h=None: _fake_hits(
+        "Critério de notificação de SRAG hospitalizados."
+    )
+    pipe.llm = MagicMock()
+    pipe.llm.chat.return_value = (
+        r"Saturação de $\text{O}_2$ e hipoxemia ($\text{SpO}_2 \le 94\%$) [Fonte 1]."
+    )
+
+    resp = pipe.responder("Quais os critérios?")
+    assert "O2" in resp["resposta"]
+    assert "SpO2 ≤ 94%" in resp["resposta"]
+    assert "$" not in resp["resposta"]
+    assert r"\text" not in resp["resposta"]
+
