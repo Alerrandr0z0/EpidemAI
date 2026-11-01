@@ -96,7 +96,7 @@ def _ancorar_pergunta(pergunta: str, historico: list[dict] | None) -> str:
         topico = extrair_topico_ativo(historico)
         t = _normalizar_texto(pergunta)
         if topico == "SRAG" and _TERMOS_MANIFESTACAO_CLINICA.search(t):
-            return f"{pergunta} SRAG sinais de agravamento alerta complicacoes"
+            return f"{pergunta} SRAG influenza sinais de agravamento alerta complicacoes"
         return f"{pergunta} {topico}"
     return pergunta
 

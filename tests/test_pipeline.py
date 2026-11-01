@@ -165,6 +165,7 @@ def test_ancorar_pergunta_clinica_srag_inclui_termos_gravidade():
     )
     ancorado = _ancorar_pergunta(pergunta_faixas, hist)
     assert "SRAG" in ancorado
+    assert "influenza" in ancorado
     assert "sinais de agravamento" in ancorado
     assert "alerta" in ancorado
     assert "complicacoes" in ancorado
