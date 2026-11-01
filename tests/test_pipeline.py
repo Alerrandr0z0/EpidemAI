@@ -286,3 +286,24 @@ def test_pipeline_responder_limpa_latex():
     assert "$" not in resp["resposta"]
     assert r"\text" not in resp["resposta"]
 
+
+def test_pipeline_recuperar_passa_topico_efetivo_ao_retriever():
+    from epidemai.pipeline import RagPipeline
+
+    pipe = RagPipeline.__new__(RagPipeline)
+    pipe._lock = __import__("threading").Lock()
+    pipe._retriever = MagicMock()
+    pipe._retriever._V = [1]
+
+    hist = [
+        {"role": "user", "content": "O que é srag?"},
+        {"role": "assistant", "content": "..."},
+    ]
+    p = "Existe sintomas específico em alguma faixa etária?"
+    pipe.recuperar(p, hist)
+
+    pipe._retriever.buscar.assert_called_once()
+    _, kwargs = pipe._retriever.buscar.call_args
+    assert kwargs.get("topico") == "SRAG"
+
+

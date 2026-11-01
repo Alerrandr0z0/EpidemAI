@@ -267,3 +267,26 @@ class TestScoreCompartilhado:
         com_matriz.buscar_denso("dengue", 3)
         com_matriz._similaridade("dengue")
         assert chamadas == ["dengue"]
+
+
+class TestFiltroTopico:
+    def test_incompativel_srag_com_dengue_e_tuberculose(self, retriever):
+        retriever._capitulo_cache = {
+            1: "influenza sazonal",
+            2: "dengue, chikungunya e zika",
+            3: "tuberculose",
+            4: "vigilância das síndromes gripais",
+        }
+        assert retriever._eh_incompativel_com_topico(1, "SRAG") is False
+        assert retriever._eh_incompativel_com_topico(4, "SRAG") is False
+        assert retriever._eh_incompativel_com_topico(2, "SRAG") is True
+        assert retriever._eh_incompativel_com_topico(3, "SRAG") is True
+        assert retriever._eh_incompativel_com_topico(2, None) is False
+
+    def test_incompativel_dengue_com_influenza(self, retriever):
+        retriever._capitulo_cache = {
+            1: "influenza sazonal",
+            2: "dengue, chikungunya e zika",
+        }
+        assert retriever._eh_incompativel_com_topico(2, "Dengue") is False
+        assert retriever._eh_incompativel_com_topico(1, "Dengue") is True

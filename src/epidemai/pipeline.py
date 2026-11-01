@@ -188,6 +188,18 @@ class RagPipeline:
             "fusao": self.cfg.fusao,
         }
 
+    def _identificar_topico_busca(self, pergunta: str, historico: list[dict] | None) -> str | None:
+        t = _normalizar_texto(pergunta)
+        for chave in _OUTROS_AGRAVOS:
+            if re.search(rf"\b{re.escape(chave)}\b", t):
+                return chave.title()
+        for chave in _AGRAVOS_SRAG_NUCLEO:
+            if re.search(rf"\b{re.escape(chave)}\b", t):
+                return "SRAG"
+        if historico:
+            return extrair_topico_ativo(historico)
+        return None
+
     # ---------- recuperação ----------
     def recuperar(self, pergunta: str, historico: list[dict] | None = None):
         if self._retriever is None:
@@ -195,7 +207,8 @@ class RagPipeline:
         with self._lock:
             if self._retriever._V is None:
                 self._retriever.carregar_embeddings()
-            return self._retriever.buscar(_ancorar_pergunta(pergunta, historico))
+            topico = self._identificar_topico_busca(pergunta, historico)
+            return self._retriever.buscar(_ancorar_pergunta(pergunta, historico), topico=topico)
 
     def _empacotar(self, pergunta: str, hits):
         """Contexto do caminho normal é por score; com âncora, por custo.

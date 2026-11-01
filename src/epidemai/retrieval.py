@@ -408,6 +408,42 @@ class Retriever:
             cache[cid] = v
         return v
 
+    _AGRAVOS_NAO_RESPIRATORIOS = {
+        "dengue", "chikungunya", "zika", "tuberculose", "hanseniase", "meningite",
+        "meningococica", "malaria", "leptospirose", "raiva", "peste", "colera",
+        "botulismo", "chagas", "leishmaniose", "esporotricose", "histoplasmose",
+        "varicela", "sarampo", "rubeola", "tetano", "coqueluche", "difteria",
+        "febre amarela", "febre maculosa", "poliomielite", "caxumba", "rotavirose",
+        "ofidico", "escorpionismo", "araneismo",
+    }
+
+    def _eh_incompativel_com_topico(self, cid: int, topico: str | None) -> bool:
+        if not topico:
+            return False
+        cache = getattr(self, "_capitulo_cache", None)
+        if cache is None:
+            rows = self.db.execute(
+                "SELECT id, LOWER(COALESCE(capitulo, '')) FROM chunks"
+            ).fetchall()
+            cache = self._capitulo_cache = dict(rows)
+        cap = cache.get(cid, "")
+        if not cap:
+            return False
+
+        topico_u = topico.upper()
+        if topico_u in {"SRAG", "COVID-19", "INFLUENZA", "VSR"}:
+            return any(a in cap for a in self._AGRAVOS_NAO_RESPIRATORIOS)
+
+        for a in self._AGRAVOS_NAO_RESPIRATORIOS:
+            if a in topico.lower():
+                if any(r in cap for r in ("influenza", "covid", "sindrome gripal", "respiratorio")):
+                    return True
+                outros = self._AGRAVOS_NAO_RESPIRATORIOS - {a}
+                if a in {"dengue", "chikungunya", "zika"}:
+                    outros = outros - {"dengue", "chikungunya", "zika"}
+                return any(o in cap for o in outros)
+        return False
+
     def _sem_backmatter(self, ordem: list[int]) -> list[int]:
         return [cid for cid in ordem if not self._eh_backmatter(cid)]
 
@@ -454,7 +490,7 @@ class Retriever:
             fica.append(cid)
         return fica or list(ordem)
 
-    def buscar(self, pergunta: str, top_k: int | None = None) -> list[SearchHit]:
+    def buscar(self, pergunta: str, top_k: int | None = None, topico: str | None = None) -> list[SearchHit]:
         """BM25-20 + denso-20 -> RRF -> reranker PT -> top_k.
 
         A ordem é o que foi medido (§49), não a ordem da literatura. Com o
@@ -494,6 +530,10 @@ class Retriever:
                 ordem = self._sem_backmatter(ordem)
             if self.cfg.pool_dedup:
                 ordem = self._sem_duplicatas(ordem)
+            if topico:
+                ordem_filtrada = [cid for cid in ordem if not self._eh_incompativel_com_topico(cid, topico)]
+                if len(ordem_filtrada) >= top_k:
+                    ordem = ordem_filtrada
             pool = ordem[:corte]
         else:
             # só denso. O score aqui é a similaridade de cosseno, não RRF.
@@ -507,6 +547,10 @@ class Retriever:
                 pool = self._sem_backmatter(pool)
             if self.cfg.pool_dedup:
                 pool = self._sem_duplicatas(pool)
+            if topico:
+                pool_filtrado = [cid for cid in pool if not self._eh_incompativel_com_topico(cid, topico)]
+                if len(pool_filtrado) >= top_k:
+                    pool = pool_filtrado
             for cid in denso:
                 score[cid] = float(sims.get(cid, 0.0)) if sims else 1.0
                 origens[cid] = ["denso"]
