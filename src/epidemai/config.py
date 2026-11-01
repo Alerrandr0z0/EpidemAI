@@ -95,6 +95,12 @@ class Settings:
     cross_encoder_model: str = os.environ.get(
         "EPIDEMAI_CROSS_ENCODER", "unicamp-dl/mMiniLM-L6-v2-pt-v2")
     rerank_enabled: bool = _bool("EPIDEMAI_RERANK", True)
+    # Motor de rerank com rollback imediato: o cross-encoder medido continua
+    # padrão; "colbert" ativa Late Interaction via FastEmbed/ONNX.
+    rerank_engine: str = os.environ.get(
+        "EPIDEMAI_RERANK_ENGINE", "cross-encoder")
+    colbert_model: str = os.environ.get(
+        "EPIDEMAI_COLBERT", "answerdotai/answerai-colbert-small-v1")
     # Alguns rerankers (gte-multilingual, jina-v2) trazem código próprio no
     # repositório HF e exigem trust_remote_code. Desligado por padrão porque
     # isso EXECUTA código baixado da internet — o experimento liga de forma
