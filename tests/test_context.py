@@ -184,6 +184,10 @@ class TestNumeracao:
 
 
 class TestProveniencia:
+    def test_bloco_guarda_id_do_chunk_empacotado(self):
+        _, blocos = build_context([hit(77)])
+        assert blocos[0].chunk_id == 77
+
     def test_bloco_guarda_pagina_e_trecho_para_a_ui(self):
         _, blocos = build_context([hit(1, corpo="Z" * (TRECHO_UI + 500), pagina=42)])
         assert blocos[0].pagina == 42
@@ -234,4 +238,3 @@ class TestInstrucoes:
         entrada = r"hipoxemia ($\text{SpO}_2 \le 94\%$) e saturação de $\text{O}_2$. Miosite com ($\ge 2$ a $3$ vezes)."
         esperado = "hipoxemia (SpO2 ≤ 94%) e saturação de O2. Miosite com (≥ 2 a 3 vezes)."
         assert sanitizar_saida_latex(entrada) == esperado
-

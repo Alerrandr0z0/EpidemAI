@@ -307,6 +307,21 @@ def test_pipeline_recuperar_passa_topico_efetivo_ao_retriever():
     assert kwargs.get("topico") == "SRAG"
 
 
+def test_pipeline_recuperar_repassa_o_mesmo_trace_ao_retriever():
+    from epidemai.retrieval import RetrievalTrace
+
+    pipe = RagPipeline.__new__(RagPipeline)
+    pipe._lock = __import__("threading").Lock()
+    pipe._retriever = MagicMock()
+    pipe._retriever._V = [1]
+    trace = RetrievalTrace()
+
+    pipe.recuperar("Quais os sinais de SRAG?", trace=trace)
+
+    _, kwargs = pipe._retriever.buscar.call_args
+    assert kwargs["trace"] is trace
+
+
 def test_pipeline_responder_injeta_topico_em_pergunta_dependente():
     from epidemai.pipeline import RagPipeline
 
@@ -330,6 +345,5 @@ def test_pipeline_responder_injeta_topico_em_pergunta_dependente():
     msgs = pipe.llm.chat.call_args[0][0]
     user_msg = msgs[-1]["content"]
     assert "[Tópico em foco: SRAG]" in user_msg
-
 
 

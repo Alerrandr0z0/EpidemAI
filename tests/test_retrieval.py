@@ -19,7 +19,7 @@ import pytest
 
 from conftest import LINHAS
 
-from epidemai.retrieval import Retriever, consulta_ancora
+from epidemai.retrieval import RetrievalTrace, Retriever, consulta_ancora
 
 
 # --------------------------------------------------------------------------
@@ -290,3 +290,14 @@ class TestFiltroTopico:
         }
         assert retriever._eh_incompativel_com_topico(2, "Dengue") is False
         assert retriever._eh_incompativel_com_topico(1, "Dengue") is True
+
+
+def test_trace_observa_estagios_sem_mudar_resultado(retriever):
+    sem_trace = retriever.buscar("tratamento da dengue")
+    trace = RetrievalTrace()
+
+    com_trace = retriever.buscar("tratamento da dengue", trace=trace)
+
+    assert [h.chunk_id for h in com_trace] == [h.chunk_id for h in sem_trace]
+    assert trace.pool_rerank
+    assert trace.rerank == [h.chunk_id for h in com_trace]

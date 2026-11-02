@@ -72,6 +72,21 @@ class SearchHit:
         }
 
 
+@dataclass
+class RetrievalTrace:
+    """Observação opcional dos estágios sem participar das decisões de rank."""
+
+    bm25: list[int] = field(default_factory=list)
+    denso: list[int] = field(default_factory=list)
+    hippo: list[int] = field(default_factory=list)
+    fundido: list[int] = field(default_factory=list)
+    filtrado: list[int] = field(default_factory=list)
+    pool_rerank: list[int] = field(default_factory=list)
+    rerank: list[int] = field(default_factory=list)
+    contexto: list[int] = field(default_factory=list)
+    tempos_ms: dict[str, float] = field(default_factory=dict)
+
+
 # Âncoras de domínio: o corpus nomeia o conceito de outro jeito. A consulta
 # principal NÃO é alterada — isso mudaria o ranking do holdout. A âncora roda
 # só em uma busca lexical separada e entra como última vaga se o reranker
@@ -522,7 +537,9 @@ class Retriever:
             fica.append(cid)
         return fica or list(ordem)
 
-    def buscar(self, pergunta: str, top_k: int | None = None, topico: str | None = None) -> list[SearchHit]:
+    def buscar(self, pergunta: str, top_k: int | None = None,
+               topico: str | None = None,
+               trace: RetrievalTrace | None = None) -> list[SearchHit]:
         """BM25-20 + denso-20 -> RRF -> reranker PT -> top_k.
 
         A ordem é o que foi medido (§49), não a ordem da literatura. Com o
@@ -530,12 +547,17 @@ class Retriever:
         o mmarco ela derruba o @3 para 78,9. top_k_final=5 (e não 3)
         porque @3 < @5 em todos os pipelines com menos de 9,3 s de rerank.
         """
+        inicio_total = time.perf_counter()
         top_k = top_k or self.cfg.top_k_final
         k1 = self.cfg.top_k_denso
         ancora = (consulta_ancora(pergunta)
                   if self.cfg.expansao_consultas else None)
 
+        inicio = time.perf_counter()
         denso = self.buscar_denso(pergunta, k1)
+        if trace is not None:
+            trace.denso = list(denso)
+            trace.tempos_ms["denso"] = (time.perf_counter() - inicio) * 1000
         score: dict[int, float] = {}
         origens: dict[int, list[str]] = {}
         bm25: list[int] = []
@@ -545,11 +567,16 @@ class Retriever:
             # entre BM25 (ilimitado) e cosseno. k=60 é o default medido como
             # near-optimal; pesos afinados vencem em 20/20 indexações (arXiv
             # 2609.22770) mas com n=19 seria overfitting.
+            inicio = time.perf_counter()
             bm25 = self.buscar_bm25(pergunta, k1)
+            if trace is not None:
+                trace.bm25 = list(bm25)
+                trace.tempos_ms["bm25"] = (time.perf_counter() - inicio) * 1000
             for lista, nome in ((bm25, "bm25"), (denso, "denso")):
                 for pos, cid in enumerate(lista, start=1):
                     score[cid] = score.get(cid, 0.0) + 1.0 / (self.cfg.rrf_k + pos)
                     origens.setdefault(cid, []).append(nome)
+            inicio_hippo = time.perf_counter()
             if getattr(self.cfg, "hippo_enabled", False):
                 from .hippo import sementes_da_pergunta, difundir_pagerank, boost_chunks
                 W, ents, chunk_ent, lex = self._hippo()
@@ -558,8 +585,13 @@ class Retriever:
                     sem_idx = {ents[k]: w for k, w in sem_nomes.items() if k in ents}
                     p = difundir_pagerank(sem_idx, W)
                     boost = boost_chunks(p, chunk_ent)
+                    if trace is not None:
+                        trace.hippo = [cid for cid in score
+                                       if boost.get(cid, 0.0) > 0.0]
                     for cid in score:
                         score[cid] *= (1.0 + self.cfg.hippo_alpha * boost.get(cid, 0.0))
+            if trace is not None:
+                trace.tempos_ms["hippo"] = (time.perf_counter() - inicio_hippo) * 1000
             # Corte do pool: 0 = união inteira (ver config.top_k_pool). O
             # corte em 20 descartava o ouro da #18, que é o BM25-20 #20 e cai
             # em 33/33 no RRF — o pt-v2 o promove a 5º quando não é jogado
@@ -568,6 +600,9 @@ class Retriever:
             # (§50.10).
             corte = self.cfg.top_k_pool if self.cfg.top_k_pool > 0 else len(score)
             ordem = sorted(score, key=score.get, reverse=True)
+            if trace is not None:
+                trace.fundido = list(ordem)
+            inicio_filtros = time.perf_counter()
             if self.cfg.pool_sem_backmatter:
                 ordem = self._sem_backmatter(ordem)
             if self.cfg.pool_dedup:
@@ -576,6 +611,9 @@ class Retriever:
                 ordem_filtrada = [cid for cid in ordem if not self._eh_incompativel_com_topico(cid, topico)]
                 if len(ordem_filtrada) >= top_k:
                     ordem = ordem_filtrada
+            if trace is not None:
+                trace.filtrado = list(ordem)
+                trace.tempos_ms["filtros"] = (time.perf_counter() - inicio_filtros) * 1000
             pool = ordem[:corte]
         else:
             # só denso. O score aqui é a similaridade de cosseno, não RRF.
@@ -596,10 +634,20 @@ class Retriever:
             for cid in denso:
                 score[cid] = float(sims.get(cid, 0.0)) if sims else 1.0
                 origens[cid] = ["denso"]
+            if trace is not None:
+                trace.fundido = list(denso)
+                trace.filtrado = list(pool)
 
+        if trace is not None:
+            trace.pool_rerank = list(pool)
         if not pool:
+            if trace is not None:
+                trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
             return []
+        inicio = time.perf_counter()
         rerank = self.rerank(pergunta, pool, top_k)
+        if trace is not None:
+            trace.tempos_ms["rerank"] = (time.perf_counter() - inicio) * 1000
 
         # Garantia lexical da âncora: a consulta separada existe para achar
         # um conceito que o vocabulário do corpus nomeia de outro jeito. Se o
@@ -623,6 +671,8 @@ class Retriever:
                 else:
                     rerank = [*rerank, cid]
                 break
+        if trace is not None:
+            trace.rerank = list(rerank)
 
         # dict() do sqlite exige pares (id, linha). A subquery-seletor de 6
         # colunas quebrava com "length 6; 2 is required" — o SELECT direto
@@ -630,13 +680,16 @@ class Retriever:
         linhas = {row[0]: row[1:] for row in self.db.execute(
             "SELECT id, titulo, contexto, corpo, guide, capitulo, secao, pagina"
             " FROM chunks WHERE id IN (%s)" % ",".join("?" * len(rerank)), rerank)}
-        return [SearchHit(chunk_id=cid, score=score.get(cid, 0.0),
+        hits = [SearchHit(chunk_id=cid, score=score.get(cid, 0.0),
                           titulo=linhas[cid][0] or "", contexto=linhas[cid][1] or "",
                           corpo=linhas[cid][2] or "", guia=linhas[cid][3] or "",
                           capitulo=linhas[cid][4] or "",
                           secao=linhas[cid][5] or "", origens=origens.get(cid, []),
                           pagina=linhas[cid][6])
                 for cid in rerank if cid in linhas]
+        if trace is not None:
+            trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
+        return hits
 
     def fechar(self) -> None:
         self.db.close()

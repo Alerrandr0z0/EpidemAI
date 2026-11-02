@@ -38,7 +38,7 @@ from .context import (
 from .guard import CitationGuard
 from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .recusa import eh_recusa
-from .retrieval import Retriever, consulta_ancora
+from .retrieval import RetrievalTrace, Retriever, consulta_ancora
 from .roteador import (
     _normalizar_texto,
     _OUTROS_AGRAVOS,
@@ -201,16 +201,20 @@ class RagPipeline:
         return None
 
     # ---------- recuperação ----------
-    def recuperar(self, pergunta: str, historico: list[dict] | None = None):
+    def recuperar(self, pergunta: str, historico: list[dict] | None = None,
+                  trace: RetrievalTrace | None = None):
         if self._retriever is None:
             raise RuntimeError(self.erro_indice or "índice RAG indisponível")
         with self._lock:
             if self._retriever._V is None:
                 self._retriever.carregar_embeddings()
             topico = self._identificar_topico_busca(pergunta, historico)
-            return self._retriever.buscar(_ancorar_pergunta(pergunta, historico), topico=topico)
+            return self._retriever.buscar(
+                _ancorar_pergunta(pergunta, historico), topico=topico,
+                trace=trace)
 
-    def _empacotar(self, pergunta: str, hits):
+    def _empacotar(self, pergunta: str, hits,
+                   trace: RetrievalTrace | None = None):
         """Contexto do caminho normal é por score; com âncora, por custo.
 
         A âncora lexical é um chunk pequeno e exato que o reranker pode
@@ -221,7 +225,10 @@ class RagPipeline:
         ordem = ("custo" if (self.cfg.expansao_consultas
                              and consulta_ancora(pergunta))
                  else "score")
-        return build_context(hits, ordem=ordem)
+        contexto, blocos = build_context(hits, ordem=ordem)
+        if trace is not None:
+            trace.contexto = [b.chunk_id for b in blocos]
+        return contexto, blocos
 
     def _instrucoes(self, pergunta: str) -> str:
         """Instruções do prompt; a restrição extra só existe com âncora.

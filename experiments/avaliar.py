@@ -1,54 +1,29 @@
-"""
-DIAGNÓSTICO DE RECUPERAÇÃO
-==========================
-Módulo de infraestrutura: separa três coisas que uma métrica de recall
-embrulha numa só e que precisam de respostas diferentes.
+"""Avaliação reproduzível do caminho real de recuperação.
 
-  1. O GABARITO está certo?          -> erro de anotação
-  2. O chunk certo está no índice?    -> erro de indexação
-  3. O sistema o recupera?           -> erro de recuperação
-
-Medir recall@k sem separar os três produz conclusões erradas. Foi
-exatamente o que aconteceu duas vezes aqui: (a) o índice tinha 24% de
-lixo e contaminou a escolha do modelo; (b) o FTS5 rejeitava o "?" da
-interrogação, o except engolia e o BM25 media 0% bugado.
-
-Eixos do relatório:
-  RANK ....... posição do primeiro chunk do gabarito. Distingue
-               "quase" (6..50, recuperável com rerank) de "nada"
-               (>50, o modelo nem enxerga o trecho).
-  COBERTURA . quantos chunks do corpus contêm a resposta. Se >1, o
-               gabarito pode estar incompleto.
-  RUÍDO ..... o que foi recuperado no lugar. Tabela-jogo/cabeçalho é
-               falha de índice; texto relacionado mas errado é falha
-               de relevância.
+O relatório usa :class:`RagPipeline` em vez de montar um ``Retriever``
+parcial. O trace observa rankings intermediários, sem aumentar os cortes que
+a produção usa. O JSON resultante é gravado por substituição atômica.
 """
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import json
-import re
+import os
 import sqlite3
+import subprocess
+import tempfile
 import time
 import unicodedata
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
 
-from epidemai.retrieval import Retriever, sem_acento
-
-# Faixas de diagnóstico do rank. O corte em 50 existe porque nem o
-# top-50 do BM25 alcança mais; acima disso é falha real do modelo.
-FAIXAS = [(1, "ACERTO"), (5, "QUASE"), (20, "RERRANK"), (50, "LONGE"), (10**9, "FORA")]
-
-
-def faixa(rank: int | None) -> str:
-    if rank is None:
-        return "AUSENTE"
-    for lim, nome in FAIXAS:
-        if rank <= lim:
-            return nome
-    return "FORA"
+from epidemai.config import Settings
+from epidemai.pipeline import RagPipeline
+from epidemai.retrieval import RetrievalTrace
 
 
 @dataclass
@@ -56,220 +31,253 @@ class Caso:
     pergunta: str
     tema: str
     gabarito: list[int]
-    # posição 1-based do primeiro chunk de gabarito em cada sistema
-    ranks: dict[str, int | None] = field(default_factory=dict)
-
-    # id -> titulo do que foi recuperado no lugar
-    substituto: list[tuple[int, str]] = field(default_factory=list)
-    observacao: str = ""
+    assinaturas: dict[int, str] = field(default_factory=dict)
 
 
 def carregar_casos(caminho: Path) -> list[Caso]:
     bruto = json.loads(caminho.read_text(encoding="utf-8"))
-    # Pergunta marcada com "excluir" tem gabarito vazio DE PROPÓSITO: não há
-    # resposta no corpus. Incluí-la no denominador contaria miss garantido e
-    # afundaria a métrica — o mesmo tipo de erro de anotação que originou o
-    # gabarito v1, só que agora controlado.
-    return [Caso(pergunta=c["pergunta"], tema=c.get("tema", ""),
-                 gabarito=list(c["gabarito"]))
-            for c in bruto if not c.get("excluir")]
+    return [
+        Caso(
+            pergunta=c["pergunta"],
+            tema=c.get("tema", ""),
+            gabarito=list(c["gabarito"]),
+            assinaturas={int(k): v for k, v in c.get("assinaturas", {}).items()},
+        )
+        for c in bruto
+        if not c.get("excluir")
+    ]
 
 
-# ---------- auditoria do gabarito ----------
-def auditar_gabarito(r: Retriever, casos: list[Caso]) -> None:
-    """Mostra o CONTEÚDO de cada chunk de gabarito, para decisão humana.
+def assinatura_corpo(corpo: str) -> str:
+    """Chave estável do conteúdo, independente de espaços acidentais."""
+    normalizado = " ".join(unicodedata.normalize("NFC", corpo).split())
+    return hashlib.sha256(normalizado.encode("utf-8")).hexdigest()
 
-    Não tenta decidir sozinho se o gabarito está certo: um proxy automático
-    (contar termos, medir sobreposição) erra na mesma direção do sistema que
-    está sendo avaliado e daria confiança falsa. A auditoria tem que ser
-    inspecionável — por isso imprime o trecho e quantos termos da
-    pergunta que de fato aparecem no chunk.
+
+def validar_gabarito_por_conteudo(
+    db: Path, casos: list[Caso]
+) -> dict[str, dict[str, str]]:
+    """Valida IDs e assinaturas, devolvendo o manifesto observado.
+
+    O primeiro baseline ainda não possui assinaturas no arquivo de perguntas;
+    ele as captura no artefato. Execuções que as fornecem recusam um ID
+    reaproveitado para conteúdo diferente.
     """
-    validos = {i for (i,) in r.db.execute("SELECT id FROM chunks")}
-    for c in casos:
-        inexistentes = [g for g in c.gabarito if g not in validos]
-        if inexistentes:
-            c.observacao = f"IDs inexistentes no indice: {inexistentes}"
-            continue
-        # densidade: quais termos da pergunta aparecem no chunk, e em qual
-        # proporção dos gabarito. Se a cobertura entre os gabarito for
-        # desigual, a resposta está partida e nenhum deles sozinho basta.
-        toks = [t for t in re.findall(r"[a-z]{4,}", sem_acento(c.pergunta))]
-        dens: list[float] = []
-        for g in c.gabarito:
-            txt = sem_acento(r.db.execute(
-                "SELECT texto FROM chunks WHERE id=?", (g,)).fetchone()[0])
-            n = sum(1 for t in set(toks) if t in txt)
-            dens.append(n / max(len(set(toks)), 1))
-        if not dens:
-            c.observacao = "gabarito vazio"
-        elif max(dens) < 0.5:
-            c.observacao = (f"nenhum gabarito contem 50%+ dos termos da pergunta "
-                            f"(max {max(dens):.0%}) — provavel gabarito errado")
-        elif min(dens) < max(dens) * 0.6:
-            c.observacao = (f"gabarito desbalanceado (densidades "
-                            f"{' '.join(f'{d:.0%}' for d in dens)}) — a definicao "
-                            f"pode estar partida entre eles")
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    manifesto: dict[str, dict[str, str]] = {}
+    try:
+        for caso in casos:
+            observadas: dict[str, str] = {}
+            for chunk_id in caso.gabarito:
+                row = con.execute(
+                    "SELECT corpo FROM chunks WHERE id=?", (chunk_id,)
+                ).fetchone()
+                if row is None:
+                    raise ValueError(
+                        f"gabarito incompatível: chunk {chunk_id} inexistente"
+                    )
+                atual = assinatura_corpo(row[0] or "")
+                esperada = caso.assinaturas.get(chunk_id)
+                if esperada is not None and esperada != atual:
+                    raise ValueError(
+                        f"assinatura divergente para chunk {chunk_id}: "
+                        f"esperada {esperada}, observada {atual}"
+                    )
+                observadas[str(chunk_id)] = atual
+            manifesto[caso.pergunta] = observadas
+    finally:
+        con.close()
+    return manifesto
 
 
+def calcular_metricas(
+    casos: list[Caso], ranks: dict[str, list[int]]
+) -> dict[str, dict[str, float]]:
+    """Calcula Success@k e Recall@k macro, em percentuais."""
+    if not casos:
+        return {
+            "success_at": {str(k): 0.0 for k in (1, 3, 5)},
+            "recall_at": {str(k): 0.0 for k in (1, 3, 5)},
+        }
+    success: dict[str, float] = {}
+    recall: dict[str, float] = {}
+    for k in (1, 3, 5):
+        sucessos = 0
+        recalls: list[float] = []
+        for caso in casos:
+            relevantes = set(caso.gabarito)
+            recuperados = set(ranks.get(caso.pergunta, [])[:k])
+            acertos = relevantes & recuperados
+            sucessos += bool(acertos)
+            recalls.append(len(acertos) / len(relevantes) if relevantes else 0.0)
+        success[str(k)] = round(100.0 * sucessos / len(casos), 4)
+        recall[str(k)] = round(100.0 * sum(recalls) / len(casos), 4)
+    return {"success_at": success, "recall_at": recall}
 
 
-# ---------- rankings ----------
-def ranquear(r: Retriever, c: Caso, k: int = 200) -> dict[str, int | None]:
-    """Posição do primeiro gabarito em cada sistema, usando as listas
-    completas (não só o top-k final), para ver o quanto longe está."""
-    gab = set(c.gabarito)
-    out: dict[str, int | None] = {}
-
-    def primeiro(lista: list[int]) -> int | None:
-        for i, cid in enumerate(lista, start=1):
-            if cid in gab:
-                return i
-        return None
-
-    out["bm25"] = primeiro(r.buscar_bm25(c.pergunta, k))
-    out["denso"] = primeiro(r.buscar_denso(c.pergunta, k))
-
-    fundido = _rrf(r, c.pergunta, k)
-    out["rrf"] = primeiro(fundido)
-
-    # Coluna `pipeline`: a ordem que a PRODUÇÃO usa — denso-20 → reranker.
-    # Medir "rerank" sobre o pool do RRF dava um número de uma configuração
-    # que não existe em runtime desde que o RRF foi desligado por medição, e
-    # foi exatamente esse número que eu quase reportaria como resultado.
-    hits = r.buscar(c.pergunta, top_k=k)
-    out["pipeline"] = primeiro([h.chunk_id for h in hits])
-
-    # Reranker isolado sobre o pool do denso, para separar o efeito do rerank
-    # do efeito do pool.
-    out["rerank"] = primeiro(r.rerank(c.pergunta, r.buscar_denso(c.pergunta, 20), k))
-    return out
+def _gravar_json_atomico(caminho: Path, dados: dict) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    temporario: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=caminho.parent,
+            prefix=f".{caminho.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as arquivo:
+            temporario = Path(arquivo.name)
+            json.dump(dados, arquivo, ensure_ascii=False, indent=2, sort_keys=True)
+            arquivo.write("\n")
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        os.replace(temporario, caminho)
+    except BaseException:
+        if temporario is not None:
+            temporario.unlink(missing_ok=True)
+        raise
 
 
-def _rrf(r: Retriever, pergunta: str, k: int) -> list[int]:
-    b = r.buscar_bm25(pergunta, k)
-    d = r.buscar_denso(pergunta, k)
-    score: dict[int, float] = {}
-    for lista in (b, d):
-        for pos, cid in enumerate(lista, start=1):
-            score[cid] = score.get(cid, 0.0) + 1.0 / (60 + pos)
-    return sorted(score, key=score.get, reverse=True)
+def _percentis(valores: list[float]) -> dict[str, float]:
+    if not valores:
+        return {"p50": 0.0, "p95": 0.0}
+    return {
+        "p50": round(float(np.percentile(valores, 50)), 3),
+        "p95": round(float(np.percentile(valores, 95)), 3),
+    }
 
 
-# ---------- relatório ----------
-def run(caminho_gabarito: Path, db: Path, cache_dir: Path, so_ids: set[int] | None = None) -> dict:
+def _commit_atual() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def _configuracao(cfg: Settings) -> dict[str, object]:
+    nomes = (
+        "embedding_model",
+        "cross_encoder_model",
+        "rerank_engine",
+        "rerank_enabled",
+        "fusao",
+        "top_k_final",
+        "top_k_denso",
+        "top_k_pool",
+        "rrf_k",
+        "pool_sem_backmatter",
+        "pool_dedup",
+        "hippo_enabled",
+    )
+    return {nome: getattr(cfg, nome) for nome in nomes if hasattr(cfg, nome)}
+
+
+def _identidade_indice(pipeline: RagPipeline) -> dict[str, object]:
+    retriever = getattr(pipeline, "_retriever", None)
+    identidade = getattr(retriever, "index_identity", None)
+    if identidade is None:
+        return {"kind": "pre_contract_control"}
+    if dataclasses.is_dataclass(identidade):
+        return {"kind": "canonical", **dataclasses.asdict(identidade)}
+    return {"kind": "canonical", "value": str(identidade)}
+
+
+def run(
+    caminho_gabarito: Path,
+    db: Path,
+    cache_dir: Path,
+    so_ids: set[str] | None = None,
+    saida_json: Path | None = None,
+) -> dict:
+    bruto = json.loads(caminho_gabarito.read_text(encoding="utf-8"))
     casos = carregar_casos(caminho_gabarito)
     if so_ids:
         casos = [c for c in casos if c.pergunta[:40] in so_ids]
 
-    r = Retriever.__new__(Retriever)          # sem carregar modelo duas vezes
-    from epidemai.config import Settings
-    r.cfg = Settings(index_db=db, cache_dir=cache_dir)
-    r.db = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    from sentence_transformers import SentenceTransformer
-    r._emb_model = SentenceTransformer(r.cfg.embedding_model)
-    r._ce_models = {}
-    r._dedup_cache = {}
-    r._lex_model = None
-    r._V = None
-    r._ids = []
-    r.carregar_embeddings()
+    assinaturas = validar_gabarito_por_conteudo(db, casos)
+    cfg = dataclasses.replace(Settings(), index_db=db, cache_dir=cache_dir)
+    pipeline = RagPipeline(cfg, carregar_modelo=True)
+    ranks: dict[str, list[int]] = {}
+    detalhes: list[dict[str, object]] = []
+    latencias_busca: list[float] = []
+    latencias_rerank: list[float] = []
 
-    print("=" * 78)
-    print("  EIXO 1 — AUDITORIA DO GABARITO (inspeção, não métrica)")
-    print("=" * 78)
-    auditar_gabarito(r, casos)
-    for c in casos:
-        flag = "! " if c.observacao else "  "
-        print(f"\n{flag}Q: {c.pergunta}")
-        if c.observacao:
-            print(f"     >>> {c.observacao}")
-        for g in c.gabarito[:3]:
-            tit, corpo = r.db.execute(
-                "SELECT titulo, substr(corpo,1,200) FROM chunks WHERE id=?", (g,)).fetchone()
-            print(f"     #{g:<5} {str(tit or '')[:58]}")
-            print(f"           {str(corpo or '').replace(chr(10),' ')[:190]}")
-        if len(c.gabarito) > 3:
-            print(f"     ... +{len(c.gabarito)-3} outros")
-    n_problema = sum(1 for c in casos if c.observacao)
-    print(f"\n  {n_problema}/{len(casos)} perguntas com alerta no gabarito")
+    for caso in casos:
+        trace = RetrievalTrace()
+        inicio = time.perf_counter()
+        hits = pipeline.recuperar(caso.pergunta, trace=trace)
+        pipeline._empacotar(caso.pergunta, hits, trace=trace)
+        latencias_busca.append((time.perf_counter() - inicio) * 1000)
+        latencias_rerank.append(trace.tempos_ms.get("rerank", 0.0))
+        ids = [h.chunk_id for h in hits]
+        ranks[caso.pergunta] = ids
+        detalhes.append(
+            {
+                "pergunta": caso.pergunta,
+                "tema": caso.tema,
+                "gabarito": caso.gabarito,
+                "recuperados": ids,
+                "trace": {
+                    "bm25": trace.bm25,
+                    "denso": trace.denso,
+                    "hippo": trace.hippo,
+                    "fundido": trace.fundido,
+                    "filtrado": trace.filtrado,
+                    "pool_rerank": trace.pool_rerank,
+                    "rerank": trace.rerank,
+                    "contexto": trace.contexto,
+                    "tempos_ms": {
+                        k: round(v, 3) for k, v in trace.tempos_ms.items()
+                    },
+                },
+            }
+        )
 
-    print("\n" + "=" * 78)
-    print("  EIXO 2 — RANK POR SISTEMA  (1 = primeiro)")
-    print("=" * 78)
-    print(f"  {'pergunta':46} {'bm25':>6} {'denso':>6} {'rrf':>6} {'rerank':>8} {'PIPELINE':>9}")
-    for c in casos:
-        c.ranks = ranquear(r, c)
-        chaves = ("bm25", "denso", "rrf", "rerank", "pipeline")
-        m = [str(c.ranks[k]) if c.ranks.get(k) else "  -" for k in chaves]
-        print(f"  {c.pergunta[:44]:46} " + " ".join(f"{x:>6}" for x in m[:2])
-              + f" {m[2]:>6} {m[3]:>8} {m[4]:>9}")
+    metricas = calcular_metricas(casos, ranks)
+    afinidade = (
+        sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
+    )
+    resultado = {
+        "complete": True,
+        "generated_at_utc": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "commit": _commit_atual(),
+        "indice": _identidade_indice(pipeline),
+        "configuracao": _configuracao(cfg),
+        "cpu_affinity": afinidade,
+        "casos": {"total": len(bruto), "ativos": len(casos)},
+        "metricas": metricas,
+        "latencia_ms": {
+            "busca": _percentis(latencias_busca),
+            "rerank": _percentis(latencias_rerank),
+        },
+        "assinaturas_gabarito": assinaturas,
+        "perguntas": detalhes,
+    }
 
-    print("\n" + "=" * 78)
-    print("  EIXO 3 — RECALL@k POR SISTEMA")
-    print("=" * 78)
-    resumo = {}
-    for sistema in ("bm25", "denso", "rrf", "rerank", "pipeline"):
-        linha = []
-        for k in (1, 3, 5, 10, 20, 50):
-            hits = sum(1 for c in casos
-                       if c.ranks.get(sistema) and c.ranks[sistema] <= k)
-            linha.append(f"@{k}={100*hits/len(casos):5.1f}%")
-        resumo[sistema] = linha
-        print(f"  {sistema:8} " + "  ".join(linha))
+    print("=" * 72)
+    print(f"AVALIAÇÃO DO CAMINHO REAL — {len(casos)}/{len(bruto)} casos ativos")
+    print("=" * 72)
+    for k in ("1", "3", "5"):
+        print(
+            f"  @{k}: Success {metricas['success_at'][k]:5.1f}% | "
+            f"Recall macro {metricas['recall_at'][k]:5.1f}%"
+        )
+    print(
+        "  latência busca: "
+        f"p50 {resultado['latencia_ms']['busca']['p50']:.1f} ms | "
+        f"p95 {resultado['latencia_ms']['busca']['p95']:.1f} ms"
+    )
 
-    print("\n" + "=" * 78)
-    print("  EIXO 4 — DISTRIBUIÇÃO DE FALHA (onde o gabarito cai por sistema)")
-    print("=" * 78)
-    for sistema in ("bm25", "denso", "rrf", "rerank", "pipeline"):
-        dist: dict[str, int] = {}
-        for c in casos:
-            dist[faixa(c.ranks.get(sistema))] = dist.get(faixa(c.ranks.get(sistema)), 0) + 1
-        print(f"  {sistema:8} " + "  ".join(f"{k}={v}" for k, v in sorted(dist.items())))
+    if saida_json is not None:
+        _gravar_json_atomico(saida_json, resultado)
 
-    print("\n" + "=" * 78)
-    print("  EIXO 5 — O QUE FOI RECUPERADO NO LUGAR (falhas do denso)")
-    print("=" * 78)
-    for c in casos:
-        if faixa(c.ranks.get("denso")) in ("ACERTO", "QUASE"):
-            continue
-        hits = r.buscar(c.pergunta, top_k=3)
-        print(f"\n  Q: {c.pergunta[:70]}")
-        print(f"     gabarito {c.gabarito[:6]}  -> rank denso = {c.ranks.get('denso') or 'AUSENTE'}")
-        for h in hits[:3]:
-            marca = ">>>" if h.chunk_id in c.gabarito else "   "
-            print(f"     {marca} #{h.chunk_id:<5} {h.titulo[:60]}")
-            print(f"         {h.corpo[:150].replace(chr(10),' ')}")
-
-    # EIXO 6 — latência do caminho de produção. p50 (mediana) porque a média
-    # é arrastada pelo primeiro request, que carrega o cross-encoder.
-    t_busca: list[float] = []
-    t_rerank: list[float] = []
-    for c in casos:
-        t0 = time.perf_counter()
-        r.buscar(c.pergunta, top_k=10)
-        t_busca.append((time.perf_counter() - t0) * 1000)
-        t0 = time.perf_counter()
-        r.rerank(c.pergunta, r.buscar_denso(c.pergunta, 20), 10)
-        t_rerank.append((time.perf_counter() - t0) * 1000)
-    p50_busca = float(np.percentile(t_busca, 50))
-    p50_rerank = float(np.percentile(t_rerank, 50))
-
-    print("\n" + "=" * 78)
-    print("  EIXO 6 — LATÊNCIA p50 DO CAMINHO DE PRODUÇÃO")
-    print("=" * 78)
-    print(f"  busca completa: {p50_busca:7.1f} ms | rerank isolado (pool denso-20): {p50_rerank:7.1f} ms")
-
-    # Linha única de agregados: é o critério de aceite das fases do roadmap.
-    pipeline = "pipeline"
-    agg = {k: sum(1 for c in casos
-                  if c.ranks.get(pipeline) and c.ranks[pipeline] <= k)
-           for k in (1, 3, 5)}
-    print(f"  AGREGADOS @1 {100*agg[1]/len(casos):5.1f}%  @3 {100*agg[3]/len(casos):5.1f}%  "
-          f"@5 {100*agg[5]/len(casos):5.1f}%  |  p50 busca {p50_busca:.1f} ms  "
-          f"|  p50 rerank {p50_rerank:.1f} ms")
-
-    r.db.close()
-    return {"resumo": resumo, "casos": [c.__dict__ for c in casos],
-            "latencia_ms": {"busca_p50": round(p50_busca, 1),
-                            "rerank_p50": round(p50_rerank, 1)}}
+    retriever = getattr(pipeline, "_retriever", None)
+    if retriever is not None and hasattr(retriever, "fechar"):
+        retriever.fechar()
+    return resultado
