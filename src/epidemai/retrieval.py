@@ -20,9 +20,12 @@ indexar 2.164 chunks em CPU leva ~30 min e acontece a cada execução.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
+import os
 import re
 import sqlite3
+import tempfile
 import time
 import unicodedata
 from dataclasses import dataclass, field
@@ -230,6 +233,53 @@ class Retriever:
         h = self._corpus_hash()
         return self.cfg.cache_dir / f"emb_{nome}_{h}.npy"
 
+    def _manifesto_embeddings(self) -> dict:
+        tokenizer = getattr(self._emb_model, "tokenizer", None)
+        init = getattr(tokenizer, "init_kwargs", {}) or {}
+        config = getattr(self._emb_model, "_model_config", None)
+        return {
+            "corpus_hash": self.index_identity.corpus_hash,
+            "embedding_model": self.cfg.embedding_model,
+            "embedding_revision": getattr(config, "_commit_hash", None) or "unknown",
+            "tokenizer_name": getattr(tokenizer, "name_or_path", None) or "unknown",
+            "tokenizer_class": type(tokenizer).__name__ if tokenizer is not None else "unknown",
+            "tokenizer_revision": init.get("_commit_hash") or "unknown",
+            "embed_max_length": self.cfg.embed_max_length,
+            "normalizacao": "l2",
+        }
+
+    @staticmethod
+    def _hash_arquivo(caminho: Path) -> str:
+        h = hashlib.sha256()
+        with caminho.open("rb") as arquivo:
+            for bloco in iter(lambda: arquivo.read(1024 * 1024), b""):
+                h.update(bloco)
+        return h.hexdigest()
+
+    def _gravar_cache_embeddings(self, cache: Path, manifesto: dict) -> None:
+        """Escreve dados e manifesto separadamente; hash detecta interrupção."""
+        caminhos: list[Path] = []
+        try:
+            with tempfile.NamedTemporaryFile(dir=cache.parent, suffix=".npy.tmp", delete=False) as arq:
+                dados_tmp = Path(arq.name)
+                caminhos.append(dados_tmp)
+                np.save(arq, self._V)
+                arq.flush()
+                os.fsync(arq.fileno())
+            manifesto = {**manifesto, "arquivo_sha256": self._hash_arquivo(dados_tmp)}
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cache.parent,
+                                             suffix=".json.tmp", delete=False) as arq:
+                meta_tmp = Path(arq.name)
+                caminhos.append(meta_tmp)
+                json.dump(manifesto, arq, sort_keys=True)
+                arq.flush()
+                os.fsync(arq.fileno())
+            os.replace(dados_tmp, cache)
+            os.replace(meta_tmp, cache.with_suffix(".json"))
+        finally:
+            for caminho in caminhos:
+                caminho.unlink(missing_ok=True)
+
     def carregar_embeddings(self, forcar: bool = False) -> None:
         from sentence_transformers import SentenceTransformer
         if self._emb_model is None:
@@ -244,19 +294,19 @@ class Retriever:
         ids, docs = self._corpus()
         self._ids = ids
         cache = self._chave_cache(self.cfg.embedding_model.split("/")[-1])
+        esperado = self._manifesto_embeddings()
         if cache.exists() and not forcar:
-            V = np.load(cache)
-            # O hash do arquivo JÁ garante que os textos são os mesmos. Esta
-            # checagem é para o outro modo de divergir: um .npy truncado ou de
-            # outra execução deixado no diretório compartilhado. Sem ela o
-            # serviço sobe e devolve similaridade de outro chunk — o sintoma
-            # que o §53 custou duas medições para achar.
-            if len(V) != len(ids):
-                log.warning("cache %s tem %d linhas e o corpus tem %d; "
-                            "reindexando", cache.name, len(V), len(ids))
-            else:
-                self._V = V
-                log.info("embeddings do cache: %s %s", cache.name, V.shape)
+            try:
+                manifesto = json.loads(cache.with_suffix(".json").read_text(encoding="utf-8"))
+                valido = (all(manifesto.get(k) == v for k, v in esperado.items())
+                          and manifesto.get("arquivo_sha256") == self._hash_arquivo(cache))
+                if valido:
+                    V = np.load(cache, allow_pickle=False)
+                    if V.ndim == 2 and len(V) == len(ids):
+                        self._V = V
+                        log.info("embeddings do cache: %s %s", cache.name, V.shape)
+            except (OSError, ValueError, TypeError, AttributeError):
+                log.warning("manifesto ou cache incompatível: %s", cache.name)
         if self._V is None:
             t0 = time.perf_counter()
             self._V = self._emb_model.encode(
@@ -268,7 +318,7 @@ class Retriever:
             # seguir sem cache e avisar.
             try:
                 self.cfg.garantir_dirs()
-                np.save(cache, self._V)
+                self._gravar_cache_embeddings(cache, esperado)
                 log.info("indexado em %.0fs -> %s", time.perf_counter() - t0, cache.name)
             except OSError as e:
                 log.warning(

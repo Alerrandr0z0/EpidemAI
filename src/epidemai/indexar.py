@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import fcntl
 import glob
 import hashlib
 import json
@@ -336,7 +337,7 @@ def gate(db: sqlite3.Connection) -> bool:
 
 
 # ---------- principal ----------
-def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
+def _construir_indice(docs: Path, db_path: Path) -> bool:
     log(f"  RAM livre: {ram_livre_mb()} MiB")
     guias = sorted(p for p in docs.glob("Guia*.pdf"))
     dic = next(iter(docs.glob("dicionario*.pdf")), None)
@@ -353,20 +354,8 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
         log(f"  dicionário -> schema do agente: {n} campos (fora do índice)")
 
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    # Índice ATÔMICO: constrói em `.tmp`, curso o gate sobre o banco NOVO e
-    # só então troca o de produção. Antes o `unlink()` aqui destruíava o
-    # índice vigente ANTES de qualquer chunk existir — um abort no meio
-    # (PDF corrompido, OEM em CPU após ~1 h de docling) ou um gate que
-    # reprovava deixava o serviço sem índice: Retriever levanta
-    # FileNotFoundError logo no boot e o `/busca` responde 503 até alguém
-    # reindexar de novo. `os.replace` dentro do mesmo diretório é atômico
-    # no POSIX, então o Retriever nunca vê um banco parcial.
-    tmp = db_path.with_name(db_path.name + ".tmp")
-    if tmp.exists():
-        tmp.unlink()
-    if db_path.exists():
-        log("  índice vigente preservado até o gate aprovar o novo")
-    db = sqlite3.connect(tmp)
+    db = sqlite3.connect(db_path)
+    db.execute("PRAGMA journal_mode=DELETE")
     db.executescript("""
         -- `capitulo` é coluna própria, não extraída do `contexto` na leitura:
         -- a citação mostrada ao usuário precisa do nome da doença, e antes
@@ -439,22 +428,110 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
         db.commit()
     ok = gate(db)
     db.close()
-    if not ok:
-        # o gate reprova: nenhum índice novo. O vigente continua servindo.
-        tmp.unlink(missing_ok=True)
-        return False
-    os.replace(tmp, db_path)          # troca atômica, segundo a falha
-    if forcar_emb:
-        log("  pré-computando embeddings...")
-        from .retrieval import Retriever
-        Retriever().buscar("warmup", top_k=1)
     return ok
+
+
+class IndexBuildLock:
+    """Lock não bloqueante, mantido pelo workflow até terminar a publicação."""
+
+    def __init__(self, destino: Path):
+        self.path = destino.with_name(destino.name + ".lock")
+        self._arquivo = None
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._arquivo = self.path.open("a+")
+        try:
+            fcntl.flock(self._arquivo.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BaseException:
+            self._arquivo.close()
+            self._arquivo = None
+            raise
+        return self
+
+    def __exit__(self, *_):
+        if self._arquivo is not None:
+            fcntl.flock(self._arquivo.fileno(), fcntl.LOCK_UN)
+            self._arquivo.close()
+            self._arquivo = None
+
+
+def _rejeitar_sidecars(candidato: Path) -> None:
+    for sufixo in ("-wal", "-shm", "-journal"):
+        if Path(str(candidato) + sufixo).exists():
+            raise IndexIncompativel(f"sidecar pendente: {sufixo}")
+
+
+def validar_candidato(candidato: Path) -> IndexIdentity:
+    _rejeitar_sidecars(candidato)
+    db = sqlite3.connect(f"file:{candidato}?mode=ro", uri=True)
+    try:
+        return validar_indice(db)
+    finally:
+        db.close()
+
+
+def construir_candidato(docs: Path, candidato: Path, *,
+                        precomputar_embeddings: bool = False) -> IndexIdentity:
+    """Constrói somente no caminho novo; nunca substitui um arquivo existente."""
+    candidato.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(candidato, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
+    try:
+        if not _construir_indice(docs, candidato):
+            raise IndexIncompativel("construção ou gate do candidato falhou")
+        identity = validar_candidato(candidato)
+        if precomputar_embeddings:
+            from dataclasses import replace
+            from .retrieval import Retriever
+
+            r = Retriever(replace(settings, index_db=candidato), carregar_modelo=False)
+            try:
+                r.carregar_embeddings()
+            finally:
+                r.fechar()
+        return identity
+    except BaseException:
+        candidato.unlink(missing_ok=True)
+        raise
+
+
+def publicar_candidato(candidato: Path, destino: Path) -> IndexIdentity:
+    """Primitiva de publicação; o chamador deve assegurar o gate de benchmark."""
+    if candidato.resolve() == destino.resolve():
+        raise ValueError("candidato e destino devem ser arquivos diferentes")
+    if candidato.parent.resolve() != destino.parent.resolve():
+        raise ValueError("candidato e destino devem estar no mesmo diretório")
+    identity = validar_candidato(candidato)
+    with candidato.open("rb") as arquivo:
+        os.fsync(arquivo.fileno())
+    os.replace(candidato, destino)
+    fd = os.open(destino.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    return identity
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--docs", default=str(settings.docs_dir))
-    ap.add_argument("--db", default=str(settings.index_db))
-    ap.add_argument("--forcar", action="store_true")
+    sub = ap.add_subparsers(dest="comando", required=True)
+    build = sub.add_parser("build")
+    build.add_argument("--docs", default=str(settings.docs_dir))
+    build.add_argument("--output", required=True)
+    build.add_argument("--precomputar-embeddings", action="store_true")
+    validate = sub.add_parser("validate")
+    validate.add_argument("--db", required=True)
+    publish = sub.add_parser("publish")
+    publish.add_argument("--candidate", required=True)
+    publish.add_argument("--db", required=True)
     a = ap.parse_args()
-    sys.exit(0 if indexar(Path(a.docs), Path(a.db), a.forcar) else 1)
+    if a.comando == "build":
+        print(construir_candidato(Path(a.docs), Path(a.output),
+                                  precomputar_embeddings=a.precomputar_embeddings))
+    elif a.comando == "validate":
+        print(validar_candidato(Path(a.db)))
+    else:
+        with IndexBuildLock(Path(a.db)):
+            print(publicar_candidato(Path(a.candidate), Path(a.db)))

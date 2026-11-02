@@ -137,8 +137,21 @@ llm-parar:  ## derruba o servidor do LLM
 	echo "  LiteRT-LM/wrapper parado"
 
 # ---------- indexação ----------
-indexar:  ## reindexa os PDFs e roda o gate (aborta se algo sujar)
-	@$(CPU) $(PY) -m epidemai.indexar --docs $(DOCS) --db $(DB)
+indexar:  ## publicação automática indisponível até o workflow com benchmark
+	@echo "  publicação automática indisponível; use indexar-candidato e valide/benchmarque antes de publicar"
+	@exit 1
+
+indexar-candidato:  ## constrói candidato isolado (exige CANDIDATO)
+	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO no diretório do índice"; exit 1)
+	@$(CPU) $(PY) -m epidemai.indexar build --docs $(DOCS) --output "$(CANDIDATO)"
+
+validar-indice:  ## valida o candidato (exige CANDIDATO)
+	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO"; exit 1)
+	@$(PY) -m epidemai.indexar validate --db "$(CANDIDATO)"
+
+publicar-indice:  ## primitva manual: só após benchmark e gates aprovados
+	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO"; exit 1)
+	@$(PY) -m epidemai.indexar publish --candidate "$(CANDIDATO)" --db "$(DB)"
 
 embeddings:  ## pré-computa os embeddings do corpus (247 s; 909 s antes do fix)
 	@$(CPU) $(PY) -c "from epidemai import Retriever; \

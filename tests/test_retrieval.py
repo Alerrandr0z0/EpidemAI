@@ -301,3 +301,68 @@ def test_trace_observa_estagios_sem_mudar_resultado(retriever):
     assert [h.chunk_id for h in com_trace] == [h.chunk_id for h in sem_trace]
     assert trace.pool_rerank
     assert trace.rerank == [h.chunk_id for h in com_trace]
+
+
+class _ModeloEmbeddingFalso:
+    def __init__(self):
+        from types import SimpleNamespace
+        self.tokenizer = SimpleNamespace(name_or_path="tokenizer-teste", init_kwargs={})
+        self.calls = 0
+
+    def encode(self, docs, **kwargs):
+        self.calls += 1
+        return np.ones((len(docs), 3), dtype=np.float32)
+
+
+def test_cache_sem_manifesto_e_recalculado(retriever):
+    import json
+
+    modelo = _ModeloEmbeddingFalso()
+    retriever._emb_model = modelo
+    retriever._V = None
+    cache = retriever._chave_cache(retriever.cfg.embedding_model.split("/")[-1])
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    np.save(cache, np.zeros((len(LINHAS), 3)))
+
+    retriever.carregar_embeddings()
+
+    assert modelo.calls == 1
+    assert np.all(retriever._V == 1)
+    manifesto = json.loads(cache.with_suffix(".json").read_text())
+    assert manifesto["tokenizer_revision"] == "unknown"
+
+
+@pytest.mark.parametrize("campo", [
+    "corpus_hash", "embedding_model", "embedding_revision", "tokenizer_name",
+    "tokenizer_class", "tokenizer_revision", "embed_max_length", "normalizacao",
+])
+def test_manifesto_divergente_invalida_cache(retriever, campo):
+    import json
+
+    modelo = _ModeloEmbeddingFalso()
+    retriever._emb_model = modelo
+    retriever._V = None
+    retriever.carregar_embeddings()
+    cache = retriever._chave_cache(retriever.cfg.embedding_model.split("/")[-1])
+    manifesto_path = cache.with_suffix(".json")
+    manifesto = json.loads(manifesto_path.read_text())
+    manifesto[campo] = "incompatível"
+    manifesto_path.write_text(json.dumps(manifesto))
+    retriever._V = None
+
+    retriever.carregar_embeddings()
+
+    assert modelo.calls == 2
+
+
+def test_cache_com_manifesto_correto_e_reutilizado(retriever):
+    modelo = _ModeloEmbeddingFalso()
+    retriever._emb_model = modelo
+    retriever._V = None
+    retriever.carregar_embeddings()
+    retriever._V = None
+
+    retriever.carregar_embeddings()
+
+    assert modelo.calls == 1
+    assert np.all(retriever._V == 1)
