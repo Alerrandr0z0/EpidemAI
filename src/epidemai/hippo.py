@@ -142,3 +142,14 @@ def boost_chunks(ppr: np.ndarray, chunk_ent: dict[int, list[int]]) -> dict[int, 
         else:
             boost[cid] = 0.0
     return boost
+
+
+def ranquear_chunks(ppr: np.ndarray, chunk_ent: dict[int, list[int]], *,
+                    excluir: set[int], top_k: int) -> list[tuple[int, float]]:
+    """Candidatos ausentes do pool, por média PPR e desempate pelo ID."""
+    if top_k <= 0 or len(ppr) == 0:
+        return []
+    scores = boost_chunks(ppr, chunk_ent)
+    candidatos = [(cid, score) for cid, score in scores.items()
+                  if cid not in excluir and np.isfinite(score) and score > 0]
+    return sorted(candidatos, key=lambda item: (-item[1], item[0]))[:top_k]

@@ -18,6 +18,7 @@ Os defaults vêm das MEDIÇÕES, não de suposição:
       compactação (3200 tokens de conversa + 2048 de saída = 5248).
 """
 import os
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -105,7 +106,7 @@ class Settings:
 
     # HippoRAG: difusão associativa via Personalized PageRank em grafo CSR
     hippo_enabled: bool = _bool("EPIDEMAI_HIPPO", False)
-    hippo_alpha: float = float(os.environ.get("EPIDEMAI_HIPPO_ALPHA", "0.5"))
+    hippo_top_k: int = _int("EPIDEMAI_HIPPO_TOP_K", 5)
     # Alguns rerankers (gte-multilingual, jina-v2) trazem código próprio no
     # repositório HF e exigem trust_remote_code. Desligado por padrão porque
     # isso EXECUTA código baixado da internet — o experimento liga de forma
@@ -284,6 +285,11 @@ class Settings:
             raise ValueError(f"rerank_engine inválido: {self.rerank_engine!r}")
         if self.hippo_enabled and self.fusao != "rrf":
             raise ValueError("Hippo exige fusao='rrf'")
+        if self.hippo_top_k < 0:
+            raise ValueError("hippo_top_k não pode ser negativo")
+        if "EPIDEMAI_HIPPO_ALPHA" in os.environ:
+            warnings.warn("EPIDEMAI_HIPPO_ALPHA não tem efeito e foi removido",
+                          DeprecationWarning, stacklevel=2)
         if self.colbert_batch <= 0:
             raise ValueError("colbert_batch deve ser positivo")
 

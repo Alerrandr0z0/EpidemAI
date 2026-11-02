@@ -1,4 +1,6 @@
 import numpy as np
+import pytest
+from dataclasses import replace
 from scipy.sparse import csr_matrix
 from epidemai.hippo import (
     construir_grafo,
@@ -45,43 +47,76 @@ def test_sementes_da_pergunta_ativa_so_lexico():
 def test_flag_default_desligada():
     from epidemai.config import Settings
     s = Settings()
-    assert s.hippo_enabled is False and s.hippo_alpha == 0.5   # Review Focus 5
+    assert s.hippo_enabled is False and s.hippo_top_k == 5
 
 
-def test_retriever_hippo_aplica_boost_em_busca(monkeypatch):
+def test_ranking_exclui_zero_existentes_e_desempata_por_id():
+    from epidemai.hippo import ranquear_chunks
+
+    ranking = ranquear_chunks(np.array([0.5, 0.0]),
+                               {4: [0], 2: [0], 3: [1], 1: [0], 5: []},
+                               excluir={1}, top_k=2)
+    assert ranking == [(2, 0.5), (4, 0.5)]
+
+
+def test_hippo_adiciona_chunk_novo_ao_reranker_sem_reforcar_presentes(retriever):
+    from epidemai.retrieval import RetrievalTrace
+
+    retriever.cfg = replace(retriever.cfg, hippo_enabled=True, hippo_top_k=2,
+                            top_k_final=5, top_k_denso=2, pool_dedup=False,
+                            pool_sem_backmatter=False, expansao_consultas=False)
+    retriever.buscar_bm25 = lambda p, k: [1, 2]
+    retriever.buscar_denso = lambda p, k: [1, 2]
+    retriever._hippo_bundle = (csr_matrix(np.array([[1.0]])), {"srag": 0},
+                                {1: [0], 2: [0], 4: [0]}, {"agravo": ("srag",)})
+    pools = []
+    retriever.rerank = lambda p, candidatos, k: (pools.append(list(candidatos)) or candidatos[:k])
+    trace = RetrievalTrace()
+
+    hits = retriever.buscar("paciente com SRAG", trace=trace)
+
+    assert pools == [[1, 2, 4]]
+    assert trace.hippo == [4]
+    assert hits[0].score == pytest.approx(2 / 61)
+    assert hits[0].origens == ["bm25", "denso"]
+    assert hits[2].origens == ["hippo"]
+    assert hits[2].score == pytest.approx(1 / 61)
+
+
+def test_sem_sementes_nao_adiciona_candidatos(retriever, monkeypatch):
+    import epidemai.hippo as hippo
+    from epidemai.retrieval import RetrievalTrace
+
+    retriever.cfg = replace(retriever.cfg, hippo_enabled=True, expansao_consultas=False)
+    retriever._hippo_bundle = (csr_matrix(np.array([[1.0]])), {"srag": 0},
+                                {4: [0]}, {"agravo": ("srag",)})
+    monkeypatch.setattr(hippo, "difundir_pagerank", lambda *_: pytest.fail("sem sementes"))
+    trace = RetrievalTrace()
+    retriever.buscar("pergunta sem entidade", trace=trace)
+    assert trace.hippo == []
+
+
+def test_grafo_usa_corpo_sem_contaminacao_do_cabecalho(retriever, db):
     import sqlite3
-    from types import SimpleNamespace
-    from epidemai.retrieval import Retriever
 
-    r = Retriever.__new__(Retriever)
-    r.cfg = SimpleNamespace(
-        top_k_final=2, top_k_denso=2, expansao_consultas=False,
-        fusao="rrf", rrf_k=60, top_k_pool=0,
-        pool_sem_backmatter=False, pool_dedup=False,
-        rerank_enabled=False, hippo_enabled=True, hippo_alpha=1.0,
-    )
-    r.buscar_bm25 = lambda p, k: [1, 2]
-    r.buscar_denso = lambda p, k: [1, 2]
-    r._eh_backmatter = lambda cid: False
-    r._sem_duplicatas = lambda ordem: ordem
+    con = sqlite3.connect(db)
+    con.execute("UPDATE chunks SET titulo='COVID-19 influenza', "
+                "texto='COVID-19 influenza' WHERE id=1")
+    con.commit()
+    con.close()
+    _, entidades, _, _ = retriever._hippo()
+    assert "covid-19" not in entidades
+    assert "influenza" not in entidades
 
-    # Hippo bundle: W com 1 nó, chunk 2 tem entidade 0, chunk 1 não tem
-    W = csr_matrix(np.array([[1.0]]))
-    ents = {"srag": 0}
-    chunk_ent = {1: [], 2: [0]}
-    lex = {"agravo": ("srag",)}
-    r._hippo_bundle = (W, ents, chunk_ent, lex)
 
-    hits_score = {}
-    orig_buscar = r.buscar
-    # Vamos interceptar os cids retornados
-    r.rerank = lambda p, candidatos, k: candidatos[:k]
-    r.db = sqlite3.connect(":memory:")
-    r.db.execute("CREATE TABLE chunks (id INTEGER PRIMARY KEY, titulo TEXT, contexto TEXT, corpo TEXT, guide TEXT, capitulo TEXT, secao TEXT, pagina INTEGER)")
-    r.db.executemany("INSERT INTO chunks VALUES (?, 'T', 'C', 'B', 'G', 'CP', 'S', 1)", [(1,), (2,)])
+def test_hippo_exige_fusao_rrf():
+    from epidemai.config import Settings
+    with pytest.raises(ValueError, match="Hippo exige"):
+        Settings(hippo_enabled=True, fusao="dense")
 
-    hits = r.buscar("paciente com SRAG")
-    # Sem boost, chunk 1 e 2 teriam scores iguais (pos 1 e 2 em ambas as listas -> score(1) > score(2)).
-    # Com boost do hippo, chunk 2 recebe boost (tem SRAG) e ultrapassa chunk 1!
-    assert [h.chunk_id for h in hits] == [2, 1]
 
+def test_variavel_alpha_obsoleta_emite_aviso(monkeypatch):
+    from epidemai.config import Settings
+    monkeypatch.setenv("EPIDEMAI_HIPPO_ALPHA", "0.8")
+    with pytest.warns(DeprecationWarning, match="HIPPO_ALPHA"):
+        Settings()

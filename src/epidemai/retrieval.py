@@ -493,8 +493,7 @@ class Retriever:
         bundle = getattr(self, "_hippo_bundle", None)
         if bundle is None:
             from .hippo import construir_grafo, carregar_lexico
-            ids, textos = self._corpus()
-            corpus = list(zip(ids, textos))
+            corpus = list(self.db.execute("SELECT id, corpo FROM chunks ORDER BY id"))
             lex = carregar_lexico()
             W, ents, chunk_ent = construir_grafo(corpus, lex)
             bundle = self._hippo_bundle = (W, ents, chunk_ent, lex)
@@ -673,18 +672,19 @@ class Retriever:
                     origens.setdefault(cid, []).append(nome)
             inicio_hippo = time.perf_counter()
             if getattr(self.cfg, "hippo_enabled", False):
-                from .hippo import sementes_da_pergunta, difundir_pagerank, boost_chunks
+                from .hippo import sementes_da_pergunta, difundir_pagerank, ranquear_chunks
                 W, ents, chunk_ent, lex = self._hippo()
                 sem_nomes = sementes_da_pergunta(pergunta, ents, lex)
                 if sem_nomes:
                     sem_idx = {ents[k]: w for k, w in sem_nomes.items() if k in ents}
                     p = difundir_pagerank(sem_idx, W)
-                    boost = boost_chunks(p, chunk_ent)
+                    hippo = ranquear_chunks(p, chunk_ent, excluir=set(score),
+                                             top_k=self.cfg.hippo_top_k)
+                    for pos, (cid, _) in enumerate(hippo, start=1):
+                        score[cid] = 1.0 / (self.cfg.rrf_k + pos)
+                        origens[cid] = ["hippo"]
                     if trace is not None:
-                        trace.hippo = [cid for cid in score
-                                       if boost.get(cid, 0.0) > 0.0]
-                    for cid in score:
-                        score[cid] *= (1.0 + self.cfg.hippo_alpha * boost.get(cid, 0.0))
+                        trace.hippo = [cid for cid, _ in hippo]
             if trace is not None:
                 trace.tempos_ms["hippo"] = (time.perf_counter() - inicio_hippo) * 1000
             # Corte do pool: 0 = união inteira (ver config.top_k_pool). O
