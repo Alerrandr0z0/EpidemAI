@@ -398,7 +398,7 @@ class TestWarmupDeBoot:
     boot, é idempotente, e não muda o texto — o guard é o mesmo request."""
 
     def _retriever(self, calls):
-        ret = SimpleNamespace(_V=None, _ce=lambda *a, **k: None)
+        ret = SimpleNamespace(_V=None, warmup_reranker=lambda: {})
 
         def carregar():
             calls.append("embeddings")

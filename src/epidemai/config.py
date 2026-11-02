@@ -101,6 +101,7 @@ class Settings:
         "EPIDEMAI_RERANK_ENGINE", "cross-encoder")
     colbert_model: str = os.environ.get(
         "EPIDEMAI_COLBERT", "answerdotai/answerai-colbert-small-v1")
+    colbert_batch: int = _int("EPIDEMAI_COLBERT_BATCH", 8)
 
     # HippoRAG: difusão associativa via Personalized PageRank em grafo CSR
     hippo_enabled: bool = _bool("EPIDEMAI_HIPPO", False)
@@ -277,6 +278,14 @@ class Settings:
         "EPIDEMAI_LOG_METADADOS", str(RAIZ / "data" / "logs" / "trafego.jsonl")))
     # Sal do hash. Vazio = `.sal` gerado ao lado do log (0600). Ver telemetria.py.
     log_sal: str = os.environ.get("EPIDEMAI_LOG_SAL", "")
+
+    def __post_init__(self) -> None:
+        if self.rerank_engine not in {"cross-encoder", "colbert"}:
+            raise ValueError(f"rerank_engine inválido: {self.rerank_engine!r}")
+        if self.hippo_enabled and self.fusao != "rrf":
+            raise ValueError("Hippo exige fusao='rrf'")
+        if self.colbert_batch <= 0:
+            raise ValueError("colbert_batch deve ser positivo")
 
     def garantir_dirs(self) -> None:
         self.index_db.parent.mkdir(parents=True, exist_ok=True)

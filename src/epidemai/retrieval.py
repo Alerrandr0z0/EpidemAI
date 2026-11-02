@@ -440,8 +440,47 @@ class Retriever:
                 self.cfg.colbert_model,
                 cache_dir=self.cfg.cache_dir / "fastembed",
                 threads=self.cfg.torch_threads,
+                batch_size=self.cfg.colbert_batch,
             )
         return motor
+
+    def reranker_status(self) -> dict[str, object]:
+        """Inspeciona os caches sem provocar carregamento de modelo."""
+        engine = self.cfg.rerank_engine
+        if engine == "colbert":
+            motor = getattr(self, "_colbert_model", None)
+            if motor is not None and hasattr(motor, "status"):
+                status = motor.status()
+            else:
+                status = {"engine": "colbert", "model": self.cfg.colbert_model,
+                          "experimental": True, "backend": "CPUExecutionProvider",
+                          "precision": "unknown", "loaded": False}
+        else:
+            status = {"engine": "cross-encoder", "model": self.cfg.cross_encoder_model,
+                      "experimental": False, "backend": "unknown", "precision": "unknown",
+                      "loaded": self.cfg.cross_encoder_model in getattr(self, "_ce_models", {})}
+        status["enabled"] = self.cfg.rerank_enabled
+        status["second_stage_loaded"] = bool(
+            self.cfg.rerank_2_model
+            and self.cfg.rerank_2_model in getattr(self, "_ce_models", {}))
+        return status
+
+    def warmup_reranker(self) -> dict[str, object]:
+        if not self.cfg.rerank_enabled:
+            return self.reranker_status()
+        if self.cfg.rerank_engine == "colbert":
+            self._colbert().pontuar("aquecimento", ["texto de aquecimento"])
+        else:
+            ce = self._ce(self.cfg.cross_encoder_model, self.cfg.rerank_trust_remote,
+                          self.cfg.rerank_max_length)
+            ce.predict([("aquecimento", "texto de aquecimento")], batch_size=1,
+                       show_progress_bar=False)
+        if self.cfg.rerank_2_model and self.cfg.rerank_2_k > 0:
+            ce2 = self._ce(self.cfg.rerank_2_model, self.cfg.rerank_2_trust_remote,
+                           self.cfg.rerank_2_max_length)
+            ce2.predict([("aquecimento", "texto de aquecimento")], batch_size=1,
+                        show_progress_bar=False)
+        return self.reranker_status()
 
     def _pontuar_colbert(self, pergunta: str, docs: list[int]) -> np.ndarray:
         textos = dict(self.db.execute(

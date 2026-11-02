@@ -27,11 +27,18 @@ class ColBertReranker:
     """Wrapper mínimo do FastEmbed para pontuar pares por MaxSim."""
 
     def __init__(self, modelo: str = "answerdotai/answerai-colbert-small-v1",
-                 cache_dir: Path | str | None = None, threads: int = 4) -> None:
+                 cache_dir: Path | str | None = None, threads: int = 4,
+                 batch_size: int = 8) -> None:
         self.modelo = modelo
         self.cache_dir = str(cache_dir) if cache_dir else None
         self.threads = threads
+        self.batch_size = batch_size
         self._engine = None
+
+    def status(self) -> dict[str, object]:
+        return {"engine": "colbert", "model": self.modelo, "experimental": True,
+                "backend": "CPUExecutionProvider", "precision": "unknown",
+                "loaded": self._engine is not None, "batch_size": self.batch_size}
 
     def carregar(self) -> None:
         if self._engine is not None:
@@ -49,6 +56,6 @@ class ColBertReranker:
             return np.empty(0, dtype=np.float32)
         self.carregar()
         query = next(iter(self._engine.query_embed(pergunta)))
-        passages = self._engine.passage_embed(documentos)
+        passages = self._engine.passage_embed(documentos, batch_size=self.batch_size)
         return np.asarray([pontuar_maxsim(query, doc) for doc in passages],
                           dtype=np.float32)

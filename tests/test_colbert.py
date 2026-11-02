@@ -4,7 +4,9 @@ A suíte NÃO carrega fastembed/ONNX (sem modelo, índice ou LLM no CI):
 o modelo real só é exercitado no benchmark `make avaliar`.
 """
 import numpy as np
+import pytest
 import sqlite3
+from dataclasses import replace
 from types import SimpleNamespace
 
 from epidemai.colbert import pontuar_maxsim
@@ -47,3 +49,84 @@ def test_retriever_despacha_para_colbert_e_preserva_ids(monkeypatch):
     monkeypatch.setattr(r, "_colbert", lambda: FalsoColbert())
 
     assert r.rerank("tratamento de SRAG", [10, 20], 2) == [20, 10]
+
+
+def test_engine_desconhecido_e_erro_de_configuracao():
+    from epidemai.config import Settings
+
+    with pytest.raises(ValueError, match="rerank_engine"):
+        Settings(rerank_engine="desconhecido")
+
+
+def test_status_nao_carrega_modelos(retriever, monkeypatch):
+    monkeypatch.setattr(retriever, "_ce", lambda *a: pytest.fail("não deve carregar CE"))
+    monkeypatch.setattr(retriever, "_colbert", lambda: pytest.fail("não deve carregar ColBERT"))
+    status = retriever.reranker_status()
+    assert status["loaded"] is False
+    assert status["engine"] == "cross-encoder"
+
+
+def test_status_colbert_e_honesto_antes_do_carregamento():
+    from epidemai.colbert import ColBertReranker
+
+    status = ColBertReranker("modelo-teste").status()
+    assert status["experimental"] is True
+    assert status["model"] == "modelo-teste"
+    assert status["backend"] == "CPUExecutionProvider"
+    assert status["precision"] == "unknown"
+    assert status["loaded"] is False
+
+
+def test_colbert_repassa_batch_ao_fastembed():
+    from epidemai.colbert import ColBertReranker
+
+    class Engine:
+        def query_embed(self, pergunta):
+            return iter([np.ones((1, 2))])
+
+        def passage_embed(self, textos, batch_size):
+            assert batch_size == 3
+            return iter([np.ones((1, 2)) for _ in textos])
+
+    motor = ColBertReranker(batch_size=3)
+    motor._engine = Engine()
+    assert motor.pontuar("q", ["texto"]).shape == (1,)
+
+
+@pytest.mark.parametrize("engine,segundo,esperados", [
+    ("cross-encoder", "", ["ce"]),
+    ("colbert", "", ["colbert"]),
+    ("colbert", "segundo", ["colbert", "segundo"]),
+])
+def test_warmup_usa_apenas_engines_configurados(retriever, monkeypatch, engine, segundo, esperados):
+    retriever.cfg = replace(retriever.cfg, rerank_enabled=True, rerank_engine=engine,
+                            cross_encoder_model="ce", rerank_2_model=segundo)
+    carregados = []
+
+    class CE:
+        def predict(self, pares, **kwargs):
+            assert len(pares) == 1
+            return np.array([1.0])
+
+    class Colbert:
+        def pontuar(self, pergunta, documentos):
+            assert len(documentos) == 1
+            return np.array([1.0])
+
+    def ce(nome, *args):
+        if nome not in retriever._ce_models:
+            carregados.append(nome)
+            retriever._ce_models[nome] = CE()
+        return retriever._ce_models[nome]
+
+    def colbert():
+        if not hasattr(retriever, "_colbert_model"):
+            carregados.append("colbert")
+            retriever._colbert_model = Colbert()
+        return retriever._colbert_model
+
+    monkeypatch.setattr(retriever, "_ce", ce)
+    monkeypatch.setattr(retriever, "_colbert", colbert)
+    retriever.warmup_reranker()
+    retriever.warmup_reranker()
+    assert carregados == esperados
