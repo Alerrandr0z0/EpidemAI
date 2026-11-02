@@ -23,6 +23,14 @@ def workflow():
     return _modulo()
 
 
+def test_snapshot_historico_contem_runtime_da_revisao_sem_alterar_worktree(workflow, tmp_path):
+    snapshot = workflow._snapshot_historico(tmp_path)
+    assert (snapshot / "epidemai" / "pipeline.py").is_file()
+    texto = (snapshot / "epidemai" / "retrieval.py").read_text(encoding="utf-8")
+    assert "class RetrievalTrace" in texto
+    assert "def warmup_reranker" not in texto
+
+
 def test_workflow_so_publica_mesmo_hash_apos_gate(workflow, tmp_path, monkeypatch, capsys):
     passos = []
     destino = tmp_path / "ativo.db"

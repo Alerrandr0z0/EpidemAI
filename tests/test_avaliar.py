@@ -155,6 +155,42 @@ def test_variantes_permitam_comparar_dois_indices_com_mesmo_motor(tmp_path):
     assert [Path(db).name for db, _ in chamadas] == ["a.db", "b.db", "b.db", "a.db"]
 
 
+def test_controle_historico_roda_em_processos_com_source_isolado(tmp_path):
+    chamadas = []
+
+    def runner(args, **kwargs):
+        chamadas.append((args, kwargs["env"]))
+        Path(args[args.index("--saida") + 1]).write_text(json.dumps(_relatorio_worker()))
+        return type("Resultado", (), {"returncode": 0})()
+
+    snapshot = tmp_path / "historico" / "src"
+    variantes = [avaliar.Variant("controle", tmp_path / "a.db", motor="default",
+                                 historical_source=snapshot),
+                 avaliar.Variant("candidato", tmp_path / "b.db", motor="default")]
+    avaliar.executar_variantes(variantes, 4, gabarito=tmp_path / "g.json", runner=runner)
+    for i, (args, env) in enumerate(chamadas):
+        if i in (0, 3):
+            assert "--historical-control" in args
+            assert env["PYTHONPATH"].split(os.pathsep)[0] == str(snapshot)
+        else:
+            assert "--historical-control" not in args
+            assert str(snapshot) not in env.get("PYTHONPATH", "").split(os.pathsep)
+
+
+def test_workers_recebem_diretorio_de_cache_explicito(tmp_path):
+    comandos = []
+
+    def runner(args, **kwargs):
+        comandos.append(args)
+        Path(args[args.index("--saida") + 1]).write_text(json.dumps(_relatorio_worker()))
+        return type("Resultado", (), {"returncode": 0})()
+
+    cache = tmp_path / "cache"
+    avaliar.executar_variantes([avaliar.Variant("default", tmp_path / "a.db")], 1,
+                              gabarito=tmp_path / "g.json", cache_dir=cache, runner=runner)
+    assert comandos[0][comandos[0].index("--cache") + 1] == str(cache)
+
+
 @pytest.mark.parametrize("comportamento", ["erro", "parcial", "incompleto"])
 def test_worker_incompleto_aborta_sem_publicar_relatorio(tmp_path, comportamento):
     saida = tmp_path / "resultado.json"
@@ -257,3 +293,47 @@ def test_worker_aquece_e_mede_requests_reais_com_assinaturas(tmp_path, monkeypat
     assert resultado["metricas"]["success_at"]["3"] == 100.0
     assert resultado["rss_kib"]["aquecido"] > 0
     assert resultado["cold_ms"] >= 0
+
+
+def test_worker_historico_aquece_cross_encoder_sem_adaptar_runtime(tmp_path, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+
+    sys.modules["avaliar"] = avaliar
+    caminho = Path(__file__).parents[1] / "experiments" / "avaliar_worker.py"
+    spec = importlib.util.spec_from_file_location("worker_historico_em_teste", caminho)
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+    db = tmp_path / "indice.db"
+    with sqlite3.connect(db) as con:
+        con.execute("CREATE TABLE chunks (id INTEGER PRIMARY KEY, corpo TEXT)")
+        con.execute("INSERT INTO chunks VALUES (1, 'resposta')")
+    perguntas = tmp_path / "perguntas.json"
+    perguntas.write_text(json.dumps([{"pergunta": "q", "gabarito": [1]}]))
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"assinaturas_gabarito": {
+        "q": {"1": hashlib.sha256(b"resposta").hexdigest()}}}))
+    chamadas = []
+
+    class Pipeline:
+        def __init__(self, cfg, carregar_modelo):
+            ce = SimpleNamespace(predict=lambda *a, **k: chamadas.append("ce_predict"))
+            self._retriever = SimpleNamespace(
+                carregar_embeddings=lambda: chamadas.append("embeddings"),
+                _ce=lambda *args: ce, fechar=lambda: None)
+
+        def recuperar(self, pergunta, trace):
+            trace.tempos_ms["rerank"] = 2
+            return [SimpleNamespace(chunk_id=1)]
+
+        def _empacotar(self, pergunta, hits, trace):
+            return "contexto", []
+
+    monkeypatch.setattr(worker, "RagPipeline", Pipeline)
+    monkeypatch.setenv("EPIDEMAI_CONTROL_COMMIT", "historico-verificado")
+    resultado = worker.executar_worker(db, perguntas, baseline, "default", tmp_path / "cache",
+                                       historical_control=True)
+    assert chamadas == ["embeddings", "ce_predict"]
+    assert resultado["indice"]["kind"] == "pre_contract_control"
+    assert resultado["reranker"]["engine"] == "cross-encoder"
+    assert resultado["commit"] == "historico-verificado"

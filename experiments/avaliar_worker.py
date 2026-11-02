@@ -28,9 +28,12 @@ def _memoria() -> dict[str, int]:
 
 
 def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
-                    variante: str, cache_dir: Path) -> dict:
+                    variante: str, cache_dir: Path, *,
+                    historical_control: bool = False) -> dict:
     if variante not in {"default", "hippo", "colbert"}:
         raise ValueError(f"variante desconhecida: {variante}")
+    if historical_control and variante != "default":
+        raise ValueError("controle histórico só aceita motor padrão")
     casos = carregar_casos(gabarito)
     if not casos:
         raise ValueError("nenhum caso ativo")
@@ -74,7 +77,13 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
     pipeline.recuperar(casos[0].pergunta, trace=RetrievalTrace())
     cold_ms = (time.perf_counter() - inicio) * 1000
     retriever.carregar_embeddings()
-    retriever.warmup_reranker()
+    if historical_control:
+        ce = retriever._ce(cfg.cross_encoder_model, cfg.rerank_trust_remote,
+                           cfg.rerank_max_length)
+        ce.predict([("aquecimento", "texto de aquecimento")], batch_size=1,
+                   show_progress_bar=False)
+    else:
+        retriever.warmup_reranker()
     if variante == "colbert":
         # `_colbert` cria apenas o wrapper; o ONNX só é carregado ao pontuar.
         rss["apos_reranker"] = _memoria().get("VmRSS")
@@ -106,10 +115,14 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
     resultado = {
         "complete": True,
         "variant": variante,
-        "commit": _commit_atual(),
+        "commit": (os.environ.get("EPIDEMAI_CONTROL_COMMIT", "unknown")
+                   if historical_control else _commit_atual()),
         "indice": _identidade_indice(pipeline),
         "configuracao": _configuracao(cfg),
-        "reranker": retriever.reranker_status(),
+        "reranker": ({"engine": "cross-encoder", "model": cfg.cross_encoder_model,
+                       "loaded": True, "precision": "unknown", "backend": "unknown"}
+                      if historical_control else retriever.reranker_status()),
+        "historical_control": historical_control,
         "cpu_affinity": sorted(os.sched_getaffinity(0)),
         "cold_ms": round(cold_ms, 3),
         "cold_scope": "primeiro request do processo; cache de arquivos do SO não controlado",
@@ -137,6 +150,8 @@ if __name__ == "__main__":
     ap.add_argument("--saida", type=Path, required=True)
     ap.add_argument("--variant", choices=("default", "hippo", "colbert"), required=True)
     ap.add_argument("--cache", type=Path, default=Settings().cache_dir)
+    ap.add_argument("--historical-control", action="store_true")
     args = ap.parse_args()
     _gravar_json_atomico(args.saida, executar_worker(
-        args.db, args.gabarito, args.assinaturas, args.variant, args.cache))
+        args.db, args.gabarito, args.assinaturas, args.variant, args.cache,
+        historical_control=args.historical_control))

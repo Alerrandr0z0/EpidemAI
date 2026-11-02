@@ -299,6 +299,8 @@ class Variant:
     nome: str
     db: Path
     motor: str | None = None
+    historical_source: Path | None = None
+    historical_commit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -357,7 +359,7 @@ def comparar_gate(controle: list[dict], candidato: list[dict]) -> GateResult:
 def executar_variantes(
     variantes: list[Variant], repeticoes: int, ordem: str = "abba", *,
     gabarito: Path, saida: Path | None = None, runner=None,
-    assinaturas: Path | None = None,
+    assinaturas: Path | None = None, cache_dir: Path | None = None,
 ) -> dict:
     """Executa uma variante por subprocesso e só grava saída completa."""
     if not variantes or repeticoes < 1 or ordem != "abba" or len(variantes) > 2:
@@ -380,7 +382,17 @@ def executar_variantes(
                     "--variant", variante.motor or variante.nome]
             baseline = assinaturas or Path("data/sweep/baseline_trace_2026-11-02.json")
             args += ["--assinaturas", str(baseline)]
-            processo = runner(args, env=os.environ.copy(), check=False)
+            if cache_dir is not None:
+                args += ["--cache", str(cache_dir)]
+            env = os.environ.copy()
+            if variante.historical_source is not None:
+                if (variante.motor or variante.nome) != "default":
+                    raise ValueError("controle histórico só aceita motor padrão")
+                args.append("--historical-control")
+                env["PYTHONPATH"] = os.pathsep.join(
+                    [str(variante.historical_source), env.get("PYTHONPATH", "")])
+                env["EPIDEMAI_CONTROL_COMMIT"] = variante.historical_commit or "unknown"
+            processo = runner(args, env=env, check=False)
             if processo.returncode != 0:
                 raise RuntimeError(f"worker {variante.nome} falhou: {processo.returncode}")
             try:
