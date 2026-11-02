@@ -488,8 +488,15 @@ def construir_candidato(docs: Path, candidato: Path, *,
             r = Retriever(replace(settings, index_db=candidato), carregar_modelo=False)
             try:
                 r.carregar_embeddings()
+                model_config = getattr(r._emb_model, "_model_config", None)
+                revisao = getattr(model_config, "_commit_hash", None) or "unknown"
             finally:
                 r.fechar()
+            with sqlite3.connect(candidato) as db:
+                db.execute("UPDATE index_meta SET embedding_model=?, "
+                           "embedding_revision=?, embed_max_length=? WHERE id=1",
+                           (settings.embedding_model, revisao, settings.embed_max_length))
+            identity = validar_candidato(candidato)
         return identity
     except BaseException:
         candidato.unlink(missing_ok=True)

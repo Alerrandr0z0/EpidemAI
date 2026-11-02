@@ -121,3 +121,32 @@ def test_lock_exclusivo_segundo_indexador_falha_sem_tocar_indice(tmp_path):
             with indexar.IndexBuildLock(destino):
                 pass
     assert destino.read_bytes() == b"ativo antigo"
+
+
+def test_precomputacao_registra_identidade_real_de_embedding(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from epidemai import retrieval
+
+    candidato = tmp_path / "candidato.db"
+
+    def construir(docs, path):
+        _candidato(path)
+        return True
+
+    class RetrieverFalso:
+        def __init__(self, cfg, carregar_modelo):
+            self._emb_model = SimpleNamespace(_model_config=SimpleNamespace(_commit_hash="rev-real"))
+
+        def carregar_embeddings(self):
+            pass
+
+        def fechar(self):
+            pass
+
+    monkeypatch.setattr(indexar, "_construir_indice", construir)
+    monkeypatch.setattr(retrieval, "Retriever", RetrieverFalso)
+    identidade = indexar.construir_candidato(tmp_path, candidato, precomputar_embeddings=True)
+    assert identidade.embedding_model == indexar.settings.embedding_model
+    assert identidade.embedding_revision == "rev-real"
+    assert identidade.embed_max_length == indexar.settings.embed_max_length
+    assert indexar.validar_candidato(candidato) == identidade
