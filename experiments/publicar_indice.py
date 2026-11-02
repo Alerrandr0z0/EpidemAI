@@ -29,6 +29,8 @@ def _snapshot_historico(diretorio: Path) -> Path:
 
 
 def _controle_legado(controle: Path) -> bool:
+    if not controle.exists():
+        return False
     con = sqlite3.connect(f"file:{controle}?mode=ro", uri=True)
     try:
         return con.execute("SELECT COUNT(*) FROM sqlite_master "

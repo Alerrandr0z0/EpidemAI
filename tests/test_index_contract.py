@@ -104,6 +104,19 @@ def test_quick_check_que_reporta_correcao_necessaria_e_rejeitado():
         validar_indice(BancoCorrompido(), validar_contexto=False)
 
 
+def test_validar_indice_encapsula_attribute_error_quando_texto_e_null():
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE chunks (id INTEGER PRIMARY KEY, texto TEXT)")
+    db.execute("INSERT INTO chunks VALUES (1, NULL)")
+    db.execute("""CREATE TABLE index_meta (
+        id INTEGER PRIMARY KEY, schema_version INTEGER, context_format_version INTEGER,
+        created_at_utc TEXT, corpus_hash TEXT, chunk_count INTEGER, embedding_model TEXT,
+        embedding_revision TEXT, embed_max_length INTEGER)""")
+    db.execute("INSERT INTO index_meta VALUES (1, 1, 1, '2026-11-02T00:00:00Z', 'a'*64, 1, NULL, NULL, NULL)")
+    with pytest.raises(IndexIncompativel):
+        validar_indice(db, validar_contexto=False)
+
+
 def test_runtime_recusa_indice_sem_metadata(tmp_path):
     from epidemai.config import Settings
     from epidemai.retrieval import Retriever

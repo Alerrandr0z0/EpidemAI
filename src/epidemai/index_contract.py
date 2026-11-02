@@ -141,5 +141,5 @@ def validar_indice(db: sqlite3.Connection, *, validar_contexto: bool = True) -> 
         return identity
     except IndexIncompativel:
         raise
-    except (sqlite3.Error, TypeError, ValueError, struct.error) as exc:
+    except (sqlite3.Error, TypeError, ValueError, AttributeError, struct.error) as exc:
         raise IndexIncompativel("índice malformado") from exc

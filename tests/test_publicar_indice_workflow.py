@@ -63,6 +63,11 @@ def test_workflow_so_publica_mesmo_hash_apos_gate(workflow, tmp_path, monkeypatc
     assert "reinici" in capsys.readouterr().out.lower()
 
 
+def test_controle_legado_quando_arquivo_destino_nao_existe(workflow, tmp_path):
+    destino = tmp_path / "nao_existe.db"
+    assert workflow._controle_legado(destino) is False
+
+
 @pytest.mark.parametrize("motivo", ["gate", "hash", "erro"])
 def test_workflow_nao_publica_e_limpa_candidato_em_falha(workflow, tmp_path, monkeypatch, motivo):
     destino = tmp_path / "ativo.db"
