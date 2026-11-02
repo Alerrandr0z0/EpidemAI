@@ -65,13 +65,17 @@ def main() -> None:
     args = parser.parse_args()
     args.saida.mkdir(parents=True, exist_ok=True)
     runs = {"pytorch-fp32": [], args.variante: []}
+    env = os.environ.copy()
+    src_dir = str(Path("src").resolve())
+    current_pp = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = f"{src_dir}:{current_pp}" if current_pp else src_dir
     for i, variant in enumerate(("pytorch-fp32", args.variante, args.variante, "pytorch-fp32")):
         out = args.saida / f"{i}-{variant}.json"
         cmd = [sys.executable, "-m", "experiments.avaliar_backends_worker"]
         for key in ("db", "gabarito", "assinaturas", "artefato", "cache"):
             cmd.extend(["--" + key, str(getattr(args, key))])
         cmd.extend(["--variante", variant, "--saida", str(out)])
-        subprocess.run(cmd, check=True, env=os.environ.copy())
+        subprocess.run(cmd, check=True, env=env)
         runs[variant].append(json.loads(out.read_text(encoding="utf-8")))
     _gravar_json_atomico(args.saida / "comparacao.json", {
         "control": "pytorch-fp32", "candidate": args.variante,
