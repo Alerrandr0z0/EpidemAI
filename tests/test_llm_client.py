@@ -326,15 +326,16 @@ class TestThreadsDoTorch:
     def test_default_e_4_threads(self):
         assert llm_client.settings.torch_threads == 4
 
-    def test_o_retriever_aplica_o_setting(self):
+    def test_o_retriever_aplica_o_setting(self, cfg):
         """O número tem que estar em `torch.get_num_threads()` de verdade —
         não só na config. Um default só documentado não muda nada."""
         import torch
         from epidemai.retrieval import Retriever
         antes = torch.get_num_threads()
         try:
-            Retriever(carregar_modelo=False)
-            assert torch.get_num_threads() == llm_client.settings.torch_threads
+            retriever = Retriever(cfg, carregar_modelo=False)
+            assert torch.get_num_threads() == cfg.torch_threads
+            retriever.fechar()
         finally:
             torch.set_num_threads(antes)
 

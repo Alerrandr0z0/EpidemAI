@@ -136,6 +136,12 @@ class Retriever:
         self.db = sqlite3.connect(
             f"file:{self.cfg.index_db}?mode=ro", uri=True, check_same_thread=False
         )
+        from .index_contract import validar_indice
+        try:
+            self.index_identity = validar_indice(self.db, validar_contexto=False)
+        except Exception:
+            self.db.close()
+            raise
         self._emb_model = None
         self._ce_models: dict = {}
         self._dedup_cache: dict[int, str] = {}

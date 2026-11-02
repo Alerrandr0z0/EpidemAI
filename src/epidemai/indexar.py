@@ -31,10 +31,15 @@ import re
 import sqlite3
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .config import settings
 from .hierarquia import norm, rastrear
+from .index_contract import (
+    CONTEXT_FORMAT_VERSION, SCHEMA_VERSION, IndexIdentity, IndexIncompativel,
+    calcular_corpus_hash, gravar_identidade, validar_indice,
+)
 from .paginas import FICHAS, paginar
 
 MIN_CORPO_PAL = 60
@@ -294,16 +299,9 @@ def gate(db: sqlite3.Connection) -> bool:
     dig_ruido = [t for t in digitos
                  if not re.match(r"^\d+\.\d+", t) and not re.match(r"^\d+\.\s", t)]
 
-    # PROFUNDIDADE DO CONTEXTO — o gate que faltava.
-    # O gate anterior só checava `contexto IS NOT NULL`, e passou com 2164
-    # chunks de hierarquia de UM nível: o campo existia, o conteúdo não.
-    # Contextual Retrieval não é "ter um prefixo", é o prefixo dizer a qual
-    # capítulo o trecho pertence. Conta-se o separador " > ": um caminho
-    # capítulo > seção tem UM separador. Contei ">" em vez de " > " e levei
-    # um degrau a mais no limiar, o que reprovava um índice correto.
     com_cap = db.execute(
         "SELECT COUNT(*) FROM chunks "
-        "WHERE LENGTH(contexto) - LENGTH(REPLACE(contexto,' > ','')) >= 1").fetchone()[0]
+        "WHERE capitulo IS NOT NULL AND TRIM(capitulo) != ''").fetchone()[0]
     frac = 100 * com_cap / max(tot, 1)
 
     log("\n" + "=" * 66)
@@ -326,12 +324,10 @@ def gate(db: sqlite3.Connection) -> bool:
     if dig_ruido: falhas.append(f"{len(dig_ruido)} títulos-valor-de-tabela")
     if dic: falhas.append("dicionário no índice de usuário")
     if sem_ctx: falhas.append(f"{sem_ctx} chunks sem contexto")
-    # 70% e não 100%: os capítulos pré-textuais (ficha catalográfica, ficha
-    # técnica) não pertencem a nenhum capítulo e ficam com 1 nível de
-    # propósito. Exigir 100% forçaria lixo no prefixo para satisfazer o gate.
-    if frac < 70:
-        falhas.append(f"só {frac:.0f}% dos chunks com capítulo no contexto "
-                      "(Contextual Retrieval inoperante)")
+    try:
+        validar_indice(db)
+    except IndexIncompativel as exc:
+        falhas.append(f"contrato do índice: {exc}")
     if falhas:
         log("\n  >>>>>> REPROVADO: " + "; ".join(falhas))
         return False
@@ -396,6 +392,7 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
             if CREDITO.match(tit):
                 continue
             tit = re.sub(r"\s+[a-z]$", "", tit).strip()
+            trilha = [*trilha[:-1], tit]
             if tit.upper().strip() in FRONT_MATTER:
                 front_matter += 1
                 continue
@@ -426,6 +423,20 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
     dest.write_text(json.dumps(FICHAS, ensure_ascii=False, indent=1), encoding="utf-8")
     log(f"  ficha catalográfica -> {dest.name}")
 
+    db.commit()
+    rows = list(db.execute("SELECT id, texto FROM chunks ORDER BY id"))
+    if rows:
+        gravar_identidade(db, IndexIdentity(
+            schema_version=SCHEMA_VERSION,
+            context_format_version=CONTEXT_FORMAT_VERSION,
+            created_at_utc=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            corpus_hash=calcular_corpus_hash(rows),
+            chunk_count=len(rows),
+            embedding_model=None,
+            embedding_revision=None,
+            embed_max_length=None,
+        ))
+        db.commit()
     ok = gate(db)
     db.close()
     if not ok:
