@@ -140,6 +140,21 @@ def test_variantes_executam_abba_em_workers_separados(tmp_path):
     assert relatorio["complete"] is True
 
 
+def test_variantes_permitam_comparar_dois_indices_com_mesmo_motor(tmp_path):
+    chamadas = []
+
+    def runner(args, **kwargs):
+        chamadas.append((args[args.index("--db") + 1], args[args.index("--variant") + 1]))
+        Path(args[args.index("--saida") + 1]).write_text(json.dumps(_relatorio_worker()))
+        return type("Resultado", (), {"returncode": 0})()
+
+    variantes = [avaliar.Variant("controle", tmp_path / "a.db", motor="default"),
+                 avaliar.Variant("candidato", tmp_path / "b.db", motor="default")]
+    avaliar.executar_variantes(variantes, 4, gabarito=tmp_path / "g.json", runner=runner)
+    assert [motor for _, motor in chamadas] == ["default"] * 4
+    assert [Path(db).name for db, _ in chamadas] == ["a.db", "b.db", "b.db", "a.db"]
+
+
 @pytest.mark.parametrize("comportamento", ["erro", "parcial", "incompleto"])
 def test_worker_incompleto_aborta_sem_publicar_relatorio(tmp_path, comportamento):
     saida = tmp_path / "resultado.json"

@@ -298,6 +298,7 @@ def run(
 class Variant:
     nome: str
     db: Path
+    motor: str | None = None
 
 
 @dataclass(frozen=True)
@@ -376,7 +377,7 @@ def executar_variantes(
             caminho = Path(diretorio) / f"worker-{i}.json"
             args = [sys.executable, str(worker), "--db", str(variante.db),
                     "--gabarito", str(gabarito), "--saida", str(caminho),
-                    "--variant", variante.nome]
+                    "--variant", variante.motor or variante.nome]
             baseline = assinaturas or Path("data/sweep/baseline_trace_2026-11-02.json")
             args += ["--assinaturas", str(baseline)]
             processo = runner(args, env=os.environ.copy(), check=False)
