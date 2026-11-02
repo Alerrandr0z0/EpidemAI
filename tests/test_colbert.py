@@ -93,6 +93,25 @@ def test_colbert_repassa_batch_ao_fastembed():
     assert motor.pontuar("q", ["texto"]).shape == (1,)
 
 
+def test_colbert_registra_tempos_e_quantidade_de_vetores_por_passagem():
+    from epidemai.colbert import ColBertReranker
+
+    class Engine:
+        def query_embed(self, pergunta):
+            return iter([np.ones((1, 2))])
+
+        def passage_embed(self, textos, batch_size):
+            return iter([np.ones((2, 2)), np.ones((3, 2))])
+
+    motor = ColBertReranker(batch_size=2)
+    motor._engine = Engine()
+    motor.pontuar("q", ["a", "b"])
+    assert motor.diagnostico["passage_tokens"] == [2, 3]
+    assert motor.diagnostico["passage_embed_ms"] >= 0
+    assert motor.diagnostico["maxsim_ms"] >= 0
+    assert motor.diagnostico["truncamento"] == "unknown"
+
+
 @pytest.mark.parametrize("engine,segundo,esperados", [
     ("cross-encoder", "", ["ce"]),
     ("colbert", "", ["colbert"]),

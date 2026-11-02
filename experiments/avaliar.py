@@ -54,6 +54,17 @@ def assinatura_corpo(corpo: str) -> str:
     return hashlib.sha256(normalizado.encode("utf-8")).hexdigest()
 
 
+def aplicar_assinaturas_baseline(casos: list[Caso], caminho: Path) -> None:
+    manifesto = json.loads(caminho.read_text(encoding="utf-8"))["assinaturas_gabarito"]
+    for caso in casos:
+        assinaturas = manifesto.get(caso.pergunta, {})
+        for chunk_id in caso.gabarito:
+            assinatura = assinaturas.get(str(chunk_id))
+            if not isinstance(assinatura, str) or len(assinatura) != 64:
+                raise ValueError(f"assinatura ausente no baseline para chunk {chunk_id}")
+            caso.assinaturas[chunk_id] = assinatura
+
+
 def validar_gabarito_por_conteudo(
     db: Path, casos: list[Caso]
 ) -> dict[str, dict[str, str]]:
@@ -281,3 +292,130 @@ def run(
     if retriever is not None and hasattr(retriever, "fechar"):
         retriever.fechar()
     return resultado
+
+
+@dataclass(frozen=True)
+class Variant:
+    nome: str
+    db: Path
+
+
+@dataclass(frozen=True)
+class GateResult:
+    status: str
+    latencia: str
+    rss_delta_kib: float
+    motivos: list[str]
+
+
+def comparar_gate(controle: list[dict], candidato: list[dict]) -> GateResult:
+    """Gate conservador por pergunta e por faixas de p50/p95 observadas."""
+    if not controle or not candidato:
+        raise ValueError("controle e candidato devem conter medições")
+    motivos: list[str] = []
+
+    def casos(relatorio):
+        registros = relatorio.get("perguntas", [])
+        saida = {r["pergunta"]: r for r in registros}
+        if not saida or len(saida) != len(registros):
+            raise ValueError("perguntas ausentes ou duplicadas")
+        return saida
+
+    referencia = casos(controle[0])
+    for registro in [*controle, *candidato]:
+        atual = casos(registro)
+        if set(atual) != set(referencia):
+            raise ValueError("conjuntos de perguntas não correspondem")
+        for pergunta, caso_ref in referencia.items():
+            caso = atual[pergunta]
+            for k in (3, 5):
+                achou_ref = bool(set(caso_ref["gabarito"]) & set(caso_ref["recuperados"][:k]))
+                achou = bool(set(caso["gabarito"]) & set(caso["recuperados"][:k]))
+                if achou_ref and not achou:
+                    motivos.append(f"perda Success@{k}: {pergunta}")
+
+    intervalos = {}
+    for metrica in ("p50", "p95"):
+        a = [r["latencia_ms"]["busca"][metrica] for r in controle]
+        b = [r["latencia_ms"]["busca"][metrica] for r in candidato]
+        intervalos[metrica] = (min(a), max(a), min(b), max(b))
+        if len(a) >= 2 and len(b) >= 2 and min(b) > max(a):
+            motivos.append(f"piora consistente {metrica}")
+    melhoria = all(intervalos[m][3] < intervalos[m][0] for m in intervalos)
+    latencia = "melhoria" if melhoria and len(controle) >= 2 and len(candidato) >= 2 else "inconclusive"
+    if any(m.startswith("piora consistente") for m in motivos):
+        latencia = "regressao"
+    rss_a = np.median([r["rss_kib"]["aquecido"] for r in controle])
+    rss_b = np.median([r["rss_kib"]["aquecido"] for r in candidato])
+    delta = float(rss_b - rss_a)
+    if delta >= 500 * 1024:
+        motivos.append("acréscimo de RSS >= 500 MiB")
+    return GateResult("fail" if motivos else "pass", latencia, delta, motivos)
+
+
+def executar_variantes(
+    variantes: list[Variant], repeticoes: int, ordem: str = "abba", *,
+    gabarito: Path, saida: Path | None = None, runner=None,
+    assinaturas: Path | None = None,
+) -> dict:
+    """Executa uma variante por subprocesso e só grava saída completa."""
+    if not variantes or repeticoes < 1 or ordem != "abba" or len(variantes) > 2:
+        raise ValueError("variantes, repetições ou ordem inválidas")
+    if len(variantes) == 2 and repeticoes < 4:
+        raise ValueError("comparação AB/BA exige ao menos quatro workers")
+    if len({v.nome for v in variantes}) != len(variantes):
+        raise ValueError("nomes de variantes duplicados")
+    runner = runner or subprocess.run
+    sequencia = [variantes[i % len(variantes)] for i in
+                 ([0, 1, 1, 0] * ((repeticoes + 3) // 4))[:repeticoes]]
+    resultados: dict[str, list[dict]] = {v.nome: [] for v in variantes}
+    worker = Path(__file__).with_name("avaliar_worker.py")
+    import sys
+    with tempfile.TemporaryDirectory(prefix="epidemai-avaliar-") as diretorio:
+        for i, variante in enumerate(sequencia):
+            caminho = Path(diretorio) / f"worker-{i}.json"
+            args = [sys.executable, str(worker), "--db", str(variante.db),
+                    "--gabarito", str(gabarito), "--saida", str(caminho),
+                    "--variant", variante.nome]
+            baseline = assinaturas or Path("data/sweep/baseline_trace_2026-11-02.json")
+            args += ["--assinaturas", str(baseline)]
+            processo = runner(args, env=os.environ.copy(), check=False)
+            if processo.returncode != 0:
+                raise RuntimeError(f"worker {variante.nome} falhou: {processo.returncode}")
+            try:
+                resultado = json.loads(caminho.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"artefato inválido do worker {variante.nome}") from exc
+            if resultado.get("complete") is not True:
+                raise ValueError(f"worker {variante.nome} incompleto")
+            resultados[variante.nome].append(resultado)
+    relatorio = {"complete": True, "ordem": [v.nome for v in sequencia],
+                 "variantes": resultados}
+    if len(variantes) == 2:
+        gate = comparar_gate(resultados[variantes[0].nome], resultados[variantes[1].nome])
+        relatorio["gate"] = dataclasses.asdict(gate)
+    if saida is not None:
+        _gravar_json_atomico(saida, relatorio)
+    return relatorio
+
+
+if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--db", type=Path, default=Settings().index_db)
+    ap.add_argument("--gabarito", type=Path, default=Path("data/perguntas_dominio_v2.json"))
+    ap.add_argument("--assinaturas", type=Path,
+                    default=Path("data/sweep/baseline_trace_2026-11-02.json"))
+    ap.add_argument("--compare", default="default")
+    ap.add_argument("--repeticoes", type=int)
+    ap.add_argument("--saida", type=Path, required=True)
+    args = ap.parse_args()
+    nomes = args.compare.split(",")
+    variantes = [Variant(nome, args.db) for nome in nomes]
+    total = args.repeticoes or (4 if len(variantes) == 2 else 1)
+    resultado = executar_variantes(variantes, total, gabarito=args.gabarito,
+                                   saida=args.saida, assinaturas=args.assinaturas)
+    print(json.dumps(resultado.get("gate", {"complete": True}), ensure_ascii=False))
+    if resultado.get("gate", {}).get("status") == "fail":
+        raise SystemExit(1)

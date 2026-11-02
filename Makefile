@@ -162,11 +162,11 @@ instalar:  ## instala o pacote no venv do EpidemAI (modo editável)
 	@uv pip install --python $(PY) -q -e . && echo "  ok"
 
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
-avaliar:  ## recall@k no gabarito verificado
-	@$(CPU) $(PY) -c "from pathlib import Path; \
-	                   from avaliar import run; \
-	                   run(Path('data/perguntas_dominio_v2.json'), \
-	                       Path('$(DB)'), Path('$(CACHE)'))"
+AVALIAR_VARIANTES ?= default
+AVALIAR_SAIDA ?= data/sweep/avaliacao_atual.json
+avaliar:  ## métricas no caminho real em processo isolado
+	@$(CPU) $(PY) experiments/avaliar.py --db "$(DB)" \
+	  --compare "$(AVALIAR_VARIANTES)" --saida "$(AVALIAR_SAIDA)"
 
 sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"

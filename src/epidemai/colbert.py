@@ -6,6 +6,7 @@ sem baixar/carregar modelos e o motor legado continua sendo o padrão.
 from __future__ import annotations
 
 from pathlib import Path
+import time
 
 import numpy as np
 
@@ -34,6 +35,7 @@ class ColBertReranker:
         self.threads = threads
         self.batch_size = batch_size
         self._engine = None
+        self.diagnostico: dict[str, object] = {}
 
     def status(self) -> dict[str, object]:
         return {"engine": "colbert", "model": self.modelo, "experimental": True,
@@ -56,6 +58,26 @@ class ColBertReranker:
             return np.empty(0, dtype=np.float32)
         self.carregar()
         query = next(iter(self._engine.query_embed(pergunta)))
-        passages = self._engine.passage_embed(documentos, batch_size=self.batch_size)
-        return np.asarray([pontuar_maxsim(query, doc) for doc in passages],
-                          dtype=np.float32)
+        inicio = time.perf_counter()
+        passages = iter(self._engine.passage_embed(documentos, batch_size=self.batch_size))
+        embed_s = time.perf_counter() - inicio
+        maxsim_s = 0.0
+        contagens: list[int] = []
+        scores: list[float] = []
+        while True:
+            inicio = time.perf_counter()
+            try:
+                doc = next(passages)
+            except StopIteration:
+                embed_s += time.perf_counter() - inicio
+                break
+            embed_s += time.perf_counter() - inicio
+            contagens.append(len(doc))
+            inicio = time.perf_counter()
+            scores.append(pontuar_maxsim(query, doc))
+            maxsim_s += time.perf_counter() - inicio
+        self.diagnostico = {"passage_tokens": contagens,
+                            "passage_embed_ms": embed_s * 1000,
+                            "maxsim_ms": maxsim_s * 1000,
+                            "truncamento": "unknown"}
+        return np.asarray(scores, dtype=np.float32)

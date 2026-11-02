@@ -109,3 +109,136 @@ def test_run_grava_json_por_rename_sem_deixar_temporario(tmp_path, monkeypatch):
     assert chamadas[0][0].parent == saida.parent
     assert json.loads(saida.read_text())["complete"] is True
     assert list(tmp_path.glob("*.tmp")) == []
+
+
+def _relatorio_worker(*, acerto3=True, p50=100.0, p95=200.0, rss=1000):
+    return {
+        "complete": True,
+        "perguntas": [{"pergunta": "q", "gabarito": [1],
+                       "recuperados": [1] if acerto3 else [2]}],
+        "latencia_ms": {"busca": {"p50": p50, "p95": p95}},
+        "rss_kib": {"aquecido": rss},
+    }
+
+
+def test_variantes_executam_abba_em_workers_separados(tmp_path):
+    chamadas = []
+
+    def runner(args, **kwargs):
+        variant = args[args.index("--variant") + 1]
+        saida = Path(args[args.index("--saida") + 1])
+        chamadas.append((variant, saida))
+        saida.write_text(json.dumps(_relatorio_worker()))
+        return type("Resultado", (), {"returncode": 0})()
+
+    variantes = [avaliar.Variant("default", tmp_path / "a.db"),
+                 avaliar.Variant("hippo", tmp_path / "a.db")]
+    relatorio = avaliar.executar_variantes(variantes, repeticoes=4,
+                                            gabarito=tmp_path / "g.json", runner=runner)
+    assert [v for v, _ in chamadas] == ["default", "hippo", "hippo", "default"]
+    assert len({p for _, p in chamadas}) == 4
+    assert relatorio["complete"] is True
+
+
+@pytest.mark.parametrize("comportamento", ["erro", "parcial", "incompleto"])
+def test_worker_incompleto_aborta_sem_publicar_relatorio(tmp_path, comportamento):
+    saida = tmp_path / "resultado.json"
+
+    def runner(args, **kwargs):
+        destino = Path(args[args.index("--saida") + 1])
+        if comportamento == "parcial":
+            destino.write_text('{"complete":')
+        elif comportamento == "incompleto":
+            destino.write_text('{"complete": false}')
+        return type("Resultado", (), {"returncode": 1 if comportamento == "erro" else 0})()
+
+    with pytest.raises((ValueError, RuntimeError)):
+        avaliar.executar_variantes([avaliar.Variant("default", tmp_path / "a.db")],
+                                    repeticoes=1, gabarito=tmp_path / "g.json",
+                                    saida=saida, runner=runner)
+    assert not saida.exists()
+
+
+def test_gate_recusa_perda_por_caso_mesmo_com_percentual_igual():
+    controle = [_relatorio_worker()]
+    candidato = [_relatorio_worker(acerto3=False)]
+    gate = avaliar.comparar_gate(controle, candidato)
+    assert gate.status == "fail"
+    assert any("Success@3" in motivo for motivo in gate.motivos)
+
+
+def test_gate_nao_chama_melhoria_quando_p95_piora():
+    controle = [_relatorio_worker(p50=100, p95=200), _relatorio_worker(p50=101, p95=201)]
+    candidato = [_relatorio_worker(p50=80, p95=220), _relatorio_worker(p50=81, p95=221)]
+    gate = avaliar.comparar_gate(controle, candidato)
+    assert gate.status == "fail"
+    assert gate.latencia != "melhoria"
+
+
+def test_gate_latencia_sobreposta_inconclusiva_e_rss_aquecido():
+    controle = [_relatorio_worker(p50=100, p95=200, rss=1000),
+                _relatorio_worker(p50=110, p95=210, rss=1100)]
+    candidato = [_relatorio_worker(p50=105, p95=205, rss=1200),
+                 _relatorio_worker(p50=108, p95=208, rss=1300)]
+    gate = avaliar.comparar_gate(controle, candidato)
+    assert gate.latencia == "inconclusive"
+    assert gate.rss_delta_kib == 200
+
+
+def test_assinaturas_do_baseline_sao_obrigatorias_antes_de_avaliar(tmp_path):
+    caso = avaliar.Caso("q", "tema", [1])
+    arquivo = tmp_path / "baseline.json"
+    arquivo.write_text(json.dumps({"assinaturas_gabarito": {"q": {"1": "a" * 64}}}))
+    avaliar.aplicar_assinaturas_baseline([caso], arquivo)
+    assert caso.assinaturas == {1: "a" * 64}
+    with pytest.raises(ValueError, match="assinatura"):
+        avaliar.aplicar_assinaturas_baseline([avaliar.Caso("q", "tema", [2])], arquivo)
+
+
+def test_worker_aquece_e_mede_requests_reais_com_assinaturas(tmp_path, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+
+    sys.modules["avaliar"] = avaliar
+    caminho = Path(__file__).parents[1] / "experiments" / "avaliar_worker.py"
+    spec = importlib.util.spec_from_file_location("worker_em_teste", caminho)
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+    db = tmp_path / "indice.db"
+    with sqlite3.connect(db) as con:
+        con.execute("CREATE TABLE chunks (id INTEGER PRIMARY KEY, corpo TEXT)")
+        con.execute("INSERT INTO chunks VALUES (1, 'resposta')")
+    perguntas = tmp_path / "perguntas.json"
+    perguntas.write_text(json.dumps([{"pergunta": "q", "gabarito": [1]}]))
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"assinaturas_gabarito": {
+        "q": {"1": hashlib.sha256(b"resposta").hexdigest()}}}))
+    chamadas = []
+
+    class Pipeline:
+        def __init__(self, cfg, carregar_modelo):
+            self._retriever = SimpleNamespace(
+                carregar_embeddings=lambda: chamadas.append("embeddings"),
+                warmup_reranker=lambda: chamadas.append("reranker"),
+                reranker_status=lambda: {"engine": "cross-encoder"},
+                fechar=lambda: None,
+            )
+
+        def recuperar(self, pergunta, trace):
+            chamadas.append("busca")
+            trace.pool_rerank = [1]
+            trace.rerank = [1]
+            trace.tempos_ms["rerank"] = 2.0
+            return [SimpleNamespace(chunk_id=1)]
+
+        def _empacotar(self, pergunta, hits, trace):
+            trace.contexto = [1]
+            return "contexto", []
+
+    monkeypatch.setattr(worker, "RagPipeline", Pipeline)
+    resultado = worker.executar_worker(db, perguntas, baseline, "default", tmp_path / "cache")
+    assert chamadas == ["busca", "embeddings", "reranker", "busca"]
+    assert resultado["complete"] is True
+    assert resultado["metricas"]["success_at"]["3"] == 100.0
+    assert resultado["rss_kib"]["aquecido"] > 0
+    assert resultado["cold_ms"] >= 0
