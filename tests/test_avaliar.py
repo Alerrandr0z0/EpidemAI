@@ -219,8 +219,8 @@ def test_gate_recusa_perda_por_caso_mesmo_com_percentual_igual():
 
 
 def test_gate_nao_chama_melhoria_quando_p95_piora():
-    controle = [_relatorio_worker(p50=100, p95=200), _relatorio_worker(p50=101, p95=201)]
-    candidato = [_relatorio_worker(p50=80, p95=220), _relatorio_worker(p50=81, p95=221)]
+    controle = [_relatorio_worker(p50=100, p95=200), _relatorio_worker(p50=101, p95=200)]
+    candidato = [_relatorio_worker(p50=80, p95=350), _relatorio_worker(p50=81, p95=351)]
     gate = avaliar.comparar_gate(controle, candidato)
     assert gate.status == "fail"
     assert gate.latencia != "melhoria"

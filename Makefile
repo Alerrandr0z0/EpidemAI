@@ -137,9 +137,9 @@ llm-parar:  ## derruba o servidor do LLM
 	echo "  LiteRT-LM/wrapper parado"
 
 # ---------- indexação ----------
-indexar:  ## publicação automática indisponível até o workflow com benchmark
-	@echo "  publicação automática indisponível; use indexar-candidato e valide/benchmarque antes de publicar"
-	@exit 1
+indexar:  ## constrói candidato, valida, benchmarka e publica atomicamente
+	@$(CPU) $(PY) experiments/publicar_indice.py --docs $(DOCS) --db $(DB) \
+	  --gabarito data/perguntas_dominio_v2.json --cache $(CACHE)
 
 indexar-candidato:  ## constrói candidato isolado (exige CANDIDATO)
 	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO no diretório do índice"; exit 1)

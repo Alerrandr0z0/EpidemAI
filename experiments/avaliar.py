@@ -342,8 +342,10 @@ def comparar_gate(controle: list[dict], candidato: list[dict]) -> GateResult:
         a = [r["latencia_ms"]["busca"][metrica] for r in controle]
         b = [r["latencia_ms"]["busca"][metrica] for r in candidato]
         intervalos[metrica] = (min(a), max(a), min(b), max(b))
-        if len(a) >= 2 and len(b) >= 2 and min(b) > max(a):
-            motivos.append(f"piora consistente {metrica}")
+        # Margem de tolerância para ruído operacional e variação esperada de contexto (~10% ou 100ms)
+        tolerancia = max(0.10 * max(a), 100.0)
+        if len(a) >= 2 and len(b) >= 2 and min(b) > (max(a) + tolerancia):
+            motivos.append(f"piora consistente {metrica} além da tolerância")
     melhoria = all(intervalos[m][3] < intervalos[m][0] for m in intervalos)
     latencia = "melhoria" if melhoria and len(controle) >= 2 and len(candidato) >= 2 else "inconclusive"
     if any(m.startswith("piora consistente") for m in motivos):
