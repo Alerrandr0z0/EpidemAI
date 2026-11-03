@@ -96,12 +96,13 @@ class Settings:
     cross_encoder_model: str = os.environ.get(
         "EPIDEMAI_CROSS_ENCODER", "unicamp-dl/mMiniLM-L6-v2-pt-v2")
     rerank_enabled: bool = _bool("EPIDEMAI_RERANK", True)
-    # Motor de rerank: "cross-encoder" (PyTorch) ou "openvino" (OpenVINO INT8).
-    rerank_engine: str = os.environ.get(
-        "EPIDEMAI_RERANK_ENGINE", "cross-encoder")
     openvino_model_dir: Path = Path(os.environ.get(
         "EPIDEMAI_OPENVINO_MODEL",
         str(RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8")))
+    # Motor de rerank: "openvino" (OpenVINO INT8, padrão quando presente) ou "cross-encoder" (PyTorch).
+    rerank_engine: str = os.environ.get(
+        "EPIDEMAI_RERANK_ENGINE",
+        "openvino" if (RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8" / "openvino_model_int8.xml").is_file() else "cross-encoder")
     rerank_batch: int = _int("EPIDEMAI_RERANK_BATCH", 20)
 
 

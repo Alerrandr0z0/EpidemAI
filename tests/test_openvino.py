@@ -83,3 +83,67 @@ def test_retriever_despacha_para_openvino(monkeypatch):
     assert len(chamadas) == 1
     assert r.reranker_status()["engine"] == "openvino"
 
+
+def test_gerar_pares_calibracao_exclui_gabarito(tmp_path):
+    import json
+    import sqlite3
+    from epidemai.openvino_export import gerar_pares_calibracao
+
+    db_path = tmp_path / "test.db"
+    con = sqlite3.connect(db_path)
+    con.execute("CREATE TABLE chunks (id INTEGER PRIMARY KEY, capitulo TEXT, secao TEXT, texto TEXT)")
+    for i in range(1, 10):
+        con.execute("INSERT INTO chunks VALUES (?, ?, ?, ?)", (i, "Cap", "Sec", f"Texto detalhado do chunk {i} com mais de cem caracteres para calibracao " * 2))
+    con.commit()
+    con.close()
+
+    gabarito_path = tmp_path / "gabarito.json"
+    gabarito_path.write_text(json.dumps([{"pergunta": "p", "gabarito": [1, 2, 3]}]))
+
+    pares = gerar_pares_calibracao(db_path, gabarito_path, num_amostras=5)
+    assert len(pares) == 5
+    for p, texto in pares:
+        assert "chunk 1 " not in texto
+        assert "chunk 2 " not in texto
+        assert "chunk 3 " not in texto
+
+
+def test_validacao_end_to_end_openvino_retencao_acuracia():
+    import json
+    from epidemai.config import Settings
+    from epidemai.pipeline import RagPipeline
+    from epidemai.retrieval import RetrievalTrace
+
+    model_dir = Path("data/models/unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8")
+    if not (model_dir / "openvino_model_int8.xml").is_file() and not (model_dir / "openvino_model.xml").is_file():
+        pytest.skip("modelo OpenVINO ainda não exportado")
+
+    cfg = Settings(index_db=Path("data/epidemai.db"), hippo_enabled=False, rerank_engine="openvino")
+    pipeline = RagPipeline(cfg, carregar_modelo=False)
+    retriever = pipeline._retriever
+    retriever.carregar_embeddings()
+    retriever.warmup_reranker()
+
+    todos = json.loads(Path("data/perguntas_dominio_v2.json").read_text())
+    casos = [c for c in todos if not c.get("excluir")]
+    assert len(casos) == 19
+
+    acc3, acc5, ctx_acc = 0, 0, 0
+    for c in casos:
+        trace = RetrievalTrace()
+        hits = pipeline.recuperar(c["pergunta"], trace=trace)
+        pipeline._empacotar(c["pergunta"], hits, trace=trace)
+        gold = set(c["gabarito"])
+        if gold & {h.chunk_id for h in hits[:3]}:
+            acc3 += 1
+        if gold & {h.chunk_id for h in hits[:5]}:
+            acc5 += 1
+        if gold & set(trace.contexto):
+            ctx_acc += 1
+
+    assert acc3 >= 17
+    assert acc5 >= 18
+    assert ctx_acc >= 16
+
+
+

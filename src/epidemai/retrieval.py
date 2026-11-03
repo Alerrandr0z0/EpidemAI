@@ -470,7 +470,13 @@ class Retriever:
         if not self.cfg.rerank_enabled:
             return self.reranker_status()
         if self.cfg.rerank_engine == "openvino":
-            self._openvino().predict([("aquecimento", "texto de aquecimento")], batch_size=1)
+            try:
+                self._openvino().predict([("aquecimento", "texto de aquecimento")], batch_size=1)
+            except (FileNotFoundError, RuntimeError) as exc:
+                log.warning("warmup OpenVINO falhou (%s), fallback para cross-encoder", exc)
+                ce = self._ce(self.cfg.cross_encoder_model, self.cfg.rerank_trust_remote,
+                              self.cfg.rerank_max_length)
+                ce.predict([("aquecimento", "texto de aquecimento")], batch_size=1, show_progress_bar=False)
         else:
             ce = self._ce(self.cfg.cross_encoder_model, self.cfg.rerank_trust_remote,
                           self.cfg.rerank_max_length)
@@ -499,14 +505,20 @@ class Retriever:
         conjunto, então cortar antes não muda o score de ninguém."""
         if not self.cfg.rerank_enabled or not candidatos:
             return candidatos[:k]
+        scores = None
         if getattr(self.cfg, "rerank_engine", "cross-encoder") == "openvino":
-            ov_motor = self._openvino()
-            textos = dict(self.db.execute(
-                "SELECT id, texto FROM chunks WHERE id IN (%s)"
-                % ",".join("?" * len(candidatos)), candidatos))
-            pares = [(pergunta, textos.get(c, "")) for c in candidatos]
-            scores = ov_motor.predict(pares, batch_size=self.cfg.rerank_batch)
-        else:
+            try:
+                ov_motor = self._openvino()
+                textos = dict(self.db.execute(
+                    "SELECT id, texto FROM chunks WHERE id IN (%s)"
+                    % ",".join("?" * len(candidatos)), candidatos))
+                pares = [(pergunta, textos.get(c, "")) for c in candidatos]
+                scores = ov_motor.predict(pares, batch_size=self.cfg.rerank_batch)
+            except (FileNotFoundError, RuntimeError) as exc:
+                log.warning("OpenVINO indisponível (%s), utilizando fallback para cross-encoder", exc)
+                scores = None
+
+        if scores is None:
             ce = self._ce(self.cfg.cross_encoder_model,
                           self.cfg.rerank_trust_remote,
                           self.cfg.rerank_max_length)
