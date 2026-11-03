@@ -30,7 +30,7 @@ def _memoria() -> dict[str, int]:
 def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
                     variante: str, cache_dir: Path, *,
                     historical_control: bool = False) -> dict:
-    if variante not in {"default", "hippo", "colbert"}:
+    if variante not in {"default", "hippo"}:
         raise ValueError(f"variante desconhecida: {variante}")
     if historical_control and variante != "default":
         raise ValueError("controle histórico só aceita motor padrão")
@@ -42,7 +42,7 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
     cfg = dataclasses.replace(
         Settings(), index_db=db, cache_dir=cache_dir,
         hippo_enabled=variante == "hippo",
-        rerank_engine="colbert" if variante == "colbert" else "cross-encoder",
+        rerank_engine="cross-encoder",
     )
     rss: dict[str, int | None] = {
         "imports": _memoria().get("VmRSS"),
@@ -68,8 +68,7 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
         setattr(retriever, metodo, chamada)
 
     observar("carregar_embeddings", "apos_embeddings")
-    if variante != "colbert":
-        observar("_ce", "apos_reranker")
+    observar("_ce", "apos_reranker")
     if variante == "hippo":
         observar("_hippo", "apos_hippo")
 
@@ -84,9 +83,6 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
                    show_progress_bar=False)
     else:
         retriever.warmup_reranker()
-    if variante == "colbert":
-        # `_colbert` cria apenas o wrapper; o ONNX só é carregado ao pontuar.
-        rss["apos_reranker"] = _memoria().get("VmRSS")
     if variante == "hippo":
         retriever._hippo()
     rss["aquecido"] = _memoria().get("VmRSS")
@@ -95,7 +91,6 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
     detalhes = []
     latencias = []
     rerank = []
-    diagnosticos_colbert = []
     for caso in casos:
         trace = RetrievalTrace()
         inicio = time.perf_counter()
@@ -103,10 +98,6 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
         pipeline._empacotar(caso.pergunta, hits, trace=trace)
         latencias.append((time.perf_counter() - inicio) * 1000)
         rerank.append(trace.tempos_ms.get("rerank", 0.0))
-        if variante == "colbert":
-            motor = getattr(retriever, "_colbert_model", None)
-            if motor is not None:
-                diagnosticos_colbert.append(dict(motor.diagnostico))
         ids = [h.chunk_id for h in hits]
         ranks[caso.pergunta] = ids
         detalhes.append({"pergunta": caso.pergunta, "gabarito": caso.gabarito,
@@ -132,12 +123,6 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
         "assinaturas_gabarito": manifesto,
         "perguntas": detalhes,
     }
-    if variante == "colbert":
-        resultado["colbert_diagnostico"] = {
-            "por_pergunta": diagnosticos_colbert,
-            "truncamento": "unknown",
-            "nota_tokens": "quantidade de vetores retornados, não tokens originais",
-        }
     retriever.fechar()
     return resultado
 
@@ -148,7 +133,7 @@ if __name__ == "__main__":
     ap.add_argument("--gabarito", type=Path, required=True)
     ap.add_argument("--assinaturas", type=Path, required=True)
     ap.add_argument("--saida", type=Path, required=True)
-    ap.add_argument("--variant", choices=("default", "hippo", "colbert"), required=True)
+    ap.add_argument("--variant", choices=("default", "hippo"), required=True)
     ap.add_argument("--cache", type=Path, default=Settings().cache_dir)
     ap.add_argument("--historical-control", action="store_true")
     args = ap.parse_args()

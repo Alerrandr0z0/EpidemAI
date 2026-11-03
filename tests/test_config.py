@@ -32,3 +32,9 @@ def test_rerank_batch_invalido_rejeitado():
         Settings(rerank_batch=0)
     with pytest.raises(ValueError, match="rerank_batch deve ser positivo"):
         Settings(rerank_batch=-1)
+
+
+def test_colbert_rejeitado_como_motor():
+    with pytest.raises(ValueError, match="rerank_engine inválido"):
+        Settings(rerank_engine="colbert")
+

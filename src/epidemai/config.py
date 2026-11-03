@@ -96,14 +96,11 @@ class Settings:
     cross_encoder_model: str = os.environ.get(
         "EPIDEMAI_CROSS_ENCODER", "unicamp-dl/mMiniLM-L6-v2-pt-v2")
     rerank_enabled: bool = _bool("EPIDEMAI_RERANK", True)
-    # Motor de rerank com rollback imediato: o cross-encoder medido continua
-    # padrão; "colbert" ativa Late Interaction via FastEmbed/ONNX.
+    # Motor de rerank: "cross-encoder" (PyTorch) ou "openvino" (OpenVINO INT8).
     rerank_engine: str = os.environ.get(
         "EPIDEMAI_RERANK_ENGINE", "cross-encoder")
-    colbert_model: str = os.environ.get(
-        "EPIDEMAI_COLBERT", "answerdotai/answerai-colbert-small-v1")
-    colbert_batch: int = _int("EPIDEMAI_COLBERT_BATCH", 8)
     rerank_batch: int = _int("EPIDEMAI_RERANK_BATCH", 20)
+
 
 
     # HippoRAG: difusão associativa via Personalized PageRank em grafo CSR
@@ -282,7 +279,7 @@ class Settings:
     log_sal: str = os.environ.get("EPIDEMAI_LOG_SAL", "")
 
     def __post_init__(self) -> None:
-        if self.rerank_engine not in {"cross-encoder", "colbert"}:
+        if self.rerank_engine not in {"cross-encoder", "openvino"}:
             raise ValueError(f"rerank_engine inválido: {self.rerank_engine!r}")
         if self.hippo_enabled and self.fusao != "rrf":
             raise ValueError("Hippo exige fusao='rrf'")
@@ -291,8 +288,6 @@ class Settings:
         if "EPIDEMAI_HIPPO_ALPHA" in os.environ:
             warnings.warn("EPIDEMAI_HIPPO_ALPHA não tem efeito e foi removido",
                           DeprecationWarning, stacklevel=2)
-        if self.colbert_batch <= 0:
-            raise ValueError("colbert_batch deve ser positivo")
         if self.rerank_batch <= 0:
             raise ValueError("rerank_batch deve ser positivo")
         if self.top_k_pool < 0:

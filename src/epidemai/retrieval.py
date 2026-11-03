@@ -432,33 +432,12 @@ class Retriever:
         return np.asarray(ce.predict(pares, batch_size=self.cfg.rerank_batch,
                                      show_progress_bar=False))
 
-    def _colbert(self):
-        motor = getattr(self, "_colbert_model", None)
-        if motor is None:
-            from .colbert import ColBertReranker
-            motor = self._colbert_model = ColBertReranker(
-                self.cfg.colbert_model,
-                cache_dir=self.cfg.cache_dir / "fastembed",
-                threads=self.cfg.torch_threads,
-                batch_size=self.cfg.colbert_batch,
-            )
-        return motor
-
     def reranker_status(self) -> dict[str, object]:
         """Inspeciona os caches sem provocar carregamento de modelo."""
         engine = self.cfg.rerank_engine
-        if engine == "colbert":
-            motor = getattr(self, "_colbert_model", None)
-            if motor is not None and hasattr(motor, "status"):
-                status = motor.status()
-            else:
-                status = {"engine": "colbert", "model": self.cfg.colbert_model,
-                          "experimental": True, "backend": "CPUExecutionProvider",
-                          "precision": "unknown", "loaded": False}
-        else:
-            status = {"engine": "cross-encoder", "model": self.cfg.cross_encoder_model,
-                      "experimental": False, "backend": "unknown", "precision": "unknown",
-                      "loaded": self.cfg.cross_encoder_model in getattr(self, "_ce_models", {})}
+        status = {"engine": engine, "model": self.cfg.cross_encoder_model,
+                  "experimental": False, "backend": "unknown", "precision": "unknown",
+                  "loaded": self.cfg.cross_encoder_model in getattr(self, "_ce_models", {})}
         status["enabled"] = self.cfg.rerank_enabled
         status["second_stage_loaded"] = bool(
             self.cfg.rerank_2_model
@@ -468,26 +447,16 @@ class Retriever:
     def warmup_reranker(self) -> dict[str, object]:
         if not self.cfg.rerank_enabled:
             return self.reranker_status()
-        if self.cfg.rerank_engine == "colbert":
-            self._colbert().pontuar("aquecimento", ["texto de aquecimento"])
-        else:
-            ce = self._ce(self.cfg.cross_encoder_model, self.cfg.rerank_trust_remote,
-                          self.cfg.rerank_max_length)
-            ce.predict([("aquecimento", "texto de aquecimento")], batch_size=1,
-                       show_progress_bar=False)
+        ce = self._ce(self.cfg.cross_encoder_model, self.cfg.rerank_trust_remote,
+                      self.cfg.rerank_max_length)
+        ce.predict([("aquecimento", "texto de aquecimento")], batch_size=1,
+                   show_progress_bar=False)
         if self.cfg.rerank_2_model and self.cfg.rerank_2_k > 0:
             ce2 = self._ce(self.cfg.rerank_2_model, self.cfg.rerank_2_trust_remote,
                            self.cfg.rerank_2_max_length)
             ce2.predict([("aquecimento", "texto de aquecimento")], batch_size=1,
                         show_progress_bar=False)
         return self.reranker_status()
-
-    def _pontuar_colbert(self, pergunta: str, docs: list[int]) -> np.ndarray:
-        textos = dict(self.db.execute(
-            "SELECT id, texto FROM chunks WHERE id IN (%s)"
-            % ",".join("?" * len(docs)), docs))
-        return self._colbert().pontuar(
-            pergunta, [textos.get(cid, "") for cid in docs])
 
     def _hippo(self):
         bundle = getattr(self, "_hippo_bundle", None)
@@ -505,13 +474,10 @@ class Retriever:
         conjunto, então cortar antes não muda o score de ninguém."""
         if not self.cfg.rerank_enabled or not candidatos:
             return candidatos[:k]
-        if getattr(self.cfg, "rerank_engine", "cross-encoder") == "colbert":
-            scores = self._pontuar_colbert(pergunta, candidatos)
-        else:
-            ce = self._ce(self.cfg.cross_encoder_model,
-                          self.cfg.rerank_trust_remote,
-                          self.cfg.rerank_max_length)
-            scores = self._pontuar(ce, pergunta, candidatos)
+        ce = self._ce(self.cfg.cross_encoder_model,
+                      self.cfg.rerank_trust_remote,
+                      self.cfg.rerank_max_length)
+        scores = self._pontuar(ce, pergunta, candidatos)
         ordem = [candidatos[i] for i in np.argsort(scores)[::-1]]
 
         if self.cfg.rerank_2_model and self.cfg.rerank_2_k > 0:
