@@ -99,6 +99,9 @@ class Settings:
     # Motor de rerank: "cross-encoder" (PyTorch) ou "openvino" (OpenVINO INT8).
     rerank_engine: str = os.environ.get(
         "EPIDEMAI_RERANK_ENGINE", "cross-encoder")
+    openvino_model_dir: Path = Path(os.environ.get(
+        "EPIDEMAI_OPENVINO_MODEL",
+        str(RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8")))
     rerank_batch: int = _int("EPIDEMAI_RERANK_BATCH", 20)
 
 

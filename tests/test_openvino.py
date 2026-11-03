@@ -54,3 +54,32 @@ def test_predict_loteia_e_retorna_array_1d(monkeypatch, tmp_path):
     assert scores.ndim == 1
     assert len(scores) == 3
     assert reranker.status()["loaded"] is True
+
+
+def test_retriever_despacha_para_openvino(monkeypatch):
+    from epidemai.config import Settings
+    from epidemai.retrieval import Retriever
+
+    cfg = Settings(
+        rerank_enabled=True,
+        rerank_engine="openvino",
+        index_db=Path("data/epidemai.db"),
+    )
+    r = Retriever(cfg, carregar_modelo=False)
+
+    chamadas = []
+    class MockOV:
+        def predict(self, pares, batch_size=20, show_progress_bar=False):
+            chamadas.append(pares)
+            return np.array([0.9, 0.1], dtype=np.float32)
+        def status(self):
+            return {"engine": "openvino", "loaded": True, "precision": "int8"}
+
+    monkeypatch.setattr(r, "_openvino", lambda: MockOV())
+    monkeypatch.setattr(r, "db", type("MockDB", (), {"execute": lambda *a: [(10, "doc 10"), (20, "doc 20")]})())
+
+    ordem = r.rerank("pergunta teste", [10, 20], 2)
+    assert ordem == [10, 20]
+    assert len(chamadas) == 1
+    assert r.reranker_status()["engine"] == "openvino"
+
