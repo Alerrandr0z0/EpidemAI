@@ -170,11 +170,10 @@ class Settings:
     embed_batch: int = _int("EPIDEMAI_EMBED_BATCH", 8)
     top_k_denso: int = _int("EPIDEMAI_TOPK_DENSO", 20)
     top_k_final: int = _int("EPIDEMAI_TOPK_FINAL", 5)
-    # Corte do pool de FUSÃO (depois da RRF e dos filtros de dedup/backmatter).
-    # Medido em 2026-11-02: com dedup de corpo inteiro, todos os 44 chunks ouro
-    # presentes no pool aparecem até a 17ª posição. O corte em 20 elimina os
-    # candidatos negativos residuais (redução de ~35% no volume de pares),
-    # cortando a latência p50 em ~34% com 100% de preservação de acurácia.
+    # Prefixo do pool de fusão após filtros. Além dele, os candidatos do
+    # BM25 que sobreviveram aos mesmos filtros também chegam ao reranker.
+    # Zero mantém a união filtrada completa. Um corte isolado em 20 perdia
+    # o chunk ouro 1398 de dengue; ver INVESTIGACAO_ENTITY_RAG_2026-11-03.md.
     top_k_pool: int = _int("EPIDEMAI_TOPK_POOL", 20)
     # DEDUPLICAÇÃO do pool por texto quase idêntico, antes do corte. Medido
     # (§50.10): o corpus tem chunk repetido entre guias e dentro da mesma
