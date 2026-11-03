@@ -329,7 +329,7 @@ class TestThreadsDoTorch:
     def test_o_retriever_aplica_o_setting(self):
         """O número tem que estar em `torch.get_num_threads()` de verdade —
         não só na config. Um default só documentado não muda nada."""
-        import torch
+        torch = pytest.importorskip("torch")
         from epidemai.retrieval import Retriever
         antes = torch.get_num_threads()
         try:
@@ -430,3 +430,48 @@ def test_montar_mensagens_modo_padrao_mantem_cartao():
     assistant_msgs = [m for m in msgs if m.get("role") == "assistant"]
     assert any("SIVEP-Gripe Mossoró (snapshot" in m["content"]
                for m in assistant_msgs)
+
+
+class TestToolCalling:
+    def test_completar_tool_parse_resposta_correta(self, monkeypatch):
+        import httpx
+        from epidemai.llm_client import LlmClient
+
+        cliente = LlmClient()
+
+        fake_resposta = {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": "call_123",
+                                "type": "function",
+                                "function": {
+                                    "name": "consultar_dados_srag",
+                                    "arguments": '{"metrica": "casos_notificados", "filtros": {"anos_epi": [2024]}}',
+                                },
+                            }
+                        ],
+                    }
+                }
+            ]
+        }
+
+        class MockResponse:
+            status_code = 200
+
+            def json(self):
+                return fake_resposta
+
+        monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: MockResponse())
+
+        nome, args = cliente.completar_tool(
+            mensagens=[{"role": "user", "content": "quantos casos em 2024?"}],
+            tools=[{"type": "function", "function": {"name": "consultar_dados_srag"}}],
+        )
+        assert nome == "consultar_dados_srag"
+        assert args == {"metrica": "casos_notificados", "filtros": {"anos_epi": [2024]}}
+

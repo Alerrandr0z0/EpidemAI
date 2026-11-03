@@ -36,6 +36,22 @@ services:
     networks:
       - rag
 
+  # Deepsearch (§78) — SearXNG é o agregador meta-busca self-hosted sem chave
+  # API (decisão §77): JSON local, sem serviço de terceiros. Publicado no
+  # loopback porque CLI/experimentos (tools/, experiments/) rodam no host;
+  # dentro do stack o api chega pelo nome do serviço na rede `rag`.
+  searxng:
+    image: searxng/searxng:latest
+    container_name: epidemai-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8888:8080"
+    volumes:
+      # settings.yml com formato JSON habilitado e limiter off (probe §77).
+      - ./data/searxng:/etc/searxng
+    networks:
+      - rag
+
   api:
     build:
       context: .
@@ -75,7 +91,13 @@ services:
       # explícito para o compose não depender de default silencioso.
       EPIDEMAI_TORCH_THREADS: "4"
       EPIDEMAI_WARMUP: "1"
+      # Deepsearch (§78): dentro do stack o SearXNG é o serviço `searxng`
+      # (rede rag). No host o default do config já aponta para a mesma
+      # instância publicada em 127.0.0.1:8888.
+      EPIDEMAI_SEARXNG: http://searxng:8080
     volumes:
+      # Código em desenvolvimento montado direto no container
+      - ./src:/srv/src
       # rw, não :ro. O índice é aberto em mode=ro pelo Retriever, mas o
       # CACHE DE EMBEDDINGS é escrito em data/cache. Com :ro o primeiro
       # /perguntar sem cache quebrava no np.save após 4 min de encode.

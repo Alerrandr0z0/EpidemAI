@@ -41,9 +41,12 @@
   "pergunta": "Qual o prazo para notificar um caso de SRAG?",
   "tema": "notificacao",
   "gabarito": [
-   42
+   8,
+   9,
+   42,
+   345
   ],
-  "nota": "'QUANDO NOTIFICAR?' = 24h. unico chunk com o prazo"
+  "nota": "24h e tambem a resposta, em tres lugares: #42 'QUANDO NOTIFICAR?' (canonica), #8/#9 tabela 'No contexto de Srag por covid-19: notificacao em ate 24 horas' e #345 'notificacao imediata, ou seja, em ate 24 horas' (Sivep). A nota antiga ('unico chunk com o prazo') estava ERRADA (§50.9)"
  },
  {
   "pergunta": "Quando o paciente com SRAG deve ser coletado para teste?",
@@ -204,20 +207,24 @@
   "pergunta": "Qual a definição de caso de dengue no Brasil?",
   "tema": "dengue",
   "gabarito": [
-   1362,
-   1372,
-   1373
+   1398
   ],
-  "nota": "CARACTERISTICAS GERAIS + sinais de alarme + dengue grave. nao ha secao 'definicao de caso de dengue' no corpus"
+  "nota": "definicao de caso suspeito = #1398 (febre + exantema/leucopenia etc; id do data/epidemai.db). A nota antiga ('nao ha secao definicao de caso') estava ERRADA - a secao existe (§50.1); #1399/#1400 sao classificacao (com sinais de alarme / grave), nao a definicao"
  },
  {
   "pergunta": "Quando iniciar o tratamento antiviral na influenza?",
   "tema": "tratamento",
   "gabarito": [
    130,
-   461
+   461,
+   131,
+   462,
+   133,
+   464,
+   137,
+   468
   ],
-  "nota": "as duas copias de MANEJO CLINICO com a indicacao de antiviral"
+  "nota": "AUDITADO (secao 51.2). Gabarito antigo = [130,461] = MANEJO CLINICO, que responde PARA QUEM usar antiviral (lista de condicoes e fatores de risco) e diz 'tratamento precoce' SEM JANELA. A pergunta e QUANDO. A janela esta em #137/#468 ('iniciado em ate 48 horas do inicio dos sintomas'), #133/#464 ('preferencialmente nas primeiras 48 horas') e #131/#462 ('beneficios mesmo se iniciado em ate 5 dias'). Terceira anotacao errada da mesma classe da 50.1 (dengue) e da 50.9 (SRAG): a nota descrevia uma secao que responde outra pergunta. #130/#461 foram mantidos por nao estarem errados - apenas respondem para quem."
  },
  {
   "pergunta": "Quais critérios de internação de pneumonia grave?",

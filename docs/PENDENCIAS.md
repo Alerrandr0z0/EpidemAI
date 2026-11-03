@@ -5822,12 +5822,1128 @@ caixas. As causas eram de tema, não de gosto:
 
 ---
 
-## 77. Benchmark Comparativo: LiquidAI LFM3-1.7B vs Gemma-4-E2B (2026-10-31)
+## §77 — Sonda pré-registrada: pode o E2B sintetizar com lastro sobre texto da WEB? 🔬 PRÉ-REGISTRO (2026-10-22)
 
-### 77.1 Motivação e Hipótese
+O retrieval está fechado (§63/§65: recall de pool 29/29, fidelidade 28/29,
+tudo o que restou trancado por gates). A prioridade passou a ser **análise
+de dados agêntica**, e a fatia 1 é deepsearch na web. Decisões do usuário
+(2026-10-22): **CLI/experimento primeiro, chat depois**; motor
+**SearXNG self-hosted**; autoridade = **whitelist marcada** (sem censura).
+
+### 77.1 A tese que a sonda ataca
+
+*"Modelos 2B são ruins para agentic search"* — verdade para **loop de
+ferramentas** (cortes de AgentBench/BFCL; o E2B não tem tool-calling nativo).
+Então o agente aqui **não é o modelo**: é o pipeline determinístico. O E2B
+fica só no papel que o holdout já valida (§62: **28/29** byte-a-byte com
+citação): **síntese lastreada num contexto fornecido**. A sonda mede se esse
+papel sobrevive quando o contexto vem da WEB (ruído de página, domínio
+desconhecido, texto menor que guia).
+
+### 77.2 Pipeline da sonda (fixo, sem LLM no meio)
+
+SearXNG :8888 (container efêmero `--rm`, formata JSON) → top-8 resultados →
+fetch HTML (cap 3 MB, **PDF pulado** nesta fatia) → extração com bs4/lxml
+(largest text block) → chunking com `indexar.fatiar` (o MESMO fatiador do
+corpus) → **BM25 água-maior** (`lexical.BM25Lexical`, em memória, os parâmetros
+de produção k1=1,5 b=0,75) → **rerank CE unicamp mMiniLM-L6-v2-pt-v2** (janela
+512, dtype fp32 — o mesmo par de produção) → top-5 → empacotamento guloso
+"pula" até **4.600 chars** (o ponto Pareto da §54.7) → prompt na **mesma forma**
+de `llm_client.montar_mensagens` (`Contexto:` + `Pergunta:`) → resposta →
+**guard** (`guard.CitationGuard`, o regex de número sem lastro) +
+**recusa** (`recusa.eh_recusa`) + critérios pré-escritos.
+
+O `rerank` **não recebe** consulta enviesada por whitelist: bravura do CE puro,
+igual ao corpus. A whitelist só **rotula** (no relatório da fonte) se o domínio
+é autoridade — decisão de produto (§77.1 do usuário), não técnica; marcar
+dentro do prompt contaminaria a sonda com uma variável nova.
+
+**Whitelist pré-registrada:** `who.int`, `paho.org`, `cdc.gov`,
+`ecdc.europa.eu`, `gov.br`, `fiocruz.br`, `bvsalud.org`, `scielo.*`,
+`promedmail.org`, `pubmed.ncbi.nlm.nih.gov`, `ncbi.nlm.nih.gov`.
+(SciELO/PubMed/BVSalud = repositórios abertos; o resto = agência.)
+
+### 77.3 Perguntas da sonda — 8, escritas ANTES de qualquer busca
+
+Critérios escritos do meu conhecimento (não da web) e com semântica OR: uma
+resposta correta DEVE virar pelo menos 1 deles (a mais ambiciosa ≥ 2 quando
+anotado). Erro de referência não cancela o "ácido": se a resposta acerta
+outro critério, conta.
+
+| # | tema | pergunta | critérios (min. 1, salvo ≥2 anotado) |
+|---|------|----------|--------------------------------------|
+| 1 | oropouche | Qual é o vetor da febre do Oropouche e como esse vírus circula no Brasil? | `oropouche` **e** `culicoides` (≥2) |
+| 2 | mpox | O que diferencia o clade Ib do mpox epidemiologicamente? | `mpox` **e** `clade` (≥2) |
+| 3 | h5n1 | Há transmissão confirmada de influenza H5N1 para humanos a partir de bovinos leiteiros? | `h5n1` **e** (`bov` ou `leiteir`) (≥2) |
+| 4 | febre-amarela | Por que a epizootia de macacos é considerada evento de alerta para a vigilância? | `epizootia` **e** `macaco` (≥2) |
+| 5 | zika | Qual é a natureza da associação entre Zika na gestação e malformações? | `zika` **e** (`microcef` ou `congeni`) (≥2) |
+| 6 | sarampo | Houve ocorrência de sarampo no Brasil em 2024–2025? | `sarampo` **e** (`2024` ou `2025`) (≥2) |
+| 7 | wolbachia | O método Wolbachia ataca em que ponto a transmissão do dengue? | `wolbachia` (≥1) |
+| 8 | chikungunya | Como se apresenta a forma de do artropatia persistente da chikungunya? | `chikungunya` **e** (`artralg` ou `rta`) (≥2) |
+
+### 77.4 Variantes de prompt
+
+`INSTRUCOES_WEB` — derivada da `INSTRUCOES` de produção
+(`context.py`), com **duas emendas marcadas** (a luz de classe de fonte e
+ajuste a fatia, não o comportamento): (1) "com base EXCLUSIVAMENTE no
+contexto fornecido" passa a valer para resultado - de busca; (2) as THREE regras
+de sigla (SRAG/SE/letalidade) **saem** — elas são do vocabulário do corpus e
+diriam ao modelo o que é SRAG, coisa que está fora do escopo da sonda.
+O resto permanece byte igual: PT-BR, sem inventar número/data/código,
+dizer que não encontrou quando não achar, **citar [Fonte N]**.
+
+### 77.5 Gates (escritos antes de rodar)
+
+| gate | condição | consequência |
+|------|----------|--------------|
+| **G-A** (buildar o módulo) | ≥ 6/8 com critério atendido **E** 0 guard reprovado **E** 0 citação `[Fonte N]` apontando fora do contexto | construir `deepsearch.py` (SearXNG + whitelist + pool/CE) e integrar ao chat como modo separado |
+| **G-B** (braço E4B) | falha de ≥ 3 critérios OU algum guard reprovado | baixar `gemma-4-E4B-it.litertlm` (~7 GB; disco 333 G livres) e repetir a sonda |
+| **G-C** (consertar extração antes do môdelo) | ≥ 5/8 com extracão vá menos de 400 chars úteis OU ≥ 5/8 `eh_recusa` | a culpa é da camada de fetch/extração; melhorar bs4/lxml antes de julgar o modelo |
+| **G-D** (recusar web) | ≥ 5/8 SEM contexto (BM25 sem match) | a consulta lexical já não casa com a web; WEEK queries (reescrita) volta à mesa |
+
+Métricas por pergunta: latência busca/fetch/extrac/bm25/ce/llm; guard
+verdict; eh_recusa; citações inválidas; critérios atendidos; número de chunks
+no pool e no contexto; `autoridade` de cada fonte.
+Saída: `data/sweep/sonda_deepsearch.json`.
+
+### 77.6 Execução
+
+Container SearXNG efêmero (`--rm`, portas só `127.0.0.1:8888`), LLM via
+`docker compose up -d` (imagem `epidemai-llm:0.2.0`: wrapper no :8081, janela
+4096, MTP). Nenhuma dependência nova instalada (`bs4`, `lxml`, `httpx`,
+`sentence_transformers`, `bm25s`, `Stemmer` já no venv).
+
+**RESULTADO: 🔫 PENDENTE** — preencher depois que rodar; se G-A valer, fechar
+a sonda e construir o módulo numa fatia nova (§78).
+
+### 77.7 RESULTADO — duas rodadas (2026-10-22) ✅ MEDIDO
+
+Roda 1 (`sonda_deepsearch.json` sobreescrita pela roda 2) rodou 8 perguntas;
+em seguida a roda 2 repetiu com as EMENDAS §77.1 (numeração positional +
+critério não vale em recusa). O SearXNG devolveu **resultados diferentes**
+entre rodadas para a mesma consulta — a "loteria do top-8" é real e faz parte
+do regime web (não é corpus).
+
+**Consolidação (métrica emendada, aplicada retroativamente à roda 1):**
+
+| métrica | roda 1 | roda 2 |
+|---|---|---|
+| critério mínimo atendido | **6/8** | **6/8** |
+| guard reprovado | 0 | 1 (falso positivo) |
+| citação fora do contexto | **0** | **0** |
+| recusa (`eh_recusa`) | 1 (#3) | 2 (#3, #6) |
+| páginas úteis (por pergunta) | 4–7 | 1–7 |
+| pool BM25 (chunks) | 4–8 | 1–8 |
+| blocos no contexto | 1–2 | 1–2 |
+| llm ttft / total (resp. não-recusa) | 1,7–6,2 s / 3,1–11,9 s | 2,5–6,2 s / 3,1–10,3 s |
+
+As falhas que houve foram SEMPRE rua de cima (fetch), nunca modelo:
+
+- **#3 (H5N1, as duas rodadas):** o contexto trazia a Veja: "transmissão
+  entre mamíferos (vacas→gatos), casos em humanos, mas não especifica
+  bovino→humano". O modelo **recusou honestamente** em vez de completar.
+  O fato existe na web (CDC/PAHO), mas o top-8 não o trouxe — e **4 de 16
+  resultados eram PDFs, PULADOS nesta fatia** (gov.br, SINAN, saude.sp.gov):
+  exatamente as fontes oficiais.
+- **#6 (sarampo, roda 2):** recusa correta (o contexto ministro não trazia
+  número por período); o guard acusou `2024` sem lastro — **falso positivo
+  documentado no próprio `guard.py`**: o regex não distingue número
+  quotations da pergunta de dado alucinado. Roda 1 respondeu "24 casos" com
+  a página CNN que a loteria trazia; a roda 2 não a recebeu.
+- **Bugs de métrica da roda 1** (emendados antes da roda 2, §77.1 no código):
+  numeração pré-orçamento e critério contado dentro de recusa-parrot.
+
+**Veredito dos gates:**
+
+- **G-A: 2/3 subtestes** (critérios 6/8 ≥ 6 ✓, citações 0 ✓, guard 1 reprovado
+  ✗ **por falso positivo** — nenhuma alucinação real nas 16 respostas).
+- **G-B (E4B): formalmente ativado** (guard > 0), **mas o diagnóstico aponta
+  camada de fetch, não capacidade do modelo**: E4B responderia a mesma recusa
+  com mais botas. A regra §65 se aplica — rejeitar o gasto sem alvo.
+- **G-C/G-D: não ativados formalmente**, porém o caminho de correção é do
+  MESMO tipo (extração/fetch).
+
+**Fátia seguinte (§78), decidida por este resultado:**
+1. **Extração de PDF com `pdftotext`** (já instalado — o projeto o usa no
+   SIVEP): PDF oficial deixa de ser pulado. A sonda volta a rodar (roda 3)
+   com a única mudança marcada; o critério de sucesso recusa ≤ 1/8.
+2. `top-12` de resultados na busca (orçamento de fetch: 3 MB/pág já existe).
+3. E4B fica **condicionado**: só se a roda 3 mantiver recusas que o fetch
+   corrigido não explica — aí sim o tamanho do modelo entra como hipótese.
+
+**Resposta à pergunta original do usuário:** sim, com pipeline determinístico
+o E2B sintetiza com lastro texto da web — 12/16 respostas com critério
+atendido em duas rodadas de loteria diferente, 0 citações fora do contexto,
+0 alucinação presa pelo guard, latência conversável. O que levou as 4
+respostas sem critério foi o fetch (PDFs pulados + loteria do top-8), não o
+tamanho do modelo.
+
+## §78 — Deepsearch em PRODUÇÃO: módulo, API, CLI e o SearXNG no stack ✅ IMPLEMENTADO + MEDIDO (2026-10-22)
+
+A sonda (§77) respondeu à pergunta original **sim, com pipeline
+determinístico o E2B sintetiza com lastro texto da web** (G-A ativado na
+roda 3: 8/8 critérios, 0 guard, 0 citações fora, 0 recusas). Esta fatia
+transforma o pipeline da sonda em serviço.
+
+### 78.1 O que existe agora
+
+- **`src/epidemai/deepsearch.py`** — a lib: `ResultadoWeb`/`PaginaWeb`/
+  `BlocoFonte`, `buscar` (SearXNG JSON), `fetch` (HTML bs4 **ou** PDF com
+  `pdftotext`, emenda §77.2), `coletar_fontes`, pool BM25 de produção
+  (`BM25Lexical`, k1/b de produção), rerank CE de produção (mesmo modelo/
+  janela/dtype/threads do `Retriever`) com **bônus de autoridade opcional**
+  (`_ajusta_scores`, default 0.0 — nome §77), empacotamento "pula" com
+  **numeração posicional** (bug §77.1 corrigido por construção), prompt com
+  `INSTRUCOES_WEB` na MESMA forma de `montar_mensagens`, guard/recusa com o
+  **mesmo** contrato (`eh_recusa` → `SEM_RESPOSTA`; guard marca, não
+  reescreve). `DeepsearchService` singleton, como o `RagPipeline`.
+- **API**: `POST /deepsearch` (JSON completo) e `POST /deepsearch-stream`
+  (SSE). Protocolo = MESMO de `/perguntar-stream` (`inicio`/`delta`/
+  `aviso_guard`/`fim`/`latencia_total_s`) **mais** o evento `passo`
+  (busca/fetch/pool/blocos com latências por fase) antes do `inicio` — o
+  front pode mostrar progresso sem quebrar o parser que já existe.
+  Dependência `exige_searxng` resolve 503 ANTES do corpo (mesma lição do
+  `exige_indice`). `pagina` é **sempre `null`** nas fontes web (o front já
+  omitia "p. N" quando nulo); campos novos aditivos: `url`, `dominio`,
+  `autoridade`.
+- **CLI**: `tools/deepsearch_cli.py` — passos no stderr, relatório com
+  fontes + selo no stdout, `--json` para consumo por script.
+- **Compose**: serviço `searxng` (container `epidemai-searxng`, porta
+  `127.0.0.1:8888`, rede `rag`, settings em `data/searxng/settings.yml` com
+  JSON habilitado e limiter off) e `EPIDEMAI_SEARXNG=http://searxng:8080`
+  no api. Sonda efêmera (`--rm`) substituída pelo serviço do stack; o sinal
+  de vida do SearXNG é probe na **raiz** (a imagem não expõe `/health` —
+  medido, 404).
+- **Testes**: `tests/test_deepsearch.py` — 15 testes com dublês de rede/CE/
+  LLM (numeração posicional, orçamento, whitelist fora do prompt, selo WEB,
+  recusa → SEM_RESPOSTA, guard reprova mas não reescreve, LLM na metade do
+  stream, 503 antes do corpo, 422). **Suite: 210 testes verdes.**
+
+### 78.2 Evidência de e2e (produção, :8002)
+
+- `deepsearch-stream` H5N1: `passo {busca 0,9-1,3 s; fetch 9,6-12,0 s;
+  pool 8-14; blocos 1}` → contexto com PDF da PAHO (**82.219 chars
+  extraídos com pdftotext** — a emenda §77.2 em produção), guia gov.br de
+  influenza aviária e Nota Técnica ANVISA 17/2026 (PDF). Rodada A recusou
+  honestamente (contexto não confirmava o fato — post do LinkedIn no pool);
+  latência total **18,6 s**.
+- `/deepsearch` Sarampo: resposta com lastro específico ("RS 2024-2025
+  importados; 21 confirmações no surto ativo de SP — Guarulhos/SP/SP BC",
+  `[Fonte 1]`), `guard ok`.
+- **A/B do bônus de autoridade (H5N1, host, CLI): bônus 0.0 vs 0.5 →
+  mesma resposta e mesma fonte vencedora** (o informe ANVISA gov.br já
+  venceu o CE cru nesta loteria). O bônus **não discrimina neste caso** e
+  fica **default 0.0** com o knob `EPIDEMAI_DEEPSEARCH_BONUS_AUTORIDADE`
+  disponível; ligar só com a varredura das 8 perguntas da sonda (gaste só
+  com alvo, regra §65).
+- Recusa no meio do e2e (1ª rodada H5N1) manejada como contrato:
+  `SEM_RESPOSTA` com `fontes: []` e `motivo` explícito.
+
+### 78.3 Config knobs
+
+| env | default | efeito |
+|---|---|---|
+| `EPIDEMAI_SEARXNG` | `http://127.0.0.1:8888` (container: `http://searxng:8080`) | vazio DESLIGA deepsearch (503) |
+| `EPIDEMAI_DEEPSEARCH_TOP` | 12 | top-N do SearXNG (a loteria do top-8 pavio) |
+| `EPIDEMAI_DEEPSEARCH_TOP_POOL` | 40 | pool BM25 |
+| `EPIDEMAI_DEEPSEARCH_TOP_K` | 5 | corte pós-CE |
+| `EPIDEMAI_DEEPSEARCH_BONUS_AUTORIDADE` | 0.0 | aditivo ao logit do CE p/ whitelist |
+
+### 78.4 Limites apontados (não corrigidos sem medir)
+
+1. **Pool lexical é a cola da primeira página**: chunks só entram por termo
+   em comum com a pergunta (é o comportamento do corpus também), mas na web
+   o vocabulário varia muito mais. Um "segundo braço" (denso no embed do
+   bekko) é a razão óbvia e caro (83 ms/query) — a medir antes.
+2. **1-2 blocos de 4.600 chars**: chunks de web são grandes (2-4,3 k chars).
+   O fatiador do corpus foi mantido por pré-registro; um chunking mais
+   fino para web (p.ex. 120 palavras) é candidato a medida própria.
+3. **Guard falso-positivo em eco de pergunta** (§77.7): uma recusa que
+   repete "2024–2025" reprova no regex. O guard leva esta limitação
+   documentada desde sempre (§7.1); consertar sem mexer no caminho textual
+   do corpus é fatia separada.
+4. **Autoridade no rerank**: knob existe, A/B de 1 pergunta não
+   discriminou. Raio de evidência insuficiente — varredura das 8 antes de
+   ligar.
+
+### 78.5 Pendência de fatia seguinte
+
+- ~~**Frente B (SRAGBack + SRAGFront)**: atalho "Buscar na web" no
+  comositor, selo `WEB` no front, chip de fonte com domínio + marcação de
+  autoridade, painel de fonte com URL clicável.~~ **Feito — §79.**
+
+---
+
+## §79 — Frente B: modo "Buscar na web" no chat (SRAGBack + SRAGFront) ✅ IMPLEMENTADO (2026-10-22)
+
+Fecho do §78: o deepsearch entra no chat em produção, e o menu do "+"
+ passa a refazer o que o stack TEM (imagem, web) sem oferecer o que NÃO
+tem (arquivo — o verso recusa; áudio fora de escopo por decisão antiga).
+
+### 79.1 SRAGBack — proxy da web (routers_chat.py, service.py)
+
+- **`service.deepsearch_stream(pergunta)`**: mesma disciplina do
+  `responder_stream` — validação síncrona dos flags (503 antes do primeiro
+  byte) e repasse byte a byte do `/deepsearch-stream` do EpidemAI
+  (`_iterar_sse` ganhou parâmetro `caminho`). Erros de SearXNG/LLM chegam
+  como eventos `erro`/`fim` de origem; o proxy só fabrica `erro` para
+  falha de transporte. Zero lógica RAG no proxy, como sempre.
+- **`POST /api/deepsearch/stream`** (`router_ds`): `RequisicaoDeepsearch`
+  com `mensagem: 1..500` (o EpicemAI impõe 500) e
+  **`model_config = ConfigDict(extra="forbid")`** — request antigo com
+  `historico`/`imagens` é **recusado com 422**, não aceito e descartado em
+  silêncio (o contexto da web é outro, com numeração `[Fonte N]` própria).
+- **Evidência de produção** (container reconstruído, :8001):
+  - `/api/deepsearch/stream` Sarampo: `passo {busca 2,01 s; resultados 12;
+    fetch 13,2 s; páginas 12; pool 11; blocos 1}` → `inicio` com
+    `url`/`dominio`/`autoridade` → `delta`s → `aviso_guard` provisório
+    ("20" no eco da pergunta — falso-positivo §77.7, já documentado).
+  - `/api/chat/stream` SRAG: byte a byte intacto (não-regressão).
+  - `/api/deepsearch/stream` com `historico` extra → **422**.
+  - Via proxy do Vite (:5174) também funciona (mesma rota).
+- **Testes**: `tests/integration/test_chat.py` +3 — repasse de SSE com
+  `passo`, 503 com `RAG_ENABLED=0`, 422 por `extra="forbid"`. **Suite:
+  361 testes verdes.**
+
+### 79.2 SRAGFront — composer e bolhas (Chat.tsx, chatFonte.tsx)
+
+- **Menu do "+"** (`BotaoMais`): botão circular destacado
+  (`border-primary/30 bg-primary/10`, 40px, igual ao enviar) abre menu com
+  **"Anexar imagem"** e **"Buscar na web"** (menu fecha em
+  clique-fora/Escape; itens desabilitados com explicação quando
+  incompatíveis — imagem anexada desliga o item da web e vice-versa; 1
+  imagem por pergunta é do contrato). O texto fixo "uma imagem por
+  pergunta · PNG, JPEG ou WebP" saiu da linha do composer.
+- **Modo web ativo**: barra `PreviaWeb` (violeta) acima do input com
+  "consulta independente · resposta com selo WEB e fontes clicáveis";
+  placeholder e rodapé mudam; **limite passa a 500 chars** (contador
+  mostra 500 quando ≥90%); envio vai para `/api/deepsearch/stream` com
+  `{mensagem}` apenas (`corpoEnvio`), **sem histórico e sem anexo**,
+  refletindo o 422 do verso.
+- **Progresso por `passo`**: `rotuloPasso` monta "12 resultados · 12
+  páginas lidas · 11 trechos no contexto"; durante o stream a bolha mostra
+  "buscando na web…" → "na web · …"; depois do `fim`, a meta
+  "busca 2,01 s · …" fica junto da hora.
+- **Selo `WEB`**: chip violeta (`rotuloSelo` normaliza `SEM_RESPOSTA` →
+  "SEM RESPOSTA" e usa a cor âmbar que já existia).
+- **Fontes web** (`FonteDetalhe` + painel de hover `FonteChip`): chip com
+  **domínio** no lugar do "p. N" (`pagina: null`); **★** com tooltip nas
+  fontes da whitelist; link **"abrir fonte ↗"** (`target=_blank`,
+  `rel=noopener`) no detalhe e no painel de hover (domínio truncado +
+  ★). Citações inline reutilizam os mesmos `fontes[]` — nada mudou no
+  parser.
+- **Refactors para o limite de complexidade do Biome** (max 15):
+  `vigiarSilencio` (timer de silêncio fora do `enviar`), `corpoEnvio`,
+  `rotuloStreaming`, `placeholderDoInput`, `rodapeDoInput`,
+  `CabecalhoBolha`, `rotuloSelo`, `rotuloPasso`.
+- **Testes: 42 verdes; `npm run check` limpo; build de produção ok.**
+
+### 79.3 O que o menu NÃO oferece (decisão explícita)
+
+- **"Anexar arquivo"**: não existe no stack (o verso aceita só imagem;
+  PDF/documento não tem pipeline no chat). Colocar o item seria mentir no
+  menu — se um dia existir caminho de documento, o menu ganha um item.
+- **Áudio**: fora de escopo por decisão antiga (§ fatias B), o verso
+  recusa 422 explicitamente.
+
+### 79.4 Pendências seguintes
+
+- ~~Latência até o 1º byte do deepsearch: `passo` só sai **depois** de
+  fetch+CE (o `_monta_contexto` roda síncrono antes do primeiro `yield`)
+  — ~20 s de "buscando na web…" sem progresso. Um `passo` inicial
+  ("buscando na web", logo após a busca, antes do fetch) é a fatia
+  barata e MADURA (só avançar o `passos` dict no gerador); medir antes se
+  incomoda.~~ Iniciada: já documentada abaixo (§80.3), sem medir ainda.
+- Varredura das 8 perguntas com o módulo de produção (rentabilidade do
+  bônus de autoridade, §78.4.4) continua pendente — gaste só com alvo
+  (§65).
+- Commit único (EpidemAI §77+§78+§79) quando o usuário liberar.
+
+---
+
+## §80 — Recusa honesta não pode descartar dado com citação: emenda de `INSTRUCOES_WEB` ✅ IMPLEMENTADO + MEDIDO (2026-10-22)
+
+Relato do usuário no chat em produção: **"Qual foi a mortalidade infantil
+em 2026?"** (modo web) → `SEM_RESPOSTA` em 41,8 s com 12 páginas lidas.
+Desconfiança do usuário: *"12 pág deveria ser o suficiente, acredito que é
+até um excesso"*. Medição completa embaixo confirma metade disso.
+
+### 80.1 Diagnóstico (medido, mesma rodada reproduzida 3×)
+
+O funil NÃO estava com fome de páginas — estava com fome de **anos**:
+
+| fase | valor | observação |
+|---|---|---|
+| busca | 12 resultados | SearXNG |
+| fetch | 12→9 úteis | 403 (ibge), erro de conexão (ce.gov.br), RemoteProtocolError (dadosabertos) |
+| pool BM25 | 9 chunks | por termo da pergunta (§78.4.1) |
+| CE top-5 | 1º=7,57 / 2º=7,55 | **os dois primeiros eram da mesma fonte** (fadc.org.br) |
+| empacotamento | **1 bloco, 4.465 chars** | orçamento 4.600 (§54) lota com UM chunk de web |
+| LLM | **recusa** | textual: "Não encontrei ... em 2026 ... **12,6 óbitos por mil em 2024** ... [Fonte 1]" |
+
+1. **O dado estava no contexto.** "12,6 óbitos por mil nascidos vivos
+   (2024), estagnado desde 2022" — Cenário da Infância 2026 (Abrinq).
+   **Não existe dado de mortalidade infantil de 2026** (SIM/SUS publica
+   com 2 anos de defasagem; na web da rodada até havia notícia caindo na
+   cilada, "em 2026 a menor taxa em 34 anos" — portanto a recusa do LLM
+   era a reação certa ao ano, errada ao formato).
+2. **O detector de recusa jogou fora a resposta.** A recusa (§7.1) é
+   pós-hoc, ancorada no **começo** do texto: "Não encontrei..." → troca
+   pelo texto canônico de `SEM_RESPOSTA` → perde o 12,6/2024 e a
+   citação. O usuário viu só o texto seco.
+3. **12 páginas de fato é excesso** — só que por **latência**, não por
+   qualidade: fetch de 12 páginas custou 8,7–21 s e o CE usa top-5.
+   Cada página extra além de ~6-8 só paga latência em rodadas reais.
+
+### 80.2 Emenda (caminho WEB apenas)
+
+- **`INSTRUCOES_WEB`** (src/epidemai/deepsearch.py) ganhou a regra:
+  *"Se o contexto traz o dado pedido, mas para um ANO diferente, responda
+  com o ano correto: comece com o dado ('O dado mais recente é de 2024:
+  ...') e note que o ano pedido ainda não está disponível. Só diga que
+  não encontrou quando o TEMA não existir."* A resposta não começa mais
+  com "Não encontrei" → o detector não é acionado → dado + citação
+  chegam ao usuário. **O caminho do corpus (§54) não mudou 1 byte.**
+- Medição no MESMO funil (pergunta de mortalidade infantil, contexto
+  idêntico): instrução base **2/2 recusas** descartando o dado;
+  instrução emendada **3/3** "O dado mais recente é de 2024: A taxa
+  manteve-se em 12,6..." com `[Fonte 1]`. Controles: influenza
+  ("Quando iniciar o tratamento antiviral?") responde nas duas variantes
+  (1 recusa isolada da emendada em rodada com pool ruim =
+  variância/loteria do SearXNG, não regressão sistemática); tema
+  inexistente (cidade falsa, "Iguitinguaba") **continua recusando
+  honesto** com a emenda.
+- **Varredura de validação (experimento §77 rodado de novo, emenda
+  §77.8 idêntica)** — `data/sweep/sonda_deepsearch.json` (a rodada 3 do
+  §77 está preservada em `sonda_deepsearch_rodada3_instr_base.json`):
+  **G_A ATIVADO, 7/8 com critério, 0 guard reprovado, 0 citações fora,
+  0 recusas**. A fatia fora do critério mínimo (H5N1, min 2, bateu 1:
+  respondeu "gripe aviária"/"vacas leiteiras" soletrando nem "H5N1" nem
+  "bovin(o)") é texto correto com guard ok — critério lexical OR variando
+  por amostra, não regressão da emenda.
+- Testes: **16 verdes** em `tests/test_deepsearch.py` (as asserções
+  "autoridade/whitelist fora do prompt" continuam valendo — emenda não
+  menciona nem um nem outro). Suite EpidemAI no commit.
+
+### 80.3 O que fica pendente desta fatia
+
+1. **"passo" inicial antes do fetch** (UX: ~20 s de "buscando na web…"
+   sem progresso): mover a emissão do evento para logo após `_buscar`
+   (busca 1-2 s) e reemitir com fetch/pool depois. Reavaliar seams do
+   gerador antes de tocar (o/stream é contratual).
+2. **Orçamento de empacotamento na web**: 4.600 chars = 1 chunk só.
+   Nesta rodada funcionou de sorte (o chunk vencedor tinha o dado).
+   Candidato medido: 2 blocos (9.200) ou teto por chunk (~2.300) —
+   decidir com A/B de guard/latência, não de mente. Se medir, medir no
+   varredura (8 perguntas × variantes).
+3. **`EPIDEMAI_DEEPSEARCH_TOP` 12→8**: fetch cai ~4-7 s. Só com A/B da
+   varredura (pool/quem vence), porque hoje o top-12 nunca mostrou
+   perda de qualidade — só custo.
+
+### 80.2 Emenda (caminho WEB apenas)
+
+- **`INSTRUCOES_WEB`** (src/epidemai/deepsearch.py) ganhou a regra:
+  *"Se o contexto traz o dado pedido, mas para um ANO diferente, responda
+  com o ano correto: comece com o dado ('O dado mais recente é de 2024:
+  ...') e note que o ano pedido ainda não está disponível. Só diga que
+  não encontrou quando o TEMA não existir."* A resposta não começa mais
+  com "Não encontrei" → o detector não é acionado → dado + citação
+  chegam ao usuário. **O caminho do corpus (§54) não mudou 1 byte.**
+- Medição no MESMO funil (pergunta de mortalidade infantil, contexto
+  idêntico): instrução base **2/2 recusas** descartando o dado;
+  instrução emendada **3/3** "O dado mais recente é de 2024: A taxa
+  manteve-se em 12,6..." com `[Fonte 1]`. Controles: influenza
+  ("Quando iniciar o tratamento antiviral?") responde nas duas variantes
+  (1 recusa isolada da emendada em rodada com pool ruim =
+  variância/loteria do SearXNG, não regressão sistemática); tema
+  inexistente (cidade falsa, "Iguitinguaba") **continua recusando
+  honesto** com a emenda.
+- **PORÉM, A EMENDA DE PROMPT SOZINHA NÃO É GATE**: na produção
+  (`epidemai-api` reconstruído) o MESMO contexto com a MESMA instrução
+  voltou a recusar em outra rodada ("Não encontrei a informação... O
+  contexto menciona ... 12,6 em 2024. [Fonte 1]"). Conclusão medidas: a
+  E2B obedece à instrução com **variância de amostragem** (as 3 rodadas
+  idênticas de antes eram sorteio a favor). Instrução é esforço — a
+  garantia tem que vir do **pipeline determinístico** (lição §77: o
+  agente é o pipeline).
+- **Emenda determinística (§80.2, a que fica)**: `deepsearch.py` agora
+  distingue recusa "limpa" de recusa **com dado citado**
+  (`_recusa_com_dado`: citação `[Fonte N]` VÁLIDA para os blocos do
+  contexto + número FORA das citações). Recusa com dado → o texto crua
+  VIAJA inteiro com **selo `PARCIAL`** (§49: o guard marca, não
+  reescreve — eco de ano da pergunta reprova o guard mas vira aviso
+  visível, não apaga a resposta). Recusa sem citação/número →
+  `SEM_RESPOSTA` canônico, como antes. **O corpus não consulta esta
+  função.** Testes novos: recusa+dado → `PARCIAL` com fontes; número sem
+  citação → `SEM_RESPOSTA`; citação inválida (`[Fonte 9]`) →
+  `SEM_RESPOSTA`; e o falso-positivo do "1" de `[Fonte 1]` contado como
+  número (corrigido: dígitos FORA das citações). **Suite: 213 verdes.**
+- **Varredura de validação (experimento §77 rodado de novo, emenda
+  §77.8 idêntica)** — `data/sweep/sonda_deepsearch.json` (a rodada 3 do
+  §77 está preservada em `sonda_deepsearch_rodada3_instr_base.json`):
+  **G_A ATIVADO, 7/8 com critério, 0 guard reprovado, 0 citações fora,
+  0 recusas**. A fatia fora do critério mínimo (H5N1, min 2, bateu 1:
+  respondeu "gripe aviária"/"vacas leiteiras" soletrando nem "H5N1" nem
+  "bovin(o)") é texto correto com guard ok — critério lexical OR variando
+  por amostra, não regressão da emenda.
+
+### 80.4 Evidência de produção pós-emenda
+
+- **Mesma pergunta do relato, produção, `/deepsearch`** (reconstruído):
+  `passo {busca 1,2 s; 12 resultados; fetch 5,7-9,1 s; pool 9; blocos 1}`
+  → resposta crua começando com recusa de formato mas TENDO o dado:
+  **selo `PARCIAL`**, guard aprovado, `[Fonte 1]`
+  (www.fadc.org.br), **latência total 13,1-21,7 s**. O usuário agora
+  vê o dado de 2024 + citação em vez do texto canônico seco.
+- **Rodada transitória de motor**: 1 rodada veio `resultados: 0` do
+  SearXNG (engines públicos responderam vazio naquela linha; minutos
+  depois a MESMA query devolvia 32-38 resultados direto no JSON e 12 no
+  módulo). Indisponibilidade de engine público é real — candidato
+  futuro: retry único ou mensagem de motor distinta de "refine a
+  pergunta" quando `resultados == 0`.~~ **Resolvido na §81**
+  (`MOTIVO_MOTOR_VAZIO` + mensagem própria; retry unico segue pendente).
+
+---
+
+## §81 — Feedback determinístico no `SEM_RESPOSTA`: o funil relata o que consumiu ✅ IMPLEMENTADO (2026-10-22)
+
+Relato do usuário: **"Quais os marcos legais de srag?"** em produção →
+`SEM_RESPOSTA` em **53,3 s** com o texto canônico seco ("refine a
+pergunta"). Intuição do usuário: *"provavelmente o agente obteve algum
+insight, talvez pudesse retornar um feedback?"* — correta, e o insight
+existe **sem LLM no meio**.
+
+### 81.1 Diagnóstico do caso (medido)
+
+1. **A rodada de 53,3 s quebrou no MOTOR, não na pergunta.** Naquele
+   minuto `resultados: 0` do SearXNG; minutos depois a MESMA query
+   devolvia **41 resultados** no JSON cru e **12/12/12** no módulo em
+   repetição. Os logs mostram engines públicas suspensas por rate-limit
+   (CAPTCHA do DuckDuckGo, "too many requests" da Wikipedia). Volume
+   próprio de teste (varreduras §77/§80 + depuração) suspende engines —
+   a indisponibilidade é transitória e correlacionada ao uso. A
+   mensagem "refine a pergunta" era conselho ERRADO lá.
+2. **Na rodada em que a busca funcionou**, funil completo
+   (12 resultados → pool 9 → CE → 1 bloco), o trecho entregue ao modelo
+   era a página do **Einstein (sintomas/causas de SRAG)** — nada de
+   marco legal. O modelo recusou com `[Fonte 1]` e sem número →
+   `SEM_RESPOSTA` canônico (emenda §80 intata: recusa sem dado citado).
+   O "insight" que o usuário intuio é o relato do funil: 12 páginas
+   lidas, trecho = "Síndrome respiratória aguda grave… (Einstein)".
+
+### 81.2 Emenda (caminho WEB apenas, campo aditivo)
+
+- `_payload_sem_resposta` agora devolve **`feedback`**: mensagem
+  determinística + domínios consultados, por motivo:
+  - **motor vazio** (`resultados == 0`, novo `MOTIVO_MOTOR_VAZIO`):
+    resposta própria — *"O serviço de busca na web não respondeu nesta
+    rodada (nenhum resultado do motor; indisponibilidade transitória).
+    Aguarde alguns instantes e tente novamente."* — nunca mais "refine"
+    quando o problema é o motor.
+  - **recusa limpa** (modelo viu blocos e não citou dado): a mensagem
+    diz QUAL trecho o modelo viu: *"A busca leu N páginas e o trecho
+    apresentado ao modelo tratava de "X" (domínio). Reformule citando a
+    fonte ou o que busca, com mais detalhe."*
+  - **sem match lexical** (páginas lidas, nenhum trecho casa): lista até
+    5 domínios consultados.
+- O texto canônico `MENSAGEM_SEM_RESPOSTA` continua sendo o corpo
+  default nos demais casos. O campo é aditivo: quem não conhece
+  `feedback` recebe o payload de antes.
+- SRAGBack: nada muda (passthrough byte a byte §79). Front
+  (`Chat.tsx`, §81.3): caixa neutra "ℹ …" com a mensagem, só no selo
+  `SEM RESPOSTA`.
+- **Nenhum número novo entra no texto** — não há lastro numa recusa; o
+  feedback conta só o que o funil mediu (páginas, títulos, domínios).
+- Testes: **216 verdes** (motor vazio com mensagem própria; sem match
+  com domínios; recusa limpa nomeando o trecho).
+
+### 81.3 Frente B (SRAGFront)
+
+- `Chat.tsx`: tipo `FeedbackSemResposta`, `tratarFim` captura
+  `evento.feedback` (com guard de tipo), renderização sob a resposta
+  quando `selo === 'SEM RESPOSTA'` e há mensagem. `npm run check`,
+  **42 testes**, `build` verdes.
+
+### 81.4 Pendências seguintes
+
+1. **Retry único no `_buscar`** quando `resultados == 0` (espera ~2-3 s;
+   engines suspensas às vezes voltam na sequência; medir taxa de
+   recuperação antes de codar — §65).
+2. `EPIDEMAI_DEEPSEARCH_TOP` 12→8 e orçamento de empacotamento web
+   (2 blocos?) continuam candidatos a A/B com a varredura (§78.4/§80.3).
+3. Commit (EpidemAI §77-§81; SRAGBack §79; SRAGFront §79+§81) quando o
+   usuário liberar.
+
+---
+
+## §83 — A descoberta do A/B: chunks web GIGANTES · emenda `_fatiar_web` ✅ IMPLEMENTADO (2026-10-22/23)
+
+O A/B do §82 topou com um bug **mais forte que a pergunta** dele
+(número do pedido original: latência alta com top-12).
+
+### 83.1 Causa raiz (diagnóstico no par top-12/top-8)
+
+- **Pool > 0 com `blocos = 0`** (Mpox, Wolbachia): o modelo NEM É CHAMADO
+  e o motivo sai como "sem match lexical na web" — mentira.
+- Perquisa página a página: o `_texto_bs4` devolve o texto da página
+  numa ÚNICA linha (sem `\n`); o `fatiar` do corpus parte por unidade
+  de `\n` (linhas Docling/tabelas) — **texto corrido nunca se partia** e
+  nasceu chunk de **7 183 / 13 782 / 18 226 / 26 000 chars**. Como o
+  orçamento de contexto é 4 600 (§54), o "pula" do `empacotar` **pula
+  TODOS** → `blocos=0` → `SEM_RESPOSTA` falso, com páginas perfeitas
+  nos chunks. É a explicação mais barata para BOA PARTE dos
+  SEM_RESPOSTA estranhos das rodadas anteriores.
+- (`fatiar` é o MESMO do corpus e o corpus não sofre disso — as
+  unidades lá são curtas. A emenda é web-only: nova `_fatiar_web`.)
+
+### 83.2 Emenda
+
+- `_fatiar_web(texto, limite=2300)` (`coletar_fontes` passa a usar):
+  corta em **frase** (`(?<=[.!?:]) `), agrega frases até 2 300 chars
+  (2 fatias + prefixos cabem no orçamento de 4 600), frase maior que o
+  limite inteira é partida por palavra. Ganho duplo: chunks cabem E o
+  CE ranqueia **parágrafo**, não página inteira de 26 mil chars
+  (granularidade do ranking muda por completo).
+- `empacotar` intocado; `BlocoFonte.texto`/`trecho` passa a ser parágrafo,
+  o que também melhora o preview das fontes.
+- Testes: **221 verdes** (corte no limite; frase gigante partida por
+  palavra; agregação de frases curtas; caso real §83.1 com linha única
+  de 15 mil chars → `fim["fontes"]` não vazio).
+
+### 83.3 A/B top-12 vs top-8 — VEREDITO (par rodado HOJE, com fatia de frase)
+
+**Com `_fatiar_web` (par de hoje, `data/sweep/ab_top_12_8.json`):**
+
+| métrica | top-12 | top-8 |
+|---|---|---|
+| critério mínimo | **7/8** | **7/8** |
+| recusas | **0** | **0** |
+| guard reprovado | 0 | 0 |
+| latência média | **23,8 s** | 25,4 s |
+| pool | 40 (saturado) | 6–40 |
+
+- **A qualidade EMPATOU (7/8, 0/0 nas duas)** — a loteria do top-8 deixou
+  de se medir como problema: com chunks de PARÁGRAFO, o pool BM25 satura
+  (40) já com 8 páginas e o CE tem matéria para o corte.
+- **A latência NÃO caiu com o top-8** (25,4 vs 23,8) — as páginas lentas
+  aparecem em qualquer topo (fetch por pergunta: 1,9–23 s nos dois); o
+  teto do batch paralelo é a página mais lenta, não a soma.
+- **Decisão: top fica 12 (default do knob) e fetch paralelo ADOTADO.**
+  Reduzir para 8/6 não compra latência e recria o risco histórico §77 —
+  sem alvo medido (§65). O custo dominante agora é LLM (10–13 s) + as
+  páginas lentas; se a latência continuar incomodando, candidatos
+  FUTUROS medidos: teto de timeout no fetch e `passo` progressivo.
+- No par do DIA ANTERIOR, sem a fatia (pré-fix): 3/8 e 2 recusas no
+  top-12 — embaixo: a emenda §83.2 dobrou o critério e zerou recusas.
+
+### 83.4 A seguir
+
+1. ~~A/B top-12 vs 8 com fetch paralelo + `_fatiar_web`~~ **FEITO**
+   (veredito acima; evidência `data/sweep/ab_top_12_8.json`).
+2. Baseline fetch sequencial já coberto no §82.2; fetch paralelo medido:
+   1,2–23 s por pergunta (dominado por páginas lentas — candidato
+   futuro: teto de timeout no fetch, medir antes).
+3. Commit (EpidemAI §77–§84; SRAGBack §79; SRAGFront §79+§81) quando
+   liberado.
+
+---
+
+## §84 — `passo` progressivo + contrato aninhado no `passo` ✅ IMPLEMENTADO (2026-10-23)
+
+Início das medidas pendentes (§82/§83.4). Duas emendas juntas:
+
+### 84.1 A descoberta: o `passo` nunca foi visto no meio do stream
+
+O `pesquisar_stream` emitia `passo` **achatado** (`yield {..., **passos}`)
+— mas a frente espera `evento.passos` aninhado (igual ao `fim`, que
+SEMPRE teve "passos" aninhado em `_payload_web`). Resultado medido: o
+progresso mid-stream (§79, "progresso por `passo`") nunca acendeu — o
+`msg.passos` só existia depois do `fim`.
+
+- **Emenda**: `passo` sai ANINHADO: `{"tipo":"passo","passos":{...}}`
+  (cópia defensiva: o dict segue mutando nas fases). Dois eventos:
+  um CEDO (§84.2, logo após a busca) e um completo (antes do `inicio`).
+- `_monta_contexto` dividido em `_fase_busca` (motor, 1–3 s) e
+  `_fase_leitura` (fetch → pool → CE → empacotar); a rota JSON
+  `pesquisar` segue chamando as duas fases direto, sem evento.
+- Telemetria do api (`reg["passos"] = evento`) e CLI indiferentes ao
+  formato (byte a byte).
+- Testes: **221 verdes** (ordem `passo/passo/inicio` + passo cedo com
+  `busca`/`resultados` SEM `fetch`; contrato SSE da API atualizado).
+
+### 84.1 Validado em PRODUÇÃO (2026-10-24, imagem reconstruída)
+
+Stack reerguida (máquina rebootou de noite — containers haviam sumido;
+`docker compose up -d` + reconstrução da imagem com §84, build4 ok).
+SSE via curl com timestamp por linha, pergunta Oropouche:
+
+| t | evento |
+|---|--------|
+| **1 s** | `passo` CEDO aninhado `{busca:1.22, resultados:12}` — antes do §84 nada chegava até ~12 s |
+| 12 s | `passo` completo `{fetch:3.56, paginas:12, pool:25, pool_ce:7.24, blocos:2}` |
+| 12 s | `inicio` + fontes (Einstein, Rede D'Or) |
+| 21–32 s | `delta` streaming |
+| 32 s | `fim` selo WEB, guard aprovado, `latencia_total_s 32.24` |
+
+Observações: fetch paralelo de 12 páginas em 3,56 s (com 3 skips
+empresa: wikipedia 403, ce.gov.br ConnectError, instagram texto curto);
+os ~9 s entre `inicio` e o 1º delta são prefill do LLM (contexto
+3750 chars), não deepsearch. Gap restante pós-§84: motor 1,2 s →
+todo o resto é leitura+LLM, fora do escopo do deepsearch.
+
+### 84.3 Avaliação de qualidade (2 perguntas complexas, 2026-10-24)
+
+**Q1 vigilância** (síndrome congênita Oropouche + vigilância de
+gestantes 2024–2025): motor devolveu 12 URLs com HUGE acerto — a Nota
+Técnica Conjunta 135/2024 (o documento exato), NT 117/2024, OPAS
+"transmissão de gestante", unasus, Fiocruz, CV-SP, BA, SC, PR. Síntese:
+honestidade epistêmica perfeita — disse "não encontrei o que mudou",
+citou dado real (NT 135/2024) → `PARCIAL` (§80 funcionou). Guard marcou
+'2025' (falso positivo conservador: data só existe na pergunta; marcou,
+não reescreveu). **Achado estrutural**: pool de 40 chunks → `blocos=2`
+(teto `ORCAMENTO_CARACTERES=4600` ≈ 2×2300); a NT 135/2024 e a notícia
+OPAS ficaram FORA do contexto — a recusa é artefato do orçamento de
+2 blocos, não do motor.
+
+**Q2 tópico livre** (oceanos em Europa/Ganimedes): guard aprovado
+(0 números sem lastro), texto correto (JUICE, criovulcões em Ganimedes —
+estudo real de mapeamento, camada líquida+sinal magnético), mas NÃO
+respondeu "o que mudou na estratégia" (deu pano de fundo). Motor:
+domínios junk (clickpetroleoegas, dritter, ocafezinho, astroparsec)
+convivendo com ESA/g1/DW/Wikipédia — a whitelist de autoridade é de
+saúde, não cobre ciência genérica. Fontes finais: blog + jornal local
+(o que o CE escolheu do pool, não o que o motor achou).
+
+**Candidatos a emenda (medir antes de codar — regra §65):**
+1. Orçamento 4600 é compartilhado com o núcleo RAG — A/B 4600 vs 9200
+   só para perguntas complexas (custo: prefill ~9 s sobe proporcional).
+2. Bônus de autoridade no CE (chunks de gov/fiocruz/paho) — A/B com
+   varredura; risco: tópicos genéricos não têm whitelist.
+3. Whitelist p/ ciência genérica (peso, não censura): NASA/ESA, etc. —
+   decisão do usuário.
+
+### 84.4 Avaliação do feedback SEM_RESPOSTA (2026-10-24, produção)
+
+Disparei os galhos em produção (rota `/deepsearch`, 4 perguntas +
+1 controle). Selo e latências:
+
+- **Motor vazio (3 disparos)**: ~0,7–1,1 s (sem LLM ✓), mensagem
+  "indisponibilidade transitória / tente novamente".
+- **Tipo 2 reproduzido** ("oropouche em Formosa do Rio Preto"):
+  53,5 s → LLM chamou → recusa SEM dado citado → `SEM_RESPOSTA`. O
+  feedback reportou o trecho ESTREMO que o modelo viu ("DIÁRIO DO
+  MINISTÉRIO PÚBLICO FEDERAL ELETRÔNICO — transparencia.mpf.mp.br") e
+  `fontes_relacionadas` sugeriu info.dengue.mat.br + escavador.com.
+  O relato expôs com exatidão o ruído que causou a recusa — o §81
+  funcionou como projetado.
+
+**Achados:**
+1. **Conflito no galho motor-vazio**: a mensagem não distingue
+   "engines suspensos" de "termos sem match". Em 3/3 disparos reais o
+   caso era o segundo (termos raros/inventados → SearXNG vazio sempre,
+   repetir nunca recupera) e o conselho "aguarde e tente novamente"
+   é beco sem saída. Discriminador determinístico a medir antes de
+   codar: campo suggestions/corrections do SearXNG ou retry imediato
+   com termos relaxados (conjugar com a medida §65 do retry do motor).
+2. **Stopwords vazam na lista de termos ausentes**: relato incluiu
+   `'quantos'`, `'ocorreram'` como "não apareceram em nenhuma página"
+   (ruído; o conteúdo real é 'oropouche','formosa'). Ajuste trivial no
+   `_termos_da_pergunta` (filtrar boas práticas das stopwords do BM25).
+3. Contrato ok: `feedback` presente no JSON e no `fim` do stream
+   (recebido pela frente, caixa ℹ renderizada só quando há mensagem);
+   sem números (coerente com o guard: recusa não tem lastro).
+
+**Veredito**: relato honesto e útil (o caso real provou: o trecho era
+um diário do MPF e isso foi dito ao usuário), latência boa, contrato
+aditivo intacto. Gargalos: conselho de reformulação errado no galho
+motor-vazio + ruído de stopwords — ambos candidatos a emenda com
+medida prévia (item 1) e ajuste de cosmética (item 2).
+
+---
+
+## §85 — Motor vazio classificado sem LLM (relaxação + sonda) ✅ IMPLEMENTADO
+
+### 85.1 Medidas (2026-10-24, produção)
+
+- **`unresponsive_engines` não serve de discriminador**: ficava
+  populado (brave/duckduckgo/wikipedia) o tempo TODO, inclusive com o
+  controle devolvendo 20 resultados — motores caídos são os que menos
+  importam quando google/bing cobrem. Sonda de controle é o caminho.
+- **Retry idêntico: 0/3** — hoje não há transitoriedade; motor-0 real
+  = "no match" (engines vivos). O conselho "aguarde" era beco.
+- **Relaxação:** prefixos (4 e 3) dos tokens de conteúdo —
+  recuperação **1/3** (o `inventado-2` achou 1 resultado com 3 tokens;
+  termo inventado central nunca recupera e tanto faz).
+- `suggestions/corrections` do SearXNG: vazios no formato JSON nesta
+  configuração — fora da mesa (não é discriminador aqui).
+
+### 85.2 Emenda (determinística, zero LLM no caminho)
+
+`_fase_busca` no vazio: tenta relaxações (prefixos k=4→3 dos tokens de
+conteúdo — stopwords e palavras de pergunta fora) → se recuperar,
+seguir com esses resultados (telemetria: `motor_relaxada`,
+`consulta_relaxada` nos `passos`); se nada, sonda de controle
+(`CONSULTA_SONDA_MOTOR`, "dengue sintomas"): sonda acha →
+`motor_sonda: "sem_match"` → `MOTIVO_NO_MATCH` + MENSAGEM_NO_MATCH
+("reformule..."); sonda vazia → motores caídos → mensagem "aguarde"
+mantida. Custo no pior caso: até ~2 s extra SÓ no galho vazio.
+Cosmética §84.4 emendada junto: relato de termos ausentes agora filtra
+palavras de pergunta via `_tokens_conteudo` (STOPWORDS do BM25 intocada
+— holdout preservado).
+- Testes: **227 verdes** (6 novos: tokens/relaxação, relaxada recupera,
+  sem_match com conselho de reformulação, sondada vazia "aguarde",
+  relato sem 'quantos').
+- Pendente pós-build: e2e na stack (inventado → conselho de
+  reformulação; `asshole pestilento` → relaxada k=3 recupera 1; controle
+  → inalterado).
+
+### 85.3 E2E na stack (2026-10-24, imagem build5)
+
+Meio da validação os engines públicos caíram DE VERDADE
+("Suspended: too many requests"/CAPTCHA em brave/duckduckgo/google cse/
+wikipedia) — a bateria mesma consumiu o rate-limit. Resultado: os DOIS
+galhos foram validados em produção por acaso, cada um às vezes:
+
+- **NO_MATCH (engines vivos, termos inventados)**: 3 corridas
+  (2,5–3,9 s total, busca 2,4–3,8 s com relaxação+sonda) →
+  `motivo "os termos... não bateram"` + resposta "Reformule..." +
+  `passos: motor_sonda="sem_match"`. Sem "aguarde".
+- **SUSPENSÃO (engines caídos, 4 consultas, inclusive o controle)**:
+  sonda vazia → `passos: motor_sonda="vazio"` + mensagem "aguarde"
+  (correta: única recuperação real é esperar). A sonda separou as duas
+  situações sozinha, determinística, sem LLM — exatamente o desenho.
+- e2e dos casos B (relaxada recupera: `motor_relaxada` na passos) e D
+  (relato sem 'quantos') pendente do cooldown dos engines; cobertos
+  por 227 testes unitários.
+
+---
+
+## §86 — Bônus de autoridade no CE (caso 2) — PRE-MEDIDA OFFLINE ✅
+
+### 86.1 Desenho
+
+Knob já existia (`EPIDEMAI_DEEPSEARCH_BONUS_AUTORIDADE`, default 0.0,
+`_ajusta_scores` somando o bônus ao logit do CE nos chunks de domínio
+da whitelist §77). Medida offline (sem rede — engines em cooldown):
+snapshot da §77 (`data/sweep/sonda_deepsearch.json` tem
+`paginas[].chunks` completos) → 8 perguntas × 6 doses
+(0/0.01/0.03/0.05/0.1/0.2 e depois 0/0.3/0.5/1.0/2.0/5.0), rerank +
+empacotar idênticos à produção (`experiments/exp_bonus_ao_pre.py`).
+
+### 86.2 Resultado (dose-resposta)
+
+| dose | efeito na seleção |
+|---|---|
+| 0.01–1.0 | **0 mudanças** em 6/8 perguntas (CE governa com folga) |
+| 1.0 | mpox aut 1→2 (única mudança discreta) |
+| 2.0 | zika 2→3; oropouche troca hospitaloswaldocruz→gov.br |
+| 5.0 | sarampo 1→2; chikungunya 0→1; h5n1/wolbachia NEM MUDAM |
+
+### 86.3 Veredito provisório
+
+**Knob morto em dose discreta.** Controvérsia case Q1 (NT gov.br fora do
+contexto) NÃO é corrigida: em 2/3 das perguntas o demoted target nem
+está no pool/CE perto o suficiente para o bônus alcançar — e para
+mudar a seleção o bônus precisa ser ≥2 logit, dose que sobrescreve o
+CE wholesale (risco "blog legítimo desbancado" vira realidade).
+Custo/benefício negativo. Observação: pool da snapshot (9–19) é menor
+que o de produção (25–40 pós-§83) — em produção a marge do CE é MAIOR,
+logo doses necessárias seriam ainda maiores; não há "agulha suave"
+escondida que a produção revelaria. A/B de produção com LLM só se o
+usuário quiser provar a dose extrema (b=2.0) com payoff medido;
+candidato 1 (orçamento 4600→9200) segue como o caminho com retorno
+provável para o mesmo sintoma.
+
+---
+
+## §87 — Otimização Multi-Objetivo do Deepsearch: Granularidade (800 chars), Teto Fetch (7s) e Top-K (8) ✅ MEDIDO + IMPLEMENTADO (2026-10-24)
+
+Atendendo à diretriz: *"Otimize ao máximo os elementos para obter melhor qualidade, acurácia, cobertura e baixa latência."*
+Três intervenções com sinergia mútua, medidas empiricamente antes de codar (§65):
+
+### 87.1 Medida do Teto de Timeout do Fetch (96 URLs da sonda)
+
+- **Distribuição medida**: p50 = 0,58 s | p90 = 2,22 s | max = 20,17 s.
+- **Teto 6s / 7s / 8s**: **79/79 páginas com sucesso** completaram em ≤ 6,0 s.
+- **Zero (0) páginas úteis perdidas**. As que passavam de 7s eram servidores
+  travados/zumbis que arrastavam a rodada de 3,5s para 20,5s.
+- **Emenda**: `FETCH_TIMEOUT_S = 7.0` (era 20.0). Elimina até **13,5 s de latência**
+  na pior cauda sem nenhum risco à cobertura.
+
+### 87.2 Medida da Granularidade do Chunk (`LIMITE_CHUNK_WEB` 2300 → 800)
+
+O limite de 2300 foi herdado por divisão ingênua (4600 / 2). Teste comparativo
+nas 8 perguntas da sonda (§77):
+
+| Métrica | Baseline (2300 chars) | Otimizado (800 chars) | Ganho |
+|---|---|---|---|
+| **Blocos no contexto** | 2,0 | **5,4** | **+170%** mais trechos |
+| **Domínios distintos** | 2,0 | **3,8** | **quase o dobro** de diversidade |
+| **Fontes autoridade** | 0,4 | **1,9** | **quase 5× mais** autoridade no contexto |
+| **Critérios atendidos** | 93,8% | **100,0%** | Cobertura total |
+| **Latência CE (pool=40)** | 2,06 s (até 10 s em comp.) | **0,75 s** (1,3 s em comp.) | **-63% a -85% de tempo no CE** |
+
+- **Causa da queda de latência no CE**: atenção quadrática de Transformer
+  $O(L^2)$ sobre ~180 tokens em vez de ~512 tokens (8× menos FLOPS de atenção).
+- **Causa do ganho de qualidade/acurácia**: o CE anterior truncava chunks
+  acima de 512 tokens (≈ 1500 chars), perdendo a cauda. Com 800 chars, o CE lê
+  100% do chunk e pontua o fato direto, sem diluição por boilerplate.
+- **Na pergunta complexa Q1 (vigilância de gestantes Oropouche)**:
+  - Baseline (2300): 2 blocos (blogs/portal estadual), NT 135/2024 e OPAS ficaram de fora → recusa PARCIAL.
+  - Otimizado (800): 6 blocos (gov.br, OPAS, saude.mg.gov.br, med.estrategia), todas as fontes oficiais no contexto, citações [Fonte 1, 2, 4, 5, 6] e guard 100% aprovado.
+
+### 87.3 Configuração e Empacotamento
+
+- `LIMITE_CHUNK_WEB = 800` em `src/epidemai/deepsearch.py`.
+- `FETCH_TIMEOUT_S = 7.0` em `src/epidemai/deepsearch.py`.
+- `deepsearch_top_contexto = 8` em `src/epidemai/config.py` (era 5; permite ao
+  guloso empacotar até 6-8 blocos densos no orçamento de 4600 chars).
+- **227 testes unitários verdes**. Contrato epistêmico, selos e guards 100% preservados.
+
+### 84.2 Medidas pendentes que seguem (não iniciadas)
+
+1. ~~top 12→8~~ **FECHADO PELO USUÁRIO: fica 12** (decisão, 2026-10-23,
+   consistente com o veredito §83.3: top-8 não compra latência e
+   recria o risco histórico).
+2. Teto de timeout do fetch: distribuição de tempos por página para
+   decidir (script preparado, rodada interrompida — pendente).
+3. Retry no motor quando `resultados == 0`: medir taxa de recuperação
+   num retry imediato antes de codar (§65).
+
+## §82 — Latência do deepsearch: fetch paralelo ANTES de (não em vez de) reduzir o top ✅ IMPLEMENTADO + A/B FEITO (veredito no §83.3) — 2026-10-22
+
+Pedido do usuário: *"reduzir de 12 para 8/6… 12 deixa latência alta"*.
+O histórico pesava contra o topo; o custo REAL estava no fetch
+sequencial. O A/B desta fatia revelou o bug §83 (registrado antes, por
+leitura — a ordem §§83→82 segue o resultado).
+
+### 82.1 A história pesa contra o top-8 (medida da sonda, §77)
+
+- Rodada 2 (top-8): **2 recusas das 8** explicadas pela loteria do
+  motor — o CDC/PAHO do H5N1 e a CNN com "24 casos" (sarampo) NÃO
+  entraram no top-8 (doc §77: "a loteria do top-8 é real").
+- Rodada 3 (top-12 + PDF): **8/8 critérios, 0 recusas**.
+- Resumo: top-8/6 compra latência pagando com as páginas de fundo — o
+  MESMO knob que já custou respostas na sonda (mesmo que a §80/§81
+  amorteça parte: recusa com dado agora vira PARCIAL).
+
+### 82.2 O custo real não é o topo: o fetch é SEQUENCIAL
+
+- `coletar_fontes` uma a uma: 9–19 s típicos (12 páginas), 37–74 s nas
+  rodadas ruins — o maior componente do tempo junto do LLM (10–13 s).
+- **Emenda §82.1**: `ThreadPoolExecutor(6)` no `_monta_contexto`,
+  ordem preservada, erro de página vira `skip` como antes (a função
+  já engloba o erro dela em `skip`). Mesmas 12 páginas — risco
+  ~zero de qualidade. Testes: **217 verdes**.
+- Ganhos esperados: fetch ≈ tempo da página mais lenta no lugar da
+  SOMA das páginas → de 9–19 s para ≈ 3–5 s (com 12 igualmente).
+
+### 82.3 A/B em produção (§82): top 12 vs 8, ambos com fetch paralelo
+
+- 8 perguntas da sonda (§77), produção `/pesquisar` (via/do container,
+  `docker exec -e EPIDEMAI_DEEPSEARCH_TOP=…`), critérios reavaliados na
+  MESMA regra da sonda (sem_acento+lower contém, OR, mínimo).
+- Custo: ~4-8 min de LLM nas duas variantes → gasto COM alvo (§65): a
+  decisão de corte no knob depende disso.
+- Evidência a guardar: `data/sweep/ab_top_12_8.json`.
+- Baseline de fetch do SEQUENCIAL (top-12) já existe: 5,7–9,1 s
+  (mortalidade §80), 19,1 s (marcos §81), 37-74 s (péssimas rodadas).
+
+---
+
+## §88 — Fatia 2 (Fase 0): Contrato Tipado Consulta, Catálogo Semântico v0, 30 Perguntas-Ouro e Matriz do Roteador ✅ ESPECIFICADO + MEDIDO (2026-10-26)
+
+Transição para a Fatia 2 (Agente de Dados Analíticos sobre SRAG). O chat agora integra
+duas fontes epistêmicas com fronteira rigorosa: o RAG documental/web (protocolos e normas)
+e o pipeline determinístico analítico (dados quantitativos de notificação).
+
+### 88.1 Decisões Arquiteturais e Diretrizes Fixadas
+
+1. **Leitura Direta da Base Local (2A)**:
+   - Na subfatia 2A, a execução lê diretamente o snapshot SQLite (`srag_mossoro.db`),
+     sem acoplamento HTTP síncrono com o SRAGBack.
+   - O catálogo analítico de métricas é espelhado a partir das definições canônicas já
+     codificadas e testadas no SRAGBack (`src/srag/data/references.py` e
+     `src/srag/api/routers_core.py`), garantindo fonte única da verdade.
+2. **Definição Canônica de Letalidade**:
+   - Métrica primária oficial: óbitos sobre casos encerrados:
+     $$\text{Letalidade} = \frac{\sum(\text{EVOLUCAO} = 2)}{\sum(\text{EVOLUCAO} \in \{1, 2\})} \times 100$$
+   - Métrica alternativa (óbitos sobre total notificado) emitida no cartão analítico
+     como contexto comparativo.
+   - **Sem supressão arbitrária na consulta analítica**: por diretriz do usuário, a
+     letalidade não sofre corte artificial de denominador em consultas analíticas,
+     salvo se expressamente solicitado pelo usuário ou sob agregação espacial por
+     bairro para privacidade ($k < 5$). Denominador zero é tratado deterministicamente
+     via `NULLIF` (retorna 0 / nulo, sem divisão por zero).
+3. **Veredito sobre Semantic Layers Externas (Malloy / Cube / BSL)**:
+   - Malloy foi avaliado e descartado para o caminho crítico do assistente:
+     compila apenas para SQL (incompatível com a etapa 2B de API tipada), exige binário
+     nativo gRPC opaco (`malloy-service-linux-x64`) em pacote alpha Python desatualizado
+     desde set/2024, e duplicaria regras que já existem em Python no SRAGBack.
+   - Camada semântica implementada diretamente como Registry determinístico tipado
+     (`src/epidemai/consulta.py`). O LLM **nunca escreve SQL** nem escolhe denominador;
+     apenas preenche o contrato `Consulta`.
+
+### 88.2 Contrato Tipado `Consulta` e Catálogo v0 (`src/epidemai/consulta.py`)
+
+- **Métricas v0 mapeadas**:
+  - `casos_notificados`: `COUNT(*)`
+  - `casos_confirmados`: `COUNT(*)` com `CLASSI_FIN IN (1, 5)`
+  - `obitos_totais`: `SUM(EVOLUCAO = 2)`
+  - `internacoes_uti`: `SUM(UTI = 1)`
+  - `hospitalizacoes_totais`: `SUM(HOSPITAL = 1)`
+  - `suporte_ventilatorio`: `SUM(SUPORT_VEN IN (1, 2))`
+  - `letalidade_encerrados`: $\text{óbitos} / \text{encerrados} \times 100$
+  - `letalidade_notificados`: $\text{óbitos} / \text{notificados} \times 100$
+  - `taxa_uti_hospitalizados`: $\text{UTI} / \text{hospitalizados} \times 100$
+- **Dimensões**: `ano`, `mes`, `bairro`, `zona`, `sexo`, `classi_fin`.
+- **Filtros**: anos, período (`de`/`ate`), bairros, classificação final etiológica,
+  gravidade (`uti`, `internacao`, `ventilacao`), sintomas, sexo e faixas etárias
+  normalizadas (menor de 2 anos via `TP_IDADE` / `NU_IDADE_N`, idosos 60+).
+- **Compilador Determinístico**: gera SQL SQLite 100% parametrizado via `?`, blindado
+  contra injeção de SQL e com validação estrita de catálogo.
+
+### 88.3 As 30 Perguntas-Ouro Gabaritadas na Base Real (`data/perguntas_ouro_dados.json`)
+
+Medição executada sobre o universo real de 2.445 notificações de Mossoró (2021 a 2026):
+
+| Bloco | Perguntas | Foco Epistêmico | Status Validação |
+|---|---|---|---|
+| **Bloco 1 (P01–P10)** | Contagens Univariadas | Notificados (2.445), COVID (1.519), Flu (82), Óbitos (688), UTI (1.216), Hospitalizados (2.405), Ventilação (2.071), Sexo, Anos 2021 e 2024 | **10/10 OK** |
+| **Bloco 2 (P11–P20)** | Séries Temporais e Comparações | Série anual 2021-2025, óbitos por ano, COVID em 2021 (1.206), Flu em 2022 (10), UTI 2021 (840), 1º sem/2021 (1.275), pico anual (2021), óbitos COVID 2021 (366), sazonalidade mensal 2023 (pico maio c/ 65), casos em 2026 (1) | **10/10 OK** |
+| **Bloco 3 (P21–P25)** | Espacial e Demografia | Top 5 bairros (Santo Antônio 215, Abolições 215, Nova Betânia 134, Alto do Sumaré 134, Aeroporto 133), óbitos Santo Antônio (57), Urbana (2.357) vs Rural (82), menores de 2 anos (314) | **5/5 OK** |
+| **Bloco 4 (P26–P30)** | Armadilhas de Denominador | Letalidade geral encerrados (29,15%) vs notificados (28,14%), letalidade COVID (32,53%), letalidade Flu (18,99%), letalidade UTI (43,09%), proporção UTI / internação (50,56%) | **5/5 OK** |
+
+- **Taxa de acerto do compilador**: **30/30 (100%)** em `tests/test_consulta_dados.py`.
+
+### 88.4 Matriz de Testes do Roteador Multimodal (`data/roteador_casos_teste.json` e `src/epidemai/roteador.py`)
+
+Desenho de 20 casos de controle cobrindo 4 rotas de intenção:
+1. `DADOS` (5 casos): Consultas quantitativas a números, taxas e rankings locais.
+2. `DOCUMENTAL` (5 casos): Conceitos normativos, critérios diagnósticos e notas técnicas.
+3. `HIBRIDO` (5 casos): Consultas que cruzam dados municipais com condutas profiláticas ou terapêuticas do Ministério da Saúde.
+4. `FORA_DE_ESCOPO` (5 casos): Perguntas não correlatas à vigilância (clima, esportes, receitas, finanças).
+
+- **Validação determinística**: **20/20 (100%)** em `tests/test_roteador.py`.
+
+---
+
+## §89 — Fatia 2 (Fase 0.1): Correções P0 Implementadas e Paridade 100% com o Painel ✅ (2026-10-26)
+
+Implementação completa das correções P0 identificadas na revisão sistemática da Fatia 2
+(`docs/FATIA2_REVISAO.md`). O compilador determinístico e o roteador agora operam em
+paridade estrita com o SRAGBack, com contrato Pydantic fail-closed e blindagem de escopo.
+
+### 89.1 Itens P0 Implementados
+
+1. **P0-1 (Semântica Temporal Epidemiológica)**:
+   - Implementado cálculo vetorial de `ano_epi` e `semana_epi` via CTE SQLite sobre `DT_SIN_PRI`
+     espelhando a função `epi_week_year` do SIVEP/SRAGBack (semana inicia no domingo e pertence ao
+     ano da quarta-feira).
+   - Casos em 2021: **1.496** (vs 1.497 em notificação); 2024: **163** (vs 169); 2026: **0** (snapshot
+     encerra sintomas em 19/12/2025).
+   - Mantida dimensão explícita `ano_notificacao` para perguntas de oportunidade/timeliness.
+
+2. **P0-2 (Blindagem de Escopo no Roteador)**:
+   - Extração explícita de `agravo` e `territorio` em `src/epidemai/roteador.py`.
+   - Perguntas quantitativas sobre outros agravos (Dengue, Chikungunya, etc.) ou outras
+     localidades (Brasil, Natal, etc.) são barradas (`FORA_DE_ESCOPO` com motivo explícito),
+     impedindo que microdados locais de SRAG sejam emitidos para perguntas fora de escopo.
+   - Dúvidas conceituais e metodológicas ("O que é letalidade?", "Como é calculada...")
+     são direcionadas com prioridade para `DOCUMENTAL`, preservando o RAG normativo.
+   - Matriz expandida: **20/20 nos casos de controle** e **10/10 no conjunto held-out**.
+
+3. **P0-3 (Normalização Territorial e Privacidade k=5)**:
+   - Implementada a lógica de `normalize_territory_labels`: não oficiais e `ZONA RURAL`
+     unificados em `AREA RURAL DE MOSSORO` (133 casos); bairros oficiais com zona rural
+     convertidos para `Urbana`.
+   - Distribuição de zona com paridade exata com o painel: **Urbana 2.369 / Rural 70 / Não informado 6**.
+   - Supressão territorial de privacidade $k=5$ aplicada em agregações por bairro, emitindo
+     aviso `supressao_territorial`. Letalidade pontual sem supressão de número, apenas com
+     aviso `denominador_pequeno` quando $n < 20$.
+
+4. **P0-4 (Contrato Fail-Closed em Pydantic v2)**:
+   - Migrado de dataclass para Pydantic com `extra="forbid"`.
+   - Enums tipados para `MetricaID` e `DimensaoID`.
+   - Validação de direção (`asc`/`desc` estritos) e campo de ordenação limitado às colunas do SELECT.
+   - Validações cruzadas: proibição mútua de `anos_epi` com `periodo`; proibição de `classi_fin`
+     conflitante com `casos_confirmados`.
+
+5. **P0-5 (Resultado Estruturado, Guard e Proveniência)**:
+   - Divisão por zero em taxas retorna `valor: null`, `motivo: "sem_casos_encerrados"` e
+     selo `SEM_RESPOSTA`, eliminando o risco de reportar 0% falso.
+   - Conexão SQLite em modo estritamente read-only (`mode=ro`, `PRAGMA query_only = ON`).
+   - Proveniência completa injetada em `metadados`: hash SHA-256 do arquivo (`77b0de8e...`),
+     `snapshot_ate` (2026-01-06), `snapshot_epi_ate` (2025-12-19), total de linhas (2.445)
+     e versão do catálogo (`v0.1`).
+   - Avisos automáticos de `periodo_incompleto` e `dados_desatualizados` (> 90 dias).
+
+6. **P0-6 (Paridade de Constantes e Fonte Única)**:
+   - Teste automatizado de paridade em `test_consulta_dados.py` verificando constantes
+     contra as definições de `references.py` (`DEATH_OUTCOMES`, `CONFIRMED_CLASSI_FIN`, etc.).
+
+### 89.2 Resultados da Suíte de Testes (100% Verde)
+
+```text
+tests/test_consulta_dados.py ...............                             [ 75%]
+tests/test_roteador.py .....                                             [100%]
+============================== 20 passed in 0.34s ==============================
+```
+
+- **30/30 perguntas-ouro gabaritadas** validadas contra o snapshot real com 100% de acurácia.
+- **20/20 casos de controle do roteador** + testes de held-out contra misroutes aprovados.
+
+---
+
+## §90 — Fatia 2 (Fase 1): Integração do Agente de Dados no Chat (`/perguntar` e `/perguntar-stream`) ✅ (2026-10-26)
+
+Integração completa do agente determinístico de dados analíticos aos endpoints de chat
+do EpidemAI e ao frontend `SRAGFront`.
+
+### 90.1 Implementação
+
+1. **Módulo Analítico (`src/epidemai/analitico.py`)**:
+   - `interpretar_pergunta_dados`: parser determinístico de intenções quantitativas (letalidade,
+     séries temporais, top bairros, faixas etárias, internações em UTI, óbitos).
+   - `formatar_cartao_analitico`: formatação executiva em Markdown contendo taxas, numeradores,
+     denominadores, alternativa de notificados, tabelas estruturadas, avisos e proveniência (SHA-256 e data de corte).
+   - `responder_analitico_stream`: gerador de eventos SSE (`inicio`, `delta`, `fim`, `latencia_total_s`).
+
+2. **Interceptação no `src/epidemai/api.py`**:
+   - `/perguntar` e `/perguntar-stream` chamam `avaliar_requisicao(req.mensagem)`.
+   - Se a intenção for `DADOS` ou `FORA_DE_ESCOPO` analítico (ex: Dengue, Brasil, Natal), desvia
+     para o fluxo analítico determinístico com selo `DADO`/`DADO_PARCIAL` ou recusa explícita.
+   - Perguntas conceituais, clínicas e protocolos continuam no pipeline RAG documental inalterado (`DOCUMENTAL`).
+
+3. **Frontend (`SRAGFront/src/pages/Chat.tsx`)**:
+   - Adicionados chips visuais estilizados para `DADO` (verde esmeralda) e `DADO PARCIAL` (verde teal).
+
+4. **Infraestrutura**:
+   - Hardlink `data/srag_mossoro.db` conectado ao snapshot do SRAGBack.
+   - `compose.yaml` com volume `./src:/srv/src` para live reload.
+   - Latência medida no endpoint real: **10 ms (0,01 s)** para resposta completa com auditoria.
+
+### 90.2 Verificação de Integração
+
+```text
+tests/test_api_analitico.py::test_perguntar_letalidade_acumulada_retorna_dado PASSED
+tests/test_api_analitico.py::test_perguntar_stream_letalidade_em_mossoro PASSED
+tests/test_api_analitico.py::test_recusa_escopo_dengue_na_2a PASSED
+tests/test_api_analitico.py::test_recusa_escopo_brasil_na_2a PASSED
+tests/test_api_analitico.py::test_pergunta_clinica_vai_para_rag_documental PASSED
+========================= 5 passed in 0.25s =========================
+```
+
+
+
+---
+
+## §91. Benchmark Comparativo: LiquidAI LFM3-1.7B vs Gemma-4-E2B (2026-10-31)
+
+### 91.1 Motivação e Hipótese
 Investigar se o modelo tri-híbrido **LiquidAI LFM3-1.7B** (convoluções curtas gated + sliding-window + atenção global) conseguiria reduzir a pegada de RAM e aumentar o throughput (tok/s) em CPU x86 (`i5-12450H`, 4 núcleos físicos via `taskset -c 0,2,4,6`), substituindo o **Gemma-4-E2B** no EpidemAI.
 
-### 77.2 Resultados Medidos (Inferência Real no Corpus dos Guias)
+### 91.2 Resultados Medidos (Inferência Real no Corpus dos Guias)
 
 1. **Variação de Janela no LFM3-1.7B Q4_K_M (`llama-server`, `--reasoning off`):**
    - **8k (8.192):** RAM pico 2.022 MB | TTFT 9,54 s | Decode 23,4 tok/s | Guard: 100% Aprovado
@@ -5851,7 +6967,8 @@ Investigar se o modelo tri-híbrido **LiquidAI LFM3-1.7B** (convoluções curtas
      - RAM Pico: **2.309 MB** | Prefill: **81,2 tok/s** | Decode: **16,8 tok/s** | Tempo Total: **12,83 s**
      - Sem suporte a MTP embutido (`RET_CHECK failure: embedding_lookup != nullptr`).
 
-### 77.3 Veredito de Engenharia
+### 91.3 Veredito de Engenharia
 - **Gemma-4-E2B permanece como o modelo oficial de produção:**
   1. O co-design vertical da Google (Gemma + LiteRT-LM + kernels XNNPACK AVX-VNNI + MTP embutido) entrega geração 2,43 s mais rápida por consulta e prefill 2,4× superior em CPU x86.
   2. O LFM3-1.7B é notável pelo tamanho compacto em disco (1,02 GB vs 2,59 GB), mas a ausência de speculative decoding nativo e a imaturidade de microkernels SIMD para convoluções 1D em compiladores abertos limitam seu throughput prático em CPU.
+

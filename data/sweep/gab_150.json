@@ -3,9 +3,9 @@
   "pergunta": "Quais sinais definem um caso de síndrome gripal?",
   "tema": "definicao de caso",
   "gabarito": [
-   331,
-   802,
-   1093
+   323,
+   794,
+   1091
   ],
   "nota": "as tres definicoes de SG que existem nos guias (vigilancia universal e SG/SRAG do vol.1)"
  },
@@ -13,7 +13,7 @@
   "pergunta": "O que caracteriza um caso de SRAG?",
   "tema": "definicao de caso",
   "gabarito": [
-   1093
+   1091
   ],
   "nota": "unico chunk com os criterios de SRAG (dispneia, SpO2, torao, alteracao do estado mental)"
  },
@@ -21,9 +21,9 @@
   "pergunta": "Quais sinais indicam gravidade em SRAG?",
   "tema": "definicao de caso",
   "gabarito": [
-   278,
-   1033,
-   1093
+   267,
+   1032,
+   1091
   ],
   "nota": "sinais de agravamento + criterios de SRAG. O gabarito v1 ([15,32]) nao tinha nenhum destes"
  },
@@ -31,9 +31,9 @@
   "pergunta": "Quais casos devem ser notificados no Sivep-Gripe?",
   "tema": "notificacao",
   "gabarito": [
-   113,
-   337,
-   1100
+   108,
+   331,
+   1098
   ],
   "nota": "v1 apontava para LISTA DE SIGLAS e SUMARIO"
  },
@@ -41,7 +41,7 @@
   "pergunta": "Qual o prazo para notificar um caso de SRAG?",
   "tema": "notificacao",
   "gabarito": [
-   111
+   107
   ],
   "nota": "'QUANDO NOTIFICAR?' = 24h. unico chunk com o prazo"
  },
@@ -49,9 +49,9 @@
   "pergunta": "Quando o paciente com SRAG deve ser coletado para teste?",
   "tema": "diagnostico",
   "gabarito": [
-   281,
-   1045,
-   1149
+   270,
+   1037,
+   1147
   ],
   "nota": "janela de coleta (ate o 7o dia) + coleta de amostras. pergunta tinha texto corrompido no v1"
  },
@@ -59,9 +59,9 @@
   "pergunta": "Quais exames laboratoriais devem ser solicitados?",
   "tema": "diagnostico",
   "gabarito": [
-   106,
-   281,
-   1045
+   101,
+   270,
+   1037
   ],
   "excluir": true,
   "nota": "EXCLUIDA: nao diz para qual doenca. v1 trazia sarampo/caxumba por coocorrencia"
@@ -70,8 +70,8 @@
   "pergunta": "Quais são as indicações para internação em UTI?",
   "tema": "internacao",
   "gabarito": [
-   301,
-   1061
+   290,
+   1057
   ],
   "nota": "as duas copias da secao 3.5.5"
  },
@@ -79,10 +79,10 @@
   "pergunta": "Em que hipótese a internação em UTI é indicada para SRAG?",
   "tema": "internacao",
   "gabarito": [
-   298,
-   301,
-   1058,
-   1061
+   288,
+   290,
+   1056,
+   1057
   ],
   "nota": "criterios de UTI + secao de manejo do SRAG que indica internacao"
  },
@@ -90,7 +90,7 @@
   "pergunta": "Quais CID-10 devem ser usados para classificar SRAG por covid?",
   "tema": "classificacao",
   "gabarito": [
-   250
+   246
   ],
   "nota": "secao 2.12. v1 apontava para Elaboracao, LISTA DE SIGLAS e SUMARIO"
  },
@@ -105,11 +105,11 @@
   "pergunta": "O que é síndrome pós-covid?",
   "tema": "pos-covid",
   "gabarito": [
-   218,
-   219,
-   221,
-   223,
-   229
+   209,
+   211,
+   213,
+   217,
+   223
   ],
   "nota": "capitulo 2.10 CONDIÇÕES PÓS-COVID"
  },
@@ -117,8 +117,8 @@
   "pergunta": "O que é síndrome inflamatória multissistêmica?",
   "tema": "inflamatoria",
   "gabarito": [
-   231,
-   236
+   226,
+   232
   ],
   "nota": "SIM-P e SIM-A. v1 tinha 3 chunks de lixo entre os 5"
  },
@@ -126,12 +126,11 @@
   "pergunta": "Quais critérios definem surto de síndrome gripal?",
   "tema": "surto",
   "gabarito": [
-   72,
-   123,
-   127,
-   335,
-   818,
-   1098
+   113,
+   325,
+   389,
+   810,
+   1093
   ],
   "nota": "as varias secoes de surto de SG nos 4 guias"
  },
@@ -139,8 +138,8 @@
   "pergunta": "Quem tem direito à vacina contra influenza?",
   "tema": "vacinacao",
   "gabarito": [
-   889,
-   970
+   878,
+   964
   ],
   "excluir": true,
   "nota": "EXCLUIDA: os guias de vigilancia tratam de COBERTURA vacinal, nao de indicacao denome. pergunta e de calendario vacinal, nao de vigilancia"
@@ -149,8 +148,8 @@
   "pergunta": "Quais grupos de risco devem ser vacinados contra influenza?",
   "tema": "vacinacao",
   "gabarito": [
-   889,
-   970
+   878,
+   964
   ],
   "excluir": true,
   "nota": "EXCLUIDA: mesma razao — nao ha no corpus a lista de grupos prioritarios para vacinacao contra influenza"
@@ -159,8 +158,8 @@
   "pergunta": "Quais as complicações da leptospirose?",
   "tema": "leptospirose",
   "gabarito": [
-   3909,
-   3910
+   3934,
+   3938
   ],
   "nota": "FASE TARDIA + COMPLICAÇÕES do capitulo leptospirose (1851-1881)"
  },
@@ -168,9 +167,9 @@
   "pergunta": "O que é a peste e como se previne?",
   "tema": "peste",
   "gabarito": [
-   3966,
-   3968,
-   3992
+   3994,
+   3995,
+   4015
   ],
   "nota": "PESTE BUBONICA + MEDIDAS DE PREVENÇÃO. v1 tinha so MEDIDAS DE PREVENÇÃO"
  },
@@ -178,8 +177,7 @@
   "pergunta": "Qual o tratamento da peste?",
   "tema": "peste",
   "gabarito": [
-   3977,
-   3979
+   4000
   ],
   "nota": "v1 tinha so o 1895"
  },
@@ -187,8 +185,8 @@
   "pergunta": "Como se diagnostica escorpionismo?",
   "tema": "escorpionismo",
   "gabarito": [
-   4197,
-   4202
+   4250,
+   4254
   ],
   "nota": "DIAGNÓSTICO (clinico-epidemiologico) + agentes causais"
  },
@@ -196,9 +194,9 @@
   "pergunta": "O que é leptospirose e como se transmite?",
   "tema": "leptospirose",
   "gabarito": [
-   3899,
-   3900,
-   3901
+   3926,
+   3927,
+   3928
   ],
   "nota": "DESCRIÇÃO + AGENTE ETIOLÓGICO + RESERVATÓRIOS"
  },
@@ -206,9 +204,9 @@
   "pergunta": "Qual a definição de caso de dengue no Brasil?",
   "tema": "dengue",
   "gabarito": [
-   2887,
-   2911,
-   2914
+   2905,
+   2924,
+   2925
   ],
   "nota": "CARACTERISTICAS GERAIS + sinais de alarme + dengue grave. nao ha secao 'definicao de caso de dengue' no corpus"
  },
@@ -216,8 +214,8 @@
   "pergunta": "Quando iniciar o tratamento antiviral na influenza?",
   "tema": "tratamento",
   "gabarito": [
-   288,
-   1053
+   281,
+   1050
   ],
   "nota": "as duas copias de MANEJO CLINICO com a indicacao de antiviral"
  },
