@@ -50,3 +50,11 @@ def test_dependencias_diretas_declaradas_em_pyproject():
         assert any(pkg in d.lower() for d in todos), f"{pkg} ausente"
 
 
+def test_makefile_nao_contem_caminho_absoluto_de_usuario():
+    from pathlib import Path
+    makefile = Path("Makefile").read_text(encoding="utf-8")
+    assert "/home/" not in makefile
+    assert "~/rvenv" not in makefile
+
+
+

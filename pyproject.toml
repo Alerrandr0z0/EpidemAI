@@ -53,6 +53,10 @@ testpaths = ["tests"]
 # pytest 7+, sem precisar do pacote instalado em modo editável.
 pythonpath = ["src", "tests"]
 addopts = "--strict-markers"
+markers = [
+    "slow: testes que carregam modelos neurais ou processam corpus completo",
+    "integration: testes de integração com rede ou serviços externos",
+]
 
 [project.scripts]
 # `epidemai-serve` é atalho para `uvicorn epidemai.api:app`

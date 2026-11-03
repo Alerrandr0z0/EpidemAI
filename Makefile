@@ -17,7 +17,7 @@
 #   make doctor    diz o que falta na cadeia inteira
 #   make parar     derruba os dois
 
-PY        := ~/rvenv/bin/python
+PY        ?= $(shell which python3)
 DOCS      ?= docs
 DB        ?= data/epidemai.db
 CACHE     ?= data/cache
@@ -50,8 +50,9 @@ export EPIDEMAI_INDEX  := $(DB)
 export EPIDEMAI_CACHE  := $(CACHE)
 
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
-        indexar embeddings avaliar sweep benchmark doctor instalar \
-        limpar-cache status dev-chat chat chat-parar
+        indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
+        benchmark doctor instalar limpar-cache status dev-chat chat chat-parar \
+        test-fast test-all build
 
 # ---------- caminho rápido ----------
 subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
@@ -162,12 +163,32 @@ embeddings:  ## pré-computa os embeddings do corpus (247 s; 909 s antes do fix)
 instalar:  ## instala o pacote no venv do EpidemAI (modo editável)
 	@uv pip install --python $(PY) -q -e . && echo "  ok"
 
+test-fast:  ## roda testes rápidos (sem modelos pesados nem rede)
+	@$(PY) -m pytest -m "not slow and not integration"
+
+test-all:  ## roda suíte completa de testes
+	@$(PY) -m pytest
+
+build:  ## constrói pacote wheel e sdist
+	@uv build
+
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
 AVALIAR_VARIANTES ?= default
 AVALIAR_SAIDA ?= data/sweep/avaliacao_atual.json
 avaliar:  ## métricas no caminho real em processo isolado
 	@$(CPU) $(PY) experiments/avaliar.py --db "$(DB)" \
 	  --compare "$(AVALIAR_VARIANTES)" --saida "$(AVALIAR_SAIDA)"
+
+AVALIAR_EVIDENCIA_SAIDA ?= data/sweep/avaliacao_evidencia.json
+avaliar-evidencia:  ## evidência por span + rubrica de respostas (conjunto de desenvolvimento)
+	@$(CPU) $(PY) experiments/avaliar_evidencia.py --db "$(DB)" \
+	  --saida "$(AVALIAR_EVIDENCIA_SAIDA)"
+
+BENCH_ESTAGIOS_SAIDA ?= data/sweep/benchmark_estagios.json
+benchmark-estagios:  ## p50/p95 por estágio, throughput e RSS em 1/2/4 processos
+	@$(CPU) $(PY) experiments/benchmark_estagios.py --db "$(DB)" \
+	  --gabarito data/perguntas_dominio_v2.json \
+	  --concorrencia 1,2,4 --saida "$(BENCH_ESTAGIOS_SAIDA)"
 
 sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"
