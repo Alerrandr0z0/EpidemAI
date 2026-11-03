@@ -429,7 +429,7 @@ class Retriever:
             "SELECT id, texto FROM chunks WHERE id IN (%s)"
             % ",".join("?" * len(docs)), docs))
         pares = [(pergunta, textos.get(c, "")) for c in docs]
-        return np.asarray(ce.predict(pares, batch_size=8,
+        return np.asarray(ce.predict(pares, batch_size=self.cfg.rerank_batch,
                                      show_progress_bar=False))
 
     def _colbert(self):
