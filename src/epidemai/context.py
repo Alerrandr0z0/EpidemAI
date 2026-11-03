@@ -72,12 +72,9 @@ CHARS_POR_TOKEN = 3.6
 # contexto). O teto 3000 economiza 4 tokens e corta 2 chunks. Já o `pula`
 # é o que compra cobertura: sem ele, 3400 chars só dão 82,8%.
 #
-# O ponto Pareto medido em 2026-11-03 mudou de 4600 para 4800: a 4600 o
-# chunk ouro 1398 (definição de caso de dengue, 802 chars) ficava de fora por
-# ~101 caracteres de sobra, e o chunk 126 (coleta de SRAG) era descartado
-# inteiro por não caber. 4800 custa ~55 tokens de prefill (~0,2 s) e fecha
-# 19/19 no contexto; a segunda passagem abaixo aproveita a sobra que o
-# empacotamento binário não conseguia usar. Mais que isso não compra cobertura.
+# Em 19 casos de desenvolvimento, 4800 e preenchimento residual elevaram a
+# presença de IDs ouro no contexto. Isso não mede suficiência da evidência,
+# generalização nem latência: são necessárias avaliações independentes.
 ORCAMENTO_CARACTERES = 4800        # ~1330 tokens
 TETO_CARACTERES = None              # ver §54.7: o teto por chunk não compra nada
 
@@ -87,9 +84,10 @@ MIN_SOBRA_RESIDUAL = 250
 MIN_TRECHO_RESIDUAL = 200
 MIN_FRASE_RESIDUAL = 100
 
-# Fim de frase de verdade: `.`/`!`/`?` seguido de espaço/fim, ou uma quebra
-# de linha. O lookahead evita tratar o ponto de "3.5.4" como fim de frase.
-_FIM_DE_FRASE = re.compile(r"[.!?](?=\s|$)|\n")
+# Pontuação seguida de espaço/fim; quebras de linha de PDF não são frases.
+# É uma heurística conservadora, não um segmentador clínico completo.
+_FIM_DE_FRASE = re.compile(r"[.!?](?=\s|$)")
+_ABREVIACAO = re.compile(r"\b(?:dr|dra|sr|sra|prof|profa|etc|ex|pág|nº)\.$", re.I)
 
 
 def _fechar_na_frase(texto: str, limite: int) -> str:
@@ -107,6 +105,8 @@ def _fechar_na_frase(texto: str, limite: int) -> str:
     for m in _FIM_DE_FRASE.finditer(texto):
         if m.end() > limite:
             break
+        if m.group() == "." and _ABREVIACAO.search(texto[:m.end()]):
+            continue
         fim = m.end()
     if fim < MIN_FRASE_RESIDUAL:
         return ""

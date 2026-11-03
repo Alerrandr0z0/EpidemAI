@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 
 # Números com separador de milhar ou decimal, ou inteiros soltos.
 NUMERO = re.compile(r"\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b|\b\d+,\d+\b|\b\d+\b")
+REFERENCIA = re.compile(r"\[\s*Fonte\s+\d+\s*\]", re.IGNORECASE)
 
 # Unidades que tornam um número um dado epidemiológico.
 UNIDADE = re.compile(
@@ -45,19 +46,16 @@ class CitationGuard:
 
     def __init__(self, contexto: str):
         self.contexto = contexto or ""
-        self.contexto_numeros = set(NUMERO.findall(self.contexto))
+        self.contexto_numeros = set(NUMERO.findall(REFERENCIA.sub(" ", self.contexto)))
 
     def verificar(self, resposta: str) -> GuardVerdict:
         if not resposta.strip():
             return GuardVerdict(aprovado=False, aviso="resposta vazia")
-        numeros = NUMERO.findall(resposta)
-        # um número é "com lastro" se existe no contexto OU se é parte de
-        # uma expressão não-quantitativa (ex.: "Fonte 2", "SRAG-UTI")
+        # Só referências explícitas são eximidas; números curtos podem ser
+        # doses, prazos ou percentuais e também precisam de lastro.
+        numeros = NUMERO.findall(REFERENCIA.sub(" ", resposta))
         sem_lastro = [n for n in dict.fromkeys(numeros)
                       if n not in self.contexto_numeros]
-        # ignora números que são referência de fonte ou parte do termo
-        sem_lastro = [n for n in sem_lastro
-                      if not re.match(r"^\d{1,2}$", n) or UNIDADE.search(resposta)]
         if not sem_lastro:
             return GuardVerdict(aprovado=True)
         return GuardVerdict(
