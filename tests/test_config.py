@@ -14,6 +14,19 @@ def test_rerank_batch_default_e_vinte_e_customizavel():
     assert Settings(rerank_batch=16).rerank_batch == 16
 
 
+def test_rerank_batch_le_variavel_ambiente(monkeypatch):
+    import importlib
+    import epidemai.config
+    monkeypatch.setenv("EPIDEMAI_RERANK_BATCH", "16")
+    importlib.reload(epidemai.config)
+    try:
+        assert epidemai.config.Settings().rerank_batch == 16
+    finally:
+        monkeypatch.delenv("EPIDEMAI_RERANK_BATCH", raising=False)
+        importlib.reload(epidemai.config)
+
+
+
 def test_rerank_batch_invalido_rejeitado():
     with pytest.raises(ValueError, match="rerank_batch deve ser positivo"):
         Settings(rerank_batch=0)

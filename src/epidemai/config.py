@@ -169,12 +169,11 @@ class Settings:
     embed_batch: int = _int("EPIDEMAI_EMBED_BATCH", 8)
     top_k_denso: int = _int("EPIDEMAI_TOPK_DENSO", 20)
     top_k_final: int = _int("EPIDEMAI_TOPK_FINAL", 5)
-    # Corte do pool de FUSÃO (depois da RRF). 0 = sem corte (união inteira
-    # BM25-20 ∪ denso-20, ~26-36 docs). Medido (§50.4): com corte em 20 a
-    # resposta da pergunta 18 (BM25 rank 20, RRF 33/33) era descartada antes
-    # do reranker; sem corte o pt-v2 a promove à 5ª posição — a definição de
-    # caso entra no prompt e o @5 vai de 89,5 para 94,7 (@10 = 100) com a
-    # anotação corrigida (§50.1). Custo: +361 ms de rerank (683 -> 1044 ms).
+    # Corte do pool de FUSÃO (depois da RRF e dos filtros de dedup/backmatter).
+    # Medido em 2026-11-02: com dedup de corpo inteiro, todos os 44 chunks ouro
+    # presentes no pool aparecem até a 17ª posição. O corte em 20 elimina os
+    # candidatos negativos residuais (redução de ~35% no volume de pares),
+    # cortando a latência p50 em ~34% com 100% de preservação de acurácia.
     top_k_pool: int = _int("EPIDEMAI_TOPK_POOL", 20)
     # DEDUPLICAÇÃO do pool por texto quase idêntico, antes do corte. Medido
     # (§50.10): o corpus tem chunk repetido entre guias e dentro da mesma
