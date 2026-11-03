@@ -4,6 +4,43 @@ import pytest
 from epidemai.openvino_reranker import OpenVinoReranker
 
 
+@pytest.mark.parametrize("caminho", ["warmup", "rerank"])
+@pytest.mark.parametrize("modulo", ["openvino", "outra_dependencia"])
+def test_fallback_modulo_ausente(retriever, monkeypatch, caminho, modulo):
+    from dataclasses import replace
+
+    retriever.cfg = replace(retriever.cfg, rerank_enabled=True, rerank_engine="openvino")
+
+    class FalhaOpenVino:
+        def predict(self, *args, **kwargs):
+            raise ModuleNotFoundError(f"No module named {modulo}", name=modulo)
+
+    chamadas = []
+
+    class CrossEncoder:
+        def predict(self, pares, **kwargs):
+            chamadas.append(pares)
+            return np.array([1.0] * len(pares))
+
+    monkeypatch.setattr(retriever, "_openvino", lambda: FalhaOpenVino())
+    monkeypatch.setattr(retriever, "_ce", lambda *args: CrossEncoder())
+
+    def executar():
+        if caminho == "warmup":
+            retriever.warmup_reranker()
+        else:
+            assert retriever.rerank("pergunta", [4], 1) == [4]
+
+    if modulo != "openvino":
+        with pytest.raises(ModuleNotFoundError, match=modulo):
+            executar()
+        assert retriever.reranker_status()["engine"] == "openvino"
+    else:
+        executar()
+        assert chamadas
+        assert retriever.reranker_status()["engine"] == "cross-encoder"
+
+
 def test_status_antes_de_carregar(tmp_path):
     reranker = OpenVinoReranker(tmp_path / "modelo")
     st = reranker.status()
@@ -212,6 +249,5 @@ def test_validacao_end_to_end_openvino_retencao_acuracia():
     assert acc3 >= 17
     assert acc5 >= 18
     assert ctx_acc >= 16
-
 
 

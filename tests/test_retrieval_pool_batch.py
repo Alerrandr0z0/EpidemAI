@@ -3,6 +3,37 @@ from epidemai.config import Settings
 from epidemai.retrieval import Retriever
 
 
+def test_pool_resgata_bm25_apenas_depois_dos_filtros(retriever, monkeypatch):
+    from dataclasses import replace
+    from epidemai.retrieval import RetrievalTrace
+
+    retriever.cfg = replace(retriever.cfg, top_k_pool=2, top_k_denso=5)
+    monkeypatch.setattr(retriever, "buscar_denso", lambda q, k: [4, 5, 6])
+    monkeypatch.setattr(retriever, "buscar_bm25", lambda q, k: [4, 5, 3, 6])
+    monkeypatch.setattr(retriever, "rerank", lambda q, ids, k: ids[:k])
+    trace = RetrievalTrace()
+    retriever.buscar("teste", trace=trace)
+    assert trace.filtrado == [4, 5, 6]
+    assert trace.pool_rerank == [4, 5, 6]
+    assert 3 not in trace.pool_rerank  # referência foi filtrada
+
+
+def test_pool_sem_bm25_e_sem_corte(retriever, monkeypatch):
+    from dataclasses import replace
+    from epidemai.retrieval import RetrievalTrace
+
+    monkeypatch.setattr(retriever, "buscar_denso", lambda q, k: [4, 5, 6])
+    monkeypatch.setattr(retriever, "buscar_bm25", lambda q, k: [])
+    retriever.cfg = replace(retriever.cfg, top_k_pool=2)
+    trace = RetrievalTrace()
+    retriever.buscar("teste", trace=trace)
+    assert trace.pool_rerank == [4, 5]
+    retriever.cfg = replace(retriever.cfg, top_k_pool=0)
+    trace = RetrievalTrace()
+    retriever.buscar("teste", trace=trace)
+    assert trace.pool_rerank == [4, 5, 6]
+
+
 def test_pontuar_repassa_rerank_batch(monkeypatch):
     cfg = Settings(rerank_batch=16, index_db=Path("data/epidemai.db"))
     r = Retriever(cfg, carregar_modelo=False)
@@ -44,7 +75,7 @@ def test_regressao_acuracia_19_casos_com_pool_20():
         hits = pipeline.recuperar(c["pergunta"], trace=trace)
         pipeline._empacotar(c["pergunta"], hits, trace=trace)
         gold = set(c["gabarito"])
-        assert len(trace.pool_rerank) <= 20
+        assert len(trace.pool_rerank) <= cfg.top_k_pool + cfg.top_k_denso
         if gold & set(h.chunk_id for h in hits[:3]):
             acc3 += 1
         if gold & set(h.chunk_id for h in hits[:5]):
@@ -56,3 +87,37 @@ def test_regressao_acuracia_19_casos_com_pool_20():
     assert acc5 >= 18
     assert ctx_acc >= 16
 
+
+def test_pool_hibrido_preserva_casos_individuais_do_controle():
+    import json
+    from dataclasses import replace
+    import pytest
+    from epidemai.pipeline import RagPipeline
+
+    cfg = Settings(index_db=Path("data/epidemai.db"), hippo_enabled=False,
+                   rerank_engine="openvino")
+    if not (cfg.openvino_model_dir / "openvino_model_int8.xml").is_file():
+        pytest.skip("modelo OpenVINO INT8 indisponível")
+    pipeline = RagPipeline(cfg, carregar_modelo=True)
+    r = pipeline._retriever
+    assert r is not None
+    try:
+        r.warmup_reranker()
+        assert r.reranker_status()["engine"] == "openvino"
+        casos = [c for c in json.loads(Path("data/perguntas_dominio_v2.json").read_text())
+                 if not c.get("excluir")]
+        assert len(casos) == 19
+        for caso in casos:
+            gold = set(caso["gabarito"])
+            rankings = []
+            for corte in (0, 20):
+                r.cfg = replace(r.cfg, top_k_pool=corte)
+                rankings.append([h.chunk_id for h in pipeline.recuperar(caso["pergunta"])])
+            for k in (3, 5):
+                if gold & set(rankings[0][:k]):
+                    assert gold & set(rankings[1][:k]), (caso["pergunta"], k, rankings)
+            if "definição de caso de dengue" in caso["pergunta"]:
+                assert 1398 in rankings[1][:5]
+        assert r.reranker_status()["engine"] == "openvino"
+    finally:
+        r.fechar()

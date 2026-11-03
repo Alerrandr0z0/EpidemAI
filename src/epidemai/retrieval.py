@@ -473,7 +473,11 @@ class Retriever:
         if self.cfg.rerank_engine == "openvino":
             try:
                 self._openvino().predict([("aquecimento", "texto de aquecimento")], batch_size=1)
-            except (FileNotFoundError, RuntimeError) as exc:
+            except (FileNotFoundError, RuntimeError, ModuleNotFoundError) as exc:
+                if isinstance(exc, ModuleNotFoundError) and not (
+                    exc.name == "openvino" or (exc.name or "").startswith("openvino.")
+                ):
+                    raise
                 log.warning("warmup OpenVINO falhou (%s), fallback para cross-encoder", exc)
                 self.cfg = dataclasses.replace(self.cfg, rerank_engine="cross-encoder")
                 ce = self._ce(self.cfg.cross_encoder_model, self.cfg.rerank_trust_remote,
@@ -516,7 +520,11 @@ class Retriever:
                     % ",".join("?" * len(candidatos)), candidatos))
                 pares = [(pergunta, textos.get(c, "")) for c in candidatos]
                 scores = ov_motor.predict(pares, batch_size=self.cfg.rerank_batch)
-            except (FileNotFoundError, RuntimeError) as exc:
+            except (FileNotFoundError, RuntimeError, ModuleNotFoundError) as exc:
+                if isinstance(exc, ModuleNotFoundError) and not (
+                    exc.name == "openvino" or (exc.name or "").startswith("openvino.")
+                ):
+                    raise
                 log.warning("OpenVINO indisponível (%s), utilizando fallback para cross-encoder", exc)
                 self.cfg = dataclasses.replace(self.cfg, rerank_engine="cross-encoder")
                 scores = None
@@ -701,12 +709,10 @@ class Retriever:
                         trace.hippo = [cid for cid, _ in hippo]
             if trace is not None:
                 trace.tempos_ms["hippo"] = (time.perf_counter() - inicio_hippo) * 1000
-            # Corte do pool: 0 = união inteira (ver config.top_k_pool). O
-            # corte em 20 descartava o ouro da #18, que é o BM25-20 #20 e cai
-            # em 33/33 no RRF — o pt-v2 o promove a 5º quando não é jogado
-            # fora (§50.4: @5 89,5 -> 94,7 com a anotação corrigida).
-            # Dedup ANTES do corte: os gêmeos de texto ocupam a mesma vaga
-            # (§50.10).
+            # O prefixo RRF limita candidatos, mas não deve descartar os
+            # melhores resultados lexicais que sobreviveram aos filtros:
+            # o chunk 1398 (dengue) é BM25-20 e cai fora do prefixo RRF-20.
+            # Dedup e filtros permanecem ANTES da seleção de candidatos.
             corte = self.cfg.top_k_pool if self.cfg.top_k_pool > 0 else len(score)
             ordem = sorted(score, key=score.get, reverse=True)
             if trace is not None:
@@ -723,7 +729,11 @@ class Retriever:
             if trace is not None:
                 trace.filtrado = list(ordem)
                 trace.tempos_ms["filtros"] = (time.perf_counter() - inicio_filtros) * 1000
-            pool = ordem[:corte]
+            if self.cfg.top_k_pool > 0:
+                selecionados = set(ordem[:corte]) | set(bm25)
+                pool = [cid for cid in ordem if cid in selecionados]
+            else:
+                pool = ordem
         else:
             # só denso. O score aqui é a similaridade de cosseno, não RRF.
             # serve para ordenar e para o limiar de contexto em context.py
