@@ -57,4 +57,15 @@ def test_makefile_nao_contem_caminho_absoluto_de_usuario():
     assert "~/rvenv" not in makefile
 
 
+def test_configuracao_ruff_ativa_em_pyproject():
+    import tomllib
+    from pathlib import Path
+    pyproject = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+    assert "ruff" in pyproject.get("tool", {})
+    regras = pyproject["tool"]["ruff"].get("lint", {}).get("select", [])
+    for r in ("E", "F", "B", "SIM", "UP"):
+        assert r in regras
+
+
+
 

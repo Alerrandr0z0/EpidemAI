@@ -52,7 +52,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
         benchmark doctor instalar limpar-cache status dev-chat chat chat-parar \
-        test-fast test-all build
+        test-fast test-all build lint format-check
 
 # ---------- caminho rápido ----------
 subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
@@ -171,6 +171,12 @@ test-all:  ## roda suíte completa de testes
 
 build:  ## constrói pacote wheel e sdist
 	@uv build
+
+lint:  ## roda verificação estática com ruff
+	@uv run ruff check src tests experiments
+
+format-check:  ## verifica formatação com ruff
+	@uv run ruff format --check src tests experiments
 
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
 AVALIAR_VARIANTES ?= default
