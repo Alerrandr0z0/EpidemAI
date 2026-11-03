@@ -21,6 +21,9 @@ dependencies = [
     # PyStemmer = Snowball PT em C. Medido: +10,5 pp @1 contra sem stemming.
     "bm25s>=0.3.13",
     "PyStemmer>=3.1",
+    # parsing e extração
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
 ]
 
 [project.optional-dependencies]
@@ -29,11 +32,19 @@ dependencies = [
 # dependência obrigatória de produção (retrieval.py importa o CrossEncoder
 # no caminho de toda pergunta), então um extra "opcional" para ela era
 # documentação enganosa — ninguém em `grep` instala esse extra.
+openvino = ["openvino>=2024.0"]
 # Suíte de caracterização (tests/, 149 testes coletados, ~1,5 s). Não precisa
 # de modelo, nem de índice, nem de LLM no ar: o `retriever` do conftest troca
 # o lado denso por um vetor determinístico. Sem isso aqui, `pytest` não está
 # no ambiente e a suíte não roda.
 test = ["pytest>=8.0"]
+dev = [
+    "hypothesis>=6.100",
+    "ruff>=0.4",
+    "mypy>=1.10",
+    "pip-audit>=2.7",
+    "schemathesis>=3.27",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

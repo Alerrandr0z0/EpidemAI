@@ -38,3 +38,15 @@ def test_colbert_rejeitado_como_motor():
     with pytest.raises(ValueError, match="rerank_engine inválido"):
         Settings(rerank_engine="colbert")
 
+
+def test_dependencias_diretas_declaradas_em_pyproject():
+    import tomllib
+    from pathlib import Path
+    pyproject = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+    deps = pyproject["project"]["dependencies"]
+    opcionais = pyproject["project"].get("optional-dependencies", {})
+    todos = set(deps) | {d for g in opcionais.values() for d in g}
+    for pkg in ("openvino", "beautifulsoup4", "lxml"):
+        assert any(pkg in d.lower() for d in todos), f"{pkg} ausente"
+
+
