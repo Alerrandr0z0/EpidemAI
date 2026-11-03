@@ -70,6 +70,7 @@ def test_regressao_acuracia_19_casos_com_pool_20():
     assert len(casos) == 19
 
     acc3, acc5, ctx_acc = 0, 0, 0
+    ouro_no_contexto: dict[str, set[int]] = {}
     for c in casos:
         trace = RetrievalTrace()
         hits = pipeline.recuperar(c["pergunta"], trace=trace)
@@ -80,12 +81,21 @@ def test_regressao_acuracia_19_casos_com_pool_20():
             acc3 += 1
         if gold & set(h.chunk_id for h in hits[:5]):
             acc5 += 1
-        if gold & set(trace.contexto):
+        ouro_no_contexto[c["pergunta"]] = gold & set(trace.contexto)
+        if ouro_no_contexto[c["pergunta"]]:
             ctx_acc += 1
 
     assert acc3 >= 17
     assert acc5 >= 18
-    assert ctx_acc >= 16
+    # 4600 chars perdia dois casos; 4800 + fração residual fecha 19/19.
+    assert ctx_acc == 19
+    # Os dois casos que perdiam o ouro só no empacotamento: o 126 (coleta de
+    # SRAG, pulado por tamanho) e o 1398 (definição de dengue, ~101 chars
+    # acima da sobra antiga).
+    assert 126 in ouro_no_contexto[
+        "Quando o paciente com SRAG deve ser coletado para teste?"]
+    assert 1398 in ouro_no_contexto[
+        "Qual a definição de caso de dengue no Brasil?"]
 
 
 def test_pool_hibrido_preserva_casos_individuais_do_controle():

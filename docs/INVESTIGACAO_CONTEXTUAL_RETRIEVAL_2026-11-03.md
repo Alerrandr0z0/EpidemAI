@@ -190,7 +190,40 @@ O objetivo é uma fronteira qualidade–custo: não existe “contexto máximo�
 
 Esse encadeamento evita construir entidades ou resumos sobre taxonomia imprecisa e texto que o modelo nem consegue ler inteiro.
 
-## Fontes
+## 11. Implementação do empacotamento (2026-11-03)
+
+O diagnóstico do §10.1 fechou a perda que restava depois da correção do pool.
+Com `pula` e 4.600 chars, dois casos perdiam o ouro **só no empacotamento**:
+
+| Caso | Ouro | Por que ficava de fora |
+|---|---|---|
+| "Quando o paciente com SRAG deve ser coletado para teste?" | 126 (2.865 chars) | blocos 465+482 consumiam ~4.020 chars; o 126 não cabia inteiro e era descartado |
+| "Qual a definição de caso de dengue no Brasil?" | 1398 (802 chars) | 1416+1369 deixavam ~701 chars, faltavam ~101 para o bloco inteiro |
+
+Duas mudanças em `context.py`:
+
+1. **Orçamento 4.600 → 4.800 chars** (~1.330 tokens). Custo medido: ~55
+   tokens de prefill; o 1398 passa a caber inteiro.
+2. **Segunda passagem de fração residual.** A primeira passagem continua
+   estritamente binária (chunk inteiro ou nada), preservando a integridade
+   dos números. Se sobrarem ≥ 250 chars que nenhum chunk inteiro usa, o
+   melhor chunk pulado cede o começo, cortado no último fim de frase
+   (`.`/`!`/`?` + espaço/fim, ou `\n`). Sem fronteira limpa o fragmento é
+   descartado — nunca se parte palavra ou número. `modo="break"` (legado)
+   não preenche resíduo.
+
+Medição nos 19 casos ativos (`tests/test_retrieval_pool_batch.py`):
+
+| Variante | Ouro no contexto |
+|---|---:|
+| 4.600, sem resíduo (antes) | 17/19 (89,5%) |
+| 4.800 + fração residual | **19/19 (100,0%)** |
+
+Success@3 e Success@5 não mudaram, e o `CitationGuard` não acusou número
+sem lastro. O teste de regressão fixa `ctx_acc == 19` e verifica
+explicitamente os chunks 126 e 1398.
+
+
 
 1. Anthropic, **Introducing Contextual Retrieval**, 2024-09-19: https://www.anthropic.com/engineering/contextual-retrieval — fonte primária de contextual embeddings/BM25, metodologia e custos. Consultada em 2026-11-03.
 2. Günther et al., **Late Chunking: Contextual Chunk Embeddings Using Long-Context Embedding Models**, versão de 2025-07-07: https://arxiv.org/abs/2409.04701 — contextualização antes do pooling; não equivale a prefixar metadados. Consultada em 2026-11-03.
