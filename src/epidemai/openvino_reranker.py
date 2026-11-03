@@ -95,7 +95,17 @@ class OpenVinoReranker:
                 max_length=self.max_length,
                 return_tensors="np",
             )
-            inputs = {k: v for k, v in tokens.items() if k in {"input_ids", "attention_mask", "token_type_ids"}}
+            # Filtra tensores apenas para portas declaradas no modelo compilado
+            port_names = set()
+            if hasattr(self._compiled_model, "inputs"):
+                for inp in self._compiled_model.inputs:
+                    name = getattr(inp, "any_name", None)
+                    if name:
+                        port_names.add(name)
+            if port_names:
+                inputs = {k: v for k, v in tokens.items() if k in port_names}
+            else:
+                inputs = {k: v for k, v in tokens.items() if k in {"input_ids", "attention_mask", "token_type_ids"}}
             outputs = self._compiled_model(inputs)
             # outputs pode ser dict com Output objects como chaves ou lista
             if isinstance(outputs, dict):

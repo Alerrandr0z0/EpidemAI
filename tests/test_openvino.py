@@ -75,13 +75,81 @@ def test_retriever_despacha_para_openvino(monkeypatch):
         def status(self):
             return {"engine": "openvino", "loaded": True, "precision": "int8"}
 
-    monkeypatch.setattr(r, "_openvino", lambda: MockOV())
+    mock_ov = MockOV()
+    r._openvino_model = mock_ov
+    monkeypatch.setattr(r, "_openvino", lambda: mock_ov)
     monkeypatch.setattr(r, "db", type("MockDB", (), {"execute": lambda *a: [(10, "doc 10"), (20, "doc 20")]})())
 
     ordem = r.rerank("pergunta teste", [10, 20], 2)
     assert ordem == [10, 20]
     assert len(chamadas) == 1
     assert r.reranker_status()["engine"] == "openvino"
+    assert r.reranker_status()["loaded"] is True
+
+
+def test_retriever_openvino_fallback_consolida_cross_encoder(monkeypatch):
+    from epidemai.config import Settings
+    from epidemai.retrieval import Retriever
+
+    cfg = Settings(
+        rerank_enabled=True,
+        rerank_engine="openvino",
+        openvino_model_dir=Path("/caminho/inexistente"),
+        index_db=Path("data/epidemai.db"),
+    )
+    r = Retriever(cfg, carregar_modelo=False)
+    monkeypatch.setattr(r, "db", type("MockDB", (), {"execute": lambda *a: [(10, "doc 10")]})())
+    monkeypatch.setattr(r, "_pontuar", lambda ce, p, c: np.array([1.0], dtype=np.float32))
+
+    ordem = r.rerank("pergunta", [10], 1)
+    assert ordem == [10]
+    assert r.cfg.rerank_engine == "cross-encoder"
+    assert r.reranker_status()["engine"] == "cross-encoder"
+
+
+def test_openvino_inputs_filtra_portas_do_modelo(monkeypatch, tmp_path):
+    modelo_dir = tmp_path / "modelo"
+    modelo_dir.mkdir()
+    (modelo_dir / "openvino_model_int8.xml").touch()
+
+    class MockInput:
+        def __init__(self, name): self.any_name = name
+
+    captured_inputs = {}
+    class MockCompiledModel:
+        inputs = [MockInput("input_ids"), MockInput("attention_mask")]
+        def __call__(self, inputs):
+            captured_inputs.update(inputs)
+            return [np.array([[1.0]], dtype=np.float32)]
+
+    class MockCore:
+        def set_property(self, device, props): pass
+        def read_model(self, xml_path): return object()
+        def compile_model(self, model, device): return MockCompiledModel()
+
+    class MockTokenizer:
+        def __call__(self, queries, docs, **kwargs):
+            return {
+                "input_ids": np.zeros((1, 5), dtype=np.int64),
+                "attention_mask": np.ones((1, 5), dtype=np.int64),
+                "token_type_ids": np.zeros((1, 5), dtype=np.int64),
+                "unsupported_key": np.zeros((1, 5), dtype=np.int64),
+            }
+
+    import openvino
+    from transformers import AutoTokenizer
+
+    monkeypatch.setattr(openvino, "Core", MockCore)
+    monkeypatch.setattr(AutoTokenizer, "from_pretrained", lambda *a, **kw: MockTokenizer())
+
+    reranker = OpenVinoReranker(modelo_dir, threads=1, batch_size=1)
+    reranker.predict([("q", "d")])
+
+    assert "unsupported_key" not in captured_inputs
+    assert "token_type_ids" not in captured_inputs
+    assert "input_ids" in captured_inputs
+    assert "attention_mask" in captured_inputs
+
 
 
 def test_gerar_pares_calibracao_exclui_gabarito(tmp_path):

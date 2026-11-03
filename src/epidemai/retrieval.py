@@ -28,6 +28,7 @@ import sqlite3
 import tempfile
 import time
 import unicodedata
+import dataclasses
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -474,6 +475,7 @@ class Retriever:
                 self._openvino().predict([("aquecimento", "texto de aquecimento")], batch_size=1)
             except (FileNotFoundError, RuntimeError) as exc:
                 log.warning("warmup OpenVINO falhou (%s), fallback para cross-encoder", exc)
+                self.cfg = dataclasses.replace(self.cfg, rerank_engine="cross-encoder")
                 ce = self._ce(self.cfg.cross_encoder_model, self.cfg.rerank_trust_remote,
                               self.cfg.rerank_max_length)
                 ce.predict([("aquecimento", "texto de aquecimento")], batch_size=1, show_progress_bar=False)
@@ -516,6 +518,7 @@ class Retriever:
                 scores = ov_motor.predict(pares, batch_size=self.cfg.rerank_batch)
             except (FileNotFoundError, RuntimeError) as exc:
                 log.warning("OpenVINO indisponível (%s), utilizando fallback para cross-encoder", exc)
+                self.cfg = dataclasses.replace(self.cfg, rerank_engine="cross-encoder")
                 scores = None
 
         if scores is None:
