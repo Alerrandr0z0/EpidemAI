@@ -66,6 +66,16 @@ line-length = 100
 select = ["E", "F", "B", "SIM", "UP"]
 ignore = ["E501"]
 
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+
+[[tool.mypy.overrides]]
+module = ["epidemai.guard", "epidemai.context", "epidemai.config", "epidemai.telemetria"]
+disallow_untyped_defs = true
+
 [project.scripts]
 # `epidemai-serve` é atalho para `uvicorn epidemai.api:app`
 epidemai-serve = "epidemai.api:servir"

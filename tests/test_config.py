@@ -67,5 +67,19 @@ def test_configuracao_ruff_ativa_em_pyproject():
         assert r in regras
 
 
+def test_configuracao_mypy_ativa_em_pyproject():
+    import tomllib
+    from pathlib import Path
+    pyproject = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+    assert "mypy" in pyproject.get("tool", {})
+    mypy = pyproject["tool"]["mypy"]
+    assert mypy.get("python_version") == "3.12"
+    overrides = mypy.get("overrides", [])
+    modulos = {m for o in overrides for m in o.get("module", [])}
+    for m in ("epidemai.guard", "epidemai.context", "epidemai.config", "epidemai.telemetria"):
+        assert m in modulos
+
+
+
 
 

@@ -52,7 +52,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
         benchmark doctor instalar limpar-cache status dev-chat chat chat-parar \
-        test-fast test-all build lint format-check
+        test-fast test-all build lint format-check type-check
 
 # ---------- caminho rápido ----------
 subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
@@ -177,6 +177,9 @@ lint:  ## roda verificação estática com ruff
 
 format-check:  ## verifica formatação com ruff
 	@uv run ruff format --check src tests experiments
+
+type-check:  ## roda checagem estática de tipos com mypy
+	@uv run mypy src
 
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
 AVALIAR_VARIANTES ?= default
