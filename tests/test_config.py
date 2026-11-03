@@ -1,0 +1,21 @@
+import pytest
+from epidemai.config import Settings
+
+
+def test_top_k_pool_default_e_vinte_e_customizavel():
+    assert Settings().top_k_pool == 20
+    assert Settings(top_k_pool=15).top_k_pool == 15
+    with pytest.raises(ValueError, match="top_k_pool não pode ser negativo"):
+        Settings(top_k_pool=-1)
+
+
+def test_rerank_batch_default_e_vinte_e_customizavel():
+    assert Settings().rerank_batch == 20
+    assert Settings(rerank_batch=16).rerank_batch == 16
+
+
+def test_rerank_batch_invalido_rejeitado():
+    with pytest.raises(ValueError, match="rerank_batch deve ser positivo"):
+        Settings(rerank_batch=0)
+    with pytest.raises(ValueError, match="rerank_batch deve ser positivo"):
+        Settings(rerank_batch=-1)

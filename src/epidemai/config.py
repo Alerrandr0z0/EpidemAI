@@ -103,6 +103,8 @@ class Settings:
     colbert_model: str = os.environ.get(
         "EPIDEMAI_COLBERT", "answerdotai/answerai-colbert-small-v1")
     colbert_batch: int = _int("EPIDEMAI_COLBERT_BATCH", 8)
+    rerank_batch: int = _int("EPIDEMAI_RERANK_BATCH", 20)
+
 
     # HippoRAG: difusão associativa via Personalized PageRank em grafo CSR
     hippo_enabled: bool = _bool("EPIDEMAI_HIPPO", False)
@@ -173,7 +175,7 @@ class Settings:
     # do reranker; sem corte o pt-v2 a promove à 5ª posição — a definição de
     # caso entra no prompt e o @5 vai de 89,5 para 94,7 (@10 = 100) com a
     # anotação corrigida (§50.1). Custo: +361 ms de rerank (683 -> 1044 ms).
-    top_k_pool: int = _int("EPIDEMAI_TOPK_POOL", 0)
+    top_k_pool: int = _int("EPIDEMAI_TOPK_POOL", 20)
     # DEDUPLICAÇÃO do pool por texto quase idêntico, antes do corte. Medido
     # (§50.10): o corpus tem chunk repetido entre guias e dentro da mesma
     # seção ("Confirmado por critério laboratorial" duas vezes, "ENCERRAMENTO
@@ -292,6 +294,11 @@ class Settings:
                           DeprecationWarning, stacklevel=2)
         if self.colbert_batch <= 0:
             raise ValueError("colbert_batch deve ser positivo")
+        if self.rerank_batch <= 0:
+            raise ValueError("rerank_batch deve ser positivo")
+        if self.top_k_pool < 0:
+            raise ValueError("top_k_pool não pode ser negativo")
+
 
     def garantir_dirs(self) -> None:
         self.index_db.parent.mkdir(parents=True, exist_ok=True)
