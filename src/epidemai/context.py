@@ -72,19 +72,49 @@ CHARS_POR_TOKEN = 3.6
 # contexto). O teto 3000 economiza 4 tokens e corta 2 chunks. Já o `pula`
 # é o que compra cobertura: sem ele, 3400 chars só dão 82,8%.
 #
-# O ponto Pareto é 4600 chars SEM teto: mesma cobertura e mesmos números
-# intactos do `break` de 6000, com 26% menos contexto (-344 tokens ≈
-# -1,2 s de prefill). Mais que isso (6000) é o antigo, e menos que 4600
-# perde cobertura.
-ORCAMENTO_CARACTERES = 4600        # ~1200 tokens
+# O ponto Pareto medido em 2026-11-03 mudou de 4600 para 4800: a 4600 o
+# chunk ouro 1398 (definição de caso de dengue, 802 chars) ficava de fora por
+# ~101 caracteres de sobra, e o chunk 126 (coleta de SRAG) era descartado
+# inteiro por não caber. 4800 custa ~55 tokens de prefill (~0,2 s) e fecha
+# 19/19 no contexto; a segunda passagem abaixo aproveita a sobra que o
+# empacotamento binário não conseguia usar. Mais que isso não compra cobertura.
+ORCAMENTO_CARACTERES = 4800        # ~1330 tokens
 TETO_CARACTERES = None              # ver §54.7: o teto por chunk não compra nada
+
+# A fração residual só vale se pagar um trecho legível. Abaixo disso o
+# fragmento é ruído de chunking e não entra no prompt.
+MIN_SOBRA_RESIDUAL = 250
+MIN_TRECHO_RESIDUAL = 200
+
+# Fim de frase de verdade: `.`/`!`/`?` seguido de espaço/fim, ou uma quebra
+# de linha. O lookahead evita tratar o ponto de "3.5.4" como fim de frase.
+_FIM_DE_FRASE = re.compile(r"[.!?](?=\s|$)|\n")
+
+
+def _fechar_na_frase(texto: str, limite: int) -> str:
+    """Maior prefixo de `texto` (até `limite`) que termina numa frase completa.
+
+    Devolve "" se não houver fim de frase depois de `MIN_TRECHO_RESIDUAL`:
+    cortar no meio de uma palavra ou de um número ("24" -> "2") é pior do que
+    não incluir o fragmento — o CitationGuard acusaria número sem lastro.
+    """
+    trecho = texto[:limite]
+    fim = 0
+    for m in _FIM_DE_FRASE.finditer(trecho):
+        fim = m.end()
+    if fim < MIN_TRECHO_RESIDUAL:
+        return ""
+    return trecho[:fim].rstrip()
+
 
 
 def build_context(hits: list[SearchHit],
                   limite_caracteres: int = ORCAMENTO_CARACTERES,
                   teto_caracteres: int | None = TETO_CARACTERES,
                   modo: str = "pula",
-                  ordem: str = "score") -> tuple[str, list[ContextBlock]]:
+                  ordem: str = "score",
+                  min_sobra_residual: int = MIN_SOBRA_RESIDUAL,
+                  ) -> tuple[str, list[ContextBlock]]:
     """Monta o bloco de contexto e devolve também os blocos individuais,
     para o backend poder exibir as fontes ao usuário.
 
@@ -110,8 +140,16 @@ def build_context(hits: list[SearchHit],
     subir o orçamento piorava a cobertura (§63.2: 5.200 chars dava 28/29 e
     5.800 dava 27/29). Custo de latência: **zero** — mesmos chunks, outra
     ordem de tentativa.
+    ### `min_sobra_residual` — segunda passagem (§ empacotamento clínico)
+
+    A primeira passagem é estritamente binária: um chunk entra inteiro ou não
+    entra. Quando sobra espaço que nenhum chunk inteiro consegue usar (o caso
+    do 126 na coleta de SRAG), a segunda passagem preenche a sobra com o
+    começo do melhor chunk pulado — sempre terminando numa frase completa.
+    `modo="break"` mantém o comportamento legado e não preenche resíduo.
     """
     blocos: list[ContextBlock] = []
+    pulados: list[SearchHit] = []
     usados = 0
     candidatos = hits
     if ordem == "custo":
@@ -144,11 +182,35 @@ def build_context(hits: list[SearchHit],
         if usados + len(bloco_texto) > limite_caracteres:
             if modo == "break":
                 break
+            pulados.append(h)
             continue                     # pula e tenta o próximo
         blocos.append(ContextBlock(texto=bloco_texto, citacao=cit,
                                    chunk_id=h.chunk_id,
                                    pagina=h.pagina, trecho=corpo[:TRECHO_UI]))
         usados += len(bloco_texto)
+
+    # Segunda passagem: se o laço guloso terminou com espaço útil parado e
+    # algum chunk foi pulado por tamanho, o melhor deles cede o começo. Não
+    # roda no `break` (legado) nem quando a sobra não paga um bloco.
+    sobra = limite_caracteres - usados
+    if modo != "break" and pulados and sobra >= min_sobra_residual:
+        h = pulados[0]
+        cit = formatar_citacao(h)
+        numero = len(blocos) + 1
+        prefixo = f"[Fonte {numero}] {cit}\n"
+        espaco = sobra - len(prefixo)
+        if espaco >= MIN_TRECHO_RESIDUAL:
+            corpo = h.corpo.strip()
+            if teto_caracteres:
+                corpo = corpo[:max(0, teto_caracteres - len(prefixo))].rstrip()
+            trecho = _fechar_na_frase(corpo, espaco)
+            if trecho:
+                bloco_texto = prefixo + trecho
+                blocos.append(ContextBlock(texto=bloco_texto, citacao=cit,
+                                           chunk_id=h.chunk_id,
+                                           pagina=h.pagina,
+                                           trecho=corpo[:TRECHO_UI]))
+                usados += len(bloco_texto)
 
     if not blocos:
         return ("", [])

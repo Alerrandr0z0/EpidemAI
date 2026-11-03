@@ -65,7 +65,7 @@ def _sse(evento: dict) -> bytes:
 class Mensagem(BaseModel):
     role: str = Field(pattern="^(user|assistant)$")
     # 8000 e não 4000. Derivação: o serviço monta a mensagem do usuário como
-    # `Contexto:\n<orçamento de 4600 chars>\n\nPergunta: <até 2000 chars>`, mais
+    # `Contexto:\n<orçamento de 4800 chars>\n\nPergunta: <até 2000 chars>`, mais
     # ~30 chars de moldura. Com o teto em 4000, o cliente que devolve o que
     # RECEBEU era recusado com HTTP 422 (`string_too_long`) — medido, com o
     # contexto do turno 1 (3979 chars): a mensagem fica com 4002 chars e o

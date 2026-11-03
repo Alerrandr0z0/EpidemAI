@@ -109,13 +109,14 @@ class TestTetoPorChunk:
 # 3. Orçamento — §60, o ponto Pareto
 # --------------------------------------------------------------------------
 class TestOrcamento:
-    """4600 chars sem teto é o ponto Pareto medido na curva de cobertura:
-    3400->4600 = +10,3 pp; 4600->6000 = +0,0 pp; 4600->8000 = +3,5 pp por
-    +3,2 s. Acima de 4600 só se paga latência.
+    """4800 chars sem teto: 4600 era o ponto Pareto antigo, mas a medição de
+    2026-11-03 mostrou que ele descartava o chunk ouro 1398 (definição de caso
+    de dengue, 802 chars) por ~101 caracteres de sobra. 4800 custa ~55 tokens
+    de prefill e fecha 19/19 no contexto (ver docs/INVESTIGACAO_CONTEXTUAL_*).
     """
 
-    def test_default_e_4600(self):
-        assert ORCAMENTO_CARACTERES == 4600
+    def test_default_orcamento_4800(self):
+        assert ORCAMENTO_CARACTERES == 4800
         assert default_de("limite_caracteres") == ORCAMENTO_CARACTERES
 
     def test_respeita_o_orcamento(self):
@@ -143,12 +144,73 @@ class TestOrcamento:
         assert len(contexto) == soma + 7 * (len(blocos) - 1)
 
     def test_chunk_que_estoura_sozinho_e_descartado(self):
-        """Orçamento menor que o bloco: `pula` descarta e tenta o próximo."""
+        """Orçamento menor que o bloco: `pula` descarta e tenta o próximo.
+
+        A sobra (200 - bloco Y) fica abaixo de `MIN_SOBRA_RESIDUAL`, então a
+        segunda passagem não cria fragmento do chunk 1.
+        """
         _, blocos = build_context(
             [hit(1, corpo="X" * 5000), hit(2, corpo="Y" * 50)],
             limite_caracteres=200)
         assert len(blocos) == 1
         assert blocos[0].texto.endswith("Y" * 50)
+
+
+# --------------------------------------------------------------------------
+# 3b. Fração residual — o que sobra do orçamento não pode ser jogado fora
+# --------------------------------------------------------------------------
+class TestFracaoResidual:
+    """Um chunk pulado por não caber inteiro ainda pode ceder o começo.
+
+    Foi assim que o chunk 126 (coleta de SRAG, 2.865 chars) chegava ao LLM:
+    o texto útil está nos primeiros parágrafos, mas o empacotador binário o
+    descartava porque blocos anteriores já consumiam quase todo o orçamento.
+    A segunda passagem só age se (a) sobrou espaço útil e (b) o trecho pode
+    terminar numa frase completa — nunca parte um número ou uma palavra.
+    """
+
+    def test_fracao_residual_preenche_sobra_util(self):
+        corpo2 = "Frase do segundo chunk com fim. " * 20
+        _, blocos = build_context(
+            [hit(1, corpo="A" * 700), hit(2, corpo=corpo2)],
+            limite_caracteres=1000)
+        assert [b.chunk_id for b in blocos] == [1, 2]
+        assert blocos[1].texto.startswith("[Fonte 2]")
+        assert blocos[1].texto.endswith(".")
+        # é um fragmento, não o chunk inteiro
+        assert len(blocos[1].texto) < len("[Fonte 2] G › C › T\n") + len(corpo2)
+        assert sum(len(b.texto) for b in blocos) <= 1000
+
+    def test_sobra_insuficiente_nao_cria_fragmento(self):
+        """82 chars de sobra não pagam um fragmento: o chunk 2 é ignorado."""
+        _, blocos = build_context(
+            [hit(1, corpo="A" * 900), hit(2, corpo="B. " * 100)],
+            limite_caracteres=1000)
+        assert [b.chunk_id for b in blocos] == [1]
+
+    def test_pulado_sem_frase_completa_nao_vira_fragmento(self):
+        """Sem `.`, `!`, `?` ou `\\n` no trecho, não há corte honesto: nada entra."""
+        _, blocos = build_context(
+            [hit(1, corpo="A" * 700), hit(2, corpo="B" * 2000)],
+            limite_caracteres=1000)
+        assert [b.chunk_id for b in blocos] == [1]
+
+    def test_fragmento_nao_parte_numero(self):
+        corpo2 = "Prazo de 24 horas para notificar. " * 20
+        _, blocos = build_context(
+            [hit(1, corpo="A" * 700), hit(2, corpo=corpo2)],
+            limite_caracteres=1000)
+        assert len(blocos) == 2
+        assert "24 horas" in blocos[1].texto
+        assert blocos[1].texto.endswith(".")
+
+    def test_modo_break_nao_preenche_residual(self):
+        """`break` é o comportamento legado: para no primeiro que não cabe."""
+        _, blocos = build_context(
+            [hit(1, corpo="A" * 100), hit(2, corpo="B" * 2900),
+             hit(3, corpo="C. " * 100)],
+            limite_caracteres=1000, modo="break")
+        assert [b.chunk_id for b in blocos] == [1]
 
 
 # --------------------------------------------------------------------------
