@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "conjunto": "desenvolvimento",
+  "aviso": "Anotação congelada em 2026-11-03 a partir dos guias. Não é um holdout intocado: as mesmas perguntas orientaram ajustes anteriores de contexto. Serve para regressão por span e para expor lacunas, não para estimar generalização.",
+  "casos": [
+    {
+      "pergunta": "Quais sinais definem um caso de síndrome gripal?",
+      "spans": [
+        "acompanhada de tosse ou dor de garganta",
+        "cefaleia, mialgia ou artralgia"
+      ]
+    },
+    {
+      "pergunta": "O que caracteriza um caso de SRAG?",
+      "spans": [
+        "dispneia/desconforto respiratório",
+        "saturação de O 2 menor que 95%"
+      ]
+    },
+    {
+      "pergunta": "Quais sinais indicam gravidade em SRAG?",
+      "spans": [
+        "hipoxemia",
+        "alteração do sensório",
+        "hipotensão arterial"
+      ]
+    },
+    {
+      "pergunta": "Quais casos devem ser notificados no Sivep-Gripe?",
+      "spans": [
+        "Caso de Srag hospitalizado e óbito por Srag",
+        "unidades sentinelas"
+      ]
+    },
+    {
+      "pergunta": "Qual o prazo para notificar um caso de SRAG?",
+      "spans": [
+        "24 horas"
+      ]
+    },
+    {
+      "pergunta": "Quando o paciente com SRAG deve ser coletado para teste?",
+      "spans": [
+        "até o 7º dia do início dos sintomas",
+        "independentemente do dia de início dos sintomas"
+      ]
+    },
+    {
+      "pergunta": "Quais são as indicações para internação em UTI?",
+      "spans": [
+        "Instabilidade hemodinâmica persistente",
+        "insuficiência respiratória"
+      ]
+    },
+    {
+      "pergunta": "Em que hipótese a internação em UTI é indicada para SRAG?",
+      "spans": [
+        "Instabilidade hemodinâmica persistente",
+        "hipoxemia"
+      ]
+    },
+    {
+      "pergunta": "O que é síndrome pós-covid?",
+      "spans": [
+        "4 semanas",
+        [
+          "condições pós-covid",
+          "não podem ser justificadas por um diagnóstico alternativo"
+        ]
+      ]
+    },
+    {
+      "pergunta": "O que é síndrome inflamatória multissistêmica?",
+      "spans": [
+        "resposta inflamatória tardia e exacerbada",
+        "4 a 6 semanas após o contato com o vírus"
+      ]
+    },
+    {
+      "pergunta": "Quais critérios definem surto de síndrome gripal?",
+      "spans": [
+        "pelo menos 3 casos de SG",
+        "intervalo de até 7 dias"
+      ]
+    },
+    {
+      "pergunta": "Quem tem direito à vacina contra influenza?",
+      "spans": [
+        "Crianças na faixa etária de 6 meses a menores de 6 anos",
+        [
+          "Gestantes",
+          "Puérperas",
+          "Idosos"
+        ]
+      ]
+    },
+    {
+      "pergunta": "Quais grupos de risco devem ser vacinados contra influenza?",
+      "spans": [
+        "Crianças na faixa etária de 6 meses a menores de 6 anos",
+        [
+          "Gestantes",
+          "Puérperas",
+          "Idosos"
+        ]
+      ]
+    },
+    {
+      "pergunta": "Quais as complicações da leptospirose?",
+      "spans": [
+        "síndrome de Weil",
+        "insuficiência renal aguda"
+      ]
+    },
+    {
+      "pergunta": "O que é a peste e como se previne?",
+      "spans": [
+        "monitoramento da atividade pestosa",
+        "peste bubônica"
+      ]
+    },
+    {
+      "pergunta": "Qual o tratamento da peste?",
+      "spans": [
+        "Aminoglicosídeos",
+        "estreptomicina",
+        "primeiras 15 horas"
+      ]
+    },
+    {
+      "pergunta": "Como se diagnostica escorpionismo?",
+      "spans": [
+        "clínico-epidemiológico",
+        "exame laboratorial de rotina"
+      ]
+    },
+    {
+      "pergunta": "O que é leptospirose e como se transmite?",
+      "spans": [
+        "roedores",
+        "Rattus norvegicus",
+        "contaminando água, solo e alimentos"
+      ]
+    },
+    {
+      "pergunta": "Qual a definição de caso de dengue no Brasil?",
+      "spans": [
+        "duas ou mais das seguintes manifestações",
+        "Náusea/vômitos"
+      ]
+    },
+    {
+      "pergunta": "Quando iniciar o tratamento antiviral na influenza?",
+      "spans": [
+        [
+          "primeiras 48 horas",
+          "até 48 horas"
+        ],
+        "fosfato de oseltamivir"
+      ]
+    }
+  ],
+  "recusas_esperadas": [
+    {
+      "pergunta": "Como se define a semana epidemiológica de um caso?",
+      "motivo": "o corpus não contém a definição operacional de semana epidemiológica"
+    },
+    {
+      "pergunta": "Quais critérios de internação de pneumonia grave?",
+      "motivo": "o corpus não contém critérios de internação específicos de pneumonia grave"
+    },
+    {
+      "pergunta": "Quais CID-10 devem ser usados para classificar SRAG por covid?",
+      "motivo": "o corpus cita categorias, mas não apresenta os códigos CID-10 completos"
+    },
+    {
+      "pergunta": "Quais exames laboratoriais devem ser solicitados?",
+      "motivo": "pergunta ambígua que não especifica para qual agravo clínico solicitar exames"
+    }
+  ]
+}
