@@ -115,8 +115,10 @@ Números sem ambiguidade de fonte:
 | `embed_max_length=768`, batch 8 | 909s → 247s na indexação (8192 dava 2,1 docs/s; 768 dá 8,1) |
 | `max_num_tokens=6144` | +17% de decode contra 8192 |
 | `MAX_PAL_CHUNK=450` | 2192 chunks, mediana 302 tokens, p90 726 |
-| RRF desligado | fundir denso+BM25 com pesos iguais consome metade do top-5 com acertos lexicais fracos |
-| cross-encoder em português | trocar pelo `ms-marco` inglês piorou @1 abaixo do "sem rerank" |
+| `Contextual Chunking` canônico | Success@1 57,9% (+15,8 pp), Success@3 89,5% (+5,3 pp), Success@5 94,7% (+5,3 pp) |
+| cross-encoder em português | padrão mantido (`mMiniLM-L6-v2-pt-v2`), aquecido no boot e status honesto |
+| HippoRAG (experimental) | desligado por padrão; produziu candidatos mas nenhum sobreviveu ao reranker (+110ms) |
+| ColBERT (experimental) | desligado por padrão; fastembed float32 CPU consome 3,5s em passage_embed on-demand |
 
 ### Contradição pendente nas medições
 

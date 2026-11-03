@@ -38,7 +38,7 @@ from .context import (
 from .guard import CitationGuard
 from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .recusa import eh_recusa
-from .retrieval import Retriever, consulta_ancora
+from .retrieval import RetrievalTrace, Retriever, consulta_ancora
 from .roteador import (
     _normalizar_texto,
     _OUTROS_AGRAVOS,
@@ -179,7 +179,7 @@ class RagPipeline:
 
     def status(self) -> dict:
         """Mesma forma que o SRAGFront consome via /api/chat/status."""
-        return {
+        status = {
             "llm_disponivel": self.llm_disponivel(),
             "indice_carregado": self.indice_ok,
             "embedding_model": self.cfg.embedding_model,
@@ -187,6 +187,13 @@ class RagPipeline:
             "rerank": self.cfg.rerank_enabled,
             "fusao": self.cfg.fusao,
         }
+        if self._retriever is not None:
+            status["reranker"] = self._retriever.reranker_status()
+            identidade = getattr(self._retriever, "index_identity", None)
+            if identidade is not None:
+                from dataclasses import asdict
+                status["index_identity"] = asdict(identidade)
+        return status
 
     def _identificar_topico_busca(self, pergunta: str, historico: list[dict] | None) -> str | None:
         t = _normalizar_texto(pergunta)
@@ -201,16 +208,20 @@ class RagPipeline:
         return None
 
     # ---------- recuperação ----------
-    def recuperar(self, pergunta: str, historico: list[dict] | None = None):
+    def recuperar(self, pergunta: str, historico: list[dict] | None = None,
+                  trace: RetrievalTrace | None = None):
         if self._retriever is None:
             raise RuntimeError(self.erro_indice or "índice RAG indisponível")
         with self._lock:
             if self._retriever._V is None:
                 self._retriever.carregar_embeddings()
             topico = self._identificar_topico_busca(pergunta, historico)
-            return self._retriever.buscar(_ancorar_pergunta(pergunta, historico), topico=topico)
+            return self._retriever.buscar(
+                _ancorar_pergunta(pergunta, historico), topico=topico,
+                trace=trace)
 
-    def _empacotar(self, pergunta: str, hits):
+    def _empacotar(self, pergunta: str, hits,
+                   trace: RetrievalTrace | None = None):
         """Contexto do caminho normal é por score; com âncora, por custo.
 
         A âncora lexical é um chunk pequeno e exato que o reranker pode
@@ -221,7 +232,10 @@ class RagPipeline:
         ordem = ("custo" if (self.cfg.expansao_consultas
                              and consulta_ancora(pergunta))
                  else "score")
-        return build_context(hits, ordem=ordem)
+        contexto, blocos = build_context(hits, ordem=ordem)
+        if trace is not None:
+            trace.contexto = [b.chunk_id for b in blocos]
+        return contexto, blocos
 
     def _instrucoes(self, pergunta: str) -> str:
         """Instruções do prompt; a restrição extra só existe com âncora.
@@ -261,12 +275,10 @@ class RagPipeline:
         if self.cfg.rerank_enabled:
             t0 = time.perf_counter()
             try:
-                self._retriever._ce(self.cfg.cross_encoder_model,
-                                    self.cfg.rerank_trust_remote,
-                                    self.cfg.rerank_max_length)
+                self._retriever.warmup_reranker()
             except Exception as e:  # noqa: BLE001 - warmup não derruba o boot
-                marcas["cross_encoder_erro"] = str(e)[:120]
-            marcas["cross_encoder_s"] = round(time.perf_counter() - t0, 2)
+                marcas["reranker_erro"] = str(e)[:120]
+            marcas["reranker_s"] = round(time.perf_counter() - t0, 2)
         t0 = time.perf_counter()
         try:
             # 1 token basta para aquecer prefill + primeiro passo de decode;

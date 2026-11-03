@@ -137,8 +137,21 @@ llm-parar:  ## derruba o servidor do LLM
 	echo "  LiteRT-LM/wrapper parado"
 
 # ---------- indexação ----------
-indexar:  ## reindexa os PDFs e roda o gate (aborta se algo sujar)
-	@$(CPU) $(PY) -m epidemai.indexar --docs $(DOCS) --db $(DB)
+indexar:  ## constrói candidato, valida, benchmarka e publica atomicamente
+	@$(CPU) $(PY) experiments/publicar_indice.py --docs $(DOCS) --db $(DB) \
+	  --gabarito data/perguntas_dominio_v2.json --cache $(CACHE)
+
+indexar-candidato:  ## constrói candidato isolado (exige CANDIDATO)
+	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO no diretório do índice"; exit 1)
+	@$(CPU) $(PY) -m epidemai.indexar build --docs $(DOCS) --output "$(CANDIDATO)"
+
+validar-indice:  ## valida o candidato (exige CANDIDATO)
+	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO"; exit 1)
+	@$(PY) -m epidemai.indexar validate --db "$(CANDIDATO)"
+
+publicar-indice:  ## primitva manual: só após benchmark e gates aprovados
+	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO"; exit 1)
+	@$(PY) -m epidemai.indexar publish --candidate "$(CANDIDATO)" --db "$(DB)"
 
 embeddings:  ## pré-computa os embeddings do corpus (247 s; 909 s antes do fix)
 	@$(CPU) $(PY) -c "from epidemai import Retriever; \
@@ -149,11 +162,11 @@ instalar:  ## instala o pacote no venv do EpidemAI (modo editável)
 	@uv pip install --python $(PY) -q -e . && echo "  ok"
 
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
-avaliar:  ## recall@k no gabarito verificado
-	@$(CPU) $(PY) -c "from pathlib import Path; \
-	                   from avaliar import run; \
-	                   run(Path('data/perguntas_dominio_v2.json'), \
-	                       Path('$(DB)'), Path('$(CACHE)'))"
+AVALIAR_VARIANTES ?= default
+AVALIAR_SAIDA ?= data/sweep/avaliacao_atual.json
+avaliar:  ## métricas no caminho real em processo isolado
+	@$(CPU) $(PY) experiments/avaliar.py --db "$(DB)" \
+	  --compare "$(AVALIAR_VARIANTES)" --saida "$(AVALIAR_SAIDA)"
 
 sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"

@@ -25,6 +25,7 @@ SCORE_MINIMO = 1e-4
 class ContextBlock:
     texto: str
     citacao: str
+    chunk_id: int
     selo: str = "DOCUMENTAL"
     # Proveniência para a UI: a página do PDF e um trecho do corpo.
     # O trecho não entra no prompt (o prompt usa `texto`); é só auditoria.
@@ -145,6 +146,7 @@ def build_context(hits: list[SearchHit],
                 break
             continue                     # pula e tenta o próximo
         blocos.append(ContextBlock(texto=bloco_texto, citacao=cit,
+                                   chunk_id=h.chunk_id,
                                    pagina=h.pagina, trecho=corpo[:TRECHO_UI]))
         usados += len(bloco_texto)
 

@@ -69,10 +69,14 @@ LINHAS = [
 ]
 
 
+GUIA_FIXO = "Guia de vigilância em saúde"
+
+
 def _texto(linha) -> str:
-    """Reproduz o que `indexar.py` grava em `texto`: breadcrumb + corpo."""
+    """Reproduz o que `indexar.py` grava em `texto`: cabeçalho canônico + corpo."""
     _id, titulo, corpo, capitulo = linha
-    return f"{capitulo} > {titulo}\n{corpo}"
+    ctx = f"[Contexto Clínico: Guia: {GUIA_FIXO} | Agravo: {capitulo} | Seção: {titulo}]"
+    return f"{ctx}\n\n{corpo}"
 
 
 @pytest.fixture
@@ -93,6 +97,13 @@ def db(tmp_path) -> Path:
             for (_id, titulo, corpo, capitulo) in [linha]
         ],
     )
+    from epidemai.index_contract import IndexIdentity, calcular_corpus_hash, gravar_identidade
+
+    rows = list(con.execute("SELECT id, texto FROM chunks ORDER BY id"))
+    gravar_identidade(con, IndexIdentity(
+        1, 1, "2026-11-02T00:00:00Z", calcular_corpus_hash(rows), len(rows),
+        None, None, None,
+    ))
     con.commit()
     con.close()
     return caminho

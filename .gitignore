@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 data/*.db
 data/cache/
+data/models/
 data/epidemai.db
 data/epidemai_v4_backup.db
 data/pool.json

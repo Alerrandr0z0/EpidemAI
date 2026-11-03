@@ -1,0 +1,215 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/80 [00:00<?, ?it/s]Loading weights: 100%|██████████| 80/80 [00:00<00:00, 10194.89it/s]
+==============================================================================
+  EIXO 1 — AUDITORIA DO GABARITO (inspeção, não métrica)
+==============================================================================
+
+! Q: Quais sinais definem um caso de síndrome gripal?
+     >>> gabarito desbalanceado (densidades 33% 50% 17%) — a definicao pode estar partida entre eles
+     #148   ` SÍNDROME GRIPAL (SG)
+           Indivíduo com febre, mesmo que referida, acompanhada de tosse ou dor de garganta e com início dos sintomas nos últimos 7 dias.SECRETARIA DE VIGILÂNCIA EM SAÚDE E AMBIENTEMINISTÉRIO DA SAÚDEO
+     #346   Síndrome Gripal (SG) no contexto da vigilância universal d
+           - Indivíduo com quadro respiratório agudo, caracterizado por pelo menos dois dos seguintes sinais e sintomas: febre (mesmo que referida), calafrios, dor de garganta, dor de cabeça, tosse, co
+     #480   }DEFINIÇÃO DE CASO
+           - SG* - indivíduo com febre, mesmo que referida, acompanhada de tosse ou dor de garganta e com início dos sintomas nos últimos sete dias.- Srag - indivíduo com *SG que apresente: dispneia/de
+
+  Q: O que caracteriza um caso de SRAG?
+     #480   }DEFINIÇÃO DE CASO
+           - SG* - indivíduo com febre, mesmo que referida, acompanhada de tosse ou dor de garganta e com início dos sintomas nos últimos sete dias.- Srag - indivíduo com *SG que apresente: dispneia/de
+
+! Q: Quais sinais indicam gravidade em SRAG?
+     >>> nenhum gabarito contem 50%+ dos termos da pergunta (max 20%) — provavel gabarito errado
+     #124   SINAIS DE AGRAVAMENTO (PIORA DO ESTADO CLÍNICO)
+           - Aparecimento de dispneia ou taquipneia (frequência respiratória igual ou acima de 20 incursões por minuto) ou hipoxemia (SpO2 &lt; ou = 94%).- Persistência ou aumento da febre por mais de 
+     #454   Sinais de agravamento (piora do estado clínico)
+           - Aparecimento de dispneia ou taquipneia (frequência respiratória igual ou acima de 20 incursões por minuto) ou hipoxemia - (SpO2 &lt; ou = 94%).- Persistência ou aumento da febre por mais d
+     #480   }DEFINIÇÃO DE CASO
+           - SG* - indivíduo com febre, mesmo que referida, acompanhada de tosse ou dor de garganta e com início dos sintomas nos últimos sete dias.- Srag - indivíduo com *SG que apresente: dispneia/de
+
+  Q: Quais casos devem ser notificados no Sivep-Gripe?
+     #43    ` QUEM NOTIFICA?
+           Profissionais de saúde ou responsáveis pelos serviços de saúde: casos de SG/covid-19 ou casos de covid-19 confirmados laboratorialmente, devendo ser notificados no sistema e-SUS Notifica em 
+     #152   3.6.4 NOTIFICAÇÃO
+           O que deve ser notificado?- Caso de Srag hospitalizado e óbito por Srag: deve ser notificado de forma individual em sistema informatizado específico (Sivep-Gripe).- Caso de SG: deve ser noti
+     #484   } NOTIFICAÇÃO
+           O que deve ser notificado?- Caso de Srag hospitalizado e óbito por Srag - deve ser notificado de forma individual em sistema informatizado específico (Sivep-Gripe).- Caso de SG - deve ser no
+
+  Q: Qual o prazo para notificar um caso de SRAG?
+     #42    ` QUANDO NOTIFICAR?
+           Devem ser notificados dentro do prazo de 24 horas a partir da suspeita inicial do caso ou óbito. A notificação dos laboratórios deve ser realizada no prazo de até 24 horas, contado da data d
+
+  Q: Quando o paciente com SRAG deve ser coletado para teste?
+     #126   ` DIAGNÓSTICO LABORATORIAL
+           A amostra clínica preferencial é a secreção da nasofaringe (SNF). Considerando a influenza sazonal, o período para coleta é preferencialmente até o 7º dia do início dos sintomas, sendo prefe
+     #456   }DIAGNÓSTICO LABORATORIAL
+           A amostra clínica preferencial é a secreção da nasofaringe (SNF). Considerando a influenza sazonal, o período para coleta é preferencialmente de até o sétimo dia do início dos sintomas, send
+     #512   }COLETA DE AMOSTRAS
+           Indicação diante de um caso de síndrome gripal ou síndrome respiratória aguda grave (apresentando ou não fator de risco para complicações), poderão ser coletadas amostras clínicas de secreçã
+
+  Q: Quais são as indicações para internação em UTI?
+     #135   3.5.5 INDICAÇÕES PARA INTERNAÇÃO EM UNIDADE DE TERAPIA INT
+           Instabilidade hemodinâmica persistente (pressão arterial que não respondeu à reposição volêmica - 30 mL/kg nas primeiras 3 horas), indicando uso de amina vasoativa (exemplos: noradrenalina, 
+     #466   } INDICAÇÕES PARA INTERNAÇÃO EM UNIDADE DE TERAPIA INTENSI
+           Instabilidade hemodinâmica persistente (pressão arterial que não respondeu à reposição volêmica (30 mL/kg nas primeiras 3 horas), indicando uso de amina vasoativa (exemplo: noradrenalina, do
+
+  Q: Em que hipótese a internação em UTI é indicada para SRAG?
+     #134   3.5.4 SÍNDROME RESPIRATÓRIA AGUDA GRAVE (SRAG)
+           Para os pacientes com quadro de Srag, recomenda-se:- Indicar internação hospitalar.- Realizar avaliação clínica minuciosa e, de acordo com a indicação, iniciar terapêutica imediata de suport
+     #135   3.5.5 INDICAÇÕES PARA INTERNAÇÃO EM UNIDADE DE TERAPIA INT
+           Instabilidade hemodinâmica persistente (pressão arterial que não respondeu à reposição volêmica - 30 mL/kg nas primeiras 3 horas), indicando uso de amina vasoativa (exemplos: noradrenalina, 
+     #465   }SÍNDROME RESPIRATÓRIA AGUDA GRAVE (SRAG)
+           Para os pacientes com quadro de Srag, recomenda-se:Indicar internação hospitalar.Realizar avaliação clínica minuciosa e, de acordo com a indicação, iniciar terapêutica imediata de suporte, i
+     ... +1 outros
+
+! Q: Quais CID-10 devem ser usados para classificar SRAG por covid?
+     >>> nenhum gabarito contem 50%+ dos termos da pergunta (max 29%) — provavel gabarito errado
+     #112   2.12 CLASSIFICAÇÃO INTERNACIONAL DE DOENÇAS (CID-10) PARA 
+           Desde o início da pandemia, a OMS recomendou o uso emergencial de códigos para propósitos especiais, a fim de documentar ou sinalizar condições que ocorrem no contexto da covid-19 (WHO, 2020
+
+! Q: O que é síndrome pós-covid?
+     >>> gabarito desbalanceado (densidades 100% 50% 50% 50% 50%) — a definicao pode estar partida entre eles
+     #90    2.10 CONDIÇÕES PÓS-COVID
+           A maioria das pessoas infectadas pelo vírus responsável pela covid-19, o SARS-CoV-2, apresentam melhora após a fase aguda da doença. Contudo alguns indivíduos podem sofrer efeitos de longo p
+     #91    ` DEFINIÇÃO DE CASO*
+           As "condições pós-covid" são definidas amplamente como sinais, sintomas e/ou condições que continuam ou se desenvolvem 4 semanas ou mais após a infecção inicial pelo SARS-CoV-2, e não podem 
+     #92    ` MANIFESTAÇÕES CLÍNICAS
+           As "condições pós-covid" abrangem uma ampla gama de problemas de saúde novos, recorrentes ou persistentes que ocorrem em indivíduos infectados previamente pelo SARS-CoV-2. A maior parte dos 
+     ... +2 outros
+
+  Q: O que é síndrome inflamatória multissistêmica?
+     #99    2.11.1 SÍNDROME INFLAMATÓRIA MULTISSISTÊMICA PEDIÁTRICA (S
+           A SIM-P associada à covid-19 é uma complicação associada à doença que pode ocorrer em crianças e adolescentes (idade de 0 a 19 anos). É caracterizada por uma resposta inflamatória tardia e e
+     #104   2.11.2 SÍNDROME INFLAMATÓRIA MULTISSISTÊMICA EM ADULTO (SI
+           A SIM-A é definida como uma complicação inflamatória posterior ao quadro de infecção viral e pode ser potencialmente fatal, com acometimento multissistêmico associado a disfunções orgânicas.
+
+  Q: Quais critérios definem surto de síndrome gripal?
+     #47    2.5.3 SURTO DE SÍNDROME GRIPAL (SG) SUSPEITO PARA COVID-19
+           É considerado como surto de SG suspeito para covid-19 a ocorrência de pelo menos 3 casos de SG em ambientes fechados/restritos, com intervalo de até 7 dias entre as datas de início de sintom
+     #150   3.6.3 VIGILÂNCIA DE SURTO DE SÍNDROME GRIPAL (SG) SUSPEITO
+           Considera-se surto de SG suspeito para influenza a ocorrência de pelo menos 3 casos de SG em ambientes fechados/restritos, com intervalo de até 7 dias entre as datas de início de sintomas do
+     #185   5.2 DEFINIÇÕES
+           Considera-se surto de SG a ocorrência de pelo menos 3 casos de SG em ambientes fechados/ restritos, com intervalo de até 7 dias entre as datas de início de sintomas dos casos e vínculo epide
+     ... +2 outros
+
+  Q: Quais as complicações da leptospirose?
+     #1870  }FASE TARDIA
+           Em aproximadamente 15% dos pacientes com leptospirose, ocorre a evolução para manifestações clínicas graves, que se iniciam após a primeira semana da doença, mas podem aparecer antes, especi
+     #1871  COMPLICAÇÕES
+           A insuficiência renal aguda é uma importante complicação da fase tardia e ocorre em 16% a 40% dos pacientes. A leptospirose causa uma forma peculiar de insuficiência renal aguda, caracteriza
+
+! Q: O que é a peste e como se previne?
+     >>> nenhum gabarito contem 50%+ dos termos da pergunta (max 33%) — provavel gabarito errado
+     #1904  }PESTE BUBÔNICA
+           O quadro clínico apresenta-se com calafrios, cefaleia intensa, febre alta, dores generalizadas, mialgias, anorexia, náuseas, vômitos, confusão mental, congestão das conjuntivas, pulso rápido
+     #1905  }PESTE SEPTICÊMICA PRIMÁRIA
+           Forma muito rara, na qual não há reações ganglionares visíveis. É caracterizada pela presença permanente do bacilo no sangue. O início é fulminante, apresentando febre elevada, pulso rápido,
+     #1917  MEDIDAS DE PREVENÇÃO E CONTROLE
+           São essenciais na prevenção e no controle da peste:- Monitoramento da atividade pestosa: coleta regular de amostras de sangue de cães, para que sejam realizados testes sorológicos de detecçã
+
+  Q: Qual o tratamento da peste?
+     #1910  TRATAMENTO
+           O tratamento com antimicrobianos deve ser instituído precoce e intensivamente, não se devendo aguardar os resultados de exames laboratoriais devido à gravidade e à rapidez da instalação do q
+
+! Q: Como se diagnostica escorpionismo?
+     >>> gabarito desbalanceado (densidades 67% 33%) — a definicao pode estar partida entre eles
+     #2012  }AGENTES CAUSAIS
+           Os escorpiões de importância médica no Brasil pertencem ao gênero Tityus, com quatro espécies principais (Fundação Nacional de Saúde, 2001; Brasil, 2009b):- T. serrulatus (escorpião-amarelo)
+     #2015  DIAGNÓSTICO
+           É eminentemente clínico-epidemiológico, não sendo empregado exame laboratorial de rotina para confirmação do tipo de veneno circulante.Alguns exames complementares são úteis para auxílio no 
+
+! Q: O que é leptospirose e como se transmite?
+     >>> gabarito desbalanceado (densidades 67% 33% 33%) — a definicao pode estar partida entre eles
+     #1865  } DESCRIÇÃO
+           Doença infecciosa febril de início abrupto, cujo espectro clínico pode variar desde um processo inaparente até formas graves.No Brasil, é uma doença endêmica; torna-se epidêmica em períodos 
+     #1866  }AGENTE ETIOLÓGICO
+           Leptospira é o gênero de bactéria responsável por causar a doença. São espiroquetas que podem ser saprófitas de vida livre encontradas em água doce. Dentro do gênero Leptospira, é possível d
+     #1867  } RESERVATÓRIOS
+           Animais sinantrópicos, domésticos e selvagens podem albergar a bactéria. Para a transmissão da leptospirose, os principais reservatórios são os roedores das espécies Rattus norvegicus (rataz
+
+! Q: Qual a definição de caso de dengue no Brasil?
+     >>> gabarito desbalanceado (densidades 40% 20% 60%) — a definicao pode estar partida entre eles
+     #1362  CARACTERÍSTICAS GERAIS
+           As arboviroses são transmitidas pelo mosquito do gênero Aedes, especialmente, a espécie Ae.aegypti. São consideradas um dos principais problemas de saúde pública no mundo, sendo a dengue a d
+     #1372  Dengue com sinais de alarme
+           Os sinais de alarme devem ser pesquisados na conduta clínica e a população deve ser orientada a procurar o serviço de saúde imediatamente na ocorrência deles. Os sinais de alarme são causado
+     #1373  Dengue grave
+           As formas graves de dengue podem manifestar-se com extravasamento de plasma, levando ao choque ou acúmulo de líquidos, com desconforto respiratório, sangramento grave ou sinais de disfunção 
+
+  Q: Quando iniciar o tratamento antiviral na influenza?
+     #130   3.5.1 MANEJO CLÍNICO
+           O uso do antiviral está indicado para todos os casos de Srag e casos de SG associados com condições ou fatores de risco para complicações, devendo ser priorizados para o tratamento precoce: 
+     #461   }MANEJO CLÍNICO
+           O uso do antiviral está indicado para todos os casos de Srag e casos de SG associados com condições ou fatores de risco para complicações, devendo ser priorizadas para o tratamento precoce: 
+
+  8/19 perguntas com alerta no gabarito
+
+==============================================================================
+  EIXO 2 — RANK POR SISTEMA  (1 = primeiro)
+==============================================================================
+  pergunta                                         bm25  denso    rrf   rerank  PIPELINE
+Loading weights:   0%|          | 0/105 [00:00<?, ?it/s]Loading weights: 100%|██████████| 105/105 [00:00<00:00, 19027.95it/s]
+  Quais sinais definem um caso de síndrome gri       11      1      1        1         1
+  O que caracteriza um caso de SRAG?                  1      3      1        1         1
+  Quais sinais indicam gravidade em SRAG?            39      5     12        3         3
+  Quais casos devem ser notificados no Sivep-G        1      1      1        1         1
+  Qual o prazo para notificar um caso de SRAG?       10     50     19        -         7
+  Quando o paciente com SRAG deve ser coletado        1      3      1        3         3
+  Quais são as indicações para internação em U        1      4      1        1         1
+  Em que hipótese a internação em UTI é indica        1      1      1        1         1
+  Quais CID-10 devem ser usados para classific        7      5      3        2         2
+  O que é síndrome pós-covid?                         1      2      1        2         2
+  O que é síndrome inflamatória multissistêmic        1      1      1        1         1
+  Quais critérios definem surto de síndrome gr        1      1      1        1         1
+  Quais as complicações da leptospirose?              1      1      1        1         1
+  O que é a peste e como se previne?                  2      1      1        3         3
+  Qual o tratamento da peste?                         5      2      3        2         2
+  Como se diagnostica escorpionismo?                  1      1      1        3         3
+  O que é leptospirose e como se transmite?          14      2      4        2         2
+  Qual a definição de caso de dengue no Brasil       50     59     52        -         -
+  Quando iniciar o tratamento antiviral na inf        9      4      5        5         5
+
+==============================================================================
+  EIXO 3 — RECALL@k POR SISTEMA
+==============================================================================
+  bm25     @1= 52.6%  @3= 57.9%  @5= 63.2%  @10= 78.9%  @20= 89.5%  @50=100.0%
+  denso    @1= 42.1%  @3= 68.4%  @5= 89.5%  @10= 89.5%  @20= 89.5%  @50= 94.7%
+  rrf      @1= 63.2%  @3= 73.7%  @5= 84.2%  @10= 84.2%  @20= 94.7%  @50= 94.7%
+  rerank   @1= 42.1%  @3= 84.2%  @5= 89.5%  @10= 89.5%  @20= 89.5%  @50= 89.5%
+  pipeline @1= 42.1%  @3= 84.2%  @5= 89.5%  @10= 94.7%  @20= 94.7%  @50= 94.7%
+
+==============================================================================
+  EIXO 4 — DISTRIBUIÇÃO DE FALHA (onde o gabarito cai por sistema)
+==============================================================================
+  bm25     ACERTO=10  LONGE=2  QUASE=2  RERRANK=5
+  denso    ACERTO=8  FORA=1  LONGE=1  QUASE=9
+  rrf      ACERTO=12  FORA=1  QUASE=4  RERRANK=2
+  rerank   ACERTO=8  AUSENTE=2  QUASE=9
+  pipeline ACERTO=8  AUSENTE=1  QUASE=9  RERRANK=1
+
+==============================================================================
+  EIXO 5 — O QUE FOI RECUPERADO NO LUGAR (falhas do denso)
+==============================================================================
+
+  Q: Qual o prazo para notificar um caso de SRAG?
+     gabarito [42]  -> rank denso = 50
+         #154   ENCERRAMENTO DE CASOS DE SG EM UNIDADES SENTINELAS E CASOS O
+         Recomenda-se o encerramento no sistema de informação Sivep-Gripe das investigações referentes aos casos de SG de unidades sentinelas e casos ou óbitos
+         #159   CRITÉRIO DE ENCERRAMENTO DOS CASOS DE SRAG HOSPITALIZADO
+         O caso deve ser encerrado oportunamente, considerando-se as seguintes alternativas:Laboratorial: caso suspeito em que foi realizada coleta de amostra 
+         #465   }SÍNDROME RESPIRATÓRIA AGUDA GRAVE (SRAG)
+         Para os pacientes com quadro de Srag, recomenda-se:Indicar internação hospitalar.Realizar avaliação clínica minuciosa e, de acordo com a indicação, in
+
+  Q: Qual a definição de caso de dengue no Brasil?
+     gabarito [1362, 1372, 1373]  -> rank denso = 59
+         #1416  }ÓBITOS POR DENGUE, ZIKA E CHIKUNGUNYA
+         O cenário epidemiológico da dengue, no Brasil, vem sendo caracterizado pela circulação simultânea dos quatro sorotipos do DENV, que tem sido acompanha
+         #1402  Confirmado por critério laboratorial
+         Em um cenário de cocirculação de DENV, ZIKV e CHIKV, que pode ser realidade em um grande número de municípios no Brasil, se faz necessária a investiga
+         #1369  a) Manifestações clínicas de dengue
+         A dengue é uma doença febril aguda, sistêmica e dinâmica, que pode apresentar um amplo espectro clínico, variando de casos assintomáticos a graves. No
+
+==============================================================================
+  EIXO 6 — LATÊNCIA p50 DO CAMINHO DE PRODUÇÃO
+==============================================================================
+  busca completa:  4067.9 ms | rerank isolado (pool denso-20):  2437.3 ms
+  AGREGADOS @1  42.1%  @3  84.2%  @5  89.5%  |  p50 busca 4067.9 ms  |  p50 rerank 2437.3 ms

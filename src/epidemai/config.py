@@ -18,6 +18,7 @@ Os defaults vêm das MEDIÇÕES, não de suposição:
       compactação (3200 tokens de conversa + 2048 de saída = 5248).
 """
 import os
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -95,6 +96,20 @@ class Settings:
     cross_encoder_model: str = os.environ.get(
         "EPIDEMAI_CROSS_ENCODER", "unicamp-dl/mMiniLM-L6-v2-pt-v2")
     rerank_enabled: bool = _bool("EPIDEMAI_RERANK", True)
+    openvino_model_dir: Path = Path(os.environ.get(
+        "EPIDEMAI_OPENVINO_MODEL",
+        str(RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8")))
+    # Motor de rerank: "openvino" (OpenVINO INT8, padrão quando presente) ou "cross-encoder" (PyTorch).
+    rerank_engine: str = os.environ.get(
+        "EPIDEMAI_RERANK_ENGINE",
+        "openvino" if (RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8" / "openvino_model_int8.xml").is_file() else "cross-encoder")
+    rerank_batch: int = _int("EPIDEMAI_RERANK_BATCH", 20)
+
+
+
+    # HippoRAG: difusão associativa via Personalized PageRank em grafo CSR
+    hippo_enabled: bool = _bool("EPIDEMAI_HIPPO", False)
+    hippo_top_k: int = _int("EPIDEMAI_HIPPO_TOP_K", 5)
     # Alguns rerankers (gte-multilingual, jina-v2) trazem código próprio no
     # repositório HF e exigem trust_remote_code. Desligado por padrão porque
     # isso EXECUTA código baixado da internet — o experimento liga de forma
@@ -155,13 +170,12 @@ class Settings:
     embed_batch: int = _int("EPIDEMAI_EMBED_BATCH", 8)
     top_k_denso: int = _int("EPIDEMAI_TOPK_DENSO", 20)
     top_k_final: int = _int("EPIDEMAI_TOPK_FINAL", 5)
-    # Corte do pool de FUSÃO (depois da RRF). 0 = sem corte (união inteira
-    # BM25-20 ∪ denso-20, ~26-36 docs). Medido (§50.4): com corte em 20 a
-    # resposta da pergunta 18 (BM25 rank 20, RRF 33/33) era descartada antes
-    # do reranker; sem corte o pt-v2 a promove à 5ª posição — a definição de
-    # caso entra no prompt e o @5 vai de 89,5 para 94,7 (@10 = 100) com a
-    # anotação corrigida (§50.1). Custo: +361 ms de rerank (683 -> 1044 ms).
-    top_k_pool: int = _int("EPIDEMAI_TOPK_POOL", 0)
+    # Corte do pool de FUSÃO (depois da RRF e dos filtros de dedup/backmatter).
+    # Medido em 2026-11-02: com dedup de corpo inteiro, todos os 44 chunks ouro
+    # presentes no pool aparecem até a 17ª posição. O corte em 20 elimina os
+    # candidatos negativos residuais (redução de ~35% no volume de pares),
+    # cortando a latência p50 em ~34% com 100% de preservação de acurácia.
+    top_k_pool: int = _int("EPIDEMAI_TOPK_POOL", 20)
     # DEDUPLICAÇÃO do pool por texto quase idêntico, antes do corte. Medido
     # (§50.10): o corpus tem chunk repetido entre guias e dentro da mesma
     # seção ("Confirmado por critério laboratorial" duas vezes, "ENCERRAMENTO
@@ -267,6 +281,22 @@ class Settings:
         "EPIDEMAI_LOG_METADADOS", str(RAIZ / "data" / "logs" / "trafego.jsonl")))
     # Sal do hash. Vazio = `.sal` gerado ao lado do log (0600). Ver telemetria.py.
     log_sal: str = os.environ.get("EPIDEMAI_LOG_SAL", "")
+
+    def __post_init__(self) -> None:
+        if self.rerank_engine not in {"cross-encoder", "openvino"}:
+            raise ValueError(f"rerank_engine inválido: {self.rerank_engine!r}")
+        if self.hippo_enabled and self.fusao != "rrf":
+            raise ValueError("Hippo exige fusao='rrf'")
+        if self.hippo_top_k < 0:
+            raise ValueError("hippo_top_k não pode ser negativo")
+        if "EPIDEMAI_HIPPO_ALPHA" in os.environ:
+            warnings.warn("EPIDEMAI_HIPPO_ALPHA não tem efeito e foi removido",
+                          DeprecationWarning, stacklevel=2)
+        if self.rerank_batch <= 0:
+            raise ValueError("rerank_batch deve ser positivo")
+        if self.top_k_pool < 0:
+            raise ValueError("top_k_pool não pode ser negativo")
+
 
     def garantir_dirs(self) -> None:
         self.index_db.parent.mkdir(parents=True, exist_ok=True)

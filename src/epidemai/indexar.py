@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import fcntl
 import glob
 import hashlib
 import json
@@ -31,10 +32,15 @@ import re
 import sqlite3
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .config import settings
 from .hierarquia import norm, rastrear
+from .index_contract import (
+    CONTEXT_FORMAT_VERSION, SCHEMA_VERSION, IndexIdentity, IndexIncompativel,
+    calcular_corpus_hash, gravar_identidade, validar_indice,
+)
 from .paginas import FICHAS, paginar
 
 MIN_CORPO_PAL = 60
@@ -72,6 +78,38 @@ FRONT_MATTER = {
     "EQUIPE DE COLABORADORES", "FICHA TECNICA", "ELABORACAO", "APRESENTACAO",
     "SUMARIO", "INTRODUÇÃO GERAL",
 }
+
+# Condição clínica por capítulo, para o cabeçalho de escopo (Fase 1).
+# Só as capítulos respiratórios cobertos pelo guia integrado entram aqui;
+# para os demais, o campo `Tipo` é omitido — não se inventa taxonomia.
+_CONDICAO_POR_CAPITULO = {
+    "INFLUENZA SAZONAL": "SRAG",
+    "Influenza sazonal": "SRAG",
+    "COVID-19": "SRAG",
+}
+
+
+def montar_contexto(nomemd: str, trilha: list[str],
+                    fichas: dict[str, dict] | None = None) -> str:
+    """Cabeçalho canônico de escopo do chunk (Contextual Chunking).
+
+    Substitui o breadcrumb antigo (`"{stem}. {' > '.join(trilha)}."`), que
+    levava o nome do arquivo truncado a 40 chars. O guia real vem de
+    `ficha.json` (FICHAS); `fichas` é injetável para o teste não depender do
+    conteúdo do ficha. Campos omitidos não deixam `|` pendente.
+    """
+    fichas = FICHAS if fichas is None else fichas
+    guia = (fichas.get(nomemd) or {}).get("titulo") or nomemd
+    partes = [f"Guia: {guia}"]
+    if len(trilha) >= 2:
+        partes.append(f"Agravo: {trilha[0]}")
+        tipo = _CONDICAO_POR_CAPITULO.get(trilha[0])
+        if tipo:
+            partes.append(f"Tipo: {tipo}")
+        partes.append(f"Seção: {trilha[1]}")
+    else:
+        partes.append(f"Seção: {trilha[0]}")
+    return "[Contexto Clínico: " + " | ".join(partes) + "]"
 
 
 def log(msg: str) -> None:
@@ -262,16 +300,9 @@ def gate(db: sqlite3.Connection) -> bool:
     dig_ruido = [t for t in digitos
                  if not re.match(r"^\d+\.\d+", t) and not re.match(r"^\d+\.\s", t)]
 
-    # PROFUNDIDADE DO CONTEXTO — o gate que faltava.
-    # O gate anterior só checava `contexto IS NOT NULL`, e passou com 2164
-    # chunks de hierarquia de UM nível: o campo existia, o conteúdo não.
-    # Contextual Retrieval não é "ter um prefixo", é o prefixo dizer a qual
-    # capítulo o trecho pertence. Conta-se o separador " > ": um caminho
-    # capítulo > seção tem UM separador. Contei ">" em vez de " > " e levei
-    # um degrau a mais no limiar, o que reprovava um índice correto.
     com_cap = db.execute(
         "SELECT COUNT(*) FROM chunks "
-        "WHERE LENGTH(contexto) - LENGTH(REPLACE(contexto,' > ','')) >= 1").fetchone()[0]
+        "WHERE capitulo IS NOT NULL AND TRIM(capitulo) != ''").fetchone()[0]
     frac = 100 * com_cap / max(tot, 1)
 
     log("\n" + "=" * 66)
@@ -294,12 +325,10 @@ def gate(db: sqlite3.Connection) -> bool:
     if dig_ruido: falhas.append(f"{len(dig_ruido)} títulos-valor-de-tabela")
     if dic: falhas.append("dicionário no índice de usuário")
     if sem_ctx: falhas.append(f"{sem_ctx} chunks sem contexto")
-    # 70% e não 100%: os capítulos pré-textuais (ficha catalográfica, ficha
-    # técnica) não pertencem a nenhum capítulo e ficam com 1 nível de
-    # propósito. Exigir 100% forçaria lixo no prefixo para satisfazer o gate.
-    if frac < 70:
-        falhas.append(f"só {frac:.0f}% dos chunks com capítulo no contexto "
-                      "(Contextual Retrieval inoperante)")
+    try:
+        validar_indice(db)
+    except IndexIncompativel as exc:
+        falhas.append(f"contrato do índice: {exc}")
     if falhas:
         log("\n  >>>>>> REPROVADO: " + "; ".join(falhas))
         return False
@@ -308,7 +337,7 @@ def gate(db: sqlite3.Connection) -> bool:
 
 
 # ---------- principal ----------
-def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
+def _construir_indice(docs: Path, db_path: Path) -> bool:
     log(f"  RAM livre: {ram_livre_mb()} MiB")
     guias = sorted(p for p in docs.glob("Guia*.pdf"))
     dic = next(iter(docs.glob("dicionario*.pdf")), None)
@@ -325,20 +354,8 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
         log(f"  dicionário -> schema do agente: {n} campos (fora do índice)")
 
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    # Índice ATÔMICO: constrói em `.tmp`, curso o gate sobre o banco NOVO e
-    # só então troca o de produção. Antes o `unlink()` aqui destruíava o
-    # índice vigente ANTES de qualquer chunk existir — um abort no meio
-    # (PDF corrompido, OEM em CPU após ~1 h de docling) ou um gate que
-    # reprovava deixava o serviço sem índice: Retriever levanta
-    # FileNotFoundError logo no boot e o `/busca` responde 503 até alguém
-    # reindexar de novo. `os.replace` dentro do mesmo diretório é atômico
-    # no POSIX, então o Retriever nunca vê um banco parcial.
-    tmp = db_path.with_name(db_path.name + ".tmp")
-    if tmp.exists():
-        tmp.unlink()
-    if db_path.exists():
-        log("  índice vigente preservado até o gate aprovar o novo")
-    db = sqlite3.connect(tmp)
+    db = sqlite3.connect(db_path)
+    db.execute("PRAGMA journal_mode=DELETE")
     db.executescript("""
         -- `capitulo` é coluna própria, não extraída do `contexto` na leitura:
         -- a citação mostrada ao usuário precisa do nome da doença, e antes
@@ -364,6 +381,7 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
             if CREDITO.match(tit):
                 continue
             tit = re.sub(r"\s+[a-z]$", "", tit).strip()
+            trilha = [*trilha[:-1], tit]
             if tit.upper().strip() in FRONT_MATTER:
                 front_matter += 1
                 continue
@@ -371,7 +389,7 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
             if contar_palavras(corpo) < MIN_CORPO_PAL:
                 continue
             capitulo = trilha[0] if len(trilha) > 1 else ""
-            ctx = f"{nome}. {' > '.join(trilha)}."
+            ctx = montar_contexto(nome, trilha)
             for j, jan in enumerate(fatiar(corpo)):
                 texto = f"{ctx}\n\n{jan}"
                 cur = db.execute(
@@ -394,24 +412,133 @@ def indexar(docs: Path, db_path: Path, forcar_emb: bool = False) -> bool:
     dest.write_text(json.dumps(FICHAS, ensure_ascii=False, indent=1), encoding="utf-8")
     log(f"  ficha catalográfica -> {dest.name}")
 
+    db.commit()
+    rows = list(db.execute("SELECT id, texto FROM chunks ORDER BY id"))
+    if rows:
+        gravar_identidade(db, IndexIdentity(
+            schema_version=SCHEMA_VERSION,
+            context_format_version=CONTEXT_FORMAT_VERSION,
+            created_at_utc=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            corpus_hash=calcular_corpus_hash(rows),
+            chunk_count=len(rows),
+            embedding_model=None,
+            embedding_revision=None,
+            embed_max_length=None,
+        ))
+        db.commit()
     ok = gate(db)
     db.close()
-    if not ok:
-        # o gate reprova: nenhum índice novo. O vigente continua servindo.
-        tmp.unlink(missing_ok=True)
-        return False
-    os.replace(tmp, db_path)          # troca atômica, segundo a falha
-    if forcar_emb:
-        log("  pré-computando embeddings...")
-        from .retrieval import Retriever
-        Retriever().buscar("warmup", top_k=1)
     return ok
+
+
+class IndexBuildLock:
+    """Lock não bloqueante, mantido pelo workflow até terminar a publicação."""
+
+    def __init__(self, destino: Path):
+        self.path = destino.with_name(destino.name + ".lock")
+        self._arquivo = None
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._arquivo = self.path.open("a+")
+        try:
+            fcntl.flock(self._arquivo.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BaseException:
+            self._arquivo.close()
+            self._arquivo = None
+            raise
+        return self
+
+    def __exit__(self, *_):
+        if self._arquivo is not None:
+            fcntl.flock(self._arquivo.fileno(), fcntl.LOCK_UN)
+            self._arquivo.close()
+            self._arquivo = None
+
+
+def _rejeitar_sidecars(candidato: Path) -> None:
+    for sufixo in ("-wal", "-shm", "-journal"):
+        if Path(str(candidato) + sufixo).exists():
+            raise IndexIncompativel(f"sidecar pendente: {sufixo}")
+
+
+def validar_candidato(candidato: Path) -> IndexIdentity:
+    _rejeitar_sidecars(candidato)
+    db = sqlite3.connect(f"file:{candidato}?mode=ro", uri=True)
+    try:
+        return validar_indice(db)
+    finally:
+        db.close()
+
+
+def construir_candidato(docs: Path, candidato: Path, *,
+                        precomputar_embeddings: bool = False) -> IndexIdentity:
+    """Constrói somente no caminho novo; nunca substitui um arquivo existente."""
+    candidato.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(candidato, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
+    try:
+        if not _construir_indice(docs, candidato):
+            raise IndexIncompativel("construção ou gate do candidato falhou")
+        identity = validar_candidato(candidato)
+        if precomputar_embeddings:
+            from dataclasses import replace
+            from .retrieval import Retriever
+
+            r = Retriever(replace(settings, index_db=candidato), carregar_modelo=False)
+            try:
+                r.carregar_embeddings()
+                model_config = getattr(r._emb_model, "_model_config", None)
+                revisao = getattr(model_config, "_commit_hash", None) or "unknown"
+            finally:
+                r.fechar()
+            with sqlite3.connect(candidato) as db:
+                db.execute("UPDATE index_meta SET embedding_model=?, "
+                           "embedding_revision=?, embed_max_length=? WHERE id=1",
+                           (settings.embedding_model, revisao, settings.embed_max_length))
+            identity = validar_candidato(candidato)
+        return identity
+    except BaseException:
+        candidato.unlink(missing_ok=True)
+        raise
+
+
+def publicar_candidato(candidato: Path, destino: Path) -> IndexIdentity:
+    """Primitiva de publicação; o chamador deve assegurar o gate de benchmark."""
+    if candidato.resolve() == destino.resolve():
+        raise ValueError("candidato e destino devem ser arquivos diferentes")
+    if candidato.parent.resolve() != destino.parent.resolve():
+        raise ValueError("candidato e destino devem estar no mesmo diretório")
+    identity = validar_candidato(candidato)
+    with candidato.open("rb") as arquivo:
+        os.fsync(arquivo.fileno())
+    os.replace(candidato, destino)
+    fd = os.open(destino.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    return identity
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--docs", default=str(settings.docs_dir))
-    ap.add_argument("--db", default=str(settings.index_db))
-    ap.add_argument("--forcar", action="store_true")
+    sub = ap.add_subparsers(dest="comando", required=True)
+    build = sub.add_parser("build")
+    build.add_argument("--docs", default=str(settings.docs_dir))
+    build.add_argument("--output", required=True)
+    build.add_argument("--precomputar-embeddings", action="store_true")
+    validate = sub.add_parser("validate")
+    validate.add_argument("--db", required=True)
+    publish = sub.add_parser("publish")
+    publish.add_argument("--candidate", required=True)
+    publish.add_argument("--db", required=True)
     a = ap.parse_args()
-    sys.exit(0 if indexar(Path(a.docs), Path(a.db), a.forcar) else 1)
+    if a.comando == "build":
+        print(construir_candidato(Path(a.docs), Path(a.output),
+                                  precomputar_embeddings=a.precomputar_embeddings))
+    elif a.comando == "validate":
+        print(validar_candidato(Path(a.db)))
+    else:
+        with IndexBuildLock(Path(a.db)):
+            print(publicar_candidato(Path(a.candidate), Path(a.db)))
