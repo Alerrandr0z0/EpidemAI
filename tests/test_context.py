@@ -204,6 +204,44 @@ class TestFracaoResidual:
         assert "24 horas" in blocos[1].texto
         assert blocos[1].texto.endswith(".")
 
+    def test_fragmento_nao_trunca_numero_decimal_na_fronteira(self):
+        """Não pode casar ponto decimal como fim de frase se o corte cair nele.
+
+        Exemplo: 'Incidência de 12.8% ao ano.' — se o limite cortar em '12.',
+        o ponto NÃO pode ser confundido com fim de frase.
+        """
+        prefixo_fonte = "[Fonte 2] G › C › T\n"
+        frase1 = ("Primeira frase clínica completa recomendando conduta imediata para o paciente grave. " * 3)
+        frase2 = "A taxa de letalidade observada foi de 12.8% no período analisado."
+        corpo = frase1 + frase2
+        espaco_corpo = len(frase1) + len("A taxa de letalidade observada foi de 12.")
+        bloco1_len = len("[Fonte 1] G › C › T\n") + 500
+        limite = bloco1_len + len(prefixo_fonte) + espaco_corpo
+        _, blocos = build_context(
+            [hit(1, corpo="A" * 500), hit(2, corpo=corpo)],
+            limite_caracteres=limite)
+        assert len(blocos) == 2
+        # Deve ter fechado em frase1, NUNCA em '12.'
+        assert blocos[1].texto.endswith("paciente grave.")
+        assert "12." not in blocos[1].texto
+
+    def test_pulado_tabular_cede_vez_ao_proximo_com_frases(self):
+        """Se o primeiro pulado não tiver pontuação válida, tenta o próximo."""
+        tabular = "COLUNA1 COLUNA2 DADO1 DADO2 SEM PONTO FINAL " * 10
+        clinico = ("Recomenda-se isolamento respiratório imediato do paciente. "
+                   "Notificar o caso em até 24 horas à vigilância epidemiológica municipal. ") * 10
+        # Tanto hit 2 (440 chars) quanto hit 3 (1380 chars) estouram a sobra inicial
+        # e vão para pulados. Na 2ª passagem, hit 2 é tabular (sem fim de frase),
+        # então o empacotador deve tentar o hit 3.
+        _, blocos = build_context(
+            [hit(1, corpo="A" * 700),
+             hit(2, corpo=tabular),
+             hit(3, corpo=clinico)],
+            limite_caracteres=1000)
+        assert len(blocos) == 2
+        assert blocos[1].chunk_id == 3
+        assert blocos[1].texto.endswith(".")
+
     def test_modo_break_nao_preenche_residual(self):
         """`break` é o comportamento legado: para no primeiro que não cabe."""
         _, blocos = build_context(

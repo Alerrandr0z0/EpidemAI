@@ -85,6 +85,7 @@ TETO_CARACTERES = None              # ver §54.7: o teto por chunk não compra n
 # fragmento é ruído de chunking e não entra no prompt.
 MIN_SOBRA_RESIDUAL = 250
 MIN_TRECHO_RESIDUAL = 200
+MIN_FRASE_RESIDUAL = 100
 
 # Fim de frase de verdade: `.`/`!`/`?` seguido de espaço/fim, ou uma quebra
 # de linha. O lookahead evita tratar o ponto de "3.5.4" como fim de frase.
@@ -92,19 +93,24 @@ _FIM_DE_FRASE = re.compile(r"[.!?](?=\s|$)|\n")
 
 
 def _fechar_na_frase(texto: str, limite: int) -> str:
-    """Maior prefixo de `texto` (até `limite`) que termina numa frase completa.
+    r"""Maior prefixo de `texto` (até `limite`) que termina numa frase completa.
 
-    Devolve "" se não houver fim de frase depois de `MIN_TRECHO_RESIDUAL`:
+    Varre `_FIM_DE_FRASE` sobre o `texto` completo (e não sobre uma fatia
+    pré-cortada) para que o lookahead `(?=\s|$)` não transforme um ponto
+    decimal no limite do corte ("12.8" -> "12.") em falso fim de frase.
+
+    Devolve "" se não houver fim de frase depois de `MIN_FRASE_RESIDUAL`:
     cortar no meio de uma palavra ou de um número ("24" -> "2") é pior do que
     não incluir o fragmento — o CitationGuard acusaria número sem lastro.
     """
-    trecho = texto[:limite]
     fim = 0
-    for m in _FIM_DE_FRASE.finditer(trecho):
+    for m in _FIM_DE_FRASE.finditer(texto):
+        if m.end() > limite:
+            break
         fim = m.end()
-    if fim < MIN_TRECHO_RESIDUAL:
+    if fim < MIN_FRASE_RESIDUAL:
         return ""
-    return trecho[:fim].rstrip()
+    return texto[:fim].rstrip()
 
 
 
@@ -190,16 +196,18 @@ def build_context(hits: list[SearchHit],
         usados += len(bloco_texto)
 
     # Segunda passagem: se o laço guloso terminou com espaço útil parado e
-    # algum chunk foi pulado por tamanho, o melhor deles cede o começo. Não
-    # roda no `break` (legado) nem quando a sobra não paga um bloco.
+    # algum chunk foi pulado por tamanho, tenta preencher a sobra com o
+    # primeiro pulado que oferecer pelo menos uma frase completa legível.
+    # Não roda no `break` (legado) nem quando a sobra não paga um bloco.
     sobra = limite_caracteres - usados
     if modo != "break" and pulados and sobra >= min_sobra_residual:
-        h = pulados[0]
-        cit = formatar_citacao(h)
-        numero = len(blocos) + 1
-        prefixo = f"[Fonte {numero}] {cit}\n"
-        espaco = sobra - len(prefixo)
-        if espaco >= MIN_TRECHO_RESIDUAL:
+        for h in pulados:
+            cit = formatar_citacao(h)
+            numero = len(blocos) + 1
+            prefixo = f"[Fonte {numero}] {cit}\n"
+            espaco = sobra - len(prefixo)
+            if espaco < MIN_TRECHO_RESIDUAL:
+                continue
             corpo = h.corpo.strip()
             if teto_caracteres:
                 corpo = corpo[:max(0, teto_caracteres - len(prefixo))].rstrip()
@@ -211,6 +219,7 @@ def build_context(hits: list[SearchHit],
                                            pagina=h.pagina,
                                            trecho=corpo[:TRECHO_UI]))
                 usados += len(bloco_texto)
+                break
 
     if not blocos:
         return ("", [])
