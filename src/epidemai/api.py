@@ -15,8 +15,10 @@ supervisor distinguir "processo morreu" de "dependência caiu".
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import threading
 import time
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -29,7 +31,8 @@ from starlette.responses import StreamingResponse
 
 from . import __version__, telemetria
 from .analitico import processar_requisicao_analitica, responder_analitico_stream
-from .deepsearch import BuscaIndisponivel, deepsearch
+from .deepsearch import BuscaIndisponivel, DeepsearchOcupado, PrazoDeepsearchExcedido, deepsearch
+from .config import settings
 from .llm_client import LlmIndisponivel
 from .pipeline import pipeline
 from .roteador import RotaIntencao, avaliar_requisicao
@@ -112,7 +115,7 @@ class Requisicao(BaseModel):
         return dados
 
 
-def exige_indice():
+def exige_indice(req: Requisicao | None = None):
     """Pipeline pronto, ou 503 — como dependência, não como guarda no corpo.
 
     Correção 2026-10-17: o mesmo bloco `if not p.indice_ok: raise HTTPException`
@@ -130,6 +133,14 @@ def exige_indice():
     """
     p = pipeline()
     if not p.indice_ok:
+        if req is not None and not req.imagens:
+            hist = [m.model_dump() for m in req.historico]
+            decisao = avaliar_requisicao(req.mensagem, hist)
+            if decisao.rota == RotaIntencao.DADOS or (
+                decisao.rota == RotaIntencao.FORA_DE_ESCOPO
+                and decisao.escopo.motivo_inelegibilidade is not None
+            ):
+                return p
         raise HTTPException(
             status_code=503,
             detail=f"índice RAG indisponível; rode `python -m epidemai.indexar`: {p.erro_indice}",
@@ -196,6 +207,8 @@ def perguntar(req: Requisicao, p=Depends(exige_indice)) -> dict:
         # pipeline não depende de pydantic nem de nada do SRAGBack.
         resultado = p.responder(req.mensagem, hist, midia=_midia(req))
         ok = True
+    except TimeoutError as e:
+        raise HTTPException(status_code=504, detail="timeout na recuperação RAG") from e
     except LlmIndisponivel as e:
         raise HTTPException(status_code=502, detail=f"falha no LLM: {e}") from e
     except Exception as e:
@@ -381,6 +394,8 @@ def buscar(req: Requisicao, p=Depends(exige_indice)) -> dict:
     hist = [m.model_dump() for m in req.historico] if req.historico else None
     try:
         return p.buscar(req.mensagem, hist)
+    except TimeoutError as e:
+        raise HTTPException(status_code=504, detail="timeout na recuperação RAG") from e
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"falha na recuperação: {e}") from e
 
@@ -401,25 +416,46 @@ def exige_searxng():
     Mesmo padrão de `exige_indice`: resolve ANTES da resposta, para o 503
     sair como status de verdade (e não como stream quebrado)."""
     d = deepsearch()
-    ok, motivo = d.disponivel()
+    timeout = getattr(getattr(d, "cfg", None), "deepsearch_timeout", settings.deepsearch_timeout)
+    deadline = time.monotonic() + timeout
+    if timeout <= 0:
+        raise HTTPException(status_code=504, detail="prazo do deepsearch excedido")
+    ok, motivo = d.disponivel(timeout=min(2.0, timeout))
+    if time.monotonic() >= deadline:
+        raise HTTPException(status_code=504, detail="prazo do deepsearch excedido")
     if not ok:
         raise HTTPException(status_code=503, detail=f"deepsearch indisponível: {motivo}")
-    return d
+    return d, deadline
 
 
 @router.post("/deepsearch")
-def deepsearch_responder(req: RequisicaoDeepsearch, d=Depends(exige_searxng)) -> dict:
+async def deepsearch_responder(req: RequisicaoDeepsearch,
+                               d=Depends(exige_searxng)) -> dict:
     """Busca na web + resposta com lastro e fontes (selo `WEB`).
 
     O selo marca que a fonte não é o corpus do MS: cada `fontes[]` carrega
     `url`, `dominio` e `autoridade` (whitelist §77); `pagina` é sempre
     `null` — o front que já oculta "p. N" quando null não precisa mudar."""
+    d, deadline = d
     t0 = time.perf_counter()
     reg = {"rota": "deepsearch", "msg": req.mensagem}
     ok = False
     try:
-        resultado = d.pesquisar(req.mensagem)
+        restante = deadline - time.monotonic()
+        if restante <= 0:
+            raise PrazoDeepsearchExcedido("prazo total do deepsearch excedido")
+        resultado = await asyncio.wait_for(
+            run_in_threadpool(d.pesquisar, req.mensagem, deadline=deadline),
+            timeout=restante,
+        )
         ok = True
+    except (asyncio.TimeoutError, TimeoutError) as e:
+        raise HTTPException(status_code=504,
+                            detail="prazo do deepsearch excedido") from e
+    except DeepsearchOcupado as e:
+        raise HTTPException(status_code=503, detail="deepsearch ocupado; tente novamente") from e
+    except PrazoDeepsearchExcedido as e:
+        raise HTTPException(status_code=504, detail="prazo do deepsearch excedido") from e
     except BuscaIndisponivel as e:
         raise HTTPException(status_code=503, detail=f"deepsearch indisponível: {e}") from e
     except LlmIndisponivel as e:
@@ -445,23 +481,58 @@ def deepsearch_stream(req: RequisicaoDeepsearch,
     Ordem: `passo` (busca/fetch/pool, com latências) → `inicio` (fontes já
     com url e autoridade) → `delta`... → `aviso_guard` (provisório) → `fim`
     (resposta completa, selo WEB/SEM_RESPOSTA, guard e passos)."""
+    d, deadline = d
     t0 = time.perf_counter()
     reg: dict = {"rota": "deepsearch-stream", "msg": req.mensagem}
     concluiu = False
-    iterador = d.pesquisar_stream(req.mensagem)
+    iterador = d.pesquisar_stream(req.mensagem, deadline=deadline)
+    trava = threading.Lock()
+    abandonado = False
 
     def proximo_evento():
-        try:
-            return next(iterador)
-        except StopIteration:
-            return None
+        with trava:
+            try:
+                return next(iterador)
+            except StopIteration:
+                return None
+
+    def fechar_quando_livre():
+        # O thread que já está dentro de `next()` não pode ser interrompido;
+        # fecha o gerador apenas depois que ele devolver o controle.
+        with trava:
+            try:
+                iterador.close()
+            except Exception:
+                log.exception("deepsearch-stream: falha ao fechar após prazo")
 
     async def gerar():
-        nonlocal concluiu
+        nonlocal concluiu, abandonado
         try:
             while True:
                 try:
-                    evento = await run_in_threadpool(proximo_evento)
+                    restante = deadline - time.monotonic()
+                    if restante <= 0:
+                        raise asyncio.TimeoutError
+                    evento = await asyncio.wait_for(
+                        run_in_threadpool(proximo_evento), timeout=restante)
+                except (asyncio.TimeoutError, TimeoutError):
+                    abandonado = True
+                    reg["erro"] = "prazo_excedido"
+                    yield _sse({"tipo": "erro", "codigo": "prazo_excedido",
+                                "erro": "prazo do deepsearch excedido"})
+                    threading.Thread(target=fechar_quando_livre,
+                                     daemon=True).start()
+                    break
+                except DeepsearchOcupado:
+                    reg["erro"] = "ocupado"
+                    yield _sse({"tipo": "erro", "codigo": "ocupado",
+                                "erro": "deepsearch ocupado; tente novamente"})
+                    break
+                except PrazoDeepsearchExcedido:
+                    reg["erro"] = "prazo_excedido"
+                    yield _sse({"tipo": "erro", "codigo": "prazo_excedido",
+                                "erro": "prazo do deepsearch excedido"})
+                    break
                 except BuscaIndisponivel as e:
                     log.warning("deepsearch-stream: SearXNG caiu: %s", e)
                     reg["erro"] = "BuscaIndisponivel"
@@ -496,10 +567,11 @@ def deepsearch_stream(req: RequisicaoDeepsearch,
                     reg["erro"] = "pipeline"
                 yield _sse(evento)
         finally:
-            try:
-                iterador.close()
-            except Exception:
-                log.exception("deepsearch-stream: falha ao fechar")
+            if not abandonado:
+                try:
+                    iterador.close()
+                except Exception:
+                    log.exception("deepsearch-stream: falha ao fechar")
             reg["total_s"] = round(time.perf_counter() - t0, 2)
             reg["concluiu"] = concluiu
             telemetria.registrar(**reg)
