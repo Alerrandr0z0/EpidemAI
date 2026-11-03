@@ -238,6 +238,59 @@ class LlmClient:
         partes = [p for p in self.chat_stream(mensagens, max_tokens)]
         return "".join(partes)
 
+    def completar_tool(
+        self,
+        mensagens: list[dict],
+        tools: list[dict],
+        max_tokens: int = 200,
+        tool_choice: str | dict[str, Any] = "auto",
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        """Executa chamada estruturada solicitando invocação de ferramenta ao modelo.
+
+        Retorna (nome_da_tool, argumentos_dict) ou (None, None) se nenhuma ferramenta
+        foi acionada ou se a resposta for textual pura.
+        """
+        try:
+            r = httpx.post(
+                f"{self.cfg.llm_url}/chat/completions",
+                json={
+                    "model": self.modelo,
+                    "messages": mensagens,
+                    "tools": tools,
+                    "tool_choice": tool_choice,
+                    "max_tokens": max_tokens,
+                    "temperature": 0.0,
+                    "stream": False,
+                },
+                timeout=min(self.cfg.llm_timeout, 15.0),
+            )
+            if r.status_code != 200:
+                log.warning("LLM tool call devolveu status %d: %s", r.status_code, r.text[:200])
+                return None, None
+
+            dados = r.json()
+            choices = dados.get("choices", [])
+            if not choices:
+                return None, None
+
+            msg = choices[0].get("message", {})
+            tool_calls = msg.get("tool_calls", [])
+            if not tool_calls:
+                return None, None
+
+            primeira_tool = tool_calls[0].get("function", {})
+            nome = primeira_tool.get("name")
+            args_str = primeira_tool.get("arguments", "{}")
+            if isinstance(args_str, dict):
+                args = args_str
+            else:
+                args = json.loads(args_str)
+            return nome, args
+        except Exception as e:
+            log.warning("Falha ao invocar tool calling no LLM: %s", e)
+            return None, None
+
+
 
 # Marcador que `montar_mensagens` usa para separar o contexto recuperado da
 # pergunta do usuário. É um formato NOSSO, e é o que permite desmontá-lo.

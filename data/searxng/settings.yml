@@ -1,0 +1,6 @@
+use_default_settings: true
+server:
+  secret_key: "epidemai-sonda-77"
+  limiter: false
+search:
+  formats: [html, json]

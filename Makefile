@@ -51,7 +51,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar sweep benchmark doctor instalar \
-        limpar-cache status
+        limpar-cache status dev-chat chat chat-parar
 
 # ---------- caminho rápido ----------
 subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
@@ -62,9 +62,10 @@ subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
 	@echo "    cd ../PET-SRAG/SRAGBack && PYTHONPATH=src .venv/bin/python -m uvicorn srag.api.main:app --port 8001"
 	@echo "  Depois:  make doctor"
 
-parar:  ## derruba o serviço e o LLM
+parar:  ## derruba o serviço, o LLM e o chat frontend
 	@$(MAKE) --no-print-directory serve-parar
 	@$(MAKE) --no-print-directory llm-parar
+	@$(MAKE) --no-print-directory chat-parar
 
 reiniciar: parar  ## derruba e sobe de novo
 	@sleep 2
@@ -177,6 +178,23 @@ benchmark:  ## roda os experimentos abertos (rerankers, MonoPTT5)
 
 limpar-cache:  ## apaga os embeddings em cache (recalcula do zero)
 	@rm -f $(CACHE)/emb_*.npy && echo "  cache limpo"
+
+# ---------- interface / chat standalone ----------
+dev-chat: chat  ## atalho para 'make chat'
+
+chat:  ## inicia o SRAGFront no modo Chat Standalone (:5174/chat)
+	@bash tools/dev_chat_ui.sh
+
+chat-parar:  ## derruba o processo do Chat Standalone (Vite na porta 5174)
+	@pids=$$(pgrep -f "[v]ite.*chat" 2>/dev/null || true); \
+	pids_port=$$(lsof -ti:5174 2>/dev/null || true); \
+	todos=$$(echo "$$pids $$pids_port" | tr ' ' '\n' | sort -u | grep -v '^$$' || true); \
+	for p in $$todos; do kill $$p 2>/dev/null || true; done; \
+	for p in $$todos; do \
+	  for i in $$(seq 1 10); do kill -0 $$p 2>/dev/null || break; sleep 0.2; done; \
+	  kill -9 $$p 2>/dev/null || true; \
+	done; \
+	echo "  Chat/Vite parado"
 
 # ---------- diagnóstico ----------
 doctor:  ## verifica a cadeia inteira e diz o que falta
