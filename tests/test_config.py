@@ -80,6 +80,18 @@ def test_configuracao_mypy_ativa_em_pyproject():
         assert m in modulos
 
 
+def test_workflow_ci_configurado_corretamente():
+    from pathlib import Path
+    ci_file = Path(".github/workflows/ci.yml")
+    assert ci_file.is_file(), "ci.yml não existe"
+    conteudo = ci_file.read_text(encoding="utf-8")
+    assert "astral-sh/setup-uv" in conteudo
+    assert "test-fast" in conteudo or 'pytest -m "not slow and not integration"' in conteudo
+    assert "ruff" in conteudo
+    assert "mypy" in conteudo
+
+
+
 
 
 

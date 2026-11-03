@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  qualidade-e-testes:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          version: "latest"
+
+      - name: Configurar Python
+        run: uv python install 3.12
+
+      - name: Sincronizar dependências
+        run: uv sync --all-extras --dev
+
+      - name: Linter (Ruff)
+        run: uv run ruff check src tests experiments
+
+      - name: Checagem de formatação (Ruff)
+        run: uv run ruff format --check src tests experiments
+
+      - name: Checagem de tipos (Mypy)
+        run: uv run mypy src
+
+      - name: Testes rápidos
+        run: uv run pytest -m "not slow and not integration" -v
+
+      - name: Build do pacote
+        run: uv build

@@ -52,7 +52,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
         benchmark doctor instalar limpar-cache status dev-chat chat chat-parar \
-        test-fast test-all build lint format-check type-check
+        test-fast test-all build lint format-check type-check audit
 
 # ---------- caminho rápido ----------
 subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
@@ -180,6 +180,9 @@ format-check:  ## verifica formatação com ruff
 
 type-check:  ## roda checagem estática de tipos com mypy
 	@uv run mypy src
+
+audit:  ## audita vulnerabilidades em dependências
+	@uv run pip-audit
 
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
 AVALIAR_VARIANTES ?= default
