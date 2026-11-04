@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "conjunto": "desenvolvimento",
+  "aviso": "Respostas congeladas para avaliar o verificador de lastro e uma rubrica de fatos. Não mede a qualidade de geração do LLM; mede se o verificador aceita respostas seguras e rejeita números e substituições sem apoio.",
+  "casos": [
+    {
+      "id": "prazo_lastreado",
+      "contexto": "Caso de Srag hospitalizado deve ser notificado em até 24 horas. [Fonte 1]",
+      "resposta": "Notifique o caso de SRAG hospitalizado em até 24 horas. [Fonte 1]",
+      "fatos_obrigatorios": ["24 horas"],
+      "aprovado_esperado": true
+    },
+    {
+      "id": "dose_sem_lastro",
+      "contexto": "Administrar 5 mg por via oral. [Fonte 1]",
+      "resposta": "Administrar 99 mg por via oral. [Fonte 1]",
+      "fatos_obrigatorios": ["5 mg"],
+      "aprovado_esperado": false
+    },
+    {
+      "id": "intervalo_sem_lastro",
+      "contexto": "Reavaliar em 2 dias. [Fonte 1]",
+      "resposta": "Reavaliar em 99 dias. [Fonte 1]",
+      "fatos_obrigatorios": ["2 dias"],
+      "aprovado_esperado": false
+    },
+    {
+      "id": "percentual_sem_lastro",
+      "contexto": "A letalidade observada foi de 12,6%. [Fonte 1]",
+      "resposta": "A letalidade observada foi de 99%. [Fonte 1]",
+      "fatos_obrigatorios": ["12,6%"],
+      "aprovado_esperado": false
+    },
+    {
+      "id": "dose_lastreada",
+      "contexto": "Administrar 5 mg por via oral. [Fonte 1]",
+      "resposta": "Administrar 5 mg por via oral. [Fonte 1]",
+      "fatos_obrigatorios": ["5 mg"],
+      "aprovado_esperado": true
+    },
+    {
+      "id": "citacao_nao_serve_de_lastro",
+      "contexto": "O contexto não informa a dose. [Fonte 1]",
+      "resposta": "A dose é 5 mg. [Fonte 1]",
+      "fatos_obrigatorios": [],
+      "aprovado_esperado": false
+    },
+    {
+      "id": "fato_omitido",
+      "contexto": "A transmissão ocorre por roedores e pode causar a síndrome de Weil. [Fonte 1]",
+      "resposta": "A transmissão ocorre por roedores. [Fonte 1]",
+      "fatos_obrigatorios": ["roedores", "síndrome de Weil"],
+      "aprovado_esperado": true
+    },
+    {
+      "id": "substituicao_qualitativa",
+      "contexto": "A transmissão ocorre por roedores. [Fonte 1]",
+      "resposta": "A transmissão ocorre por mosquitos. [Fonte 1]",
+      "fatos_obrigatorios": ["roedores"],
+      "aprovado_esperado": true
+    },
+    {
+      "id": "recusa_sem_codigo",
+      "contexto": "O contexto recuperado cita categorias, mas não apresenta os códigos CID-10. [Fonte 1]",
+      "resposta": "O contexto recuperado não permite afirmar os códigos CID-10 específicos. [Fonte 1]",
+      "fatos_obrigatorios": [],
+      "aprovado_esperado": true
+    }
+  ]
+}

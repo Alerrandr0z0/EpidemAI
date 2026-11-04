@@ -78,6 +78,7 @@ def carregar_anotacoes(caminho: Path) -> dict:
     if not casos:
         raise ValueError("nenhum caso de evidência")
     return {"conjunto": dados.get("conjunto", "desconhecido"),
+            "rubrica_version": dados.get("rubrica_version", "1.0"),
             "aviso": dados.get("aviso", ""), "casos": casos,
             "recusas": list(dados.get("recusas_esperadas", []))}
 
@@ -293,6 +294,7 @@ def run(evidencia_path: Path, respostas_path: Path, db: Path,
         "commit": commit,
         "worktree_dirty": sujo,
         "conjunto": anotacoes["conjunto"],
+        "rubrica_version": anotacoes["rubrica_version"],
         "aviso": anotacoes["aviso"],
         "evidencia": {
             "resumo": _resumo_evidencia(avaliados),

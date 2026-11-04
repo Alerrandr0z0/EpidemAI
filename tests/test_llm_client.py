@@ -34,6 +34,59 @@ INST = "INSTRUÇÕES"
 CTX = "[Fonte 1] GUIA › CAP › TIT\ncorpo do chunk"
 
 
+@pytest.mark.parametrize("falha", ["eof", "timeout"])
+def test_chat_stream_sinaliza_interrupcao_apos_delta(monkeypatch, falha):
+    import httpx
+    from contextlib import contextmanager
+
+    class Response:
+        status_code = 200
+
+        def iter_lines(self):
+            yield 'data: {"choices":[{"delta":{"content":"parcial"}}]}'
+            if falha == "timeout":
+                raise httpx.ReadTimeout("interrompido")
+
+    @contextmanager
+    def stream(*args, **kwargs):
+        yield Response()
+
+    monkeypatch.setattr(httpx, "stream", stream)
+    it = llm_client.LlmClient().chat_stream([])
+    assert next(it) == "parcial"
+    with pytest.raises(llm_client.LlmIndisponivel):
+        next(it)
+
+
+def test_chat_stream_prazo_absoluto_interrompe_antes_do_proximo_delta(monkeypatch):
+    from contextlib import contextmanager
+    import httpx
+    import time
+
+    tempos = iter([100.0, 101.0, 106.0])
+    monkeypatch.setattr(time, "monotonic", lambda: next(tempos))
+    opcoes = {}
+
+    class Response:
+        status_code = 200
+
+        def iter_lines(self):
+            yield 'data: {"choices":[{"delta":{"content":"primeiro"}}]}'
+            yield 'data: {"choices":[{"delta":{"content":"tardio"}}]}'
+
+    @contextmanager
+    def stream(*args, **kwargs):
+        opcoes.update(kwargs)
+        yield Response()
+
+    monkeypatch.setattr(httpx, "stream", stream)
+    it = llm_client.LlmClient().chat_stream([], deadline=105.0)
+    assert next(it) == "primeiro"
+    assert opcoes["timeout"] == 5.0
+    with pytest.raises(llm_client.LlmIndisponivel, match="prazo"):
+        next(it)
+
+
 def pergunta_enviada(q: str, ctx: str = CTX) -> str:
     """Reproduz exatamente o que `montar_mensagens` manda no turno."""
     return f"Contexto:\n{ctx}\n\nPergunta: {q}"
@@ -475,4 +528,3 @@ class TestToolCalling:
         )
         assert nome == "consultar_dados_srag"
         assert args == {"metrica": "casos_notificados", "filtros": {"anos_epi": [2024]}}
-

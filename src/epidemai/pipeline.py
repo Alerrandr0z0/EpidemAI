@@ -212,26 +212,21 @@ class RagPipeline:
     def recuperar(self, pergunta: str, historico: list[dict] | None = None,
                   trace: RetrievalTrace | None = None,
                   timeout: float | None = None):
-        if self._retriever is None:
-            raise RuntimeError(self.erro_indice or "índice RAG indisponível")
-        adquirido = self._lock.acquire(timeout=timeout if timeout is not None else -1)
-        if not adquirido:
-            raise TimeoutError("tempo limite para acesso à recuperação RAG excedido")
-        t_rec_0 = time.perf_counter()
-        try:
-            if self._retriever._V is None:
-                self._retriever.carregar_embeddings()
-            topico = self._identificar_topico_busca(pergunta, historico)
-            hits = self._retriever.buscar(
-                _ancorar_pergunta(pergunta, historico), topico=topico,
-                trace=trace)
-            telemetria.registrar_span_otel("rag.recuperar", {
-                "latencia_ms": round((time.perf_counter() - t_rec_0) * 1000, 3),
-                "hits": len(hits),
-            })
-            return hits
-        finally:
-            self._lock.release()
+        with telemetria.span_otel("rag.recuperar", {}):
+            if self._retriever is None:
+                raise RuntimeError(self.erro_indice or "índice RAG indisponível")
+            adquirido = self._lock.acquire(timeout=timeout if timeout is not None else -1)
+            if not adquirido:
+                raise TimeoutError("tempo limite para acesso à recuperação RAG excedido")
+            try:
+                if self._retriever._V is None:
+                    self._retriever.carregar_embeddings()
+                topico = self._identificar_topico_busca(pergunta, historico)
+                return self._retriever.buscar(
+                    _ancorar_pergunta(pergunta, historico), topico=topico,
+                    trace=trace)
+            finally:
+                self._lock.release()
 
     def _empacotar(self, pergunta: str, hits,
                    trace: RetrievalTrace | None = None):
@@ -315,7 +310,7 @@ class RagPipeline:
     def _recuperar_seguro(self, pergunta: str, historico: list[dict] | None = None):
         """Chama self.recuperar tolerando mocks/duplos de teste que aceitam só (pergunta)."""
         try:
-            return self.recuperar(pergunta, historico)
+            return self.recuperar(pergunta, historico, timeout=self.cfg.recuperacao_lock_timeout)
         except TypeError as e:
             if "positional argument" in str(e) or "unexpected keyword" in str(e):
                 return self.recuperar(pergunta)

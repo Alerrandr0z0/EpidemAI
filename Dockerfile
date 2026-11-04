@@ -37,9 +37,10 @@ RUN apt-get update \
 COPY pyproject.toml ./
 COPY src/ ./src/
 
-# O índice padrão do PyPy traz torch+CUDA (~2,5 GB). O extra-index traz só a
-# build de CPU, que é o que roda aqui (sem GPU/TPU).
-RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -e .
+# O índice padrão do PyPI traz torch+CUDA (~2,5 GB). O extra-index traz só a
+# build de CPU, que é o que roda aqui (sem GPU/TPU). O extra `openvino` instala
+# o runtime de aceleração do Cross-Encoder em CPU.
+RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ".[openvino]"
 
 EXPOSE 8002
 # start-period generoso: o primeiro /perguntar carrega os embeddings e paga

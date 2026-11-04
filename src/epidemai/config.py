@@ -18,6 +18,7 @@ Os defaults vêm das MEDIÇÕES, não de suposição:
       compactação (3200 tokens de conversa + 2048 de saída = 5248).
 """
 import os
+import math
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -177,6 +178,7 @@ class Settings:
     # Zero mantém a união filtrada completa. Um corte isolado em 20 perdia
     # o chunk ouro 1398 de dengue; ver INVESTIGACAO_ENTITY_RAG_2026-11-03.md.
     top_k_pool: int = _int("EPIDEMAI_TOPK_POOL", 20)
+    recuperacao_lock_timeout: float = _float("EPIDEMAI_RECUPERACAO_LOCK_TIMEOUT", 30.0)
     # DEDUPLICAÇÃO do pool por texto quase idêntico, antes do corte. Medido
     # (§50.10): o corpus tem chunk repetido entre guias e dentro da mesma
     # seção ("Confirmado por critério laboratorial" duas vezes, "ENCERRAMENTO
@@ -285,6 +287,8 @@ class Settings:
     log_sal: str = os.environ.get("EPIDEMAI_LOG_SAL", "")
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.recuperacao_lock_timeout) or self.recuperacao_lock_timeout < 0:
+            raise ValueError("recuperacao_lock_timeout deve ser finito e não negativo")
         if self.rerank_engine not in {"cross-encoder", "openvino"}:
             raise ValueError(f"rerank_engine inválido: {self.rerank_engine!r}")
         if self.hippo_enabled and self.fusao != "rrf":

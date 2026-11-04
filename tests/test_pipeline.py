@@ -347,3 +347,20 @@ def test_pipeline_responder_injeta_topico_em_pergunta_dependente():
     assert "[Tópico em foco: SRAG]" in user_msg
 
 
+
+
+def test_pipeline_recuperar_respeita_timeout_no_lock():
+    import threading
+    import pytest
+    from epidemai.pipeline import RagPipeline
+
+    pipe = RagPipeline.__new__(RagPipeline)
+    pipe.erro_indice = ""
+    pipe._retriever = MagicMock()
+    pipe._lock = threading.Lock()
+    pipe._lock.acquire()
+    try:
+        with pytest.raises(TimeoutError, match="tempo limite"):
+            pipe.recuperar("Quais os sinais de SRAG?", timeout=0.05)
+    finally:
+        pipe._lock.release()

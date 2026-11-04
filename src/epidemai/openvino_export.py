@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+from importlib import metadata
 import json
 import logging
 from pathlib import Path
 import sqlite3
 import shutil
 import sys
+import tempfile
 
 # Insere dependências de exportação se presentes em cache de ferramentas
 export_deps = Path.home() / ".cache" / "epidemai" / "export_deps"
@@ -17,16 +20,95 @@ if export_deps.is_dir() and str(export_deps) not in sys.path:
 log = logging.getLogger(__name__)
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as arquivo:
+        for bloco in iter(lambda: arquivo.read(1024 * 1024), b""):
+            digest.update(bloco)
+    return digest.hexdigest()
+
+
+def _snapshot_sha256(db_path: Path) -> str:
+    """Hash de um snapshot consistente do SQLite, incluindo o WAL.
+
+    O arquivo `.db` sozinho não contém transações ainda no WAL; hashear só
+    ele descreveria um corpus diferente do que a calibração leu. A API
+    `backup` copia o estado visível ao leitor, WAL incluso, sem alterar o
+    banco de origem.
+    """
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as arquivo:
+        destino = Path(arquivo.name)
+    try:
+        origem = sqlite3.connect(f"file:{db_path.resolve()}?mode=ro", uri=True)
+        copia = sqlite3.connect(destino)
+        try:
+            origem.backup(copia)
+        finally:
+            copia.close()
+            origem.close()
+        return _sha256(destino)
+    finally:
+        destino.unlink(missing_ok=True)
+
+
+def metadados_exportacao(db_path: Path, gabarito_path: Path, output_dir: Path,
+                         modelo_id: str, revisao: str | None,
+                         amostras: int,
+                         pares: list[tuple[str, str]] | None = None) -> dict:
+    """Identifica entradas e artefatos, sem atribuir uma revisão desconhecida."""
+    versoes = {}
+    for pacote in ("nncf", "openvino", "optimum-intel", "transformers", "torch"):
+        try:
+            versoes[pacote] = metadata.version(pacote)
+        except metadata.PackageNotFoundError:
+            versoes[pacote] = None
+    arquivos = ("openvino_model_int8.xml", "openvino_model_int8.bin",
+                "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
+                "sentencepiece.bpe.model", "config.json")
+    exclusoes: set[int] = set()
+    try:
+        casos = json.loads(gabarito_path.read_text(encoding="utf-8"))
+        for c in casos:
+            exclusoes.update(c.get("gabarito", []))
+    except (OSError, ValueError):
+        pass
+
+    stats = None
+    if pares:
+        tamanhos = sorted(len(texto) for _, texto in pares)
+        n = len(tamanhos)
+        mediana = (tamanhos[n // 2] if n % 2 != 0
+                   else (tamanhos[n // 2 - 1] + tamanhos[n // 2]) / 2.0)
+        stats = {
+            "min_chars": tamanhos[0],
+            "max_chars": tamanhos[-1],
+            "median_chars": float(mediana),
+        }
+
+    return {
+        "schema_version": 1, "variant": "openvino-int8", "model": modelo_id,
+        "model_revision": revisao,
+        "corpus_sha256": _snapshot_sha256(db_path),
+        "corpus_snapshot": "sqlite-backup",
+        "gabarito_sha256": _sha256(gabarito_path),
+        "gold_exclusions": sorted(exclusoes),
+        "calibration_samples": amostras,
+        "calibration_stats": stats,
+        "dependencies": versoes, "python": sys.version.split()[0],
+        "artefatos_sha256": {nome: _sha256(output_dir / nome) for nome in arquivos
+                              if (output_dir / nome).is_file()},
+    }
+
+
 def gerar_pares_calibracao(
     db_path: Path, gabarito_path: Path, num_amostras: int = 128
 ) -> list[tuple[str, str]]:
     """Gera pares representativos (pergunta, trecho) em português do domínio,
     excluindo estritamente os chunks ouro de avaliação para evitar vazamento."""
     gold_chunks: set[int] = set()
-    if gabarito_path.is_file():
-        casos = json.loads(gabarito_path.read_text(encoding="utf-8"))
-        for c in casos:
-            gold_chunks.update(c.get("gabarito", []))
+    casos = json.loads(gabarito_path.read_text(encoding="utf-8"))
+    for c in casos:
+        gold_chunks.update(c.get("gabarito", []))
 
     con = sqlite3.connect(f"file:{db_path.resolve()}?mode=ro", uri=True)
     cur = con.cursor()
@@ -56,7 +138,7 @@ def gerar_pares_calibracao(
     for i, (_, cap, sec, texto) in enumerate(sampled):
         tema = sec if sec and len(sec) < 50 else (cap if cap and len(cap) < 50 else "vigilância em saúde")
         pergunta = templates[i % len(templates)].format(tema=str(tema).lower())
-        pairs.append((pergunta, texto[:1000]))
+        pairs.append((pergunta, texto))
 
     return pairs
 
@@ -69,6 +151,8 @@ def exportar_openvino_int8(
     num_amostras: int = 128,
 ) -> Path:
     """Executa a exportação do modelo com calibração estática NNCF em PT-BR."""
+    if output_dir.exists() and any(output_dir.iterdir()):
+        raise FileExistsError(f"diretório de exportação não está vazio: {output_dir}")
     import nncf
     from optimum.intel.openvino import OVModelForSequenceClassification, OVQuantizer
     from transformers import AutoTokenizer
@@ -107,8 +191,13 @@ def exportar_openvino_int8(
     if bin_default.is_file() and not bin_int8.is_file():
         shutil.copy(bin_default, bin_int8)
 
+    revisao = getattr(getattr(ov_model, "config", None), "_commit_hash", None)
+    if revisao is None:
+        revisao = getattr(tokenizer, "init_kwargs", {}).get("_commit_hash")
+    meta = metadados_exportacao(db_path, gabarito_path, output_dir, modelo_id,
+                                revisao, len(pares), pares=pares)
     (output_dir / "benchmark-metadata.json").write_text(
-        json.dumps({"variant": "openvino-int8", "model": modelo_id}, ensure_ascii=False),
+        json.dumps(meta, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     log.info("modelo quantizado OpenVINO INT8 salvo com sucesso em %s", output_dir)

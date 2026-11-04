@@ -72,3 +72,23 @@ def test_contrato_schemathesis_buscar_sem_500_ou_nao_tratado(case):
     with patch("epidemai.api.pipeline", return_value=duble_pipeline):
         response = case.call()
         assert response.status_code != 500
+
+
+@schema.include(path="/perguntar").parametrize()
+def test_contrato_schemathesis_perguntar_sem_erro_interno(case):
+    from types import SimpleNamespace
+    from epidemai.roteador import RotaIntencao
+
+    pipeline = MagicMock(spec=RagPipeline)
+    pipeline.indice_ok = True
+    pipeline.responder.return_value = {
+        "resposta": "Sem evidência", "selo": "SEM_RESPOSTA",
+        "guard": {"aprovado": True}, "recuperacao": {"n_hits": 0}, "fontes": [],
+    }
+    with patch("epidemai.api.pipeline", return_value=pipeline), patch(
+        "epidemai.api.avaliar_requisicao", return_value=SimpleNamespace(rota=RotaIntencao.DOCUMENTAL)
+    ):
+        response = case.call()
+        assert response.status_code != 500
+        if response.status_code in (200, 422):
+            case.validate_response(response)

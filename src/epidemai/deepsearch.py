@@ -63,6 +63,23 @@ class BuscaIndisponivel(RuntimeError):
     o LLM é. Não herda de LlmIndisponivel: quem trata sabe responder
     diferente (503 vs 502)."""
 
+
+class PrazoDeepsearchExcedido(TimeoutError):
+    """Orçamento de tempo da requisição de deepsearch esgotado."""
+
+
+class DeepsearchOcupado(RuntimeError):
+    """Limite de requisições concorrentes do deepsearch atingido."""
+
+
+def _tempo_restante(deadline: float | None, limite: float) -> float:
+    if deadline is None:
+        return limite
+    restante = deadline - time.monotonic()
+    if restante <= 0:
+        raise PrazoDeepsearchExcedido("prazo total do deepsearch excedido")
+    return min(restante, limite)
+
 # --- constantes de fetch (medidas são as da sonda; mudar requer medir) -----
 MAX_HTML_BYTES = 3_000_000
 PDF_MAX_CHARS = 200_000
@@ -156,7 +173,7 @@ class BlocoFonte:
 
 # ---------------------------------------------------------------- fetch ----
 
-def _pdf_texto(dados: bytes) -> str:
+def _pdf_texto(dados: bytes, *, deadline: float | None = None) -> str:
     """pdftotext já é dependência do projeto (SIVEP, `indexar.py`); zero nova
     instalação. `-l 60` limita a páginas — o PDF de boletim tem sumário de
     centenas de páginas não relevantes."""
@@ -164,7 +181,8 @@ def _pdf_texto(dados: bytes) -> str:
         tmp.write(dados)
         tmp.flush()
         r = subprocess.run(["pdftotext", "-layout", "-l", "60", tmp.name, "-"],
-                           capture_output=True, check=False, timeout=60)
+                           capture_output=True, check=False,
+                           timeout=_tempo_restante(deadline, 60))
     return (r.stdout or b"").decode("utf-8", errors="replace")
 
 
@@ -186,29 +204,40 @@ def _texto_bs4(html: str) -> str:
     return re.sub(r"\s+", " ", texto or "").strip()
 
 
-def fetch(url: str) -> tuple[bool, str, str]:
+def fetch(url: str, *, deadline: float | None = None) -> tuple[bool, str, str]:
     """(ok, corpo, motivo). PDF vira texto (`__PDF__` prefixado)."""
     try:
-        r = httpx.get(url, headers={"User-Agent": UA}, timeout=FETCH_TIMEOUT_S,
-                      follow_redirects=True)
-        corpo_b = r.content[:MAX_HTML_BYTES]
-        if r.status_code != 200:
-            return False, "", f"http {r.status_code}"
-        ctype = r.headers.get("content-type", "")
+        limite_fetch = time.monotonic() + _tempo_restante(deadline, FETCH_TIMEOUT_S)
+        with httpx.stream("GET", url, headers={"User-Agent": UA},
+                          timeout=_tempo_restante(deadline, FETCH_TIMEOUT_S), follow_redirects=True) as r:
+            if r.status_code != 200:
+                return False, "", f"http {r.status_code}"
+            ctype = r.headers.get("content-type", "")
+            encoding = r.encoding or "utf-8"
+            partes = []
+            tamanho = 0
+            for parte in r.iter_bytes(chunk_size=65536):
+                if time.monotonic() >= limite_fetch:
+                    return False, "", "prazo de download excedido"
+                tamanho += len(parte)
+                if tamanho > MAX_HTML_BYTES:
+                    return False, "", "conteúdo excede limite"
+                partes.append(parte)
+            corpo_b = b"".join(partes)
         if "pdf" in ctype or corpo_b[:5] == b"%PDF-":
-            pdf = _pdf_texto(corpo_b)[:PDF_MAX_CHARS]
+            pdf = _pdf_texto(corpo_b, deadline=deadline)[:PDF_MAX_CHARS]
             if len(pdf.strip()) < 200:
                 return False, "", "pdf ilegível"
             return True, "__PDF__" + pdf, ""
-        return True, corpo_b.decode(r.encoding or "utf-8", errors="replace"), ""
+        return True, corpo_b.decode(encoding, errors="replace"), ""
     except Exception as e:  # noqa: BLE001 — falha de rede é skip registrado
         return False, "", type(e).__name__
 
 
-def coletar_fontes(resultado: ResultadoWeb) -> PaginaWeb:
+def coletar_fontes(resultado: ResultadoWeb, *, deadline: float | None = None) -> PaginaWeb:
     p = PaginaWeb(url=resultado.url, titulo=resultado.titulo[:160],
                   autoridade=autoridade(resultado.url))
-    ok, corpo, motivo = fetch(resultado.url)
+    ok, corpo, motivo = fetch(resultado.url, deadline=deadline)
     if not ok:
         p.skip = motivo
         return p
@@ -563,6 +592,7 @@ class DeepsearchService:
         self.cfg = cfg or settings
         self.llm = llm or LlmClient(self.cfg)
         self.reranker = _Reranker(self.cfg)
+        self._admissao = threading.BoundedSemaphore(1)
 
     def disponivel(self, timeout: float = 2.0) -> tuple[bool, str]:
         if not self.cfg.searxng_url:
@@ -576,11 +606,11 @@ class DeepsearchService:
         except Exception as e:  # noqa: BLE001
             return False, f"SearXNG inacessível: {type(e).__name__}"
 
-    def _buscar(self, consulta: str) -> tuple[list[ResultadoWeb], float]:
+    def _buscar(self, consulta: str, *, deadline: float | None = None) -> tuple[list[ResultadoWeb], float]:
         t0 = time.perf_counter()
         r = httpx.get(f"{self.cfg.searxng_url}/search",
                       params={"q": consulta, "format": "json"},
-                      headers={"User-Agent": UA}, timeout=30)
+                      headers={"User-Agent": UA}, timeout=_tempo_restante(deadline, 30))
         r.raise_for_status()
         res = [ResultadoWeb(url=x.get("url") or "", titulo=x.get("title") or "",
                             resumo=x.get("content") or "")
@@ -589,12 +619,13 @@ class DeepsearchService:
         res = res[: self.cfg.deepsearch_top]
         return res, time.perf_counter() - t0
 
-    def _monta_contexto(self, pergunta: str, consulta: str, passos: dict):
+    def _monta_contexto(self, pergunta: str, consulta: str, passos: dict, *, deadline: float | None = None):
         """(paginas, contexto, blocos) — rota JSON (sem passos progressivos)."""
-        resultados = self._fase_busca(consulta, passos)
-        return self._fase_leitura(resultados, pergunta, consulta, passos)
+        resultados = self._fase_busca(consulta, passos, deadline=deadline)
+        return self._fase_leitura(resultados, pergunta, consulta, passos, deadline=deadline)
 
-    def _fase_busca(self, consulta: str, passos: dict) -> list[ResultadoWeb]:
+    def _fase_busca(self, consulta: str, passos: dict, *,
+                    deadline: float | None = None) -> list[ResultadoWeb]:
         """Fase 1: o motor responde (1–3 s) — o `passo` progressivo §84 sai
         logo após, antes do fetch dominante.
 
@@ -604,27 +635,34 @@ class DeepsearchService:
         reformulação); sonda vazia → motores caídos ("aguarde"), a única
         recuperação real é esperar."""
         t0 = time.perf_counter()
-        resultados, t_busca = self._buscar(consulta)
+        _tempo_restante(deadline, 30)
+        resultados, t_busca = (self._buscar(consulta, deadline=deadline)
+                               if deadline is not None else self._buscar(consulta))
         if not resultados:
-            resultados = self._relaxar_busca(consulta, passos)
+            resultados = self._relaxar_busca(consulta, passos, deadline=deadline)
         passos["busca"] = round(time.perf_counter() - t0, 2)
         passos["resultados"] = len(resultados)
         return resultados
 
-    def _relaxar_busca(self, consulta: str, passos: dict) -> list[ResultadoWeb]:
+    def _relaxar_busca(self, consulta: str, passos: dict, *,
+                       deadline: float | None = None) -> list[ResultadoWeb]:
         """§85.2: vazio do motor → tenta relaxações; se nada, sonda."""
         for k, cand in enumerate(_relaxacoes(consulta), 1):
-            res, _ = self._buscar(cand)
+            _tempo_restante(deadline, 30)
+            res, _ = (self._buscar(cand, deadline=deadline)
+                      if deadline is not None else self._buscar(cand))
             if res:
                 passos["motor_relaxada"] = k
                 passos["consulta_relaxada"] = cand
                 return res
-        res, _ = self._buscar(CONSULTA_SONDA_MOTOR)
+        _tempo_restante(deadline, 30)
+        res, _ = (self._buscar(CONSULTA_SONDA_MOTOR, deadline=deadline)
+                  if deadline is not None else self._buscar(CONSULTA_SONDA_MOTOR))
         passos["motor_sonda"] = "sem_match" if res else "vazio"
         return []
 
     def _fase_leitura(self, resultados: list[ResultadoWeb], pergunta: str,
-                      consulta: str, passos: dict):
+                      consulta: str, passos: dict, *, deadline: float | None = None):
         """Fase 2: fetch → pool BM25 → CE → empacotar (§54.7/§83)."""
         t0 = time.perf_counter()
         # Fetch PARALELO (§82): o sequencial era o maior custo do funil
@@ -632,8 +670,10 @@ class DeepsearchService:
         # páginas NÃO diminui — o top-8 já custou respostas na sonda por
         # loteria do motor (§77: 2 recusas explicadas). Mesmas 12 páginas,
         # 6 por vez; ordem preservada; erro de página vira skip como antes.
+        _tempo_restante(deadline, 600)
         with ThreadPoolExecutor(max_workers=6) as ex:
-            pags = list(ex.map(coletar_fontes, resultados))
+            pags = list(ex.map(lambda r: coletar_fontes(r, deadline=deadline), resultados))
+        _tempo_restante(deadline, 600)
         passos["fetch"] = round(time.perf_counter() - t0, 2)
         passos["paginas"] = len(pags)
         uteis = [p for p in pags if p.chunks]
@@ -654,27 +694,42 @@ class DeepsearchService:
         passos["pool"] = len(pool)
         ordem, scores = [], []
         if pool:
+            _tempo_restante(deadline, 600)
             ordem, scores = self.reranker.rerank(
                 pergunta, pool, dict(docs), paginas=meta,
                 bonus_autoridade=self.cfg.deepsearch_bonus_autoridade)
             ordem = ordem[: self.cfg.deepsearch_top_contexto]
+            _tempo_restante(deadline, 600)
         passos["pool_ce"] = round(time.perf_counter() - t0, 2)
         passos["blocos"] = None          # preenchido após o empacotamento
         contexto, blocos = empacotar(ordem, dict(docs), meta)
         passos["blocos"] = len(blocos)
         return pags, contexto, blocos
 
-    def pesquisar(self, pergunta: str, instructions: str = INSTRUCOES_WEB) -> dict:
-        ok, motivo = self.disponivel()
-        if not ok:
-            raise BuscaIndisponivel(motivo)
+    def pesquisar(self, pergunta: str, instructions: str = INSTRUCOES_WEB, *,
+                  deadline: float | None = None) -> dict:
+        if not self._admissao.acquire(blocking=False):
+            raise DeepsearchOcupado("deepsearch ocupado")
+        try:
+            return self._pesquisar(pergunta, instructions, deadline=deadline)
+        finally:
+            self._admissao.release()
+
+    def _pesquisar(self, pergunta: str, instructions: str = INSTRUCOES_WEB, *,
+                   deadline: float | None = None) -> dict:
+        if deadline is None:
+            deadline = time.monotonic() + self.cfg.deepsearch_timeout
+            ok, motivo = self.disponivel(timeout=_tempo_restante(deadline, 2.0))
+            if not ok:
+                raise BuscaIndisponivel(motivo)
         passos: dict = {}
-        pags, contexto, blocos = self._monta_contexto(pergunta, pergunta, passos)
+        pags, contexto, blocos = self._monta_contexto(pergunta, pergunta, passos, deadline=deadline)
         if not blocos:
             return _payload_sem_resposta("sem match lexical na web",
                                          passos, pags, pergunta=pergunta)
         msgs = montar_mensagens(pergunta, contexto, [], instructions, n_historico=0)
-        resposta = self.llm.chat(msgs)
+        _tempo_restante(deadline, 600)
+        resposta = self.llm.chat(msgs, deadline=deadline)
         if eh_recusa(resposta):
             guard = CitationGuard(contexto).verificar(resposta)
             if _recusa_com_dado(resposta, len(blocos)):
@@ -690,15 +745,28 @@ class DeepsearchService:
         return _payload_web(resposta, blocos, guard, passos, pags)
 
     def pesquisar_stream(self, pergunta: str,
-                         instructions: str = INSTRUCOES_WEB):
+                         instructions: str = INSTRUCOES_WEB, *,
+                         deadline: float | None = None):
+        if not self._admissao.acquire(blocking=False):
+            raise DeepsearchOcupado("deepsearch ocupado")
+        try:
+            yield from self._pesquisar_stream(pergunta, instructions, deadline=deadline)
+        finally:
+            self._admissao.release()
+
+    def _pesquisar_stream(self, pergunta: str,
+                          instructions: str = INSTRUCOES_WEB, *,
+                          deadline: float | None = None):
         """Mesmo protocolo de `/perguntar-stream` (inicio/delta/aviso_guard/fim)
         mais os eventos `passo`: um CEDO (§84, direto após a busca, antes do
         fetch que domina a espera) e um completo antes do `inicio`."""
-        ok, motivo = self.disponivel()
-        if not ok:
-            raise BuscaIndisponivel(motivo)
+        if deadline is None:
+            deadline = time.monotonic() + self.cfg.deepsearch_timeout
+            ok, motivo = self.disponivel(timeout=_tempo_restante(deadline, 2.0))
+            if not ok:
+                raise BuscaIndisponivel(motivo)
         passos: dict = {}
-        resultados = self._fase_busca(pergunta, passos)
+        resultados = self._fase_busca(pergunta, passos, deadline=deadline)
         # §84: PASSO aninhado ({"tipo":"passo","passos":{...}}) — o mesmo
         # formato do `fim`. O formato achatado (**passos) era um furo do
         # §78: a frente esperava `evento.passos` e nunca via progresso no
@@ -706,7 +774,7 @@ class DeepsearchService:
         # dict segue mutando nas fases.
         yield {"tipo": "passo", "passos": {**passos}}
         pags, contexto, blocos = self._fase_leitura(
-            resultados, pergunta, pergunta, passos)
+            resultados, pergunta, pergunta, passos, deadline=deadline)
         if not blocos:
             yield {"tipo": "fim", **_payload_sem_resposta(
                 "sem match lexical na web", passos, pags, pergunta=pergunta)}
@@ -718,7 +786,8 @@ class DeepsearchService:
         parcial, vistos = "", set()
         guard_parcial = CitationGuard(contexto)
         try:
-            for pedaco in self.llm.chat_stream(msgs):
+            _tempo_restante(deadline, 600)
+            for pedaco in self.llm.chat_stream(msgs, deadline=deadline):
                 parcial += pedaco
                 yield {"tipo": "delta", "texto": pedaco}
                 novos = set(guard_parcial

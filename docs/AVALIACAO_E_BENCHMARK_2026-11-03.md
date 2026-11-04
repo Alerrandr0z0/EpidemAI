@@ -1,5 +1,9 @@
 # Avaliação independente, benchmark e deadline — 2026-11-03
 
+> **Registro histórico:** a rubrica e o empacotamento foram alterados após
+> esta execução. Os números abaixo não representam a rubrica 1.1 nem os
+> resultados do código atual; não foram recalculados ou generalizados.
+
 Execução na branch `feat/empacotamento-contexto` (worktree
 `empacotamento-contexto`), com o índice real `data/epidemai.db` (2.192
 chunks). O LLM (`:8081`) não estava no ar; por isso não há medição de

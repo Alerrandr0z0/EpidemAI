@@ -151,16 +151,15 @@ def test_openvino_predict_ordenado_preserva_ordem_original(monkeypatch, tmp_path
 
 
 
-def test_retriever_despacha_para_openvino(monkeypatch):
-    from epidemai.config import Settings
-    from epidemai.retrieval import Retriever
+def test_retriever_despacha_para_openvino(monkeypatch, retriever):
+    from dataclasses import replace
 
-    cfg = Settings(
+    cfg = replace(retriever.cfg,
         rerank_enabled=True,
         rerank_engine="openvino",
-        index_db=Path("data/epidemai.db"),
     )
-    r = Retriever(cfg, carregar_modelo=False)
+    r = retriever
+    r.cfg = cfg
 
     chamadas = []
     class MockOV:
@@ -182,18 +181,18 @@ def test_retriever_despacha_para_openvino(monkeypatch):
     assert r.reranker_status()["loaded"] is True
 
 
-def test_retriever_openvino_fallback_consolida_cross_encoder(monkeypatch):
-    from epidemai.config import Settings
-    from epidemai.retrieval import Retriever
+def test_retriever_openvino_fallback_consolida_cross_encoder(monkeypatch, retriever):
+    from dataclasses import replace
 
-    cfg = Settings(
+    cfg = replace(retriever.cfg,
         rerank_enabled=True,
         rerank_engine="openvino",
         openvino_model_dir=Path("/caminho/inexistente"),
-        index_db=Path("data/epidemai.db"),
     )
-    r = Retriever(cfg, carregar_modelo=False)
+    r = retriever
+    r.cfg = cfg
     monkeypatch.setattr(r, "db", type("MockDB", (), {"execute": lambda *a: [(10, "doc 10")]})())
+    monkeypatch.setattr(r, "_ce", lambda *args: object())
     monkeypatch.setattr(r, "_pontuar", lambda ce, p, c: np.array([1.0], dtype=np.float32))
 
     ordem = r.rerank("pergunta", [10], 1)
@@ -380,6 +379,7 @@ def test_gerar_pares_calibracao_exclui_gabarito(tmp_path):
         assert "chunk 3 " not in texto
 
 
+@pytest.mark.integration
 def test_validacao_end_to_end_openvino_retencao_acuracia():
     import json
     from epidemai.config import Settings

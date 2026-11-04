@@ -366,3 +366,13 @@ def test_cache_com_manifesto_correto_e_reutilizado(retriever):
 
     assert modelo.calls == 1
     assert np.all(retriever._V == 1)
+
+
+def test_ancora_mapeia_indicacao_vacinal_para_a_secao_do_corpus():
+    from epidemai.retrieval import consulta_ancora
+
+    esperado = "indicação vacina influenza"
+    assert consulta_ancora("Quem tem direito à vacina contra influenza?") == esperado
+    assert consulta_ancora(
+        "Quais grupos de risco devem ser vacinados contra influenza?") == esperado
+    assert consulta_ancora("Qual o prazo para notificar um caso de SRAG?") is None

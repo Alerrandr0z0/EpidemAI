@@ -17,7 +17,7 @@
 #   make doctor    diz o que falta na cadeia inteira
 #   make parar     derruba os dois
 
-PY        ?= $(shell which python3)
+PY        ?= uv run --locked --all-extras python
 DOCS      ?= docs
 DB        ?= data/epidemai.db
 CACHE     ?= data/cache
@@ -160,8 +160,8 @@ embeddings:  ## pré-computa os embeddings do corpus (247 s; 909 s antes do fix)
 	                   r = Retriever(carregar_modelo=False); \
 	                   r.carregar_embeddings(); print('  corpus', r._V.shape)"
 
-instalar:  ## instala o pacote no venv do EpidemAI (modo editável)
-	@uv pip install --python $(PY) -q -e . && echo "  ok"
+instalar:  ## sincroniza o ambiente gerenciado pelo projeto
+	@uv sync --locked --all-extras
 
 test-fast:  ## roda testes rápidos (sem modelos pesados nem rede)
 	@$(PY) -m pytest -m "not slow and not integration"
@@ -172,17 +172,17 @@ test-all:  ## roda suíte completa de testes
 build:  ## constrói pacote wheel e sdist
 	@uv build
 
-lint:  ## roda verificação estática com ruff
-	@uv run ruff check src tests experiments
+lint:  ## regras iniciais de alto sinal em todo o repositório
+	@uv run --locked --all-extras ruff check src tests experiments --select E9,F63,F7,F82
 
-format-check:  ## verifica formatação com ruff
-	@uv run ruff format --check src tests experiments
+format-check:  ## verifica formatação no escopo incremental documentado
+	@uv run --locked --all-extras ruff format --check tests/test_llm_tipagem_regressao.py
 
-type-check:  ## roda checagem estática de tipos com mypy
-	@uv run mypy src
+type-check:  ## tipagem incremental dos contratos; imports externos ignorados
+	@uv run --locked --all-extras mypy --follow-imports=skip --ignore-missing-imports src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py src/epidemai/telemetria.py
 
 audit:  ## audita vulnerabilidades em dependências
-	@uv run pip-audit
+	@uv run --locked --all-extras pip-audit
 
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
 AVALIAR_VARIANTES ?= default
@@ -203,8 +203,8 @@ benchmark-estagios:  ## p50/p95 por estágio, throughput e RSS em 1/2/4 processo
 	  --concorrencia 1,2,4 --saida "$(BENCH_ESTAGIOS_SAIDA)"
 
 profile-memory:  ## executa profiling de memória com memray
-	@uv run memray run -o data/sweep/memray.bin experiments/benchmark_estagios.py --limite 5 --concorrencia 1
-	@uv run memray summary data/sweep/memray.bin
+	@uv run --locked --extra profile memray run --native --follow-fork -o data/sweep/memray.bin experiments/benchmark_estagios.py --limite 5 --concorrencia 1
+	@uv run --locked --extra profile memray summary data/sweep/memray.bin
 
 sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"

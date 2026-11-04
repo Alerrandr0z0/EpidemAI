@@ -26,6 +26,131 @@ from epidemai.deepsearch import (INSTRUCOES_WEB, MENSAGEM_SEM_RESPOSTA,
 from epidemai.llm_client import LlmIndisponivel
 
 
+def test_fetch_interrompe_download_ao_ultrapassar_limite(monkeypatch):
+    from contextlib import contextmanager
+    consumidos = []
+
+    class Response:
+        status_code = 200
+        headers = {"content-type": "text/html"}
+        encoding = "utf-8"
+
+        def iter_bytes(self, chunk_size=None):
+            for chunk in (b"abc", b"def", b"nao baixar"):
+                consumidos.append(chunk)
+                yield chunk
+
+    @contextmanager
+    def stream(*args, **kwargs):
+        yield Response()
+
+    monkeypatch.setattr(ds.httpx, "stream", stream)
+    monkeypatch.setattr(ds, "MAX_HTML_BYTES", 5)
+    ok, corpo, motivo = ds.fetch("https://example.org")
+    assert not ok
+    assert motivo == "conteúdo excede limite"
+    assert consumidos == [b"abc", b"def"]
+
+
+def test_fetch_interrompe_resposta_lenta_mesmo_com_dados_continuos(monkeypatch):
+    from contextlib import contextmanager
+    tempos = iter([0.0, 1.0, 8.0])
+    monkeypatch.setattr(ds.time, "monotonic", lambda: next(tempos))
+
+    class Response:
+        status_code = 200
+        headers = {"content-type": "text/html"}
+        encoding = "utf-8"
+
+        def iter_bytes(self, chunk_size=None):
+            yield b"a"
+            yield b"b"
+
+    @contextmanager
+    def stream(*args, **kwargs):
+        yield Response()
+
+    monkeypatch.setattr(ds.httpx, "stream", stream)
+    ok, _, motivo = ds.fetch("https://example.org")
+    assert not ok
+    assert motivo == "prazo de download excedido"
+
+
+def test_busca_limita_timeout_ao_prazo_restante(monkeypatch):
+    capturado = {}
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"results": []}
+
+    def get(*args, **kwargs):
+        capturado.update(kwargs)
+        return Response()
+
+    monkeypatch.setattr(ds.httpx, "get", get)
+    monkeypatch.setattr(ds.time, "monotonic", lambda: 100.0)
+    srv = DeepsearchService()
+    srv._buscar("dengue", deadline=103.0)
+    assert capturado["timeout"] == 3.0
+
+
+def test_busca_nao_inicia_apos_prazo_expirado(monkeypatch):
+    monkeypatch.setattr(ds.time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(ds.httpx, "get", lambda *a, **kw: pytest.fail("chamada após prazo"))
+    with pytest.raises(ds.PrazoDeepsearchExcedido):
+        DeepsearchService()._buscar("dengue", deadline=99.0)
+
+
+def test_relaxacoes_compartilham_prazo_e_param_quando_expira(monkeypatch):
+    srv = DeepsearchService()
+    clock = [100.0]
+    chamadas = []
+    monkeypatch.setattr(ds.time, "monotonic", lambda: clock[0])
+
+    def buscar(consulta, *, deadline=None):
+        chamadas.append(deadline)
+        clock[0] += 2.0
+        return [], 2.0
+
+    monkeypatch.setattr(srv, "_buscar", buscar)
+    with pytest.raises(ds.PrazoDeepsearchExcedido):
+        srv._fase_busca("vigilancia oropouche gestantes Brasil doença", {},
+                        deadline=101.0)
+    assert chamadas == [101.0]
+
+
+def test_pesquisar_propagacao_do_mesmo_prazo_entre_fases(monkeypatch):
+    srv = DeepsearchService()
+    vistos = []
+    monkeypatch.setattr(ds.time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(srv, "disponivel", lambda timeout=2.0: (True, ""))
+    bloco = BlocoFonte(n=1, titulo="Fonte", url="https://gov.br", texto="texto")
+
+    def busca(consulta, passos, *, deadline=None):
+        vistos.append(("busca", deadline))
+        return []
+
+    def leitura(resultados, pergunta, consulta, passos, *, deadline=None):
+        vistos.append(("leitura", deadline))
+        return [], "texto", [bloco]
+
+    class Llm:
+        def chat(self, msgs, *, deadline=None):
+            vistos.append(("llm", deadline))
+            return "Resposta."
+
+    monkeypatch.setattr(srv, "_fase_busca", busca)
+    monkeypatch.setattr(srv, "_fase_leitura", leitura)
+    srv.llm = Llm()
+    assert srv.pesquisar("pergunta")["selo"] == "WEB"
+    assert [etapa for etapa, _ in vistos] == ["busca", "leitura", "llm"]
+    prazos = [prazo for _, prazo in vistos]
+    assert prazos[0] is not None and len(set(prazos)) == 1 and prazos[0] > 100
+
+
 # ---- §83: fatiamento web por frase (chunks ≤ limite) ----
 
 def test_fatiar_web_corta_texto_corrido_no_limite():
@@ -67,7 +192,7 @@ def test_empacotar_nunca_devolve_bloco_zero_com_chunk_frase(monkeypatch):
     srv = DeepsearchService()
     srv.llm = _LlmDublo(["Há transmissão em vacas. [Fonte 1]"])
     monkeypatch.setattr(srv, "disponivel", lambda timeout=2.0: (True, ""))
-    monkeypatch.setattr(srv, "_buscar", lambda c: (
+    monkeypatch.setattr(srv, "_buscar", lambda c, **kw: (
         [ds.ResultadoWeb(url="https://www.who.int/mpox",
                          titulo="Mpox — WHO")], 0.05))
     # TEXTO CORRIDO: uma linha só, como o `_texto_bs4` devolve.
@@ -78,7 +203,7 @@ def test_empacotar_nunca_devolve_bloco_zero_com_chunk_frase(monkeypatch):
     # o dublê percorre _fatiar_web (é a fatia sob teste):
     from epidemai.deepsearch import _fatiar_web
     monkeypatch.setattr(ds, "coletar_fontes",
-                        lambda r: _pagina(r.url, r.titulo, "", fatias=_fatiar_web(linha_unica)))
+                        lambda r, **kw: _pagina(r.url, r.titulo, "", fatias=_fatiar_web(linha_unica)))
 
     # BM25 real e CE trocado por "1º do pool": oque se usa do determinístico
     # é a FATIA (chunks por frase) + empacotar — não o ranking.
@@ -190,12 +315,12 @@ class _LlmDublo:
         self._deltas = deltas
         self._exc = exc
 
-    def chat_stream(self, msgs):
+    def chat_stream(self, msgs, **kwargs):
         if self._exc:
             raise self._exc
         yield from self._deltas
 
-    def chat(self, msgs):
+    def chat(self, msgs, **kwargs):
         return "".join(self._deltas)
 
 
@@ -218,10 +343,10 @@ def _servico(monkeypatch, url="https://www.gov.br/x", titulo="Gov",
     srv.llm = _LlmDublo(list(deltas))
     monkeypatch.setattr(srv, "disponivel", lambda timeout=2.0: (True, ""))
     monkeypatch.setattr(ds, "BM25Lexical", _Bm25Um)
-    monkeypatch.setattr(srv, "_buscar", lambda c: (
+    monkeypatch.setattr(srv, "_buscar", lambda c, **kw: (
         [ds.ResultadoWeb(url=url, titulo=titulo)], 0.05))
     monkeypatch.setattr(ds, "coletar_fontes",
-                        lambda r: _pagina(r.url, r.titulo, chunk))
+                        lambda r, **kw: _pagina(r.url, r.titulo, chunk))
     monkeypatch.setattr(srv.reranker, "rerank",
                         lambda pergunta, pool, textos, paginas=None,
                         bonus_autoridade=0.0: ([0], [1.0]))
@@ -244,6 +369,40 @@ def test_stream_feliz_selo_web_guard_ok(monkeypatch):
     assert fim["fontes"][0]["url"] == "https://www.gov.br/x"
     assert fim["guard"]["aprovado"] is True
     assert fim["resposta"] == "Ok, sem números."
+
+
+def test_cancelar_stream_fecha_gerador_llm(monkeypatch):
+    srv = _servico(monkeypatch)
+    fechado = []
+
+    class Llm:
+        def chat_stream(self, msgs, *, deadline=None):
+            try:
+                yield "parcial"
+                yield "restante"
+            finally:
+                fechado.append(True)
+
+    srv.llm = Llm()
+    stream = srv.pesquisar_stream("pergunta")
+    for evento in stream:
+        if evento["tipo"] == "delta":
+            break
+    stream.close()
+    assert fechado == [True]
+
+
+def test_admissao_limita_requisicoes_e_libera_apos_cancelamento(monkeypatch):
+    srv = _servico(monkeypatch)
+    primeiro = srv.pesquisar_stream("primeiro")
+    assert next(primeiro)["tipo"] == "passo"
+    segundo = srv.pesquisar_stream("segundo")
+    with pytest.raises(ds.DeepsearchOcupado):
+        next(segundo)
+    primeiro.close()
+    terceiro = srv.pesquisar_stream("terceiro")
+    assert next(terceiro)["tipo"] == "passo"
+    terceiro.close()
 
 
 def test_sem_match_lexical_vira_sem_resposta(monkeypatch):
@@ -319,7 +478,7 @@ def test_motor_vazio_tem_mensagem_propria(monkeypatch):
     """0 resultados do SearXNG (engines suspensos por rate-limit, rodada de
     53,3 s do relato): o conselho é tentar de novo, não "refine a pergunta"."""
     srv = _servico(monkeypatch)
-    monkeypatch.setattr(srv, "_buscar", lambda c: ([], 0.05))
+    monkeypatch.setattr(srv, "_buscar", lambda c, **kw: ([], 0.05))
     fim = list(srv.pesquisar_stream("quais os marcos legais de srag?"))[-1]
     assert fim["selo"] == "SEM_RESPOSTA"
     assert fim["motivo"] == "o motor de busca não devolveu resultados"
@@ -358,13 +517,13 @@ def test_feedback_fontes_relacionadas_que_o_modelo_nao_viu(monkeypatch):
     srv.llm = _LlmDublo(["Não encontrei nada relevante. [Fonte 1]"])
     monkeypatch.setattr(srv, "disponivel", lambda timeout=2.0: (True, ""))
     monkeypatch.setattr(ds, "BM25Lexical", _Bm25Vazio)
-    monkeypatch.setattr(srv, "_buscar", lambda c: (
+    monkeypatch.setattr(srv, "_buscar", lambda c, **kw: (
         [ds.ResultadoWeb(url="https://www.gov.br/1", titulo="Decreto 7616"),
          ds.ResultadoWeb(url="https://saude.pr.gov.br/2", titulo="Boletim")],
         0.05))
     monkeypatch.setattr(
         ds, "coletar_fontes",
-        lambda r: _pagina(r.url, r.titulo, "trecho " + r.titulo))
+        lambda r, **kw: _pagina(r.url, r.titulo, "trecho " + r.titulo))
     fim = list(srv.pesquisar_stream("quais os marcos legais?"))[-1]
     rel = fim["feedback"]["fontes_relacionadas"]
     assert [f["titulo"] for f in rel] == ["Decreto 7616", "Boletim"]
@@ -411,7 +570,7 @@ class _SvcDublo:
     def disponivel(self, timeout: float = 2.0):
         return self._disp, "" if self._disp else "SearXNG fora do ar"
 
-    def pesquisar_stream(self, pergunta):
+    def pesquisar_stream(self, pergunta, *, deadline=None):
         yield from self._ev
 
 
@@ -454,6 +613,97 @@ def test_api_deepsearch_stream_contrato(cliente):
     assert fim["selo"] == "WEB"
 
 
+def test_api_deepsearch_timeout_retorna_504(cliente):
+    class Svc(_SvcDublo):
+        def pesquisar(self, pergunta, *, deadline=None):
+            raise ds.PrazoDeepsearchExcedido("prazo esgotado")
+
+    r = cliente(Svc()).post("/deepsearch", json={"mensagem": "dengue?"})
+    assert r.status_code == 504
+    assert "prazo" in r.json()["detail"]
+
+
+def test_api_deepsearch_aplica_teto_rigido_de_tempo(cliente):
+    import time
+    from types import SimpleNamespace
+
+    class Svc(_SvcDublo):
+        cfg = SimpleNamespace(deepsearch_timeout=0.2)
+
+        def pesquisar(self, pergunta, *, deadline=None):
+            time.sleep(0.8)
+            return {"selo": "WEB"}
+
+    inicio = time.monotonic()
+    r = cliente(Svc()).post("/deepsearch", json={"mensagem": "dengue?"})
+    decorrido = time.monotonic() - inicio
+    assert r.status_code == 504
+    assert decorrido < 0.6, decorrido
+
+
+def test_api_deepsearch_stream_aplica_teto_rigido_de_tempo(cliente):
+    import time
+    from types import SimpleNamespace
+
+    class Svc(_SvcDublo):
+        cfg = SimpleNamespace(deepsearch_timeout=0.2)
+
+        def pesquisar_stream(self, pergunta, *, deadline=None):
+            yield {"tipo": "passo", "passos": {}}
+            time.sleep(0.8)
+            yield {"tipo": "fim", "resposta": "tardia"}
+
+    inicio = time.monotonic()
+    r = cliente(Svc()).post("/deepsearch-stream", json={"mensagem": "dengue?"})
+    decorrido = time.monotonic() - inicio
+    eventos = [json.loads(l[6:]) for l in r.text.splitlines()
+               if l.startswith("data: ") and l[6:] != "[DONE]"]
+    assert any(e.get("codigo") == "prazo_excedido" for e in eventos)
+    assert decorrido < 0.6, decorrido
+
+
+def test_api_deepsearch_ocupado_retorna_503(cliente):
+    class Svc(_SvcDublo):
+        def pesquisar(self, pergunta, *, deadline=None):
+            raise ds.DeepsearchOcupado("ocupado")
+
+    r = cliente(Svc()).post("/deepsearch", json={"mensagem": "dengue?"})
+    assert r.status_code == 503
+
+
+def test_api_deepsearch_stream_timeout_emite_erro_explicito(cliente):
+    class Svc(_SvcDublo):
+        def pesquisar_stream(self, pergunta, *, deadline=None):
+            yield {"tipo": "passo", "passos": {}}
+            raise ds.PrazoDeepsearchExcedido("prazo esgotado")
+
+    r = cliente(Svc()).post("/deepsearch-stream", json={"mensagem": "dengue?"})
+    eventos = [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
+    assert any(e.get("tipo") == "erro" and e.get("codigo") == "prazo_excedido" for e in eventos)
+
+
+def test_api_inclui_probe_no_mesmo_prazo(monkeypatch, cliente):
+    from types import SimpleNamespace
+    clock = [100.0]
+    monkeypatch.setattr(api.time, "monotonic", lambda: clock[0])
+    observados = []
+
+    class Svc(_SvcDublo):
+        cfg = SimpleNamespace(deepsearch_timeout=5)
+
+        def disponivel(self, timeout=2.0):
+            clock[0] += 2
+            return True, ""
+
+        def pesquisar(self, pergunta, *, deadline=None):
+            observados.append(deadline)
+            return {}
+
+    r = cliente(Svc()).post("/deepsearch", json={"mensagem": "dengue?"})
+    assert r.status_code == 200
+    assert observados == [105.0]
+
+
 def test_api_searxng_fora_503_antes_do_corpo(cliente):
     c = cliente(_SvcDublo(disponivel=False))
     r = c.post("/deepsearch-stream", json={"mensagem": "x"})
@@ -479,7 +729,7 @@ class _MotorFila:
         self.fallback = fallback
         self.consultas: list[str] = []
 
-    def __call__(self, consulta):
+    def __call__(self, consulta, **kwargs):
         self.consultas.append(consulta)
         if self.fila:
             return self.fila.pop(0)

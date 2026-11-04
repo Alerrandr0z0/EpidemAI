@@ -1,4 +1,5 @@
 from pathlib import Path
+import pytest
 from epidemai.config import Settings
 from epidemai.retrieval import Retriever
 
@@ -34,9 +35,10 @@ def test_pool_sem_bm25_e_sem_corte(retriever, monkeypatch):
     assert trace.pool_rerank == [4, 5, 6]
 
 
-def test_pontuar_repassa_rerank_batch(monkeypatch):
-    cfg = Settings(rerank_batch=16, index_db=Path("data/epidemai.db"))
-    r = Retriever(cfg, carregar_modelo=False)
+def test_pontuar_repassa_rerank_batch(monkeypatch, retriever):
+    from dataclasses import replace
+    r = retriever
+    r.cfg = replace(r.cfg, rerank_batch=16)
 
     monkeypatch.setattr(r, "db", type("MockDB", (), {"execute": lambda *a: [(1, "texto 1"), (2, "texto 2")]})())
 
@@ -51,7 +53,8 @@ def test_pontuar_repassa_rerank_batch(monkeypatch):
     assert captured_batch == 16
 
 
-def test_regressao_acuracia_19_casos_com_pool_20():
+@pytest.mark.integration
+def test_regressao_acuracia_21_casos_com_pool_20():
     import json
     from epidemai.pipeline import RagPipeline
     from epidemai.retrieval import RetrievalTrace
@@ -67,7 +70,7 @@ def test_regressao_acuracia_19_casos_com_pool_20():
 
     todos = json.loads(Path("data/perguntas_dominio_v2.json").read_text())
     casos = [c for c in todos if not c.get("excluir")]
-    assert len(casos) == 19
+    assert len(casos) == 21
 
     acc3, acc5, ctx_acc = 0, 0, 0
     ouro_no_contexto: dict[str, set[int]] = {}
@@ -85,10 +88,10 @@ def test_regressao_acuracia_19_casos_com_pool_20():
         if ouro_no_contexto[c["pergunta"]]:
             ctx_acc += 1
 
-    assert acc3 >= 17
-    assert acc5 >= 18
-    # 4600 chars perdia dois casos; 4800 + fração residual fecha 19/19.
-    assert ctx_acc == 19
+    assert acc3 >= 19
+    assert acc5 >= 20
+    # 21/21 no contexto com as 2 perguntas de vacinação reativadas e gabarito corrigido.
+    assert ctx_acc == 21
     # Os dois casos que perdiam o ouro só no empacotamento: o 126 (coleta de
     # SRAG, pulado por tamanho) e o 1398 (definição de dengue, ~101 chars
     # acima da sobra antiga).
@@ -98,6 +101,7 @@ def test_regressao_acuracia_19_casos_com_pool_20():
         "Qual a definição de caso de dengue no Brasil?"]
 
 
+@pytest.mark.integration
 def test_pool_hibrido_preserva_casos_individuais_do_controle():
     import json
     from dataclasses import replace
@@ -116,7 +120,7 @@ def test_pool_hibrido_preserva_casos_individuais_do_controle():
         assert r.reranker_status()["engine"] == "openvino"
         casos = [c for c in json.loads(Path("data/perguntas_dominio_v2.json").read_text())
                  if not c.get("excluir")]
-        assert len(casos) == 19
+        assert len(casos) == 21
         for caso in casos:
             gold = set(caso["gabarito"])
             rankings = []

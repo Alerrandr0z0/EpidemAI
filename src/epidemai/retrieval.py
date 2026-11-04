@@ -104,6 +104,11 @@ _ANCORAS = (
     # shift/rearranjo (chunk 116); a consulta original não chega nele.
     (("shift", "rearranjo genomico"),
      "variações antigênicas influenza pandemia"),
+    # O corpus titula a lista de grupos prioritários como "INDICAÇÃO" e não
+    # repete "quem tem direito"/"grupos de risco" no corpo (chunk 164). A
+    # âncora usa o vocabulário da seção, não um limiar novo de ranking.
+    (("direito a vacina", "grupos de risco devem ser vacinados"),
+     "indicação vacina influenza"),
 )
 
 
@@ -443,6 +448,8 @@ class Retriever:
                 threads=self.cfg.torch_threads,
                 max_length=self.cfg.rerank_max_length,
                 batch_size=self.cfg.rerank_batch,
+                latency_hint=self.cfg.openvino_latency_hint,
+                cache_dir=self.cfg.openvino_cache_dir,
             )
         return motor
 

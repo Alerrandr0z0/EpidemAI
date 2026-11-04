@@ -53,6 +53,12 @@
       "47": "28e92963efd5732862f4a8e261e28812ddcdde2bdd76fc7f102d90a4bb3ce9dd",
       "482": "fca26ad5bb0a9d51237c8556eafd116317b0d28879b852dd618ef22490870e6b"
     },
+    "Quais grupos de risco devem ser vacinados contra influenza?": {
+      "163": "53c59dc32257fcade436b9cb80bb6ac2f3387e8f7f9af828565a4aaa1bc9c642",
+      "164": "fd14868447fbc41255e29c20d3de47e7d63f9a21597ba5ab090ffae081136013",
+      "493": "17425454d43447d6cca7f7df546211ca8b7c477cdbf233a8dcf9f6cd5a9043b7",
+      "494": "db50d416205db315763f6742262ef63162218fa1283119baeee28c56409b26d2"
+    },
     "Quais sinais definem um caso de síndrome gripal?": {
       "148": "d8c74fb1d9ddbb9ab90e3251664e7df97f0b0741c1444bf4fa0e9e60a4806a84",
       "346": "07f19fd5f10e412f379cadfb3b37edae1d04b89c1cbc047dac6f09aa28dceb2a",
@@ -86,6 +92,12 @@
       "126": "dacd0ebb102ffd79d32659a328927fcfda37160804c80600bdd5e755c7e90a17",
       "456": "85cd8c06f30f85fdbc5c5ce4270648444c479c7a8cd28420fe3bb80fa0014855",
       "512": "5f4a7593119cb2183521b42ff3f309673208efa4e3a33f9e1c7bf3c70a43c6cf"
+    },
+    "Quem tem direito à vacina contra influenza?": {
+      "163": "53c59dc32257fcade436b9cb80bb6ac2f3387e8f7f9af828565a4aaa1bc9c642",
+      "164": "fd14868447fbc41255e29c20d3de47e7d63f9a21597ba5ab090ffae081136013",
+      "493": "17425454d43447d6cca7f7df546211ca8b7c477cdbf233a8dcf9f6cd5a9043b7",
+      "494": "db50d416205db315763f6742262ef63162218fa1283119baeee28c56409b26d2"
     }
   },
   "casos": {

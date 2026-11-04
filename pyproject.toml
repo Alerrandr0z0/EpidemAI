@@ -13,6 +13,8 @@ dependencies = [
     "docling>=2.139",
     "sentence-transformers>=6.1",
     "torch>=2.14",
+    # Mantém torchvision compatível com a distribuição CPU do torch em Linux.
+    "torchvision>=0.29",
     "numpy>=2.0",
     "fastembed>=0.7",
     "onnxruntime>=1.19",
@@ -33,6 +35,8 @@ dependencies = [
 # no caminho de toda pergunta), então um extra "opcional" para ela era
 # documentação enganosa — ninguém em `grep` instala esse extra.
 openvino = ["openvino>=2024.0"]
+observability = ["opentelemetry-api>=1.25", "opentelemetry-sdk>=1.25"]
+profile = ["memray>=1.12; sys_platform == 'linux'"]
 # Suíte de caracterização (tests/, 149 testes coletados, ~1,5 s). Não precisa
 # de modelo, nem de índice, nem de LLM no ar: o `retriever` do conftest troca
 # o lado denso por um vetor determinístico. Sem isso aqui, `pytest` não está
@@ -61,6 +65,15 @@ markers = [
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu", marker = "sys_platform == 'linux'" }
+torchvision = { index = "pytorch-cpu", marker = "sys_platform == 'linux'" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "SIM", "UP"]

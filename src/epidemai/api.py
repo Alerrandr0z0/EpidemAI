@@ -331,6 +331,11 @@ async def perguntar_stream(req: Requisicao, p=Depends(exige_indice)) -> Streamin
             while True:
                 try:
                     evento = await run_in_threadpool(proximo_evento)
+                except TimeoutError:
+                    reg["erro"] = "pipeline"
+                    yield _sse({"tipo": "erro", "codigo": "timeout_recuperacao",
+                                "erro": "timeout na recuperação RAG"})
+                    break
                 except LlmIndisponivel as e:
                     log.warning("stream: LLM indisponível: %s", e)
                     reg["erro"] = "LlmIndisponivel"

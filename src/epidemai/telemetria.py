@@ -30,7 +30,9 @@ import logging
 import os
 import threading
 import time
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
+from typing import Any, Iterator
 
 from .config import settings
 
@@ -70,7 +72,7 @@ def _arquivo(base: Path, dia: str) -> Path:
     return base.with_name(f"{base.stem}-{dia}{base.suffix}")
 
 
-def registrar(**campos) -> None:
+def registrar(**campos: Any) -> None:
     """Chamada única dos endpoints. Falha de log NUNCA vira erro de resposta:
     o log é acessório, o chat não."""
     try:
@@ -109,6 +111,26 @@ def _registrar(base: Path | None, sal_env: str, campos: dict) -> None:
             fh.write(json.dumps(linha, ensure_ascii=False) + "\n")
 
 
+@contextmanager
+def span_otel(nome: str, atributos: dict) -> Iterator[Any]:
+    """Envolve a operação; não registra dados textuais nos atributos."""
+    permitidos = {"latencia_ms", "hits", "n_hits", "chars", "ctx_chars",
+                  "total_s", "recuperacao_s", "status_code", "concluiu", "guard_ok"}
+    try:
+        from opentelemetry import trace
+        contexto = trace.get_tracer("epidemai").start_as_current_span(
+            nome, record_exception=False, set_status_on_exception=False
+        )
+    except Exception:
+        contexto = nullcontext(None)
+    with contexto as span:
+        if span is not None:
+            for chave, valor in atributos.items():
+                if chave in permitidos and type(valor) in (int, float, bool):
+                    span.set_attribute(chave, valor)
+        yield span
+
+
 def registrar_span_otel(nome: str, atributos: dict) -> dict:
     """Emite span OpenTelemetry opcional e sanitizado.
 
@@ -137,4 +159,3 @@ def registrar_span_otel(nome: str, atributos: dict) -> dict:
         "nome": nome,
         "atributos": sanitizados,
     }
-

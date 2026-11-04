@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import subprocess
 import sys
 import time
@@ -22,6 +23,29 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
+
+
+def _metadados_ambiente(db: Path, gabarito: Path) -> dict:
+    from importlib.metadata import PackageNotFoundError, version
+    from epidemai.openvino_export import _sha256, _snapshot_sha256
+
+    versoes = {}
+    for pacote in ("numpy", "openvino", "torch", "transformers", "sentence-transformers"):
+        try:
+            versoes[pacote] = version(pacote)
+        except PackageNotFoundError:
+            versoes[pacote] = None
+    return {
+        "corpus_sha256": _snapshot_sha256(db),
+        "gabarito_sha256": _sha256(gabarito),
+        "python": platform.python_version(),
+        "plataforma": platform.platform(),
+        "processador": platform.processor(),
+        "cpu_count": os.cpu_count(),
+        "variaveis_threads": {chave: os.environ.get(chave) for chave in
+                              ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")},
+        "versoes": versoes,
+    }
 
 
 def _percentis(valores: list[float]) -> dict[str, float]:
@@ -167,9 +191,11 @@ def resumir(workers: list[dict]) -> dict:
     soma_rss = sum(w["rss_kib_pico"] for w in workers)
     return {
         "workers": len(workers),
+        "amostras_por_worker": workers,
         "queries": queries,
         "parede_s": round(parede, 3),
         "throughput_qps": round(queries / parede, 3) if parede else 0.0,
+        "janela_throughput": "máximo do tempo de execução dos workers; inclui primeira consulta",
         "init_s": round(sum(w["init_s"] for w in workers), 3),
         "cold_ms": cold_percentis,
         "warmup_ms": cold_percentis,
@@ -218,6 +244,7 @@ def _benchmark_concorrencia(db: Path, gabarito: Path, cache_dir: Path | None,
                    for c in caminhos]
         resumo = resumir(workers)
         resumo["parede_s"] = round(parede, 3)
+        resumo["janela_throughput"] = "tempo de subprocessos incluindo inicialização e todas as consultas"
         resumo["throughput_qps"] = round(
             sum(w["perguntas"] for w in workers) / parede, 3) if parede else 0.0
         resultado[str(nivel)] = resumo
@@ -268,6 +295,7 @@ def run(db: Path, gabarito: Path, cache_dir: Path | None, repeticoes: int,
         "generated_at_utc": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "commit": commit,
         "worktree_dirty": sujo,
+        "ambiente": _metadados_ambiente(db, gabarito),
         "repeticoes": repeticoes,
         "perguntas_por_worker": len(_carregar_perguntas(gabarito, limite)),
         "cpu_affinity": (sorted(os.sched_getaffinity(0))

@@ -21,6 +21,19 @@ from epidemai.guard import NUMERO, CitationGuard
 
 
 class TestVerificar:
+    @pytest.mark.parametrize("resposta", ["Administrar 99 mg.",
+        "Reavaliar em 99 dias.", "Letalidade de 99%."])
+    def test_valor_clinico_curto_sem_lastro_reprova(self, resposta):
+        v = CitationGuard("Administrar 5 mg.").verificar(resposta)
+        assert not v.aprovado
+        assert "99" in v.numeros_sem_lastro
+
+    def test_referencia_nao_fornece_lastro_a_valor_clinico(self):
+        v = CitationGuard("[Fonte 2] Nenhuma dose informada.").verificar(
+            "Administrar 2 mg. [Fonte 2]")
+        assert not v.aprovado
+        assert v.numeros_sem_lastro == ["2"]
+
     def test_numero_que_existe_no_contexto_aprovado(self):
         g = CitationGuard("Foram notificados 1234 casos de SRAG.")
         assert g.verificar("O guia registra 1234 casos.").aprovado is True

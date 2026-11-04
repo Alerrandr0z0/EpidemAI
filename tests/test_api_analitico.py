@@ -53,6 +53,22 @@ def client(cliente):
     return cliente
 
 
+@pytest.mark.parametrize("rota", ["/perguntar", "/perguntar-stream"])
+def test_indice_indisponivel_nao_bloqueia_consulta_analitica(monkeypatch, rota):
+    import epidemai.api as api
+
+    class SemIndice(DublePipeline):
+        indice_ok = False
+        erro_indice = "indisponível"
+
+    monkeypatch.setattr(api, "pipeline", lambda: SemIndice())
+    client = TestClient(app)
+    resp = client.post(rota, json={"mensagem": "Quantos casos de SRAG em Mossoró?"})
+    assert resp.status_code == 200
+    resp = client.post(rota, json={"mensagem": "O que é influenza?"})
+    assert resp.status_code == 503
+
+
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_perguntar_letalidade_acumulada_retorna_dado(cliente):
     """'Qual é letalidade acumulada atual?' deve emitir cartão com 29,15% e selo DADO_PARCIAL."""

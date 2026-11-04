@@ -126,17 +126,7 @@ class TestOrcamento:
         assert len(contexto) <= 4600
 
     def test_orcamento_e_somente_dos_blocos(self):
-        """O separador `\\n\\n---\\n\\n` (7 chars) não conta no orçamento.
-
-        Consequência real: com N blocos o contexto entregue é até 7·(N-1)
-        chars MAIOR que `limite_caracteres`. É deliberado — cortar o texto do
-        LLM para bater no número exato seria trocar cobertura por precisão de
-        contagem. O teste fixa a diferença para que ninguém "conserte" o
-        orçamento e só depois descubra que 4600 virou 4300 útil.
-
-        (O 7 aqui foi descoberto por este teste: eu escrevi 9, e o default
-        de 4600 é calibrado contra o total entregue, não contra a soma.)
-        """
+        """O separador tem 7 chars e entra no orçamento do contexto final."""
         contexto, blocos = build_context(
             [hit(i, corpo="X" * 100) for i in range(1, 6)],
             limite_caracteres=4600)
@@ -203,6 +193,15 @@ class TestFracaoResidual:
         assert len(blocos) == 2
         assert "24 horas" in blocos[1].texto
         assert blocos[1].texto.endswith(".")
+
+    def test_quebra_de_linha_e_abreviacao_nao_encerram_fragmento(self):
+        from epidemai.context import _fechar_na_frase
+        prefixo = "Registro clínico completo do atendimento. " * 6
+        texto = prefixo + "Administrar 2\n5 mg. Consultar o Dr. Silva."
+        trecho = _fechar_na_frase(texto, texto.index("\n") + 1)
+        assert trecho == prefixo.rstrip()
+        trecho = _fechar_na_frase(texto, texto.index("Dr.") + 3)
+        assert trecho.endswith("5 mg.")
 
     def test_fragmento_nao_trunca_numero_decimal_na_fronteira(self):
         """Não pode casar ponto decimal como fim de frase se o corte cair nele.

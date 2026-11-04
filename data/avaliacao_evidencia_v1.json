@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "rubrica_version": "1.1",
   "conjunto": "desenvolvimento",
   "aviso": "Anotação congelada em 2026-11-03 a partir dos guias. Não é um holdout intocado: as mesmas perguntas orientaram ajustes anteriores de contexto. Serve para regressão por span e para expor lacunas, não para estimar generalização.",
   "casos": [
@@ -62,11 +63,8 @@
     {
       "pergunta": "O que é síndrome pós-covid?",
       "spans": [
-        "4 semanas",
-        [
-          "condições pós-covid",
-          "não podem ser justificadas por um diagnóstico alternativo"
-        ]
+        "4 semanas ou mais após a infecção inicial",
+        "não podem ser justificadas por um diagnóstico alternativo"
       ]
     },
     {
@@ -87,22 +85,18 @@
       "pergunta": "Quem tem direito à vacina contra influenza?",
       "spans": [
         "Crianças na faixa etária de 6 meses a menores de 6 anos",
-        [
-          "Gestantes",
-          "Puérperas",
-          "Idosos"
-        ]
+        "Gestantes",
+        "Puérperas",
+        "Idosos"
       ]
     },
     {
       "pergunta": "Quais grupos de risco devem ser vacinados contra influenza?",
       "spans": [
         "Crianças na faixa etária de 6 meses a menores de 6 anos",
-        [
-          "Gestantes",
-          "Puérperas",
-          "Idosos"
-        ]
+        "Gestantes",
+        "Puérperas",
+        "Idosos"
       ]
     },
     {

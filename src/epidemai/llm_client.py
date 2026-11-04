@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+from typing import Any
 
 import httpx
 
@@ -184,7 +186,8 @@ class LlmClient:
         except Exception:  # noqa: BLE001 - probe nunca deve derrubar o status
             return False
 
-    def chat_stream(self, mensagens: list[dict], max_tokens: int = MAX_TOKENS_NOMINAL):
+    def chat_stream(self, mensagens: list[dict], max_tokens: int = MAX_TOKENS_NOMINAL,
+                    *, deadline: float | None = None):
         """Itera o texto conforme o modelo o produz.
 
         Por que (§54): com `stream: False` o cliente espera a resposta inteira
@@ -204,6 +207,18 @@ class LlmClient:
         no primeiro (role) e None no fim. Devolve string (não delta) para o
         consumidor acumular.
         """
+        try:
+            yield from self._chat_stream_http(mensagens, max_tokens, deadline)
+        except httpx.HTTPError as exc:
+            raise LlmIndisponivel(f"falha de transporte do LLM: {type(exc).__name__}") from exc
+
+    def _chat_stream_http(self, mensagens: list[dict], max_tokens: int,
+                          deadline: float | None = None):
+        timeout = self.cfg.llm_timeout
+        if deadline is not None:
+            timeout = min(timeout, deadline - time.monotonic())
+            if timeout <= 0:
+                raise LlmIndisponivel("prazo total do LLM excedido")
         with httpx.stream(
             "POST", f"{self.cfg.llm_url}/chat/completions",
             json={
@@ -213,29 +228,33 @@ class LlmClient:
                 "temperature": 0.1,
                 "stream": True,
             },
-            timeout=self.cfg.llm_timeout,
+            timeout=timeout,
         ) as r:
             if r.status_code != 200:
                 r.read()
                 raise LlmIndisponivel(f"LLM devolveu {r.status_code}: {r.text[:200]}")
             for linha in r.iter_lines():
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise LlmIndisponivel("prazo total do LLM excedido")
                 if not linha or not linha.startswith("data: "):
                     continue
                 corpo = linha[6:].strip()
                 if corpo == "[DONE]":
-                    break
+                    return
                 try:
                     delta = json.loads(corpo)["choices"][0]["delta"].get("content")
                 except (json.JSONDecodeError, KeyError, IndexError, TypeError):
                     continue
                 if delta:
                     yield delta
+            raise LlmIndisponivel("stream do LLM terminou sem [DONE]")
 
-    def chat(self, mensagens: list[dict], max_tokens: int = MAX_TOKENS_NOMINAL) -> str:
+    def chat(self, mensagens: list[dict], max_tokens: int = MAX_TOKENS_NOMINAL,
+             *, deadline: float | None = None) -> str:
         """Resposta completa. Acumula o stream — mesma saída, metade da espera
         percebida. Fica aqui (e não só o stream) porque o resto do sistema e os
         experimentos medidos (§51, e2e) consomem string."""
-        partes = [p for p in self.chat_stream(mensagens, max_tokens)]
+        partes = [p for p in self.chat_stream(mensagens, max_tokens, deadline=deadline)]
         return "".join(partes)
 
     def completar_tool(

@@ -185,7 +185,8 @@ def build_context(hits: list[SearchHit],
             prefixo = f"[Fonte {numero}] {cit}\n"
             if len(bloco_texto) > teto_caracteres:
                 bloco_texto = prefixo + corpo[:teto_caracteres - len(prefixo)].rstrip()
-        if usados + len(bloco_texto) > limite_caracteres:
+        separador = 7 if blocos else 0
+        if usados + separador + len(bloco_texto) > limite_caracteres:
             if modo == "break":
                 break
             pulados.append(h)
@@ -193,7 +194,7 @@ def build_context(hits: list[SearchHit],
         blocos.append(ContextBlock(texto=bloco_texto, citacao=cit,
                                    chunk_id=h.chunk_id,
                                    pagina=h.pagina, trecho=corpo[:TRECHO_UI]))
-        usados += len(bloco_texto)
+        usados += separador + len(bloco_texto)
 
     # Segunda passagem: se o laço guloso terminou com espaço útil parado e
     # algum chunk foi pulado por tamanho, tenta preencher a sobra com o
@@ -205,7 +206,8 @@ def build_context(hits: list[SearchHit],
             cit = formatar_citacao(h)
             numero = len(blocos) + 1
             prefixo = f"[Fonte {numero}] {cit}\n"
-            espaco = sobra - len(prefixo)
+            separador = 7 if blocos else 0
+            espaco = sobra - separador - len(prefixo)
             if espaco < MIN_TRECHO_RESIDUAL:
                 continue
             corpo = h.corpo.strip()
@@ -218,7 +220,7 @@ def build_context(hits: list[SearchHit],
                                            chunk_id=h.chunk_id,
                                            pagina=h.pagina,
                                            trecho=corpo[:TRECHO_UI]))
-                usados += len(bloco_texto)
+                usados += separador + len(bloco_texto)
                 break
 
     if not blocos:
