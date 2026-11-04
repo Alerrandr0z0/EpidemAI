@@ -16,7 +16,7 @@ Comando:
 ```bash
 make avaliar-evidencia
 # ou
-PYTHONPATH=src ~/rvenv/bin/python experiments/avaliar_evidencia.py
+PYTHONPATH=src uv run --locked --all-extras python experiments/avaliar_evidencia.py
 ```
 
 A anotação congelada está em `data/avaliacao_evidencia_v1.json` (21 casos

@@ -1,0 +1,1019 @@
+{
+  "aviso": "Anotação congelada em 2026-11-03 a partir dos guias. Não é um holdout intocado: as mesmas perguntas orientaram ajustes anteriores de contexto. Serve para regressão por span e para expor lacunas, não para estimar generalização.",
+  "commit": "79f419ea1590bd9e17fb202495a4e29827dcf4c9",
+  "complete": true,
+  "conjunto": "desenvolvimento",
+  "entradas": {
+    "evidencia_sha256": "80a9f843eb13e652e67810fd9910dc8f4b0a36087cc8f015e7535ab5f16bfd32",
+    "indice_snapshot_sha256": "3c106b476e57ecbd73e6e736e94a74f3325b3a776a44433fe9a7c8acd1cf9188",
+    "respostas_sha256": "630fbe39ceaed75968307428506ffbf30503c0ac05e4422f9686911cec616180"
+  },
+  "evidencia": {
+    "casos": [
+      {
+        "chunks_contexto": [
+          346,
+          480,
+          450,
+          185
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Vigilância das Síndromes Gripais › Síndrome Gripal (SG) no contexto da vigilância universal da covid-19:\n- Indivíduo com quadro respiratório agudo, caracterizado por pelo menos dois dos seguintes sinais e sintomas: febre (mesmo que referida), calafrios, dor de garganta, dor de cabeça, tosse, coriza, distúrbios olfativos ou distúrbios gustativos.- } em crianças: além dos itens anteriores, considera-se também obstrução nasal, na ausência de outro diagnóstico específico;- } em idosos: deve-se considerar também critérios específicos de agravamento como sincope, confusão mental, sonolência excessiva, irritabilidade e inapetência;Observação: na suspeita de covid-19, a febre pode estar ausente e sintomas gastrointestinais (diarreia) podem estar presentes.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }DEFINIÇÃO DE CASO\n- SG* - indivíduo com febre, mesmo que referida, acompanhada de tosse ou dor de garganta e com início dos sintomas nos últimos sete dias.- Srag - indivíduo com *SG que apresente: dispneia/desconforto respiratório OU pressão persistente no tórax OU saturação de O 2 menor que 95% em ar ambiente OU coloração azulada dos lábios ou rosto.Para efeito de notificação no Sivep-Gripe, devem ser considerados os casos de Srag hospitalizados ou os óbitos por Srag independentemente de hospitalização.- Em indivíduos com mais de 6 meses de vida, a SG é caracterizada por febre de início súbito, mesmo que referida, acompanhada de tosse ou dor de garganta, e pelo menos um dos seguintes sintomas: cefaleia, mialgia ou artralgia.- Em indivíduos com menos de 6 meses de vida, a SG é caracterizada por febre de início súbito, mesmo que referida, e sintomas respiratórios.\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › MANIFESTAÇÕES CLÍNICAS\nClassicamente o quadro clínico da influenza sazonal tem início súbito, com sintomas de síndrome gripal (SG) como febre, coriza, tosse seca, dor de garganta, dores musculares e articulares, dor de cabeça, fadiga (cansaço) e prostração. Geralmente, tem resolução espontânea em aproximadamente sete dias, embora a tosse, o mal-estar e a fadiga possam permanecer por algumas semanas (CDC, 2022; WHO, 2022).Em crianças com menos de 2 anos de idade, considera-se também como caso de SG: febre de início súbito (mesmo que referida) e sintomas respiratórios (tosse, coriza e obstrução nasal), na ausência de outro diagnóstico específico.Algumas pessoas podem ter vômitos e diarreia, embora isso seja mais comum em crianças do que em adultos.Em alguns casos, principalmente em indivíduos com fatores e/ou condições de risco, a gripe pode evoluir para síndrome respiratória aguda grave (Srag).\n\n---\n\n[Fonte 4] Guia - Vigilância integrada da Covid-19, › VIGILÂNCIA DE SURTO DE SÍNDROME GRIPAL (SG) POR VÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA › 5.2 DEFINIÇÕES\nConsidera-se surto de SG a ocorrência de pelo menos 3 casos de SG em ambientes fechados/ restritos, com intervalo de até 7 dias entre as datas de início de sintomas dos casos e vínculo epidemiológico estabelecido.São considerados, para esse fim, como ambientes fechados/restritos:- Instituições de longa permanência (ILP), por exemplo: asilos e clínicas de repouso.- Unidade prisional ou correcional.- Bases militares.- O mesmo setor de um serviço de saúde, por exemplo: UTI, enfermaria, entre outros.- A mesma turma em uma creche ou escola.- População albergada.- Dormitórios coletivos.- Uma mesma unidade ou setor de uma instituição/empresa ou correlatos (exceto serviços de saúde) (Brasil, 2023c, 2023k).A partir da ocorrência de um surto de SG em ambientes fechados/restritos, 100% dos casos devem ser testados para covid-19. A testagem pode ser realizada por RT-qPCR ou TR-Ag, a depender da disponibilidade local.A partir do resultado da testagem realizada para os casos de SG, a confirmação de 3 casos de SG pelo SARS-CoV-2 é definida como surto de covid-19.Para influenza, independentemente do período ou da situação epidemiológica, é preconizada a coleta de pelo menos 3 amostras aleatórias dos casos de SG, até o 7º dia do início dos sintomas, sendo preferencialmente entre o 3º e o 5º dia do início dos sintomas, as quais devem ser testadas para influenza por RT-PCR em tempo real.A positividade para influenza em uma única amostra já caracteriza a identificação de surto por vírus influenza (com exceção de ambientes hospitalares, conforme mostrado a seguir).",
+        "contexto_chars": 4488,
+        "contexto_sha256": "aed8ff1ee2b9e11b2e44ca74574e99d947ca533249b3f751b6dda8d6dca7bfd6",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais sinais definem um caso de síndrome gripal?",
+        "spans": [
+          [
+            "acompanhada de tosse ou dor de garganta"
+          ],
+          [
+            "cefaleia, mialgia ou artralgia"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 261.709,
+          "denso": 16.987,
+          "filtros": 7.162,
+          "hippo": 0.001,
+          "rerank": 1927.362,
+          "total": 2213.488
+        }
+      },
+      {
+        "chunks_contexto": [
+          480,
+          28,
+          30,
+          99
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }DEFINIÇÃO DE CASO\n- SG* - indivíduo com febre, mesmo que referida, acompanhada de tosse ou dor de garganta e com início dos sintomas nos últimos sete dias.- Srag - indivíduo com *SG que apresente: dispneia/desconforto respiratório OU pressão persistente no tórax OU saturação de O 2 menor que 95% em ar ambiente OU coloração azulada dos lábios ou rosto.Para efeito de notificação no Sivep-Gripe, devem ser considerados os casos de Srag hospitalizados ou os óbitos por Srag independentemente de hospitalização.- Em indivíduos com mais de 6 meses de vida, a SG é caracterizada por febre de início súbito, mesmo que referida, acompanhada de tosse ou dor de garganta, e pelo menos um dos seguintes sintomas: cefaleia, mialgia ou artralgia.- Em indivíduos com menos de 6 meses de vida, a SG é caracterizada por febre de início súbito, mesmo que referida, e sintomas respiratórios.\n\n---\n\n[Fonte 2] Guia - Vigilância integrada da Covid-19, › COVID-19 › ` MANIFESTAÇÕES CLÍNICAS\nA infecção pelo SARS-CoV-2 pode variar de casos assintomáticos e manifestações clínicas leves até quadros moderados, graves e críticos, sendo necessária atenção especial aos sinais e sintomas que indicam piora do quadro clínico e exijam a hospitalização do paciente.Os sinais e sintomas mais comuns na infecção por SARS-CoV-2 incluem: febre ou calafrios, tosse, fadiga, anorexia, dispneia, mialgia e dor de cabeça. Outros sintomas não específicos, como dor de garganta, congestão nasal ou coriza, e dor de cabeça, também foram reportados por casos confirmados de covid-19. Sintomas gastrointestinais como náusea, vômito ou diarreia, às vezes ocorrendo antes da febre ou do início de sinais e sintomas do trato respiratório inferior, também foram relatados na infecção por SARS-CoV-2, bem como a ocorrência de anosmia (perda de olfato) e ageusia (perda de paladar), antes do início dos sintomas respiratórios (WHO, 2023e; CDC, 2023a).SECRETARIA DE VIGILÂNCIA EM SAÚDE E AMBIENTEMINISTÉRIO DA SAÚDEDe forma geral, os casos podem ser classificados em (Brasil, 2022c; WHO, 2023e):- Casos assintomáticos: são caracterizados por teste laboratorial positivo para covid-19 e ausência de sintomas compatíveis com a covid-19.- Casos leves: são caracterizados pela presença de qualquer um dos vários sinais e sintomas de covid-19 descritos anteriormente, como febre, tosse, dor de garganta, mal-estar, dor de cabeça, mialgia, náusea, vômito, diarreia, anosmia, ageusia), mas sem apresentação de dispneia ou imagem de tórax alterada.- Casos moderados: podem ser caracterizados pela presença de evidência de doença no trato respiratório inferior durante o exame clínico ou imagem clínica, mas apresentam saturação de oxigênio (SpO2) ≥94% em ar ambiente.- Casos graves: são aqueles que apresentam uma Srag (indivíduo com quadro de síndrome gripal que apresente dispneia/desconforto respiratório ou pressão persistente no tórax ou SpO2 ≤94% em ar ambiente ou coloração azulada de lábios ou rosto).Para crianças, os principais sintomas incluem taquipneia (maior ou igual a 70 incursões respiratórias por minuto (irpm) para menores de 1 ano, e maior ou igual a 50 irpm para crianças maiores de 1 ano), hipoxemia, desconforto respiratório, alteração da consciência, desidratação, dificuldade para se alimentar, lesão miocárdica, elevação de enzimas hepáticas, disfunção da coagulação, rabdomiólise, cianose central ou SpO2 &lt;90-92% em repouso e ar ambiente, letargia, convulsões, dificuldade de alimentação/recusa alimentar.- Os casos críticos apresentam manifestações como síndrome do desconforto respiratório agudo, sepse, choque séptico, trombose aguda e/ou disfunção de múltiplos órgãos.\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.3.1 DIAGNÓSTICO CLÍNICO\nO quadro clínico inicial da doença é caracterizado por uma SG.O diagnóstico pode ser feito por investigação clínico-epidemiológica, anamnese e exame físico do paciente, caso este apresente sinais e sintomas característicos da covid-19. Deve-se considerar o histórico de contato próximo ou domiciliar nos 7 dias anteriores ao aparecimento dos sinais e dos sintomas com pessoas já confirmadas para covid-19.Também se deve suspeitar de casos clínicos típicos sem vínculo epidemiológico claramente identificável. Essas informações devem ser registradas no prontuário do paciente para eventual investigação epidemiológica.Q\n\n---\n\n[Fonte 4] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.11.1 SÍNDROME INFLAMATÓRIA MULTISSISTÊMICA PEDIÁTRICA (SIM-P)\nA SIM-P associada à covid-19 é uma complicação associada à doença que pode ocorrer em crianças e adolescentes (idade de 0 a 19 anos).",
+        "contexto_chars": 4699,
+        "contexto_sha256": "4d08c308e7b03584b46636e5c45251c773b22afa1a9dba4ab23018819883ff88",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "O que caracteriza um caso de SRAG?",
+        "spans": [
+          [
+            "dispneia/desconforto respiratório"
+          ],
+          [
+            "saturação de O 2 menor que 95%"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.316,
+          "denso": 14.364,
+          "filtros": 6.15,
+          "hippo": 0.001,
+          "rerank": 685.777,
+          "total": 706.807
+        }
+      },
+      {
+        "chunks_contexto": [
+          124,
+          454,
+          125,
+          480
+        ],
+        "contexto": "[Fonte 1] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › SINAIS DE AGRAVAMENTO (PIORA DO ESTADO CLÍNICO)\n- Aparecimento de dispneia ou taquipneia (frequência respiratória igual ou acima de 20 incursões por minuto) ou hipoxemia (SpO2 &lt; ou = 94%).- Persistência ou aumento da febre por mais de 3 dias ou retorno após 48 horas de período afebril (pode indicar pneumonite primária pelo vírus influenza ou secundária a uma infecção bacteriana).- Alteração do sensório (confusão mental, sonolência, letargia).- Hipotensão arterial (sistólica abaixo de 90 mmHg e/ou diastólica abaixo de 60 mmHg).- Diurese abaixo de 400 mL em 24 horas.- Exacerbação dos sintomas gastrointestinais em crianças.- Desidratação.- Exacerbação de doença preexistente (doença pulmonar obstrutiva crônica - Dpoc, cardiopatia ou outras doenças com repercussão sistêmica).- Miosite comprovada por aumento da creatinofosfoquinase - CPK (≥2 a 3 vezes).- Elevação da creatinina sérica acima de 2,0 mg/dL (Brasil, 2023k).Alerta: considerar necessidade de hospitalização quando ocorrerem sinais de agravamento em pacientes que apresentem condições e fatores de risco para complicação por influenza.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › Sinais de agravamento (piora do estado clínico)\n- Aparecimento de dispneia ou taquipneia (frequência respiratória igual ou acima de 20 incursões por minuto) ou hipoxemia - (SpO2 &lt; ou = 94%).- Persistência ou aumento da febre por mais de três dias ou retorno após 48 horas de período afebril (pode indicar pneumonite primária pelo vírus influenza ou secundária a uma infecção bacteriana).- Alteração do sensório (confusão mental, sonolência, letargia).- Hipotensão arterial (sistólica abaixo de 90 mmHg e/ou diastólica abaixo de 60 mmHg).- Diurese abaixo de 400 mL em 24 horas.- Exacerbação dos sintomas gastrointestinais em crianças.- Desidratação.- Exacerbação de doença preexistente (doença pulmonar obstrutiva crônica - Dpoc, cardiopatia ou outras doenças com repercussão sistêmica).- Miosite comprovada por aumento da creatinofosfoquinase - CPK (≥2 a 3 vezes).- Elevação da creatinina sérica acima de 2,0 mg/dL.ALERTA: considerar necessidade de hospitalização quando ocorrerem sinais de agravamento em pacientes que apresentem condições e fatores de risco para complicação por influenza.\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › SINAIS DE AGRAVAMENTO NA CRIANÇA\n- Persistência ou retorno da febre.- Taquipneia com aumento do esforço respiratório (batimento de asas do nariz, tiragem intercostal, supra/subesternal, supraclavicular, subcostal, contração da musculatura acessória da respiração e movimento paradoxal do abdome).- Bradipneia e ritmo respiratório irregular (colapso respiratório iminente).- Gemidos expiratórios (colapso alveolar e de pequenas vias aéreas ocasionado pelo fechamento da glote na expiração na tentativa de aumento da capacidade residual funcional pulmonar).- Estridor inspiratório (obstrução de vias aéreas superiores).- Sibilos e aumento do tempo expiratório (obstrução de vias aéreas inferiores).- Palidez cutânea e hipoxemia (SpO2 &lt; ou = 94%).- Alteração do nível de consciência (irritabilidade ou apatia) (Brasil, 2023l).Os parâmetros de avaliação dos sinais vitais em crianças e adolescentes são diferentes dos adultos.Os valores normais de frequência cardíaca (FC) e frequência respiratória (FR) em crianças e adolescentes de acordo com a faixa etária estão disponíveis no Anexo 3 deste Guia.GUIA DE VIGILÂNCIA INTEGRADA DA COVID-19, INFLUENZA E OUTROSVÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }DEFINIÇÃO DE CASO\n- SG* - indivíduo com febre, mesmo que referida, acompanhada de tosse ou dor de garganta e com início dos sintomas nos últimos sete dias.- Srag - indivíduo com *SG que apresente: dispneia/desconforto respiratório OU pressão persistente no tórax OU saturação de O 2 menor que 95% em ar ambiente OU coloração azulada dos lábios ou rosto.Para efeito de notificação no Sivep-Gripe, devem ser considerados os casos de Srag hospitalizados ou os óbitos por Srag independentemente de hospitalização.- Em indivíduos com mais de 6 meses de vida, a SG é caracterizada por febre de início súbito, mesmo que referida, acompanhada de tosse ou dor de garganta, e pelo menos um dos seguintes sintomas: cefaleia, mialgia ou artralgia.- Em indivíduos com menos de 6 meses de vida, a SG é caracterizada por febre de início súbito, mesmo que referida, e sintomas respiratórios.",
+        "contexto_chars": 4590,
+        "contexto_sha256": "95becaa0ba3bfac2eb817ea2f5431d1dd9632bf0d1e6e2dfc66b83915a5c29cb",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 3,
+          "spans_total": 3
+        },
+        "pergunta": "Quais sinais indicam gravidade em SRAG?",
+        "spans": [
+          [
+            "hipoxemia"
+          ],
+          [
+            "alteração do sensório"
+          ],
+          [
+            "hipotensão arterial"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 1.925,
+          "denso": 14.16,
+          "filtros": 4.524,
+          "hippo": 0.001,
+          "rerank": 637.849,
+          "total": 658.744
+        }
+      },
+      {
+        "chunks_contexto": [
+          484,
+          43,
+          44,
+          345
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › } NOTIFICAÇÃO\nO que deve ser notificado?- Caso de Srag hospitalizado e óbito por Srag - deve ser notificado de forma individual em sistema informatizado específico (Sivep-Gripe).- Caso de SG - deve ser notificado somente nos locais já predefinidos como unidades sentinelas de SG, os dados são inseridos no sistema informatizado específico (Sivep-Gripe). É estabelecida a coleta de 20 amostras semanais, em dias distintos da semana.- Surto de SG - deve ser notificado de forma agregada no módulo de surto do Sistema de Informação de Agravos de Notificação (Sinan NET), assinalando, no campo Código do Agravo/Doença da Ficha de Investigação de Surto, o CID J06. Nos casos de surtos, a vigilância epidemiológica local deverá ser prontamente notificada/informada.Os casos de surto de SG que evoluírem para forma grave, de acordo com a definição de caso de Srag, deverão ser notificados individualmente no sistema Sivep-Gripe.O que não deve ser notificado? Casos isolados de SG (ou seja, casos identificados em locais que não são oficialmente unidades sentinelas de SG), com ou sem fator de risco para complicações pela doença, inclusive aqueles para os quais foi administrado o antiviral. Quando casos isolados de SG forem atendidos em unidades sentinelas e triados para coleta de amostras, devem ser registrados no Sivep-Gripe.\n\n---\n\n[Fonte 2] Guia - Vigilância integrada da Covid-19, › COVID-19 › ` QUEM NOTIFICA?\nProfissionais de saúde ou responsáveis pelos serviços de saúde: casos de SG/covid-19 ou casos de covid-19 confirmados laboratorialmente, devendo ser notificados no sistema e-SUS Notifica em https://notifica.saude.gov.br/login.Unidades de vigilância sentinela de SG: casos de SG devem seguir os fluxos já estabelecidos para a vigilância da influenza e de outros vírus respiratórios, devendo ser notificados no Sivep-Gripe em https://sivepgripe.saude.gov.br/sivepgripe/.Profissionais de saúde ou responsáveis pelos hospitais públicos ou privados: casos de Srag hospitalizados devem ser notificados no Sivep-Gripe em https://sivepgripe.saude.gov.br/sivepgripe/.Unidades de Vigilância em Saúde do Trabalhador, unidades de atenção primária, consultórios, clínicas, centros de atendimento, pronto atendimento, Serviços Especializados em Engenharia de Segurança e em Medicina do Trabalho (SESMT): além dos sistemas citados, os casos de covid-19 relacionados ao trabalho também devem ser notificados no Sinan-Net.\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › COVID-19 › E QUANDO FOR ÓBITO?\nOs óbitos por Srag, independentemente de hospitalização, devem ser notificados no Sivep-Gripe em https://sivepgripe.saude.gov.br/sivepgripe/. O registro do óbito também deve ocorrer, obrigatoriamente, no Sistema de Informações sobre Mortalidade (SIM).Em situações de óbito por Srag, em municípios que não possuem cadastro no Sivep-Gripe por não terem unidade hospitalar, orienta-se que o cadastro no Sivep-Gripe seja realizado por meio do Cadastro Nacional de Estabelecimentos de Saúde (Cnes) de suas vigilâncias para correta e oportuna notificação.As orientações sobre o preenchimento e a emissão da Declaração de Óbito (DO) e sobre o registro no SIM encontram-se disponíveis em documentos publicados pelo MS, disponíveis por meio do sítio eletrônico: http://plataforma.saude.gov.br/cta-br-fic/#covid19.\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 1 › Vigilância das Síndromes Gripais › ESTRATÉGIAS DE VIGILÂNCIA\nO monitoramento (perfil epidemiológico e laboratorial) dos casos de SG das unidades sentinelas e dos casos de Srag hospitalizados e/ou óbitos por Srag são feitos por meio de coleta de amostras clínicas e encaminhamento aos laboratórios de referência para pesquisa de vírus respiratórios e da notificação/registro desses casos no Sistema de Informação de Vigilância Epidemiológica da Gripe (Sivep-Gripe).Em 2020, com a pandemia da covid-19 no País, o SARS-CoV-2 foi incorporado às vigilâncias de SG e de Srag (Brasil, 2022a), sendo de notificação imediata, ou seja, em até 24 horas a partir do seu conhecimento. Assim, todos os casos de SG suspeitos de covid-19 passaram a ser notificados no sistema e-SUS Notifica e os casos de Srag suspeitos de covid-19 são notificados no Sivep-Gripe (Brasil, 2020b).Ressalta-se que essa integração, da vigilância da covid-19, não alterou a rotina da vigilância nas unidades sentinelas, que sistematicamente devem realizar a coleta de amostras e de registros dos dados no Sivep-Gripe, com o objetivo de monitorar além do vírus influenza, SARS-CoV-2 e outros vírus respiratórios circulantes no País.",
+        "contexto_chars": 4631,
+        "contexto_sha256": "57007752138e8765975cee57a4eecb4ebd1fb52430b298e6e2b91f027ed0a816",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais casos devem ser notificados no Sivep-Gripe?",
+        "spans": [
+          [
+            "Caso de Srag hospitalizado e óbito por Srag"
+          ],
+          [
+            "unidades sentinelas"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.326,
+          "denso": 11.958,
+          "filtros": 3.397,
+          "hippo": 0.0,
+          "rerank": 647.296,
+          "total": 663.132
+        }
+      },
+      {
+        "chunks_contexto": [
+          42,
+          486,
+          46,
+          484,
+          41
+        ],
+        "contexto": "[Fonte 1] Guia - Vigilância integrada da Covid-19, › COVID-19 › ` QUANDO NOTIFICAR?\nDevem ser notificados dentro do prazo de 24 horas a partir da suspeita inicial do caso ou óbito. A notificação dos laboratórios deve ser realizada no prazo de até 24 horas, contado da data do resultado do teste, mediante registro e transmissão de informações da Rede Nacional de Dados em Saúde (RNDS) (Brasil, 2020o).GUIA DE VIGILÂNCIA INTEGRADA DA COVID-19, INFLUENZA E OUTROSVÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › Encerramento de casos de SG em unidades sentinelas e casos ou óbitos por Srag\nRecomenda-se o encerramento no sistema de informação Sivep-Gripe das investigações referentes aos casos de SG de unidades sentinelas e casos ou óbitos por Srag, notificados como suspeitos e/ou confirmados, no período de até 60 dias após a data de notificação. Será considerado caso encerrado aquele que tenha as informações dos campos de conclusão do formulário de notificação devidamente preenchidos.\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › COVID-19 › ` ENCERRAMENTO DOS CASOS\nApós a investigação dos casos, a análise e a validação da qualidade e da consistência dos dados, o profissional de saúde da vigilância epidemiológica, responsável no município e/ou no estado, cadastrado com o perfil Gestor no e-SUS Notifica, deve encerrar os casos no prazo máximo de 60 dias preenchendo os campos \"Data de encerramento\", \"Classificação final\" e \"Evolução do caso\".SECRETARIA DE VIGILÂNCIA EM SAÚDE E AMBIENTEMINISTÉRIO DA SAÚDECaso o endereço de residência seja diferente do município de notificação, as fichas podem ser visualizadas, alteradas e encerradas pelos dois municípios. Porém, após o encerramento da ficha pelo município de residência, o município notificador poderá apenas visualizar/imprimir a notificação, conforme a orientação contida no Manual de Instruções do e-SUS Notifica vigente (Brasil, 2022a).Reforça-se que, para encerrar o monitoramento de contatos, é necessário preencher o campo \"Resultado do monitoramento para o contato\", campo de caráter obrigatório entre o 1º e o 14º dia, selecionando uma das opções disponíveis no sistema (Brasil,2022a).\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › } NOTIFICAÇÃO\nO que deve ser notificado?- Caso de Srag hospitalizado e óbito por Srag - deve ser notificado de forma individual em sistema informatizado específico (Sivep-Gripe).- Caso de SG - deve ser notificado somente nos locais já predefinidos como unidades sentinelas de SG, os dados são inseridos no sistema informatizado específico (Sivep-Gripe). É estabelecida a coleta de 20 amostras semanais, em dias distintos da semana.- Surto de SG - deve ser notificado de forma agregada no módulo de surto do Sistema de Informação de Agravos de Notificação (Sinan NET), assinalando, no campo Código do Agravo/Doença da Ficha de Investigação de Surto, o CID J06. Nos casos de surtos, a vigilância epidemiológica local deverá ser prontamente notificada/informada.Os casos de surto de SG que evoluírem para forma grave, de acordo com a definição de caso de Srag, deverão ser notificados individualmente no sistema Sivep-Gripe.O que não deve ser notificado? Casos isolados de SG (ou seja, casos identificados em locais que não são oficialmente unidades sentinelas de SG), com ou sem fator de risco para complicações pela doença, inclusive aqueles para os quais foi administrado o antiviral. Quando casos isolados de SG forem atendidos em unidades sentinelas e triados para coleta de amostras, devem ser registrados no Sivep-Gripe.\n\n---\n\n[Fonte 5] Guia - Vigilância integrada da Covid-19, › COVID-19 › ` O QUE NOTIFICAR?\nCasos que atendam à definição de caso de SG e de Srag hospitalizado (de qualquer etiologia) suspeitos para covid-19, e óbito por Srag, independentemente de hospitalização (Brasil, 2022c).Indivíduos assintomáticos com confirmação laboratorial por biologia molecular ou teste de antígeno que evidenciam infecção recente por covid-19.É importante atentar-se para o preenchimento correto de todos os campos da ficha de notificação para que a ausência de informações não prejudique as análises epidemiológicas posteriores, especialmente o registro da Classificação Brasileira de Ocupações (CBO), quando o caso ocorrer entre trabalhadores.Os casos de covid-19 relacionados ao trabalho, ou seja, aqueles em que o indivíduo tenha sido contaminado durante a realização de suas atividades laborais ou a caminho do local de trabalho ou ainda a serviço de seu empregador, devem ser também notificados na Ficha de Acidente de Trabalho do Sinan.",
+        "contexto_chars": 4671,
+        "contexto_sha256": "583b9b06713c69effb11b986de98ea0ed1424c9770670f9b427e28a72acdb8cd",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 1,
+          "spans_total": 1
+        },
+        "pergunta": "Qual o prazo para notificar um caso de SRAG?",
+        "spans": [
+          [
+            "24 horas"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.302,
+          "denso": 12.792,
+          "filtros": 1.494,
+          "hippo": 0.0,
+          "rerank": 593.387,
+          "total": 608.177
+        }
+      },
+      {
+        "chunks_contexto": [
+          465,
+          482,
+          126
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }SÍNDROME RESPIRATÓRIA AGUDA GRAVE (SRAG)\nPara os pacientes com quadro de Srag, recomenda-se:Indicar internação hospitalar.Realizar avaliação clínica minuciosa e, de acordo com a indicação, iniciar terapêutica imediata de suporte, incluindo hidratação venosa e oxigenoterapia, e manter o monitoramento clínico.A avaliação inicial deve incluir no mínimo aferição dos sinais vitais (pressão arterial, frequência cardíaca, frequência respiratória e temperatura axilar), exame cardiorrespiratório e oximetria de pulso; essa avaliação deve ser frequente (2 a 4 aferições no prazo de 4 horas) e definir nesse prazo a necessidade de suporte de Unidade de Terapia Intensiva (UTI).Iniciar imediatamente o tratamento com o fosfato de oseltamivir após a suspeita clínica, independentemente da coleta de material para exame laboratorial.Coletar amostras de secreções respiratórias para exame laboratorial, preferencialmente antes do início do tratamento.Para orientações sobre coleta de amostras acesse o Guia para a Rede Laboratorial de Vigilância de Influenza no Brasil no link http://bvsms.saude.gov.br/bvs/publicacoes/guia\\_laboratorial\\_influenza\\_ vigilancia\\_influenza\\_brasil.pdf.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }VIGILÂNCIA DE SURTO DE SÍNDROME GRIPAL (SG)\nÉ considerado como surto de SG suspeito para influenza a ocorrência de pelo menos três casos de SG em ambientes fechados/restritos, com intervalo de até sete dias entre as datas de início de sintomas dos casos. São considerados, para esse fim, ambientes fechados/restritos: asilos e clínicas de repouso, creches, unidade prisionais ou correcionais, população albergada, dormitórios coletivos, bases militares, uma mesma unidade de produção de empresa ou indústria, um mesmo setor de um hospital, entre outros.A partir da ocorrência de um surto de SG em ambientes fechados/restritos, 100% dos casos devem ser testados para covid-19. Para influenza, independentemente do período ou situação epidemiológica é preconizada a coleta de pelo menos três amostras aleatórias, de até o sétimo dia do início dos sintomas, sendo preferencialmente entre o terceiro e o quinto dia do início dos sintomas, as quais devem ser testadas para influenza por RT-PCR em tempo real. A positividade para influenza em uma única amostra já caracteriza a identificação de surto por vírus influenza. Nessa situação, todos os demais casos suspeitos relacionados ao surto - ou seja, integrantes da mesma cadeia de transmissão - deverão ser confirmados por vínculo (critério clínico-epidemiológico), desde que testados e negativos para covid-19.Se a suspeita inicial foi covid-19, todos os casos devem ser notificados no sistema e-SUS Notifica; e casos negativos para covid-19 devem ser encerrados no sistema como \"caso descartado\".Os surtos devem ser notificados de forma agregada no Módulo de Surto do Sistema de Informação de Agravos de Notificação (Sinan NET), assinalando o CID J06, no campo Código do Agravo/Doença da Ficha de Investigação de Surto. Nos casos de surto, a vigilância epidemiológica local deverá ser oportunamente informada. Deverá ser preenchida a ficha de investigação completa para os casos de SG pertencentes a um surto no qual houve coleta de amostra. Para efeito operacional, diante da ocorrência de surtos de SG, apenas os casos que preencham a definição de caso e sejam identificados no momento da investigação serão considerados na cadeia de transmissão. A inclusão dos demais casos identificados posteriormente não será necessária, mesmo que possuam vínculo epidemiológico.IMPORTANTE: em algumas situações de surto, pode-se considerar a coleta de um número maior de amostras, para pesquisa laboratorial de outros vírus respiratórios. A necessidade deverá ser discutida e acordada entre as equipes da vigilância epidemiológica e laboratorial local (unidade federada e/ou município), para que não ocorra prejuízo nas informações ou mesmo impacto na resposta da rede.\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › ` DIAGNÓSTICO LABORATORIAL\nA amostra clínica preferencial é a secreção da nasofaringe (SNF). Considerando a influenza sazonal, o período para coleta é preferencialmente até o 7º dia do início dos sintomas, sendo preferencialmente entre o 3º e o 5º dia do início dos sintomas.Nos casos de Srag hospitalizado e óbito por Srag, a coleta deve ser realizada independentemente do dia de início dos sintomas, mas o período ideal para a oportunidade da amostra é o mesmo de casos de SG.",
+        "contexto_chars": 4588,
+        "contexto_sha256": "ea954092dcbf743944a3cfce072e615123ec43acfc73e42ff5b0cf93e0ed47fb",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quando o paciente com SRAG deve ser coletado para teste?",
+        "spans": [
+          [
+            "até o 7º dia do início dos sintomas"
+          ],
+          [
+            "independentemente do dia de início dos sintomas"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.309,
+          "denso": 10.889,
+          "filtros": 2.787,
+          "hippo": 0.0,
+          "rerank": 598.64,
+          "total": 612.786
+        }
+      },
+      {
+        "chunks_contexto": [
+          466,
+          135,
+          1489,
+          725
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › } INDICAÇÕES PARA INTERNAÇÃO EM UNIDADE DE TERAPIA INTENSIVA (UTI)\nInstabilidade hemodinâmica persistente (pressão arterial que não respondeu à reposição volêmica (30 mL/kg nas primeiras 3 horas), indicando uso de amina vasoativa (exemplo: noradrenalina, dopamina, adrenalina).Sinais e sintomas de insuficiência respiratória, incluindo hipoxemia (PaO2 abaixo de 60 mmHg) com necessidade de suplementação de oxigênio para manter saturação arterial de oxigênio acima de 90%.Evolução para outras disfunções orgânicas, como insuficiência renal aguda, e disfunção neurológica.\n\n---\n\n[Fonte 2] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › 3.5.5 INDICAÇÕES PARA INTERNAÇÃO EM UNIDADE DE TERAPIA INTENSIVA (UTI)\nInstabilidade hemodinâmica persistente (pressão arterial que não respondeu à reposição volêmica - 30 mL/kg nas primeiras 3 horas), indicando uso de amina vasoativa (exemplos: noradrenalina, dopamina, adrenalina).Sinais e sintomas de insuficiência respiratória, incluindo hipoxemia (PaO2 abaixo de 60 mmHg) com necessidade de suplementação de oxigênio para manter saturação arterial de oxigênio acima de 90%.Evolução para outras disfunções orgânicas, como insuficiência renal aguda, e disfunção neurológica (Brasil, 2023l).GUIA DE VIGILÂNCIA INTEGRADA DA COVID-19, INFLUENZA E OUTROSVÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 2 › Febre amarela › } FORMAS GRAVES EM ADULTOS\nEm caso de formas graves em adultos, orienta-se a internação em unidade de terapia intensiva (UTI) e prescrição de dieta por via oral ou enteral, de acordo com o protocolo de cada UTI e conforme a aceitação do paciente. Deve-se manter a cabeceira elevada entre 30° e 45° e administrar inibidor de bomba de prótons (omeprazol 40 mg, via endovenosa - EV, de 12 em 12 horas). Ainda, deve-se controlar a temperatura corporal (evitar paracetamol), monitorar a diurese e os demais dados vitais continuamente. Em caso de paciente euvolêmico, verificar o balanço hídrico (BH), a cada 12 horas, com o objetivo de mantê-lo próximo a zero (evitar BH com balanço muito positivo).Realizar hidratação venosa com cristaloides para manutenção da euvolemia. Vale ressaltar que o paciente já recebe fluidos indiretamente por meio de diluições de medicamentos e hemocomponentes.Caso haja disponibilidade de aparelho de ultrassonografia a beira-leito, avaliar o estado volêmico do paciente. Deve-se realizar medidas de prevenção de lesão por pressão, com mudança de decúbito de 3 em 3 horas. Também, deve-se monitorizar e prevenir a hipoglicemia.Nos casos em que se fizer necessário o uso de analgésicos ou de sedativos de infusão venosa contínua em pacientes com intubação orotraqueal, administrar em doses mínimas suficientes para o conforto do paciente. Indicar diálise, se o nível de bicarbonato sérico for menor do que 18 meq/L, e/ou hipervolemia, e/ou hipercalemia, e/ou oligúria, mesmo que o paciente seja classificado como critério AKIN I e II - do inglês, acute kidney injury network (vide Manual de Manejo Clínico da Febre Amarela (Brasil, 2020)).Pacientes com febre amarela grave, mesmo com insuficiência renal grave, não apresentam habitualmente níveis elevados de ureia. Na passagem do cateter de diálise, utilizar o dilatador somente na pele e subcutâneo, evitando a dilatação da veia. Quando o paciente estiver euvolêmico, iniciar noradrenalina, caso a pressão arterial média seja menor do que 65 mmHg. Deve-se corrigir distúrbios hidroeletrolíticos e acidobásicos.Considerar monitorização invasiva de pressão arterial (PAI), evitando punção de artéria femoral. Em caso de pacientes intubados, utilizar estratégia de ventilação protetora com atenção para hipertensão intracraniana. Monitorar sinais de hipertensão intracraniana (manifesta pelos sinais de bradicardia, depressão respiratória e hipertensão arterial). Caso haja ultrassonografia disponível a beira-leito, aferir o diâmetro da bainha do nervo óptico (DBNO). Em caso da bainha do nervo óptico, apresentar diâmetro acima de 5,6 mm, realizar tomografia de crânio (se houver condições clínicas para transporte). Devido ao risco de sangramento, não colocar cateter venoso central de inserção periférica (PICC).\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 1 › Tétano acidental › TRATAMENTO\nA hospitalização deverá ser imediata, preferencialmente em Unidade de Terapia Intensiva (UTI), onde existe suporte técnico necessário ao manejo e às suas complicações, com consequente redução das sequelas e da letalidade.",
+        "contexto_chars": 4593,
+        "contexto_sha256": "7adeb727cbd8ff2e196aed2ea87fa52d8ed3191f7c3b4a7c39bd74929b740a03",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais são as indicações para internação em UTI?",
+        "spans": [
+          [
+            "Instabilidade hemodinâmica persistente"
+          ],
+          [
+            "insuficiência respiratória"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.319,
+          "denso": 11.756,
+          "filtros": 8.396,
+          "hippo": 0.001,
+          "rerank": 965.763,
+          "total": 986.441
+        }
+      },
+      {
+        "chunks_contexto": [
+          466,
+          135,
+          465,
+          134
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › } INDICAÇÕES PARA INTERNAÇÃO EM UNIDADE DE TERAPIA INTENSIVA (UTI)\nInstabilidade hemodinâmica persistente (pressão arterial que não respondeu à reposição volêmica (30 mL/kg nas primeiras 3 horas), indicando uso de amina vasoativa (exemplo: noradrenalina, dopamina, adrenalina).Sinais e sintomas de insuficiência respiratória, incluindo hipoxemia (PaO2 abaixo de 60 mmHg) com necessidade de suplementação de oxigênio para manter saturação arterial de oxigênio acima de 90%.Evolução para outras disfunções orgânicas, como insuficiência renal aguda, e disfunção neurológica.\n\n---\n\n[Fonte 2] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › 3.5.5 INDICAÇÕES PARA INTERNAÇÃO EM UNIDADE DE TERAPIA INTENSIVA (UTI)\nInstabilidade hemodinâmica persistente (pressão arterial que não respondeu à reposição volêmica - 30 mL/kg nas primeiras 3 horas), indicando uso de amina vasoativa (exemplos: noradrenalina, dopamina, adrenalina).Sinais e sintomas de insuficiência respiratória, incluindo hipoxemia (PaO2 abaixo de 60 mmHg) com necessidade de suplementação de oxigênio para manter saturação arterial de oxigênio acima de 90%.Evolução para outras disfunções orgânicas, como insuficiência renal aguda, e disfunção neurológica (Brasil, 2023l).GUIA DE VIGILÂNCIA INTEGRADA DA COVID-19, INFLUENZA E OUTROSVÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }SÍNDROME RESPIRATÓRIA AGUDA GRAVE (SRAG)\nPara os pacientes com quadro de Srag, recomenda-se:Indicar internação hospitalar.Realizar avaliação clínica minuciosa e, de acordo com a indicação, iniciar terapêutica imediata de suporte, incluindo hidratação venosa e oxigenoterapia, e manter o monitoramento clínico.A avaliação inicial deve incluir no mínimo aferição dos sinais vitais (pressão arterial, frequência cardíaca, frequência respiratória e temperatura axilar), exame cardiorrespiratório e oximetria de pulso; essa avaliação deve ser frequente (2 a 4 aferições no prazo de 4 horas) e definir nesse prazo a necessidade de suporte de Unidade de Terapia Intensiva (UTI).Iniciar imediatamente o tratamento com o fosfato de oseltamivir após a suspeita clínica, independentemente da coleta de material para exame laboratorial.Coletar amostras de secreções respiratórias para exame laboratorial, preferencialmente antes do início do tratamento.Para orientações sobre coleta de amostras acesse o Guia para a Rede Laboratorial de Vigilância de Influenza no Brasil no link http://bvsms.saude.gov.br/bvs/publicacoes/guia\\_laboratorial\\_influenza\\_ vigilancia\\_influenza\\_brasil.pdf.\n\n---\n\n[Fonte 4] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › 3.5.4 SÍNDROME RESPIRATÓRIA AGUDA GRAVE (SRAG)\nPara os pacientes com quadro de Srag, recomenda-se:- Indicar internação hospitalar.- Realizar avaliação clínica minuciosa e, de acordo com a indicação, iniciar terapêutica imediata de suporte, incluindo hidratação venosa e oxigenoterapia, e manter o monitoramento clínico.- Incluir, no mínimo, na avaliação inicial, aferição dos sinais vitais (pressão arterial, frequência cardíaca, frequência respiratória e temperatura axilar), exame cardiorrespiratório e oximetria de pulso. Essa avaliação deve ser frequente (2 a 4 aferições no prazo de 4 horas) e definir nesse prazo a necessidade de suporte de Unidade de Terapia Intensiva (UTI).- Iniciar imediatamente o tratamento com o fosfato de oseltamivir após a suspeita clínica, independentemente da coleta de material para exame laboratorial.- Coletar amostras de secreções respiratórias para exame laboratorial, preferencialmente antes do início do tratamento (Brasil, 2023l).Para orientações sobre coleta de amostras, acesse o Guia para a Rede Laboratorial de Vigilância de Influenza no Brasil (Brasil, 2016), disponível no link http://bvsms.saude.gov.br/bvs/publicacoes/ guia\\_laboratorial\\_influenza\\_vigilancia\\_influenza\\_brasil.pdf.",
+        "contexto_chars": 3990,
+        "contexto_sha256": "037128519e20f358ba1c50bb4ea1bcbfcfd5d5c269bce0d568d426d5ad797614",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Em que hipótese a internação em UTI é indicada para SRAG?",
+        "spans": [
+          [
+            "Instabilidade hemodinâmica persistente"
+          ],
+          [
+            "hipoxemia"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.487,
+          "denso": 16.287,
+          "filtros": 2.348,
+          "hippo": 0.001,
+          "rerank": 1057.645,
+          "total": 1077.075
+        }
+      },
+      {
+        "chunks_contexto": [
+          94,
+          99,
+          90,
+          104
+        ],
+        "contexto": "[Fonte 1] Guia - Vigilância integrada da Covid-19, › COVID-19 › ` SÍNDROME PÓS-CUIDADOS INTENSIVOS (PICS - POST-INTENSIVE CARE SYNDROME)\nÉ importante diferenciar as \"condições pós-covid\" de \"síndrome pós-cuidados intensivos\" (PICS - Post-Intensive Care Syndrome). A PICS diz respeito aos efeitos prolongados na saúde após a internação em Unidade de Terapia Intensiva (UTI) e podem ser manifestações persistentes, recorrentes ou novas após a internação na UTI. Esses efeitos incluem principalmente, mas não exclusivamente, as manifestações cognitivas, mentais e neurológicas (Rousseau et al., 2021). Embora a PICS não seja uma condição específica e associada à infecção por SARS-CoV-2, ela pode ocorrer após a covid-19 e se sobrepor às condições pós-covid. Indivíduos que apresentaram PICS após a covid-19 representam um desafio ainda maior para o manejo das condições pós-covid (CDC, 2024c).\n\n---\n\n[Fonte 2] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.11.1 SÍNDROME INFLAMATÓRIA MULTISSISTÊMICA PEDIÁTRICA (SIM-P)\nA SIM-P associada à covid-19 é uma complicação associada à doença que pode ocorrer em crianças e adolescentes (idade de 0 a 19 anos). É caracterizada por uma resposta inflamatória tardia e exacerbada, geralmente de 4 a 6 semanas após o contato com o vírus. A temporalidade entre a exposição ao SARS-CoV-2 e o desenvolvimento da SIM-P ainda não está clara (Brasil 2022c).A SIM-P é uma condição rara, porém grave, e a maioria dos casos necessita de internação em UTI e pode evoluir para óbito. A apresentação clínica é heterogênea, e os sintomas reportados na literatura incluem: febre alta e persistente, cefaleia, náuseas, vômitos, dor abdominal, rash cutâneo, conjuntivite não purulenta, disfunções cardíacas, hipotensão arterial e choque, além de elevação dos marcadores de atividade inflamatória. Os casos mais graves podem apresentar choque com necessidade de suporte hemodinâmico e, algumas vezes, podem evoluir para óbito. Os sintomas respiratórios nem sempre estão presentes (Brasil, 2021d).Desde 13 de maio de 2022, a SIM-P integrou a Lista Nacional de Notificação Compulsória de doenças, agravos e eventos de saúde pública, nos serviços de saúde públicos e privados em todo o território nacional, por meio da Portaria GM/MS n.º 1.102 (Brasil, 2022e).\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.10 CONDIÇÕES PÓS-COVID\nA maioria das pessoas infectadas pelo vírus responsável pela covid-19, o SARS-CoV-2, apresentam melhora após a fase aguda da doença. Contudo alguns indivíduos podem sofrer efeitos de longo prazo resultantes dessa infecção, denominados \"condições pós-covid\" (CDC, 2024c).Na literatura, essas condições também podem ser descritas como \"covid longa\", \"covid-19 pós-aguda\", \"síndrome pós-covid\", \"efeitos de longo prazo da covid\", \"síndrome covid pós-aguda\", entre outras denominações. Já em 2021, o Ministério da Saúde utilizava o termo \"condições pós-covid\" para a elaboração de documentos técnicos e para orientar profissionais de saúde sobre o assunto (BRASIL, 2021c), termo que foi padronizado oficialmente pelo País em 2023 (Brasil, 2023j).As condições pós-covid abrangem uma gama de manifestações clínicas que podem acometer qualquer indivíduo que tenha sido infectado pelo vírus, independentemente de terem tido uma infecção assintomática ou uma forma grave da doença durante a fase aguda. Representam várias entidades que podem se sobrepor, com causas biológicas distintas, fatores de risco e desfechos variados (CDC, 2024c).\n\n---\n\n[Fonte 4] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.11.2 SÍNDROME INFLAMATÓRIA MULTISSISTÊMICA EM ADULTO (SIM-A)\nA SIM-A é definida como uma complicação inflamatória posterior ao quadro de infecção viral e pode ser potencialmente fatal, com acometimento multissistêmico associado a disfunções orgânicas. A SIM-A é caracterizada por um amplo espectro de sinais e sintomas, incluindo alterações cardiovasculares, gastrointestinais, dermatológicas e neurológicas. Diferentemente da covid-19 grave, a SIM-A possui acometimento sistêmico extrapulmonar e ausência de problemas respiratórios graves. Os dados de SIM-A são escassos, mas a literatura tem apontado que adultos com a síndrome apresentam maior risco de envolvimento cardíaco e fenômenos tromboembólicos que crianças, além de sintomas gastrointestinais (Brasil, 2022l).Desde 13 de maio de 2022, a SIM-A integrou a Lista Nacional de Notificação Compulsória de doenças, agravos e eventos de saúde pública, nos serviços de saúde públicos e privados em todo o território nacional, por meio da Portaria GM/MS n.º 1.102 (Brasil, 2022e).",
+        "contexto_chars": 4616,
+        "contexto_sha256": "3c0a0a65b88ec297b92563c53a87d78c26ed0e76b8ccf08824ad548b363be75a",
+        "evidencia": {
+          "cobertura": 0.0,
+          "completo": false,
+          "faltando": [
+            "4 semanas ou mais após a infecção inicial",
+            "não podem ser justificadas por um diagnóstico alternativo"
+          ],
+          "spans_presentes": 0,
+          "spans_total": 2
+        },
+        "pergunta": "O que é síndrome pós-covid?",
+        "spans": [
+          [
+            "4 semanas ou mais após a infecção inicial"
+          ],
+          [
+            "não podem ser justificadas por um diagnóstico alternativo"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.612,
+          "denso": 18.127,
+          "filtros": 4.836,
+          "hippo": 0.001,
+          "rerank": 963.837,
+          "total": 987.678
+        }
+      },
+      {
+        "chunks_contexto": [
+          104,
+          99,
+          36,
+          1306
+        ],
+        "contexto": "[Fonte 1] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.11.2 SÍNDROME INFLAMATÓRIA MULTISSISTÊMICA EM ADULTO (SIM-A)\nA SIM-A é definida como uma complicação inflamatória posterior ao quadro de infecção viral e pode ser potencialmente fatal, com acometimento multissistêmico associado a disfunções orgânicas. A SIM-A é caracterizada por um amplo espectro de sinais e sintomas, incluindo alterações cardiovasculares, gastrointestinais, dermatológicas e neurológicas. Diferentemente da covid-19 grave, a SIM-A possui acometimento sistêmico extrapulmonar e ausência de problemas respiratórios graves. Os dados de SIM-A são escassos, mas a literatura tem apontado que adultos com a síndrome apresentam maior risco de envolvimento cardíaco e fenômenos tromboembólicos que crianças, além de sintomas gastrointestinais (Brasil, 2022l).Desde 13 de maio de 2022, a SIM-A integrou a Lista Nacional de Notificação Compulsória de doenças, agravos e eventos de saúde pública, nos serviços de saúde públicos e privados em todo o território nacional, por meio da Portaria GM/MS n.º 1.102 (Brasil, 2022e).\n\n---\n\n[Fonte 2] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.11.1 SÍNDROME INFLAMATÓRIA MULTISSISTÊMICA PEDIÁTRICA (SIM-P)\nA SIM-P associada à covid-19 é uma complicação associada à doença que pode ocorrer em crianças e adolescentes (idade de 0 a 19 anos). É caracterizada por uma resposta inflamatória tardia e exacerbada, geralmente de 4 a 6 semanas após o contato com o vírus. A temporalidade entre a exposição ao SARS-CoV-2 e o desenvolvimento da SIM-P ainda não está clara (Brasil 2022c).A SIM-P é uma condição rara, porém grave, e a maioria dos casos necessita de internação em UTI e pode evoluir para óbito. A apresentação clínica é heterogênea, e os sintomas reportados na literatura incluem: febre alta e persistente, cefaleia, náuseas, vômitos, dor abdominal, rash cutâneo, conjuntivite não purulenta, disfunções cardíacas, hipotensão arterial e choque, além de elevação dos marcadores de atividade inflamatória. Os casos mais graves podem apresentar choque com necessidade de suporte hemodinâmico e, algumas vezes, podem evoluir para óbito. Os sintomas respiratórios nem sempre estão presentes (Brasil, 2021d).Desde 13 de maio de 2022, a SIM-P integrou a Lista Nacional de Notificação Compulsória de doenças, agravos e eventos de saúde pública, nos serviços de saúde públicos e privados em todo o território nacional, por meio da Portaria GM/MS n.º 1.102 (Brasil, 2022e).\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.5 VIGILÂNCIA EPIDEMIOLÓGICA\nA partir do momento da declaração da Espin pela covid-19, por meio da publicação da Portaria n.º 188, de 3 de fevereiro de 2020 (Brasil, 2020f), o MS orientou a notificação compulsória e imediata de todos os casos suspeitos e confirmados de covid-19, ou seja, em até 24 horas, por se tratar de um evento de saúde pública (ESP), conforme estabelecido na Portaria n.º 264, de 17 de fevereiro de 2020 (Brasil, 2020i).Após a revogação da Portaria GM/MS n.º 188, de 3 de fevereiro de 2020 (Brasil, 2022d), e o término da Espin, a SVSA/MS recomendou a alteração da Lista Nacional de Notificação Compulsória (LNC) de doenças, agravos e eventos para a manutenção das ações de vigilância epidemiológica da covid-19 fora do âmbito de emergência nacional, revogando a Portaria n.º 264, de 17 de fevereiro de 2020.Dessa forma, em 13 de maio de 2022, foi publicada a Portaria GM/MS n.º 1.102, que incluiu, além da covid-19, a SG suspeita de covid, a Srag por SARS-CoV-2, a síndrome inflamatória multissistêmica pediátrica (SIM-P) e a síndrome inflamatória multissistêmica em adultos (SIM-A) na Lista Nacional de Notificação Compulsória, exigindo a sua notificação compulsória e imediata no sistema de informação correspondente (Brasil, 2022e).Com a continuação da circulação do SARS-CoV-2 no Brasil, e para a manutenção da vigilância epidemiológica da doença, todos os serviços de saúde que atendem casos suspeitos, mesmo aqueles que não fazem parte da rede de unidades sentinelas, devem investigar e notificar todos os casos de SG e Srag suspeitos de covid-19. O detalhamento da vigilância epidemiológica da covid-19 será apresentado a seguir e é resumido na Figura 4.GUIA DE VIGILÂNCIA INTEGRADA DA COVID-19, INFLUENZA E OUTROSVÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICAFigura 4. Resumo das ações de vigilância em saúde da covid-19 no Brasil\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 2 › Histoplasmose › }MEDIASTINITE GRANULOMATOSA OU GRANULOMA MEDIASTINAL\nCaracteriza-se pelo aumento exagerado de múltiplos linfonodos que necrosam, coalescem e formam uma massa com caseificação central.",
+        "contexto_chars": 4686,
+        "contexto_sha256": "eaeec63b70a05029785b43294e87e211346fd51c887b6c906c63ff4d75d6b188",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "O que é síndrome inflamatória multissistêmica?",
+        "spans": [
+          [
+            "resposta inflamatória tardia e exacerbada"
+          ],
+          [
+            "4 a 6 semanas após o contato com o vírus"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.506,
+          "denso": 17.506,
+          "filtros": 12.561,
+          "hippo": 0.001,
+          "rerank": 1072.651,
+          "total": 1103.456
+        }
+      },
+      {
+        "chunks_contexto": [
+          185,
+          353,
+          187,
+          482
+        ],
+        "contexto": "[Fonte 1] Guia - Vigilância integrada da Covid-19, › VIGILÂNCIA DE SURTO DE SÍNDROME GRIPAL (SG) POR VÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA › 5.2 DEFINIÇÕES\nConsidera-se surto de SG a ocorrência de pelo menos 3 casos de SG em ambientes fechados/ restritos, com intervalo de até 7 dias entre as datas de início de sintomas dos casos e vínculo epidemiológico estabelecido.São considerados, para esse fim, como ambientes fechados/restritos:- Instituições de longa permanência (ILP), por exemplo: asilos e clínicas de repouso.- Unidade prisional ou correcional.- Bases militares.- O mesmo setor de um serviço de saúde, por exemplo: UTI, enfermaria, entre outros.- A mesma turma em uma creche ou escola.- População albergada.- Dormitórios coletivos.- Uma mesma unidade ou setor de uma instituição/empresa ou correlatos (exceto serviços de saúde) (Brasil, 2023c, 2023k).A partir da ocorrência de um surto de SG em ambientes fechados/restritos, 100% dos casos devem ser testados para covid-19. A testagem pode ser realizada por RT-qPCR ou TR-Ag, a depender da disponibilidade local.A partir do resultado da testagem realizada para os casos de SG, a confirmação de 3 casos de SG pelo SARS-CoV-2 é definida como surto de covid-19.Para influenza, independentemente do período ou da situação epidemiológica, é preconizada a coleta de pelo menos 3 amostras aleatórias dos casos de SG, até o 7º dia do início dos sintomas, sendo preferencialmente entre o 3º e o 5º dia do início dos sintomas, as quais devem ser testadas para influenza por RT-PCR em tempo real.A positividade para influenza em uma única amostra já caracteriza a identificação de surto por vírus influenza (com exceção de ambientes hospitalares, conforme mostrado a seguir). Nessa situação, todos os demais casos suspeitos relacionados ao surto - ou seja, integrantes da mesma cadeia de transmissão - deverão ser confirmados por vínculo (critério clínico-epidemiológico), desde que testados e negativos para covid-19 (Brasil, 2023c).GUIA DE VIGILÂNCIA INTEGRADA DA COVID-19, INFLUENZA E OUTROSVÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Vigilância das Síndromes Gripais › }SURTOS DE SÍNDROME GRIPAL\nÉ considerado como surto de SG suspeito para influenza, a ocorrência de pelo menos três casos de SG em ambientes fechados/restritos, com intervalo de até sete dias entre as datas de início de sintomas dos casos. Entende-se por ambientes fechados/restritos os asilos e as clínicas de repouso, creches, unidades prisionais ou correcionais, população albergada, dormitórios coletivos, bases militares, uma mesma unidade de produção de empresa ou indústria, o mesmo setor de um hospital, entre outros.A partir da ocorrência de um surto de SG em ambientes fechados/restritos, 100% dos casos devem ser testados para covid-19 e pelo menos três amostras aleatórias devem ser testadas para influenza por RT-PCR em tempo real.\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › VIGILÂNCIA DE SURTO DE SÍNDROME GRIPAL (SG) POR VÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA › ` ENCERRAMENTO DO SURTO\nConsidera-se como encerrado o surto quando decorridos 10 dias após a data de início de sinais e/ou sintomas (caso confirmado sintomático) ou após a data da coleta do exame (caso confirmado assintomático) do último caso, sem a presença e/ou o aparecimento de um novo caso.SECRETARIA DE VIGILÂNCIA EM SAÚDE E AMBIENTEMINISTÉRIO DA SAÚDEFigura 11. Comparação entre as definições de surto em caso de aumento de casos de SG suspeita para covid-19 e influenza em ambientes fechados/restritos<!-- image -->Fonte: elaboração própria.\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }VIGILÂNCIA DE SURTO DE SÍNDROME GRIPAL (SG)\nÉ considerado como surto de SG suspeito para influenza a ocorrência de pelo menos três casos de SG em ambientes fechados/restritos, com intervalo de até sete dias entre as datas de início de sintomas dos casos. São considerados, para esse fim, ambientes fechados/restritos: asilos e clínicas de repouso, creches, unidade prisionais ou correcionais, população albergada, dormitórios coletivos, bases militares, uma mesma unidade de produção de empresa ou indústria, um mesmo setor de um hospital, entre outros.A partir da ocorrência de um surto de SG em ambientes fechados/restritos, 100% dos casos devem ser testados para covid-19. Para influenza, independentemente do período ou situação epidemiológica é preconizada a coleta de pelo menos três amostras aleatórias, de até o sétimo dia do início dos sintomas, sendo preferencialmente entre o terceiro e o quinto dia do início dos sintomas, as quais devem ser testadas para influenza por RT-PCR em tempo real.",
+        "contexto_chars": 4735,
+        "contexto_sha256": "786c15e990f5d373c513d47d6e7d3bc0af56176415d868ed0dd1fcba379f55f9",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais critérios definem surto de síndrome gripal?",
+        "spans": [
+          [
+            "pelo menos 3 casos de SG"
+          ],
+          [
+            "intervalo de até 7 dias"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 2.593,
+          "denso": 14.066,
+          "filtros": 2.063,
+          "hippo": 0.001,
+          "rerank": 1014.093,
+          "total": 1033.05
+        }
+      },
+      {
+        "chunks_contexto": [
+          449,
+          493,
+          52
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }SUSCETIBILIDADE E IMUNIDADE\nA suscetibilidade é geral. A imunidade aos vírus influenza é adquirida a partir da infecção natural ou por meio de vacinação, sendo que esta garante imunidade apenas em relação aos vírus homólogos da sua composição. Assim, um hospedeiro que tenha tido uma infecção com determinada cepa terá pouca ou nenhuma imunidade contra uma nova infecção por uma cepa variante do mesmo vírus. Isso explica, em parte, a grande capacidade desse vírus em causar frequentes epidemias e a necessidade de atualização constante da composição da vacina com as cepas circulantes.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › Vacina influenza trivalente - fragmentada, inativada\nA vacinação é realizada anualmente para prevenção da doença e suas complicações em grupos prioritários. Deve ser administrada antes da exposição ao vírus, e é capaz de promover imunidade efetiva e segura durante o período de circulação sazonal do vírus.A composição e a concentração de antígenos hemaglutinina (HA) são atualizadas a cada ano, em função dos dados epidemiológicos que apontam o tipo e a cepa do vírus influenza que está circulando de forma predominante nos Hemisférios Norte e Sul.A estratégia de vacinação no País tem como objetivo reduzir as complicações, as internações e a mortalidade decorrentes das infecções pelo vírus da influenza nos grupos com predisposição para complicações da doença. A cobertura vacinal a ser alcançada deve ser igual ou maior que 90% para os seguintes grupos prioritários: crianças, gestantes, puérperas, idosos com 60 anos e mais, povos indígenas, professores e trabalhadores da saúde. Para os demais, serão considerados os dados de doses administradas durante a campanha.\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.6.1 VACINAÇÃO\nA vacina de RNAm bivalente foi autorizada no Brasil para uso emergencial como dose de reforço após a conclusão da série primária ou da vacinação de reforço com vacinas monovalentes em pessoas com 12 anos de idade ou mais. Em 2023, a vacina bivalente foi recomendada para toda a população a partir de 18 anos de idade ou mais, e para imunocomprometidos a partir de 12 anos de idade, como dose de reforço, com o intervalo mínimo de 4 meses a partir da última dose monovalente recebida, condicionadas ao recebimento prévio de pelo menos 2 doses de vacinas monovalentes como esquema primário ou que tenham recebido previamente qualquer vacina monovalente contra a covid-19 (Brasil, 2023c).Desde o início de 2024, conforme recomendado pelo Grupo Consultivo Estratégico de Especialistas em Imunização (SAGE), da Organização Mundial da Saúde, o Brasil está recomendando a vacina periódica contra a covid-19 para o grupo de maior risco, composto por gestantes e puérperas, trabalhadores da saúde, imunocomprometidos e idosos (60 anos ou mais). Além disso, o Programa Nacional de Imunizações (PNI) adaptou a recomendação da OMS e incluiu grupos com maior vulnerabilidade na realidade brasileira na indicação de vacinação periódica: indígenas, ribeirinhos, quilombolas, pessoas vivendo em instituições de longa permanência (e seus trabalhadores), pessoas com deficiência permanente, pessoas com comorbidades, pessoas privadas de liberdade (≥18 anos), adolescentes e jovens cumprindo medidas socioeducativas e pessoas em situação de rua (Brasil, 2024).Considerando ainda que a infecção pelo SARS-CoV-2 é uma importante causa de infecção respiratória grave e de morte em crianças menores de 5 anos, principalmente entre os menores de 1 ano de idade, decidiu-se pela inclusão da vacinação contra a covid-19 no Calendário Nacional de Vacinação infantil (Brasil, 2024).SECRETARIA DE VIGILÂNCIA EM SAÚDE E AMBIENTEMINISTÉRIO DA SAÚDEEm maio de 2024, o PNI atualizou a operacionalização da vacinação contra a covid-19 por meio da inclusão da vacina atualizada para a variante XBB 1.5 da fabricante Moderna, após a aprovação do registro definitivo pela Anvisa. A vacina está indicada para a prevenção da covid-19 em crianças a partir de 6 meses de idade e em adultos (Brasil, 2024b).Ressalta-se ainda que as recomendações em relação à vacinação contra a covid-19 são dinâmicas e poderão ser modificadas a depender da mudança do cenário epidemiológico, do surgimento de novas variantes, da disponibilidade de novas vacinas e de aprovações regulatórias por parte da Anvisa.",
+        "contexto_chars": 4444,
+        "contexto_sha256": "c9c6d7f261bfb1ff72e3522eb007e8176931e998cb22cf1198ae12a54853b4b2",
+        "evidencia": {
+          "cobertura": 0.75,
+          "completo": false,
+          "faltando": [
+            "Crianças na faixa etária de 6 meses a menores de 6 anos"
+          ],
+          "spans_presentes": 3,
+          "spans_total": 4
+        },
+        "pergunta": "Quem tem direito à vacina contra influenza?",
+        "spans": [
+          [
+            "Crianças na faixa etária de 6 meses a menores de 6 anos"
+          ],
+          [
+            "Gestantes"
+          ],
+          [
+            "Puérperas"
+          ],
+          [
+            "Idosos"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.437,
+          "denso": 14.167,
+          "filtros": 15.71,
+          "hippo": 0.001,
+          "rerank": 976.589,
+          "total": 1007.64
+        }
+      },
+      {
+        "chunks_contexto": [
+          493,
+          163,
+          174,
+          494
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › Vacina influenza trivalente - fragmentada, inativada\nA vacinação é realizada anualmente para prevenção da doença e suas complicações em grupos prioritários. Deve ser administrada antes da exposição ao vírus, e é capaz de promover imunidade efetiva e segura durante o período de circulação sazonal do vírus.A composição e a concentração de antígenos hemaglutinina (HA) são atualizadas a cada ano, em função dos dados epidemiológicos que apontam o tipo e a cepa do vírus influenza que está circulando de forma predominante nos Hemisférios Norte e Sul.A estratégia de vacinação no País tem como objetivo reduzir as complicações, as internações e a mortalidade decorrentes das infecções pelo vírus da influenza nos grupos com predisposição para complicações da doença. A cobertura vacinal a ser alcançada deve ser igual ou maior que 90% para os seguintes grupos prioritários: crianças, gestantes, puérperas, idosos com 60 anos e mais, povos indígenas, professores e trabalhadores da saúde. Para os demais, serão considerados os dados de doses administradas durante a campanha.\n\n---\n\n[Fonte 2] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › VACINA INFLUENZA TRIVALENTE - FRAGMENTADA, INATIVADA\nA vacinação é realizada anualmente para prevenção da doença e de suas complicações em grupos prioritários. Deve ser administrada antes da exposição ao vírus e é capaz de promover imunidade efetiva e segura durante o período de circulação sazonal dele.A composição e a concentração de antígenos hemaglutinina (HA) são atualizadas a cada ano, em função dos dados epidemiológicos que apontam o tipo e a cepa do vírus influenza que está circulando de forma predominante nos Hemisférios Norte e Sul.A estratégia de vacinação no País tem como objetivo reduzir as complicações, as internações e a mortalidade decorrentes das infecções pelo vírus da influenza nos grupos com predisposição para complicações da doença. A cobertura vacinal a ser alcançada deve ser igual ou maior que 90% para os seguintes grupos prioritários: crianças, gestantes, puérperas, idosos com 60 anos e mais, povos indígenas, professores e trabalhadores da saúde. Para os demais, serão considerados os dados de doses administradas durante a campanha (Brasil, 2023k).\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › RECOMENDAÇÕES PARA POPULAÇÃO PRIVADA DE LIBERDADE\n- Vacinar anualmente a população privada de liberdade (carcerária).- Não há indicação de quimioprofilaxia para a população carcerária em caso de surto, por esta não se tratar de população de risco de complicação para influenza.- O caso suspeito ou confirmado, se possível, deverá ser mantido em cela individual.- Evitar trânsito de profissionais entre alas com e sem doentes.- Realizar coleta de amostra para diagnóstico de influenza em caso suspeito até que haja no mínimo 2 casos confirmados.- Realizar busca ativa diária até pelo menos 1 semana após a identificação do último caso.- Devem ser orientados à prática das seguintes medidas preventivas:- » cobrir o nariz e a boca com lenço, ao tossir ou espirrar, e descartar o lenço no lixo após uso;- » lavar as mãos com água e sabão após tossir ou espirrar;- » no caso de não haver disponibilidade de água e sabão, usar álcool em gel;- » evitar tocar olhos, nariz ou boca (Brasil, 2023k).\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › Indicação\n- Crianças na faixa etária de 6 meses a menores de 6 anos de idade (5 anos, 11 meses e 29 dias).- Gestantes.- Puérperas até 45 dias após o parto.- Indivíduos com 60 anos ou mais de idade.- Trabalhador da saúde.- Professores das escolas públicas e privadas.- Povos indígenas a partir de 6 meses de idade.- Indivíduos com doenças crônicas não transmissíveis e outras condições clínicas especiais independentemente da idade.- Adolescentes e jovens de 12 a 21 anos de idade sob medidas socioeducativas.- População privada de liberdade e funcionários do sistema prisional.- Forças de segurança e salvamento.- Profissionais das Forças Armadas.- Pessoas com deficiência permanente.- Caminhoneiros.- Trabalhadores de transporte coletivo rodoviário para passageiros urbanos e de longo curso.- Trabalhadores portuários.Recomenda-se para crianças de 6 meses a 8 anos, 11 meses e 29 dias, que receberão a vacina pela primeira vez, administrar duas doses, conforme as normas do Programa Nacional de Imunizações (PNI).",
+        "contexto_chars": 4467,
+        "contexto_sha256": "6aacd3662251afefa3aeb40a797eafbc0aab5524acc1129fdf94c954725a154e",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 4,
+          "spans_total": 4
+        },
+        "pergunta": "Quais grupos de risco devem ser vacinados contra influenza?",
+        "spans": [
+          [
+            "Crianças na faixa etária de 6 meses a menores de 6 anos"
+          ],
+          [
+            "Gestantes"
+          ],
+          [
+            "Puérperas"
+          ],
+          [
+            "Idosos"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.523,
+          "denso": 17.544,
+          "filtros": 5.832,
+          "hippo": 0.001,
+          "rerank": 977.082,
+          "total": 1001.667
+        }
+      },
+      {
+        "chunks_contexto": [
+          1871,
+          1869,
+          1876
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 3 › Leptospirose › COMPLICAÇÕES\nA insuficiência renal aguda é uma importante complicação da fase tardia e ocorre em 16% a 40% dos pacientes. A leptospirose causa uma forma peculiar de insuficiência renal aguda, caracterizada por ser não oligúrica e hipocalcemia, devido à inibição de reabsorção de sódio nos túbulos renais proximais, aumento no aporte distal de sódio e consequente perda de potássio. Durante esse estágio inicial, o débito urinário é de normal a elevado, os níveis séricos de creatinina e ureia aumentam, e o paciente pode desenvolver hipocalcemia moderada a grave. Com a perda progressiva do volume intravascular, os pacientes desenvolvem insuficiência renal oligúrica devido à azotemia pré-renal. Nesse estágio, os níveis de potássio começam a subir para valores normais ou elevados. Devido à perda contínua de volume, os pacientes podem desenvolver necrose tubular aguda e não responder à reposição intravascular de fluidos, necessitando de início imediato de diálise para tratamento da insuficiência renal aguda.Outras complicações frequentes na forma grave da leptospirose são: miocardite, acompanhada ou não de choque e arritmias agravados por distúrbios eletrolíticos; pancreatite; anemia; e distúrbios neurológicos como confusão, delírio, alucinações e sinais de irritação meníngea. A leptospirose é uma causa relativamente frequente de meningite asséptica. Embora menos frequentes, também podem-se observar encefalite, paralisias focais, espasticidade, nistagmo, convulsões, distúrbios visuais de origem central, neurite periférica, paralisia de nervos cranianos, radiculite, síndrome de Guillain-Barré e mielite.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 3 › Leptospirose › }FASE PRECOCE\nCaracteriza-se pelo início abrupto de febre, comumente acompanhada de cefaleia, mialgia, anorexia, náuseas e vômitos, e podendo ser confundida com outras causas de doenças febris agudas.Corresponde de 85% a 90% das formas clínicas, mas poucos casos são identificados e notificados nessa fase da doença, em decorrência das dificuldades inerentes ao diagnóstico clínico e à confirmação laboratorial.Podem ocorrer diarreia, artralgia, hiperemia ou hemorragia conjuntival, fotofobia, dor ocular e tosse.Exantema ocorre em 10% a 20% dos pacientes e apresenta componentes de eritema macular, papular, urticariforme ou purpúrico, distribuídos no tronco ou na região pré-tibial. Em menos de 20% dos casos de leptospirose, também podem ocorrer hepatomegalia, esplenomegalia e linfadenopatia.A fase precoce da leptospirose tende a ser autolimitada e regride entre três e sete dias sem deixar sequelas. Costuma ser diagnosticada como uma \"síndrome gripal\", \"virose\" ou outras doenças que ocorrem na mesma época, como dengue ou influenza.É importante notar a existência de alguns sinais e sintomas que podem ajudar a diferenciar a fase precoce da leptospirose de outras causas de doenças febris agudas, como sufusão conjuntival, que é um achado característico da leptospirose e é observada em cerca de 30% dos pacientes. Esse sinal aparece no final da fase precoce e caracteriza-se por hiperemia e edema da conjuntiva ao longo das fissuras palpebrais.Com a progressão da doença, os pacientes também podem desenvolver petéquias e hemorragias conjuntivais. Geralmente, a leptospirose é associada à intensa mialgia, principalmente em região lombar e nas panturrilhas. Entretanto, nenhum desses sinais clínicos da fase precoce é suficientemente sensível ou específico para diferenciá-la de outras causas de febre aguda.\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 3 › Leptospirose › }ASSISTÊNCIA MÉDICA AO PACIENTE\nDurante anamnese, o médico poderá perguntar ao paciente se houve exposição de riscos para leptospirose, como exposição à água de enchentes, esgoto, entre outros. Deve ocorrer hospitalização imediata dos casos graves, visando evitar complicações e diminuir a letalidade. Nos casos leves, o atendimento é ambulatorial.A Figura 1 tem como objetivo ajudar na orientação de condutas terapêuticas no primeiro atendimento de pacientes com síndrome febril aguda suspeita de leptospirose, mas não deve ser usado como o único instrumento de decisão terapêutica. Uma vez reconhecidos os sinais de alerta do paciente, devem-se iniciar as condutas indicadas na Figura 2.",
+        "contexto_chars": 4332,
+        "contexto_sha256": "0c1ac02d3a15a7fd8dc1837548d5792b6b3fbb350f7f7f5cdbf3c856e87484c6",
+        "evidencia": {
+          "cobertura": 0.5,
+          "completo": false,
+          "faltando": [
+            "síndrome de Weil"
+          ],
+          "spans_presentes": 1,
+          "spans_total": 2
+        },
+        "pergunta": "Quais as complicações da leptospirose?",
+        "spans": [
+          [
+            "síndrome de Weil"
+          ],
+          [
+            "insuficiência renal aguda"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 2.071,
+          "denso": 17.742,
+          "filtros": 13.126,
+          "hippo": 0.001,
+          "rerank": 930.363,
+          "total": 963.527
+        }
+      },
+      {
+        "chunks_contexto": [
+          1908,
+          1917,
+          1623,
+          1906
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 3 › Peste › Remissão\nEm geral, inicia-se por volta do oitavo dia e caracteriza-se por regressão dos sintomas, febre caindo em lise e bubões reabsorvidos ou fistulados. Quando o quadro é de peste bubônica, pode haver remissão mesmo sem tratamento, em uma proporção considerável dos casos; entretanto, nos casos da peste pneumônica, se não for instituída terapia adequada, o óbito ocorre em poucos dias (Almeida et al., 2019; Brasil, 2008).\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 3 › Peste › MEDIDAS DE PREVENÇÃO E CONTROLE\nSão essenciais na prevenção e no controle da peste:- Monitoramento da atividade pestosa: coleta regular de amostras de sangue de cães, para que sejam realizados testes sorológicos de detecção de anticorpos específicos contra a peste. Essas atividades são realizadas rotineiramente (de seis em seis meses ou pelo menos uma vez ao ano) nos focos ativos de peste, buscando detectar a circulação da Y. pestis e o percentual de positividade em animais, a fim de se caracterizar as áreas de risco para transmissão humana.- Busca de situações que indiquem aumento do risco de contágio (índices de roedores e pulgas acima do usual, infestação murina domiciliar).- Identificação precoce de casos, para pronta intervenção da vigilância epidemiológica.- Investigações contingenciais: indicadas quando são detectados eventos de importância epidemiológica para peste. Devem incluir: busca ativa de casos, captura de roedores e coleta de ectoparasitos para isolamento da bactéria por cultura bacteriológica e/ou sua identificação por técnicas moleculares.- Vigilância nas áreas portuárias e aeroportuárias. É realizada pela Agência Nacional de Vigilância Sanitária (Anvisa). Alerta para a possibilidade de importação da peste.Qualquer indivíduo que tenha tido contato com paciente de peste pneumônica deverá ficar sob observação durante sete dias (diagnóstico precoce e adoção de medidas de prevenção). Os contatos devem ser informados a respeito dos sinais, dos sintomas e da gravidade da doença, para a busca de assistência médica imediata, caso haja alteração no seu estado de saúde, e o médico deve ser informado sobre o fato de ter havido contato com paciente de peste. Deve ser observada também a presença de pulgas e roedores nas naves e nas aeronaves.\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 2 › Leishmaniose tegumentar americana › } PREVENÇÃO\nPara evitar os riscos de transmissão, algumas medidas preventivas de ambientes individuais ou coletivos devem ser estimuladas, conforme especificado a seguir:- Uso de repelentes quando houver exposição a ambientes onde os vetores habitualmente possam ser encontrados.- Evitar a exposição nos horários de atividades do vetor (crepúsculo e noite), em áreas de ocorrência de Lu. umbratilis (Ny. umbratilis), e evitar a exposição durante o dia e a noite.- Uso de mosquiteiros de malha fina (tamanho da malha 1.2 a 1.5 e denier 40 a 100), bem como a telagem de portas e janelas.- Manejo ambiental por meio de limpeza de quintais e terrenos, a fim de alterar as condições do meio que propiciem o estabelecimento de criadouros para formas imaturas do vetor.- Poda de árvores, de modo a aumentar a insolação, a fim de se diminuir o sombreamento do solo e evitar as condições favoráveis (temperatura e umidade) ao desenvolvimento de larvas de flebotomíneos.- Destino adequado do lixo orgânico, a fim de se impedir a aproximação de mamíferos comen­ sais, como marsupiais e roedores, prováveis fontes de infecção para os flebotomíneos.- Limpeza periódica dos abrigos de animais domésticos.- Manutenção de animais domésticos distantes do intradomicílio durante a noite, de modo a se reduzir a atração dos flebotomíneos para esse ambiente.- Em áreas potenciais de transmissão, sugere-se uma faixa de segurança de 400 a 500 metros entre as residências e a mata. Entretanto, uma faixa dessa natureza terá que ser planejada, para evitar erosão e outros problemas ambientais.\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 3 › Peste › }PESTE PNEUMÔNICA\nPode ser secundária à peste bubônica ou septicêmica, por disseminação da bactéria através do sangue (hematógena). É a forma mais grave e mais perigosa da doença, pelo seu quadro clínico e pela alta contagiosidade, podendo provocar epidemias explosivas. Inicia-se com quadro infeccioso grave, de evolução rápida, com abrupta elevação térmica, calafrios, arritmia, hipotensão, náuseas, vômitos, astenia e obnubilação mental. Em princípio, os sinais e sintomas pulmonares são discretos ou ausentes. Depois surge dor no tórax, respiração curta e rápida, cianose, expectoração sanguinolenta ou rósea, fluida, muito rica em bacilos.",
+        "contexto_chars": 4694,
+        "contexto_sha256": "b33e470ad7c5d80b4b4f8d42056407db2e8e990f28fd2c5d3b2e2ba7368b75b6",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "O que é a peste e como se previne?",
+        "spans": [
+          [
+            "monitoramento da atividade pestosa"
+          ],
+          [
+            "peste bubônica"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.484,
+          "denso": 16.976,
+          "filtros": 5.253,
+          "hippo": 0.001,
+          "rerank": 1069.157,
+          "total": 1092.077
+        }
+      },
+      {
+        "chunks_contexto": [
+          1910,
+          1911,
+          1908
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 3 › Peste › TRATAMENTO\nO tratamento com antimicrobianos deve ser instituído precoce e intensivamente, não se devendo aguardar os resultados de exames laboratoriais devido à gravidade e à rapidez da instalação do quadro clínico. Amostras para exame devem ser colhidas antes do início do tratamento. O ideal é que se institua a terapêutica específica nas primeiras 15 horas após o início dos sintomas (Brasil, 2019).Aminoglicosídeos são os antimicrobianos de eleição. A estreptomicina é considerada o antibiótico mais eficaz no tratamento da zoonose (1 g ou 30 mg/kg/dia de 12 em 12 horas, intramuscular, máximo de 2 g/dia, por 10 dias). A melhor entre elas é a gentamicina (adultos: 5 mg/kg/dia; crianças: 7,5 mg/kg/ dia, intramuscular ou intravenoso, de 8 em 8 horas, por 10 dias), que pode ser prescrita na gestação e na infância. Se houver resistência, dispõe-se da amicacina (15 mg/kg/dia, de 12 em 12 horas, por 10 dias). Nas meningites, devem ser associados ao cloranfenicol.Fluoroquinolonas podem ser comparadas à estreptomicina e são assim prescritas: ofloxacina (400 mg de 12 em 12 horas, via oral), levofloxacina (500 mg de 24 em 24 horas, via oral) e ciprofloxacina (500 a 750 mg em adultos e 40 mg/kg/dia para crianças em duas tomadas, via oral). Dispõe-se, agora, de novas opções nas situações de má perfusão: a ciprofloxacina (400 mg ou 30 mg/kg/dia de 12 em 12 horas ou, nos casos críticos, de 8 em 8 horas por via intravenosa) e a levofloxacina (500 mg intravenoso de 24 em 24 horas), para as quais só havia o cloranfenicol. A avaliação de risco x benefício deve ser extremamente criteriosa nas crianças.Cloranfenicol é droga de eleição para as complicações que envolvem espaços tissulares (peste meníngea, pleurite) e na vigência de hipotensão severa. A via de administração pode ser oral ou venosa. A dosagem é de 50 mg/kg/dia, de 6 em 6 horas, durante 10 dias. Pode ser utilizado no tratamento de quaisquer formas de peste com bons resultados e sua associação com os aminoglicosídeos sempre deve ser considerada nas formas graves da doença.Tetraciclinas são efetivas no tratamento de peste sem complicações. Prescrever 500 mg de 6 em 6 horas para adultos e 25 mg a 50 mg/kg/dia para crianças, via oral, até um máximo de 2 g, por 10 dias. A doxiciclina é uma excelente opção na seguinte posologia: 200 mg como dose de ataque e manutenção de 100 mg de 12 em 12 horas ou 4 mg/kg/dia no primeiro dia com uma dose de manutenção de 2,2 mg/kg/dia para aqueles pacientes com menos de 45 kg.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 3 › Peste › TRATAMENTO\nSulfamidas são drogas de segunda linha e só devem ser utilizadas quando outros antimicrobianos mais potentes e inócuos não estiverem disponíveis. A dose de ataque da sulfadiazina é de 2-4 g e a manutenção de 1 g ou 100/150 mg/kg/dia, via oral, de 6 em 6 horas, requerendo a alcalinização da urina. A associação trimetropim-sulfametoxazol (cotrimoxazol) (adultos 160/800 mg ou 8 mg/kg/dia de trimetropim de 12 em 12 horas, por 10 dias) continua sendo utilizada na forma ganglionar.No tratamento da peste em gestantes e crianças, é importante atentar para a escolha do antibiótico, devido aos efeitos adversos. Experiências têm mostrado que os aminoglicosídeos são eficazes e seguros para mãe, feto e crianças. A gentamicina é indicação formal para tratamento da peste em mulheres grávidas.Tratamento de suporte: para os casos potencialmente fatais, requer que o paciente permaneça estritamente isolado durante as primeiras 48 horas do tratamento pelo risco de superveniência da pneumonia, devendo a internação ocorrer preferencialmente em unidade com estrutura que garanta a monitoração dinâmica e medidas de sustentação para a correção dos distúrbios hidroeletrolíticos e ácido-básico, além de combate à septicemia, evitando o choque, a falência múltipla de órgãos, a síndrome da angústia respiratória do adulto e a coagulação intravascular disseminada (CIVD).Os componentes básicos da assistência farmacêutica são disponibilizados gratuitamente pelo Sistema Único de Saúde (SUS) e constam na Relação Nacional de Medicamentos Essenciais: Rename 2020 (Brasil, 2020).\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 3 › Peste › Remissão\nEm geral, inicia-se por volta do oitavo dia e caracteriza-se por regressão dos sintomas, febre caindo em lise e bubões reabsorvidos ou fistulados. Quando o quadro é de peste bubônica, pode haver remissão mesmo sem tratamento, em uma proporção considerável dos casos; entretanto, nos casos da peste pneumônica, se não for instituída terapia adequada, o óbito ocorre em poucos dias (Almeida et al., 2019; Brasil, 2008).",
+        "contexto_chars": 4675,
+        "contexto_sha256": "1c63371783275f47da4115deed2ff76ecc5497876979d72f5b97addb1c8ccda7",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 3,
+          "spans_total": 3
+        },
+        "pergunta": "Qual o tratamento da peste?",
+        "spans": [
+          [
+            "Aminoglicosídeos"
+          ],
+          [
+            "estreptomicina"
+          ],
+          [
+            "primeiras 15 horas"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 2.029,
+          "denso": 13.247,
+          "filtros": 1.695,
+          "hippo": 0.001,
+          "rerank": 908.045,
+          "total": 925.266
+        }
+      },
+      {
+        "chunks_contexto": [
+          1281,
+          2015,
+          2013,
+          1737
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 2 › Esporotricose › DIAGNÓSTICO\nO diagnóstico da esporotricose humana pode ser realizado por meio de parâmetros clínicos, epidemiológicos e/ou laboratoriais. O diagnóstico laboratorial baseia-se em achados macroscópicos, microscópicos e histopatológicos. As rotinas de diagnóstico, tratamento e acompanhamento dos pacientes necessitam ser implementadas em todas as áreas com registro de transmissão ou risco de transmissão (Figura 1). Importante ressaltar que em casos de ETF, a utilização criteriosa do nível de evidência diagnóstica de doença provável pode reduzir a morbidade e o tempo de tratamento da esporotricose humana.FIGURA 1 - Fluxograma de atendimento dos casos de esporotricose humana<!-- image -->Fonte: Dathi/SVSA/MS.Nota: ACS: agente comunitário de saúde; UBS: Unidade Básica de Saúde; Sisreg: Sistema Nacional de Regulação; Lacen: Laboratório Central de Saúde Pública.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 3 › Escorpionismo › DIAGNÓSTICO\nÉ eminentemente clínico-epidemiológico, não sendo empregado exame laboratorial de rotina para confirmação do tipo de veneno circulante.Alguns exames complementares são úteis para auxílio no diagnóstico e acompanhamento de pacientes com manifestações sistêmicas (Quadro 2) (Brasil, 2009a).QUADRO 2 - Exames complementares para o diagnóstico e o acompanhamento de vítimas de escorpionismo com manifestações sistêmicas|EXAME                |ALTERAÇÕES                                                                                                                                                                                                                                    ||Eletrocardiograma    |Taqui ou bradicardia sinusal, extrassístoles ventriculares, distúrbios na repolarização ventricular, presença de ondas U proeminentes, alterações semelhantes às observadas no infarto agudo do miocárdio e bloqueio na condução ventricular. ||Radiografia de tórax |Aumento da área cardíaca e de sinais de edema pulmonar agudo.                                                                                                                                                                                 ||Ecocardiografia      |Hipocinesia do septo interventricular e de parede, às vezes associada à regurgitação mitral.                                                                                                                                                  ||Bioquímicos          |Creatinofosfoquinase (CPK) e sua fração MB elevadas, hiperglicemia, hiperamilasemia, hipopotassemia e hiponatremia.                                                                                                                           |Fonte: Brasil, 2009a.\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 3 › Escorpionismo › MANIFESTAÇÕES CLÍNICAS\nEm acidentes escorpiônicos classificados clinicamente como leves, não é necessário o tratamento soroterápico, apenas o sintomático (Fundação Nacional de Saúde, 2001). No entanto, crianças de até 9 anos (principalmente as menores de 7 anos), sobretudo em acidentes causados por T. serrulatus, apresentam maior risco de complicações sistêmicas e de óbito. O quadro de envenenamento é dinâmico e pode evoluir para maior gravidade em poucas horas (Cupo, 2015).- Manifestações locais: a dor (instalação imediata em praticamente todos os casos) é o principal sintoma, podendo se irradiar para o membro e ser acompanhada de parestesia, eritema e sudorese local. Em geral, o quadro mais intenso de dor ocorre nas primeiras horas após o acidente.- Manifestações sistêmicas: após intervalo de minutos até poucas horas (duas a três), podem surgir, principalmente em crianças, os seguintes sintomas: sudorese profusa, agitação psicomotora, tremores, náuseas, vômitos, sialorréia, hipertensão ou hipotensão arterial,<!-- image -->arritmia cardíaca, insuficiência cardíaca congestiva, edema pulmonar agudo e choque. A presença dessas manifestações indica a suspeita do diagnóstico de escorpionismo, mesmo na ausência de história de picada ou de identificação do animal.Apesar de a intensidade das manifestações clínicas depender da quantidade de peçonha inoculada, os adultos apresentam quadro local benigno, enquanto crianças constituem o grupo mais suscetível ao envenenamento sistêmico grave (Cupo, 2015).\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 2 › Esquistossomose mansoni › }DIAGNÓSTICO LABORATORIAL\nO diagnóstico confirmado (Figura 1) é feito pela detecção de ovos nas fezes. O método Kato-Katz (KK) é recomendado para inquéritos de rotina nas áreas endêmicas e investigações epidemiológicas.",
+        "contexto_chars": 4650,
+        "contexto_sha256": "41c342c0ccf0068e7ab219c1743a387e52ab6782654aff0375b9c0b370a6736f",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Como se diagnostica escorpionismo?",
+        "spans": [
+          [
+            "clínico-epidemiológico"
+          ],
+          [
+            "exame laboratorial de rotina"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.402,
+          "denso": 13.859,
+          "filtros": 10.354,
+          "hippo": 0.001,
+          "rerank": 929.066,
+          "total": 953.94
+        }
+      },
+      {
+        "chunks_contexto": [
+          1868,
+          1867,
+          1050,
+          1869,
+          1866
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 3 › Leptospirose › }MODO DE TRANSMISSÃO\nA infecção humana resulta da exposição direta, a partir do contato com animal infectado, ou indireta, via solo ou água contaminada com a urina de animais infectados.A penetração do microrganismo ocorre através da pele com presença de lesões, pele íntegra imersa por longos períodos em água contaminada ou através de outras modalidades de transmissão possíveis, porém com rara frequência, que são:- Contato com sangue, tecidos e órgãos de animais infectados.- Transmissão acidental em laboratórios.- Ingestão de água ou alimentos contaminados.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 3 › Leptospirose › } RESERVATÓRIOS\nAnimais sinantrópicos, domésticos e selvagens podem albergar a bactéria. Para a transmissão da leptospirose, os principais reservatórios são os roedores das espécies Rattus norvegicus (ratazana ou rato de esgoto), Rattus rattus (rato de telhado ou rato-preto) e Mus musculus (camundongo ou catita). Esses animais não desenvolvem a doença quando infectados e possuem a leptospira nos rins, eliminando-a viva no meio ambiente e contaminando água, solo e alimentos (ADLER, 2015).O R. norvegicus é o principal portador do sorovar Icterohaemorraghiae, um dos mais patogênicos para o ser humano.O ser humano é apenas hospedeiro acidental dentro da cadeia de transmissão (ADLER, 2015).<!-- image -->\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 2 › Hanseníase › }MODO DE TRANSMISSÃO\nA transmissão ocorre quando uma pessoa com hanseníase, na forma infectante da doença e sem tratamento, elimina o bacilo para o meio exterior, presente em gotículas emitidas pelas vias áreas superiores, infectando outras pessoas quando há um contato mais próximo e prolongado. O M. leprae é um bacilo microaerófilo, ou seja, cresce em ambientes com quantidades pequenas de oxigênio. Sendo assim, ambientes fechados e com maior número de pessoas aumentam as chances de transmissão da doença. Desse modo, o domicílio configura-se como um importante espaço de transmissão da doença (Brasil, 2016).\n\n---\n\n[Fonte 4] Guia de vigilância em saúde - vol. 3 › Leptospirose › }FASE PRECOCE\nCaracteriza-se pelo início abrupto de febre, comumente acompanhada de cefaleia, mialgia, anorexia, náuseas e vômitos, e podendo ser confundida com outras causas de doenças febris agudas.Corresponde de 85% a 90% das formas clínicas, mas poucos casos são identificados e notificados nessa fase da doença, em decorrência das dificuldades inerentes ao diagnóstico clínico e à confirmação laboratorial.Podem ocorrer diarreia, artralgia, hiperemia ou hemorragia conjuntival, fotofobia, dor ocular e tosse.Exantema ocorre em 10% a 20% dos pacientes e apresenta componentes de eritema macular, papular, urticariforme ou purpúrico, distribuídos no tronco ou na região pré-tibial. Em menos de 20% dos casos de leptospirose, também podem ocorrer hepatomegalia, esplenomegalia e linfadenopatia.A fase precoce da leptospirose tende a ser autolimitada e regride entre três e sete dias sem deixar sequelas. Costuma ser diagnosticada como uma \"síndrome gripal\", \"virose\" ou outras doenças que ocorrem na mesma época, como dengue ou influenza.É importante notar a existência de alguns sinais e sintomas que podem ajudar a diferenciar a fase precoce da leptospirose de outras causas de doenças febris agudas, como sufusão conjuntival, que é um achado característico da leptospirose e é observada em cerca de 30% dos pacientes. Esse sinal aparece no final da fase precoce e caracteriza-se por hiperemia e edema da conjuntiva ao longo das fissuras palpebrais.Com a progressão da doença, os pacientes também podem desenvolver petéquias e hemorragias conjuntivais. Geralmente, a leptospirose é associada à intensa mialgia, principalmente em região lombar e nas panturrilhas. Entretanto, nenhum desses sinais clínicos da fase precoce é suficientemente sensível ou específico para diferenciá-la de outras causas de febre aguda.\n\n---\n\n[Fonte 5] Guia de vigilância em saúde - vol. 3 › Leptospirose › }AGENTE ETIOLÓGICO\nLeptospira é o gênero de bactéria responsável por causar a doença. São espiroquetas que podem ser saprófitas de vida livre encontradas em água doce. Dentro do gênero Leptospira, é possível distinguir três grupos: patogênicos, não patogênicos, e um grupo intermediário, sendo o grupo Leptospira interrogans o grupo patogênico (ADLER, 2015).As leptospiras são ainda divididas em sorovares, que possuem uma relação antigênica e são agrupadas por conveniência; os sorovares relacionados antigenicamente são agrupados em serogrupos por conveniência. Mais de 300 sorovares já foram identificados, cada um com o(s) seu(s) hospedeiro(s) preferencial(ais), ainda que uma espécie animal possa albergar um ou mais sorovares.",
+        "contexto_chars": 4780,
+        "contexto_sha256": "d4dd5e301ac08710f80d17100c305935e38b36443147722ce0fbf7f512f9b5ef",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 3,
+          "spans_total": 3
+        },
+        "pergunta": "O que é leptospirose e como se transmite?",
+        "spans": [
+          [
+            "roedores"
+          ],
+          [
+            "Rattus norvegicus"
+          ],
+          [
+            "contaminando água, solo e alimentos"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.497,
+          "denso": 15.749,
+          "filtros": 3.172,
+          "hippo": 0.001,
+          "rerank": 1015.271,
+          "total": 1034.934
+        }
+      },
+      {
+        "chunks_contexto": [
+          1416,
+          1369,
+          1398
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 2 › Dengue, chikungunya e Zika › }ÓBITOS POR DENGUE, ZIKA E CHIKUNGUNYA\nO cenário epidemiológico da dengue, no Brasil, vem sendo caracterizado pela circulação simultânea dos quatro sorotipos do DENV, que tem sido acompanhado por um importante número de casos graves e óbitos, estes muitas vezes evitáveis. A introdução dos CHIKV e ZIKV no Brasil, em 2014 e 2015, respectivamente, com ampla dispersão pelo País, vem dificultando a suspeita e o diagnóstico clínico diferencial dessas três arboviroses, tornando essa situação ainda mais desafiadora. Dessa forma, torna-se imperativo maior rigor por parte dos serviços e dos profissionais de saúde, para que as complicações e a ocorrência sejam evitadas.Com o objetivo de apoiar tecnicamente a questão, o Guia traz as seguintes definições:Óbito por dengue: todo paciente que preencha os critérios de definição de caso suspeito ou confirmado e que morreu como consequência da doença. Quanto aos pacientes com dengue e doenças associadas que evoluírem para óbito no curso da doença, a causa básica do óbito deve ser considerada a dengue (PAHO, 2016b).Óbito por chikungunya: todo paciente que preencha os critérios de definição de caso suspeito ou confirmado e que morreu como consequência da doença. Considerando-se que os óbitos de chikungunya podem ocorrer em qualquer fase de evolução da doença (aguda, pós-aguda e crônica), é importante que sejam investigados e discutidos em câmaras técnicas de investigação com especialistas para a correta classificação. Quanto aos pacientes com chikungunya e doenças associadas que evoluírem para óbito no curso da doença, a causa básica deve ser considerada chikungunya. Alguns pacientes podem se apresentar como casos atípicos e graves da doença e evoluir para óbito, com ou sem outras doenças associadas, sendo considerados óbitos por chikungunya (PAHO, 2017).Óbito por Zika: todo paciente que preencha os critérios de definição de caso suspeito ou confir­ mado e que morreu como consequência da doença. Relatos de óbitos por Zika, exceto natimortos e recém-nascidos, são mais raros em comparação à dengue e à chikungunya (PAHO, 2017).Recomenda-se que os óbitos suspeitos ou confirmados por esses arbovírus sejam investigados exaustivamente pela Vigilância Epidemiológica e revisados por uma câmara técnica de investigação de óbitos interdisciplinar, a fim de se classificar adequadamente o caso e identificar possíveis causas para seu desfecho. O Ministério da Saúde orienta que as câmaras técnicas sejam formadas e implantadas em todas as UFs e, a depender dos cenários epidemiológicos e capacidade operacional, nos municípios. Ressalta-se que a estruturação das câmaras técnicas de investigação de óbitos por arboviroses pode ser ampliada a partir da câmara técnica de óbitos por dengue. Para confirmação dos óbitos, faz-se necessária a realização de exames laboratoriais específicos e deve-se estimular a realização de necropsias, considerando-se que esses achados podem auxiliar no encerramento dos casos.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 2 › Dengue, chikungunya e Zika › a) Manifestações clínicas de dengue\nA dengue é uma doença febril aguda, sistêmica e dinâmica, que pode apresentar um amplo espectro clínico, variando de casos assintomáticos a graves. No curso da doença, em geral debilitante e autolimitada, a maioria dos pacientes apresenta evolução clínica benigna e se recupera. Entretanto, uma parte deles pode evoluir para formas graves, inclusive óbitos (Brasil, 2016).As infecções por dengue podem ser assintomáticas ou sintomáticas. As infecções clinicamente aparentes estão presentes em, aproximadamente, 25% dos casos e podem variar desde formas oligossintomáticas até formas graves, podendo levar o indivíduo ao óbito. Pode apresentar três fases clínicas: febril, crítica e de recuperação (WHO, 2009; Brasil, 2016; PAHO, 2016b, 2017).\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 2 › Dengue, chikungunya e Zika › Caso suspeito de dengue\nIndivíduo que resida em área onde se registrem casos de dengue ou que tenha viajado nos últimos 14 dias para área com ocorrência de transmissão ou presença de Ae.aegypti. Deve apresentar febre (alta, podendo variar de 38ºC a 40ºC), usualmente entre dois e sete dias, e duas ou mais das seguintes manifestações:- Náusea/vômitos.- Exantema.- Mialgia/artralgia.- Cefaleia/dor retro-orbital.- Petéquias/prova do laço positiva.- Leucopenia.Também, pode ser considerado caso suspeito de dengue, toda criança proveniente de (ou residente em) área com transmissão de dengue, com quadro febril agudo, usualmente entre dois e sete dias, e sem sinais e sintomas indicativos de outra doença.",
+        "contexto_chars": 4694,
+        "contexto_sha256": "3fee4251b85ca1be66d1116aab03717a65b90c061146773413cae382c60faa00",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Qual a definição de caso de dengue no Brasil?",
+        "spans": [
+          [
+            "duas ou mais das seguintes manifestações"
+          ],
+          [
+            "Náusea/vômitos"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.443,
+          "denso": 12.578,
+          "filtros": 5.852,
+          "hippo": 0.001,
+          "rerank": 1136.984,
+          "total": 1156.789
+        }
+      },
+      {
+        "chunks_contexto": [
+          468,
+          462
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }USO DE ANTIVIRAIS NA INFECÇÃO POR INFLUENZA\nO antiviral fosfato de oseltamivir é um medicamento inibidor de neuraminidase, classe de drogas planejadas contra o vírus influenza.O tratamento com o antiviral, de maneira precoce, pode reduzir a duração dos sintomas e, principalmente, a redução da ocorrência de complicações da infecção pelo vírus influenza.Estudos observacionais incluindo pacientes hospitalizados demonstraram maior benefício clínico quando o fosfato de oseltamivir é iniciado até 48 horas do início dos sintomas. Entretanto, alguns estudos sugerem que o fosfato de oseltamivir pode ainda ser benéfico para pacientes hospitalizados se iniciado de quatro a cinco dias após o início do quadro clínico.No caso de pacientes gestantes, em qualquer trimestre, com infecção por influenza, o maior benefício em prevenir falência respiratória e óbito foi demonstrado nos casos que receberam tratamento em até 72 horas, porém ainda houve benefício quando iniciado entre três a quatro dias após o início dos sintomas, quando comparado com casos que receberam o antiviral após cinco dias do início do quadro clínico.Os efeitos do uso dos antivirais em situações clínicas graves não foram avaliados em estudos clínicos randomizados controlados duplo-cego, incluindo placebo, uma vez que a maior parte dos estudos clínicos anteriores foram conduzidos em pacientes ambulatoriais apresentando apenas síndrome gripal. Segundo as agências internacionais, os inibidores de neuraminidase (fosfato de oseltamivir) são considerados standart of care e as únicas drogas disponíveis aprovadas para pacientes com influenza hospitalizados.Ressalta-se que o início do tratamento com fosfato de oseltamivir não deve ser postergado caso o resultado do teste laboratorial ainda não esteja disponível.Para a prescrição desse medicamento é usado o receituário simples. O Ministério da Saúde (MS) disponibiliza este medicamento no Sistema Único de Saúde (SUS).QUADRO 5 - Tratamento-posologia e administração|DROGA                  |FAIXA ETÁRIA                    |FAIXA ETÁRIA    |POSOLOGIA                 ||Fosfato de oseltamivir |Criança maior de 1 ano de idade |Adulto          |75 mg, 12/12h, 5 dias     ||Fosfato de oseltamivir |Criança maior de 1 ano de idade |≤ 15 kg         |30 mg, 12/12h, 5 dias     ||Fosfato de oseltamivir |Criança maior de 1 ano de idade |> 15 kg a 23 kg |45 mg, 12/12h, 5 dias     ||Fosfato de oseltamivir |Criança maior de 1 ano de idade |> 23 kg a 40 kg |60 mg, 12/12h, 5 dias     ||Fosfato de oseltamivir |Criança maior de 1 ano de idade |> 40 kg         |75 mg, 12/12h, 5 dias     ||Fosfato de oseltamivir |Criança menor de 1 ano de idade |0 a 8 meses     |3 mg/kg, 12/12h, 5 dias   ||Fosfato de oseltamivir |Criança menor de 1 ano de idade |9 a 11 meses    |3,5 mg/kg, 12/12h, 5 dias |Fonte: CDC, 2022, adaptado.QUADRO 6 - Dose para tratamento em recém-nascidos|<38 semanas de idade gestacional          |1 mg/kg/dose 12/12h, 5 dias   ||\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }SÍNDROME GRIPAL EM PACIENTES COM CONDIÇÕES E FATORES DE RISCO PARA COMPLICAÇÕES\nAlém dos medicamentos sintomáticos e da hidratação, está indicado o uso de fosfato de oseltamivir para todos os casos de SG que tenham condições e fatores de risco para complicações, independentemente da situação vacinal, mesmo em atendimento ambulatorial.Essa indicação fundamenta-se no benefício que a terapêutica precoce proporciona, tanto na redução da duração dos sintomas quanto na ocorrência de complicações da infecção pelos vírus da influenza, em pacientes com condições e fatores de risco para complicações.- Todos os pacientes com síndrome gripal e com condições/fatores de risco devem ser monitorados quanto aos critérios de Srag e orientados quanto ao retorno aos serviços de saúde em caso de sinais de agravamento.- Em pacientes com condições e fatores de risco para complicações e com Srag, o antiviral ainda apresenta benefícios, mesmo se iniciado até cinco dias do início dos sintomas.",
+        "contexto_chars": 4085,
+        "contexto_sha256": "ffb26aae13f972781cf9bc66d5ab43142acd13b6e73ca11a37eb361098bb536b",
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quando iniciar o tratamento antiviral na influenza?",
+        "spans": [
+          [
+            "primeiras 48 horas",
+            "até 48 horas"
+          ],
+          [
+            "fosfato de oseltamivir"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.426,
+          "denso": 15.099,
+          "filtros": 8.574,
+          "hippo": 0.001,
+          "rerank": 930.315,
+          "total": 954.648
+        }
+      },
+      {
+        "chunks_contexto": [
+          838,
+          681,
+          383
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 1 › Doenças diarreicas agudas › }DEFINIÇÃO DE CASO\nEm virtude de a Vigilância Epidemiológica das DDA ser realizada com enfoque nos casos que apresentam quadro clínico sindrômico, prioritariamente voltada para o monitoramento sistemático da ocorrência de casos por semana epidemiológica em cada município, são utilizados os conceitos de: caso que se enquadra na definição da síndrome diarreia aguda/DDA; caso novo, ou seja, quando um caso é atendido em unidade sentinela para a VE-DDA deve ser considerado uma possível nova infecção; e definição de surto (Brasil, 2021a).\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Rubéola › }ANÁLISE DE DADOS\nEm cada nível do Sistema Único de Saúde (SUS) - municipal, estadual e federal - devem ser realizadas análises periódicas dos dados epidemiológicos coletados, da forma mais padronizada possível, abrangendo, conforme já referido, a distribuição temporal, a localização espacial e a distribuição segundo os atributos pessoais.- Distribuição temporal (quando?): a análise temporal considera a distribuição do número de casos notificados e confirmados (segundo critério laboratorial e critério vínculo epidemiológico), de acordo com o intervalo de tempo, por exemplo, Semana Epidemiológica (SE), mês ou ano. Também devem ser calculados os coeficientes de incidência e mortalidade mensais e anuais, conforme a situação epidemiológica vigente, para verificação da tendência da doença na população. A distribuição no tempo é um dado essencial para o adequado acompanhamento do aumento ou da redução da ocorrência de casos na população, e para o estabelecimento da variação sazonal da doença.- Localização espacial (onde?): a análise da situação, segundo a localização dos casos, permite o conhecimento da área geográfica de ocorrência, que pode ser mais bem visualizada, assinalando-se com cores diferentes em um mapa, destacando-se:- } local de residência dos casos (rua, bairro, distrito, município, estado, país);- } local onde o caso permaneceu (escola, creche, alojamento, local de trabalho, entre outros);- } zona de residência ou permanência (urbana e rural);- } áreas que concentram elevado número de suscetíveis.- Distribuição segundo atributos pessoais (quem?): a análise da distribuição, segundo atributos pessoais, permite conhecer o perfil da população que está sendo acometida e saber se o comportamento da doença apresenta fatores distintos que indicam mudanças de perfil (por exemplo, o deslocamento da faixa etária). Para isso, é importante considerar:- } a distribuição dos casos confirmados, por faixa etária e sexo;- } a história vacinal dos casos confirmados, segundo o número de doses recebidas;- } a história de deslocamento;- } outros atributos, tais como ocupação e escolaridade.\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 1 › Doença meningocócica › Análise de dados\nEssa é uma etapa fundamental da investigação epidemiológica e corresponde à interpretação dos dados coletados em seu conjunto. Essa análise deverá ser orientada por algumas perguntas, tais como:- Qual foi - ou quais foram - a(s) fonte(s) de infecção?- O caso sob investigação transmitiu a doença para outra(s) pessoa(s)?- Trata-se de caso(s) isolado(s) ou de um surto?- Existem medidas de controle a serem executadas?Isso significa que a investigação epidemiológica não se esgota no preenchimento da ficha de investigação de um caso. A análise rotineira dos dados registrados no banco do Sinan é considerada atividade fundamental para que se alcance o objetivo final da vigilância epidemiológica, que é o controle das doenças.Algumas atividades consideradas inerentes à vigilância da doença meningocócica são:- Acompanhamento semanal do número de casos de doença meningocócica, por município, para detectar surtos.- Análise da situação epidemiológica da doença meningocócica utilizando os indicadores de morbimortalidade: incidência, mortalidade e letalidade por faixa etária, sazonalidade, sorogrupo circulante, entre outros.- Análise de indicadores operacionais da vigilância: oportunidade de realização da quimio­ profilaxia, oportunidade de investigação e encerramento dos casos, percentual de casos confirmados por critério laboratorial, percentual de casos com sorogrupo identificado, cobertura vacinal, entre outros.",
+        "contexto_chars": 4314,
+        "contexto_sha256": "ca47b1cfe0541bc5253bf5967d67ecb6489e48dbf4fd3ac4ce2df08310afe040",
+        "evidencia": null,
+        "motivo": "o corpus não contém a definição operacional de semana epidemiológica",
+        "pergunta": "Como se define a semana epidemiológica de um caso?",
+        "recusa_esperada": true,
+        "spans": [],
+        "tempos_ms": {
+          "bm25": 1.932,
+          "denso": 32.358,
+          "filtros": 12.479,
+          "hippo": 0.001,
+          "rerank": 1229.278,
+          "total": 1276.325
+        }
+      },
+      {
+        "chunks_contexto": [
+          179,
+          1489
+        ],
+        "contexto": "[Fonte 1] Guia - Vigilância integrada da Covid-19, › OUTROS VÍRUS RESPIRATÓRIOS (OVR) DE IMPORTÂNCIA EM SAÚDE PÚBLICA › ` FATORES DE RISCO\nFatores de risco para agravamento por VSR em crianças incluem:- Lactentes com menos de 6 meses de idade.- Prematuridade.- Crianças com doença pulmonar crônica da prematuridade.- Crianças cardiopatas, com presença de malformações cardíacas.- Crianças com displasia broncopulmonar (DBP).A prematuridade é um dos principais fatores de risco para hospitalização por VSR. Em prematuros com menos de 32 semanas de idade gestacional ao nascer, a taxa de internação hospitalar é de 13,4% (IC 95%, 11,8% a 13,8%); essa taxa decresce com o aumento da idade gestacional (Sociedade Brasileira de Pediatria, 2017).Em adultos, os fatores de risco para desenvolvimento de doenças grave por VSR incluem:- Presença de doença pulmonar crônica.- Problemas de circulação.- Incapacidade funcional.Indivíduos imunossuprimidos são normalmente mais vulneráveis à infecção por VSR, independentemente da faixa etária (WHO, 2023i).\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 2 › Febre amarela › } FORMAS GRAVES EM ADULTOS\nEm caso de formas graves em adultos, orienta-se a internação em unidade de terapia intensiva (UTI) e prescrição de dieta por via oral ou enteral, de acordo com o protocolo de cada UTI e conforme a aceitação do paciente. Deve-se manter a cabeceira elevada entre 30° e 45° e administrar inibidor de bomba de prótons (omeprazol 40 mg, via endovenosa - EV, de 12 em 12 horas). Ainda, deve-se controlar a temperatura corporal (evitar paracetamol), monitorar a diurese e os demais dados vitais continuamente. Em caso de paciente euvolêmico, verificar o balanço hídrico (BH), a cada 12 horas, com o objetivo de mantê-lo próximo a zero (evitar BH com balanço muito positivo).Realizar hidratação venosa com cristaloides para manutenção da euvolemia. Vale ressaltar que o paciente já recebe fluidos indiretamente por meio de diluições de medicamentos e hemocomponentes.Caso haja disponibilidade de aparelho de ultrassonografia a beira-leito, avaliar o estado volêmico do paciente. Deve-se realizar medidas de prevenção de lesão por pressão, com mudança de decúbito de 3 em 3 horas. Também, deve-se monitorizar e prevenir a hipoglicemia.Nos casos em que se fizer necessário o uso de analgésicos ou de sedativos de infusão venosa contínua em pacientes com intubação orotraqueal, administrar em doses mínimas suficientes para o conforto do paciente. Indicar diálise, se o nível de bicarbonato sérico for menor do que 18 meq/L, e/ou hipervolemia, e/ou hipercalemia, e/ou oligúria, mesmo que o paciente seja classificado como critério AKIN I e II - do inglês, acute kidney injury network (vide Manual de Manejo Clínico da Febre Amarela (Brasil, 2020)).Pacientes com febre amarela grave, mesmo com insuficiência renal grave, não apresentam habitualmente níveis elevados de ureia. Na passagem do cateter de diálise, utilizar o dilatador somente na pele e subcutâneo, evitando a dilatação da veia. Quando o paciente estiver euvolêmico, iniciar noradrenalina, caso a pressão arterial média seja menor do que 65 mmHg. Deve-se corrigir distúrbios hidroeletrolíticos e acidobásicos.Considerar monitorização invasiva de pressão arterial (PAI), evitando punção de artéria femoral. Em caso de pacientes intubados, utilizar estratégia de ventilação protetora com atenção para hipertensão intracraniana. Monitorar sinais de hipertensão intracraniana (manifesta pelos sinais de bradicardia, depressão respiratória e hipertensão arterial). Caso haja ultrassonografia disponível a beira-leito, aferir o diâmetro da bainha do nervo óptico (DBNO). Em caso da bainha do nervo óptico, apresentar diâmetro acima de 5,6 mm, realizar tomografia de crânio (se houver condições clínicas para transporte). Devido ao risco de sangramento, não colocar cateter venoso central de inserção periférica (PICC).",
+        "contexto_chars": 3905,
+        "contexto_sha256": "13b0675531ad1e7d67ecde2db835f876df94dde99103414fb38c4852d5e6c2b2",
+        "evidencia": null,
+        "motivo": "o corpus não contém critérios de internação específicos de pneumonia grave",
+        "pergunta": "Quais critérios de internação de pneumonia grave?",
+        "recusa_esperada": true,
+        "spans": [],
+        "tempos_ms": {
+          "bm25": 0.45,
+          "denso": 18.03,
+          "filtros": 6.905,
+          "hippo": 0.001,
+          "rerank": 1161.594,
+          "total": 1187.26
+        }
+      },
+      {
+        "chunks_contexto": [
+          112,
+          147,
+          114,
+          169,
+          482
+        ],
+        "contexto": "[Fonte 1] Guia - Vigilância integrada da Covid-19, › COVID-19 › 2.12 CLASSIFICAÇÃO INTERNACIONAL DE DOENÇAS (CID-10) PARA A COVID-19\nDesde o início da pandemia, a OMS recomendou o uso emergencial de códigos para propósitos especiais, a fim de documentar ou sinalizar condições que ocorrem no contexto da covid-19 (WHO, 2020f).Foi acordado utilizar os seguintes conjuntos de categorias:- Confirmação de diagnóstico por covid-19.- História pessoal de covid-19.- Condições que ocorrem no contexto da covid-19.- Síndrome inflamatória multissistêmica associada à covid-19.- Imunização para prevenção da covid-19.- Efeito adverso ocasionado pela vacina contra covid-19.- Reincidência de covid-19, confirmada (reinfecção por covid-19).A seguir são apresentados os códigos utilizados no contexto do Brasil (Brasil 2021c; Brasil, 2021e; WHO, 2021e).GUIA DE VIGILÂNCIA INTEGRADA DA COVID-19, INFLUENZA E OUTROSVÍRUS RESPIRATÓRIOS DE IMPORTÂNCIA EM SAÚDE PÚBLICA\n\n---\n\n[Fonte 2] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › METAS ESTABELECIDAS PARA OS INDICADORES DE MONITORAMENTO DA VIGILÂNCIA SENTINELA DA SG\nIMPORTANTE: os dados informados são relativos ao local em que a unidade sentinela se encontra estabelecida (exemplo: se a unidade está desenvolvendo as ações no pronto atendimento de determinado hospital, os dados gerais de todos os atendimentos e os dados específicos de atendimento por SG devem ser da área do pronto atendimento).Para a informação do agregado de SG da unidade sentinela, deve-se selecionar o número total de atendimentos na unidade de saúde, por SG, na respectiva semana epidemiológica, por faixa etária e sexo, utilizando como critérios de inclusão os atendimentos com hipótese diagnóstica descrita como: gripe, SG, influenza, resfriado, faringite, laringite, amigdalite, traqueíte, infecção das vias aéreas superiores (Ivas), dor de garganta, rinorreia e laringotraqueíte. Também poderão ser utilizados os seguintes CID-10: J00 Nasofaringite aguda (resfriado comum); J02.9 Faringite aguda não especificada; J03.9 Amigdalite aguda não especificada; J04.0 Laringite aguda; J04.1 Traqueíte aguda; J04.2 Laringotraqueíte aguda; J06 (todos) Infecção aguda das vias aéreas superiores e não especificadas; J10 (todos) Influenza devido a vírus influenza identificado; e J11 (todos) Influenza devido a vírus influenza não identificado, B34.2 (infecção por coronavírus de localização não especificada) e J21 (bronquiolite aguda).OBSERVAÇÃO: o CID B34.2 refere-se à infecção por coronavírus, contudo, no contexto da circulação do SARSCoV-2 no território nacional, casos de síndrome gripal podem ter sido registrados nos sistemas de informação com o referido CID (Brasil, 2023k).\n\n---\n\n[Fonte 3] Guia - Vigilância integrada da Covid-19, › COVID-19 › Notas:\n1. Esse código deve ser usado como um código de causa externa (ou seja, como uma subcategoria em Y59 - Efeitos adversos de outras vacinas e substâncias biológicas e as não especificadas). Adicionalmente, um código de outro capítulo da classificação deve ser usado indicando a natureza do efeito adverso.2. Quando no atestado houver uma sequência de eventos com menção de efeito adverso às vacinas Covid-19, o codificador deverá alocar os códigos Y59.0 + T88.7 + o marcador U12.9 na mesma linha.A administração correta da vacina Covid-19 em uso terapêutico profilático como causa de qualquer efeito adverso.\n\n---\n\n[Fonte 4] Guia - Vigilância integrada da Covid-19, › INFLUENZA SAZONAL › SITUAÇÕES EM QUE HAJA GERAÇÃO DE AEROSSÓIS\nNo caso de procedimentos que gerem aerossóis - partículas &lt;5 μm, que podem ficar suspensas no ar por longos períodos (exemplo: intubação, sucção) -, recomenda-se:- Usar EPI - avental e luvas, óculos e máscara (respirador) tipo N95, PFF2 ou equivalente devem ser utilizados pelo profissional de saúde durante o procedimento de assistência ao paciente.- Manter paciente, preferencialmente, em quarto privativo ou, quando não disponível, isolamento de coorte. Embora a covid-19 e a influenza sejam doenças para as quais se implementam medidas de precaução semelhantes, não se devem colocar na mesma coorte pacientes com covid-19 e pacientes com influenza, para evitar a disseminação das diferentes doenças entre os pacientes.- Usar máscara (respirador) tipo N95, PFF2 ou equivalente - deve ser utilizada pelo profissional de saúde ao entrar no quarto.- Colocar máscara cirúrgica no paciente durante o transporte (Brasil, 2023k).\n\n---\n\n[Fonte 5] Guia de vigilância em saúde - vol. 1 › Influenza sazonal › }VIGILÂNCIA DE SURTO DE SÍNDROME GRIPAL (SG)\nÉ considerado como surto de SG suspeito para influenza a ocorrência de pelo menos três casos de SG em ambientes fechados/restritos, com intervalo de até sete dias entre as datas de início de sintomas dos casos.",
+        "contexto_chars": 4772,
+        "contexto_sha256": "88148d961db147b520f786000c5f532756e275340cf4f81f9d61326cceb74709",
+        "evidencia": null,
+        "motivo": "o corpus cita categorias, mas não apresenta os códigos CID-10 completos",
+        "pergunta": "Quais CID-10 devem ser usados para classificar SRAG por covid?",
+        "recusa_esperada": true,
+        "spans": [],
+        "tempos_ms": {
+          "bm25": 0.518,
+          "denso": 18.776,
+          "filtros": 3.756,
+          "hippo": 0.001,
+          "rerank": 1161.747,
+          "total": 1185.066
+        }
+      },
+      {
+        "chunks_contexto": [
+          1109,
+          639,
+          1828
+        ],
+        "contexto": "[Fonte 1] Guia de vigilância em saúde - vol. 2 › Tuberculose › Radiografia de tórax\nDeve ser solicitada para toda pessoa com suspeita clínica de TB pulmonar. Diferentes achados radiológicos apontam para a suspeita de doença em atividade ou anterior, no entanto não existe nenhuma imagem radiológica patognomônica de TB. Dessa forma, sempre devem ser realizados exames laboratoriais comprobatórios.A principal função do exame radiológico é excluir outra doença pulmonar associada e avaliar a extensão do acometimento e sua evolução radiológica, sobretudo nas pessoas que não respondem aos medicamentos para o tratamento da TB.As lesões sugestivas de TB em radiografias de tórax localizam-se, em geral, nas partes altas e dorsais dos pulmões, particularmente no pulmão direito ou em ambos, e podem apresentar-se como opacidades, infiltrados, nódulos, cavidades, fibroses, retrações, calcificações, linfadenomegalia e aspecto miliar. Em casos raros, mesmo existindo a doença, é possível que a radiografia não apresente alterações. Essa última possibilidade é mais frequente em PVHA com contagem de linfócitos T-CD4+ abaixo de 200 células/mm.\n\n---\n\n[Fonte 2] Guia de vigilância em saúde - vol. 1 › Sarampo › BUSCA ATIVA LABORATORIAL - BAL\nO fortalecimento do trabalho dos laboratórios é fundamental para o funcionamento ideal da vigilância. Devido às semelhanças entre o quadro clínico das doenças febris exantemáticas na fase prodrômica ou inicial da doença, alguns casos suspeitos de sarampo ou rubéola podem ser detectados e notificados como casos de dengue ou outras doenças por arbovírus.Nesse sentido, deve ser assegurado que os casos em que se descartou a infecção por arbovírus (dengue, zika e chikungunya) sejam examinados para descartar também presença de sarampo e rubéola. Logo, os Lacen deverão realizar, em sua rotina, a busca ativa laboratorial (BAL) de sarampo e rubéola em amostras que apresentarem resultado negativo para as três arboviroses.O exame deve ser cadastrado no GAL, na requisição original, como exame complementar e, em caso de resultado IgM reagente para sarampo e/ou rubéola, os profissionais do laboratório deverão informar a VE do estado por e-mail o mais breve possível, fornecendo todas as informações necessárias para uma investigação epidemiológica retrospectiva. As amostras processadas para sarampo e rubéola que se enquadrem na BAL não serão contabilizadas para o indicador de liberação de resultado oportuno.Para garantir o seguimento de protocolo de investigação de sarampo com oportunidade de coleta de segunda amostra, deve-se realizar busca ativa em amostras que deram entrada para diagnóstico de arbovírus, em no máximo, em até 15 dias. Uma quantidade razoável de amostras deverá ser analisada, obtidas a partir de amostras provenientes de semanas epidemiológicas diferentes, dependendo da situação epidemiológica local e da capacidade de resposta do laboratório.A BAL deverá ser realizada em amostras selecionadas que cumpram TODOS os seguintes critérios:- a) que apresentarem resultado negativo para as arboviroses (dengue, Zika e chikungunya); e- b) em amostras de casos notificados com sintomas compatíveis com a definição de casos de sarampo ou rubéola, ou, pelo menos, febre e exantema; ou- c) em situações definidas em conjunto com a vigilância epidemiológica.A BAL deve ser realizada em: municípios que estão encerrando surto, municípios em início de surtos e municípios silenciosos.1. Busca ativa laboratorial no início do surto tem o objetivo de documentar a presença de outros casos em municípios onde foi confirmado um caso de sarampo (caso índice) e não há evidências da fonte de infecção. Deve ser realizada em amostras obtidas no mesmo município de residência onde o caso índice foi confirmado e/ou de municípios de deslocamento deste.2. Busca ativa laboratorial para encerramento do surto tem o objetivo de mostrar que a transmissão do vírus do sarampo ou da rubéola foi interrompida por mais de 12 semanas e o surto foi finalizado; devendo ser realizada em soros obtidos dentro de 12 semanas após o último caso confirmado de sarampo ou rubéola.\n\n---\n\n[Fonte 3] Guia de vigilância em saúde - vol. 3 › Febre maculosa brasileira e outras rickettsioses › Coleta e remessa de material para exames\nAs amostras devem ser coletadas, preferencialmente, antes do uso de antibióticos, exceto para sorologia, que podem ser colhidas em qualquer tempo. A coleta deve ser realizada logo após a suspeita clínica de febre maculosa e de acordo com as normas técnicas. Elas devem ser encaminhadas ao Laboratório Central de Saúde Pública (Lacen), devidamente identificadas e acompanhadas das solicitações de exames preenchidas.",
+        "contexto_chars": 4667,
+        "contexto_sha256": "2cec588249880733bbc06745ee93fe3d05ec97f58132e2ae47b520be1d72e812",
+        "evidencia": null,
+        "motivo": "pergunta ambígua que não especifica para qual agravo clínico solicitar exames",
+        "pergunta": "Quais exames laboratoriais devem ser solicitados?",
+        "recusa_esperada": true,
+        "spans": [],
+        "tempos_ms": {
+          "bm25": 0.485,
+          "denso": 16.595,
+          "filtros": 7.559,
+          "hippo": 0.001,
+          "rerank": 1197.872,
+          "total": 1222.941
+        }
+      }
+    ],
+    "latencia_ms": {
+      "p50": 1007.969,
+      "p95": 1276.691
+    },
+    "recusas": {
+      "avaliadas_automaticamente": false,
+      "casos": 4,
+      "motivo": "sem uma resposta gerada, o relatório registra as perguntas e o contexto, mas não atribui acerto/erro de recusa"
+    },
+    "recusas_documentadas": [
+      {
+        "motivo": "o corpus não contém a definição operacional de semana epidemiológica",
+        "pergunta": "Como se define a semana epidemiológica de um caso?"
+      },
+      {
+        "motivo": "o corpus não contém critérios de internação específicos de pneumonia grave",
+        "pergunta": "Quais critérios de internação de pneumonia grave?"
+      },
+      {
+        "motivo": "o corpus cita categorias, mas não apresenta os códigos CID-10 completos",
+        "pergunta": "Quais CID-10 devem ser usados para classificar SRAG por covid?"
+      },
+      {
+        "motivo": "pergunta ambígua que não especifica para qual agravo clínico solicitar exames",
+        "pergunta": "Quais exames laboratoriais devem ser solicitados?"
+      }
+    ],
+    "resumo": {
+      "casos": 20,
+      "casos_completos": 17,
+      "cobertura_macro": 0.9125,
+      "cobertura_micro": 0.913,
+      "cobertura_spans_clinicos": 0.913
+    }
+  },
+  "generated_at_utc": "2026-11-04T15:54:01.098336Z",
+  "modelos": {
+    "artefatos_sha256": {
+      "config.json": "e139c95291b8f83c0a8564c09242eccb85e4dfa11a867bc67583790de606f589",
+      "openvino_model.bin": "459ae16f7ee1455a5c4da240718da892f14ecf240284055b24a4b0a113bdd63d",
+      "openvino_model.xml": "9e0c59137d9f8fb76e606d54ae64e16671e964067aab21bddf067bfaf3fdbb22",
+      "openvino_model_int8.bin": "459ae16f7ee1455a5c4da240718da892f14ecf240284055b24a4b0a113bdd63d",
+      "openvino_model_int8.xml": "9e0c59137d9f8fb76e606d54ae64e16671e964067aab21bddf067bfaf3fdbb22",
+      "tokenizer.json": "3ffb37461c391f096759f4a9bbbc329da0f36952f88bab061fcf84940c022e98",
+      "tokenizer_config.json": "27e14a832860b5c661b573967e9c5eab47cdf64a08bbf2f2b92567e98eeebb12"
+    },
+    "aviso": "identificadores de modelos remotos não fixam revisão nem cache",
+    "cross_encoder": "unicamp-dl/mMiniLM-L6-v2-pt-v2",
+    "embedding": "hotchpotch/bekko-embedding-v1-a25m",
+    "rerank_engine": "openvino"
+  },
+  "respostas": {
+    "casos": [
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": 1.0,
+        "fatos_completos": true,
+        "fatos_faltando": [],
+        "fatos_presentes": 1,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "prazo_lastreado",
+        "numeros_sem_lastro": []
+      },
+      {
+        "aprovado": false,
+        "aprovado_esperado": false,
+        "cobertura_fatos": 0.0,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "5 mg"
+        ],
+        "fatos_presentes": 0,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "dose_sem_lastro",
+        "numeros_sem_lastro": [
+          "99"
+        ]
+      },
+      {
+        "aprovado": false,
+        "aprovado_esperado": false,
+        "cobertura_fatos": 0.0,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "2 dias"
+        ],
+        "fatos_presentes": 0,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "intervalo_sem_lastro",
+        "numeros_sem_lastro": [
+          "99"
+        ]
+      },
+      {
+        "aprovado": false,
+        "aprovado_esperado": false,
+        "cobertura_fatos": 0.0,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "12,6%"
+        ],
+        "fatos_presentes": 0,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "percentual_sem_lastro",
+        "numeros_sem_lastro": [
+          "99"
+        ]
+      },
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": 1.0,
+        "fatos_completos": true,
+        "fatos_faltando": [],
+        "fatos_presentes": 1,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "dose_lastreada",
+        "numeros_sem_lastro": []
+      },
+      {
+        "aprovado": false,
+        "aprovado_esperado": false,
+        "cobertura_fatos": null,
+        "fatos_completos": true,
+        "fatos_faltando": [],
+        "fatos_presentes": 0,
+        "fatos_total": 0,
+        "guard_correto": true,
+        "id": "citacao_nao_serve_de_lastro",
+        "numeros_sem_lastro": [
+          "5"
+        ]
+      },
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": 0.5,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "síndrome de Weil"
+        ],
+        "fatos_presentes": 1,
+        "fatos_total": 2,
+        "guard_correto": true,
+        "id": "fato_omitido",
+        "numeros_sem_lastro": []
+      },
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": 0.0,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "roedores"
+        ],
+        "fatos_presentes": 0,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "substituicao_qualitativa",
+        "numeros_sem_lastro": []
+      },
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": null,
+        "fatos_completos": true,
+        "fatos_faltando": [],
+        "fatos_presentes": 0,
+        "fatos_total": 0,
+        "guard_correto": true,
+        "id": "recusa_sem_codigo",
+        "numeros_sem_lastro": []
+      }
+    ],
+    "resumo": {
+      "casos": 9,
+      "casos_com_fatos": 4,
+      "falsas_rejeicoes": 0,
+      "falsos_aprovados": 0,
+      "fatos_completos": 2,
+      "guard_corretos": 9
+    }
+  },
+  "rubrica_version": "1.1",
+  "worktree_dirty": true
+}

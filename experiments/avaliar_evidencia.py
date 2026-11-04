@@ -16,6 +16,7 @@ estimativa de generalização.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -106,6 +107,13 @@ def carregar_respostas(caminho: Path) -> list[CasoResposta]:
     return casos
 
 
+def _corresponde(trecho: str, alvo: str) -> bool:
+    trecho = normalizar(trecho)
+    inicio = r"(?<![\w+\-−])(?<!\d[.,])" if trecho[:1].isdigit() else r"(?<!\w)"
+    fim = r"(?!\w)(?![.,/]\d)" if trecho[-1:].isdigit() else r"(?!\w)"
+    return bool(trecho) and re.search(inicio + re.escape(trecho) + fim, alvo) is not None
+
+
 def avaliar_contexto(contexto: str, spans: tuple[tuple[str, ...], ...]) -> dict:
     """Cada grupo é satisfeito por qualquer uma de suas alternativas.
 
@@ -114,9 +122,8 @@ def avaliar_contexto(contexto: str, spans: tuple[tuple[str, ...], ...]) -> dict:
     """
     alvo = normalizar(contexto)
     grupos = tuple((g,) if isinstance(g, str) else tuple(g) for g in spans)
-    presentes = [g for g in grupos if any(normalizar(a) in alvo for a in g)]
-    faltando = [g for g in grupos
-                if not any(normalizar(a) in alvo for a in g)]
+    presentes = [g for g in grupos if any(_corresponde(a, alvo) for a in g)]
+    faltando = [g for g in grupos if not any(_corresponde(a, alvo) for a in g)]
     return {
         "spans_total": len(spans),
         "spans_presentes": len(presentes),
@@ -129,8 +136,8 @@ def avaliar_contexto(contexto: str, spans: tuple[tuple[str, ...], ...]) -> dict:
 def avaliar_resposta(caso: CasoResposta) -> dict:
     veredito = CitationGuard(caso.contexto).verificar(caso.resposta)
     texto = normalizar(caso.resposta)
-    fatos_presentes = [f for f in caso.fatos if normalizar(f) in texto]
-    faltando = [f for f in caso.fatos if normalizar(f) not in texto]
+    fatos_presentes = [f for f in caso.fatos if _corresponde(f, texto)]
+    faltando = [f for f in caso.fatos if not _corresponde(f, texto)]
     return {
         "id": caso.id,
         "aprovado": veredito.aprovado,
@@ -180,6 +187,37 @@ def _estado_git() -> tuple[str, bool]:
         return commit, bool(status.strip())
     except (OSError, subprocess.CalledProcessError):
         return "unknown", True
+
+
+def _metadados_entradas(db: Path, evidencia: Path, respostas: Path) -> dict:
+    from epidemai.openvino_export import _sha256, _snapshot_sha256
+
+    return {
+        "indice_snapshot_sha256": _snapshot_sha256(db),
+        "evidencia_sha256": _sha256(evidencia),
+        "respostas_sha256": _sha256(respostas),
+    }
+
+
+def _rastrear_contexto(contexto: str, incluir: bool) -> dict:
+    """Hash permite rastreio e correlação; não anonimiza conteúdo sensível."""
+    dados = {"contexto_sha256": hashlib.sha256(contexto.encode("utf-8")).hexdigest()}
+    if incluir:
+        dados["contexto"] = contexto
+    return dados
+
+
+def _metadados_modelos(cfg) -> dict:
+    from epidemai.openvino_export import _sha256
+
+    nomes = ("openvino_model_int8.xml", "openvino_model_int8.bin",
+             "openvino_model.xml", "openvino_model.bin", "tokenizer.json",
+             "tokenizer_config.json", "config.json")
+    artefatos = {nome: _sha256(cfg.openvino_model_dir / nome) for nome in nomes
+                 if (cfg.openvino_model_dir / nome).is_file()}
+    return {"embedding": cfg.embedding_model, "cross_encoder": cfg.cross_encoder_model,
+            "rerank_engine": cfg.rerank_engine, "artefatos_sha256": artefatos,
+            "aviso": "identificadores de modelos remotos não fixam revisão nem cache"}
 
 
 def _percentis(valores: list[float]) -> dict[str, float]:
@@ -236,7 +274,7 @@ def _resumo_respostas(detalhes: list[dict]) -> dict:
 
 def run(evidencia_path: Path, respostas_path: Path, db: Path,
         cache_dir: Path | None = None, saida: Path | None = None,
-        carregar_modelo: bool = True) -> dict:
+        carregar_modelo: bool = True, incluir_contextos: bool = False) -> dict:
     anotacoes = carregar_anotacoes(evidencia_path)
     respostas = carregar_respostas(respostas_path)
 
@@ -264,6 +302,7 @@ def run(evidencia_path: Path, respostas_path: Path, db: Path,
             "evidencia": avaliar_contexto(contexto, caso.spans),
             "chunks_contexto": [b.chunk_id for b in blocos],
             "contexto_chars": len(contexto),
+            **_rastrear_contexto(contexto, incluir_contextos),
             "tempos_ms": {k: round(v, 3) for k, v in trace.tempos_ms.items()},
         })
 
@@ -282,6 +321,7 @@ def run(evidencia_path: Path, respostas_path: Path, db: Path,
             "motivo": recusa.get("motivo", ""),
             "chunks_contexto": [b.chunk_id for b in blocos],
             "contexto_chars": len(contexto),
+            **_rastrear_contexto(contexto, incluir_contextos),
             "tempos_ms": {k: round(v, 3) for k, v in trace.tempos_ms.items()},
         })
 
@@ -293,6 +333,8 @@ def run(evidencia_path: Path, respostas_path: Path, db: Path,
         "generated_at_utc": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "commit": commit,
         "worktree_dirty": sujo,
+        "entradas": _metadados_entradas(db, evidencia_path, respostas_path),
+        "modelos": _metadados_modelos(cfg),
         "conjunto": anotacoes["conjunto"],
         "rubrica_version": anotacoes["rubrica_version"],
         "aviso": anotacoes["aviso"],
@@ -359,8 +401,11 @@ def main() -> None:
                     default=RAIZ / "data" / "avaliacao_respostas_v1.json")
     ap.add_argument("--saida", type=Path,
                     default=RAIZ / "data" / "sweep" / "avaliacao_evidencia.json")
+    ap.add_argument("--incluir-contextos", action="store_true",
+                    help="inclui texto dos contextos no relatório; não use com dados sensíveis")
     args = ap.parse_args()
-    run(args.evidencia, args.respostas, args.db, saida=args.saida)
+    run(args.evidencia, args.respostas, args.db, saida=args.saida,
+        incluir_contextos=args.incluir_contextos)
 
 
 if __name__ == "__main__":

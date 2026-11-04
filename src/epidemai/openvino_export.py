@@ -12,11 +12,6 @@ import shutil
 import sys
 import tempfile
 
-# Insere dependências de exportação se presentes em cache de ferramentas
-export_deps = Path.home() / ".cache" / "epidemai" / "export_deps"
-if export_deps.is_dir() and str(export_deps) not in sys.path:
-    sys.path.insert(0, str(export_deps))
-
 log = logging.getLogger(__name__)
 
 

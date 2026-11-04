@@ -18,7 +18,10 @@ import re
 from dataclasses import dataclass, field
 
 # Números com separador de milhar ou decimal, ou inteiros soltos.
-NUMERO = re.compile(r"\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b|\b\d+[.,]\d+\b|\b\d+\b")
+NUMERO = re.compile(
+    r"(?:(?<!\d)[+\-−]|(?<![\w+\-−])|(?<=\d-)|(?<=\d−))(?:\d+/\d+|\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+[.,]\d+|"
+    r"\d+[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]?|[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])(?!\d)"
+)
 REFERENCIA = re.compile(r"\[\s*Fonte\s+\d+\s*\]", re.IGNORECASE)
 
 # Unidades que tornam um número um dado epidemiológico.

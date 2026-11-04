@@ -1,0 +1,177 @@
+{
+  "total_num_allocations": 12355053,
+  "total_bytes_allocated": 6987476320,
+  "allocation_size_histogram": [
+    {
+      "min_bytes": 0,
+      "max_bytes": 6,
+      "count": 3164342
+    },
+    {
+      "min_bytes": 7,
+      "max_bytes": 53,
+      "count": 2775693
+    },
+    {
+      "min_bytes": 54,
+      "max_bytes": 404,
+      "count": 5107851
+    },
+    {
+      "min_bytes": 405,
+      "max_bytes": 2998,
+      "count": 1171901
+    },
+    {
+      "min_bytes": 2999,
+      "max_bytes": 22201,
+      "count": 119094
+    },
+    {
+      "min_bytes": 22202,
+      "max_bytes": 164314,
+      "count": 14584
+    },
+    {
+      "min_bytes": 164315,
+      "max_bytes": 1216070,
+      "count": 1481
+    },
+    {
+      "min_bytes": 1216071,
+      "max_bytes": 8999928,
+      "count": 65
+    },
+    {
+      "min_bytes": 8999929,
+      "max_bytes": 66606867,
+      "count": 37
+    },
+    {
+      "min_bytes": 66606868,
+      "max_bytes": 492945504,
+      "count": 5
+    }
+  ],
+  "allocator_type_distribution": {
+    "MALLOC": 12030278,
+    "REALLOC": 248708,
+    "CALLOC": 64062,
+    "POSIX_MEMALIGN": 11521,
+    "MMAP": 468,
+    "ALIGNED_ALLOC": 16
+  },
+  "top_allocations_by_size": [
+    {
+      "location": "_load_pretrained_model:<projeto>/.venv/lib/python3.13/site-packages/transformers/modeling_utils.py:4486",
+      "size": 985986077
+    },
+    {
+      "location": "__init__:<projeto>/.venv/lib/python3.13/site-packages/transformers/tokenization_utils_tokenizers.py:393",
+      "size": 713359127
+    },
+    {
+      "location": "decode:<frozen codecs>:325",
+      "size": 582304578
+    },
+    {
+      "location": "tokenize:<projeto>/.venv/lib/python3.13/site-packages/bm25s/tokenization.py:655",
+      "size": 492721619
+    },
+    {
+      "location": "convert_to_native_format:<projeto>/.venv/lib/python3.13/site-packages/transformers/tokenization_utils_tokenizers.py:148",
+      "size": 422453519
+    }
+  ],
+  "top_allocations_by_count": [
+    {
+      "location": "__init__:<projeto>/.venv/lib/python3.13/site-packages/transformers/tokenization_utils_tokenizers.py:393",
+      "count": 5207503
+    },
+    {
+      "location": "convert_to_native_format:<projeto>/.venv/lib/python3.13/site-packages/transformers/tokenization_utils_tokenizers.py:148",
+      "count": 1868842
+    },
+    {
+      "location": "<stack trace unavailable>",
+      "count": 1812132
+    },
+    {
+      "location": "__init__:<projeto>/.venv/lib/python3.13/site-packages/transformers/models/xlm_roberta/tokenization_xlm_roberta.py:81",
+      "count": 1118508
+    },
+    {
+      "location": "tokenize:<projeto>/.venv/lib/python3.13/site-packages/bm25s/tokenization.py:655",
+      "count": 449227
+    }
+  ],
+  "top_modules_by_allocation_size": [
+    {
+      "module": "transformers",
+      "num_allocations": 8367409,
+      "total_bytes": 3792217504
+    },
+    {
+      "module": "openvino",
+      "num_allocations": 343527,
+      "total_bytes": 748975151
+    },
+    {
+      "module": "bm25s",
+      "num_allocations": 502705,
+      "total_bytes": 651790078
+    },
+    {
+      "module": "torch",
+      "num_allocations": 861279,
+      "total_bytes": 510407454
+    },
+    {
+      "module": "<root>",
+      "num_allocations": 1812957,
+      "total_bytes": 298404353
+    }
+  ],
+  "top_modules_by_allocation_count": [
+    {
+      "module": "transformers",
+      "num_allocations": 8367409,
+      "total_bytes": 3792217504
+    },
+    {
+      "module": "<root>",
+      "num_allocations": 1812957,
+      "total_bytes": 298404353
+    },
+    {
+      "module": "torch",
+      "num_allocations": 861279,
+      "total_bytes": 510407454
+    },
+    {
+      "module": "bm25s",
+      "num_allocations": 502705,
+      "total_bytes": 651790078
+    },
+    {
+      "module": "openvino",
+      "num_allocations": 343527,
+      "total_bytes": 748975151
+    }
+  ],
+  "metadata": {
+    "start_time": "2026-11-04 12:26:56.477000-03:00",
+    "end_time": "2026-11-04 12:27:47.027000-03:00",
+    "total_allocations": 23913355,
+    "total_frames": 0,
+    "peak_memory": 1891278950,
+    "command_line": "<projeto>/.venv/bin/memray run --native --follow-fork -o <temporario>/memray-revisao.bin experiments/benchmark_estagios.py --worker --db data/epidemai.db --gabarito data/perguntas_dominio_v2.json --cache data/cache --limite 5 --saida <temporario>/memray-worker-revisao.json",
+    "pid": 27869,
+    "main_thread_id": 1,
+    "python_allocator": "pymalloc",
+    "has_native_traces": true,
+    "trace_python_allocators": false,
+    "file_format": 0
+  },
+  "aviso_sanitizacao": "Caminhos locais substituídos por <projeto> e <temporario>; estatísticas não alteradas."
+}

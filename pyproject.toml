@@ -55,7 +55,7 @@ testpaths = ["tests"]
 # `conftest.py` é importado pelos testes como módulo (`from conftest import
 # hit`), então `tests/` precisa estar no path — resolvedor `pythonpath` do
 # pytest 7+, sem precisar do pacote instalado em modo editável.
-pythonpath = ["src", "tests"]
+pythonpath = [".", "src", "tests"]
 addopts = "--strict-markers"
 markers = [
     "slow: testes que carregam modelos neurais ou processam corpus completo",

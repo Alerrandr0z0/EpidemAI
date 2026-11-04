@@ -23,7 +23,7 @@ jobs:
         run: uv python install 3.12
 
       - name: Sincronizar dependências
-        run: uv sync --locked --all-extras
+        run: uv sync --locked --all-extras --python 3.12
 
       - name: Linter (ruff)
         run: make lint

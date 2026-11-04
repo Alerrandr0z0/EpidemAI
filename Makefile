@@ -52,7 +52,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
         benchmark doctor instalar limpar-cache status dev-chat chat chat-parar \
-        test-fast test-all build lint format-check type-check audit profile-memory
+        test-fast test-all build lint format-check type-check audit profile-memory export-openvino
 
 # ---------- caminho rápido ----------
 subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
@@ -203,8 +203,12 @@ benchmark-estagios:  ## p50/p95 por estágio, throughput e RSS em 1/2/4 processo
 	  --concorrencia 1,2,4 --saida "$(BENCH_ESTAGIOS_SAIDA)"
 
 profile-memory:  ## executa profiling de memória com memray
-	@uv run --locked --extra profile memray run --native --follow-fork -o data/sweep/memray.bin experiments/benchmark_estagios.py --limite 5 --concorrencia 1
+	@uv run --locked --extra profile memray run --native --follow-fork -o data/sweep/memray.bin experiments/benchmark_estagios.py --worker --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --cache "$(CACHE)" --limite 5 --saida data/sweep/memray-worker.json
 	@uv run --locked --extra profile memray summary data/sweep/memray.bin
+
+export-openvino:  ## exporta INT8 em ambiente uv isolado (exige OUTPUT vazio)
+	@test -n "$(OUTPUT)" || (echo "  defina OUTPUT como diretório vazio"; exit 1)
+	@uv run --project tools/openvino-export --locked python src/epidemai/openvino_export.py --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --output "$(OUTPUT)"
 
 sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"

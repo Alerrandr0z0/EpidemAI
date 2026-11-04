@@ -91,12 +91,12 @@ def _registrar(base: Path | None, sal_env: str, campos: dict) -> None:
         # texto livre, que podem conter consultas ou respostas do usuário.
         numericos = {"n_hist", "hist_chars", "n_imagens", "n_hits", "chars",
                      "ctx_chars", "total_s", "recuperacao_s", "passos_s",
-                     "guard_ok", "concluiu"}
+                     "guard_ok", "concluiu", "primeiro_delta_s"}
         categorias = {
-            "rota": {"perguntar", "perguntar-stream", "deepsearch-stream"},
-            "selo": {"DOCUMENTAL", "PARCIAL", "SEM RESPOSTA", "ANALITICO",
+            "rota": {"perguntar", "perguntar-stream", "deepsearch", "deepsearch-stream"},
+            "selo": {"DOCUMENTAL", "PARCIAL", "SEM RESPOSTA", "SEM_RESPOSTA", "ANALITICO",
                      "ANALÍTICO", "WEB"},
-            "erro": {"analitico", "pipeline", "LlmIndisponivel", "BuscaIndisponivel"},
+            "erro": {"analitico", "pipeline", "LlmIndisponivel", "BuscaIndisponivel", "prazo_excedido", "ocupado"},
         }
         campos = {k: v for k, v in campos.items()
                   if (k in numericos and type(v) in (int, float, bool))
