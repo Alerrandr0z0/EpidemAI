@@ -20,12 +20,16 @@ class OpenVinoReranker:
         threads: int = 4,
         max_length: int = 512,
         batch_size: int = 20,
+        latency_hint: bool = False,
+        cache_dir: Path | str | None = None,
     ) -> None:
         self.modelo_dir = Path(modelo_dir)
         self.tokenizer_id = tokenizer_id
         self.threads = threads
         self.max_length = max_length
         self.batch_size = batch_size
+        self.latency_hint = latency_hint
+        self.cache_dir = Path(cache_dir) if cache_dir else None
         self._compiled_model = None
         self._tokenizer = None
 
@@ -34,9 +38,12 @@ class OpenVinoReranker:
             "engine": "openvino",
             "model": self.tokenizer_id,
             "model_dir": str(self.modelo_dir),
-            "precision": "int8",
+            # O nome do XML não prova a precisão efetivamente executada.
+            "precision": "unknown",
             "threads": self.threads,
             "batch_size": self.batch_size,
+            "latency_hint": self.latency_hint,
+            "cache_dir": str(self.cache_dir) if self.cache_dir else None,
             "loaded": self._compiled_model is not None,
         }
 
@@ -64,7 +71,13 @@ class OpenVinoReranker:
         from transformers import AutoTokenizer
 
         core = ov.Core()
-        core.set_property("CPU", {"INFERENCE_NUM_THREADS": str(self.threads)})
+        props = {"INFERENCE_NUM_THREADS": str(self.threads)}
+        if self.latency_hint:
+            props["PERFORMANCE_HINT"] = "LATENCY"
+        if self.cache_dir is not None:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            core.set_property({"CACHE_DIR": str(self.cache_dir)})
+        core.set_property("CPU", props)
         model = core.read_model(str(xml_file))
         self._compiled_model = core.compile_model(model, "CPU")
 
@@ -76,15 +89,24 @@ class OpenVinoReranker:
         pares: Sequence[tuple[str, str]],
         batch_size: int | None = None,
         show_progress_bar: bool = False,
+        ordenar_por_comprimento: bool = False,
     ) -> np.ndarray:
         if not pares:
             return np.empty(0, dtype=np.float32)
         self.carregar()
+
+        if ordenar_por_comprimento and len(pares) > 1:
+            indices_ord = sorted(range(len(pares)), key=lambda idx: len(pares[idx][0]) + len(pares[idx][1]))
+            pares_para_processar = [pares[i] for i in indices_ord]
+        else:
+            indices_ord = None
+            pares_para_processar = list(pares)
+
         bs = batch_size or self.batch_size
         todos_scores: list[np.ndarray] = []
 
-        for i in range(0, len(pares), bs):
-            lote = pares[i : i + bs]
+        for i in range(0, len(pares_para_processar), bs):
+            lote = pares_para_processar[i : i + bs]
             queries = [p[0] for p in lote]
             docs = [p[1] for p in lote]
             tokens = self._tokenizer(
@@ -114,4 +136,11 @@ class OpenVinoReranker:
                 logits = outputs[0]
             todos_scores.append(np.asarray(logits, dtype=np.float32))
 
-        return np.concatenate(todos_scores).flatten()
+        scores_concatenados = np.concatenate(todos_scores).flatten()
+        if indices_ord is not None:
+            scores_reconstituidos = np.empty(len(pares), dtype=np.float32)
+            for pos_ordenada, orig_idx in enumerate(indices_ord):
+                scores_reconstituidos[orig_idx] = scores_concatenados[pos_ordenada]
+            return scores_reconstituidos
+
+        return scores_concatenados

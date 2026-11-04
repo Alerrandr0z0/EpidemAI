@@ -99,6 +99,8 @@ class Settings:
     openvino_model_dir: Path = Path(os.environ.get(
         "EPIDEMAI_OPENVINO_MODEL",
         str(RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8")))
+    openvino_latency_hint: bool = _bool("EPIDEMAI_OPENVINO_LATENCY_HINT", False)
+    openvino_cache_dir: Path | None = _path_ou_none("EPIDEMAI_OPENVINO_CACHE_DIR", "")
     # Motor de rerank: "openvino" (OpenVINO INT8, padrão quando presente) ou "cross-encoder" (PyTorch).
     rerank_engine: str = os.environ.get(
         "EPIDEMAI_RERANK_ENGINE",
@@ -247,6 +249,7 @@ class Settings:
     # prioridade pós-CE; `bonus_autoridade` pesa domínios da whitelist no rerank
     # (decisão de produto §77) — default 0.0 DESLIGADO: só liga com A/B medido.
     deepsearch_top: int = _int("EPIDEMAI_DEEPSEARCH_TOP", 12)
+    deepsearch_timeout: int = _int("EPIDEMAI_DEEPSEARCH_TIMEOUT", 600)
     deepsearch_top_pool: int = _int("EPIDEMAI_DEEPSEARCH_TOP_POOL", 40)
     # §87: com chunks de 800 chars (em vez de 2300), até 6-8 blocos cabem no orçamento
     deepsearch_top_contexto: int = _int("EPIDEMAI_DEEPSEARCH_TOP_K", 8)
