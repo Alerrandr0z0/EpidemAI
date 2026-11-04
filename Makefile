@@ -223,12 +223,12 @@ limpar-cache:  ## apaga os embeddings em cache (recalcula do zero)
 # ---------- interface / chat standalone ----------
 dev-chat: chat  ## atalho para 'make chat'
 
-chat:  ## inicia o SRAGFront no modo Chat Standalone (:5174/chat)
+chat:  ## inicia o SRAGFront no modo Chat Standalone (:5174/assistente)
 	@bash tools/dev_chat_ui.sh
 
 chat-parar:  ## derruba o processo do Chat Standalone (Vite na porta 5174)
 	@pids=$$(pgrep -f "[v]ite.*chat" 2>/dev/null || true); \
-	pids_port=$$(lsof -ti:5174 2>/dev/null || true); \
+	pids_port=$$(fuser 5174/tcp 2>/dev/null || lsof -ti:5174 2>/dev/null || true); \
 	todos=$$(echo "$$pids $$pids_port" | tr ' ' '\n' | sort -u | grep -v '^$$' || true); \
 	for p in $$todos; do kill $$p 2>/dev/null || true; done; \
 	for p in $$todos; do \
