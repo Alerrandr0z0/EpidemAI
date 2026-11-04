@@ -50,6 +50,21 @@ def test_o_texto_nunca_chega_ao_arquivo(tmp_path):
     assert "óbito" not in bruto and "vigilância" not in bruto
 
 
+def test_campos_aninhados_e_desconhecidos_nao_vazam_consulta(tmp_path):
+    base = tmp_path / "trafego.jsonl"
+    segredo = "paciente identificavel segredo"
+    telemetria._registrar(base, "sal", {
+        "msg": segredo, "rota": "perguntar-stream", "n_hits": 3,
+        "passos": {"tipo": "passo", "passos": {"consulta_relaxada": segredo}},
+        "campo_novo": segredo,
+    })
+    bruto = next(tmp_path.glob("trafego-*.jsonl")).read_text()
+    linha = json.loads(bruto)
+    assert segredo not in bruto
+    assert "passos" not in linha and "campo_novo" not in linha
+    assert linha["n_hits"] == 3
+
+
 def test_sal_por_instalacao_muda_o_hash(tmp_path):
     base_a, base_b = tmp_path / "a" / "t.jsonl", tmp_path / "b" / "t.jsonl"
     telemetria._registrar(base_a, "", {"msg": "x"})
@@ -100,3 +115,13 @@ def test_registrar_usa_settings(monkeypatch, tmp_path):
                                         log_sal=""))
     telemetria.registrar(msg="x", rota="perguntar")
     assert list(tmp_path.glob("trafego-*.jsonl"))
+
+
+def test_telemetria_emite_spans_sem_conteudo_clinico_sensivel():
+    from epidemai.telemetria import registrar_span_otel
+    span = registrar_span_otel("rag.recuperar", {"latencia_ms": 10.5, "hits": 5, "texto": "paciente em estado grave"})
+    assert span.get("nome") == "rag.recuperar"
+    assert "texto" not in span.get("atributos", {})
+    assert span.get("atributos", {}).get("latencia_ms") == 10.5
+    assert span.get("atributos", {}).get("hits") == 5
+

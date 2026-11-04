@@ -85,6 +85,20 @@ def _registrar(base: Path | None, sal_env: str, campos: dict) -> None:
         return
     with _lock:
         msg = campos.get("msg")
+        # Fail closed: nunca serializar objetos aninhados nem campos novos de
+        # texto livre, que podem conter consultas ou respostas do usuário.
+        numericos = {"n_hist", "hist_chars", "n_imagens", "n_hits", "chars",
+                     "ctx_chars", "total_s", "recuperacao_s", "passos_s",
+                     "guard_ok", "concluiu"}
+        categorias = {
+            "rota": {"perguntar", "perguntar-stream", "deepsearch-stream"},
+            "selo": {"DOCUMENTAL", "PARCIAL", "SEM RESPOSTA", "ANALITICO",
+                     "ANALÍTICO", "WEB"},
+            "erro": {"analitico", "pipeline", "LlmIndisponivel", "BuscaIndisponivel"},
+        }
+        campos = {k: v for k, v in campos.items()
+                  if (k in numericos and type(v) in (int, float, bool))
+                  or (k in categorias and isinstance(v, str) and v in categorias[k])}
         if msg is not None:
             campos = {**campos,
                       "msg": hash_mensagem(msg, _sal_efetivo(base, sal_env))}
@@ -93,3 +107,34 @@ def _registrar(base: Path | None, sal_env: str, campos: dict) -> None:
         arquivo.parent.mkdir(parents=True, exist_ok=True)
         with arquivo.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(linha, ensure_ascii=False) + "\n")
+
+
+def registrar_span_otel(nome: str, atributos: dict) -> dict:
+    """Emite span OpenTelemetry opcional e sanitizado.
+
+    Campos permitidos: métricas numéricas e contadores de forma.
+    Texto clínico bruto ou PII são estritamente descartados.
+    """
+    chaves_permitidas = {
+        "latencia_ms", "hits", "n_hits", "chars", "ctx_chars",
+        "total_s", "recuperacao_s", "status_code", "concluiu", "guard_ok"
+    }
+    sanitizados = {
+        k: v for k, v in atributos.items()
+        if k in chaves_permitidas and isinstance(v, (int, float, bool))
+    }
+
+    try:
+        from opentelemetry import trace
+        tracer = trace.get_tracer("epidemai")
+        with tracer.start_as_current_span(nome) as span:
+            for k, v in sanitizados.items():
+                span.set_attribute(k, v)
+    except (ImportError, Exception):
+        pass
+
+    return {
+        "nome": nome,
+        "atributos": sanitizados,
+    }
+

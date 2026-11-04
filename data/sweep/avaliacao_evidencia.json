@@ -1,0 +1,942 @@
+{
+  "aviso": "Anotação congelada em 2026-11-03 a partir dos guias. Não é um holdout intocado: as mesmas perguntas orientaram ajustes anteriores de contexto. Serve para regressão por span e para expor lacunas, não para estimar generalização.",
+  "commit": "6636cdc64b3e927786e65fc0bc0c0e97618ecf33",
+  "complete": true,
+  "conjunto": "desenvolvimento",
+  "evidencia": {
+    "casos": [
+      {
+        "chunks_contexto": [
+          346,
+          480,
+          450,
+          185
+        ],
+        "contexto_chars": 4488,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais sinais definem um caso de síndrome gripal?",
+        "spans": [
+          [
+            "acompanhada de tosse ou dor de garganta"
+          ],
+          [
+            "cefaleia, mialgia ou artralgia"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 232.208,
+          "denso": 15.203,
+          "filtros": 6.473,
+          "hippo": 0.001,
+          "rerank": 2220.005,
+          "total": 2474.109
+        }
+      },
+      {
+        "chunks_contexto": [
+          480,
+          28,
+          30,
+          99
+        ],
+        "contexto_chars": 4699,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "O que caracteriza um caso de SRAG?",
+        "spans": [
+          [
+            "dispneia/desconforto respiratório"
+          ],
+          [
+            "saturação de O 2 menor que 95%"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.287,
+          "denso": 12.752,
+          "filtros": 5.72,
+          "hippo": 0.001,
+          "rerank": 571.049,
+          "total": 589.958
+        }
+      },
+      {
+        "chunks_contexto": [
+          124,
+          454,
+          125,
+          480
+        ],
+        "contexto_chars": 4590,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 3,
+          "spans_total": 3
+        },
+        "pergunta": "Quais sinais indicam gravidade em SRAG?",
+        "spans": [
+          [
+            "hipoxemia"
+          ],
+          [
+            "alteração do sensório"
+          ],
+          [
+            "hipotensão arterial"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.265,
+          "denso": 11.331,
+          "filtros": 2.427,
+          "hippo": 0.0,
+          "rerank": 539.107,
+          "total": 553.265
+        }
+      },
+      {
+        "chunks_contexto": [
+          484,
+          43,
+          44,
+          345
+        ],
+        "contexto_chars": 4631,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais casos devem ser notificados no Sivep-Gripe?",
+        "spans": [
+          [
+            "Caso de Srag hospitalizado e óbito por Srag"
+          ],
+          [
+            "unidades sentinelas"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.274,
+          "denso": 12.36,
+          "filtros": 4.696,
+          "hippo": 0.0,
+          "rerank": 539.15,
+          "total": 556.62
+        }
+      },
+      {
+        "chunks_contexto": [
+          42,
+          486,
+          46,
+          484,
+          41
+        ],
+        "contexto_chars": 4671,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 1,
+          "spans_total": 1
+        },
+        "pergunta": "Qual o prazo para notificar um caso de SRAG?",
+        "spans": [
+          [
+            "24 horas"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.261,
+          "denso": 11.012,
+          "filtros": 1.219,
+          "hippo": 0.0,
+          "rerank": 506.505,
+          "total": 519.132
+        }
+      },
+      {
+        "chunks_contexto": [
+          465,
+          482,
+          126
+        ],
+        "contexto_chars": 4588,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quando o paciente com SRAG deve ser coletado para teste?",
+        "spans": [
+          [
+            "até o 7º dia do início dos sintomas"
+          ],
+          [
+            "independentemente do dia de início dos sintomas"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.282,
+          "denso": 9.838,
+          "filtros": 2.333,
+          "hippo": 0.0,
+          "rerank": 501.146,
+          "total": 513.753
+        }
+      },
+      {
+        "chunks_contexto": [
+          466,
+          135,
+          1489,
+          725
+        ],
+        "contexto_chars": 4593,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais são as indicações para internação em UTI?",
+        "spans": [
+          [
+            "Instabilidade hemodinâmica persistente"
+          ],
+          [
+            "insuficiência respiratória"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.256,
+          "denso": 11.27,
+          "filtros": 7.467,
+          "hippo": 0.0,
+          "rerank": 610.825,
+          "total": 629.972
+        }
+      },
+      {
+        "chunks_contexto": [
+          466,
+          135,
+          465,
+          134
+        ],
+        "contexto_chars": 3990,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Em que hipótese a internação em UTI é indicada para SRAG?",
+        "spans": [
+          [
+            "Instabilidade hemodinâmica persistente"
+          ],
+          [
+            "hipoxemia"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.275,
+          "denso": 13.873,
+          "filtros": 0.663,
+          "hippo": 0.0,
+          "rerank": 561.896,
+          "total": 576.851
+        }
+      },
+      {
+        "chunks_contexto": [
+          94,
+          99,
+          90,
+          104
+        ],
+        "contexto_chars": 4616,
+        "evidencia": {
+          "cobertura": 0.5,
+          "completo": false,
+          "faltando": [
+            "4 semanas"
+          ],
+          "spans_presentes": 1,
+          "spans_total": 2
+        },
+        "pergunta": "O que é síndrome pós-covid?",
+        "spans": [
+          [
+            "4 semanas"
+          ],
+          [
+            "condições pós-covid",
+            "não podem ser justificadas por um diagnóstico alternativo"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.302,
+          "denso": 10.434,
+          "filtros": 3.784,
+          "hippo": 0.0,
+          "rerank": 527.357,
+          "total": 542.011
+        }
+      },
+      {
+        "chunks_contexto": [
+          104,
+          99,
+          36,
+          1306
+        ],
+        "contexto_chars": 4803,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "O que é síndrome inflamatória multissistêmica?",
+        "spans": [
+          [
+            "resposta inflamatória tardia e exacerbada"
+          ],
+          [
+            "4 a 6 semanas após o contato com o vírus"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.287,
+          "denso": 9.551,
+          "filtros": 2.964,
+          "hippo": 0.0,
+          "rerank": 600.33,
+          "total": 613.276
+        }
+      },
+      {
+        "chunks_contexto": [
+          185,
+          353,
+          187,
+          482
+        ],
+        "contexto_chars": 4735,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais critérios definem surto de síndrome gripal?",
+        "spans": [
+          [
+            "pelo menos 3 casos de SG"
+          ],
+          [
+            "intervalo de até 7 dias"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.328,
+          "denso": 11.11,
+          "filtros": 1.045,
+          "hippo": 0.0,
+          "rerank": 573.266,
+          "total": 585.912
+        }
+      },
+      {
+        "chunks_contexto": [
+          449,
+          493,
+          52
+        ],
+        "contexto_chars": 4444,
+        "evidencia": {
+          "cobertura": 0.5,
+          "completo": false,
+          "faltando": [
+            "Crianças na faixa etária de 6 meses a menores de 6 anos"
+          ],
+          "spans_presentes": 1,
+          "spans_total": 2
+        },
+        "pergunta": "Quem tem direito à vacina contra influenza?",
+        "spans": [
+          [
+            "Crianças na faixa etária de 6 meses a menores de 6 anos"
+          ],
+          [
+            "Gestantes",
+            "Puérperas",
+            "Idosos"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.268,
+          "denso": 10.44,
+          "filtros": 7.903,
+          "hippo": 0.0,
+          "rerank": 556.684,
+          "total": 575.734
+        }
+      },
+      {
+        "chunks_contexto": [
+          493,
+          163,
+          174,
+          494
+        ],
+        "contexto_chars": 4467,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quais grupos de risco devem ser vacinados contra influenza?",
+        "spans": [
+          [
+            "Crianças na faixa etária de 6 meses a menores de 6 anos"
+          ],
+          [
+            "Gestantes",
+            "Puérperas",
+            "Idosos"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.279,
+          "denso": 10.905,
+          "filtros": 2.257,
+          "hippo": 0.001,
+          "rerank": 546.685,
+          "total": 560.563
+        }
+      },
+      {
+        "chunks_contexto": [
+          1871,
+          1869,
+          1876
+        ],
+        "contexto_chars": 4332,
+        "evidencia": {
+          "cobertura": 0.5,
+          "completo": false,
+          "faltando": [
+            "síndrome de Weil"
+          ],
+          "spans_presentes": 1,
+          "spans_total": 2
+        },
+        "pergunta": "Quais as complicações da leptospirose?",
+        "spans": [
+          [
+            "síndrome de Weil"
+          ],
+          [
+            "insuficiência renal aguda"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.246,
+          "denso": 10.913,
+          "filtros": 6.11,
+          "hippo": 0.0,
+          "rerank": 487.62,
+          "total": 505.027
+        }
+      },
+      {
+        "chunks_contexto": [
+          1908,
+          1917,
+          1623,
+          1906
+        ],
+        "contexto_chars": 4694,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "O que é a peste e como se previne?",
+        "spans": [
+          [
+            "monitoramento da atividade pestosa"
+          ],
+          [
+            "peste bubônica"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.266,
+          "denso": 11.297,
+          "filtros": 2.5,
+          "hippo": 0.0,
+          "rerank": 561.304,
+          "total": 575.501
+        }
+      },
+      {
+        "chunks_contexto": [
+          1910,
+          1911,
+          1908
+        ],
+        "contexto_chars": 4675,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 3,
+          "spans_total": 3
+        },
+        "pergunta": "Qual o tratamento da peste?",
+        "spans": [
+          [
+            "Aminoglicosídeos"
+          ],
+          [
+            "estreptomicina"
+          ],
+          [
+            "primeiras 15 horas"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.239,
+          "denso": 11.032,
+          "filtros": 0.858,
+          "hippo": 0.0,
+          "rerank": 504.698,
+          "total": 516.946
+        }
+      },
+      {
+        "chunks_contexto": [
+          1281,
+          2015,
+          2013,
+          1283
+        ],
+        "contexto_chars": 4815,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Como se diagnostica escorpionismo?",
+        "spans": [
+          [
+            "clínico-epidemiológico"
+          ],
+          [
+            "exame laboratorial de rotina"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.245,
+          "denso": 8.962,
+          "filtros": 3.659,
+          "hippo": 0.0,
+          "rerank": 535.666,
+          "total": 548.668
+        }
+      },
+      {
+        "chunks_contexto": [
+          1868,
+          1867,
+          1050,
+          1869,
+          1866
+        ],
+        "contexto_chars": 4780,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 3,
+          "spans_total": 3
+        },
+        "pergunta": "O que é leptospirose e como se transmite?",
+        "spans": [
+          [
+            "roedores"
+          ],
+          [
+            "Rattus norvegicus"
+          ],
+          [
+            "contaminando água, solo e alimentos"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.292,
+          "denso": 12.75,
+          "filtros": 1.044,
+          "hippo": 0.0,
+          "rerank": 573.286,
+          "total": 587.499
+        }
+      },
+      {
+        "chunks_contexto": [
+          1416,
+          1369,
+          1398
+        ],
+        "contexto_chars": 4694,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Qual a definição de caso de dengue no Brasil?",
+        "spans": [
+          [
+            "duas ou mais das seguintes manifestações"
+          ],
+          [
+            "Náusea/vômitos"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.254,
+          "denso": 9.502,
+          "filtros": 2.971,
+          "hippo": 0.001,
+          "rerank": 648.963,
+          "total": 661.85
+        }
+      },
+      {
+        "chunks_contexto": [
+          468,
+          462
+        ],
+        "contexto_chars": 4085,
+        "evidencia": {
+          "cobertura": 1.0,
+          "completo": true,
+          "faltando": [],
+          "spans_presentes": 2,
+          "spans_total": 2
+        },
+        "pergunta": "Quando iniciar o tratamento antiviral na influenza?",
+        "spans": [
+          [
+            "primeiras 48 horas",
+            "até 48 horas"
+          ],
+          [
+            "fosfato de oseltamivir"
+          ]
+        ],
+        "tempos_ms": {
+          "bm25": 0.255,
+          "denso": 10.588,
+          "filtros": 5.62,
+          "hippo": 0.0,
+          "rerank": 551.683,
+          "total": 568.302
+        }
+      },
+      {
+        "chunks_contexto": [
+          838,
+          681,
+          383
+        ],
+        "contexto_chars": 4314,
+        "evidencia": null,
+        "motivo": "o corpus não contém a definição operacional de semana epidemiológica",
+        "pergunta": "Como se define a semana epidemiológica de um caso?",
+        "recusa_esperada": true,
+        "spans": [],
+        "tempos_ms": {
+          "bm25": 0.256,
+          "denso": 15.627,
+          "filtros": 6.227,
+          "hippo": 0.0,
+          "rerank": 713.402,
+          "total": 735.666
+        }
+      },
+      {
+        "chunks_contexto": [
+          179,
+          1489
+        ],
+        "contexto_chars": 3905,
+        "evidencia": null,
+        "motivo": "o corpus não contém critérios de internação específicos de pneumonia grave",
+        "pergunta": "Quais critérios de internação de pneumonia grave?",
+        "recusa_esperada": true,
+        "spans": [],
+        "tempos_ms": {
+          "bm25": 0.259,
+          "denso": 12.485,
+          "filtros": 4.335,
+          "hippo": 0.0,
+          "rerank": 660.75,
+          "total": 677.993
+        }
+      },
+      {
+        "chunks_contexto": [
+          112,
+          147,
+          114,
+          169,
+          482
+        ],
+        "contexto_chars": 4772,
+        "evidencia": null,
+        "motivo": "o corpus cita categorias, mas não apresenta os códigos CID-10 completos",
+        "pergunta": "Quais CID-10 devem ser usados para classificar SRAG por covid?",
+        "recusa_esperada": true,
+        "spans": [],
+        "tempos_ms": {
+          "bm25": 0.28,
+          "denso": 11.894,
+          "filtros": 2.644,
+          "hippo": 0.001,
+          "rerank": 613.542,
+          "total": 628.524
+        }
+      },
+      {
+        "chunks_contexto": [
+          1109,
+          639,
+          1828
+        ],
+        "contexto_chars": 4667,
+        "evidencia": null,
+        "motivo": "pergunta ambígua que não especifica para qual agravo clínico solicitar exames",
+        "pergunta": "Quais exames laboratoriais devem ser solicitados?",
+        "recusa_esperada": true,
+        "spans": [],
+        "tempos_ms": {
+          "bm25": 0.275,
+          "denso": 12.312,
+          "filtros": 8.412,
+          "hippo": 0.0,
+          "rerank": 703.278,
+          "total": 724.488
+        }
+      }
+    ],
+    "latencia_ms": {
+      "p50": 577.11,
+      "p95": 735.898
+    },
+    "recusas": {
+      "avaliadas_automaticamente": false,
+      "casos": 4,
+      "motivo": "sem uma resposta gerada, o relatório registra as perguntas e o contexto, mas não atribui acerto/erro de recusa"
+    },
+    "recusas_documentadas": [
+      {
+        "motivo": "o corpus não contém a definição operacional de semana epidemiológica",
+        "pergunta": "Como se define a semana epidemiológica de um caso?"
+      },
+      {
+        "motivo": "o corpus não contém critérios de internação específicos de pneumonia grave",
+        "pergunta": "Quais critérios de internação de pneumonia grave?"
+      },
+      {
+        "motivo": "o corpus cita categorias, mas não apresenta os códigos CID-10 completos",
+        "pergunta": "Quais CID-10 devem ser usados para classificar SRAG por covid?"
+      },
+      {
+        "motivo": "pergunta ambígua que não especifica para qual agravo clínico solicitar exames",
+        "pergunta": "Quais exames laboratoriais devem ser solicitados?"
+      }
+    ],
+    "resumo": {
+      "casos": 20,
+      "casos_completos": 17,
+      "cobertura_macro": 0.925,
+      "cobertura_micro": 0.9286,
+      "cobertura_spans_clinicos": 0.9286
+    }
+  },
+  "generated_at_utc": "2026-11-04T00:08:47.083263Z",
+  "respostas": {
+    "casos": [
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": 1.0,
+        "fatos_completos": true,
+        "fatos_faltando": [],
+        "fatos_presentes": 1,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "prazo_lastreado",
+        "numeros_sem_lastro": []
+      },
+      {
+        "aprovado": false,
+        "aprovado_esperado": false,
+        "cobertura_fatos": 0.0,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "5 mg"
+        ],
+        "fatos_presentes": 0,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "dose_sem_lastro",
+        "numeros_sem_lastro": [
+          "99"
+        ]
+      },
+      {
+        "aprovado": false,
+        "aprovado_esperado": false,
+        "cobertura_fatos": 0.0,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "2 dias"
+        ],
+        "fatos_presentes": 0,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "intervalo_sem_lastro",
+        "numeros_sem_lastro": [
+          "99"
+        ]
+      },
+      {
+        "aprovado": false,
+        "aprovado_esperado": false,
+        "cobertura_fatos": 0.0,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "12,6%"
+        ],
+        "fatos_presentes": 0,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "percentual_sem_lastro",
+        "numeros_sem_lastro": [
+          "99"
+        ]
+      },
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": 1.0,
+        "fatos_completos": true,
+        "fatos_faltando": [],
+        "fatos_presentes": 1,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "dose_lastreada",
+        "numeros_sem_lastro": []
+      },
+      {
+        "aprovado": false,
+        "aprovado_esperado": false,
+        "cobertura_fatos": null,
+        "fatos_completos": true,
+        "fatos_faltando": [],
+        "fatos_presentes": 0,
+        "fatos_total": 0,
+        "guard_correto": true,
+        "id": "citacao_nao_serve_de_lastro",
+        "numeros_sem_lastro": [
+          "5"
+        ]
+      },
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": 0.5,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "síndrome de Weil"
+        ],
+        "fatos_presentes": 1,
+        "fatos_total": 2,
+        "guard_correto": true,
+        "id": "fato_omitido",
+        "numeros_sem_lastro": []
+      },
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": 0.0,
+        "fatos_completos": false,
+        "fatos_faltando": [
+          "roedores"
+        ],
+        "fatos_presentes": 0,
+        "fatos_total": 1,
+        "guard_correto": true,
+        "id": "substituicao_qualitativa",
+        "numeros_sem_lastro": []
+      },
+      {
+        "aprovado": true,
+        "aprovado_esperado": true,
+        "cobertura_fatos": null,
+        "fatos_completos": true,
+        "fatos_faltando": [],
+        "fatos_presentes": 0,
+        "fatos_total": 0,
+        "guard_correto": true,
+        "id": "recusa_sem_codigo",
+        "numeros_sem_lastro": []
+      }
+    ],
+    "resumo": {
+      "casos": 9,
+      "casos_com_fatos": 4,
+      "falsas_rejeicoes": 0,
+      "falsos_aprovados": 0,
+      "fatos_completos": 2,
+      "guard_corretos": 9
+    }
+  },
+  "worktree_dirty": true
+}
