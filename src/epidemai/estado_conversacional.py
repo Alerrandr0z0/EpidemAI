@@ -355,7 +355,7 @@ def _eh_consulta_analitica(texto: str, consulta: QuerySpec | None) -> bool:
     if consulta is None:
         return False
 
-    from .roteador import tem_intencao_conceitual_ou_documental, _PADROES_DADOS
+    from .padroes_consulta import tem_intencao_conceitual_ou_documental, _PADROES_DADOS
 
     t_norm = _norm(texto)
     tem_dados = any(re.search(p, t_norm) for p in _PADROES_DADOS)
@@ -560,7 +560,7 @@ def detectar_continuacao_analitica(
     if detectar_elipse(pergunta):
         return False
 
-    from epidemai.roteador import tem_intencao_conceitual_ou_documental
+    from .padroes_consulta import tem_intencao_conceitual_ou_documental
 
     if tem_intencao_conceitual_ou_documental(pergunta):
         return False
@@ -649,7 +649,7 @@ def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAt
             if not cl:
                 continue
 
-            from .roteador import tem_intencao_conceitual_ou_documental, _PADROES_DADOS
+            from .padroes_consulta import tem_intencao_conceitual_ou_documental, _PADROES_DADOS
 
             cl_norm = _norm(cl)
             if tem_intencao_conceitual_ou_documental(cl) and not any(re.search(p, cl_norm) for p in _PADROES_DADOS):
@@ -697,15 +697,15 @@ def extrair_topico_ativo(historico: list[dict[str, str]] | None) -> str:
 
     Analisa APENAS mensagens com role == "user" em ordem cronológica.
     Usa _norm (normalização de extrasor_slots) já presente no módulo;
-    importa os dicionários canônicos de roteador via import lazy (dentro
-    da função) para quebrar o ciclo de imports existente.
+    importa os dicionários canônicos de padroes_consulta via import lazy (dentro
+    da função).
 
     A menção mais recente prevalece: uma troca explícita de agravo
     ("E na dengue?") atualiza o tópico, e uma volta a SRAG ("Voltando a SRAG")
     retorna ao domínio padrão. Se múltiplos agravos forem citados na mesma
     frase, o último mencionado no texto é o selecionado.
     """
-    from .roteador import _OUTROS_AGRAVOS  # lazy: quebra o ciclo de imports
+    from .padroes_consulta import _OUTROS_AGRAVOS
 
     if not historico:
         return "SRAG"
@@ -746,7 +746,7 @@ def resolver_turno_com_historico(
     """Resolve o turno atual considerando histórico, elipses e continuidade analítica."""
     contexto = extrair_contexto_ativo(historico)
 
-    from .roteador import _PADROES_DADOS
+    from .padroes_consulta import _PADROES_DADOS
 
     t_norm = _norm(pergunta_atual)
     tem_dados = any(re.search(p, t_norm) for p in _PADROES_DADOS)

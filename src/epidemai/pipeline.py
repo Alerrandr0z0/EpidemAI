@@ -40,11 +40,13 @@ from .guard import CitationGuard
 from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .recusa import eh_recusa
 from .retrieval import RetrievalTrace, Retriever, consulta_ancora
-from .roteador import (
-    _normalizar_texto,
-    _OUTROS_AGRAVOS,
-    _PADROES_CONCEITUAIS,
-    _TERMOS_SRAG,
+from .padroes_consulta import (
+    _AGRAVOS_SRAG_NUCLEO as _AGRAVOS_SRAG_NUCLEO,
+    _OUTROS_AGRAVOS as _OUTROS_AGRAVOS,
+    _PADROES_CONCEITUAIS as _PADROES_CONCEITUAIS,
+    _TERMOS_SRAG as _TERMOS_SRAG,
+    _eh_pergunta_dependente as _eh_pergunta_dependente,
+    _normalizar_texto as _normalizar_texto,
 )
 from .estado_conversacional import extrair_topico_ativo
 
@@ -57,34 +59,6 @@ log = logging.getLogger(__name__)
 # A correção não chama o LLM (custa 4-9 s em CPU): injeta o tópico ativo
 # do estado conversacional na string de busca. A pergunta do usuário
 # permanece intacta no prompt e no payload HTTP.
-
-_AGRAVOS_SRAG_NUCLEO = _TERMOS_SRAG - {
-    "gestante", "gestantes", "oseltamivir", "tamiflu", "respiratorio"
-}
-
-
-def _eh_pergunta_dependente(pergunta: str, historico: list[dict] | None) -> bool:
-    """True se a pergunta é elíptica/dependente de contexto conversacional.
-
-    Retorna False imediatamente sem histórico (a primeira mensagem é
-    autônoma), para perguntas conceituais/metodológicas (não se ancoram
-    num agravo) e quando a própria pergunta já nomeia um agravo.
-    Qualquer pergunta clínica/epidemiológica em diálogo subsequente que
-    não nomeie explicitamente um agravo herda o tópico ativo da conversa.
-    """
-    if not historico:
-        return False
-
-    t = _normalizar_texto(pergunta)
-
-    if any(re.search(p, t) for p in _PADROES_CONCEITUAIS):
-        return False
-
-    if (any(re.search(rf"\b{re.escape(k)}\b", t) for k in _OUTROS_AGRAVOS)
-            or any(re.search(rf"\b{re.escape(x)}\b", t) for x in _AGRAVOS_SRAG_NUCLEO)):
-        return False
-
-    return True
 
 
 _TERMOS_MANIFESTACAO_CLINICA = re.compile(
