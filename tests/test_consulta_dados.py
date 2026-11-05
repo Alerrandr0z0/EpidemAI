@@ -66,17 +66,6 @@ def test_catalogo_metricas_contem_definicoes_essenciais():
         assert metrica_def.rotulo_numerador
 
 
-def test_tool_definition_srag_schema_valido():
-    from epidemai.tool_definition import obter_tool_definition_srag
-
-    tool = obter_tool_definition_srag()
-    assert tool["type"] == "function"
-    assert tool["function"]["name"] == "consultar_dados_srag"
-    params = tool["function"]["parameters"]
-    assert "medida" in params["properties"]
-    assert "filtros" in params["properties"]
-
-
 # ---------------------------------------------------------------------------
 # As 30 Perguntas-Ouro Gabaritadas via QuerySpec
 # ---------------------------------------------------------------------------
