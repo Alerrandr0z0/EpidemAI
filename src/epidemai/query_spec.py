@@ -8,7 +8,7 @@ componível e validada via Pydantic v2 com extra="forbid".
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -19,7 +19,7 @@ from epidemai.vocabulario import (
     canonical_bairro,
 )
 
-CONTRATO_VERSAO_QUERY_SPEC = "1.0.0"
+CONTRATO_VERSAO_QUERY_SPEC: Final[Literal["1.0.0"]] = "1.0.0"
 
 
 class _ModeloFechado(BaseModel):

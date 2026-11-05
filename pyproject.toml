@@ -85,7 +85,18 @@ warn_unused_configs = true
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-module = ["epidemai.guard", "epidemai.context", "epidemai.config", "epidemai.telemetria"]
+module = [
+    "epidemai.guard",
+    "epidemai.context",
+    "epidemai.config",
+    "epidemai.telemetria",
+    "epidemai.index_contract",
+    "epidemai.db_utils",
+    "epidemai.registro_campos",
+    "epidemai.campos_ativos",
+    "epidemai.query_spec",
+    "epidemai.compat",
+]
 disallow_untyped_defs = true
 
 [project.scripts]
