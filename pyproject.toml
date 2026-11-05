@@ -99,6 +99,7 @@ module = [
     "epidemai.query_spec",
     "epidemai.compat",
     "epidemai.reranker",
+    "epidemai.padroes_consulta",
 ]
 disallow_untyped_defs = true
 

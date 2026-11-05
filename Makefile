@@ -184,7 +184,7 @@ type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	  src/epidemai/telemetria.py src/epidemai/index_contract.py \
 	  src/epidemai/db_utils.py src/epidemai/registro_campos.py \
 	  src/epidemai/campos_ativos.py src/epidemai/query_spec.py src/epidemai/compat.py \
-	  src/epidemai/reranker.py
+	  src/epidemai/reranker.py src/epidemai/padroes_consulta.py
 
 audit:  ## audita vulnerabilidades em dependências
 	@uv run --locked --all-extras pip-audit
