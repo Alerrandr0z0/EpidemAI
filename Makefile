@@ -51,7 +51,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
-        benchmark doctor instalar limpar-cache status dev-chat chat chat-parar \
+        benchmark doctor instalar limpar-cache limpar-legado status dev-chat chat chat-parar \
         test-fast test-all build lint format-check type-check audit profile-memory export-openvino
 
 # ---------- caminho rápido ----------
@@ -219,6 +219,14 @@ benchmark:  ## roda os experimentos abertos (rerankers, MonoPTT5)
 
 limpar-cache:  ## apaga os embeddings em cache (recalcula do zero)
 	@rm -f $(CACHE)/emb_*.npy && echo "  cache limpo"
+
+limpar-legado:  ## remove artefatos locais nao versionados (exige CONFIRMAR=1)
+	@test "$(CONFIRMAR)" = "1" || { echo "  nada removido. Rode: make limpar-legado CONFIRMAR=1"; exit 1; }
+	@rm -f data/epidemai_v4_backup.db data/pool.json data/sweep/idx_*.db
+	@rm -rf data/sweep/cache
+	@find . -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+	@rm -rf .pytest_cache .mypy_cache .ruff_cache
+	@echo "  legado local removido"
 
 # ---------- interface / chat standalone ----------
 dev-chat: chat  ## atalho para 'make chat'
