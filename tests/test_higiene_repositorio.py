@@ -4,12 +4,19 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parent.parent
 PROIBIDAS = (".db", ".npy", ".blob")
 
 
 def _rastreados() -> list[str]:
-    saida = subprocess.check_output(["git", "ls-files"], cwd=RAIZ, text=True)
+    if not (RAIZ / ".git").exists():
+        pytest.skip("teste de higiene exige checkout Git ativo")
+    try:
+        saida = subprocess.check_output(["git", "ls-files"], cwd=RAIZ, text=True)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        pytest.skip("git indisponível no ambiente de teste")
     return saida.splitlines()
 
 

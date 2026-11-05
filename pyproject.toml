@@ -96,6 +96,7 @@ module = [
     "epidemai.campos_ativos",
     "epidemai.query_spec",
     "epidemai.compat",
+    "epidemai.reranker",
 ]
 disallow_untyped_defs = true
 
