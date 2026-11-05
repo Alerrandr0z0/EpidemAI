@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, FastAPI, Pydantic v2, SQLite, pytest.
 
-**Spec:** `docs/FATIA2_CONTRATO.md` §§3.1, 11.1–11.2.
+**Spec:** `docs/archive/2026-11/FATIA2_CONTRATO.md` §§3.1, 11.1–11.2.
 
 ---
 
@@ -56,6 +56,6 @@
 
 - [ ] Step 1: Escrever testes do transcript completo em `tests/test_api_analitico.py`
 - [ ] Step 2: Rodar testes e verificar falha (RED)
-- [ ] Step 3: Validar integração e documentar continuidade na `docs/FATIA2_CONTRATO.md`
+- [ ] Step 3: Validar integração e documentar continuidade na `docs/archive/2026-11/FATIA2_CONTRATO.md`
 - [ ] Step 4: Rodar suíte completa
 - [ ] Step 5: Commit

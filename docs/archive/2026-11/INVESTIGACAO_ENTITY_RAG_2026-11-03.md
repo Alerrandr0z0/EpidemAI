@@ -284,7 +284,7 @@ Fontes externas consultadas em 2026-11-03:
 6. **GLiNER, repositório oficial** — https://github.com/urchade/GLiNER . Família de NER com opções CPU e multilíngues; nenhum modelo foi instalado/avaliado aqui.
 7. **DeCS/MeSH, BIREME/OPAS/OMS** — https://decs.bvsalud.org/ . Fonte de terminologia estruturada multilíngue consultada via pesquisa; o fetch direto da página “sobre” falhou. Não foi importado um catálogo nem validado seu licenciamento de redistribuição para um artefato futuro.
 
-Evidências locais principais: `docs/BENCHMARK_BACKENDS_RERANKER.md`, `data/sweep/hippo_ab_2026-11-02.json`, `data/sweep/backend_reranker_2026-11-02.json`, arquivos de código/testes citados e diagnósticos registrados nesta sessão.
+Evidências locais principais: `docs/archive/2026-11/BENCHMARK_BACKENDS_RERANKER.md`, `data/sweep/hippo_ab_2026-11-02.json`, `data/sweep/backend_reranker_2026-11-02.json`, arquivos de código/testes citados e diagnósticos registrados nesta sessão.
 
 ## Apêndice: reprodução mínima da regressão de pool
 

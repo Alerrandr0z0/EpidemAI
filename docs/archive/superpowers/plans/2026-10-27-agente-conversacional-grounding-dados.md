@@ -385,7 +385,7 @@ git commit -m "feat: streaming analitico em duas fases e propagacao de historico
 ### Task 6: Verificação de Ponta a Ponta e Atualização da Documentação Contratual
 
 **Files:**
-- Modify: `docs/FATIA2_CONTRATO.md`
+- Modify: `docs/archive/2026-11/FATIA2_CONTRATO.md`
 - Test: `tests/test_suite_linguistica.py`
 
 **Interfaces:**
@@ -405,7 +405,7 @@ Adicionar em `tests/test_suite_linguistica.py` casos de teste cobrindo o diálog
 Run: `pytest tests/test_suite_linguistica.py -v`
 Expected: ALL PASS
 
-- [ ] **Step 3: Update `docs/FATIA2_CONTRATO.md`**
+- [ ] **Step 3: Update `docs/archive/2026-11/FATIA2_CONTRATO.md`**
 
 Documentar formalmente a política do canal conversacional:
 - `suprimir_territorial=False` no chat analítico.
@@ -420,6 +420,6 @@ Expected: ALL PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add docs/FATIA2_CONTRATO.md tests/test_suite_linguistica.py
+git add docs/archive/2026-11/FATIA2_CONTRATO.md tests/test_suite_linguistica.py
 git commit -m "docs: atualiza contrato fatia 2 com agente conversacional fundamentado"
 ```

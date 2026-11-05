@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, regex, pytest, Sentence Transformers / OpenVINO.
 
-**Spec:** `docs/INVESTIGACAO_CONTEXTUAL_RETRIEVAL_2026-11-03.md` (seções 5, 7.3 e 10).
+**Spec:** `docs/archive/2026-11/INVESTIGACAO_CONTEXTUAL_RETRIEVAL_2026-11-03.md` (seções 5, 7.3 e 10).
 
 ## Global Constraints
 
@@ -70,7 +70,7 @@ Expected: PASS.
 
 **Files:**
 - Modify: `tests/test_retrieval_pool_batch.py`
-- Modify: `docs/INVESTIGACAO_CONTEXTUAL_RETRIEVAL_2026-11-03.md`
+- Modify: `docs/archive/2026-11/INVESTIGACAO_CONTEXTUAL_RETRIEVAL_2026-11-03.md`
 
 **Interfaces:**
 - Consumes: `RagPipeline`, `CitationGuard`, gabarito dos 19 casos ativos.

@@ -352,7 +352,7 @@ git commit -m "feat(openvino): implementa latency hint, cache de compilação e 
 **Files:**
 - Modify: `src/epidemai/telemetria.py`
 - Modify: `src/epidemai/pipeline.py`
-- Modify: `docs/AVALIACAO_E_BENCHMARK_2026-11-03.md`
+- Modify: `docs/archive/2026-11/AVALIACAO_E_BENCHMARK_2026-11-03.md`
 - Test: `tests/test_telemetria.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -371,12 +371,12 @@ Expected: FAIL
 1. Em `src/epidemai/telemetria.py`, adicionar gerador de spans OTel opcional (usando `opentelemetry` se presente no ambiente, ou no-op seguro se ausente).
 2. Sanitizar estritamente os atributos para registrar apenas latências, tamanhos e códigos de status.
 3. Executar `make avaliar-evidencia` e `make benchmark-estagios`.
-4. Atualizar `docs/AVALIACAO_E_BENCHMARK_2026-11-03.md` com os dados medidos e relatórios finais.
+4. Atualizar `docs/archive/2026-11/AVALIACAO_E_BENCHMARK_2026-11-03.md` com os dados medidos e relatórios finais.
 - [ ] **Step 4: Run test to verify it passes**
 Run: `PYTHONPATH=src ~/rvenv/bin/python -m pytest tests/test_telemetria.py -v`
 Expected: PASS
 - [ ] **Step 5: Commit**
 ```bash
-git add src/epidemai/telemetria.py src/epidemai/pipeline.py docs/AVALIACAO_E_BENCHMARK_2026-11-03.md
+git add src/epidemai/telemetria.py src/epidemai/pipeline.py docs/archive/2026-11/AVALIACAO_E_BENCHMARK_2026-11-03.md
 git commit -m "feat(telemetria): adiciona spans sanitizados OpenTelemetry e atualiza relatorio final"
 ```
