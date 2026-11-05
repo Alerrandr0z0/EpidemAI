@@ -52,7 +52,8 @@ export EPIDEMAI_CACHE  := $(CACHE)
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
         benchmark doctor instalar limpar-cache limpar-legado status dev-chat chat chat-parar \
-        test-fast test-all build lint format-check type-check audit arquitetura complexidade profile-memory export-openvino
+        test-fast test-all build lint format-check type-check audit arquitetura complexidade profile-memory export-openvino \
+        verificar-testes
 
 # ---------- caminho rápido ----------
 subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
@@ -194,6 +195,9 @@ arquitetura:  ## verifica conformidade do grafo de imports (DAG sem ciclos)
 
 complexidade:  ## verifica complexidade ciclomatica do codigo
 	@uv run --locked --all-extras xenon --max-absolute C --max-modules C --max-average B src/epidemai
+
+verificar-testes:  ## garante que nenhuma assercao existente foi enfraquecida
+	@uv run --locked --all-extras pytest tests/test_integridade_suite.py -v
 
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
 AVALIAR_VARIANTES ?= default
