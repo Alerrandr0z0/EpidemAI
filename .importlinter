@@ -1,0 +1,26 @@
+[importlinter]
+root_package = epidemai
+
+[importlinter:contract:1]
+name = Acyclic siblings
+type = acyclic_siblings
+ancestors =
+    epidemai
+
+[importlinter:contract:2]
+name = Forbidden edge: roteador -> pipeline
+type = forbidden
+source_modules = epidemai.roteador
+forbidden_modules = epidemai.pipeline
+
+[importlinter:contract:3]
+name = Forbidden edge: estado_conversacional -> roteador
+type = forbidden
+source_modules = epidemai.estado_conversacional
+forbidden_modules = epidemai.roteador
+
+[importlinter:contract:4]
+name = Forbidden edge: index_contract -> indexar
+type = forbidden
+source_modules = epidemai.index_contract
+forbidden_modules = epidemai.indexar

@@ -52,7 +52,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
         benchmark doctor instalar limpar-cache limpar-legado status dev-chat chat chat-parar \
-        test-fast test-all build lint format-check type-check audit profile-memory export-openvino
+        test-fast test-all build lint format-check type-check audit arquitetura complexidade profile-memory export-openvino
 
 # ---------- caminho rápido ----------
 subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
@@ -188,6 +188,12 @@ type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 
 audit:  ## audita vulnerabilidades em dependências
 	@uv run --locked --all-extras pip-audit
+
+arquitetura:  ## verifica conformidade do grafo de imports (DAG sem ciclos)
+	@uv run --locked --all-extras lint-imports
+
+complexidade:  ## verifica complexidade ciclomatica do codigo
+	@uv run --locked --all-extras xenon --max-absolute C --max-modules C --max-average B src/epidemai
 
 # ---------- avaliação (scripts em experiments/, fora do wheel) ----------
 AVALIAR_VARIANTES ?= default
