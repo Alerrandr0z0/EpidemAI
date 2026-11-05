@@ -213,14 +213,45 @@ avaliação, curto-circuito, mensagens ou tipos de retorno.
 | `_contexto_de_spec` | `estado_conversacional.py` | 111 | 60 | `_filtros_de_spec`, `_condicoes_para_filtros`, `_idade_para_filtros`, `_periodo_de_tempo`, `_metrica_de_spec`, `_dimensoes_de_spec` |
 | `construir_fact_pack` | `claims_guard.py` | 232 | 52 | `_montar_entidade_principal`, `_claims_de_serie`, `_claims_escalares`, `_enriquecer_coorte` (+ `_claim_total_coorte`, `_claims_vizinhos_idade`, `_claims_totais_municipais`) |
 | `_montar_consulta_dict` | `analitico.py` | 104 | 54 | `_filtros_dict_de_spec`, `_idade_dict_de_spec`, `_periodo_dict_de_tempo`, `_dimensoes_de_spec`, `_anexar_representacoes` |
-| `Retriever.buscar` | `retrieval.py` | 156 | 58 | `_buscar_rrf`, `_pool_denso`, `_filtrar_pool`, `_inserir_ancora`, `_montar_hits` |
 | `avaliar_requisicao` | `roteador.py` | 185 | 44 | separar por etapa de decisão (escopo → intenção → rota → motivo) |
 
-Segunda onda (rank E/D, depois do núcleo): `extrair_slots_fechados`,
-`_extrair_slots_consulta`, `gerar_fallback_determinista`,
-`classificar_intencao`, `_aplicar_merge`, `formatar_cartao_analitico`,
-`_compilar_medida`, `_compilar_idade`, `_executar_analitico_interno`,
-`responder_stream`, `perguntar_stream`, `deepsearch_stream`, `build_context`.
+`Retriever.buscar` (CC 58) **não** é decomposto aqui: ele é feito uma única vez na
+fase 3, já contra os colaboradores (item 2). Decompô-lo na fase 2 para depois
+mover os pedaços seria retrabalho no caminho mais sensível do sistema.
+
+**Segunda onda — todos os blocos D/E/F restantes (obrigatórios para a meta 0).**
+A lista abaixo é a saída fechada do `xenon` em `main`; nenhum bloco D/E/F pode
+ficar de fora, ou a meta seria falsa:
+
+| CC | Rank | Bloco | Arquivo |
+|---:|---|---|---|
+| 47 | F | `Condicao` (classe) | `query_spec.py` |
+| 46 | F | `Condicao._valida_condicao` | `query_spec.py` |
+| 42 | F | `_extrair_slots_consulta` | `claims_guard.py` |
+| 51 | F | `extrair_slots_fechados` | `extrasor_slots.py` |
+| 33 | E | `formatar_cartao_analitico` | `cartao.py` |
+| 34 | E | `_aplicar_merge` | `estado_conversacional.py` |
+| 31 | E | `_compilar_condicao` | `compilador_generico.py` |
+| 32 | E | `_avaliar_avisos_temporais_spec` | `executor_generico.py` |
+| 34 | E | `classificar_intencao` | `semantica.py` |
+| 40 | E | `gerar_fallback_determinista` | `sintetizador.py` |
+| 26 | D | `ClaimsGuard.verificar` | `claims_guard.py` |
+| 26 | D | `_compilar_medida` | `compilador_generico.py` |
+| 21 | D | `extrair_contexto_ativo` | `estado_conversacional.py` |
+| 22 | D | `ler_identidade` | `index_contract.py` |
+| 22 | D | `spec_de_campos_ativos` | `intencao.py` |
+| 21 | D | `resolver_consulta_analitica` | `resolvedor.py` |
+| 21 | D | `Handler.do_POST` | `wrapper_litert.py` |
+
+`Condicao` é classe Pydantic central do DSL: a redução vem de mover validadores
+para funções de módulo, **sem** mudar schema, campos, mensagens de erro ou
+coerções. É o alvo de maior risco da segunda onda e por isso entra depois dos
+demais, com suíte de regressão dedicada.
+
+As 19 funções > 100 linhas incluem ainda `_compilar_idade`,
+`_executar_analitico_interno`, `responder_stream`, `perguntar_stream`,
+`deepsearch_stream` e `build_context`, que entram nesta fase para cumprir a meta
+de tamanho (não são rank D/E/F, mas estouram 100 linhas).
 
 Antes de cada extração: teste de caracterização que capture a saída atual
 (incluindo casos de borda já documentados pelos testes existentes). Funções puras
@@ -235,15 +266,22 @@ Adicionar ao extra `dev` (nunca runtime):
 
 Alvos no `Makefile`:
 
-- `make complexidade` — `xenon --max-absolute C --max-modules B --max-average B src/epidemai`
-  (após a fase 2; antes disso o comando roda em modo relatório).
+- `make complexidade` — `xenon --max-absolute C --max-modules C --max-average B src/epidemai`.
+  O limite de módulo é **C**, não B, porque módulos pequenos com uma única função
+  de CC 11 (ex.: `reranker.py`) já seriam rank C por média — exigir B ali
+  distorceria o alvo. O gate fica em **modo relatório** nas fases 0–2 e vira
+  **bloqueante ao fim da fase 3**, quando `buscar` e todos os blocos D/E/F já
+  tiverem sido tratados.
 - `make arquitetura` — `lint-imports` com:
   - contrato `acyclic_siblings` para `epidemai`;
   - contratos `forbidden` para as arestas que não podem voltar
     (`roteador → pipeline`, `estado_conversacional → roteador`,
     `index_contract → indexar`).
-- Ruff `C901` (mccabe) com `max-complexity` inicial **20**, apertando para **15**
-  ao fim da fase 2. O limite de 10 fica como meta de uma fase futura.
+  Este gate entra bloqueante já no fim da fase 1.
+- Ruff `C901` (mccabe) entra na fase 4 com `max-complexity = 20`. O mccabe do
+  Ruff conta diferente do radon; 20 é conservador e verificado empiricamente
+  antes de entrar. Apertar para 15 fica como ratchet posterior, só se todos os
+  blocos passarem — o limite 10 é meta de um projeto futuro.
 
 Ratchet complementar: cada módulo que for refatorado e ficar limpo entra no
 `[[tool.mypy.overrides]]` estrito (`disallow_untyped_defs = true`), como já foi
@@ -254,10 +292,10 @@ feito em `reranker.py`.
 | Fase | Conteúdo | Commits |
 |---|---|---:|
 | 0 | Testes de caracterização das funções-alvo + gates em modo relatório | 2–3 |
-| 1 | Ciclos: `padroes_consulta.py` e `montar_contexto` em `paginas.py`; ativar `import-linter` | 3 |
-| 2 | Funções quentes F/E (7 alvos) + segunda onda | 8–12 |
-| 3 | `Retriever` em colaboradores (lexical, embeddings, rerank, hippo, higiene) | 4–5 |
-| 4 | Ratchet ativo (`xenon`, `C901`), mypy estrito nos módulos limpos, README/docs | 2 |
+| 1 | Ciclos: `padroes_consulta.py` e `montar_contexto` em `paginas.py`; `import-linter` bloqueante | 3 |
+| 2 | Todos os 24 blocos D/E/F (7 do núcleo + 17 da segunda onda) e as funções > 100 linhas | 12–16 |
+| 3 | `Retriever` em colaboradores, incluindo `buscar`; `xenon` bloqueante ao fim | 5–6 |
+| 4 | Ruff `C901`, mypy estrito nos módulos limpos, README/docs | 2 |
 
 Cada fase termina com `make lint type-check format-check` e a suíte rápida verde.
 
@@ -291,6 +329,13 @@ acíclico; a 2 é independente).
 5. **Ferramentas novas só em `dev`**; o teste de dependências declaradas continua
    olhando apenas `project.dependencies`.
 6. **Testes de caracterização são aditivos**; nenhum teste existente é removido.
+7. **Todos os 24 blocos D/E/F entram no escopo**, inclusive `Condicao` e
+   `_valida_condicao` em `query_spec.py`. Excluir o DSL central faria a meta
+   "0 blocos D/E/F" ser falsa e quebraria o gate `xenon` na fase 3. O custo é
+   maior (12–16 commits na fase 2) e está refletido na tabela de fases.
+8. **`Retriever.buscar` é decomposto só na fase 3**, junto com os colaboradores,
+   e o gate `xenon` vira bloqueante no fim da fase 3 — não no fim da fase 2.
+   Assim não há retrabalho no caminho mais sensível do sistema.
 
 ## O que fica para quem implementa
 
