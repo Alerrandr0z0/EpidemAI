@@ -22,10 +22,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 from pathlib import Path
 
-from epidemai.config import settings
 from epidemai.retrieval import Retriever
 
 # Termos que devem aparecer na resposta para ela ser aceita como gabarito.

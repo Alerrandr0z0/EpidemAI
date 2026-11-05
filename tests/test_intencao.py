@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import pytest
 
 from epidemai.campos_ativos import Filtros, Periodo
 from epidemai.intencao import medida_de, spec_de_campos_ativos

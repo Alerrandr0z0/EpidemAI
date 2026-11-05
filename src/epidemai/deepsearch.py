@@ -363,7 +363,6 @@ def empacotar(ordem: list[int], textos: dict[int, str],
         tamanho = len(prefixo) + len(corpo)
         if usados + tamanho > orcamento:
             continue
-        texto = prefixo + corpo
         blocos.append(BlocoFonte(n=n, titulo=pag.titulo, url=pag.url,
                                  texto=corpo))
         usados += tamanho

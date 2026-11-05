@@ -12,7 +12,6 @@ Garante que:
 """
 from __future__ import annotations
 
-from pathlib import Path
 import pytest
 
 from epidemai.claims_guard import (

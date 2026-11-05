@@ -1,6 +1,4 @@
 import datetime as dt
-from pathlib import Path
-import pytest
 
 from epidemai.config import settings
 from epidemai.query_spec import (

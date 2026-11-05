@@ -6,7 +6,6 @@ from pydantic import ValidationError
 
 from epidemai.registro_campos import (
     DefinicaoCampo,
-    RegistroCampos,
     obter_registro_campos,
 )
 

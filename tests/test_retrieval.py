@@ -19,7 +19,7 @@ import pytest
 
 from conftest import LINHAS
 
-from epidemai.retrieval import RetrievalTrace, Retriever, consulta_ancora
+from epidemai.retrieval import RetrievalTrace, consulta_ancora
 
 
 # --------------------------------------------------------------------------

@@ -746,7 +746,7 @@ def resolver_turno_com_historico(
     """Resolve o turno atual considerando histórico, elipses e continuidade analítica."""
     contexto = extrair_contexto_ativo(historico)
 
-    from .roteador import tem_intencao_conceitual_ou_documental, _PADROES_DADOS
+    from .roteador import _PADROES_DADOS
 
     t_norm = _norm(pergunta_atual)
     tem_dados = any(re.search(p, t_norm) for p in _PADROES_DADOS)

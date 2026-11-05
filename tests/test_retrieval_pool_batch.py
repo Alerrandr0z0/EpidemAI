@@ -1,7 +1,6 @@
 from pathlib import Path
 import pytest
 from epidemai.config import Settings
-from epidemai.retrieval import Retriever
 
 
 def test_pool_resgata_bm25_apenas_depois_dos_filtros(retriever, monkeypatch):

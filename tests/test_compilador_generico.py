@@ -13,7 +13,6 @@ from epidemai.query_spec import (
     Tempo,
 )
 from epidemai.compilador_generico import compilar_query_spec_sql
-from epidemai.registro_campos import obter_registro_campos
 
 
 def test_compilacao_contagem_simples():

@@ -173,7 +173,7 @@ build:  ## constrói pacote wheel e sdist
 	@uv build
 
 lint:  ## regras iniciais de alto sinal em todo o repositório
-	@uv run --locked --all-extras ruff check src tests experiments --select E9,F63,F7,F82
+	@uv run --locked --all-extras ruff check src tests experiments --select E9,F63,F7,F82,F401,F811,F841
 
 format-check:  ## verifica formatação no escopo incremental documentado
 	@uv run --locked --all-extras ruff format --check tests/test_llm_tipagem_regressao.py
