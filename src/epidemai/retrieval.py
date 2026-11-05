@@ -36,6 +36,7 @@ import numpy as np
 
 from .config import Settings, settings
 from .lexical import BM25Lexical, sem_acento
+from . import reranker
 
 log = logging.getLogger(__name__)
 
@@ -396,38 +397,16 @@ class Retriever:
         FP16 de hardware) isso custa 4,6x (§41). Verificado nos três modelos:
         bekko fp32, pt-v2 fp32, gte fp16. `cfg.rerank_dtype` manda float32.
         """
-        from sentence_transformers import CrossEncoder
         cache = getattr(self, "_ce_models", None)
         if cache is None:      # construções manuais (avaliar.py) sem __init__
             cache = self._ce_models = {}
         if nome not in cache:
-            if trust:
-                # shims do transformers-5 para XLM-R (posição); o consertar_gte
-                # abaixo vai nos buffers. Idempotente.
-                from .compat import aplicar_shims
-                aplicar_shims()
-            extra = {"max_length": max_len} if max_len else {}
-            dt = dtype or getattr(self.cfg, "rerank_dtype", "")
-            if dt:
-                extra["model_kwargs"] = {"dtype": dt}
-            ce = CrossEncoder(nome, trust_remote_code=trust, **extra)
-            mpe = getattr(getattr(ce, "model", None), "config", None)
-            mpe = getattr(mpe, "max_position_embeddings", 0) or 0
-            atual = (getattr(ce, "max_seq_length", None)
-                     or getattr(ce, "max_length", None) or 0)
-            if mpe and atual > mpe - 2:
-                log.info("cross-encoder %s: janela %d -> %d (janela real)",
-                         nome, atual, mpe - 2)
-                if hasattr(type(ce), "max_seq_length"):
-                    ce.max_seq_length = mpe - 2
-                else:
-                    ce.max_length = mpe - 2
-            if "gte-multilingual" in nome:
-                # correção de compat transformers-5 (buffers não-persistentes +
-                # get_extended_attention_mask removido) — ver compat.py
-                from .compat import consertar_gte
-                consertar_gte(ce.model)
-            cache[nome] = ce
+            cache[nome] = reranker.criar_cross_encoder(
+                nome,
+                trust_remote=trust,
+                max_length=max_len,
+                dtype=dtype or getattr(self.cfg, "rerank_dtype", ""),
+            )
         return cache[nome]
 
     def _pontuar(self, ce, pergunta: str, docs: list[int]) -> np.ndarray:
