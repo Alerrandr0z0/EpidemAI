@@ -51,7 +51,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
-        benchmark doctor instalar limpar-cache status dev-chat chat chat-parar \
+        benchmark doctor instalar limpar-cache limpar-legado status dev-chat chat chat-parar \
         test-fast test-all build lint format-check type-check audit profile-memory export-openvino
 
 # ---------- caminho rápido ----------
@@ -173,13 +173,18 @@ build:  ## constrói pacote wheel e sdist
 	@uv build
 
 lint:  ## regras iniciais de alto sinal em todo o repositório
-	@uv run --locked --all-extras ruff check src tests experiments --select E9,F63,F7,F82
+	@uv run --locked --all-extras ruff check src tests experiments --select E9,F63,F7,F82,F401,F811,F841
 
 format-check:  ## verifica formatação no escopo incremental documentado
 	@uv run --locked --all-extras ruff format --check tests/test_llm_tipagem_regressao.py
 
 type-check:  ## tipagem incremental dos contratos; imports externos ignorados
-	@uv run --locked --all-extras mypy --follow-imports=skip --ignore-missing-imports src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py src/epidemai/telemetria.py
+	@uv run --locked --all-extras mypy --follow-imports=skip --ignore-missing-imports \
+	  src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py \
+	  src/epidemai/telemetria.py src/epidemai/index_contract.py \
+	  src/epidemai/db_utils.py src/epidemai/registro_campos.py \
+	  src/epidemai/campos_ativos.py src/epidemai/query_spec.py src/epidemai/compat.py \
+	  src/epidemai/reranker.py
 
 audit:  ## audita vulnerabilidades em dependências
 	@uv run --locked --all-extras pip-audit
@@ -219,6 +224,14 @@ benchmark:  ## roda os experimentos abertos (rerankers, MonoPTT5)
 
 limpar-cache:  ## apaga os embeddings em cache (recalcula do zero)
 	@rm -f $(CACHE)/emb_*.npy && echo "  cache limpo"
+
+limpar-legado:  ## remove artefatos locais nao versionados (exige CONFIRMAR=1)
+	@test "$(CONFIRMAR)" = "1" || { echo "  nada removido. Rode: make limpar-legado CONFIRMAR=1"; exit 1; }
+	@rm -f data/epidemai_v4_backup.db data/pool.json data/sweep/idx_*.db
+	@rm -rf data/sweep/cache
+	@find . -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+	@rm -rf .pytest_cache .mypy_cache .ruff_cache
+	@echo "  legado local removido"
 
 # ---------- interface / chat standalone ----------
 dev-chat: chat  ## atalho para 'make chat'

@@ -1,7 +1,6 @@
 """Contextual Chunking: cabeçalho canônico de escopo do chunk (Fase 1)."""
 import sqlite3
 
-import pytest
 
 from epidemai.indexar import gate, montar_contexto
 from epidemai.index_contract import IndexIdentity, calcular_corpus_hash, gravar_identidade

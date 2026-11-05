@@ -1,7 +1,6 @@
 import numpy as np
-import pytest
 from epidemai.vocabulario import MetricaID, DimensaoID
-from epidemai.semantica import ClassificadorSemanticoBiEncoder, ResultadoIntencaoSemantica
+from epidemai.semantica import ClassificadorSemanticoBiEncoder
 
 
 def test_classificador_semantico_reconhece_obitos_por_parafrase():

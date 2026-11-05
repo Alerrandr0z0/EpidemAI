@@ -1,4 +1,3 @@
-from collections.abc import Iterator
 import sqlite3
 from pathlib import Path
 

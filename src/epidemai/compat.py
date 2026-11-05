@@ -43,10 +43,15 @@ estrutural — os dois são corrigíveis, e estão corrigidos aqui.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import torch
 
 
-def _get_extended_attention_mask(self, attention_mask, input_shape, device=None, dtype=None):
+def _get_extended_attention_mask(
+    self: Any, attention_mask: Any, input_shape: Any,
+    device: Any = None, dtype: Any = None,
+) -> Any:
     """Reposição do `ModuleUtilsMixin.get_extended_attention_mask` do transformers 4.x.
 
     O `modeling.py` do gte chama com só dois argumentos
@@ -66,7 +71,7 @@ def _get_extended_attention_mask(self, attention_mask, input_shape, device=None,
     return (1.0 - extended) * torch.finfo(self.dtype).min
 
 
-def _reconstruir_buffers_nao_persistentes(modelo) -> list[str]:
+def _reconstruir_buffers_nao_persistentes(modelo: Any) -> list[str]:
     """Recomputa buffers `persistent=False`, que o transformers 5.x deixa com lixo.
 
     Genérico e conservador: só mexe em buffer cujo nome ele sabe reconstruir.
@@ -105,7 +110,7 @@ def _reconstruir_buffers_nao_persistentes(modelo) -> list[str]:
     return feito
 
 
-def consertar_gte(modelo) -> list[str]:
+def consertar_gte(modelo: Any) -> list[str]:
     """Conserta, in-place, um modelo da arquitetura do gte. Devolve o que foi feito."""
     feito: list[str] = []
 

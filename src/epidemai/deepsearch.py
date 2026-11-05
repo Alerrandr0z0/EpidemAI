@@ -53,6 +53,7 @@ from .guard import CitationGuard, GuardVerdict
 from .lexical import BM25Lexical, STOPWORDS, sem_acento, tokenizar
 from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .recusa import eh_recusa
+from . import reranker
 from .retrieval import TRECHO_UI
 
 log = logging.getLogger(__name__)
@@ -318,15 +319,14 @@ class _Reranker:
         self.cfg = cfg
 
     def _modelo(self):
-        from sentence_transformers import CrossEncoder
         import torch
         torch.set_num_threads(4)
-        extra = {"model_kwargs": {"dtype": self.cfg.rerank_dtype}} \
-            if self.cfg.rerank_dtype else {}
-        ce = CrossEncoder(self.cfg.cross_encoder_model,
-                          max_length=self.cfg.rerank_max_length,
-                          trust_remote_code=self.cfg.rerank_trust_remote,
-                          **extra)
+        ce = reranker.criar_cross_encoder(
+            self.cfg.cross_encoder_model,
+            trust_remote=self.cfg.rerank_trust_remote,
+            max_length=self.cfg.rerank_max_length,
+            dtype=self.cfg.rerank_dtype,
+        )
         _Reranker._ce = ce
         return ce
 
@@ -363,7 +363,6 @@ def empacotar(ordem: list[int], textos: dict[int, str],
         tamanho = len(prefixo) + len(corpo)
         if usados + tamanho > orcamento:
             continue
-        texto = prefixo + corpo
         blocos.append(BlocoFonte(n=n, titulo=pag.titulo, url=pag.url,
                                  texto=corpo))
         usados += tamanho

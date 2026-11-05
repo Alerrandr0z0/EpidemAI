@@ -23,7 +23,6 @@ atinge o mmarco. Por isso o delta é reportado separado por tamanho de chunk.
 """
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 

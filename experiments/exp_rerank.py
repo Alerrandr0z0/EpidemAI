@@ -18,13 +18,10 @@ verificado por leitura), só o modelo do rerank muda.
 """
 from __future__ import annotations
 
-import json
-import sqlite3
 import time
 from pathlib import Path
 
 from avaliar import carregar_casos, _rrf
-from epidemai.config import Settings, settings
 from epidemai.retrieval import Retriever
 
 

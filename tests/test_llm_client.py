@@ -395,7 +395,7 @@ class TestThreadsDoTorch:
 
 # ---------- higienização de histórico e injeção seletiva ----------
 
-from epidemai.llm_client import _higienizar_historico_documental, montar_mensagens
+from epidemai.llm_client import _higienizar_historico_documental
 from epidemai.context import INSTRUCOES
 
 CARTAO_ANALITICO = (

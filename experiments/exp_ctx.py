@@ -21,11 +21,9 @@ discutir qual é.
 from __future__ import annotations
 
 import gc
-import json
 import time
 from pathlib import Path
 
-import numpy as np
 
 from avaliar import carregar_casos
 from epidemai.config import Settings
@@ -82,7 +80,6 @@ def medir(r: Retriever, pool, casos, nome: str, k: int = 20) -> dict | None:
 
     del mdl
     gc.collect()
-    n = len([p for p in posicoes if p]) or 1
     return {"modelo": nome, "recall": acertos, "carga_s": round(carga, 1),
             "ms_por_par": round(1000 * t_total / max(n_pares, 1), 1),
             "truncados": n_trunc, "posicoes": posicoes}

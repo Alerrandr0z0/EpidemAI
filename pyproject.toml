@@ -16,8 +16,6 @@ dependencies = [
     # Mantém torchvision compatível com a distribuição CPU do torch em Linux.
     "torchvision>=0.29",
     "numpy>=2.0",
-    "fastembed>=0.7",
-    "onnxruntime>=1.19",
     "scipy>=1.14",
     # BM25 lexical (§25): bm25s = Lucene BM25 exato em matriz esparsa;
     # PyStemmer = Snowball PT em C. Medido: +10,5 pp @1 contra sem stemming.
@@ -48,6 +46,7 @@ dev = [
     "mypy>=1.10",
     "pip-audit>=2.7",
     "schemathesis>=3.27",
+    "onnxruntime>=1.19",
 ]
 
 [tool.pytest.ini_options]
@@ -86,7 +85,19 @@ warn_unused_configs = true
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-module = ["epidemai.guard", "epidemai.context", "epidemai.config", "epidemai.telemetria"]
+module = [
+    "epidemai.guard",
+    "epidemai.context",
+    "epidemai.config",
+    "epidemai.telemetria",
+    "epidemai.index_contract",
+    "epidemai.db_utils",
+    "epidemai.registro_campos",
+    "epidemai.campos_ativos",
+    "epidemai.query_spec",
+    "epidemai.compat",
+    "epidemai.reranker",
+]
 disallow_untyped_defs = true
 
 [project.scripts]

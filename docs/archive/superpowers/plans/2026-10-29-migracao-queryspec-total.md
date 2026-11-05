@@ -774,7 +774,7 @@ git commit -m "refactor(analitico): unifica processar e responder em nucleo comu
 - Modify: `data/perguntas_ouro_dados.json` (`consulta_esperada` → `spec_esperada`)
 - Modify: `tests/test_consulta_dados.py` (reescrever gold e remover testes do legado)
 - Modify: `src/epidemai/consulta.py` → conteúdo de `obter_tool_definition_srag` migra para um módulo mantido (ex.: `tool_definition.py`)
-- Modify: `docs/FATIA2_CONTRATO.md`
+- Modify: `docs/archive/2026-11/FATIA2_CONTRATO.md`
 
 **Interfaces:**
 - Consumes: tudo produzido nas Tasks 1-13.
@@ -808,7 +808,7 @@ Expected: FAIL — `spec_esperada` ainda ausente no JSON.
 
 - [ ] **Step 3: Converter JSON, reescrever testes e deletar o legado**
 
-Executar a conversão do JSON. Reescrever `tests/test_consulta_dados.py` para remover testes de `executar_consulta_local`/`compilar_consulta_sql`/`obter_tool_definition_srag` legado (preservando os testes de validação que já foram portados na Task 5). Deletar `consulta.py`, `adaptador_legado.py` e `tests/test_adaptador_legado.py`; corrigir todos os imports remanescentes (`analitico`, `claims_guard`, `semantica`, `estado_conversacional`, `tests/test_semantica.py`, `tests/test_claims_guard.py`, que troca `Consulta`+`executar_consulta_local` por `QuerySpec`+`executar_query_spec_local` na montagem do FactPack) para os módulos novos. Criar `tool_definition.py` com `obter_tool_definition_srag()` montado de `QuerySpec.model_json_schema()` e manter `test_tool_definition_srag_schema_valido` apontando para ele. Atualizar `docs/FATIA2_CONTRATO.md` para descrever o contrato v1.0 como único.
+Executar a conversão do JSON. Reescrever `tests/test_consulta_dados.py` para remover testes de `executar_consulta_local`/`compilar_consulta_sql`/`obter_tool_definition_srag` legado (preservando os testes de validação que já foram portados na Task 5). Deletar `consulta.py`, `adaptador_legado.py` e `tests/test_adaptador_legado.py`; corrigir todos os imports remanescentes (`analitico`, `claims_guard`, `semantica`, `estado_conversacional`, `tests/test_semantica.py`, `tests/test_claims_guard.py`, que troca `Consulta`+`executar_consulta_local` por `QuerySpec`+`executar_query_spec_local` na montagem do FactPack) para os módulos novos. Criar `tool_definition.py` com `obter_tool_definition_srag()` montado de `QuerySpec.model_json_schema()` e manter `test_tool_definition_srag_schema_valido` apontando para ele. Atualizar `docs/archive/2026-11/FATIA2_CONTRATO.md` para descrever o contrato v1.0 como único.
 
 - [ ] **Step 4: Rodar a suíte completa e verificar ausência de imports legados**
 

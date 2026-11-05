@@ -14,15 +14,12 @@ def _extrair_filtros_aplicados(consulta: Any) -> list[str]:
     if hasattr(consulta, "filtros"):
         filtros_raw = consulta.filtros
         idade_raw = getattr(consulta, "idade", None)
-        tempo_raw = getattr(consulta, "tempo", None)
     elif isinstance(consulta, dict):
         filtros_raw = consulta.get("filtros")
         idade_raw = consulta.get("idade")
-        tempo_raw = consulta.get("tempo")
     else:
         filtros_raw = None
         idade_raw = None
-        tempo_raw = None
 
     filtros_aplicados: list[str] = []
 
@@ -282,7 +279,6 @@ def formatar_cartao_analitico(resultado: dict[str, Any], avisos_extras: list[str
 
     # Rodapé de proveniência
     snap_data = metadados.get("snapshot_ate", "N/D")
-    epi_data = metadados.get("snapshot_epi_ate", "N/D")
     sha = (metadados.get("snapshot_sha256") or "")[:8]
     linhas.append(
         f"\n---\n"

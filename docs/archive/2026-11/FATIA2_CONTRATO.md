@@ -10,7 +10,7 @@ com outro backend de execução.
 
 **Documentos relacionados:**
 - [`FATIA2_AGENTE_DADOS.md`](FATIA2_AGENTE_DADOS.md) — visão, semântica e roadmap.
-- [`FATIA2_REVISAO.md`](FATIA2_REVISAO.md) — revisão e backlog.
+- [`docs/PENDENCIAS.md`](../../PENDENCIAS.md) — revisão e backlog.
 
 **Versão do contrato:** `1.0.0`. **Versão do catálogo:** `v0.1`.
 

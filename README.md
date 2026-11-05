@@ -55,11 +55,12 @@ O caminho é `make` — ele espera cada peça ficar pronta em vez de prometer um
 tempo.
 
 ```bash
-make instalar     # instala o pacote no venv
-make indexar      # só na primeira vez: extrai os PDFs e roda o gate
-make subir        # sobe LLM + serviço, ESPERA os dois e aquece o engine
-make doctor       # verifica a cadeia inteira e diz o que falta
-make parar        # derruba os dois
+make instalar      # instala o pacote no venv
+make indexar       # só na primeira vez: extrai os PDFs e roda o gate
+make subir         # sobe LLM + serviço, ESPERA os dois e aquece o engine
+make doctor        # verifica a cadeia inteira e diz o que falta
+make parar         # derruba os dois
+make limpar-legado # remove artefatos locais não versionados (exige CONFIRMAR=1)
 ```
 
 `make subir` é idempotente: se a peça já estiver no ar, ele não sobe uma
@@ -118,7 +119,6 @@ Números sem ambiguidade de fonte:
 | `Contextual Chunking` canônico | Success@1 57,9% (+15,8 pp), Success@3 89,5% (+5,3 pp), Success@5 94,7% (+5,3 pp) |
 | cross-encoder em português | padrão mantido (`mMiniLM-L6-v2-pt-v2`), aquecido no boot e status honesto |
 | HippoRAG (experimental) | desligado por padrão; produziu candidatos mas nenhum sobreviveu ao reranker (+110ms) |
-| ColBERT (experimental) | desligado por padrão; fastembed float32 CPU consome 3,5s em passage_embed on-demand |
 
 ### Contradição pendente nas medições
 
@@ -151,6 +151,7 @@ src/epidemai/        o serviço — é isso que entra no wheel
   pipeline.py        recuperar → contexto → LLM → guard
   llm_client.py      cliente do LiteRT-LM
   retrieval.py       busca densa + BM25 (FTS5) + rerank
+  reranker.py        fábrica do cross-encoder de rerank
   context.py         montagem de contexto e o selo
   guard.py           citation guard
   indexar.py         ingestão dos PDFs + gate de higiene
@@ -159,8 +160,12 @@ src/epidemai/        o serviço — é isso que entra no wheel
 experiments/         scripts de medição. NÃO entram no wheel.
   avaliar.py         recall@k no gabarito verificado
   exp_*.py           experimentos abertos (chunk, janela, rerankers)
+docs/README.md       índice da documentação viva e histórica
 docs/PENDENCIAS.md   o que ainda não foi medido
+docs/archive/        investigações, revisões e planos arquivados
 ```
 
 Os experimentos ficaram fora do pacote de propósito: eles são o registro
 das medições que justificam os defaults, não parte do que roda em produção.
+Para remover artefatos locais não versionados de experimentos e caches, use
+`make limpar-legado CONFIRMAR=1`.

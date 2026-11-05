@@ -22,21 +22,17 @@ Uso:
 from __future__ import annotations
 
 import argparse
-import collections
 import fcntl
-import glob
-import hashlib
 import json
 import os
 import re
 import sqlite3
 import subprocess
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
 from .config import settings
-from .hierarquia import norm, rastrear
+from .hierarquia import rastrear
 from .index_contract import (
     CONTEXT_FORMAT_VERSION, SCHEMA_VERSION, IndexIdentity, IndexIncompativel,
     calcular_corpus_hash, gravar_identidade, validar_indice,
@@ -376,7 +372,7 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
     for md in mds:
         nome = md.stem[:40]
         segs = parse_markdown(md.read_text(encoding="utf-8"))
-        aceitos, front = 0, 0
+        aceitos = 0
         for nivel, tit, corpo_bruto, trilha in segs:
             if CREDITO.match(tit):
                 continue

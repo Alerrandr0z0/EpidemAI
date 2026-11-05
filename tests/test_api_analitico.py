@@ -496,7 +496,6 @@ def test_dialogo_completo_faixa_etaria_e_duplo_followup(cliente):
 def test_resolvedor_retorna_queryspec():
     from epidemai.analitico import resolver_consulta_analitica
     from epidemai.query_spec import QuerySpec
-    from epidemai.vocabulario import MetricaID
 
     spec, sobras, erro = resolver_consulta_analitica(
         "quantos casos de SRAG em mulheres no Centro em 2023?"

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, SQLite, NumPy, pytest, OpenVINO, PyTorch.
 
-**Spec:** `docs/INVESTIGACAO_ENTITY_RAG_2026-11-03.md`, seções 4, 9, e decisão do usuário de 2026-11-03 pela união do pool RRF com candidatos BM25.
+**Spec:** `docs/archive/2026-11/INVESTIGACAO_ENTITY_RAG_2026-11-03.md`, seções 4, 9, e decisão do usuário de 2026-11-03 pela união do pool RRF com candidatos BM25.
 
 ## Global Constraints
 
@@ -62,7 +62,7 @@
 
 **Files:**
 - Modify: `tests/test_retrieval_pool_batch.py`
-- Modify: `docs/INVESTIGACAO_ENTITY_RAG_2026-11-03.md`
+- Modify: `docs/archive/2026-11/INVESTIGACAO_ENTITY_RAG_2026-11-03.md`
 
 **Interfaces:**
 - Consumes: `RagPipeline`, `RetrievalTrace`, configuração com pool zero e configuração padrão, mesmo motor efetivo e mesmo gabarito.

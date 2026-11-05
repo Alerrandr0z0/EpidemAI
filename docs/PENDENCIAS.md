@@ -400,7 +400,7 @@ Pendente: decidir se `perguntas_v2_gabarito.json` é removido ou regenerado
 
 ## §33 — Seleção do cross-encoder para o sweep  ✅ FEITO (2026-10-15)
 
-Deepsearch completo em `docs/CROSS_ENCODER_SELECAO.md`. Resumo: candidato #1
+Deepsearch completo em `docs/PENDENCIAS.md`. Resumo: candidato #1
 escolhido no papel (`gte-multilingual-reranker-base`) **não carrega** —
 `IndexError` no RoPE do código remoto dele sob transformers 5.19, com ou sem
 `rope_scaling`. Não rebaixo o transformers do venv compartilhado. **Candidato
@@ -6831,7 +6831,7 @@ Desenho de 20 casos de controle cobrindo 4 rotas de intenção:
 ## §89 — Fatia 2 (Fase 0.1): Correções P0 Implementadas e Paridade 100% com o Painel ✅ (2026-10-26)
 
 Implementação completa das correções P0 identificadas na revisão sistemática da Fatia 2
-(`docs/FATIA2_REVISAO.md`). O compilador determinístico e o roteador agora operam em
+(`docs/PENDENCIAS.md`). O compilador determinístico e o roteador agora operam em
 paridade estrita com o SRAGBack, com contrato Pydantic fail-closed e blindagem de escopo.
 
 ### 89.1 Itens P0 Implementados

@@ -227,7 +227,7 @@ explicitamente os chunks 126 e 1398.
 
 1. Anthropic, **Introducing Contextual Retrieval**, 2024-09-19: https://www.anthropic.com/engineering/contextual-retrieval — fonte primária de contextual embeddings/BM25, metodologia e custos. Consultada em 2026-11-03.
 2. Günther et al., **Late Chunking: Contextual Chunk Embeddings Using Long-Context Embedding Models**, versão de 2025-07-07: https://arxiv.org/abs/2409.04701 — contextualização antes do pooling; não equivale a prefixar metadados. Consultada em 2026-11-03.
-3. Código/artefatos locais citados, em `3caaadeb6daf5a6b5897abee08daed519a1241e8`. Corpus e versões dos modelos iguais aos registrados em `docs/INVESTIGACAO_ENTITY_RAG_2026-11-03.md`.
+3. Código/artefatos locais citados, em `3caaadeb6daf5a6b5897abee08daed519a1241e8`. Corpus e versões dos modelos iguais aos registrados em `docs/archive/2026-11/INVESTIGACAO_ENTITY_RAG_2026-11-03.md`.
 
 ## Reprodução compacta das contagens de tokens
 

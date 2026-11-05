@@ -20,3 +20,7 @@ llm/lrt/
 # (quem tem ele hasheia igual; perdê-lo invalida a comparação de repetição).
 data/logs/
 llm/wrapper_meta.jsonl
+
+# artefatos reproduzíveis de sweep (regerados por make indexar/avaliar)
+data/sweep/*.db
+data/sweep/cache/

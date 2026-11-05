@@ -59,7 +59,6 @@ from __future__ import annotations
 import argparse
 import base64
 import binascii
-import dataclasses
 import json
 import queue
 import signal

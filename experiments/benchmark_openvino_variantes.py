@@ -40,7 +40,6 @@ def medir_variantes(pares, criar, cache_dir, repeticoes, ordem_reversa=False):
             latencias.append((time.perf_counter() - inicio) * 1000)
             amostras_scores.append(scores.tolist())
         rankings = [np.argsort(-np.asarray(s), kind="stable").tolist() for s in amostras_scores]
-        ranking = rankings[0]
         resultado[nome] = {"init_ms": init_ms, "latencias_ms": latencias,
                            "scores_por_repeticao": amostras_scores, "rankings": rankings,
                            "ranking_igual": False}

@@ -1,4 +1,3 @@
-import pytest
 from epidemai.cartao import formatar_cartao_analitico
 from epidemai.claims_guard import ClaimTipada, FactPack, ClaimsGuard
 from epidemai.extrasor_slots import extrair_slots_fechados

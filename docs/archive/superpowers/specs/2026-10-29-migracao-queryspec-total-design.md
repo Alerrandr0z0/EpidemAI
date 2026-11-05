@@ -208,7 +208,7 @@ Nomes públicos intactos; re-exports temporários em `analitico` para
    `tests/test_adaptador_legado.py`; reescrever
    `obter_tool_definition_srag` sobre `QuerySpec.model_json_schema()`;
    converter `data/perguntas_ouro_dados.json` p/ `spec_esperada`;
-   atualizar `docs/FATIA2_CONTRATO.md`.
+   atualizar `docs/archive/2026-11/FATIA2_CONTRATO.md`.
 
 ## O que fica para o implementador
 
