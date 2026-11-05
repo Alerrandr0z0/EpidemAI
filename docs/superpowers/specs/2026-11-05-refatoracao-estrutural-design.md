@@ -29,8 +29,7 @@ Blocos analisados: **430**. Complexidade média: **B (6,61)**.
 | E (31–40) | 6 | 1% |
 | F (41+) | 11 | 3% |
 
-Manutenibilidade (MI): média **46,4**; 35 arquivos rank A, 4 rank B, 1 rank C
-(`estado_conversacional.py`, MI **6,13**).
+Manutenibilidade (MI): média **46,4**; 34 arquivos rank A, 5 rank B (`claims_guard.py` 14,95, `executor_generico.py` 15,32, `compilador_generico.py` 17,55, `retrieval.py` 17,79, `cartao.py` 19,28), e 1 rank C (`estado_conversacional.py`, MI **6,13**).
 
 Tamanho de funções (376 funções em `src/`):
 
@@ -41,12 +40,13 @@ Tamanho de funções (376 funções em `src/`):
 | 50–100 | 28 |
 | > 100 | 19 |
 
-Ciclos confirmados:
-
-```
-estado_conversacional ↔ roteador ↔ pipeline
-index_contract ↔ indexar ↔ retrieval
-```
+Ciclos de importação confirmados no grafo (Grimp / NetworkX):
+Existem **2 componentes fortemente conexos (SCCs)** contendo **5 ciclos elementares**, sustentados por **9 arestas direcionadas** e **16 declarações de import** (em sua maioria lazy):
+1. `roteador ↔ pipeline` (comprimento 2)
+2. `roteador ↔ estado_conversacional` (comprimento 2)
+3. `roteador → pipeline → estado_conversacional → roteador` (comprimento 3)
+4. `index_contract ↔ indexar` (comprimento 2)
+5. `index_contract → indexar → retrieval → index_contract` (comprimento 3)
 
 Piores blocos (rank F):
 
@@ -70,15 +70,17 @@ Piores blocos (rank F):
 
 | Métrica | Antes | Meta |
 |---|---:|---:|
-| Ciclos de importação | 9 | **0** |
-| Blocos rank D/E/F | 24 | **0** |
+| Ciclos elementares (Grimp/import-linter) | 5 (9 arestas cíclicas) | **0** |
+| Blocos rank D/E/F (radon/xenon) | 24 | **0** |
 | Blocos rank C | 41 | **≤ 20** |
 | Funções > 100 linhas | 19 | **0** |
 | Funções 50–100 linhas | 28 | **≤ 15** |
-| `Retriever` — métodos | 29 | **≤ 12** na fachada |
+| `Retriever` — métodos públicos na fachada | 8 | **≤ 8** (sem novos métodos públicos) |
 | `Retriever` — linhas da classe | 671 | **≤ 250** |
-| Menor MI de arquivo | 6,13 | **≥ 20** |
-| Testes rápidos | 781 | **≥ 781** (nenhum removido) |
+| Menor MI de arquivo (`estado_conversacional.py`) | 6,13 | **≥ 20** |
+| Menor MI dos demais arquivos | 14,95 | **≥ 15** |
+| Testes rápidos | 781 | **≥ 781** (nenhuma asserção enfraquecida) |
+| Latência de recuperação (p50/p95 benchmark) | baseline | **sem regressão > 5%** |
 
 ## Não-objetivos
 
@@ -123,88 +125,108 @@ terminar com números que provam a melhoria.
 
 ## Design
 
-### 1. Grafo de dependências sem ciclos
+### 1. Grafo de dependências sem ciclos (DAG limpo)
 
-Regra: dependências apontam de interface → serviços → contrato/base. Módulos-base
-não importam camadas superiores. A verificação é automatizada (item 4).
+O grafo de `epidemai` é um Grafo Acíclico Dirigido (DAG) com camadas de dependência claras:
+- Entrada e transporte: `api` / `wrapper_litert` / `indexar` (CLI)
+- Orquestração de chat e RAG: `pipeline`, `deepsearch`, `analitico`
+- Resolução e roteamento: `roteador`, `estado_conversacional`, `resolvedor`
+- Domínio e motores: `retrieval`, `claims_guard`, `intencao`, `semantica`, `sintetizador`
+- Compilação e execução de dados: `compilador_generico`, `executor_generico`
+- Contratos e folhas puras: `query_spec`, `vocabulario`, `padroes_consulta`, `config`, `index_contract`, `paginas`, `lexical`, `compat`, `db_utils`, `reranker`, `telemetria`, `guard`
 
 #### 1.1 Novo módulo-folha `padroes_consulta.py`
 
-Mover para ele, sem alteração de conteúdo:
+Mover para ele, sem alteração de lógica ou regex:
 
 - de `roteador.py`: `_normalizar_texto`, `_OUTROS_AGRAVOS`, `_TERMOS_SRAG`,
   `_PADROES_CONCEITUAIS`, `_PADROES_DOCUMENTAL`, `_PADROES_DADOS`,
   `tem_intencao_conceitual_ou_documental`;
-- de `pipeline.py`: `_eh_pergunta_dependente`, `_AGRAVOS_SRAG_NUCLEO`.
+- de `pipeline.py`: `_eh_pergunta_dependente`, `_AGRAVOS_SRAG_NUCLEO`;
+- primitivas puras de extração de filtros que hoje são duplicadas proceduralmente
+  (normalização de strings de bairro, parsing de faixa etária, sanitização de sexo).
 
-`roteador.py` e `pipeline.py` **reexportam** os nomes antigos (compatibilidade com
-`tests/test_pipeline.py:102`, que importa `_eh_pergunta_dependente`).
+`roteador.py` e `pipeline.py` **reexportam** os símbolos antigos (via `import as` / `__all__`
+para satisfazer o Ruff F401 sem `# noqa`).
 
-Efeito: remove `pipeline → roteador`, `roteador → pipeline` e
-`estado_conversacional → roteador`. A aresta `roteador → estado_conversacional`
-permanece e passa a ser de mão única.
+**Repontar imports internos (obrigatório para quebrar as arestas estáticas):**
+- `estado_conversacional.py`: linhas 358, 563 (import absoluto `from epidemai.roteador`), 652, 708, 749 repontam para `.padroes_consulta`.
+- `pipeline.py`: linhas 43-48 repontam para `.padroes_consulta`.
+- `roteador.py`: linha 462 reponta para `.padroes_consulta`.
 
-Justificativa de nome/local: `vocabulario.py` permanece o contrato de QuerySpec e
-do território de Mossoró; padrões de linguagem são comportamento de apoio, não
-contrato analítico. O novo módulo importa apenas `re`/`unicodedata`/stdlib.
+`padroes_consulta.py` é imediatamente adicionado ao `[[tool.mypy.overrides]]` estrito
+(`disallow_untyped_defs = true`) e ao alvo `type-check` do `Makefile`.
 
-#### 1.2 `montar_contexto` sai de `indexar.py`
+#### 1.2 `_CONDICAO_POR_CAPITULO` e `montar_contexto` vão para `paginas.py`
 
-`montar_contexto` (`indexar.py:88-108`) só depende de `FICHAS` e
-`_CONDICAO_POR_CAPITULO` (ambos em `paginas.py`). Mover para `paginas.py` e
-reexportar em `indexar.py`.
+`montar_contexto` (`indexar.py:88-108`) depende exclusivamente de `FICHAS` e
+`_CONDICAO_POR_CAPITULO` (`indexar.py:81-85`).
+Mover **ambos** para `src/epidemai/paginas.py`, reexportando em `indexar.py`.
+`index_contract.py:119` reponta seu import para `from .paginas import montar_contexto`.
 
-Efeito: remove `index_contract → indexar`. A aresta `indexar → retrieval`
-(import preguiçoso de `precomputar_embeddings`) deixa de fechar ciclo, porque
-`retrieval → index_contract` é de mão única.
+Efeito: remove a aresta `index_contract → indexar`. A chamada opcional
+`from .retrieval import Retriever` dentro de `publicar_indice` (`indexar.py:482`,
+quando `precomputar_embeddings=True`) deixa de fechar ciclo, pois `retrieval → index_contract`
+passa a ser folha unidirecional.
 
 #### 1.3 Resultado esperado do grafo
 
-```
-api → pipeline/deepsearch → roteador/estado_conversacional/analitico
-    → retrieval/indexar/claims_guard → query_spec/compilador/executor
-    → vocabulario/config/padroes_consulta/index_contract/compat/db_utils
-```
-
-Nenhum import de camada superior em módulo-base; nenhum ciclo.
+Zero ciclos elementares. Todas as arestas cruzadas entre `roteador ↔ pipeline`,
+`estado_conversacional → roteador` e `index_contract → indexar` são eliminadas.
+A conformidade é bloqueada via `import-linter` (contrato `acyclic_siblings` + 3 contratos
+`forbidden` explícitos).
 
 ### 2. `Retriever` como fachada + colaboradores
 
-`Retriever` continua em `retrieval.py`, com o mesmo construtor
-`(cfg=None, carregar_modelo=True)` e a mesma superfície pública. A orquestração
-continua nele; o comportamento é extraído para colaboradores coesos.
+`Retriever` continua em `src/epidemai/retrieval.py`, com o mesmo construtor
+`(cfg=None, carregar_modelo=True)` e a mesma assinatura pública (8 métodos públicos:
+`__init__`, `buscar`, `buscar_bm25`, `buscar_denso`, `rerank`, `warmup_reranker`,
+`reranker_status`, `fechar`). A orquestração continua nele; o comportamento é
+extraído para colaboradores coesos em submódulos dedicados:
 
-| Colaborador | Métodos absorvidos | Observação |
-|---|---|---|
-| `ServicoLexical` | `_lexical`, `buscar_bm25` | `BM25Lexical` já existe em `lexical.py` |
-| `IndiceEmbeddings` | `carregar_embeddings`, `_chave_cache`, `_manifesto_embeddings`, `_hash_arquivo`, `_gravar_cache_embeddings`, `_vetor_query`, `_similaridade`, `buscar_denso`, `_scores_brutos` | mantém `_V`, `_ids`, `_emb_model` acessíveis na fachada |
-| `ServicoRerank` | `_ce`, `_pontuar`, `_openvino`, `rerank`, `warmup_reranker`, `reranker_status` | preserva fallback OpenVINO que reescreve `cfg` |
-| `ExpansaoHippo` | `_hippo` + bloco 681–697 de `buscar` | `hippo.py` já tem as funções puras |
-| `HigienePool` | `_eh_backmatter`, `_sem_backmatter`, `_eh_incompativel_com_topico`, `_normalizar`, `_chave_dedup`, `_sem_duplicatas` | `_normalizar` vira função de módulo |
+| Colaborador | Arquivo | Métodos absorvidos | Observação |
+|---|---|---|---|
+| `BM25Lexical` | `src/epidemai/lexical.py` | `_lexical`, `buscar_bm25` | Já existe; facade delega |
+| `IndiceEmbeddings` | `src/epidemai/retrieval_embeddings.py` | `carregar_embeddings`, `_chave_cache`, `_manifesto_embeddings`, `_hash_arquivo`, `_gravar_cache_embeddings`, `_vetor_query`, `_similaridade`, `buscar_denso`, `_scores_brutos`, `_corpus`, `_corpus_hash` | Imports de `SentenceTransformer` permanecem **estritamente lazy** dentro de métodos |
+| `ServicoRerank` | `src/epidemai/retrieval_rerank.py` | `_ce`, `_pontuar`, `_openvino`, `rerank`, `warmup_reranker`, `reranker_status` | Preserva fallback OpenVINO que reescreve `cfg`; `OpenVinoReranker` lazy |
+| `ExpansaoHippo` | `src/epidemai/hippo.py` | `_hippo` + bloco 681–697 de `buscar` | `hippo.py` já tem as funções puras |
+| `HigienePool` | `src/epidemai/retrieval_pool.py` | `_eh_backmatter`, `_sem_backmatter`, `_eh_incompativel_com_topico`, `_normalizar`, `_chave_dedup`, `_sem_duplicatas` | `_normalizar` vira função pura |
 
-**Restrições críticas (não negociáveis):**
+**Restrições críticas e delegação bidirecional (não negociáveis):**
 
-1. `buscar` deve continuar despachando por `self.buscar_bm25`, `self.buscar_denso`
-   e `self.rerank` — testes fazem monkeypatch desses atributos de instância
-   (`tests/test_hippo.py:68-73`).
-2. Colaboradores leem `self.cfg` **dinamicamente**; testes substituem
-   `retriever.cfg` depois da construção (`tests/test_openvino.py`,
-   `tests/test_retrieval_pool_batch.py`, `tests/test_hippo.py`).
-3. Propriedades de compatibilidade para atributos privados externamente usados:
-   `_V`, `_ids`, `_vetor_query`, `_emb_model`, `_ce`, `_openvino`,
-   `_openvino_model`, `_hippo`, `_hippo_bundle`, `_corpus`, `_corpus_cache`,
-   `_normalizar`, `_sem_backmatter`, `_sem_duplicatas`, `_eh_backmatter`,
-   `_eh_incompativel_com_topico`, `_capitulo_cache`.
-4. O fallback OpenVINO que faz `dataclasses.replace` em `self.cfg` deve continuar
-   observável pela fachada.
-
-Se um teste precisar mudar, a mudança só pode ser de import/localização — nunca de
-asserção de comportamento.
+1. **Delegação bidirecional:** Todo colaborador recebe a referência da fachada
+   (`self._retriever: Retriever`). Todas as chamadas a métodos monkeypatcháveis
+   (`self._retriever.buscar_bm25`, `self._retriever.buscar_denso`,
+   `self._retriever.rerank`, `self._retriever._pontuar`, `self._retriever._ce`,
+   `self._retriever._openvino`) despacham **obrigatoriamente através de `self._retriever`**.
+   Isso garante que `monkeypatch.setattr(r, "_pontuar", ...)` ou `setattr(r, "rerank", ...)`
+   em testes continuem tendo efeito pleno.
+2. **Configuração dinâmica:** Colaboradores leem `self._retriever.cfg` dinamicamente
+   a cada invocação (nunca copiam no `__init__`), pois testes substituem
+   `retriever.cfg = replace(...)` pós-construção.
+3. **Lista completa de propriedades/métodos de compatibilidade na fachada:**
+   - Atributos e matrizes: `_V`, `_ids`, `_vetor_query`, `_emb_model`, `_ce`, `_openvino`,
+     `_openvino_model`, `_hippo`, `_hippo_bundle`, `_corpus`, `_corpus_cache`, `_capitulo_cache`.
+     Devem permitir leitura e atribuição (`@property` + `@setter` ou `__getattr__/__setattr__`).
+   - Métodos privados testados diretamente: `_corpus_hash`, `_chave_cache`, `_pontuar`,
+     `_similaridade`, `_scores_brutos`, `_normalizar`, `_sem_backmatter`, `_sem_duplicatas`,
+     `_eh_backmatter`, `_eh_incompativel_com_topico`.
+4. **Ciclo de vida e memória:** `Retriever.fechar()` deve limpar explicitamente as referências
+   circulares (`self._indice = None; self._rerank = None; self._pool = None`) para permitir
+   a liberação de tensores e memória do PyTorch/NumPy.
+5. **Sem regressão de desempenho:** Latência de recuperação medida por
+   `make benchmark-estagios` (p50/p95) não pode regredir mais que 5% em relação a `main`.
 
 ### 3. Decomposição das funções quentes
 
 Todas as extrações são de funções/helpers nomeados; nenhuma altera ordem de
-avaliação, curto-circuito, mensagens ou tipos de retorno.
+avaliação, curto-circuito, mensagens de erro, exceções ou tipos de retorno.
+Para evitar duplicação cosmética nos 4 extratores de filtros (`cartao.py`,
+`claims_guard.py`, `estado_conversacional.py`, `analitico.py`), primitivas puras
+compartilhadas de parsing (normalização de bairro, parsing de idade, mapeamento de sexo)
+são concentradas em `padroes_consulta.py`.
+
+#### Fase 2A: 6 Funções-Núcleo de Rank F (6–8 commits)
 
 | Função | Arquivo | Linhas | CC | Extração proposta |
 |---|---|---:|---:|---|
@@ -215,43 +237,45 @@ avaliação, curto-circuito, mensagens ou tipos de retorno.
 | `_montar_consulta_dict` | `analitico.py` | 104 | 54 | `_filtros_dict_de_spec`, `_idade_dict_de_spec`, `_periodo_dict_de_tempo`, `_dimensoes_de_spec`, `_anexar_representacoes` |
 | `avaliar_requisicao` | `roteador.py` | 185 | 44 | separar por etapa de decisão (escopo → intenção → rota → motivo) |
 
-`Retriever.buscar` (CC 58) **não** é decomposto aqui: ele é feito uma única vez na
-fase 3, já contra os colaboradores (item 2). Decompô-lo na fase 2 para depois
-mover os pedaços seria retrabalho no caminho mais sensível do sistema.
+`Retriever.buscar` (CC 58) **não** é decomposto na Fase 2: ele é feito uma única vez na
+fase 3, já contra os colaboradores (item 2).
 
-**Segunda onda — todos os blocos D/E/F restantes (obrigatórios para a meta 0).**
-A lista abaixo é a saída fechada do `xenon` em `main`; nenhum bloco D/E/F pode
-ficar de fora, ou a meta seria falsa:
+#### Fase 2B: Blocos D/E/F Restantes + Funções > 100 Linhas (18–22 commits)
+
+A lista abaixo esgota **todos** os blocos D/E/F reportados pelo `xenon` em `main`,
+além das funções que ultrapassam 100 linhas:
 
 | CC | Rank | Bloco | Arquivo |
 |---:|---|---|---|
 | 47 | F | `Condicao` (classe) | `query_spec.py` |
 | 46 | F | `Condicao._valida_condicao` | `query_spec.py` |
-| 42 | F | `_extrair_slots_consulta` | `claims_guard.py` |
 | 51 | F | `extrair_slots_fechados` | `extrasor_slots.py` |
-| 33 | E | `formatar_cartao_analitico` | `cartao.py` |
-| 34 | E | `_aplicar_merge` | `estado_conversacional.py` |
-| 31 | E | `_compilar_condicao` | `compilador_generico.py` |
-| 32 | E | `_avaliar_avisos_temporais_spec` | `executor_generico.py` |
-| 34 | E | `classificar_intencao` | `semantica.py` |
+| 42 | F | `_extrair_slots_consulta` | `claims_guard.py` |
 | 40 | E | `gerar_fallback_determinista` | `sintetizador.py` |
+| 34 | E | `_aplicar_merge` | `estado_conversacional.py` |
+| 34 | E | `classificar_intencao` | `semantica.py` |
+| 33 | E | `formatar_cartao_analitico` | `cartao.py` |
+| 32 | E | `_avaliar_avisos_temporais_spec` | `executor_generico.py` |
+| 31 | E | `_compilar_condicao` | `compilador_generico.py` |
 | 26 | D | `ClaimsGuard.verificar` | `claims_guard.py` |
 | 26 | D | `_compilar_medida` | `compilador_generico.py` |
-| 21 | D | `extrair_contexto_ativo` | `estado_conversacional.py` |
+| 22 | D | `extrair_contexto_ativo` | `estado_conversacional.py` |
 | 22 | D | `ler_identidade` | `index_contract.py` |
 | 22 | D | `spec_de_campos_ativos` | `intencao.py` |
 | 21 | D | `resolver_consulta_analitica` | `resolvedor.py` |
 | 21 | D | `Handler.do_POST` | `wrapper_litert.py` |
 
+Funções > 100 linhas adicionais (para zerar a métrica de tamanho):
+- `_compilar_idade` (`compilador_generico.py`, 110 linhas)
+- `_executar_analitico_interno` (`analitico.py`, 132 linhas)
+- `responder_stream` (`pipeline.py`, 135 linhas)
+- `perguntar_stream` (`api.py`, 158 linhas)
+- `deepsearch_stream` (`api.py`, 112 linhas)
+- `build_context` (`context.py`, 113 linhas)
+
 `Condicao` é classe Pydantic central do DSL: a redução vem de mover validadores
 para funções de módulo, **sem** mudar schema, campos, mensagens de erro ou
-coerções. É o alvo de maior risco da segunda onda e por isso entra depois dos
-demais, com suíte de regressão dedicada.
-
-As 19 funções > 100 linhas incluem ainda `_compilar_idade`,
-`_executar_analitico_interno`, `responder_stream`, `perguntar_stream`,
-`deepsearch_stream` e `build_context`, que entram nesta fase para cumprir a meta
-de tamanho (não são rank D/E/F, mas estouram 100 linhas).
+coerções. Entra com suíte de regressão dedicada.
 
 Antes de cada extração: teste de caracterização que capture a saída atual
 (incluindo casos de borda já documentados pelos testes existentes). Funções puras
@@ -259,56 +283,84 @@ recebem testes unitários novos; funções com I/O recebem teste com dublê.
 
 ### 4. Guardrails e ratchet
 
-Adicionar ao extra `dev` (nunca runtime):
+Adicionar ao extra `dev` (nunca runtime) na Fase 0:
+- `xenon>=0.9.0` (gate de complexidade sobre `radon`);
+- `import-linter>=2.1` (contratos de arquitetura).
+Comando: `uv add --dev xenon import-linter` e commit de `pyproject.toml` + `uv.lock`.
 
-- `xenon` (gate de complexidade sobre `radon`);
-- `import-linter` (contratos de arquitetura).
+Configuração `.importlinter` na raiz do projeto:
+```ini
+[importlinter]
+root_package = epidemai
+
+[importlinter:contract:1]
+name = Acyclic siblings
+type = acyclic_siblings
+ancestors =
+    epidemai
+
+[importlinter:contract:2]
+name = Forbidden edge: roteador -> pipeline
+type = forbidden
+source_modules = epidemai.roteador
+forbidden_modules = epidemai.pipeline
+
+[importlinter:contract:3]
+name = Forbidden edge: estado_conversacional -> roteador
+type = forbidden
+source_modules = epidemai.estado_conversacional
+forbidden_modules = epidemai.roteador
+
+[importlinter:contract:4]
+name = Forbidden edge: index_contract -> indexar
+type = forbidden
+source_modules = epidemai.index_contract
+forbidden_modules = epidemai.indexar
+```
 
 Alvos no `Makefile`:
 
-- `make complexidade` — `xenon --max-absolute C --max-modules C --max-average B src/epidemai`.
-  O limite de módulo é **C**, não B, porque módulos pequenos com uma única função
-  de CC 11 (ex.: `reranker.py`) já seriam rank C por média — exigir B ali
-  distorceria o alvo. O gate fica em **modo relatório** nas fases 0–2 e vira
-  **bloqueante ao fim da fase 3**, quando `buscar` e todos os blocos D/E/F já
-  tiverem sido tratados.
-- `make arquitetura` — `lint-imports` com:
-  - contrato `acyclic_siblings` para `epidemai`;
-  - contratos `forbidden` para as arestas que não podem voltar
-    (`roteador → pipeline`, `estado_conversacional → roteador`,
-    `index_contract → indexar`).
-  Este gate entra bloqueante já no fim da fase 1.
-- Ruff `C901` (mccabe) entra na fase 4 com `max-complexity = 20`. O mccabe do
-  Ruff conta diferente do radon; 20 é conservador e verificado empiricamente
-  antes de entrar. Apertar para 15 fica como ratchet posterior, só se todos os
-  blocos passarem — o limite 10 é meta de um projeto futuro.
+- `make complexidade` — `uv run --locked --all-extras xenon --max-absolute C --max-modules C --max-average B src/epidemai`.
+  Modo relatório nas Fases 0–2; **bloqueante ao fim da Fase 3**.
+- `make arquitetura` — `uv run --locked --all-extras lint-imports`.
+  **Bloqueante ao fim da Fase 1**.
+- Ruff `C901` (mccabe) entra na Fase 4 com `max-complexity = 20` no `pyproject.toml`
+  e no alvo `Makefile:lint`.
 
-Ratchet complementar: cada módulo que for refatorado e ficar limpo entra no
-`[[tool.mypy.overrides]]` estrito (`disallow_untyped_defs = true`), como já foi
-feito em `reranker.py`.
+Guarda contra enfraquecimento de testes (anti-test-masking):
+- Comando automatizado em CI/Makefile:
+  `git diff --unified=0 main -- tests/ | grep -E "^\-(def test_|assert )" && exit 1 || true`
+  Nenhuma asserção ou teste existente pode ser deletado ou enfraquecido;
+  mudanças em `tests/` devem ser estritamente aditivas ou de atualização de imports.
+
+Integração com CI (`.github/workflows/ci.yml`):
+- Fase 1: adiciona `make arquitetura` no pipeline de CI.
+- Fase 3: adiciona `make complexidade` no pipeline de CI.
 
 ## Ordem de execução (fases independentes)
 
-| Fase | Conteúdo | Commits |
+| Fase | Conteúdo | Commits estimados |
 |---|---|---:|
-| 0 | Testes de caracterização das funções-alvo + gates em modo relatório | 2–3 |
-| 1 | Ciclos: `padroes_consulta.py` e `montar_contexto` em `paginas.py`; `import-linter` bloqueante | 3 |
-| 2 | Todos os 24 blocos D/E/F (7 do núcleo + 17 da segunda onda) e as funções > 100 linhas | 12–16 |
-| 3 | `Retriever` em colaboradores, incluindo `buscar`; `xenon` bloqueante ao fim | 5–6 |
-| 4 | Ruff `C901`, mypy estrito nos módulos limpos, README/docs | 2 |
+| 0 | Instalação de `xenon` e `import-linter` em dev + testes de caracterização das 6 funções-núcleo | 3–4 |
+| 1 | Ciclos: `padroes_consulta.py`, `paginas.py`, repontar imports; CI + `import-linter` bloqueante; mypy estrito em `padroes_consulta` | 4–5 |
+| 2A | 6 Funções-núcleo de Rank F (`_extrair_filtros_aplicados`, `executar_query_spec_local`, etc.) | 6–8 |
+| 2B | 17 Blocos D/E/F restantes (incluindo `Condicao`) + 6 funções > 100 linhas | 18–22 |
+| 3 | `Retriever` fachada + 5 colaboradores + `buscar`; benchmark de latência; `xenon` bloqueante | 5–6 |
+| 4 | Ruff `C901: 20`, mypy estrito nos módulos limpos, atualização do `README.md` | 2–3 |
 
-Cada fase termina com `make lint type-check format-check` e a suíte rápida verde.
+Total: **38–48 commits atômicos**, cada um com suíte de testes passando integralmente.
 
 ## Riscos e mitigação
 
 | Risco | Mitigação |
 |---|---|
-| Comportamento escondido em funções longas | caracterização antes da extração; comparar saída em casos de borda |
-| Testes acoplados a atributos privados do `Retriever` | propriedades de compatibilidade; não reescrever asserções |
-| Fallback OpenVINO reescrever `cfg` e o colaborador não ver | colaborador lê `self.cfg` a cada uso; teste dedicado do fallback |
-| Ciclo "resolvido" por import preguiçoso continuar | `import-linter` acyclic obrigatório na fase 1 |
-| Refactor virar mudança de comportamento | commits separados; proibido alterar defaults/rotas |
-| Escopo crescer (consolidar filtros, rearquitetar) | lista explícita de não-objetivos; ratchet mede o resto |
+| Comportamento escondido em funções longas | Caracterização prévia exaustiva; comparar saída em casos de borda |
+| Testes acoplados a atributos privados ou monkeypatch do `Retriever` | Delegação bidirecional (colaborador chama `self._retriever.<metodo>`); propriedades completas |
+| Fallback OpenVINO reescrever `cfg` e o colaborador não ver | Colaborador lê `self._retriever.cfg` dinamicamente a cada chamada |
+| Vazamento de memória no ciclo de vida de modelos | `fechar()` quebra referências circulares explicitamente |
+| Regressão de latência de recuperação | Verificação com `make benchmark-estagios` (limite: max 5% de variação) |
+| Enfraquecimento silencioso de testes | Guarda de git diff contra remoção de `assert` ou `def test_` |
+| Ciclos reaparecerem por imports preguiçosos | `import-linter` analisa AST completa via Grimp, capturando lazy imports |
 
 ## Rollback
 
