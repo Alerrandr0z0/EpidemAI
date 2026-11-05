@@ -37,7 +37,12 @@ from .index_contract import (
     CONTEXT_FORMAT_VERSION, SCHEMA_VERSION, IndexIdentity, IndexIncompativel,
     calcular_corpus_hash, gravar_identidade, validar_indice,
 )
-from .paginas import FICHAS, paginar
+from .paginas import (
+    FICHAS,
+    _CONDICAO_POR_CAPITULO as _CONDICAO_POR_CAPITULO,
+    montar_contexto as montar_contexto,
+    paginar,
+)
 
 MIN_CORPO_PAL = 60
 MAX_PAL_CHUNK = 450
@@ -74,38 +79,6 @@ FRONT_MATTER = {
     "EQUIPE DE COLABORADORES", "FICHA TECNICA", "ELABORACAO", "APRESENTACAO",
     "SUMARIO", "INTRODUÇÃO GERAL",
 }
-
-# Condição clínica por capítulo, para o cabeçalho de escopo (Fase 1).
-# Só as capítulos respiratórios cobertos pelo guia integrado entram aqui;
-# para os demais, o campo `Tipo` é omitido — não se inventa taxonomia.
-_CONDICAO_POR_CAPITULO = {
-    "INFLUENZA SAZONAL": "SRAG",
-    "Influenza sazonal": "SRAG",
-    "COVID-19": "SRAG",
-}
-
-
-def montar_contexto(nomemd: str, trilha: list[str],
-                    fichas: dict[str, dict] | None = None) -> str:
-    """Cabeçalho canônico de escopo do chunk (Contextual Chunking).
-
-    Substitui o breadcrumb antigo (`"{stem}. {' > '.join(trilha)}."`), que
-    levava o nome do arquivo truncado a 40 chars. O guia real vem de
-    `ficha.json` (FICHAS); `fichas` é injetável para o teste não depender do
-    conteúdo do ficha. Campos omitidos não deixam `|` pendente.
-    """
-    fichas = FICHAS if fichas is None else fichas
-    guia = (fichas.get(nomemd) or {}).get("titulo") or nomemd
-    partes = [f"Guia: {guia}"]
-    if len(trilha) >= 2:
-        partes.append(f"Agravo: {trilha[0]}")
-        tipo = _CONDICAO_POR_CAPITULO.get(trilha[0])
-        if tipo:
-            partes.append(f"Tipo: {tipo}")
-        partes.append(f"Seção: {trilha[1]}")
-    else:
-        partes.append(f"Seção: {trilha[0]}")
-    return "[Contexto Clínico: " + " | ".join(partes) + "]"
 
 
 def log(msg: str) -> None:

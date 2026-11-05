@@ -115,8 +115,7 @@ def validar_indice(db: sqlite3.Connection, *, validar_contexto: bool = True) -> 
         if calcular_corpus_hash(rows) != identity.corpus_hash:
             raise IndexIncompativel("hash do corpus divergente")
         if validar_contexto:
-            # Importação tardia evita dependência circular com o indexador.
-            from .indexar import montar_contexto
+            from .paginas import montar_contexto
 
             contextos = list(db.execute(
                 "SELECT id, guide, capitulo, titulo, contexto FROM chunks ORDER BY id"
