@@ -93,7 +93,7 @@ class Settings:
     # 1751 ms de rerank nos mesmos 20 pares. Perde 1 pergunta no @1 (42,1 vs
     # 47,4) — dentro do ruído de n=19 (Wilson ±20 pp, §43). Os quatro
     # modelos já medidos antes (ms-marco EN, mmarco-v2, gte, jina) estão em
-    # PENDENCIAS §22/§39 e docs/CROSS_ENCODER_SELECAO.md.
+    # PENDENCIAS §22/§39 (docs/PENDENCIAS.md).
     cross_encoder_model: str = os.environ.get(
         "EPIDEMAI_CROSS_ENCODER", "unicamp-dl/mMiniLM-L6-v2-pt-v2")
     rerank_enabled: bool = _bool("EPIDEMAI_RERANK", True)
