@@ -16,7 +16,6 @@ dependencies = [
     # Mantém torchvision compatível com a distribuição CPU do torch em Linux.
     "torchvision>=0.29",
     "numpy>=2.0",
-    "fastembed>=0.7",
     "onnxruntime>=1.19",
     "scipy>=1.14",
     # BM25 lexical (§25): bm25s = Lucene BM25 exato em matriz esparsa;
