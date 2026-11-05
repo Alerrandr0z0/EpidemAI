@@ -27,6 +27,7 @@ def test_profile_memoria_inclui_processos_filhos_e_stack_nativa():
 def test_ci_usa_os_mesmos_alvos_de_qualidade_locais():
     ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "run: make lint" in ci
+    assert "run: make arquitetura" in ci
     assert "run: make type-check" in ci
     assert "run: make audit" in ci
 

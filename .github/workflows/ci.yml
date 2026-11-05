@@ -28,6 +28,9 @@ jobs:
       - name: Linter (ruff)
         run: make lint
 
+      - name: Verificar arquitetura de imports (DAG sem ciclos)
+        run: make arquitetura
+
       - name: Checagem de formatação (Ruff)
         run: make format-check
 
