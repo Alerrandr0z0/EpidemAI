@@ -55,3 +55,12 @@ def test_toda_dependencia_runtime_e_importada() -> None:
         if modulo not in importados:
             sem_uso.append(dep)
     assert sem_uso == [], f"dependências declaradas sem import: {sem_uso}"
+
+
+def test_onnxruntime_e_dependencia_de_desenvolvimento() -> None:
+    dados = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+    runtime = dados["project"]["dependencies"]
+    dev = dados["project"]["optional-dependencies"]["dev"]
+    assert not any(d.startswith("onnxruntime") for d in runtime)
+    assert any(d.startswith("onnxruntime") for d in dev)
+
