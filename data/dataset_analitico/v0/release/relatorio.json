@@ -1,0 +1,24 @@
+{
+  "candidatos": 60,
+  "categorias": {
+    "contagem_filtros": 22,
+    "estratificacao_ordenacao": 8,
+    "tempo_comparacao": 9,
+    "proporcoes_denominadores": 8,
+    "ambiguidades": 8,
+    "limites_escopo": 5
+  },
+  "particoes": {
+    "treino": 35,
+    "desenvolvimento": 13,
+    "teste": 12,
+    "quarentena": 0
+  },
+  "revisoes": {
+    "conferido_documentalmente": 60
+  },
+  "pendencias": {},
+  "bloqueios_por_id": {},
+  "aviso_execucao": "Partições aprovam alvos NLU documentais, não execução em snapshot local.",
+  "aviso": "Validação estrutural não comprova correção semântica ou epidemiológica."
+}

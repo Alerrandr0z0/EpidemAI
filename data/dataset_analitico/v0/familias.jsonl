@@ -1,0 +1,39 @@
+{"id":"fam-01","cenario":"Conversa cumulativa sobre filtros de registros de SRAG","particao":"treino"}
+{"id":"fam-02","cenario":"Distribuição municipal com contrastes entre residência e notificação","particao":"treino"}
+{"id":"fam-04","cenario":"Ranking de bairros observados com variações de direção e limite","particao":"desenvolvimento"}
+{"id":"fam-06","cenario":"Estratificação por desfecho preservando ignorados","particao":"treino"}
+{"id":"fam-07","cenario":"Série mensal com contraste de eixo sintomas/notificação","particao":"treino"}
+{"id":"fam-09","cenario":"Comparação anual com eixo de sintomas explícito","particao":"desenvolvimento"}
+{"id":"fam-10","cenario":"Contagem em intervalo fechado por notificação","particao":"teste"}
+{"id":"fam-11","cenario":"Contagem por semana de início de sintomas","particao":"treino"}
+{"id":"fam-12","cenario":"Proporção por classificação etiológica entre todos os registros, variando a etiologia","particao":"treino"}
+{"id":"fam-13","cenario":"Proporção de desfechos ignorados entre notificações","particao":"treino"}
+{"id":"fam-14","cenario":"Óbitos entre casos com cura ou óbito como denominador explícito","particao":"desenvolvimento"}
+{"id":"fam-16","cenario":"Proporção de residentes entre notificações locais","particao":"treino"}
+{"id":"fam-17","cenario":"Período sem especificação da data de referência","particao":"treino"}
+{"id":"fam-18","cenario":"Território sem distinção de residência e notificação","particao":"treino"}
+{"id":"fam-19","cenario":"Letalidade sem definição do denominador","particao":"desenvolvimento"}
+{"id":"fam-20","cenario":"Normalização documental de idosos como 60 anos ou mais","particao":"teste"}
+{"id":"fam-21","cenario":"Continuação sem contexto anterior disponível","particao":"treino"}
+{"id":"fam-22","cenario":"Cobertura vacinal populacional não derivável só de notificações SRAG","particao":"treino"}
+{"id":"fam-23","cenario":"Inferência causal a partir de associação de desfechos","particao":"treino"}
+{"id":"fam-24","cenario":"Pedido clínico individual fora do escopo analítico","particao":"desenvolvimento"}
+{"id":"fam-25","cenario":"Contagem de todas as infecções versus registros SRAG","particao":"teste"}
+{"id":"fam-26","cenario":"Incidência populacional sem denominador populacional","particao":"treino"}
+{"id":"fam-27","cenario":"Conversa de negação, acumulação e remoção de exclusões etiológicas","particao":"treino"}
+{"id":"fam-28","cenario":"Conversa sobre refinamento de intervalo bissexto, exclusividade e troca de eixo","particao":"desenvolvimento"}
+{"id":"fam-29","cenario":"Conversa de união territorial, união etiológica e substituição de residência","particao":"treino"}
+{"id":"fam-30","cenario":"Contrastes de escopo entre alternativas etiológicas e faixas etárias","particao":"treino"}
+{"id":"fam-31","cenario":"Negação de interseção versus duas exclusões independentes","particao":"desenvolvimento"}
+{"id":"fam-32","cenario":"Dois eixos de datas restritos simultaneamente em anos distintos","particao":"teste"}
+{"id":"fam-33","cenario":"Proporções por sexo com denominador conhecido versus total","particao":"treino"}
+{"id":"fam-34","cenario":"Idade em meses completos num intervalo fechado","particao":"desenvolvimento"}
+{"id":"fam-35","cenario":"Faixa etária com limite inclusivo inferior e exclusivo superior","particao":"teste"}
+{"id":"fam-36","cenario":"Agrupamento conjunto por sexo e classificação etiológica","particao":"treino"}
+{"id":"fam-37","cenario":"União de categoria ignorada e ausência de preenchimento","particao":"teste"}
+{"id":"fam-38","cenario":"Local sem papel territorial nem granularidade definidos","particao":"treino"}
+{"id":"fam-39","cenario":"Percentual de óbitos sem denominador e sem tipo de óbito","particao":"treino"}
+{"id":"fam-40","cenario":"Intervalo de notificação com dia/mês mas sem ano","particao":"teste"}
+{"id":"fam-41","cenario":"Comparação de dois anos sem contexto que identifique os anos","particao":"treino"}
+{"id":"fam-42","cenario":"Percentual etário dentro de uma coorte etiológica comum","particao":"desenvolvimento"}
+{"id":"fam-43","cenario":"Ranking de bairros condicionado a evolução óbito, com direção e limite variáveis","particao":"teste"}

@@ -1,0 +1,57 @@
+{
+  "candidatos": 60,
+  "categorias": {
+    "contagem_filtros": 22,
+    "estratificacao_ordenacao": 8,
+    "tempo_comparacao": 9,
+    "proporcoes_denominadores": 8,
+    "ambiguidades": 8,
+    "limites_escopo": 5
+  },
+  "particoes": {
+    "treino": 31,
+    "desenvolvimento": 12,
+    "teste": 11,
+    "quarentena": 6
+  },
+  "revisoes": {
+    "conferido_documentalmente": 54,
+    "rascunho": 6
+  },
+  "pendencias": {
+    "Conferir fonte e implementação do calendário epidemiológico MS antes da liberação.": 1,
+    "Revisão metodológica de transferência da definição de cobertura ao cenário solicitado.": 1,
+    "Adjudicação de escopo causal do produto e revisão metodológica independente.": 1,
+    "Revisar política de roteamento e encaminhamento seguro; não tratar citação de escopo como protocolo clínico.": 1,
+    "Adjudicação metodológica do limite de observação.": 1,
+    "Revisão metodológica: a fórmula citada é de outro agravo e fundamenta só a necessidade de denominador populacional.": 1
+  },
+  "bloqueios_por_id": {
+    "nlu-015": [
+      "revisao_rascunho",
+      "pendencias_autorais"
+    ],
+    "nlu-026": [
+      "revisao_rascunho",
+      "pendencias_autorais"
+    ],
+    "nlu-027": [
+      "revisao_rascunho",
+      "pendencias_autorais"
+    ],
+    "nlu-028": [
+      "revisao_rascunho",
+      "pendencias_autorais"
+    ],
+    "nlu-029": [
+      "revisao_rascunho",
+      "pendencias_autorais"
+    ],
+    "nlu-030": [
+      "revisao_rascunho",
+      "pendencias_autorais"
+    ]
+  },
+  "aviso_execucao": "Partições aprovam alvos NLU documentais, não execução em snapshot local.",
+  "aviso": "Validação estrutural não comprova correção semântica ou epidemiológica."
+}
