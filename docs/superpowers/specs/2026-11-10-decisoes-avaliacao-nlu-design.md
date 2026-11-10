@@ -2,8 +2,10 @@
 
 **Status:** proposta da Task 1, **aguardando aprovação**. Este documento não altera a política `sivep_nlu_piloto_02`, o contrato `0.2.0` nem os rótulos da v1.
 
-**Plano:** `docs/superpowers/plans/2026-11-10-validacao-decisoes-avaliacao-nlu.md`
-**Auditoria que fundamenta esta proposta:** `docs/superpowers/plans/2026-11-10-validacao-decisoes-achados.md`
+**Plano vigente:** `docs/superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md`
+**Auditoria que fundamenta esta proposta:** `docs/superpowers/reports/2026-11-10-validacao-decisoes-achados.md`
+
+**Nota de consolidação:** esta spec preserva propostas históricas e decisões datadas. A antiga precedência global e a pendência de validação humana não governam a execução atual: decomposição por componente e revisão IA foram escolhidas posteriormente. Seguir a fila e os estados do plano único, não reabrir decisões a partir de uma seção histórica isolada.
 
 ## 1. Contexto e autoridade
 
@@ -201,31 +203,32 @@ A recomendação é manter quatro decisões, com `razao_limitacao` como rótulo 
 
 Merging classes does not make the system more accurate; it changes the question being measured. Com um total fixo de unidades:
 
-| Opção | Ações cobertas | Unidades para 385 por classe | Efeito na acurácia global |
+| Opção | Ações cobertas | Unidades para 618 por classe | Efeito na acurácia global |
 |---|---:|---:|---|
-| Quatro decisões | 4/4 | 1.540 | Acurácia global não representa prevalência real; erros entre `clarificar` e `nao_respondível` ficam visíveis |
-| Juntar `clarificar` + `nao_respondível` | 3/4 | 1.155 | A acurácia pode subir só porque a fronteira mais difícil deixa de ser medida |
-| Binário executar/não executar | 2/4 | 770 | A acurácia fica mais alta e a ação de perguntar deixa de ser avaliada |
+| Quatro decisões | 4/4 | 2.472 | Acurácia global não representa prevalência real; erros entre `clarificar` e `nao_respondível` ficam visíveis |
+| Juntar `clarificar` + `nao_respondível` | 3/4 | 1.854 | A acurácia pode subir só porque a fronteira mais difícil deixa de ser medida |
+| Binário executar/não executar | 2/4 | 1.236 | A acurácia fica mais alta e a ação de perguntar deixa de ser avaliada |
 
 - **Maior cobertura das ações da política:** quatro decisões.
 - **Maior precisão estatística por classe com o mesmo esforço:** a opção agregada, mas apenas para a classe agregada; as outras três não melhoram.
 - **Maior "acurácia" global:** tende a ser a opção binária, por artefato de definição. Isso não é evidência de melhor comportamento do produto.
-- **Se o custo de 1.540 unidades for o problema:** reduzir a margem para 0,06–0,07, usar desenho sequencial ou aumentar o número de unidades por cenário com protocolo de dependência. Não juntar `clarificar` com `nao_respondível`, porque essa é justamente a decisão que o produto precisa acertar.
+- **Se o custo de 2.472 unidades for o problema:** reduzir a margem para 0,06–0,07, usar desenho sequencial ou aumentar o número de unidades por cenário com protocolo de dependência. Não juntar `clarificar` com `nao_respondível`, porque essa é justamente a decisão que o produto precisa acertar.
 
 Por isso a recomendação continua sendo quatro decisões, com recall por classe — não acurácia global — como métrica primária.
 
-## 10. Protocolo de avaliação complementar (proposta para a Task 2)
+## 10. Protocolo de avaliação complementar (decisões parcialmente aprovadas)
 
-Esta seção é um **esboço**. Métrica, população-alvo, confiança e amostragem ainda precisam de aprovação explícita.
+O usuário aprovou recall por decisão, confiança simultânea nominal de 95%, benchmark sintético estratificado e separação confirmatória. A distribuição-alvo, probabilidades de amostragem, responsáveis e meta operacional arredondada ainda não foram aprovados; o protocolo permanece rascunho.
 
 - **Métrica primária:** recall por decisão, `P(predição = d | verdade = d)`, para cada uma das quatro decisões.
-- **Incerteza:** intervalo de Wilson bilateral de 95%, **marginal por classe**, com meia largura máxima de 0,05. Isso não é confiança simultânea de 95% para as quatro classes; confiança simultânea exige dimensionamento maior.
-- **Tamanho:** o critério de Wilson leva a 381 unidades independentes por classe; adotar 385 como meta operacional arredondada. Quatro classes → 1.540 unidades independentes. O número 385 não deve ser descrito como exigência exata do cálculo de Wilson.
+- **Incerteza:** alvo nominal simultâneo de 95% para quatro classes, com Bonferroni e Wilson bilateral nominal de 98,75% marginal (`z = 2,4977054744`). Wilson é aproximado: Bonferroni só assegura o limite conjunto se os intervalos individuais cumprirem suas coberturas nominais; não se garante cobertura exata para todo parâmetro. A interpretação inferencial depende do desenho amostral.
+- **Tamanho:** com margem 0,05 e `z` de Bonferroni, o menor total por classe é **618** e o total das quatro classes é **2.472**. Arredondar para **620 por classe** e **2.480 no total** é proposta ainda não aprovada. O número 618 vem do máximo da meia largura de Wilson sobre todas as contagens possíveis, não da aproximação normal.
 - **Independência:** a unidade é o cenário/família com uma pergunta principal, não cada paráfrase, turno ou reformulação. Várias perguntas da mesma família contam como um agrupamento; se o desenho usar mais de uma unidade por família, o cálculo binomial simples não se aplica e é necessário um protocolo de dependência (por exemplo, efeito de desenho ou bootstrap por cluster).
 - **Amostragem:** estratificar por categoria temática (contagem/filtros, estratificação/ordenação, tempo/comparação, proporções/denominadores, ambiguidades, limites de escopo), presença de histórico, complexidade e tipo de fonte. Não amostrar por facilidade nem por erros observados do modelo.
 - **Rotulagem:** autor e revisor distintos; primeira anotação do revisor sem ver o rótulo proposto; desacordos adjudicados; sem revisor disponível, o lote fica pendente, nunca aprovado automaticamente. Concordância entre anotadores não é prova de correção.
 - **Congelamento:** manifesto SHA-256 antes de qualquer inferência; alteração posterior bloqueia a avaliação; nenhuma substituição de caso difícil depois de ver resultados.
 - **Separação:** a avaliação confirmatória não serve para escolher época, arquitetura ou receita; esses ajustes ficam no desenvolvimento. O teste original permanece lacrado.
+- **Pedidos mistos:** a precedência ficou pendente por decisão do usuário. Casos mistos ficam fora do conjunto confirmatório até que a regra seja aprovada; não recebem rótulo improvisado.
 - **Relato:** por classe, com numerador, denominador e intervalo; nunca apresentar acurácia global de corpus balanceado como prevalência real.
 
 ## 11. Decisões pendentes e gates
@@ -237,9 +240,9 @@ Esta seção é um **esboço**. Métrica, população-alvo, confiança e amostra
 | Unidade padrão de "proporção" = `fracao` | **Aprovado em 2026-11-10** | — | — |
 | Regra lexical de "notificações de X" | **Aprovado em 2026-11-10** | — | — |
 | Vocabulário fechado de lacunas | **Aprovado em 2026-11-10**, apenas para lotes novos | — | — |
-| Recall por decisão, IC marginal de 95%, ±0,05 | Proposto | Task 2 | Redimensionar ou mudar a métrica |
-| 385 unidades independentes por classe | Proposto | Task 2 | Revisar meta ou desenho |
-| População-alvo e estratos | Proposto | Task 2 | A avaliação mede outro benchmark |
+| Recall por decisão, IC simultâneo de 95%, ±0,05 | **Aprovado em 2026-11-10** | — | — |
+| 618 por classe calculado; meta operacional 620 | Cálculo documentado; arredondamento pendente | Task 2 | Fixar outra meta viável |
+| População sintética estratificada e separação confirmatória | Escolha geral aprovada; distribuição e amostragem pendentes | Task 2 | Definir domínio e desenho específicos |
 
 ## 12. Limitações
 
@@ -256,4 +259,4 @@ Esta seção é um **esboço**. Métrica, população-alvo, confiança e amostra
 - Contrato: `experiments/dataset_analitico/contratos.py` (`Exemplo`, contrato `0.2.0`).
 - Treino auditado: `data/dataset_analitico/v1/release/treino.jsonl` (107 exemplos).
 - Evidências: `data/dataset_analitico/v1/evidencias.jsonl`; fontes: `data/dataset_analitico/v1/fontes.json`.
-- Achados e tabela por ID: `docs/superpowers/plans/2026-11-10-validacao-decisoes-achados.md`.
+- Achados e tabela por ID: `docs/superpowers/reports/2026-11-10-validacao-decisoes-achados.md`.

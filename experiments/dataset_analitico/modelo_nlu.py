@@ -1,0 +1,69 @@
+"""Encoder compartilhado com cabeças de BIO, decisão e dependências."""
+
+from __future__ import annotations
+
+import torch
+from torch import nn
+
+
+class ModeloNLU(nn.Module):
+    """Um encoder e três saídas: limites, decisões por span e arestas."""
+
+    def __init__(self, encoder: nn.Module, dimensao: int):
+        super().__init__()
+        self.encoder = encoder
+        self.bio = nn.Linear(dimensao, 3)
+        self.decisao = nn.Linear(dimensao, 4)
+        self.dependencia = nn.Sequential(
+            nn.Linear(2 * dimensao, dimensao),
+            nn.ReLU(),
+            nn.Linear(dimensao, 1),
+        )
+
+    def forward(self, input_ids, attention_mask, ordem_global, spans: list[tuple[int, int]]) -> dict:
+        if input_ids.shape != ordem_global.shape or input_ids.shape != attention_mask.shape:
+            raise ValueError("input_ids, attention_mask e ordem_global devem ter a mesma forma")
+
+        saida = self.encoder(input_ids=input_ids, attention_mask=attention_mask)
+        oculto = saida[0] if isinstance(saida, tuple) else saida.last_hidden_state
+        dimensao = oculto.shape[-1]
+        plano = oculto.reshape(-1, dimensao)
+        ordem = ordem_global.reshape(-1)
+        validos = ordem >= 0
+        indices = ordem[validos]
+
+        if indices.numel():
+            if len(set(indices.tolist())) != indices.numel():
+                raise ValueError("ordem global duplicada")
+            n_tokens = int(indices.max().item()) + 1
+            if sorted(indices.tolist()) != list(range(n_tokens)):
+                raise ValueError("ordem global não contígua")
+            estados = plano.new_zeros((n_tokens, dimensao)).index_copy(0, indices, plano[validos])
+        else:
+            n_tokens = 0
+            estados = plano.new_zeros((0, dimensao))
+
+        bio = self.bio(estados)
+
+        for inicio, fim in spans:
+            if not (0 <= inicio < fim <= n_tokens):
+                raise ValueError(f"span inválido: {(inicio, fim)}")
+
+        if spans:
+            reunidos = torch.stack([estados[inicio:fim].mean(dim=0) for inicio, fim in spans])
+        else:
+            reunidos = estados.new_zeros((0, dimensao))
+        decisoes = self.decisao(reunidos)
+
+        quantidade = len(spans)
+        if quantidade:
+            dependente = reunidos.unsqueeze(1).expand(quantidade, quantidade, dimensao)
+            prerequisito = reunidos.unsqueeze(0).expand(quantidade, quantidade, dimensao)
+            pares = torch.cat([dependente, prerequisito], dim=-1).reshape(quantidade * quantidade, 2 * dimensao)
+            dependencias = self.dependencia(pares).reshape(quantidade, quantidade)
+            diagonal = torch.eye(quantidade, dtype=torch.bool, device=dependencias.device)
+            dependencias = dependencias.masked_fill(diagonal, -1e9)
+        else:
+            dependencias = estados.new_zeros((0, 0))
+
+        return {"bio": bio, "decisoes": decisoes, "dependencias": dependencias}

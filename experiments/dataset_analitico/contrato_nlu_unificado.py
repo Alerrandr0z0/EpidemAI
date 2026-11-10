@@ -1,0 +1,170 @@
+"""Contrato experimental versionado de anotação NLU unificada.
+
+Coordenadas são pontos de código Python sobre o texto original. Componentes
+desta versão são contíguos, não sobrepostos e ancorados na pergunta; o
+histórico é contexto permitido, não justificativa rotulada.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+
+from .grafos_nlu import ordenar_dependencias
+
+DECISOES = ("executar", "clarificar", "fora_escopo", "nao_respondível")
+_FONTE = re.compile(r"^(pergunta|historico:\d+)$")
+
+
+class Fechado(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+class EntradaNLU(Fechado):
+    pergunta: str
+    historico: list[str]
+
+    @field_validator("pergunta")
+    @classmethod
+    def pergunta_nao_vazia(cls, valor: str) -> str:
+        if not valor.strip():
+            raise ValueError("pergunta não pode ser vazia")
+        return valor
+
+    @field_validator("historico")
+    @classmethod
+    def historico_nao_vazio(cls, valor: list[str]) -> list[str]:
+        if any(not turno.strip() for turno in valor):
+            raise ValueError("turno de histórico não pode ser vazio")
+        return valor
+
+
+class Trecho(Fechado):
+    fonte: str
+    inicio: int
+    fim: int
+    texto: str
+
+    @field_validator("fonte")
+    @classmethod
+    def fonte_valida(cls, valor: str) -> str:
+        if not _FONTE.fullmatch(valor):
+            raise ValueError("fonte deve ser 'pergunta' ou 'historico:<índice>'")
+        return valor
+
+    @field_validator("inicio", "fim")
+    @classmethod
+    def indice_nao_negativo(cls, valor: int) -> int:
+        if isinstance(valor, bool) or not isinstance(valor, int):
+            raise ValueError("índice deve ser inteiro")
+        if valor < 0:
+            raise ValueError("índice não pode ser negativo")
+        return valor
+
+    @field_validator("texto")
+    @classmethod
+    def texto_nao_vazio(cls, valor: str) -> str:
+        if not valor.strip():
+            raise ValueError("texto do trecho não pode ser vazio")
+        return valor
+
+    @model_validator(mode="after")
+    def intervalo_valido(self):
+        if self.fim <= self.inicio:
+            raise ValueError("fim deve ser maior que início")
+        return self
+
+
+class ComponenteNLU(Fechado):
+    id: str
+    trecho: Trecho
+    decisao: Literal["executar", "clarificar", "fora_escopo", "nao_respondível"]
+    depende_de: list[str]
+
+    @field_validator("id")
+    @classmethod
+    def id_nao_vazio(cls, valor: str) -> str:
+        if not valor.strip():
+            raise ValueError("id do componente não pode ser vazio")
+        return valor
+
+    @field_validator("depende_de")
+    @classmethod
+    def dependencias_validas(cls, valor: list[str]) -> list[str]:
+        if any(not dependencia.strip() for dependencia in valor):
+            raise ValueError("dependência não pode ser vazia")
+        if len(set(valor)) != len(valor):
+            raise ValueError("dependências duplicadas")
+        return valor
+
+
+class AnotacaoNLU(Fechado):
+    versao: Literal["1.0.0"]
+    id: str
+    familia_id: str
+    entrada: EntradaNLU
+    componentes: list[ComponenteNLU]
+    esclarecimento: str | None
+
+    @field_validator("id", "familia_id")
+    @classmethod
+    def identificador_nao_vazio(cls, valor: str) -> str:
+        if not valor.strip():
+            raise ValueError("identificador não pode ser vazio")
+        return valor
+
+    @field_validator("esclarecimento")
+    @classmethod
+    def esclarecimento_nao_vazio(cls, valor: str | None) -> str | None:
+        if valor is not None and not valor.strip():
+            raise ValueError("esclarecimento, se informado, não pode ser vazio")
+        return valor
+
+    @model_validator(mode="after")
+    def validar_estrutura(self):
+        if bool(self.componentes) == (self.esclarecimento is not None):
+            raise ValueError("componentes e esclarecimento são exclusivos e obrigatórios")
+
+        ids = [componente.id for componente in self.componentes]
+        if len(set(ids)) != len(ids):
+            raise ValueError("IDs de componentes duplicados")
+
+        fontes = {"pergunta": self.entrada.pergunta}
+        fontes.update({f"historico:{i}": turno for i, turno in enumerate(self.entrada.historico)})
+
+        spans = []
+        for componente in self.componentes:
+            trecho = componente.trecho
+            if trecho.fonte != "pergunta":
+                raise ValueError("componentes desta versão são ancorados na pergunta")
+            fonte = fontes.get(trecho.fonte)
+            if fonte is None:
+                raise ValueError("fonte do trecho inexistente")
+            if trecho.fim > len(fonte) or fonte[trecho.inicio:trecho.fim] != trecho.texto:
+                raise ValueError(f"trecho não corresponde ao texto original: {componente.id}")
+            spans.append((trecho.inicio, trecho.fim, componente.id))
+
+        spans.sort()
+        for anterior, atual in zip(spans, spans[1:], strict=False):
+            if anterior[1] > atual[0]:
+                raise ValueError("componentes sobrepostos")
+
+        componentes = {componente.id: componente for componente in self.componentes}
+        for componente in self.componentes:
+            if componente.id in componente.depende_de:
+                raise ValueError("componente não pode depender de si")
+            for dependencia in componente.depende_de:
+                if dependencia not in componentes:
+                    raise ValueError(f"dependência inexistente: {dependencia}")
+
+        ordenar_dependencias({id_: c.depende_de for id_, c in componentes.items()})
+        return self
+
+
+def validar_anotacao(anotacao: AnotacaoNLU) -> AnotacaoNLU:
+    """Revalida a anotação e devolve uma cópia validada."""
+    if not isinstance(anotacao, AnotacaoNLU):
+        raise ValueError("anotação deve ser AnotacaoNLU")
+    return AnotacaoNLU.model_validate(anotacao.model_dump())

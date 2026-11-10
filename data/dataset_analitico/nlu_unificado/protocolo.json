@@ -1,0 +1,66 @@
+{
+  "versao": "0.2.0",
+  "status": "infraestrutura_experimental_revisada_por_ia_sem_corpus",
+  "data": "2026-11-10",
+  "revisao": {
+    "modo": "ia_exploratoria",
+    "validacao_humana_dispensada_pelo_usuario": true,
+    "adjudicacao_humana": false,
+    "liberacao_ia": "exploratorios_nao_aprovados_humanos"
+  },
+  "populacao": {
+    "tipo": "distribuicao_sintetica_a_registrar_antes_de_gerar",
+    "gerador_implementado": false,
+    "inferencia_sobre_usuarios_reais": false,
+    "unidade": "cenario_familia_independente_nao_parafrase",
+    "componente_indice": "primeiro_em_ordem_textual_predefinido",
+    "celulas": {
+      "contagem_filtros": {"simples": 0.11, "misto": 0.07},
+      "estratificacao_ordenacao": {"simples": 0.10, "misto": 0.06},
+      "tempo_comparacao": {"simples": 0.10, "misto": 0.06},
+      "proporcoes_denominadores": {"simples": 0.10, "misto": 0.06},
+      "ambiguidades": {"simples": 0.07, "misto": 0.07},
+      "limites_escopo": {"simples": 0.08, "misto": 0.12}
+    },
+    "condicionais": {
+      "historico_presente": {"simples": 0.40, "misto": 0.45},
+      "complexidade_simples": [0.55, 0.35, 0.10],
+      "complexidade_misto": [0.10, 0.65, 0.25],
+      "estrutura_misto": {"independente": 0.30, "linear": 0.40, "ramificada": 0.20, "ambigua": 0.10}
+    }
+  },
+  "amostragem": {
+    "suportada_para_referencia": "iid_familias_n_fixo",
+    "n_operacional_futuro_proposto": 6000,
+    "n_observado": 0,
+    "n_primario": "pre_registrar_elegiveis_representaveis_separadamente",
+    "parada_por_classe": false,
+    "rejeicao_silenciosa": false,
+    "substituicao_pos_resultado": false,
+    "falha_geracao": "interrompe_lote_com_registro",
+    "nao_representaveis": "avaliacao_secundaria_de_todos_pedidos_sem_indice_artificial"
+  },
+  "estatistica": {
+    "metrica": "recall_do_indice_relativo_a_referencia_anotada",
+    "n_referencia_por_classe": 618,
+    "alpha_conjunto_nominal": 0.05,
+    "z_bonferroni": 2.4977054744123737,
+    "meia_largura_referencia": 0.05,
+    "metodo": "wilson_bilateral_aproximado",
+    "sem_declaracao_desenho": "contagens_sem_intervalos",
+    "pesos_clusters_quotas": "nao_suportados_pelo_metodo_binomial",
+    "confirma_correcao_rotulos_ia": false,
+    "garantia_exata_cobertura": false
+  },
+  "modelo": {
+    "id": "sagui-nlp/debertinha-ptbr-xsmall",
+    "revisao": "f15ef7e1998ba249d1ec5e52a70a59903f984baa",
+    "encoder_compartilhado": true,
+    "bloco_tokens": 512,
+    "orcamento_tokens_proposto": 2048,
+    "gpu_padrao": false
+  },
+  "historico": {"v0_v1": "intocados", "desenvolvimento_teste_quarentena": "lacrados"},
+  "execucoes_reais": {"corpus": false, "treino": false, "gpu": false, "confirmacao": false},
+  "spec": "docs/superpowers/specs/2026-11-10-nlu-populacao-anotacao.md"
+}

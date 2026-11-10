@@ -2,7 +2,7 @@
 
 **Data:** 2026-11-05
 **Status:** aprovado (opção A da conversa de brainstorming)
-**Plano:** `docs/superpowers/plans/2026-11-05-limpeza-organizacao-codebase.md`
+**Plano vigente:** `docs/superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md` (backlog de fechamento de qualidade; não reiniciar limpeza já implementada).
 
 ## Intenção
 

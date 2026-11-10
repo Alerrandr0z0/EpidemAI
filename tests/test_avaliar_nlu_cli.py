@@ -1,0 +1,341 @@
+"""Preflight de avaliação com fixtures, sem pesos nem reserva real."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from experiments.dataset_analitico.avaliar_nlu_cli import avaliar_fixtures_congelado, verificar_congelamento
+from test_contrato_nlu_unificado import anotacao, componente
+from test_populacao_nlu import catalogo_exemplo
+
+
+def sha(dados):
+    return hashlib.sha256(dados).hexdigest()
+
+
+def preparar(tmp_path):
+    caminhos = {}
+    for nome in ("checkpoint", "manifesto", "config", "tokenizer", "codigo"):
+        caminho = tmp_path / f"{nome}.bin"
+        caminho.write_bytes(f"fixture-{nome}".encode())
+        caminhos[nome] = caminho
+    limiares = {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.1}
+    lb = json.dumps(limiares, sort_keys=True, separators=(",", ":")).encode()
+    protocolo = {"versao": "1.0.0", "hashes": {nome: sha(path.read_bytes()) for nome, path in caminhos.items()},
+                 "limiares": limiares, "sha256_limiares": sha(lb)}
+    arquivo = tmp_path / "protocolo.json"
+    arquivo.write_text(json.dumps(protocolo), encoding="utf-8")
+    return caminhos, arquivo, sha(arquivo.read_bytes())
+
+
+def test_preflight_congela_snapshots_sem_carregar_pesos(tmp_path):
+    caminhos, protocolo, esperado = preparar(tmp_path)
+    resultado = verificar_congelamento(caminhos, protocolo, sha256_protocolo=esperado)
+    assert resultado["hashes"]["checkpoint"] == sha(b"fixture-checkpoint")
+    assert resultado["_snapshots"]["checkpoint"] == b"fixture-checkpoint"
+    assert resultado["_snapshots"]["manifesto"] == b"fixture-manifesto"
+    caminhos["checkpoint"].write_bytes(b"alteracao-posterior")
+    assert resultado["_snapshots"]["checkpoint"] == b"fixture-checkpoint"
+
+
+@pytest.mark.parametrize("nome", ["checkpoint", "config", "tokenizer", "codigo"])
+def test_hash_divergente_aborta_antes_de_abrir_manifesto(tmp_path, monkeypatch, nome):
+    caminhos, protocolo, esperado = preparar(tmp_path)
+    caminhos[nome].write_bytes(b"adulterado")
+    leitura_original = Path.read_bytes
+
+    def protegida(path):
+        assert path != caminhos["manifesto"], "abriu manifesto antes de validar o congelamento"
+        return leitura_original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", protegida)
+    with pytest.raises(ValueError, match="divergente"):
+        verificar_congelamento(caminhos, protocolo, sha256_protocolo=esperado)
+
+
+def test_protocolo_e_limiares_alterados_abortam_antes_dos_artefatos(tmp_path, monkeypatch):
+    caminhos, protocolo, esperado = preparar(tmp_path)
+    conteudo = json.loads(protocolo.read_text())
+    conteudo["limiares"]["bio"] = 0.9
+    protocolo.write_text(json.dumps(conteudo))
+    original = Path.read_bytes
+
+    def protegida(path):
+        assert path not in caminhos.values(), "abriu artefato antes de verificar protocolo e limiares"
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", protegida)
+    with pytest.raises(ValueError, match="protocolo"):
+        verificar_congelamento(caminhos, protocolo, sha256_protocolo=esperado)
+    novo_hash = sha(protocolo.read_bytes())
+    with pytest.raises(ValueError, match="limiares"):
+        verificar_congelamento(caminhos, protocolo, sha256_protocolo=novo_hash)
+
+
+def test_manifesto_adulterado_e_symlink_sao_recusados(tmp_path):
+    caminhos, protocolo, esperado = preparar(tmp_path)
+    caminhos["manifesto"].write_bytes(b"outro")
+    with pytest.raises(ValueError, match="manifesto divergente"):
+        verificar_congelamento(caminhos, protocolo, sha256_protocolo=esperado)
+    caminhos["manifesto"].write_bytes(b"fixture-manifesto")
+    link = tmp_path / "tokenizer-link"
+    link.symlink_to(caminhos["tokenizer"])
+    caminhos["tokenizer"] = link
+    with pytest.raises(ValueError, match="não regular"):
+        verificar_congelamento(caminhos, protocolo, sha256_protocolo=esperado)
+
+
+def preparar_amostra_fixture(tmp_path):
+    caminhos, protocolo, _ = preparar(tmp_path)
+    ouro = anotacao([componente("a", "Óbito", 0, 5)])
+    dados = (ouro.model_dump_json() + "\n").encode()
+    (tmp_path / "avaliacao.jsonl").write_bytes(dados)
+    manifesto = {"versao": "1.0.0", "arquivos": [{"papel": "confirmatorio",
+        "caminho": "avaliacao.jsonl", "sha256": sha(dados), "ids": [ouro.id],
+        "familias": [ouro.familia_id]}]}
+    caminhos["manifesto"].write_text(json.dumps(manifesto), encoding="utf-8")
+    obj = json.loads(protocolo.read_text())
+    obj["hashes"]["manifesto"] = sha(caminhos["manifesto"].read_bytes())
+    protocolo.write_text(json.dumps(obj), encoding="utf-8")
+    return caminhos, protocolo, sha(protocolo.read_bytes()), ouro
+
+
+def test_avaliador_usa_snapshots_e_nao_fornece_gabarito(tmp_path):
+    caminhos, protocolo, esperado, ouro = preparar_amostra_fixture(tmp_path)
+    chamadas = []
+
+    def prever(entrada, modelo, limiares):
+        assert entrada == ouro.entrada
+        assert set(modelo) == {"checkpoint", "config", "tokenizer", "codigo"}
+        assert modelo["checkpoint"] == b"fixture-checkpoint"
+        assert limiares["bio"] == 0.5
+        caminhos["checkpoint"].write_bytes(b"mudou depois da captura")
+        assert modelo["checkpoint"] == b"fixture-checkpoint"
+        chamadas.append(1)
+        return anotacao([componente("x", "Óbito", 0, 5)])
+
+    resultado = avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                           sha256_protocolo=esperado, prever=prever)
+    assert chamadas == [1]
+    assert resultado["avaliacao"]["primario"]["classes"]["executar"]["acertos"] == 1
+    assert resultado["avaliacao"]["secundario"]["cadeia_exata"]["total"] == 1
+
+
+def test_avaliador_mantem_falha_de_inferencia_no_denominador(tmp_path):
+    caminhos, protocolo, esperado, _ = preparar_amostra_fixture(tmp_path)
+
+    def falhar(entrada, modelo, limiares):
+        raise RuntimeError("falha de fixture")
+
+    resultado = avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                           sha256_protocolo=esperado, prever=falhar)
+    assert resultado["avaliacao"]["falhas_tecnicas"] == 1
+    assert resultado["avaliacao"]["primario"]["classes"]["executar"]["total"] == 1
+    assert resultado["avaliacao"]["primario"]["classes"]["executar"]["acertos"] == 0
+
+
+def test_avaliador_nao_abre_amostra_se_checkpoint_divergir(tmp_path, monkeypatch):
+    caminhos, protocolo, esperado, _ = preparar_amostra_fixture(tmp_path)
+    caminhos["checkpoint"].write_bytes(b"adulterado")
+    original = Path.read_bytes
+
+    def guardado(path):
+        assert path.name != "avaliacao.jsonl", "amostra aberta antes do congelamento"
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guardado)
+    with pytest.raises(ValueError, match="checkpoint divergente"):
+        avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                   sha256_protocolo=esperado, prever=lambda *args: None)
+
+
+def test_avaliador_recusa_metadados_divergentes_antes_da_inferencia(tmp_path):
+    caminhos, protocolo, _, _ = preparar_amostra_fixture(tmp_path)
+    manifesto = json.loads(caminhos["manifesto"].read_text())
+    manifesto["arquivos"][0]["familias"] = ["familia-falsa"]
+    caminhos["manifesto"].write_text(json.dumps(manifesto), encoding="utf-8")
+    obj = json.loads(protocolo.read_text())
+    obj["hashes"]["manifesto"] = sha(caminhos["manifesto"].read_bytes())
+    protocolo.write_text(json.dumps(obj), encoding="utf-8")
+    chamado = []
+    with pytest.raises(ValueError, match="metadados"):
+        avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                   sha256_protocolo=sha(protocolo.read_bytes()),
+                                   prever=lambda *args: chamado.append(True))
+    assert chamado == []
+
+
+def test_avaliador_conta_predicao_de_outra_entrada_como_falha(tmp_path):
+    caminhos, protocolo, esperado, _ = preparar_amostra_fixture(tmp_path)
+
+    def prever_outra(entrada, modelo, limiares):
+        return anotacao([], "Qual?", pergunta="Outra pergunta")
+
+    resultado = avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                           sha256_protocolo=esperado, prever=prever_outra)
+    assert resultado["avaliacao"]["falhas_tecnicas"] == 1
+    assert resultado["avaliacao"]["primario"]["classes"]["executar"]["total"] == 1
+
+
+def test_avaliador_recusa_familia_primaria_duplicada_antes_da_inferencia(tmp_path):
+    caminhos, protocolo, _, ouro = preparar_amostra_fixture(tmp_path)
+    segundo = ouro.model_copy(update={"id": "segundo"})
+    dados = (ouro.model_dump_json() + "\n" + segundo.model_dump_json() + "\n").encode()
+    (tmp_path / "avaliacao.jsonl").write_bytes(dados)
+    manifesto = json.loads(caminhos["manifesto"].read_text())
+    manifesto["arquivos"][0]["ids"] = [ouro.id, segundo.id]
+    manifesto["arquivos"][0]["sha256"] = sha(dados)
+    caminhos["manifesto"].write_text(json.dumps(manifesto))
+    obj = json.loads(protocolo.read_text())
+    obj["hashes"]["manifesto"] = sha(caminhos["manifesto"].read_bytes())
+    protocolo.write_text(json.dumps(obj))
+    chamadas = []
+    with pytest.raises(ValueError, match="família"):
+        avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                   sha256_protocolo=sha(protocolo.read_bytes()),
+                                   prever=lambda *args: chamadas.append(True))
+    assert not chamadas
+
+
+def preparar_completo(tmp_path, *, amostra=False):
+    if amostra:
+        caminhos, protocolo, _, _ = preparar_amostra_fixture(tmp_path)
+    else:
+        caminhos, protocolo, _ = preparar(tmp_path)
+    obj = json.loads(protocolo.read_text())
+    obj["versao"] = "1.1.0"
+    for nome in ("modelo_config", "tokenizer_config", "special_tokens_map"):
+        caminho = tmp_path / f"{nome}.json"
+        caminho.write_bytes(f"fixture-{nome}".encode())
+        caminhos[nome] = caminho
+        obj["hashes"][nome] = sha(caminho.read_bytes())
+    protocolo.write_text(json.dumps(obj))
+    return caminhos, protocolo, sha(protocolo.read_bytes())
+
+
+def test_snapshot_completo_inclui_configuracoes_do_tokenizer(tmp_path):
+    caminhos, protocolo, esperado = preparar_completo(tmp_path)
+    resultado = verificar_congelamento(caminhos, protocolo, sha256_protocolo=esperado)
+    assert resultado["versao_protocolo"] == "1.1.0"
+    for nome in ("modelo_config", "tokenizer_config", "special_tokens_map"):
+        assert resultado["_snapshots"][nome] == f"fixture-{nome}".encode()
+
+
+@pytest.mark.parametrize("nome", ["modelo_config", "tokenizer_config", "special_tokens_map"])
+def test_arquivo_tokenizer_completo_alterado_aborta_antes_do_manifesto(tmp_path, monkeypatch, nome):
+    caminhos, protocolo, esperado = preparar_completo(tmp_path)
+    caminhos[nome].write_bytes(b"alterado")
+    original = Path.read_bytes
+
+    def guardado(path):
+        assert path != caminhos["manifesto"]
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", guardado)
+    with pytest.raises(ValueError, match="divergente"):
+        verificar_congelamento(caminhos, protocolo, sha256_protocolo=esperado)
+
+
+def test_preditor_fixture_recebe_todos_os_snapshots_tokenizer(tmp_path):
+    caminhos, protocolo, esperado = preparar_completo(tmp_path, amostra=True)
+    recebidos = []
+
+    def prever(entrada, modelo, limiares):
+        recebidos.append(set(modelo))
+        return anotacao([componente("x", "Óbito", 0, 5)])
+
+    resultado = avaliar_fixtures_congelado(tmp_path, caminhos, protocolo, sha256_protocolo=esperado, prever=prever)
+    assert {"modelo_config", "tokenizer_config", "special_tokens_map"} <= recebidos[0]
+    assert resultado["tokenizer_snapshot_completo"] is True
+
+
+def test_formato_antigo_nao_alega_snapshot_completo(tmp_path):
+    caminhos, protocolo, esperado, _ = preparar_amostra_fixture(tmp_path)
+    resultado = avaliar_fixtures_congelado(tmp_path, caminhos, protocolo, sha256_protocolo=esperado,
+                                           prever=lambda *args: anotacao([componente("x", "Óbito", 0, 5)]))
+    assert resultado["tokenizer_snapshot_completo"] is False
+
+
+def preparar_amostra_estratificada(tmp_path):
+    from experiments.dataset_analitico.populacao_nlu import dimensionar_avaliacao, sortear_familias
+
+    caminhos, protocolo, _ = preparar_completo(tmp_path)
+    catalogo = catalogo_exemplo()
+    plano = dimensionar_avaliacao(catalogo)
+    familias = sortear_familias(catalogo, plano, semente=42)
+    ouro = [anotacao([componente("c", "Óbito", 0, 5, decisao=f["decisao_indice"])])
+            .model_copy(update={"id": f"pedido-{i}", "familia_id": f["chave_semantica"]})
+            for i, f in enumerate(familias)]
+    dados = "".join(a.model_dump_json() + "\n" for a in ouro).encode()
+    (tmp_path / "amostra.jsonl").write_bytes(dados)
+    manifesto = {"versao": "1.0.0", "arquivos": [{"papel": "confirmatorio",
+        "caminho": "amostra.jsonl", "sha256": sha(dados), "ids": [a.id for a in ouro],
+        "familias": [a.familia_id for a in ouro]}]}
+    caminhos["manifesto"].write_text(json.dumps(manifesto))
+    caminhos["catalogo"] = tmp_path / "catalogo.json"
+    caminhos["catalogo"].write_text(json.dumps(catalogo, ensure_ascii=False))
+    obj = json.loads(protocolo.read_text())
+    obj["versao"] = "1.2.0"
+    obj["hashes"]["catalogo"] = sha(caminhos["catalogo"].read_bytes())
+    obj["hashes"]["manifesto"] = sha(caminhos["manifesto"].read_bytes())
+    obj["desenho_amostral"] = {"plano": plano, "semente": 42, "ids_secundarios": []}
+    protocolo.write_text(json.dumps(obj, ensure_ascii=False))
+    return caminhos, protocolo, sha(protocolo.read_bytes()), ouro
+
+
+def test_amostra_estratificada_validada_sem_expor_catalogo_ao_preditor(tmp_path):
+    caminhos, protocolo, esperado, ouro = preparar_amostra_estratificada(tmp_path)
+    chamadas = []
+
+    def prever(entrada, modelo, limiares):
+        assert "catalogo" not in modelo and "manifesto" not in modelo
+        chamadas.append(1)
+        return anotacao([componente("x", "Óbito", 0, 5)])
+
+    resultado = avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                           sha256_protocolo=esperado, prever=prever)
+    assert len(chamadas) == len(ouro) == 16
+    assert resultado["finito"]["decisoes"]["executar"]["total"] == 4
+    assert resultado["finito"]["decisoes"]["executar"]["acertos"] == 4
+
+
+def test_amostra_incompleta_aborta_antes_de_qualquer_predicao(tmp_path):
+    caminhos, protocolo, _, ouro = preparar_amostra_estratificada(tmp_path)
+    dados = "".join(a.model_dump_json() + "\n" for a in ouro[:-1]).encode()
+    (tmp_path / "amostra.jsonl").write_bytes(dados)
+    manifesto = json.loads(caminhos["manifesto"].read_text())
+    manifesto["arquivos"][0].update(sha256=sha(dados), ids=[a.id for a in ouro[:-1]],
+                                    familias=[a.familia_id for a in ouro[:-1]])
+    caminhos["manifesto"].write_text(json.dumps(manifesto))
+    obj = json.loads(protocolo.read_text())
+    obj["hashes"]["manifesto"] = sha(caminhos["manifesto"].read_bytes())
+    protocolo.write_text(json.dumps(obj))
+    chamadas = []
+    with pytest.raises(ValueError, match="amostra"):
+        avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                   sha256_protocolo=sha(protocolo.read_bytes()),
+                                   prever=lambda *args: chamadas.append(True))
+    assert chamadas == []
+
+
+def test_classe_diferente_do_catalogo_aborta_antes_de_qualquer_predicao(tmp_path):
+    caminhos, protocolo, _, _ = preparar_amostra_estratificada(tmp_path)
+    caminho = tmp_path / "amostra.jsonl"
+    linhas = [json.loads(linha) for linha in caminho.read_text().splitlines()]
+    linhas[0]["componentes"][0]["decisao"] = "clarificar"
+    dados = "".join(json.dumps(linha, ensure_ascii=False) + "\n" for linha in linhas).encode()
+    caminho.write_bytes(dados)
+    manifesto = json.loads(caminhos["manifesto"].read_text())
+    manifesto["arquivos"][0]["sha256"] = sha(dados)
+    caminhos["manifesto"].write_text(json.dumps(manifesto))
+    obj = json.loads(protocolo.read_text())
+    obj["hashes"]["manifesto"] = sha(caminhos["manifesto"].read_bytes())
+    protocolo.write_text(json.dumps(obj))
+    chamadas = []
+    with pytest.raises(ValueError, match="amostra"):
+        avaliar_fixtures_congelado(tmp_path, caminhos, protocolo,
+                                   sha256_protocolo=sha(protocolo.read_bytes()),
+                                   prever=lambda *args: chamadas.append(True))
+    assert chamadas == []

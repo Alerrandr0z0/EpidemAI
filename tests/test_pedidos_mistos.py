@@ -4,6 +4,19 @@ from pydantic import ValidationError
 from experiments.dataset_analitico.pedidos_mistos import Componente, PedidoMisto
 
 
+def test_cadeia_profunda_pode_ser_validada_e_resolvida_sem_recursao():
+    from experiments.dataset_analitico.resolucao_mista import resolver_pedido
+    n = 1100
+    pedido = PedidoMisto(texto="pedido", componentes=[
+        comp(str(i), [str(i + 1)] if i < n - 1 else []) for i in range(n)
+    ])
+    itens = resolver_pedido(pedido, resultados={str(n - 1): "fim"})
+    assert len(itens) == n
+    assert itens[0]["estado"] == "bloqueado"
+    assert itens[-2]["estado"] == "aguardando_resultado"
+    assert itens[-1]["estado"] == "resultado"
+
+
 def comp(id, depende_de=None):
     return Componente(id=id, texto="pedido", decisao="executar", justificativa="razão",
                       depende_de=depende_de or [])

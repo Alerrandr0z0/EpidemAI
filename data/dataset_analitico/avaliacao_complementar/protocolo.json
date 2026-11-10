@@ -1,0 +1,120 @@
+{
+  "versao": "1.0.0",
+  "status": "rascunho_decisoes_parciais_aprovadas",
+  "data": "2026-11-10",
+  "politica_id": "sivep_nlu_piloto_02",
+  "contrato_versao": "0.2.0",
+  "benchmark": {
+    "populacao_alvo": "perguntas analíticas descritivas sintéticas/documentais sobre registros de SRAG",
+    "unidade_observacao": "cenário ou família com uma pergunta principal",
+    "unidade_nao_independente": "paráfrase, turno ou reformulação da mesma família",
+    "representatividade": "conclusões valem para o benchmark construído, não automaticamente para perguntas reais de usuários"
+  },
+  "metrica": {
+    "primaria": "recall_por_decisao",
+    "definicao": "P(predicao = d | verdade = d) para cada decisão d",
+    "decisoes": ["executar", "clarificar", "fora_escopo", "nao_respondível"],
+    "nao_usar": ["acuracia_global_como_prevalencia", "acuracia_global_em_corpus_balanceado"]
+  },
+  "confianca": {
+    "metodo": "wilson_bilateral",
+    "tipo": "simultanea_para_as_quatro_classes",
+    "correcao": "bonferroni",
+    "alpha_conjunto": 0.05,
+    "classes": 4,
+    "alpha_por_classe": 0.0125,
+    "cobertura_por_classe": 0.9875,
+    "cobertura_conjunta_alvo": 0.95,
+    "z_por_classe": 2.4977054744123737,
+    "observacao": "cada intervalo nominal é de 98,75% marginal; Bonferroni controla o erro conjunto se cada intervalo atingir sua cobertura nominal. Wilson é aproximado e não garante cobertura mínima exata para todo parâmetro; inferência exige desenho amostral compatível"
+  },
+  "tamanho": {
+    "margem_meia_largura": 0.05,
+    "criterio": "máximo da meia largura de Wilson sobre todas as contagens de 0 a n",
+    "n_por_classe": 618,
+    "n_total": 2472,
+    "meta_operacional_por_classe_proposta": 620,
+    "meta_operacional_total_proposta": 2480,
+    "observacao": "618 não é a aproximação normal; é o menor n cuja meia largura máxima não excede 0,05 com o z de Bonferroni"
+  },
+  "amostragem": {
+    "tipo": "estratificada_por_cenario_independente",
+    "criterio": "cobertura faltante por classe e por estrato, nunca erros observados do modelo; probabilidades e distribuição de amostragem ainda não definidas",
+    "proibicoes": [
+      "produzir centenas de paráfrases para atingir quota",
+      "escolher exemplos por facilidade",
+      "substituir casos difíceis após ver resultados"
+    ]
+  },
+  "estratos": [
+    {
+      "id": "categoria_tematica",
+      "valores": [
+        "contagem_filtros",
+        "estratificacao_ordenacao",
+        "tempo_comparacao",
+        "proporcoes_denominadores",
+        "ambiguidades",
+        "limites_escopo"
+      ]
+    },
+    {
+      "id": "presenca_historico",
+      "valores": ["sem_historico", "com_historico"]
+    },
+    {
+      "id": "complexidade",
+      "valores": ["uma_condicao", "multiplas_condicoes", "negacao_ou_alternativa"]
+    },
+    {
+      "id": "fonte_evidencia",
+      "valores": ["documental", "sintetica"]
+    },
+    {
+      "id": "motivo_limitacao",
+      "valores": [
+        "ausencia_local",
+        "denominador_externo",
+        "causalidade",
+        "populacao_nao_observada",
+        "fora_escopo_clinico",
+        "nao_aplicavel"
+      ]
+    }
+  ],
+  "revisao": {
+    "autor": "a_designar",
+    "revisor": "a_designar",
+    "adjudicador": "a_designar",
+    "revisor_distinto_do_autor": true,
+    "primeira_anotacao_cega_ao_rotulo_proposto": true,
+    "sem_revisor": "lote_pendente_sem_aprovacao_automatica",
+    "concordancia_nao_e_prova_de_correcao": true,
+    "adjudicacao_humana_especializada": "pendente"
+  },
+  "congelamento": {
+    "manifesto": "sha256",
+    "momento": "antes_de_qualquer_inferencia",
+    "alteracao_posterior": "bloqueia_avaliacao",
+    "substituicao_pos_resultado": "proibida",
+    "versoes_antigas": "preservadas_com_justificativa"
+  },
+  "separacao": {
+    "confirmatorio_separado_do_desenvolvimento": true,
+    "ajuste_de_epoca_arquitetura_ou_receita": "somente_desenvolvimento",
+    "teste_original": "lacrado",
+    "treino_v1": "intocado"
+  },
+  "pedidos_mistos": {
+    "status": "pendente_de_precedencia",
+    "tratamento": "excluidos_do_conjunto_confirmatorio_ate_decisao",
+    "proibicao": "não atribuir rótulo improvisado"
+  },
+  "limitacoes": [
+    "corpus sintético/documental: não estima prevalência de perguntas reais",
+    "sem adjudicação humana especializada registrada",
+    "separação por ID e família não prova ausência de sobrevazamento semântico",
+    "razões ausencia_local, populacao_nao_observada e fora_escopo_clinico não têm exemplo de treino",
+    "desenvolvimento tem 13 exemplos e nenhum nao_respondível"
+  ]
+}

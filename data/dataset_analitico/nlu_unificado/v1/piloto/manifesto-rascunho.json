@@ -1,0 +1,38 @@
+{
+  "versao": "rascunho-0.1",
+  "estado": "nao_revisado_nao_liberado",
+  "papel": "piloto_excluido_da_confirmacao",
+  "artefato": "rascunho-pedidos.md",
+  "sha256": "091bbf378fa5474a122f4d2450a42084847b27974f962396d32b41652dcfe965",
+  "numero_de_pedidos": 40,
+  "autor": {"tipo": "ia", "modelo": "openai/gpt-6.1-terra", "contexto": "contexto_de_ajuste_atual"},
+  "revisao_independente": null,
+  "preparacao_revisao_cega": {
+    "casos": "revisao-cega-casos.jsonl",
+    "sha256_casos": "4375b151d2d57ec5e8f1ae027aaf6418db0a56d890ccd5f5610a8e519ecef473",
+    "instrucoes": "instrucoes-revisao-cega.md",
+    "sha256_instrucoes": "ebb009dd0210199d22c7a8a756692fa06d92cac0ce9fab6825189eab29a94976",
+    "mapa_privado_autor": "mapeamento-revisao-autor.json",
+    "sha256_mapa_privado": "d08afd0efae8b596b5016f91245c8e537535b8441761c64d66df1a91ada854af",
+    "auditoria_autor": "auditoria-autor.md",
+    "sha256_auditoria": "d38f6daa9a6d2bbbf8bbea20d68ddd607df98136a2c573f7a26c4baf4c9057c5",
+    "primeira_leitura_realizada": false
+  },
+  "adjudicacao": null,
+  "familias_independentes_verificadas": false,
+  "anotacao_estruturada": true,
+  "anotacoes": {
+    "arquivo": "anotacoes-autor.jsonl",
+    "sha256": "d2c6f31c3facca192845a677a353f94d5ee483d6b6c3b7af386a157dda3cc93c",
+    "estado": "hipoteses_do_autor_revisao_independente_pendente",
+    "escopo_proveniencia": "A autoria e as fontes gerais deste manifesto aplicam-se a cada uma das 40 anotações; conferência específica de cada item permanece pendente.",
+    "conversor": "experiments/dataset_analitico/piloto_nlu.py",
+    "sha256_conversor": "fdeea825af160c50fdaf95e0c998a7f66ef1348a709f97b0f2ae9f339b489e52"
+  },
+  "fonte_documental": {
+    "arquivo": "docs/dicionario-de-dados-2019-a-2025.pdf",
+    "sha256": "6b92d438cf1cab28cd3719a7bcc48df3c269cf271f7c8181e334db2e849a0e35",
+    "paginas_conferidas_pelo_autor": [1, 2, 24]
+  },
+  "limitacao": "As decisões e a distinção de famílias são hipóteses não revisadas; este manifesto de rascunho não é um manifesto de treino."
+}

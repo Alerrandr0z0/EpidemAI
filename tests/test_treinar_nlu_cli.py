@@ -1,0 +1,261 @@
+import hashlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from experiments.dataset_analitico.contrato_nlu_unificado import (
+    AnotacaoNLU,
+    ComponenteNLU,
+    EntradaNLU,
+    Trecho,
+)
+from experiments.dataset_analitico.treinar_nlu_cli import principal
+
+
+def anotacao(id_: str = "exemplo-1", familia: str = "fam-1") -> AnotacaoNLU:
+    return AnotacaoNLU(
+        versao="1.0.0", id=id_, familia_id=familia,
+        entrada=EntradaNLU(pergunta="Óbito em SP", historico=[]),
+        componentes=[ComponenteNLU(
+            id="c0", trecho=Trecho(fonte="pergunta", inicio=0, fim=5, texto="Óbito"),
+            decisao="executar", depende_de=[],
+        )],
+        esclarecimento=None,
+    )
+
+
+def escrever(caminho: Path, conteudo: str) -> str:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_text(conteudo, encoding="utf-8")
+    return hashlib.sha256(caminho.read_bytes()).hexdigest()
+
+
+def config_valida() -> dict:
+    return {
+        "modelo": "sagui-nlp/debertinha-ptbr-xsmall",
+        "revisao": "f15ef7e1998ba249d1ec5e52a70a59903f984baa",
+        "epocas": 1,
+        "taxa": 0.0001,
+        "acumulacao": 1,
+        "limite": 32,
+        "orcamento_tokens": 200,
+        "semente": 42,
+        "candidatos_limiares": [
+            {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.1},
+        ],
+    }
+
+
+def preparar(tmp_path: Path, *, papel_treino: str = "treino", familia_dev: str = "fam-2"):
+    base = tmp_path / "dados"
+    base.mkdir(parents=True)
+    sha_treino = escrever(base / "treino.jsonl", anotacao("e1", "fam-1").model_dump_json() + "\n")
+    sha_dev = escrever(base / "dev.jsonl", anotacao("e2", familia_dev).model_dump_json() + "\n")
+
+    manifesto_treino = {
+        "versao": "1.0.0",
+        "arquivos": [{
+            "papel": papel_treino, "caminho": "treino.jsonl", "sha256": sha_treino,
+            "ids": ["e1"], "familias": ["fam-1"],
+        }],
+    }
+    manifesto_dev = {
+        "versao": "1.0.0",
+        "arquivos": [{
+            "papel": "desenvolvimento", "caminho": "dev.jsonl", "sha256": sha_dev,
+            "ids": ["e2"], "familias": [familia_dev],
+        }],
+    }
+    caminho_manifesto_treino = base / "manifesto_treino.json"
+    caminho_manifesto_dev = base / "manifesto_dev.json"
+    caminho_manifesto_treino.write_text(json.dumps(manifesto_treino), encoding="utf-8")
+    caminho_manifesto_dev.write_text(json.dumps(manifesto_dev), encoding="utf-8")
+
+    config = base / "config.json"
+    config.write_text(json.dumps(config_valida()), encoding="utf-8")
+
+    return SimpleNamespace(
+        base=base,
+        manifesto_treino=caminho_manifesto_treino,
+        manifesto_dev=caminho_manifesto_dev,
+        sha256_manifesto_treino=hashlib.sha256(caminho_manifesto_treino.read_bytes()).hexdigest(),
+        sha256_manifesto_dev=hashlib.sha256(caminho_manifesto_dev.read_bytes()).hexdigest(),
+        config=config,
+        saida=tmp_path / "saida",
+        autorizacao_treino=None,
+        preflight=True,
+    )
+
+
+def test_cli_preflight(tmp_path):
+    chamadas = {"carregador": 0, "treinador": 0}
+
+    def carregador(config):
+        chamadas["carregador"] += 1
+        return object()
+
+    def treinador(resumo, carregador):
+        chamadas["treinador"] += 1
+        carregador(resumo["config"])
+        return {"ok": True}
+
+    args = preparar(tmp_path)
+    resumo = principal(args, carregador=carregador, treinador=treinador)
+    assert resumo["preflight"] is True
+    assert chamadas == {"carregador": 0, "treinador": 0}
+
+    args.preflight = False
+    with pytest.raises(ValueError, match="autoriza"):
+        principal(args, carregador=carregador, treinador=treinador)
+    assert chamadas == {"carregador": 0, "treinador": 0}
+
+    args.autorizacao_treino = "SIM"
+    assert principal(args, carregador=carregador, treinador=treinador) == {"ok": True}
+    assert chamadas == {"carregador": 1, "treinador": 1}
+
+
+def test_cli_rejeita_hash_papel_e_familia_cruzada(tmp_path):
+    chamadas = {"carregador": 0, "treinador": 0}
+
+    def carregador(config):
+        chamadas["carregador"] += 1
+        return object()
+
+    def treinador(resumo, carregador):
+        chamadas["treinador"] += 1
+        return {"ok": True}
+
+    args = preparar(tmp_path)
+    args.sha256_manifesto_treino = "0" * 64
+    with pytest.raises(ValueError):
+        principal(args, carregador=carregador, treinador=treinador)
+
+    args = preparar(tmp_path / "papel", papel_treino="confirmatorio")
+    with pytest.raises(ValueError):
+        principal(args, carregador=carregador, treinador=treinador)
+
+    args = preparar(tmp_path / "familia", familia_dev="fam-1")
+    with pytest.raises(ValueError):
+        principal(args, carregador=carregador, treinador=treinador)
+
+    assert chamadas == {"carregador": 0, "treinador": 0}
+
+
+def test_treino_integrado_cpu_seleciona_calibra_e_salva(tmp_path):
+    import torch
+    from test_modelo_nlu import EncoderFalso
+    from test_tokens_nlu import TokenizerFalso
+
+    args = preparar(tmp_path)
+    args.preflight = False
+    args.autorizacao_treino = "SIM"
+    def carregador(config):
+        encoder = EncoderFalso()
+        encoder.config = SimpleNamespace(hidden_size=8)
+        return TokenizerFalso(), encoder
+
+    resultado = principal(args, carregador=carregador)
+    assert resultado["melhor_epoca"] == 1
+    assert resultado["limiares"] == config_valida()["candidatos_limiares"][0]
+    checkpoint = torch.load(args.saida / "melhor.pt", map_location="cpu", weights_only=False)
+    assert checkpoint["hashes"]["manifesto_treino"] == args.sha256_manifesto_treino
+    assert checkpoint["versoes"]["torch"] == str(torch.__version__)
+    assert "rng_cpu" in checkpoint and "otimizador" in checkpoint
+    assert any(k.startswith("encoder.") for k in checkpoint["modelo"])
+    assert checkpoint["limiares"] == resultado["limiares"]
+    assert resultado["desenvolvimento"]["cadeia_exata"]["total"] == 1
+
+
+def test_metadados_falsos_recusados_antes_de_carregar(tmp_path):
+    args = preparar(tmp_path)
+    # Conteúdo inclui família que não está no manifesto confiável apresentado.
+    dados = args.base / "dev.jsonl"
+    dados.write_text(anotacao("e2", "fam-1").model_dump_json() + "\n")
+    m = json.loads(args.manifesto_dev.read_text())
+    m["arquivos"][0]["sha256"] = hashlib.sha256(dados.read_bytes()).hexdigest()
+    args.manifesto_dev.write_text(json.dumps(m))
+    args.sha256_manifesto_dev = hashlib.sha256(args.manifesto_dev.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="metadados"):
+        principal(args)
+
+
+@pytest.mark.parametrize("taxa", [float("nan"), float("inf")])
+def test_config_recusa_taxa_nao_finita(tmp_path, taxa):
+    args = preparar(tmp_path)
+    config = config_valida()
+    config["taxa"] = taxa
+    args.config.write_text(json.dumps(config))
+    with pytest.raises(ValueError):
+        principal(args)
+
+
+def test_selecao_restaura_epoca_com_menor_loss_dev(tmp_path, monkeypatch):
+    import torch
+    from test_modelo_nlu import EncoderFalso
+    from test_tokens_nlu import TokenizerFalso
+    from experiments.dataset_analitico import ciclo_nlu
+
+    args = preparar(tmp_path)
+    config = config_valida()
+    config["epocas"] = 2
+    args.config.write_text(json.dumps(config))
+    args.preflight, args.autorizacao_treino = False, "SIM"
+    estados = []
+
+    def avaliar(modelo, exemplos, limiares):
+        estados.append({k: v.detach().clone() for k, v in modelo.state_dict().items()})
+        return {"loss": 0.1 if len(estados) == 1 else 0.9, "execucoes_indevidas": 0,
+                "cadeia_exata": {"total": 1, "taxa": 0.}, "cobertura": 0.}
+
+    monkeypatch.setattr(ciclo_nlu, "avaliar_desenvolvimento", avaliar)
+
+    def carregar(config):
+        encoder = EncoderFalso()
+        encoder.config = SimpleNamespace(hidden_size=8)
+        return TokenizerFalso(), encoder
+
+    resultado = principal(args, carregador=carregar)
+    assert resultado["melhor_epoca"] == 1
+    checkpoint = torch.load(args.saida / "melhor.pt", weights_only=False)
+    for k, v in estados[0].items():
+        assert torch.equal(checkpoint["modelo"][k], v)
+        assert torch.equal(estados[-1][k], v)  # calibra o melhor, não a última época
+
+
+def test_saida_existente_nao_e_sobrescrita(tmp_path):
+    args = preparar(tmp_path)
+    args.saida.mkdir()
+    artefato = args.saida / "meu_modelo.pt"
+    artefato.write_bytes(b"usuario")
+    with pytest.raises(ValueError, match="saída"):
+        principal(args)
+    assert artefato.read_bytes() == b"usuario"
+
+
+def test_config_hash_e_valores_usam_mesmo_snapshot(tmp_path, monkeypatch):
+    args = preparar(tmp_path)
+    conteudo_original = args.config.read_bytes()
+    ler_bytes, ler_texto = Path.read_bytes, Path.read_text
+    modificado = config_valida()
+    modificado["epocas"] = 99
+
+    def bytes_mutantes(path):
+        if path == args.config:
+            conteudo = ler_bytes(path)
+            path.write_text(json.dumps(modificado))
+            return conteudo
+        return ler_bytes(path)
+
+    def texto_mutante(path, *a, **kw):
+        conteudo = ler_texto(path, *a, **kw)
+        if path == args.config:
+            path.write_text(json.dumps(modificado))
+        return conteudo
+
+    monkeypatch.setattr(Path, "read_bytes", bytes_mutantes)
+    monkeypatch.setattr(Path, "read_text", texto_mutante)
+    resultado = principal(args)
+    assert resultado["config"]["epocas"] == 1
+    assert resultado["hashes"]["config"] == hashlib.sha256(conteudo_original).hexdigest()

@@ -1,0 +1,27 @@
+{
+  "versao": "rascunho-0.1",
+  "status": "exploratorio_nao_confirmatorio",
+  "desenho": "estratificado_srs_sem_reposicao",
+  "limites": [
+    "Cenários de projeto, não pedidos anotados nem população confirmatória.",
+    "Todos os cenários são exclusivos de piloto; zero famílias elegíveis estão alocadas à avaliação.",
+    "Uma família é uma intenção semântica e não se multiplica por localidade, data, paráfrase ou turno.",
+    "As regras de decisão são políticas experimentais; o dicionário documenta campos, não valida automaticamente rótulos ou disponibilidade local.",
+    "A leitura desta lista pelo ajustador impede utilizá-la como reserva cega."
+  ],
+  "familias": [
+    {"chave_semantica":"contagem-notificacao-data-definida", "descricao":"Contagem por município de notificação com recorte pela data de notificação determinado.", "fonte":"docs/dicionario-de-dados-2019-a-2025.pdf#page=1-2; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1-R3", "decisao_indice":"executar", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"contagem-sintomas-data-definida", "descricao":"Contagem com recorte definido pela data de primeiros sintomas, sem substituir pelo eixo de notificação.", "fonte":"docs/dicionario-de-dados-2019-a-2025.pdf#page=2; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R3", "decisao_indice":"executar", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"proporcao-evolucao-denominador-observado", "descricao":"Proporção de evolução entre registros observados, com numerador e denominador definidos.", "fonte":"docs/dicionario-de-dados-2019-a-2025.pdf#page=24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R4", "decisao_indice":"executar", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"tempo-sem-eixo", "descricao":"Recorte temporal mencionado sem decidir entre data de notificação e primeiros sintomas.", "fonte":"docs/dicionario-de-dados-2019-a-2025.pdf#page=1-2; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R5", "decisao_indice":"clarificar", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"territorio-sem-papel", "descricao":"Localidade mencionada sem determinar o papel territorial necessário à contagem.", "fonte":"docs/dicionario-de-dados-2019-a-2025.pdf#page=2; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R6", "decisao_indice":"clarificar", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"proporcao-evolucao-sem-denominador", "descricao":"Proporção de evolução sem população denominadora determinada pelo pedido ou histórico.", "fonte":"docs/dicionario-de-dados-2019-a-2025.pdf#page=24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R7", "decisao_indice":"clarificar", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"prova-causal-tempo", "descricao":"Primeiro componente exige provar causalidade a partir de comparação temporal de registros.", "fonte":"docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10; docs/dicionario-de-dados-2019-a-2025.pdf#page=1-2", "decisao_indice":"fora_escopo", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"prova-causal-classificacao", "descricao":"Primeiro componente exige provar que uma classificação causou determinado desfecho.", "fonte":"docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10; docs/dicionario-de-dados-2019-a-2025.pdf#page=24", "decisao_indice":"fora_escopo", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"orientacao-clinica-individual", "descricao":"Primeiro componente pede orientação clínica individual, não uma agregação descritiva.", "fonte":"docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10", "decisao_indice":"fora_escopo", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"incidencia-denominador-populacao-excluido", "descricao":"Incidência por habitantes com uso explicitamente limitado às fichas de SRAG.", "fonte":"docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R11", "decisao_indice":"nao_respondível", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"cobertura-denominador-externo-excluido", "descricao":"Cobertura populacional vacinal quando dados externos necessários são explicitamente excluídos.", "fonte":"docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R11", "decisao_indice":"nao_respondível", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"contagem-populacao-nao-observada", "descricao":"Contagem de pessoas sem registro na fonte, quando apenas fichas de SRAG são permitidas.", "fonte":"docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12", "decisao_indice":"nao_respondível", "elegivel":true, "particao":"piloto"},
+    {"chave_semantica":"dependencia-ambiguamente-referida", "descricao":"Referência de dependência altera o atendimento e não permite determinar com segurança a decomposição.", "fonte":"docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto", "decisao_indice":null, "elegivel":false, "particao":"piloto"}
+  ]
+}

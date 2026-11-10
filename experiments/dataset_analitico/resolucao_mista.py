@@ -1,6 +1,7 @@
 """Apresentação pura de resultados externos e limitações por componente."""
 
 from .pedidos_mistos import PedidoMisto
+from .grafos_nlu import ordenar_dependencias
 
 
 def resolver_pedido(pedido: PedidoMisto, *, resultados: dict[str, str]) -> list[dict[str, str]]:
@@ -18,11 +19,9 @@ def resolver_pedido(pedido: PedidoMisto, *, resultados: dict[str, str]) -> list[
 
     itens: dict[str, dict[str, str]] = {}
 
-    def resolver(id: str) -> dict[str, str]:
-        if id in itens:
-            return itens[id]
+    for id in ordenar_dependencias({id: c.depende_de for id, c in componentes.items()}):
         componente = componentes[id]
-        pendentes = [dep for dep in componente.depende_de if resolver(dep)["estado"] != "resultado"]
+        pendentes = [dep for dep in componente.depende_de if itens[dep]["estado"] != "resultado"]
         if pendentes:
             estado, conteudo = "bloqueado", ", ".join(pendentes)
         elif componente.decisao == "clarificar":
@@ -34,6 +33,4 @@ def resolver_pedido(pedido: PedidoMisto, *, resultados: dict[str, str]) -> list[
         else:
             estado, conteudo = "aguardando_resultado", componente.justificativa
         itens[id] = {"id": id, "estado": estado, "conteudo": conteudo}
-        return itens[id]
-
-    return [resolver(c.id) for c in pedido.componentes]
+    return [itens[c.id] for c in pedido.componentes]

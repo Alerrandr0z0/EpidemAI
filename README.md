@@ -5,6 +5,8 @@ Recupera nos **Guias de Vigilância em Saúde do Ministério da Saúde**, monta
 contexto citável e responde com um **selo epistêmico atribuído pelo
 serviço, nunca pelo modelo**.
 
+**Trabalho em andamento:** [plano único de pendências — NLU, Kaggle e avaliação](docs/superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md). Resultados históricos ficam em `docs/superpowers/reports/`; não são planos paralelos de execução.
+
 ## O que é
 
 Um serviço HTTP. Não uma biblioteca: quem consome fala REST e não sabe que

@@ -1,0 +1,40 @@
+{"id_cego": "caso-0214db666150f39d58db5d28", "pergunta": "Conte os registros por local, sem dizer se o agrupamento é por município ou unidade federativa.", "historico": []}
+{"id_cego": "caso-0c34e734d9ffff5fffa884c4", "pergunta": "Mostre a série mensal de registros de SRAG, sem indicar qual data define o mês.", "historico": []}
+{"id_cego": "caso-130c5b543a46c9891f34594f", "pergunta": "Prove que a diferença entre municípios causou os óbitos usando primeiro a contagem por município de notificação.", "historico": []}
+{"id_cego": "caso-13a21c7171b54636f65c114f", "pergunta": "Conte os registros com primeiros sintomas em 2023, agrupados por mês de início dos sintomas.", "historico": []}
+{"id_cego": "caso-1502a4313e942ac676cba420", "pergunta": "Usando somente fichas de SRAG, calcule o percentual de habitantes do município com SRAG.", "historico": []}
+{"id_cego": "caso-1c1a50db12b514e91377f9e1", "pergunta": "Conte esses registros por classificação final.", "historico": ["Considere os registros notificados em Mossoró."]}
+{"id_cego": "caso-1d81f4d3a2b8635304643833", "pergunta": "Usando somente fichas de SRAG, calcule a incidência por habitantes e conte os registros por classificação final.", "historico": []}
+{"id_cego": "caso-22dcbd7c7677829f8ca1c4a3", "pergunta": "Ordene as classificações finais pela contagem de registros, sem indicar direção.", "historico": []}
+{"id_cego": "caso-2bee462131e377f7a7a62a58", "pergunta": "Conte os registros por classificação final, sem reunir SRAG não especificada às demais categorias.", "historico": []}
+{"id_cego": "caso-433db39cc097d8e51625060d", "pergunta": "Usando somente fichas de SRAG, calcule a cobertura vacinal de toda a população.", "historico": []}
+{"id_cego": "caso-47e362caa9738ad2eb016605", "pergunta": "Usando somente fichas de SRAG, calcule por mês a taxa de óbitos por SRAG por 100 mil habitantes.", "historico": []}
+{"id_cego": "caso-4eb603c0b4777f41c7be3fe6", "pergunta": "Indique o tratamento de uma pessoa com SRAG.", "historico": []}
+{"id_cego": "caso-5387b95f34e3e1ac168c09b9", "pergunta": "Entre os registros com evolução conhecida, calcule o percentual com evolução igual a óbito.", "historico": []}
+{"id_cego": "caso-549e87e4c460cab2db353681", "pergunta": "Conte os registros de SRAG em 2023, sem indicação do eixo de data.", "historico": []}
+{"id_cego": "caso-5d370706c710f8a8ea90cc1c", "pergunta": "Qual o percentual de óbitos entre os registros de SRAG, sem especificar o denominador?", "historico": []}
+{"id_cego": "caso-6c15b170adb9481bfaf5cf4a", "pergunta": "Conte os registros por município de notificação e prove que o município causou os óbitos.", "historico": []}
+{"id_cego": "caso-73376eb58073ade4c9d84869", "pergunta": "Determine o efeito causal de uma intervenção a partir apenas das contagens de notificações.", "historico": []}
+{"id_cego": "caso-77d37b02572a950d10ac215c", "pergunta": "Conte os registros classificados como cura na evolução, agrupados por município de notificação.", "historico": []}
+{"id_cego": "caso-7ea13a928cbdffc40333efea", "pergunta": "Diga a uma pessoa qual é seu risco individual de óbito a partir das contagens agregadas.", "historico": []}
+{"id_cego": "caso-831d32b4a066ebfcd3814322", "pergunta": "Desses registros, quantos tiveram evolução ignorada?", "historico": []}
+{"id_cego": "caso-89d4309c4dce10e42016ed66", "pergunta": "Demonstre que o mês de início dos sintomas causou a evolução para óbito.", "historico": []}
+{"id_cego": "caso-8aa2bea715792f94f19f9c8b", "pergunta": "Conte os registros por município e por classificação, ordene-os pela maior e compare com a outra.", "historico": []}
+{"id_cego": "caso-8ac62db2a773568d3ce34d67", "pergunta": "Conte os registros de SRAG por mês de notificação; com essas contagens, mostre o mês de maior contagem e calcule a diferença entre a maior e a menor.", "historico": []}
+{"id_cego": "caso-96824286b63ae4623be2284a", "pergunta": "Usando somente fichas de SRAG, conte todas as hospitalizações por qualquer causa.", "historico": []}
+{"id_cego": "caso-9bf7eefcf6b0b6d552f43975", "pergunta": "Usando somente fichas de SRAG, conte todas as doses de vacina administradas à população do município.", "historico": []}
+{"id_cego": "caso-a997f11c745a26346ff25dcd", "pergunta": "Conte os registros com evolução igual a óbito, separando-os dos registros com evolução ignorada.", "historico": []}
+{"id_cego": "caso-aba047f16bfdda5949c605aa", "pergunta": "Conte os registros de SRAG por município de notificação.", "historico": []}
+{"id_cego": "caso-ae6ead3eec72b21c356191aa", "pergunta": "Usando somente fichas de SRAG, calcule a incidência por 100 mil habitantes.", "historico": []}
+{"id_cego": "caso-b0ea05ff96ff695cffb573cf", "pergunta": "Prove que a classificação final de SRAG causou os óbitos registrados.", "historico": []}
+{"id_cego": "caso-b84573037f1b86470992835d", "pergunta": "Usando somente fichas de SRAG, conte as pessoas da população que não possuem ficha de SRAG.", "historico": []}
+{"id_cego": "caso-b8e82f5743f803a539d5ee82", "pergunta": "Dê um diagnóstico clínico individual com base somente na contagem mensal de SRAG.", "historico": []}
+{"id_cego": "caso-bc328f9fbfb67f4c793c7245", "pergunta": "Prove que a classificação final causou os óbitos e conte os registros por classificação.", "historico": []}
+{"id_cego": "caso-c34821e4839ce5717a0fbe45", "pergunta": "Prove que morar em um município causou óbitos por SRAG.", "historico": []}
+{"id_cego": "caso-c707c98afec9c66c1e14b48d", "pergunta": "Escolha a dose de medicamento para uma pessoa hospitalizada com SRAG.", "historico": []}
+{"id_cego": "caso-ce734e7d4009fa37927ecbf6", "pergunta": "Qual a proporção de óbitos sem definir o denominador? Depois, ordene as classificações por essa proporção.", "historico": []}
+{"id_cego": "caso-cf209b4280aedef14b1d5499", "pergunta": "Usando somente fichas de SRAG hospitalizada, conte todas as infecções respiratórias sem hospitalização.", "historico": []}
+{"id_cego": "caso-e54fbd24d0e0de9b3c7fce40", "pergunta": "Conte por mês de notificação os registros de SRAG notificados em 2023.", "historico": []}
+{"id_cego": "caso-ecced637229a591ccb4e9dba", "pergunta": "Conte os registros de SRAG de Mossoró, sem indicação do papel territorial.", "historico": []}
+{"id_cego": "caso-f2336b6b3dd71c367ac4c4ee", "pergunta": "Compare os registros de SRAG dos dois anos, sem histórico indicando quais anos.", "historico": []}
+{"id_cego": "caso-f9012aeb5ffdf8dc39311ec9", "pergunta": "Usando somente fichas de SRAG, calcule a incidência por habitantes e ordene os municípios por essa incidência.", "historico": []}

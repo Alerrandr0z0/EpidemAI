@@ -4,7 +4,7 @@
 **Status:** proposto (aguardando aprovação)
 **Branch:** `chore/refatoracao-estrutural`
 **Base:** `main` @ `329cb2d` (higiene integrada; 781 testes verdes)
-**Plano:** a ser escrito em `docs/superpowers/plans/2026-11-05-refatoracao-estrutural.md`
+**Plano vigente:** `docs/superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md` (backlog de verificação de arquitetura e integração).
 
 ## Intenção
 

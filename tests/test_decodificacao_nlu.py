@@ -1,0 +1,159 @@
+import math
+
+import pytest
+import torch
+
+from experiments.dataset_analitico.contrato_nlu_unificado import EntradaNLU
+from experiments.dataset_analitico.decodificacao_nlu import (
+    LimiaresNLU,
+    decodificar,
+    para_pedido_misto,
+)
+from experiments.dataset_analitico.resolucao_mista import resolver_pedido
+from experiments.dataset_analitico.tokens_nlu import preparar_entrada
+from test_tokens_nlu import TokenizerFalso
+
+LIMIARES = LimiaresNLU(bio=0.5, decisao=0.5, dependencia=0.5, margem_dependencia=0.1)
+
+
+def tokens_de(pergunta: str) -> dict:
+    tokens = preparar_entrada(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        TokenizerFalso(), limite=32, orcamento_tokens=200,
+    )
+    return tokens
+
+
+def logits_bio(labels: list[int]) -> torch.Tensor:
+    linhas = []
+    for label in labels:
+        linha = [-10.0, -10.0, -10.0]
+        linha[label] = 10.0
+        linhas.append(linha)
+    return torch.tensor(linhas)
+
+
+def logits_decisoes(classes: list[int]) -> torch.Tensor:
+    linhas = []
+    for classe in classes:
+        linha = [-10.0, -10.0, -10.0, -10.0]
+        linha[classe] = 10.0
+        linhas.append(linha)
+    return torch.tensor(linhas)
+
+
+def logits_dependencias(valores: list[list[float]]) -> torch.Tensor:
+    matriz = torch.tensor(valores, dtype=torch.float32)
+    quantidade = matriz.shape[0]
+    return matriz.masked_fill(torch.eye(quantidade, dtype=torch.bool), -10.0)
+
+
+def saidas(bio: torch.Tensor, decisoes: torch.Tensor, dependencias: torch.Tensor) -> dict:
+    return {"bio": bio, "decisoes": decisoes, "dependencias": dependencias}
+
+
+def test_decomposicao_insegura_esclarece():
+    pergunta = "Óbito em SP"
+    tokens = tokens_de(pergunta)
+    decisoes = logits_decisoes([0, 0])
+    dependencias = logits_dependencias([[0.0, 0.0], [0.0, 0.0]])
+
+    casos = []
+    casos.append(saidas(logits_bio([2, 0, 0]), decisoes, dependencias))
+    casos.append(saidas(torch.zeros(3, 3), decisoes, dependencias))
+    casos.append(saidas(torch.full((3, 3), float("nan")), decisoes, dependencias))
+    casos.append(saidas(logits_bio([0, 0, 0]), torch.empty((0, 4)), torch.empty((0, 0))))
+    excesso = dict(tokens)
+    excesso["excesso"] = True
+    casos.append((excesso, saidas(logits_bio([1, 0, 1]), decisoes, dependencias)))
+
+    for caso in casos:
+        if isinstance(caso, tuple):
+            tokens_caso, saidas_caso = caso
+        else:
+            tokens_caso, saidas_caso = tokens, caso
+        previsao = decodificar(
+            EntradaNLU(pergunta=pergunta, historico=[]), tokens_caso, saidas_caso, LIMIARES,
+        )
+        assert previsao.componentes == []
+        assert previsao.esclarecimento
+
+
+def test_dependencia_ambigua_ou_ciclica_esclarece():
+    pergunta = "Óbito em SP"
+    tokens = tokens_de(pergunta)
+    bio = logits_bio([1, 0, 1])
+    decisoes = logits_decisoes([0, 0])
+
+    p = 0.55
+    logit = math.log(p / (1 - p))
+    ambigua = logits_dependencias([[0.0, logit], [logit, 0.0]])
+    previsao = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes, ambigua), LIMIARES,
+    )
+    assert previsao.componentes == []
+    assert "depend" in previsao.esclarecimento.lower()
+
+    ciclica = logits_dependencias([[0.0, 10.0], [10.0, 0.0]])
+    previsao = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes, ciclica), LIMIARES,
+    )
+    assert previsao.componentes == []
+    assert "ciclo" in previsao.esclarecimento.lower()
+
+
+def test_parcial_nao_autoriza():
+    pergunta = "Óbito em SP e casos"
+    tokens = tokens_de(pergunta)
+    bio = logits_bio([1, 0, 1, 0, 1])
+    decisoes = logits_decisoes([0, 2, 0])
+    dependencias = logits_dependencias([[-10.0, -10.0, -10.0], [-10.0, -10.0, -10.0], [-10.0, 10.0, -10.0]])
+
+    previsao = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes, dependencias), LIMIARES,
+    )
+    assert [c.decisao for c in previsao.componentes] == ["executar", "fora_escopo", "executar"]
+    assert previsao.componentes[2].depende_de == ["c1"]
+
+    pedido = para_pedido_misto(previsao)
+    estados = {item["id"]: item["estado"] for item in resolver_pedido(pedido, resultados={})}
+
+    assert estados["c0"] == "aguardando_resultado"
+    assert estados["c1"] == "recusa"
+    assert estados["c2"] == "bloqueado"
+    assert all("resultado" not in item["conteudo"].lower() for item in resolver_pedido(pedido, resultados={}))
+
+
+def test_para_pedido_misto_de_esclarecimento_nao_cria_componentes():
+    pergunta = "Óbito em SP"
+    tokens = tokens_de(pergunta)
+    previsao = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        tokens,
+        saidas(torch.zeros(3, 3), logits_decisoes([0, 0]), logits_dependencias([[0.0, 0.0], [0.0, 0.0]])),
+        LIMIARES,
+    )
+    pedido = para_pedido_misto(previsao)
+
+    assert pedido.componentes == []
+    assert pedido.esclarecimento_decomposicao == previsao.esclarecimento
+
+
+def test_limiares_invalidos():
+    with pytest.raises(ValueError):
+        LimiaresNLU(bio=1.1, decisao=0.5, dependencia=0.5, margem_dependencia=0.1)
+    with pytest.raises(ValueError):
+        LimiaresNLU(bio=0.5, decisao=0.5, dependencia=0.5, margem_dependencia=-0.1)
+
+
+def test_ciclo_profundo_dentro_do_orcamento_esclarece_sem_recursao():
+    n = 1100
+    entrada = EntradaNLU(pergunta=" ".join(["x"] * n), historico=[])
+    tokens = preparar_entrada(entrada, TokenizerFalso(), limite=512, orcamento_tokens=2048)
+    dep = torch.full((n, n), -10.)
+    for i in range(n):
+        dep[i, (i + 1) % n] = 10.
+    previsao = decodificar(entrada, tokens,
+                          saidas(logits_bio([1] * n), logits_decisoes([0] * n), dep), LIMIARES)
+    assert previsao.componentes == []
+    assert "ciclo" in previsao.esclarecimento.lower()

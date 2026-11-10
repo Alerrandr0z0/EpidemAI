@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
+from .grafos_nlu import ordenar_dependencias
+
 
 class Fechado(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -43,25 +45,5 @@ class PedidoMisto(Fechado):
         componentes = {c.id: c for c in self.componentes}
         if len(componentes) != len(self.componentes):
             raise ValueError("IDs duplicados")
-        visitando: set[str] = set()
-        visitados: set[str] = set()
-
-        def visitar(id: str) -> None:
-            if id in visitando:
-                raise ValueError("ciclo de dependências")
-            if id in visitados:
-                return
-            visitando.add(id)
-            dependencias = componentes[id].depende_de
-            if len(set(dependencias)) != len(dependencias):
-                raise ValueError("dependências duplicadas")
-            for dependencia in dependencias:
-                if dependencia not in componentes:
-                    raise ValueError("dependência inexistente")
-                visitar(dependencia)
-            visitando.remove(id)
-            visitados.add(id)
-
-        for id in componentes:
-            visitar(id)
+        ordenar_dependencias({id: c.depende_de for id, c in componentes.items()})
         return self
