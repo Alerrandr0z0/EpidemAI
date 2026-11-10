@@ -1,5 +1,6 @@
 """Utilitários para treinamento experimental do DeBERTinha."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -25,11 +26,18 @@ def formatar_enunciado(row: dict) -> str:
     return f"Pergunta: {pergunta}"
 
 
-def carregar_particao(base: Path, parte: str, modo: str = "enunciado") -> list[tuple[str, str, int]]:
+def carregar_particao(
+    base: Path, parte: str, modo: str = "enunciado", *, sha256_esperado: str | None = None,
+) -> list[tuple[str, str, int]]:
     if parte not in {"treino", "desenvolvimento"}:
         raise ValueError("somente treino e desenvolvimento são permitidos")
+    if not sha256_esperado or len(sha256_esperado) != 64 or any(c not in "0123456789abcdef" for c in sha256_esperado):
+        raise ValueError("SHA-256 confiável obrigatório para a partição")
+    conteudo = (base / f"{parte}.jsonl").read_bytes()
+    if hashlib.sha256(conteudo).hexdigest() != sha256_esperado:
+        raise ValueError(f"SHA-256 divergente para {parte}")
     rows = []
-    for linha in (base / f"{parte}.jsonl").read_text(encoding="utf-8").splitlines():
+    for linha in conteudo.decode("utf-8").splitlines():
         row = json.loads(linha)
         if modo == "enunciado":
             entrada = formatar_enunciado(row)
@@ -95,6 +103,11 @@ def treinar_epoca(model, exemplos, otimizador, dispositivo, pesos=None, acumulac
             otimizador.zero_grad(set_to_none=True)
         perdas.append(perda.item())
     if passos % acumulacao != 0:
+        fator = acumulacao / (passos % acumulacao)
+        for grupo in otimizador.param_groups:
+            for parametro in grupo["params"]:
+                if parametro.grad is not None:
+                    parametro.grad.mul_(fator)
         otimizador.step()
         otimizador.zero_grad(set_to_none=True)
     if not perdas:
@@ -154,6 +167,10 @@ def ajustar_modelo(
 def criar_otimizador(
     model: nn.Module, taxa: float, lr_encoder: float | None, lr_cabeca: float | None,
 ) -> torch.optim.AdamW:
+    if (lr_encoder is None) != (lr_cabeca is None):
+        raise ValueError("informe ambas as taxas discriminativas ou nenhuma")
+    if lr_encoder is not None and not (hasattr(model, "encoder") and hasattr(model, "classificador")):
+        raise ValueError("taxas discriminativas exigem encoder e classificador")
     if lr_encoder is not None and lr_cabeca is not None and hasattr(model, "encoder") and hasattr(model, "classificador"):
         return torch.optim.AdamW([
             {"params": model.encoder.parameters(), "lr": lr_encoder},
@@ -167,10 +184,12 @@ def executar_treinamento(
     limite: int = 512, taxa: float = 0.0001, balancear: bool = False,
     modo: str = "enunciado", acumulacao: int = 1,
     lr_encoder: float | None = None, lr_cabeca: float | None = None,
+    sha256_treino: str | None = None, sha256_desenvolvimento: str | None = None,
 ) -> dict:
     conjuntos = []
     for parte in ("treino", "desenvolvimento"):
-        linhas = carregar_particao(base, parte, modo=modo)
+        esperado = sha256_treino if parte == "treino" else sha256_desenvolvimento
+        linhas = carregar_particao(base, parte, modo=modo, sha256_esperado=esperado)
         conjuntos.append([(tokenizar_blocos(texto, tokenizer, limite), rotulo) for _, texto, rotulo in linhas])
     model.to(dispositivo)
     otimizador = criar_otimizador(model, taxa=taxa, lr_encoder=lr_encoder, lr_cabeca=lr_cabeca)
@@ -183,6 +202,7 @@ def executar_treinamento(
         "classes": DECISOES, "taxa": taxa, "limite": limite, "pesos": pesos,
         "modo": modo, "acumulacao": acumulacao,
         "lr_encoder": lr_encoder, "lr_cabeca": lr_cabeca,
+        "sha256_treino": sha256_treino, "sha256_desenvolvimento": sha256_desenvolvimento,
     })
     (saida / "metricas.json").write_text(json.dumps(relatorio, ensure_ascii=False, indent=2), encoding="utf-8")
     return relatorio

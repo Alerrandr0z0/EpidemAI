@@ -24,3 +24,8 @@ llm/wrapper_meta.jsonl
 # artefatos reproduzíveis de sweep (regerados por make indexar/avaliar)
 data/sweep/*.db
 data/sweep/cache/
+
+# Pesos e checkpoints de modelos (binários grandes preservados em /home ou Kaggle)
+*.pt
+experiments/dataset_analitico/resultados/
+
