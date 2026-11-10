@@ -179,6 +179,29 @@ def test_historico_com_molde_de_teste_bloqueia_exp1_073():
     assert "colisao_contexto_molde_teste_fam-10" in ex.pendencias
 
 
+def test_particoes_de_avaliacao_v1_preservam_registros_e_ordem_de_v0():
+    def registros(base, parte):
+        arquivo = base / "release" / f"{parte}.jsonl"
+        return [json.loads(linha) for linha in arquivo.read_text(encoding="utf-8").splitlines()]
+
+    for parte in ("desenvolvimento", "teste"):
+        assert registros(BASE_V1, parte) == registros(BASE_V0, parte)
+
+
+def test_quarentena_v1_nao_compartilha_ids_com_particoes_liberadas():
+    quarentena = carregar_release("quarentena")
+    liberados = sum((carregar_release(parte) for parte in ("treino", "desenvolvimento", "teste")), [])
+    assert len(quarentena) == 29
+    assert all(ex.pendencias for ex in quarentena)
+    assert {ex.id for ex in quarentena}.isdisjoint(ex.id for ex in liberados)
+
+
+def test_familias_de_treino_nao_ocorrem_em_avaliacao():
+    treino = carregar_release("treino")
+    avaliacao = carregar_release("desenvolvimento") + carregar_release("teste")
+    assert {ex.familia_id for ex in treino}.isdisjoint(ex.familia_id for ex in avaliacao)
+
+
 def test_nao_vazamento_perguntas_de_treino_permanecem_distintas_de_dev_e_teste():
     treino = carregar_release("treino")
     dev = carregar_release("desenvolvimento")

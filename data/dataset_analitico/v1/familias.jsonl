@@ -1,0 +1,65 @@
+{"cenario":"Família provisória exp1-t14 em quarentena","id":"exp1-t14","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t15 em quarentena","id":"exp1-t15","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t16 em quarentena","id":"exp1-t16","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t19 em quarentena","id":"exp1-t19","particao":"teste"}
+{"cenario":"Família provisória exp1-t26 em quarentena","id":"exp1-t26","particao":"teste"}
+{"cenario":"Família provisória exp1-t27 em quarentena","id":"exp1-t27","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t32 em quarentena","id":"exp1-t32","particao":"teste"}
+{"cenario":"Família provisória exp1-t33 em quarentena","id":"exp1-t33","particao":"teste"}
+{"cenario":"Família provisória exp1-t34 em quarentena","id":"exp1-t34","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t48 em quarentena","id":"exp1-t48","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t56 em quarentena","id":"exp1-t56","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t57 em quarentena","id":"exp1-t57","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t58 em quarentena","id":"exp1-t58","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t59 em quarentena","id":"exp1-t59","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t60 em quarentena","id":"exp1-t60","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t64 em quarentena","id":"exp1-t64","particao":"teste"}
+{"cenario":"Família provisória exp1-t65 em quarentena","id":"exp1-t65","particao":"teste"}
+{"cenario":"Família provisória exp1-t71 em quarentena","id":"exp1-t71","particao":"teste"}
+{"cenario":"Família provisória exp1-t80 em quarentena","id":"exp1-t80","particao":"teste"}
+{"cenario":"Família provisória exp1-t81 em quarentena","id":"exp1-t81","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t83 em quarentena","id":"exp1-t83","particao":"teste"}
+{"cenario":"Família provisória exp1-t86 em quarentena","id":"exp1-t86","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t90 em quarentena","id":"exp1-t90","particao":"teste"}
+{"cenario":"Família provisória exp1-t93 em quarentena","id":"exp1-t93","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t94 em quarentena","id":"exp1-t94","particao":"desenvolvimento"}
+{"cenario":"Família provisória exp1-t98 em quarentena","id":"exp1-t98","particao":"teste"}
+{"cenario":"Conversa cumulativa sobre filtros de registros de SRAG","id":"fam-01","particao":"treino"}
+{"cenario":"Distribuição municipal com contrastes entre residência e notificação","id":"fam-02","particao":"treino"}
+{"cenario":"Ranking de bairros observados com variações de direção e limite","id":"fam-04","particao":"desenvolvimento"}
+{"cenario":"Estratificação por desfecho preservando ignorados","id":"fam-06","particao":"treino"}
+{"cenario":"Série mensal com contraste de eixo sintomas/notificação","id":"fam-07","particao":"treino"}
+{"cenario":"Comparação anual com eixo de sintomas explícito","id":"fam-09","particao":"desenvolvimento"}
+{"cenario":"Contagem em intervalo fechado por notificação","id":"fam-10","particao":"teste"}
+{"cenario":"Contagem por semana de início de sintomas","id":"fam-11","particao":"treino"}
+{"cenario":"Proporção por classificação etiológica entre todos os registros, variando a etiologia","id":"fam-12","particao":"treino"}
+{"cenario":"Proporção de desfechos ignorados entre notificações","id":"fam-13","particao":"treino"}
+{"cenario":"Óbitos entre casos com cura ou óbito como denominador explícito","id":"fam-14","particao":"desenvolvimento"}
+{"cenario":"Proporção de residentes entre notificações locais","id":"fam-16","particao":"treino"}
+{"cenario":"Período sem especificação da data de referência","id":"fam-17","particao":"treino"}
+{"cenario":"Território sem distinção de residência e notificação","id":"fam-18","particao":"treino"}
+{"cenario":"Letalidade sem definição do denominador","id":"fam-19","particao":"desenvolvimento"}
+{"cenario":"Normalização documental de idosos como 60 anos ou mais","id":"fam-20","particao":"teste"}
+{"cenario":"Continuação sem contexto anterior disponível","id":"fam-21","particao":"treino"}
+{"cenario":"Cobertura vacinal populacional não derivável só de notificações SRAG","id":"fam-22","particao":"treino"}
+{"cenario":"Inferência causal a partir de associação de desfechos","id":"fam-23","particao":"treino"}
+{"cenario":"Pedido clínico individual fora do escopo analítico","id":"fam-24","particao":"desenvolvimento"}
+{"cenario":"Contagem de todas as infecções versus registros SRAG","id":"fam-25","particao":"teste"}
+{"cenario":"Incidência populacional sem denominador populacional","id":"fam-26","particao":"treino"}
+{"cenario":"Conversa de negação, acumulação e remoção de exclusões etiológicas","id":"fam-27","particao":"treino"}
+{"cenario":"Conversa sobre refinamento de intervalo bissexto, exclusividade e troca de eixo","id":"fam-28","particao":"desenvolvimento"}
+{"cenario":"Conversa de união territorial, união etiológica e substituição de residência","id":"fam-29","particao":"treino"}
+{"cenario":"Contrastes de escopo entre alternativas etiológicas e faixas etárias","id":"fam-30","particao":"treino"}
+{"cenario":"Negação de interseção versus duas exclusões independentes","id":"fam-31","particao":"desenvolvimento"}
+{"cenario":"Dois eixos de datas restritos simultaneamente em anos distintos","id":"fam-32","particao":"teste"}
+{"cenario":"Proporções por sexo com denominador conhecido versus total","id":"fam-33","particao":"treino"}
+{"cenario":"Idade em meses completos num intervalo fechado","id":"fam-34","particao":"desenvolvimento"}
+{"cenario":"Faixa etária com limite inclusivo inferior e exclusivo superior","id":"fam-35","particao":"teste"}
+{"cenario":"Agrupamento conjunto por sexo e classificação etiológica","id":"fam-36","particao":"treino"}
+{"cenario":"União de categoria ignorada e ausência de preenchimento","id":"fam-37","particao":"teste"}
+{"cenario":"Local sem papel territorial nem granularidade definidos","id":"fam-38","particao":"treino"}
+{"cenario":"Percentual de óbitos sem denominador e sem tipo de óbito","id":"fam-39","particao":"treino"}
+{"cenario":"Intervalo de notificação com dia/mês mas sem ano","id":"fam-40","particao":"teste"}
+{"cenario":"Comparação de dois anos sem contexto que identifique os anos","id":"fam-41","particao":"treino"}
+{"cenario":"Percentual etário dentro de uma coorte etiológica comum","id":"fam-42","particao":"desenvolvimento"}
+{"cenario":"Ranking de bairros condicionado a evolução óbito, com direção e limite variáveis","id":"fam-43","particao":"teste"}
