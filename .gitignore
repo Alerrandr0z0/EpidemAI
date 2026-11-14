@@ -19,7 +19,9 @@ llm/lrt/
 # telemetria de forma (§62.25): o log é dado de tráfego, e o `.sal` é segredo
 # (quem tem ele hasheia igual; perdê-lo invalida a comparação de repetição).
 data/logs/
+data/wrapper_meta.jsonl
 llm/wrapper_meta.jsonl
+.superpowers/
 
 # artefatos reproduzíveis de sweep (regerados por make indexar/avaliar)
 data/sweep/*.db

@@ -237,10 +237,10 @@ limpar-cache:  ## apaga os embeddings em cache (recalcula do zero)
 
 limpar-legado:  ## remove artefatos locais nao versionados (exige CONFIRMAR=1)
 	@test "$(CONFIRMAR)" = "1" || { echo "  nada removido. Rode: make limpar-legado CONFIRMAR=1"; exit 1; }
-	@rm -f data/epidemai_v4_backup.db data/pool.json data/sweep/idx_*.db
-	@rm -rf data/sweep/cache
+	@rm -f *.blob data/epidemai_v4_backup.db data/pool.json data/perguntas_v2_gabarito.json data/wrapper_meta.jsonl data/sweep/idx_*.db
+	@rm -rf data/sweep/cache .superpowers
 	@find . -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
-	@rm -rf .pytest_cache .mypy_cache .ruff_cache
+	@rm -rf .pytest_cache .mypy_cache .ruff_cache .hypothesis
 	@echo "  legado local removido"
 
 # ---------- interface / chat standalone ----------

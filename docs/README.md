@@ -9,7 +9,7 @@
 ## Histórico
 
 - `archive/2026-11/` — investigações, revisões e benchmarks datados.
-- `archive/superpowers/` — planos, specs e relatórios concluídos até 2026-10-31.
+- `archive/superpowers/` — planos, specs e relatórios de ciclos anteriores concluídos (pré-NLU).
 
 ## Processo
 
