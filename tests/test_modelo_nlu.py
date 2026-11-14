@@ -116,3 +116,40 @@ def test_span_pooling_sensivel_a_bordas_e_biaffine_gradiente():
     assert modelo.proj_prerequisito.weight.grad.abs().sum() > 0
     assert modelo.dependencia_bilinear.weight.grad is not None
     assert modelo.dependencia_bilinear.weight.grad.abs().sum() > 0
+
+
+def test_forward_recorta_padding_final_preservando_saida():
+    import torch
+
+    class EncoderObservador(EncoderFalso):
+        def __init__(self, dimensao=8):
+            super().__init__(dimensao=dimensao)
+            self.larguras = []
+
+        def forward(self, input_ids, attention_mask):
+            self.larguras.append(input_ids.shape[1])
+            return super().forward(input_ids, attention_mask)
+
+    torch.manual_seed(11)
+    entrada_longa = preparar(pergunta="um dois três quatro", limite=64)
+    torch.manual_seed(11)
+    entrada_curta = preparar(pergunta="um dois três quatro", limite=8)
+
+    encoder = EncoderObservador(dimensao=8)
+    modelo = ModeloNLU(encoder=encoder, dimensao=8)
+    modelo.eval()
+    saidas_longa = modelo(
+        input_ids=entrada_longa["input_ids"],
+        attention_mask=entrada_longa["attention_mask"],
+        ordem_global=entrada_longa["ordem_global"],
+        spans=[(0, 2), (2, 4)],
+    )
+    saidas_curta = modelo(
+        input_ids=entrada_curta["input_ids"],
+        attention_mask=entrada_curta["attention_mask"],
+        ordem_global=entrada_curta["ordem_global"],
+        spans=[(0, 2), (2, 4)],
+    )
+    assert encoder.larguras == [6, 6]
+    for chave in ("bio", "decisoes", "dependencias"):
+        assert torch.allclose(saidas_longa[chave], saidas_curta[chave])

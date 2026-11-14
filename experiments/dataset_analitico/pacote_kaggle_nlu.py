@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from .treinar_nlu_cli import _ler_manifesto, _papeis, preflight
+from .treinar_nlu_cli import _ler_manifesto, _papeis, preflight, validar_config
 
 _CODIGO = (
     "__init__.py", "treinar_nlu_cli.py", "contrato_nlu_unificado.py", "grafos_nlu.py",
@@ -19,6 +19,7 @@ _MODELO = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_to
            "vocab.txt", "spm.model", "model.safetensors", "pytorch_model.bin")
 _CONFIG = {"modelo", "revisao", "epocas", "taxa", "acumulacao", "limite", "orcamento_tokens",
            "semente", "candidatos_limiares"}
+_CONFIG_OPCIONAL = {"taxa_cabecas", "weight_decay", "jitter_spans", "pesos_perda"}
 
 
 def _sha(dados: bytes) -> str:
@@ -68,8 +69,9 @@ def preparar_pacote_nlu(base: Path, *, manifesto_treino: Path, sha256_manifesto_
                     raise ValueError("symlink em dados não permitido")
     config_bytes = _ler_regular(Path(config))
     config_obj = json.loads(config_bytes)
-    if not isinstance(config_obj, dict) or set(config_obj) != _CONFIG:
+    if not isinstance(config_obj, dict) or not (_CONFIG <= set(config_obj) <= (_CONFIG | _CONFIG_OPCIONAL)):
         raise ValueError("configuração contém campos não permitidos")
+    validar_config(config_obj)
     resumo = preflight(SimpleNamespace(
         base=base, manifesto_treino=manifesto_treino, manifesto_dev=manifesto_dev,
         sha256_manifesto_treino=sha256_manifesto_treino, sha256_manifesto_dev=sha256_manifesto_dev,

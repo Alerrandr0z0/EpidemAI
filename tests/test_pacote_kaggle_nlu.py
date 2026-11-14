@@ -169,3 +169,26 @@ def test_comando_treino_so_e_preparado_com_autorizacao_explicita(tmp_path):
     assert "--autoriza-gpu" in ponte["comando_treino"]
     assert "--preflight" not in ponte["comando_treino"]
     assert not (tmp_path / "execucao" / "saida").exists()
+
+
+def test_gerar_pacote_kaggle_aceita_chaves_opcionais_config_treino(tmp_path):
+    args, kwargs = preparar_pacote_fixture(tmp_path)
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    config.update({
+        "taxa_cabecas": 3e-4,
+        "weight_decay": 0.01,
+        "jitter_spans": 0.1,
+        "pesos_perda": {"bio": 1.0, "decisao": 1.5, "dependencia": 1.0},
+    })
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+    resultado = preparar_pacote_nlu(args.base, **kwargs)
+    pacote_cfg = json.loads((kwargs["destino"] / "config_treino.json").read_text(encoding="utf-8"))
+    assert pacote_cfg["taxa_cabecas"] == 3e-4
+    assert pacote_cfg["pesos_perda"]["decisao"] == 1.5
+    assert "config_treino.json" in resultado["arquivos"]
+
+    config["campo_desconhecido"] = 123
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+    kwargs["destino"] = tmp_path / "pacote_invalido"
+    with pytest.raises(ValueError, match="não permitidos"):
+        preparar_pacote_nlu(args.base, **kwargs)

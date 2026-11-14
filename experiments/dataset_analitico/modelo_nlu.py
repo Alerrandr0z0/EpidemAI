@@ -32,6 +32,14 @@ class ModeloNLU(nn.Module):
         if input_ids.shape != ordem_global.shape or input_ids.shape != attention_mask.shape:
             raise ValueError("input_ids, attention_mask e ordem_global devem ter a mesma forma")
 
+        ativos = (attention_mask != 0) | (ordem_global >= 0)
+        if ativos.any() and input_ids.ndim == 2:
+            comp_max = int(ativos.any(dim=0).nonzero(as_tuple=False)[-1].item()) + 1
+            if comp_max < input_ids.shape[1]:
+                input_ids = input_ids[:, :comp_max]
+                attention_mask = attention_mask[:, :comp_max]
+                ordem_global = ordem_global[:, :comp_max]
+
         saida = self.encoder(input_ids=input_ids, attention_mask=attention_mask)
         oculto = saida[0] if isinstance(saida, tuple) else saida.last_hidden_state
         dimensao = oculto.shape[-1]

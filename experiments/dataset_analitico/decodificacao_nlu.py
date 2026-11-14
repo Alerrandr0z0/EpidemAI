@@ -119,9 +119,7 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
     bio = _matriz(bio)
     if bio is None or bio.ndim != 2 or tuple(bio.shape) != (len(mapa), 3):
         raise ValueError(MSG_ESTRUTURA)
-
-    probabilidades_bio = torch.softmax(bio, dim=-1)
-    if not torch.isfinite(probabilidades_bio).all():
+    if not torch.isfinite(bio).all():
         raise ValueError(MSG_ESTRUTURA)
 
     indices_historico = [i for i, item in enumerate(mapa) if item["fonte"] != "pergunta"]
@@ -129,6 +127,19 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
     if not indices_pergunta:
         raise ValueError(MSG_ESTRUTURA)
     if indices_pergunta != list(range(indices_pergunta[0], indices_pergunta[-1] + 1)):
+        raise ValueError(MSG_ESTRUTURA)
+
+    if indices_historico and indices_pergunta[0] > 0:
+        bio = bio.clone()
+        for idx_hist in indices_historico:
+            bio[idx_hist] = torch.tensor([10.0, -10.0, -10.0], dtype=bio.dtype, device=bio.device)
+        p0 = indices_pergunta[0]
+        if not torch.allclose(bio[p0], bio[p0, :1].expand(3)):
+            bio[p0, 1] = torch.logsumexp(bio[p0, 1:], dim=-1)
+            bio[p0, 2] = -10.0
+
+    probabilidades_bio = torch.softmax(bio, dim=-1)
+    if not torch.isfinite(probabilidades_bio).all():
         raise ValueError(MSG_ESTRUTURA)
 
     for idx_hist in indices_historico:
@@ -177,6 +188,34 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
         ) / (fim - comeco)
         if confianca_span < limiares.bio:
             raise ValueError(MSG_ESTRUTURA)
+
+    spans_normalizados: list[tuple[int, int]] = []
+    for comeco, fim in spans:
+        while (
+            comeco > 0
+            and mapa[comeco - 1]["fonte"] == "pergunta"
+            and mapa[comeco - 1]["fim"] == mapa[comeco]["inicio"]
+            and mapa[comeco - 1]["texto"][-1:].isalnum()
+            and mapa[comeco]["texto"][:1].isalnum()
+        ):
+            comeco -= 1
+        while (
+            fim < len(mapa)
+            and mapa[fim]["fonte"] == "pergunta"
+            and mapa[fim - 1]["fim"] == mapa[fim]["inicio"]
+            and mapa[fim - 1]["texto"][-1:].isalnum()
+            and mapa[fim]["texto"][:1].isalnum()
+        ):
+            fim += 1
+        while comeco < fim and not mapa[comeco]["texto"].strip(".,;:?! \t\n"):
+            comeco += 1
+        while fim > comeco and not mapa[fim - 1]["texto"].strip(".,;:?! \t\n"):
+            fim -= 1
+        if comeco < fim:
+            spans_normalizados.append((comeco, fim))
+    spans = spans_normalizados
+    if not spans:
+        raise ValueError(MSG_VAZIO)
 
     trechos: list[tuple[int, int, str]] = []
     for comeco, fim in spans:

@@ -1,19 +1,21 @@
-"""Pré-verificação de congelamento; nenhuma inferência ou reserva é aberta aqui.
-
-Protótipo local: não implementa ainda a avaliação de checkpoint do plano.
-"""
+"""Verificação de congelamento e avaliação confirmatória em modo offline."""
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import io
 import json
+import tempfile
 from pathlib import Path
 from types import MappingProxyType
 
 from .avaliacao_nlu_unificado import avaliar_indices, avaliar_indices_estratificados
 from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, validar_anotacao
 from .decodificacao_nlu import LimiaresNLU
+from .inferencia_nlu import prever_entrada
 from .reserva_nlu import verificar_manifesto
+from .treinar_nlu_cli import validar_config
 
 _ARQUIVOS = ("config", "tokenizer", "codigo", "checkpoint", "manifesto")
 _ARQUIVOS_COMPLETOS = ("config", "tokenizer", "tokenizer_config", "special_tokens_map",
@@ -155,3 +157,122 @@ def avaliar_fixtures_congelado(base: Path, arquivos: dict[str, Path], protocolo:
             catalogo, desenho["plano"], referencias, previsoes, semente=desenho["semente"]
         )["finito"]
     return resultado
+
+
+_ARQUIVOS_SNAPSHOT_MODELO = {
+    "modelo_config": "config.json",
+    "tokenizer": "tokenizer.json",
+    "tokenizer_config": "tokenizer_config.json",
+    "special_tokens_map": "special_tokens_map.json",
+}
+
+
+def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
+    """Materializa snapshots verificados em diretório temporário e carrega ModeloNLU offline."""
+    import torch
+    from transformers import AutoConfig, AutoModel, AutoTokenizer
+
+    from .modelo_nlu import ModeloNLU
+
+    faltantes = (set(_ARQUIVOS_SNAPSHOT_MODELO) | {"config", "checkpoint"}) - set(snapshots)
+    if faltantes:
+        raise ValueError(f"snapshots incompletos para carregar checkpoint: {sorted(faltantes)}")
+
+    config_treino = json.loads(snapshots["config"])
+    validar_config(config_treino)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        base_tmp = Path(tmpdir)
+        for chave, nome_arquivo in _ARQUIVOS_SNAPSHOT_MODELO.items():
+            destino = base_tmp / nome_arquivo
+            destino.write_bytes(snapshots[chave])
+            destino.chmod(0o444)
+
+        encoder_config = AutoConfig.from_pretrained(base_tmp, local_files_only=True, trust_remote_code=False)
+        encoder = AutoModel.from_config(encoder_config)
+        tokenizer = AutoTokenizer.from_pretrained(base_tmp, local_files_only=True, use_fast=True)
+        if not getattr(tokenizer, "is_fast", False):
+            raise ValueError("tokenizer fast com offsets é obrigatório")
+
+    checkpoint = torch.load(io.BytesIO(snapshots["checkpoint"]), map_location="cpu", weights_only=False)
+    if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("modelo"), dict):
+        raise ValueError("checkpoint inválido: dicionário de pesos ausente")
+
+    modelo = ModeloNLU(encoder, dimensao=encoder.config.hidden_size)
+    modelo.load_state_dict(checkpoint["modelo"], strict=True)
+    modelo.eval()
+    limite = config_treino["limite"]
+    orcamento_tokens = config_treino["orcamento_tokens"]
+
+    def prever(entrada: EntradaNLU, modelo_ou_limiares=None, limiares=None):
+        alvo_limiares = limiares if limiares is not None else modelo_ou_limiares
+        if alvo_limiares is None:
+            raise ValueError("limiares são obrigatórios para inferência")
+        limiares_validados = (
+            alvo_limiares
+            if isinstance(alvo_limiares, LimiaresNLU)
+            else LimiaresNLU.model_validate(dict(alvo_limiares))
+        )
+        return prever_entrada(
+            modelo,
+            entrada,
+            tokenizer,
+            limite=limite,
+            orcamento_tokens=orcamento_tokens,
+            limiares=limiares_validados,
+        )
+
+    return prever, checkpoint.get("epoca")
+
+
+def criar_preditor_checkpoint(snapshots: dict[str, bytes]):
+    """Retorna preditor offline carregado a partir de snapshots já verificados."""
+    prever, _ = _carregar_preditor_checkpoint(snapshots)
+    return prever
+
+
+def avaliar_checkpoint_congelado(
+    base: Path, arquivos: dict[str, Path], protocolo: Path, *, sha256_protocolo: str
+) -> dict:
+    """Verifica hashes de protocolo/snapshots, carrega checkpoint offline e avalia a amostra."""
+    verificado = verificar_congelamento(arquivos, protocolo, sha256_protocolo=sha256_protocolo)
+    prever, melhor_epoca = _carregar_preditor_checkpoint(verificado["_snapshots"])
+    resultado = avaliar_fixtures_congelado(
+        base, arquivos, protocolo, sha256_protocolo=sha256_protocolo, prever=prever
+    )
+    resultado["modo_avaliacao"] = "checkpoint_congelado_offline"
+    resultado["melhor_epoca_checkpoint"] = melhor_epoca
+    resultado["limitacoes"] = [
+        "Avaliação offline sobre checkpoint congelado sem acesso à internet.",
+        "Resultados dependem do desenho e rotulagem pré-registrados no protocolo; não substituem auditoria humana.",
+    ]
+    return resultado
+
+
+def main(argv: list[str] | None = None) -> dict:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", type=Path, required=True)
+    parser.add_argument("--protocolo", type=Path, required=True)
+    parser.add_argument("--sha256-protocolo", required=True)
+    parser.add_argument("--arquivos", type=Path, required=True)
+    parser.add_argument("--saida", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    mapeamento = json.loads(Path(args.arquivos).read_text(encoding="utf-8"))
+    if not isinstance(mapeamento, dict):
+        raise ValueError("arquivo de mapeamento deve ser um objeto JSON")
+    arquivos = {chave: Path(caminho) for chave, caminho in mapeamento.items()}
+
+    resultado = avaliar_checkpoint_congelado(
+        args.base, arquivos, args.protocolo, sha256_protocolo=args.sha256_protocolo
+    )
+    conteudo = json.dumps(resultado, ensure_ascii=False, indent=2) + "\n"
+    if args.saida is not None:
+        args.saida.parent.mkdir(parents=True, exist_ok=True)
+        args.saida.write_text(conteudo, encoding="utf-8")
+    print(conteudo, end="")
+    return resultado
+
+
+if __name__ == "__main__":
+    main()

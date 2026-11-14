@@ -91,6 +91,23 @@ def _chave(componente):
     return (componente.trecho.fonte, componente.trecho.inicio, componente.trecho.fim)
 
 
+def _chave_selecao_epoca(dev: dict) -> tuple[float, float, float, float]:
+    """Prioriza recall médio das decisões e F1 de spans sobre abstenção por loss."""
+    decisoes = dev.get("decisoes")
+    spans = dev.get("spans")
+    if isinstance(decisoes, dict) and isinstance(spans, dict):
+        recalls = [
+            float(item.get("recall", 0.0))
+            for item in decisoes.values()
+            if isinstance(item, dict) and item.get("total", 0) > 0
+        ]
+        recall_medio = sum(recalls) / len(recalls) if recalls else 0.0
+        f1_spans = float(spans.get("f1", 0.0))
+        exata = float(dev.get("cadeia_exata", {}).get("taxa", 0.0))
+        return (round(recall_medio, 6), round(f1_spans, 6), round(exata, 6), -float(dev["loss"]))
+    return (0.0, 0.0, 0.0, -float(dev["loss"]))
+
+
 def _sem_decay(nome: str) -> bool:
     return (
         nome.endswith(".bias")
@@ -173,10 +190,15 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
         kwargs_treino: dict = {"acumulacao": config["acumulacao"]}
         if pesos_perda is not None:
             kwargs_treino["pesos_perda"] = pesos_perda
+            kwargs_treino["pesos_classes_bio"] = (2.0, 5.0, 1.0)
         if jitter_spans > 0.0:
             kwargs_treino["jitter_spans"] = jitter_spans
             kwargs_treino["semente_jitter"] = int(config.get("semente", 0)) + epoca
-        loss = treinar_epoca_nlu(modelo, treino, otimizador, **kwargs_treino)
+        exemplos_epoca = list(treino)
+        if len(exemplos_epoca) > 1:
+            rng_epoca = random.Random(int(config.get("semente", 0)) + epoca)
+            rng_epoca.shuffle(exemplos_epoca)
+        loss = treinar_epoca_nlu(modelo, exemplos_epoca, otimizador, **kwargs_treino)
         dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidatos[0], **kwargs_dev)
         historico.append({"epoca": epoca, "loss_treino": loss, "desenvolvimento": dev})
         checkpoint = {"epoca": epoca, "modelo": copy.deepcopy(modelo.state_dict()),
@@ -186,7 +208,7 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
                       "config": config, "hashes": hashes, "versoes": versoes,
                       "desenvolvimento": dev, "supervisao": "spans_ouro_apenas_no_treino"}
         torch.save(checkpoint, saida / "ultimo.pt")
-        if melhor is None or dev["loss"] < melhor["desenvolvimento"]["loss"]:
+        if melhor is None or _chave_selecao_epoca(dev) > _chave_selecao_epoca(melhor["desenvolvimento"]):
             melhor = checkpoint
     modelo.load_state_dict(melhor["modelo"])
     avaliacoes = []

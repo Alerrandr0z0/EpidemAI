@@ -42,6 +42,7 @@ def perda_multitarefa(
     alvos: dict[str, torch.Tensor],
     *,
     pesos: dict[str, float] | None = None,
+    pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
 ) -> torch.Tensor:
     """Soma ponderada das médias de BIO, decisão e dependências; desconhecido é mascarado."""
     pesos_validos = validar_pesos_perda(pesos) if pesos is not None else {}
@@ -51,6 +52,16 @@ def perda_multitarefa(
     alvo_bio = alvos["bio"].long()
     alvo_decisao = alvos["decisoes"].long()
     alvo_dependencia = alvos["dependencias"].float()
+
+    peso_bio_tensor = None
+    if pesos_classes_bio is not None:
+        valores_bio = list(pesos_classes_bio)
+        if len(valores_bio) != 3 or any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0
+            for v in valores_bio
+        ):
+            raise ValueError("pesos_classes_bio deve conter três números finitos positivos")
+        peso_bio_tensor = torch.tensor(valores_bio, dtype=bio.dtype, device=bio.device)
 
     if alvo_bio.ndim != 1 or alvo_decisao.ndim != 1 or alvo_dependencia.ndim != 2:
         raise ValueError("alvos devem ter uma dimensão, exceto dependências")
@@ -66,7 +77,9 @@ def perda_multitarefa(
         raise ValueError("formas incompatíveis em dependências")
 
     if alvo_bio.numel():
-        perda_bio = F.cross_entropy(bio, alvo_bio, ignore_index=-100, reduction="none")
+        perda_bio = F.cross_entropy(
+            bio, alvo_bio, weight=peso_bio_tensor, ignore_index=-100, reduction="none",
+        )
         termo_bio = _media_mascarada(perda_bio, alvo_bio != -100)
     else:
         termo_bio = bio.sum() * 0.0
@@ -147,6 +160,7 @@ def treinar_epoca_nlu(
     *,
     acumulacao: int = 1,
     pesos_perda: dict[str, float] | None = None,
+    pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
     jitter_spans: float = 0.0,
     semente_jitter: int = 0,
 ) -> float:
@@ -185,14 +199,18 @@ def treinar_epoca_nlu(
         if not ((alvos["bio"] != -100).any() or (alvos["decisoes"] != -100).any() or mascara_dep.any()):
             raise ValueError("exemplo sem supervisão")
         saidas = modelo(**entradas, spans=exemplo["spans"])
-        perda = perda_multitarefa(saidas, alvos, pesos=pesos_perda)
+        perda = perda_multitarefa(
+            saidas, alvos, pesos=pesos_perda, pesos_classes_bio=pesos_classes_bio,
+        )
         if jitter_spans > 0.0 and exemplo["spans"]:
             spans_jitter = _perturbar_spans_pergunta(
                 exemplo["spans"], exemplo.get("tokens", exemplo), rng,
             )
             if spans_jitter != exemplo["spans"]:
                 saidas_jitter = modelo(**entradas, spans=spans_jitter)
-                perda_jitter = perda_multitarefa(saidas_jitter, alvos, pesos=pesos_perda)
+                perda_jitter = perda_multitarefa(
+                    saidas_jitter, alvos, pesos=pesos_perda, pesos_classes_bio=pesos_classes_bio,
+                )
                 perda = (1.0 - float(jitter_spans)) * perda + float(jitter_spans) * perda_jitter
         if not torch.isfinite(perda):
             raise ValueError("perda de treino não finita")

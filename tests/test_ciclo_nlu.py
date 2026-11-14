@@ -64,3 +64,31 @@ def test_criar_otimizador_nlu_separa_taxa_encoder_e_cabecas():
     assert param_para_grupo[id(modelo.decisao.bias)] == (5e-4, 0.0)
     assert param_para_grupo[id(modelo.projecao_span[2].weight)] == (5e-4, 0.0)
     assert param_para_grupo[id(modelo.dependencia_bilinear.weight)] == (5e-4, 0.01)
+
+
+def test_chave_selecao_epoca_prioriza_recall_e_f1_sobre_abstencao_total():
+    from experiments.dataset_analitico.ciclo_nlu import _chave_selecao_epoca
+
+    epoca_colapso = {
+        "loss": 1.98,
+        "spans": {"tp": 0, "fp": 0, "fn": 30, "precisao": 0.0, "recall": 0.0, "f1": 0.0},
+        "cadeia_exata": {"acertos": 1, "total": 24, "taxa": 0.0417},
+        "decisoes": {
+            "executar": {"total": 12, "recall": 0.0},
+            "clarificar": {"total": 5, "recall": 0.0},
+            "fora_escopo": {"total": 6, "recall": 0.0},
+            "nao_respondível": {"total": 7, "recall": 0.0},
+        },
+    }
+    epoca_aprendeu = {
+        "loss": 2.34,
+        "spans": {"tp": 9, "fp": 9, "fn": 21, "precisao": 0.5, "recall": 0.3, "f1": 0.375},
+        "cadeia_exata": {"acertos": 4, "total": 24, "taxa": 0.1667},
+        "decisoes": {
+            "executar": {"total": 12, "recall": 0.083},
+            "clarificar": {"total": 5, "recall": 0.0},
+            "fora_escopo": {"total": 6, "recall": 0.5},
+            "nao_respondível": {"total": 7, "recall": 0.0},
+        },
+    }
+    assert _chave_selecao_epoca(epoca_aprendeu) > _chave_selecao_epoca(epoca_colapso)

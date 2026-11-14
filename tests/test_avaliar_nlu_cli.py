@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from experiments.dataset_analitico.avaliar_nlu_cli import avaliar_fixtures_congelado, verificar_congelamento
+from experiments.dataset_analitico.avaliar_nlu_cli import (
+    avaliar_checkpoint_congelado,
+    avaliar_fixtures_congelado,
+    criar_preditor_checkpoint,
+    main as cli_main,
+    verificar_congelamento,
+)
 from test_contrato_nlu_unificado import anotacao, componente
 from test_populacao_nlu import catalogo_exemplo
 
@@ -339,3 +345,151 @@ def test_classe_diferente_do_catalogo_aborta_antes_de_qualquer_predicao(tmp_path
                                    sha256_protocolo=sha(protocolo.read_bytes()),
                                    prever=lambda *args: chamadas.append(True))
     assert chamadas == []
+
+
+def _preparar_checkpoint_real_sintetico(tmp_path: Path):
+    import torch
+    from tokenizers import Tokenizer
+    from tokenizers.models import WordLevel
+    from tokenizers.pre_tokenizers import Whitespace
+    from tokenizers.processors import TemplateProcessing
+    from transformers import DebertaV2Config, DebertaV2Model, PreTrainedTokenizerFast
+
+    from experiments.dataset_analitico.contrato_nlu_unificado import EntradaNLU
+    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from experiments.dataset_analitico.populacao_nlu import dimensionar_avaliacao, sortear_familias
+
+    modelo_dir = tmp_path / "modelo_src"
+    modelo_dir.mkdir()
+    vocab = {"[UNK]": 0, "[CLS]": 1, "[SEP]": 2, "[PAD]": 3, "Óbito": 4, "em": 5, "2022": 6}
+    tok = Tokenizer(WordLevel(vocab, unk_token="[UNK]"))
+    tok.pre_tokenizer = Whitespace()
+    tok.post_processor = TemplateProcessing(
+        single="[CLS] $A [SEP]",
+        pair="[CLS] $A [SEP] $B:1 [SEP]:1",
+        special_tokens=[("[CLS]", 1), ("[SEP]", 2)],
+    )
+    fast_tok = PreTrainedTokenizerFast(
+        tokenizer_object=tok, unk_token="[UNK]", cls_token="[CLS]", sep_token="[SEP]", pad_token="[PAD]"
+    )
+    fast_tok.save_pretrained(modelo_dir)
+    if not (modelo_dir / "special_tokens_map.json").exists():
+        (modelo_dir / "special_tokens_map.json").write_text(
+            json.dumps({"cls_token": "[CLS]", "sep_token": "[SEP]", "pad_token": "[PAD]", "unk_token": "[UNK]"}),
+            encoding="utf-8",
+        )
+
+    cfg = DebertaV2Config(
+        vocab_size=len(vocab),
+        hidden_size=8,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=16,
+    )
+    cfg.save_pretrained(modelo_dir)
+    modelo = ModeloNLU(DebertaV2Model(cfg), dimensao=8)
+    ckpt_path = tmp_path / "melhor.pt"
+    torch.save({"epoca": 3, "modelo": modelo.state_dict()}, ckpt_path)
+
+    limiares = {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.1}
+    config_treino = {
+        "modelo": "sintetico/debertinha",
+        "revisao": "rev-1",
+        "epocas": 3,
+        "taxa": 1e-4,
+        "acumulacao": 1,
+        "limite": 64,
+        "orcamento_tokens": 128,
+        "semente": 42,
+        "candidatos_limiares": [limiares],
+    }
+    config_path = tmp_path / "config_treino.json"
+    config_path.write_text(json.dumps(config_treino), encoding="utf-8")
+    codigo_path = tmp_path / "inferencia_nlu.py"
+    codigo_path.write_text("# codigo congelado\n", encoding="utf-8")
+
+    catalogo = catalogo_exemplo()
+    plano = dimensionar_avaliacao(catalogo)
+    familias = sortear_familias(catalogo, plano, semente=42)
+    ouro = [
+        anotacao([componente("c", "Óbito", 0, 5, decisao=f["decisao_indice"])])
+        .model_copy(update={"id": f"pedido-{i}", "familia_id": f["chave_semantica"],
+                            "entrada": EntradaNLU(pergunta="Óbito em 2022", historico=[])})
+        for i, f in enumerate(familias)
+    ]
+    dados = "".join(a.model_dump_json() + "\n" for a in ouro).encode()
+    (tmp_path / "amostra.jsonl").write_bytes(dados)
+    manifesto = {
+        "versao": "1.0.0",
+        "arquivos": [
+            {
+                "papel": "confirmatorio",
+                "caminho": "amostra.jsonl",
+                "sha256": sha(dados),
+                "ids": [a.id for a in ouro],
+                "familias": [a.familia_id for a in ouro],
+            }
+        ],
+    }
+    manifesto_path = tmp_path / "manifesto.json"
+    manifesto_path.write_text(json.dumps(manifesto), encoding="utf-8")
+    catalogo_path = tmp_path / "catalogo.json"
+    catalogo_path.write_text(json.dumps(catalogo, ensure_ascii=False), encoding="utf-8")
+
+    caminhos = {
+        "config": config_path,
+        "tokenizer": modelo_dir / "tokenizer.json",
+        "tokenizer_config": modelo_dir / "tokenizer_config.json",
+        "special_tokens_map": modelo_dir / "special_tokens_map.json",
+        "modelo_config": modelo_dir / "config.json",
+        "codigo": codigo_path,
+        "catalogo": catalogo_path,
+        "checkpoint": ckpt_path,
+        "manifesto": manifesto_path,
+    }
+    lb = json.dumps(limiares, sort_keys=True, separators=(",", ":")).encode()
+    protocolo_obj = {
+        "versao": "1.2.0",
+        "hashes": {k: sha(p.read_bytes()) for k, p in caminhos.items()},
+        "limiares": limiares,
+        "sha256_limiares": sha(lb),
+        "desenho_amostral": {"plano": plano, "semente": 42, "ids_secundarios": []},
+    }
+    protocolo_path = tmp_path / "protocolo.json"
+    protocolo_path.write_text(json.dumps(protocolo_obj, ensure_ascii=False), encoding="utf-8")
+    return caminhos, protocolo_path, sha(protocolo_path.read_bytes()), ouro
+
+
+def test_criar_preditor_checkpoint_executa_offline_em_duas_ou_tres_assinaturas(tmp_path):
+    caminhos, protocolo_path, sha_prot, ouro = _preparar_checkpoint_real_sintetico(tmp_path)
+    verificado = verificar_congelamento(caminhos, protocolo_path, sha256_protocolo=sha_prot)
+    prever = criar_preditor_checkpoint(verificado["_snapshots"])
+    pred2 = prever(ouro[0].entrada, verificado["_limiares"])
+    pred3 = prever(ouro[0].entrada, {"ignorado": b""}, verificado["_limiares"])
+    assert pred2.entrada == ouro[0].entrada
+    assert pred3.entrada == ouro[0].entrada
+
+
+def test_avaliar_checkpoint_congelado_e_cli_main_geram_resultado_auditavel(tmp_path):
+    caminhos, protocolo_path, sha_prot, _ = _preparar_checkpoint_real_sintetico(tmp_path)
+    resultado = avaliar_checkpoint_congelado(tmp_path, caminhos, protocolo_path, sha256_protocolo=sha_prot)
+    assert resultado["modo_avaliacao"] == "checkpoint_congelado_offline"
+    assert resultado["melhor_epoca_checkpoint"] == 3
+    assert resultado["tokenizer_snapshot_completo"] is True
+    assert resultado["falhas"] == []
+    assert resultado["avaliacao"]["falhas_tecnicas"] == 0
+    assert resultado["finito"]["decisoes"]["executar"]["total"] == 4
+
+    mapa_path = tmp_path / "arquivos.json"
+    mapa_path.write_text(json.dumps({k: str(v) for k, v in caminhos.items()}), encoding="utf-8")
+    saida_path = tmp_path / "sub" / "resultado.json"
+    cli_main([
+        "--base", str(tmp_path),
+        "--protocolo", str(protocolo_path),
+        "--sha256-protocolo", sha_prot,
+        "--arquivos", str(mapa_path),
+        "--saida", str(saida_path),
+    ])
+    salvo = json.loads(saida_path.read_text(encoding="utf-8"))
+    assert salvo["sha256_protocolo"] == sha_prot
+    assert salvo["melhor_epoca_checkpoint"] == 3

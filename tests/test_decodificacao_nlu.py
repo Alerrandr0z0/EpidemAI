@@ -210,3 +210,38 @@ def test_historico_incerto_nao_derruba_pergunta_confiante():
     )
     assert len(previsao.componentes) == 1
     assert previsao.componentes[0].trecho.texto == "Óbito em SP"
+
+
+def test_extrair_spans_apara_pontuacao_borda_e_alinha_subwords_e_historico():
+    class TokenizerSubword(TokenizerFalso):
+        def __call__(self, texto, **kwargs):
+            if texto == "Casos em SP?":
+                return {
+                    "input_ids": [11, 12, 13, 14, 15],
+                    "offset_mapping": [(0, 2), (2, 5), (6, 8), (9, 11), (11, 12)],
+                }
+            return super().__call__(texto, **kwargs)
+
+    entrada = EntradaNLU(pergunta="Casos em SP?", historico=["Turno"])
+    tokens = preparar_entrada(entrada, TokenizerSubword(), limite=32, orcamento_tokens=200)
+    # historico ("Turno"): logit B alto espúrio; pergunta: "Ca" (O), "sos" (B), "em" (I), "SP" (I), "?" (I)
+    bio = logits_bio([1, 0, 1, 2, 2, 2])
+    previsao = decodificar(
+        entrada,
+        tokens,
+        saidas(bio, logits_decisoes([0]), logits_dependencias([[0.0]])),
+        LIMIARES,
+    )
+    assert len(previsao.componentes) == 1
+    assert previsao.componentes[0].trecho.texto == "Casos em SP"
+
+    # Quando p0 tem maior massa em I com histórico presente, concentra em B sem derrubar o span
+    bio_i_inicio = logits_bio([2, 2, 2, 2, 2, 0])
+    prev_i = decodificar(
+        entrada,
+        tokens,
+        saidas(bio_i_inicio, logits_decisoes([0]), logits_dependencias([[0.0]])),
+        LIMIARES,
+    )
+    assert len(prev_i.componentes) == 1
+    assert prev_i.componentes[0].trecho.texto == "Casos em SP"
