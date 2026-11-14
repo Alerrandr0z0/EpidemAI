@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import random
 from collections.abc import Callable
 
 import torch
@@ -13,14 +14,37 @@ from .decodificacao_nlu import LimiaresNLU
 from .tokens_nlu import preparar_entrada
 
 
+_CHAVES_PESO = {"bio", "decisao", "dependencia"}
+
+
+def validar_pesos_perda(pesos: dict[str, float], *, exigir_nao_vazio: bool = False) -> dict[str, float]:
+    """Valida dicionário de pesos para as três parcelas da perda multitarefa."""
+    if not isinstance(pesos, dict) or (exigir_nao_vazio and not pesos):
+        raise ValueError("pesos de perda inválidos")
+    if not set(pesos) <= _CHAVES_PESO:
+        raise ValueError("pesos de perda inválidos")
+    validados: dict[str, float] = {}
+    for chave, valor in pesos.items():
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or valor <= 0:
+            raise ValueError("pesos de perda inválidos")
+        validados[chave] = float(valor)
+    return validados
+
+
 def _media_mascarada(valores: torch.Tensor, mascara: torch.Tensor) -> torch.Tensor:
     if not bool(mascara.any()):
         return valores.sum() * 0.0
     return valores[mascara].mean()
 
 
-def perda_multitarefa(saidas: dict[str, torch.Tensor], alvos: dict[str, torch.Tensor]) -> torch.Tensor:
-    """Soma as médias de BIO, decisão e dependências; desconhecido é mascarado."""
+def perda_multitarefa(
+    saidas: dict[str, torch.Tensor],
+    alvos: dict[str, torch.Tensor],
+    *,
+    pesos: dict[str, float] | None = None,
+) -> torch.Tensor:
+    """Soma ponderada das médias de BIO, decisão e dependências; desconhecido é mascarado."""
+    pesos_validos = validar_pesos_perda(pesos) if pesos is not None else {}
     bio = saidas["bio"]
     decisoes = saidas["decisoes"]
     dependencias = saidas["dependencias"]
@@ -65,15 +89,81 @@ def perda_multitarefa(saidas: dict[str, torch.Tensor], alvos: dict[str, torch.Te
     else:
         termo_dependencia = dependencias.sum() * 0.0
 
-    return termo_bio + termo_decisao + termo_dependencia
+    return (
+        pesos_validos.get("bio", 1.0) * termo_bio
+        + pesos_validos.get("decisao", 1.0) * termo_decisao
+        + pesos_validos.get("dependencia", 1.0) * termo_dependencia
+    )
+
+
+def _perturbar_spans_pergunta(
+    spans: list[tuple[int, int]], tokens: dict, gerador: random.Random,
+) -> list[tuple[int, int]]:
+    """Perturba bordas de spans dentro da pergunta sem criar sobreposição."""
+    if not spans:
+        return []
+    if "mapa_tokens" in tokens:
+        pergunta = [
+            item["global"]
+            for bloco in tokens["mapa_tokens"]
+            for item in bloco
+            if item is not None and item.get("fonte") == "pergunta"
+        ]
+        if not pergunta:
+            return list(spans)
+        min_q, max_q = min(pergunta), max(pergunta) + 1
+    else:
+        ordem = tokens["ordem_global"]
+        validos = ordem[ordem >= 0]
+        if not validos.numel():
+            return list(spans)
+        min_q, max_q = int(validos.min().item()), int(validos.max().item()) + 1
+
+    perturbados: list[tuple[int, int]] = []
+    fim_anterior = min_q
+    for idx, (inicio, fim) in enumerate(spans):
+        limite_superior = spans[idx + 1][0] if idx + 1 < len(spans) else max_q
+        novo_inicio, novo_fim = inicio, fim
+        if fim - inicio >= 2:
+            candidatos = [
+                (inicio + delta, fim) for delta in (-1, 1)
+            ] + [
+                (inicio, fim + delta) for delta in (-1, 1)
+            ]
+            gerador.shuffle(candidatos)
+            for cand_inicio, cand_fim in candidatos:
+                if fim_anterior <= cand_inicio < cand_fim <= limite_superior:
+                    novo_inicio, novo_fim = cand_inicio, cand_fim
+                    break
+        perturbados.append((novo_inicio, novo_fim))
+        fim_anterior = novo_fim
+    return perturbados
 
 
 def treinar_epoca_nlu(
-    modelo, exemplos: list[dict], otimizador, *, acumulacao: int = 1,
+    modelo,
+    exemplos: list[dict],
+    otimizador,
+    *,
+    acumulacao: int = 1,
+    pesos_perda: dict[str, float] | None = None,
+    jitter_spans: float = 0.0,
+    semente_jitter: int = 0,
 ) -> float:
     """Uma época com acumulação; a cauda parcial recebe o fator de correção."""
     if isinstance(acumulacao, bool) or not isinstance(acumulacao, int) or acumulacao < 1:
         raise ValueError("acumulação deve ser inteiro >= 1")
+    if (
+        isinstance(jitter_spans, bool)
+        or not isinstance(jitter_spans, (int, float))
+        or not math.isfinite(jitter_spans)
+        or not 0.0 <= jitter_spans < 1.0
+    ):
+        raise ValueError("jitter_spans deve estar em [0, 1)")
+    if isinstance(semente_jitter, bool) or not isinstance(semente_jitter, int):
+        raise ValueError("semente_jitter deve ser inteiro")
+    if pesos_perda is not None:
+        validar_pesos_perda(pesos_perda)
     if not exemplos:
         raise ValueError("treino vazio")
 
@@ -82,6 +172,7 @@ def treinar_epoca_nlu(
     otimizador.zero_grad(set_to_none=True)
     perdas: list[float] = []
     passos = 0
+    rng = random.Random(semente_jitter)
 
     for exemplo in exemplos:
         entradas = {
@@ -94,7 +185,15 @@ def treinar_epoca_nlu(
         if not ((alvos["bio"] != -100).any() or (alvos["decisoes"] != -100).any() or mascara_dep.any()):
             raise ValueError("exemplo sem supervisão")
         saidas = modelo(**entradas, spans=exemplo["spans"])
-        perda = perda_multitarefa(saidas, alvos)
+        perda = perda_multitarefa(saidas, alvos, pesos=pesos_perda)
+        if jitter_spans > 0.0 and exemplo["spans"]:
+            spans_jitter = _perturbar_spans_pergunta(
+                exemplo["spans"], exemplo.get("tokens", exemplo), rng,
+            )
+            if spans_jitter != exemplo["spans"]:
+                saidas_jitter = modelo(**entradas, spans=spans_jitter)
+                perda_jitter = perda_multitarefa(saidas_jitter, alvos, pesos=pesos_perda)
+                perda = (1.0 - float(jitter_spans)) * perda + float(jitter_spans) * perda_jitter
         if not torch.isfinite(perda):
             raise ValueError("perda de treino não finita")
         (perda / acumulacao).backward()

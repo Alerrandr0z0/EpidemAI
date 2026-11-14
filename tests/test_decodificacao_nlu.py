@@ -157,3 +157,56 @@ def test_ciclo_profundo_dentro_do_orcamento_esclarece_sem_recursao():
                           saidas(logits_bio([1] * n), logits_decisoes([0] * n), dep), LIMIARES)
     assert previsao.componentes == []
     assert "ciclo" in previsao.esclarecimento.lower()
+
+
+def test_viterbi_recupera_borda_com_lookahead():
+    pergunta = "Óbito em SP"
+    tokens = tokens_de(pergunta)
+    bio = torch.log(torch.tensor([
+        [0.45, 0.42, 0.13],
+        [0.01, 0.01, 0.98],
+        [0.01, 0.01, 0.98],
+    ]))
+    previsao = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        tokens,
+        saidas(bio, logits_decisoes([0]), logits_dependencias([[0.0]])),
+        LIMIARES,
+    )
+    assert len(previsao.componentes) == 1
+    assert previsao.componentes[0].trecho.texto == "Óbito em SP"
+
+
+def test_viterbi_suprime_transicao_o_para_i_isolada():
+    pergunta = "Óbito de e casos"
+    tokens = tokens_de(pergunta)
+    bio = torch.log(torch.tensor([
+        [0.01, 0.98, 0.01],
+        [0.98, 0.01, 0.01],
+        [0.46, 0.04, 0.50],
+        [0.01, 0.98, 0.01],
+    ]))
+    previsao = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        tokens,
+        saidas(bio, logits_decisoes([0, 0]), logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])),
+        LIMIARES,
+    )
+    assert [c.trecho.texto for c in previsao.componentes] == ["Óbito", "casos"]
+
+
+def test_historico_incerto_nao_derruba_pergunta_confiante():
+    entrada = EntradaNLU(pergunta="Óbito em SP", historico=["Turno anterior"])
+    tokens = preparar_entrada(entrada, TokenizerFalso(), limite=32, orcamento_tokens=200)
+    bio = torch.cat([
+        torch.zeros(2, 3),
+        logits_bio([1, 2, 2]),
+    ], dim=0)
+    previsao = decodificar(
+        entrada,
+        tokens,
+        saidas(bio, logits_decisoes([0]), logits_dependencias([[0.0]])),
+        LIMIARES,
+    )
+    assert len(previsao.componentes) == 1
+    assert previsao.componentes[0].trecho.texto == "Óbito em SP"

@@ -88,3 +88,31 @@ def test_sem_spans_retorna_tensores_vazios():
     assert saidas["decisoes"].shape == (0, 4)
     assert saidas["dependencias"].shape == (0, 0)
     assert saidas["bio"].shape == (8, 3)
+
+
+def test_span_pooling_sensivel_a_bordas_e_biaffine_gradiente():
+    import torch
+
+    torch.manual_seed(7)
+    entrada = preparar(pergunta="alfa beta gama gama beta alfa", limite=16)
+    modelo = ModeloNLU(encoder=EncoderFalso(), dimensao=8)
+
+    saidas = modelo(
+        input_ids=entrada["input_ids"],
+        attention_mask=entrada["attention_mask"],
+        ordem_global=entrada["ordem_global"],
+        spans=[(0, 3), (3, 6)],
+    )
+
+    assert not torch.allclose(saidas["decisoes"][0], saidas["decisoes"][1])
+
+    perda = sum(saida.sum() for saida in saidas.values())
+    perda.backward()
+    assert modelo.projecao_span[0].weight.grad is not None
+    assert modelo.projecao_span[0].weight.grad.abs().sum() > 0
+    assert modelo.proj_dependente.weight.grad is not None
+    assert modelo.proj_dependente.weight.grad.abs().sum() > 0
+    assert modelo.proj_prerequisito.weight.grad is not None
+    assert modelo.proj_prerequisito.weight.grad.abs().sum() > 0
+    assert modelo.dependencia_bilinear.weight.grad is not None
+    assert modelo.dependencia_bilinear.weight.grad.abs().sum() > 0

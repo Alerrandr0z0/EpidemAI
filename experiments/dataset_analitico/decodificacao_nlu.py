@@ -76,8 +76,34 @@ def _tem_ciclo(quantidade: int, arestas: list[tuple[int, int]]) -> bool:
         return True
 
 
+def _decodificar_bio_viterbi(log_probs: torch.Tensor) -> list[int]:
+    """Decodifica sequência BIO respeitando transições válidas via Viterbi."""
+    comprimento = log_probs.shape[0]
+    if comprimento == 0:
+        return []
+    penalidade = -1e9
+    viterbi = torch.empty((comprimento, 3), dtype=log_probs.dtype, device=log_probs.device)
+    backpointers = torch.zeros((comprimento, 3), dtype=torch.long, device=log_probs.device)
+
+    mascara_inicio = torch.tensor([0.0, 0.0, penalidade], dtype=log_probs.dtype, device=log_probs.device)
+    viterbi[0] = log_probs[0] + mascara_inicio
+
+    transicao = torch.zeros((3, 3), dtype=log_probs.dtype, device=log_probs.device)
+    transicao[0, 2] = penalidade
+
+    for t in range(1, comprimento):
+        scores = viterbi[t - 1].unsqueeze(1) + transicao + log_probs[t].unsqueeze(0)
+        viterbi[t], backpointers[t] = scores.max(dim=0)
+
+    caminho = [int(viterbi[-1].argmax().item())]
+    for t in range(comprimento - 1, 0, -1):
+        caminho.append(int(backpointers[t, caminho[-1]].item()))
+    caminho.reverse()
+    return caminho
+
+
 def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU) -> list[tuple[int, int]]:
-    """Valida BIO sem reparação; retorna índices globais de tokens ou erro."""
+    """Valida BIO via Viterbi restrito; retorna índices globais de tokens ou erro."""
     if tokens.get("excesso"):
         raise ValueError(MSG_EXCESSO)
     mapa = [
@@ -97,10 +123,33 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
     probabilidades_bio = torch.softmax(bio, dim=-1)
     if not torch.isfinite(probabilidades_bio).all():
         raise ValueError(MSG_ESTRUTURA)
-    if float(probabilidades_bio.max(dim=-1).values.min()) < limiares.bio:
+
+    indices_historico = [i for i, item in enumerate(mapa) if item["fonte"] != "pergunta"]
+    indices_pergunta = [i for i, item in enumerate(mapa) if item["fonte"] == "pergunta"]
+    if not indices_pergunta:
+        raise ValueError(MSG_ESTRUTURA)
+    if indices_pergunta != list(range(indices_pergunta[0], indices_pergunta[-1] + 1)):
         raise ValueError(MSG_ESTRUTURA)
 
-    rotulos = probabilidades_bio.argmax(dim=-1).tolist()
+    for idx_hist in indices_historico:
+        if (
+            int(probabilidades_bio[idx_hist].argmax().item()) in (1, 2)
+            and float(probabilidades_bio[idx_hist].max().item()) >= limiares.bio
+        ):
+            raise ValueError(MSG_ESTRUTURA)
+
+    rotulos_pergunta = _decodificar_bio_viterbi(torch.log_softmax(bio[indices_pergunta], dim=-1))
+    probs_caminho = [
+        float(probabilidades_bio[idx_global, rotulo].item())
+        for idx_global, rotulo in zip(indices_pergunta, rotulos_pergunta, strict=True)
+    ]
+    if min(probs_caminho) < max(limiares.bio * 0.5, 1e-6) or (sum(probs_caminho) / len(probs_caminho)) < limiares.bio:
+        raise ValueError(MSG_ESTRUTURA)
+
+    rotulos = [0] * len(mapa)
+    for idx_global, rotulo in zip(indices_pergunta, rotulos_pergunta, strict=True):
+        rotulos[idx_global] = rotulo
+
     spans: list[tuple[int, int]] = []
     inicio = None
     for posicao, rotulo in enumerate(rotulos):
@@ -120,6 +169,14 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
 
     if not spans:
         raise ValueError(MSG_VAZIO)
+
+    for comeco, fim in spans:
+        confianca_span = sum(
+            float(probabilidades_bio[pos, rotulos[pos]].item())
+            for pos in range(comeco, fim)
+        ) / (fim - comeco)
+        if confianca_span < limiares.bio:
+            raise ValueError(MSG_ESTRUTURA)
 
     trechos: list[tuple[int, int, str]] = []
     for comeco, fim in spans:

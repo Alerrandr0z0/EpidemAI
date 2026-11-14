@@ -16,7 +16,13 @@ from .treino_nlu import calibrar_limiares, perda_multitarefa, treinar_epoca_nlu
 
 
 @torch.no_grad()
-def avaliar_desenvolvimento(modelo, exemplos: list[dict], limiares: LimiaresNLU) -> dict:
+def avaliar_desenvolvimento(
+    modelo,
+    exemplos: list[dict],
+    limiares: LimiaresNLU,
+    *,
+    pesos_perda: dict[str, float] | None = None,
+) -> dict:
     """Loss end-to-end: BIO + cabeças em spans previstos + penalidade de omissão.
 
     Spans não associados não recebem rótulo fictício. Cada FN/FP acrescenta
@@ -69,7 +75,7 @@ def avaliar_desenvolvimento(modelo, exemplos: list[dict], limiares: LimiaresNLU)
                      "dependencias": saidas["dependencias"] if n else saidas["bio"].new_empty((0, 0))}
         alvos = {"bio": exemplo["alvos"]["bio"].to(device), "decisoes": alvos_decisao,
                  "dependencias": alvos_dep}
-        loss = float(perda_multitarefa(completas, alvos))
+        loss = float(perda_multitarefa(completas, alvos, pesos=pesos_perda))
         faltas = len(por_span) + len(spans) - 2 * len(associados)
         loss += faltas * math.log(4) / max(1, len(por_span))
         if not math.isfinite(loss):
@@ -85,6 +91,64 @@ def _chave(componente):
     return (componente.trecho.fonte, componente.trecho.inicio, componente.trecho.fim)
 
 
+def _sem_decay(nome: str) -> bool:
+    return (
+        nome.endswith(".bias")
+        or nome == "bias"
+        or "LayerNorm" in nome
+        or "layernorm" in nome.lower()
+        or "layer_norm" in nome.lower()
+        or "projecao_span.2" in nome
+    )
+
+
+def criar_otimizador_nlu(modelo, config: dict) -> torch.optim.Optimizer:
+    """Cria AdamW com taxas separadas para encoder e cabeças e decay seletivo."""
+    taxa = float(config["taxa"])
+    taxa_cabecas = float(config.get("taxa_cabecas", taxa))
+    weight_decay = float(config.get("weight_decay", 0.0))
+    if not math.isfinite(taxa) or taxa <= 0:
+        raise ValueError("taxa deve ser finita e positiva")
+    if not math.isfinite(taxa_cabecas) or taxa_cabecas <= 0:
+        raise ValueError("taxa_cabecas deve ser finita e positiva")
+    if not math.isfinite(weight_decay) or weight_decay < 0:
+        raise ValueError("weight_decay deve ser finito e não negativo")
+
+    if hasattr(modelo, "encoder") and (taxa_cabecas != taxa or weight_decay > 0.0):
+        params_norm = {
+            id(param)
+            for modulo in modelo.modules()
+            if isinstance(modulo, torch.nn.LayerNorm)
+            for param in modulo.parameters(recurse=False)
+        }
+        encoder_com_decay, encoder_sem_decay = [], []
+        cabecas_com_decay, cabecas_sem_decay = [], []
+        for nome, param in modelo.named_parameters():
+            if not param.requires_grad:
+                continue
+            eh_encoder = nome.startswith("encoder.")
+            sem_decay = id(param) in params_norm or _sem_decay(nome) or weight_decay == 0.0
+            if eh_encoder:
+                (encoder_sem_decay if sem_decay else encoder_com_decay).append(param)
+            else:
+                (cabecas_sem_decay if sem_decay else cabecas_com_decay).append(param)
+
+        grupos = []
+        for params, lr_grupo, wd_grupo in (
+            (encoder_com_decay, taxa, weight_decay),
+            (encoder_sem_decay, taxa, 0.0),
+            (cabecas_com_decay, taxa_cabecas, weight_decay),
+            (cabecas_sem_decay, taxa_cabecas, 0.0),
+        ):
+            if params:
+                grupos.append({"params": params, "lr": lr_grupo, "weight_decay": wd_grupo})
+        if not grupos:
+            raise ValueError("modelo sem parâmetros treináveis")
+        return torch.optim.AdamW(grupos)
+
+    return torch.optim.AdamW(modelo.parameters(), lr=taxa, weight_decay=weight_decay)
+
+
 def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
                 config: dict, saida: Path, hashes: dict) -> dict:
     if not treino or not desenvolvimento:
@@ -93,7 +157,10 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
     if any(saida.iterdir()):
         raise ValueError("saída não está vazia")
     candidatos = [LimiaresNLU.model_validate(c) for c in config["candidatos_limiares"]]
-    otimizador = torch.optim.AdamW(modelo.parameters(), lr=config["taxa"])
+    otimizador = criar_otimizador_nlu(modelo, config)
+    pesos_perda = config.get("pesos_perda")
+    jitter_spans = float(config.get("jitter_spans", 0.0))
+    kwargs_dev = {"pesos_perda": pesos_perda} if pesos_perda is not None else {}
     historico = []
     melhor = None
     versoes = {"python": platform.python_version(), "torch": str(torch.__version__)}
@@ -103,8 +170,14 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
     except PackageNotFoundError:
         versoes["transformers"] = None
     for epoca in range(1, config["epocas"] + 1):
-        loss = treinar_epoca_nlu(modelo, treino, otimizador, acumulacao=config["acumulacao"])
-        dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidatos[0])
+        kwargs_treino: dict = {"acumulacao": config["acumulacao"]}
+        if pesos_perda is not None:
+            kwargs_treino["pesos_perda"] = pesos_perda
+        if jitter_spans > 0.0:
+            kwargs_treino["jitter_spans"] = jitter_spans
+            kwargs_treino["semente_jitter"] = int(config.get("semente", 0)) + epoca
+        loss = treinar_epoca_nlu(modelo, treino, otimizador, **kwargs_treino)
+        dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidatos[0], **kwargs_dev)
         historico.append({"epoca": epoca, "loss_treino": loss, "desenvolvimento": dev})
         checkpoint = {"epoca": epoca, "modelo": copy.deepcopy(modelo.state_dict()),
                       "otimizador": copy.deepcopy(otimizador.state_dict()),
@@ -119,7 +192,7 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
     avaliacoes = []
 
     def avaliar(candidato):
-        dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidato)
+        dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidato, **kwargs_dev)
         avaliacoes.append({"limiares": candidato.model_dump(), "metricas": dev})
         return {"execucoes_indevidas": dev["execucoes_indevidas"],
                 "cadeia_exata": dev["cadeia_exata"]["taxa"], "cobertura": dev["cobertura"]}

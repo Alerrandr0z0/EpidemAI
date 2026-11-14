@@ -28,3 +28,39 @@ def test_calibracao_conta_desbloqueio_por_aresta_omitida():
     dev = avaliar_desenvolvimento(ModeloSemDependencia(), [exemplo],
                                  LimiaresNLU(bio=.5, decisao=.5, dependencia=.5, margem_dependencia=.1))
     assert dev["execucoes_indevidas"] == 1
+
+
+def test_criar_otimizador_nlu_separa_taxa_encoder_e_cabecas():
+    from experiments.dataset_analitico.ciclo_nlu import criar_otimizador_nlu
+    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+
+    class EncoderComNorm(nn.Module):
+        def __init__(self, dimensao=8):
+            super().__init__()
+            self.embedding = nn.Embedding(100, dimensao)
+            self.proj = nn.Linear(dimensao, dimensao)
+            self.norm = nn.LayerNorm(dimensao)
+
+        def forward(self, input_ids, attention_mask):
+            return (self.norm(self.proj(self.embedding(input_ids))),)
+
+    modelo = ModeloNLU(EncoderComNorm(dimensao=8), dimensao=8)
+    otimizador = criar_otimizador_nlu(
+        modelo,
+        {"taxa": 1e-4, "taxa_cabecas": 5e-4, "weight_decay": 0.01},
+    )
+
+    param_para_grupo = {}
+    for grupo in otimizador.param_groups:
+        for param in grupo["params"]:
+            param_para_grupo[id(param)] = (grupo["lr"], grupo["weight_decay"])
+
+    todos_params = list(modelo.named_parameters())
+    assert len(param_para_grupo) == len(todos_params)
+    assert param_para_grupo[id(modelo.encoder.proj.weight)] == (1e-4, 0.01)
+    assert param_para_grupo[id(modelo.encoder.proj.bias)] == (1e-4, 0.0)
+    assert param_para_grupo[id(modelo.encoder.norm.weight)] == (1e-4, 0.0)
+    assert param_para_grupo[id(modelo.decisao.weight)] == (5e-4, 0.01)
+    assert param_para_grupo[id(modelo.decisao.bias)] == (5e-4, 0.0)
+    assert param_para_grupo[id(modelo.projecao_span[2].weight)] == (5e-4, 0.0)
+    assert param_para_grupo[id(modelo.dependencia_bilinear.weight)] == (5e-4, 0.01)

@@ -19,6 +19,14 @@ class ModeloNLU(nn.Module):
             nn.ReLU(),
             nn.Linear(dimensao, 1),
         )
+        self.projecao_span = nn.Sequential(
+            nn.Linear(3 * dimensao, dimensao),
+            nn.GELU(),
+            nn.LayerNorm(dimensao),
+        )
+        self.proj_dependente = nn.Linear(dimensao, dimensao)
+        self.proj_prerequisito = nn.Linear(dimensao, dimensao)
+        self.dependencia_bilinear = nn.Bilinear(dimensao, dimensao, 1, bias=False)
 
     def forward(self, input_ids, attention_mask, ordem_global, spans: list[tuple[int, int]]) -> dict:
         if input_ids.shape != ordem_global.shape or input_ids.shape != attention_mask.shape:
@@ -50,7 +58,14 @@ class ModeloNLU(nn.Module):
                 raise ValueError(f"span inválido: {(inicio, fim)}")
 
         if spans:
-            reunidos = torch.stack([estados[inicio:fim].mean(dim=0) for inicio, fim in spans])
+            representacoes = []
+            for inicio, fim in spans:
+                h_inicio = estados[inicio]
+                h_fim = estados[fim - 1]
+                h_media = estados[inicio:fim].mean(dim=0)
+                concatenado = torch.cat([h_inicio, h_fim, h_media], dim=-1)
+                representacoes.append(h_media + self.projecao_span(concatenado))
+            reunidos = torch.stack(representacoes)
         else:
             reunidos = estados.new_zeros((0, dimensao))
         decisoes = self.decisao(reunidos)
@@ -60,7 +75,23 @@ class ModeloNLU(nn.Module):
             dependente = reunidos.unsqueeze(1).expand(quantidade, quantidade, dimensao)
             prerequisito = reunidos.unsqueeze(0).expand(quantidade, quantidade, dimensao)
             pares = torch.cat([dependente, prerequisito], dim=-1).reshape(quantidade * quantidade, 2 * dimensao)
-            dependencias = self.dependencia(pares).reshape(quantidade, quantidade)
+            logits_mlp = self.dependencia(pares)
+
+            dep_proj = (
+                self.proj_dependente(reunidos)
+                .unsqueeze(1)
+                .expand(quantidade, quantidade, dimensao)
+                .reshape(quantidade * quantidade, dimensao)
+            )
+            pre_proj = (
+                self.proj_prerequisito(reunidos)
+                .unsqueeze(0)
+                .expand(quantidade, quantidade, dimensao)
+                .reshape(quantidade * quantidade, dimensao)
+            )
+            logits_bilinear = self.dependencia_bilinear(dep_proj, pre_proj)
+
+            dependencias = (logits_mlp + logits_bilinear).reshape(quantidade, quantidade)
             diagonal = torch.eye(quantidade, dtype=torch.bool, device=dependencias.device)
             dependencias = dependencias.masked_fill(diagonal, -1e9)
         else:

@@ -259,3 +259,30 @@ def test_config_hash_e_valores_usam_mesmo_snapshot(tmp_path, monkeypatch):
     resultado = principal(args)
     assert resultado["config"]["epocas"] == 1
     assert resultado["hashes"]["config"] == hashlib.sha256(conteudo_original).hexdigest()
+
+
+def test_validar_config_aceita_hiperparametros_avancados_e_rejeita_invalidos():
+    from experiments.dataset_analitico.treinar_nlu_cli import validar_config
+
+    cfg = config_valida()
+    cfg["taxa_cabecas"] = 0.0005
+    cfg["weight_decay"] = 0.01
+    cfg["jitter_spans"] = 0.2
+    cfg["pesos_perda"] = {"bio": 1.0, "decisao": 2.0, "dependencia": 1.5}
+    validar_config(cfg)
+
+    invalidos = [
+        {"taxa_cabecas": 0},
+        {"taxa_cabecas": True},
+        {"weight_decay": -0.01},
+        {"jitter_spans": 1.0},
+        {"jitter_spans": -0.1},
+        {"pesos_perda": {}},
+        {"pesos_perda": {"desconhecido": 1.0}},
+        {"pesos_perda": {"bio": -1.0}},
+        {"pesos_perda": {"bio": True}},
+    ]
+    for patch in invalidos:
+        invalida = {**cfg, **patch}
+        with pytest.raises(ValueError):
+            validar_config(invalida)

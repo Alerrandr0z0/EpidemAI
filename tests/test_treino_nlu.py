@@ -232,3 +232,97 @@ def test_montar_exemplo_revalida_texto_e_nao_normaliza():
     adulterada = anotacao().model_copy(update={"entrada": EntradaNLU(pergunta="Outro texto", historico=[])})
     with pytest.raises(ValueError):
         montar_exemplo(adulterada, TokenizerFalso(), limite=32, orcamento_tokens=200)
+
+
+def test_perda_multitarefa_com_pesos_customizados_e_validacao():
+    bio = torch.tensor([[0.2, -0.3, 0.5], [3.0, 1.0, -2.0]])
+    decisoes = torch.tensor([[0.2, -0.1, 0.4, 0.0], [1.0, 0.2, -0.3, 0.1]])
+    dependencias = torch.tensor([[0.0, 0.7], [-0.4, 0.0]])
+    alvos = {
+        "bio": torch.tensor([0, 2]),
+        "decisoes": torch.tensor([0, 1]),
+        "dependencias": torch.tensor([[0.0, 1.0], [0.0, 0.0]]),
+    }
+
+    termo_bio = F.cross_entropy(bio, alvos["bio"])
+    termo_dec = F.cross_entropy(decisoes, alvos["decisoes"])
+    bce = F.binary_cross_entropy_with_logits(dependencias, alvos["dependencias"], reduction="none")
+    termo_dep = torch.stack([bce[0, 1], bce[1, 0]]).mean()
+
+    pesos = {"bio": 2.0, "decisao": 0.5, "dependencia": 3.0}
+    perda = perda_multitarefa(
+        {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
+        alvos,
+        pesos=pesos,
+    )
+    esperado = 2.0 * termo_bio + 0.5 * termo_dec + 3.0 * termo_dep
+    assert perda.item() == pytest.approx(esperado.item(), rel=1e-6)
+
+    for invalido in (
+        {"invalido": 1.0},
+        {"bio": 0.0},
+        {"bio": -1.0},
+        {"bio": True},
+        {"bio": float("nan")},
+    ):
+        with pytest.raises(ValueError, match="pesos"):
+            perda_multitarefa(
+                {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
+                alvos,
+                pesos=invalido,
+            )
+
+
+def test_treinar_epoca_com_jitter_spans_e_pesos():
+    class ModeloRastreiaSpans(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.p = nn.Parameter(torch.tensor(0.5))
+            self.spans_vistos = []
+
+        def forward(self, input_ids, attention_mask, ordem_global, spans):
+            self.spans_vistos.append(list(spans))
+            fator = float(spans[0][1] - spans[0][0])
+            return {
+                "bio": self.p * torch.tensor([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]),
+                "decisoes": self.p * fator * torch.tensor([[1.0, 0.0, 0.0, 0.0]]),
+                "dependencias": self.p * torch.zeros(1, 1),
+            }
+
+    anotacao_multi = AnotacaoNLU(
+        versao="1.0.0",
+        id="ex-jitter",
+        familia_id="fam-jitter",
+        entrada=EntradaNLU(pergunta="Óbito em SP", historico=[]),
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=0, fim=8, texto="Óbito em"),
+                decisao="executar",
+                depende_de=[],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    ex = montar_exemplo(anotacao_multi, TokenizerFalso(), limite=32, orcamento_tokens=200)
+    modelo = ModeloRastreiaSpans()
+    otimizador = torch.optim.SGD(modelo.parameters(), lr=0.1)
+
+    loss = treinar_epoca_nlu(
+        modelo,
+        [ex],
+        otimizador,
+        acumulacao=1,
+        pesos_perda={"bio": 1.0, "decisao": 2.0, "dependencia": 0.5},
+        jitter_spans=0.25,
+        semente_jitter=42,
+    )
+    assert loss > 0.0
+    assert len(modelo.spans_vistos) == 2
+    assert modelo.spans_vistos[0] == [(0, 2)]
+    assert modelo.spans_vistos[1] != [(0, 2)]
+    assert 0 <= modelo.spans_vistos[1][0][0] < modelo.spans_vistos[1][0][1] <= 3
+
+    for jitter_invalido in (-0.1, 1.0, True, float("nan")):
+        with pytest.raises(ValueError, match="jitter_spans"):
+            treinar_epoca_nlu(modelo, [ex], otimizador, jitter_spans=jitter_invalido)

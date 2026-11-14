@@ -15,12 +15,17 @@ from pathlib import Path
 from .contrato_nlu_unificado import AnotacaoNLU
 from .decodificacao_nlu import LimiaresNLU
 from .reserva_nlu import verificar_manifesto
+from .treino_nlu import validar_pesos_perda
 
 PAPEIS = ("treino", "desenvolvimento", "confirmatorio")
 
 
 def _texto(valor) -> bool:
     return isinstance(valor, str) and bool(valor.strip())
+
+
+def _numero_finito(valor) -> bool:
+    return not isinstance(valor, bool) and isinstance(valor, (int, float)) and math.isfinite(valor)
 
 
 def validar_config(config: dict) -> None:
@@ -34,8 +39,25 @@ def validar_config(config: dict) -> None:
         if isinstance(valor, bool) or not isinstance(valor, int) or valor < minimo:
             raise ValueError(f"configuração inválida em {campo}")
     taxa = config.get("taxa")
-    if isinstance(taxa, bool) or not isinstance(taxa, (int, float)) or not math.isfinite(taxa) or taxa <= 0:
+    if not _numero_finito(taxa) or taxa <= 0:
         raise ValueError("configuração inválida em taxa")
+    if "taxa_cabecas" in config:
+        taxa_cabecas = config["taxa_cabecas"]
+        if not _numero_finito(taxa_cabecas) or taxa_cabecas <= 0:
+            raise ValueError("configuração inválida em taxa_cabecas")
+    if "weight_decay" in config:
+        weight_decay = config["weight_decay"]
+        if not _numero_finito(weight_decay) or weight_decay < 0:
+            raise ValueError("configuração inválida em weight_decay")
+    if "jitter_spans" in config:
+        jitter_spans = config["jitter_spans"]
+        if not _numero_finito(jitter_spans) or not 0.0 <= jitter_spans < 1.0:
+            raise ValueError("configuração inválida em jitter_spans")
+    if "pesos_perda" in config:
+        try:
+            validar_pesos_perda(config["pesos_perda"], exigir_nao_vazio=True)
+        except ValueError as exc:
+            raise ValueError("configuração inválida em pesos_perda") from exc
     candidatos = config.get("candidatos_limiares")
     if not isinstance(candidatos, list) or not candidatos:
         raise ValueError("configuração sem candidatos de limiares")
