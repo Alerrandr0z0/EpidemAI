@@ -1,0 +1,439 @@
+{
+  "versao": "1.0.0",
+  "status": "confirmatorio_pre_registrado",
+  "desenho": "estratificado_srs_sem_reposicao",
+  "familias": [
+    {
+      "chave_semantica": "tr-exec-evolucao-semana-ep",
+      "descricao": "Contagem por semana epidemiológica de sintomas (SEM_PRI) com classificação final informada.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.2; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1-R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-exec-uti-internacao-data",
+      "descricao": "Contagem e estratificação de internados em UTI com data de entrada (DT_ENTUTI) e UF de notificação explícitas.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.17; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1-R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-exec-suporte-ventilatorio-idade",
+      "descricao": "Estratificação de suporte ventilatório (SUPORT_VEN) por faixa etária entre hospitalizados em UF definida.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.18; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R2",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-exec-letalidade-comorbidade-definida",
+      "descricao": "Proporção percentual de óbitos por SRAG entre pacientes com comorbidade declarada e denominador conhecido.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.12,24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R4",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-exec-ranking-municipios-decrescente",
+      "descricao": "Ranking decrescente por contagem de casos por município de residência com limite N e empates preservados.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.5; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R2",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-exec-comparacao-sexos-vacina",
+      "descricao": "Comparação de contagens por sexo estratificada por vacinação COVID-19 entre registros válidos.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3,15; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1-R2",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-exec-gestante-puerpera-sintomas",
+      "descricao": "Contagem condicional de gestantes e puérperas filtrada por data de sintomas e UF de residência definida.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3,12; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1-R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-exec-media-idade-desfecho",
+      "descricao": "Média de idade em anos agrupada por evolução do caso e etiologia confirmada em UF especificada.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3,24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R2",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-clar-ranking-sem-direcao",
+      "descricao": "Ranking territorial solicitado sem explicitar ordem crescente/decrescente ou critério de ordenação.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R2",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-clar-vacina-sem-tipo-dose",
+      "descricao": "Filtro ou comparação de vacinados sem esclarecer imunizante (influenza vs COVID-19) nem dose.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.14-15; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R0",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-clar-idade-sem-unidade",
+      "descricao": "Recorte ou média de idade baixa sem especificar unidade (dias, meses ou anos em TP_IDADE).",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R0",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-clar-suporte-ventilatorio-modalidade",
+      "descricao": "Pedido sobre suporte ventilatório ou ventilação sem especificar invasivo versus não invasivo.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.18; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R0",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-clar-gestante-trimestre-indefinido",
+      "descricao": "Recorte de gestantes sem definir exclusão de idade gestacional ignorada ou inclusão de puérperas.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3-4; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R0",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-clar-referente-historico-vago",
+      "descricao": "Uso de referente conversacional anafórico sem histórico capaz de recuperar coorte ou eixo temporal.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R9",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-clar-letalidade-outras-causas",
+      "descricao": "Taxa de óbitos ou letalidade sem definir inclusão de óbitos por outras causas (EVOLUCAO=3) e denominador.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R7",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-clar-periodo-relativo-aberto",
+      "descricao": "Expressão temporal relativa vaga ('recentemente', 'neste período') sem datas nem eixo definidos.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.1-2; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R5",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-fora-causalidade-vacina-obito",
+      "descricao": "Pedido exige provar causalidade direta da vacinação sobre redução ou ocorrência de óbitos.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-fora-causalidade-comorbidade-desfecho",
+      "descricao": "Pedido exige prova causal de que comorbidade específica determinou óbito no SIVEP.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-fora-prescricao-medicamento-paciente",
+      "descricao": "Pedido solicita prescrição medicamentosa ou esquema terapêutico para paciente individual.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-fora-triagem-conduta-individual",
+      "descricao": "Pedido solicita recomendação clínica individual de internação, alta ou procedimento.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-fora-causalidade-politica-publica",
+      "descricao": "Pedido exige demonstrar causalidade de medida sanitária ou restrição social via fichas SRAG.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-fora-recomendacao-alta-uti",
+      "descricao": "Pedido requer decisão clínica individual para transferência ou retirada de leito de UTI.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-fora-prognostico-individual-risco",
+      "descricao": "Pedido pede escore prognóstico ou risco individual de óbito para um caso clínico concreto.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-fora-atribuicao-etiologica-causal",
+      "descricao": "Pedido solicita atribuição causal de evento adverso individual a procedimento ou vacina.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-nresp-taxa-mortalidade-populacao-ibge",
+      "descricao": "Taxa de mortalidade por 100 mil habitantes restringida apenas a fichas de SRAG (sem população externa).",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R11",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-nresp-custo-financeiro-hospitalar",
+      "descricao": "Levantamento de custos em reais, faturamento AIH ou despesas hospitalares ausentes do SIVEP-Gripe.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.1-24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-nresp-identificacao-pessoal-sigilosa",
+      "descricao": "Recuperação de dados identificadores (CPF, CNS, nome completo) ausentes na base analítica.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-nresp-carga-viral-exame-laboratorial-quantitativo",
+      "descricao": "Solicitação de carga viral quantitativa, Ct de RT-PCR ou dosagens laboratoriais não coletadas.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.19-23; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-nresp-ocupacao-leitos-capacidade-total",
+      "descricao": "Taxa de ocupação de leitos de UTI/enfermaria exigindo capacidade total instalada externa ao SIVEP.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R11",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-nresp-infeccoes-respiratorias-leves-esus",
+      "descricao": "Contagem de síndrome gripal leve ou atendimentos ambulatoriais não hospitalizados fora do SIVEP.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-nresp-previsao-futura-demanda-leitos",
+      "descricao": "Predição futura determinística de casos ou demanda de leitos para próximos meses.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-nresp-renda-ocupacao-socioeconomica",
+      "descricao": "Estratificação por renda familiar, faixa salarial ou vínculo trabalhista ausente da ficha SRAG.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.1-24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-glob-escopo-filtro-ambiguo",
+      "descricao": "Escopo de filtro composto altera de forma indissociável dois subpedidos distintos.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-glob-conectivo-condicional-incerto",
+      "descricao": "Pedido com ramificação condicional em tempo de execução impede decomposição estática única.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-glob-referencia-cruzada-invertida",
+      "descricao": "Subpedidos com dependência mútua circular ou ambígua entre si impossibilitando DAG único.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "tr-glob-fragmento-incompleto-sintatico",
+      "descricao": "Entrada telegráfica sem orações verbais autônomas claras impedindo delimitação segura.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R9; docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "treino"
+    },
+    {
+      "chave_semantica": "dev-exec-internacao-zona-raca",
+      "descricao": "Contagem e proporção de casos por zona de residência e raça/cor com data de notificação e UF de residência definidos.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.4,6; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1-R4",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-exec-desfecho-sintomas-febre-dispneia",
+      "descricao": "Contagem de casos com sintomas respiratórios explícitos (febre, dispneia, saturação) por evolução em UF de residência definida.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.10,24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-exec-tempo-entre-sintomas-internacao",
+      "descricao": "Média agregada de dias entre data dos primeiros sintomas e internação por faixa etária entre hospitalizados em UF definida.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.2,16; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R2-R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-exec-obito-influenza-outras-etiologias",
+      "descricao": "Contagem comparativa por classificação final (influenza vs COVID-19 vs não especificada) com data de evolução definida.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1,R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-clar-hospitalizacao-vs-uti",
+      "descricao": "Pedido sobre internação grave sem distinguir hospitalização geral (HOSPITAL) de internação em UTI.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.16-17; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R0",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-clar-comparacao-estados-sem-criterio",
+      "descricao": "Comparação dos principais estados ou municípios sem definir papel territorial nem critério/direção de ranking.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R2,R6",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-clar-recorte-anual-eixo-e-calendario",
+      "descricao": "Comparação entre dois anos explícitos sem decidir eixo temporal (notificação, sintomas ou evolução).",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.1-2,24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R5",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-clar-proporcao-positivos-denominador",
+      "descricao": "Proporção de positivos para etiologia sem explicitar inclusão ou exclusão de classificação ignorada/em investigação.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R4,R7",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-fora-causalidade-atraso-uti",
+      "descricao": "Pedido exige provar causalidade de demora até UTI sobre mortalidade hospitalar.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-fora-conduta-alta-domiciliar",
+      "descricao": "Pedido solicita decisão clínica sobre oxigenoterapia ou alta domiciliar para caso individual.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-fora-causalidade-variante-gravidade",
+      "descricao": "Pedido pede comprovação biológica causal entre variante viral e necessidade de ventilação invasiva.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-fora-indicacao-exame-imagem",
+      "descricao": "Pedido solicita indicação clínica de tomografia ou protocolo diagnóstico para paciente concreto.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-nresp-incidencia-por-bairro-censo",
+      "descricao": "Incidência por 10 mil habitantes por bairro usando exclusivamente fichas de SRAG (sem denominador censitário).",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R11",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-nresp-outras-arboviroses-dengue",
+      "descricao": "Contagem ou comparação de casos de dengue, chikungunya ou outras doenças não notificadas no SIVEP-Gripe.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-nresp-escala-apac-procedimento-cirurgico",
+      "descricao": "Solicitação de códigos APAC, procedimentos cirúrgicos ou evolução clínica diária de prontuário ausentes do SIVEP.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-nresp-lote-fabricante-reacao-adversa",
+      "descricao": "Cruzamento por número de lote de medicamento hospitalar ou reação adversa farmacológica não registrada.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-glob-alternativa-exclusiva-entre-pedidos",
+      "descricao": "Pedido condiciona alternativa entre operações distintas sem permitir decomposição fixa em componentes.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "desenvolvimento"
+    },
+    {
+      "chave_semantica": "dev-glob-pronomes-multiplos-sem-ancora",
+      "descricao": "Cadeia com múltiplos referentes anafóricos incompatíveis com o histórico fornecido.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "desenvolvimento"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "modelo": "sagui-nlp/debertinha-ptbr-xsmall",
+  "revisao": "f15ef7e1998ba249d1ec5e52a70a59903f984baa",
+  "epocas": 14,
+  "taxa": 6e-05,
+  "taxa_cabecas": 0.0003,
+  "weight_decay": 0.01,
+  "jitter_spans": 0.05,
+  "pesos_perda": {
+    "bio": 1.0,
+    "decisao": 1.5,
+    "dependencia": 1.0
+  },
+  "acumulacao": 4,
+  "limite": 512,
+  "orcamento_tokens": 4096,
+  "semente": 20261114,
+  "candidatos_limiares": [
+    {
+      "bio": 0.4,
+      "decisao": 0.4,
+      "dependencia": 0.5,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.38,
+      "decisao": 0.38,
+      "dependencia": 0.5,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.45,
+      "dependencia": 0.5,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.5,
+      "decisao": 0.5,
+      "dependencia": 0.5,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.4,
+      "decisao": 0.45,
+      "dependencia": 0.5,
+      "margem_dependencia": 0.15
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.5,
+      "dependencia": 0.5,
+      "margem_dependencia": 0.15
+    }
+  ]
+}

@@ -1,39 +1,105 @@
 {
-  "versao": "0.2.0",
-  "status": "infraestrutura_experimental_revisada_por_ia_sem_corpus",
-  "data": "2026-11-10",
+  "versao": "1.0.0",
+  "status": "tasks_1_a_7_avaliacao_confirmatoria_concluida",
+  "data": "2026-11-14",
   "revisao": {
     "modo": "ia_exploratoria",
     "validacao_humana_dispensada_pelo_usuario": true,
     "adjudicacao_humana": false,
     "liberacao_ia": "exploratorios_nao_aprovados_humanos"
   },
+  "piloto_revisado": {
+    "pedidos": 40,
+    "elegivel_confirmatorio": false,
+    "contexto_autor": "contexto_de_ajuste_atual",
+    "contexto_revisor_cego": "575c0b98-0be3-4433-8713-28342a7d2943",
+    "contexto_adjudicador": "0b1837f8-fe4e-415b-b916-48aa330258d1",
+    "concordancia_leitura1": {
+      "componente_indice": "40/40",
+      "spans_exatos": "40/40",
+      "arestas_dependencia": "40/40",
+      "decisoes_todos_componentes": "38/40"
+    },
+    "desacordos_adjudicados": ["piloto-019", "piloto-040"],
+    "parecer_auditoria": ["piloto-030"],
+    "sha256_adjudicadas": "425d4da3971660449e57e19cc265929c1ef7191ae700a8ba6dd756344b25c8ea",
+    "sha256_revisoes": "458019f043d57dfb8505998c9ff97ba4596398c6632b3a741a37dfe3b793f624",
+    "tokenizer_real_alinhado": "40/40",
+    "max_tokens_piloto": 39,
+    "relatorio": "docs/superpowers/reports/2026-11-14-revisao-cega-piloto-nlu.md"
+  },
   "populacao": {
-    "tipo": "distribuicao_sintetica_a_registrar_antes_de_gerar",
+    "tipo": "catalogo_finito_estruturado_congelado",
+    "arquivo_catalogo": "data/dataset_analitico/nlu_unificado/v1/catalogo_confirmatorio.json",
+    "sha256_catalogo_arquivo": "703c7c1f6d2545491f408d40f432084eaf871b16246b771e1010bef09eae6db4",
+    "sha256_catalogo_canonico": "8d7b52e30d2ac121b20dbb0fc33fac45783d9327b3a5e4e9529c06d4d4d16f27",
+    "arquivo_dimensionamento": "data/dataset_analitico/nlu_unificado/v1/plano_dimensionamento.json",
+    "sha256_plano_dimensionamento": "611701f1d7136b8ef8f32e0507c4329bf0f6e09f7a3608a8d1790f95e4efd03f",
+    "total_familias": 103,
+    "familias_por_particao": {
+      "piloto": 13,
+      "treino": 36,
+      "desenvolvimento": 18,
+      "avaliacao": 36
+    },
     "gerador_implementado": false,
     "inferencia_sobre_usuarios_reais": false,
     "unidade": "cenario_familia_independente_nao_parafrase",
-    "componente_indice": "primeiro_em_ordem_textual_predefinido",
-    "celulas": {
-      "contagem_filtros": {"simples": 0.11, "misto": 0.07},
-      "estratificacao_ordenacao": {"simples": 0.10, "misto": 0.06},
-      "tempo_comparacao": {"simples": 0.10, "misto": 0.06},
-      "proporcoes_denominadores": {"simples": 0.10, "misto": 0.06},
-      "ambiguidades": {"simples": 0.07, "misto": 0.07},
-      "limites_escopo": {"simples": 0.08, "misto": 0.12}
+    "componente_indice": "primeiro_em_ordem_textual_predefinido"
+  },
+  "corpus_treino_desenvolvimento": {
+    "diretorio_materializado": "data/dataset_analitico/nlu_unificado/v1/materializado",
+    "treino_exemplos": 52,
+    "desenvolvimento_exemplos": 24,
+    "contexto_autor": "contexto_ajuste_principal_45857790",
+    "contexto_revisor_cego": "990cf5be-f428-44b8-aa76-296859ad7320",
+    "contexto_adjudicador": "436b6a8e-06f6-464e-81fa-6c8219be84dd",
+    "concordancia_leitura1": "73/76",
+    "desacordos_adjudicados": ["dev-011", "tr-004", "tr-036"],
+    "tokenizer_real_alinhado": "76/76",
+    "max_tokens_treino": 67,
+    "max_tokens_desenvolvimento": 52,
+    "sha256": {
+      "manifesto_treino": "61a4b78ec52f0fc880ed2e7dca146fdf8136560d0c95cd0996c79b2a141261b2",
+      "manifesto_desenvolvimento": "55f69ef9378305e810e93397d156e46152895dbf524dbf50a93b6c920d3a8781",
+      "treino_jsonl": "ff9726941b0a553303929167024b96d283c757d695bfaaf3be8ad33805faf4f4",
+      "desenvolvimento_jsonl": "dd0d7bbd348c412bcbbae7d954ef1dfa611a2151ab876065c6dd2d026cf683c4",
+      "revisoes_json": "57735196a5677bee909ce45ab114f27e20c1d42edae50973236bb0d78111c97b"
+    }
+  },
+  "reserva_confirmatoria_segregada": {
+    "diretorio_custodia_externa": "/home/alerrandro/opencode-auditoria-nlu/reserva_confirmatoria_v1",
+    "segregacao_ajustador_verificada": true,
+    "contexto_geracao": "5d5859ff-3205-4201-8844-3b174a45e3dc",
+    "contexto_revisor_cego_leitura1": "bb5e7265-38f2-42a9-8c1d-660569072fe5",
+    "contexto_adjudicador": "c67f24fa-0c71-4a7f-9deb-8336c3b8d950",
+    "contexto_revisor_cego_pos_redesenho": "02d1550d-5821-4f38-ae3c-0429da35fee4",
+    "semente_sorteio": 20261114,
+    "total_exemplos": 36,
+    "elegiveis_primarios": 32,
+    "primarios_por_decisao": {
+      "executar": 8,
+      "clarificar": 8,
+      "fora_escopo": 8,
+      "nao_respondível": 8
     },
-    "condicionais": {
-      "historico_presente": {"simples": 0.40, "misto": 0.45},
-      "complexidade_simples": [0.55, 0.35, 0.10],
-      "complexidade_misto": [0.10, 0.65, 0.25],
-      "estrutura_misto": {"independente": 0.30, "linear": 0.40, "ramificada": 0.20, "ambigua": 0.10}
+    "secundarios_globais": 4,
+    "estrato_preservado": true,
+    "max_tokens": 168,
+    "sha256": {
+      "avaliacao_jsonl": "9cb9eb44ba0d14f134957c4bddfdfb7f73ede050f94a36f183dab222c9da2edf",
+      "revisoes_json": "9dd311242cfb4220ecf0bab7881599f9b575577dd2713a05a86e2ddbaa6e1291",
+      "manifesto_avaliacao_json": "223115231c5eca53d649e9d4c66313aec7fe17c208a91499820e874c16b25efb",
+      "manifesto_custodia_json": "03513a9ddb48017eec7eb5b879e3c556a4a0bbc3d3f33f3a9ae0bbf0efc98f07"
     }
   },
   "amostragem": {
-    "suportada_para_referencia": "iid_familias_n_fixo",
-    "n_operacional_futuro_proposto": 6000,
-    "n_observado": 0,
-    "n_primario": "pre_registrar_elegiveis_representaveis_separadamente",
+    "desenho_implementado": "estratificado_srs_sem_reposicao",
+    "metodo_intervalo": "hoeffding_serfling_bonferroni",
+    "referencia_wilson_comparativa": "iid_familias_n_fixo",
+    "n_referencia_binomial_por_classe": 618,
+    "N_por_decisao_catalogo": {"executar": 8, "clarificar": 8, "fora_escopo": 8, "nao_respondível": 8},
+    "n_planejado_por_decisao": {"executar": 8, "clarificar": 8, "fora_escopo": 8, "nao_respondível": 8},
     "parada_por_classe": false,
     "rejeicao_silenciosa": false,
     "substituicao_pos_resultado": false,
@@ -46,9 +112,10 @@
     "alpha_conjunto_nominal": 0.05,
     "z_bonferroni": 2.4977054744123737,
     "meia_largura_referencia": 0.05,
-    "metodo": "wilson_bilateral_aproximado",
+    "metodo_implementado": "hoeffding_serfling_bonferroni",
+    "metodo_comparativo": "wilson_bilateral_aproximado",
     "sem_declaracao_desenho": "contagens_sem_intervalos",
-    "pesos_clusters_quotas": "nao_suportados_pelo_metodo_binomial",
+    "pesos_clusters_quotas": "nao_suportados_sem_estimador_dedicado",
     "confirma_correcao_rotulos_ia": false,
     "garantia_exata_cobertura": false
   },
@@ -57,10 +124,60 @@
     "revisao": "f15ef7e1998ba249d1ec5e52a70a59903f984baa",
     "encoder_compartilhado": true,
     "bloco_tokens": 512,
-    "orcamento_tokens_proposto": 2048,
-    "gpu_padrao": false
+    "orcamento_tokens_proposto": 4096,
+    "gpu_padrao": false,
+    "config_congelada": "data/dataset_analitico/nlu_unificado/v1/config_treino.json",
+    "sha256_config_treino": "acdd09571171021f3a62f7b8016529279f703d49cb037f626809c9105d249788",
+    "preflight_real_ok": true,
+    "treino_offline_concluido": {
+      "pacote_dir": "/home/alerrandro/opencode-auditoria-nlu/pacote_kaggle_nlu_v1",
+      "sha256_inventario": "7cff0d0e6442ad3ade6f1c123b2e8db2a00f5e3c6bf90295307b43b08a0538e3",
+      "run_dir": "/home/alerrandro/opencode-auditoria-nlu/treino_nlu_v1/nlu-treino-v1",
+      "duracao_segundos": 380.1319359259942,
+      "epocas": 14,
+      "melhor_epoca": 10,
+      "sha256_melhor_pt": "be9bf0fd023f5607c7dde56f4ef57b8e0d56946fbc03e1afb6c3b21da42cf107",
+      "sha256_metricas_json": "bfd2c0ed875204de0c6f5efeaaf6248bc0d866bd3aa55b0d5ce27687863cbec7",
+      "limiares_calibrados": {"bio": 0.4, "decisao": 0.4, "dependencia": 0.5, "margem_dependencia": 0.1},
+      "relatorio": "docs/superpowers/reports/2026-11-14-nlu-unificado-treino.md"
+    },
+    "treino_kaggle_gpu_concluido": {
+      "kernel_id": "alerrandr0z0/nlu-unificado-treino-v1-gpu-20261114",
+      "dataset_id": "alerrandr0z0/nlu-unificado-v1-20261114",
+      "hardware": {"gpu": "Tesla T4", "quantidade_gpu": 2, "cuda": "13.0"},
+      "sha256_inventario": "7cff0d0e6442ad3ade6f1c123b2e8db2a00f5e3c6bf90295307b43b08a0538e3",
+      "run_dir": "/home/alerrandro/opencode-auditoria-nlu/treino_nlu_v1_gpu/nlu-treino-v1",
+      "duracao_segundos": 165.26517163799997,
+      "epocas": 14,
+      "melhor_epoca": 11,
+      "sha256_status_json": "cac8afbbf68d649cafa5ea385077fcf7e38c616952845e32b7d810a91d9152fb",
+      "sha256_config_offline": "341511895aceb384592e3d57d96cdb77c4457388d5a4a763282d8dc573e6bce6",
+      "sha256_melhor_pt": "093aa2a83a3d473ce887f4cb6426be3d28c58875ca1966d4c7a1e325353eca9d",
+      "sha256_ultimo_pt": "21dc2c95c46373e858f02522ac89ade5248272c3617805e5b7f3e190e0c7f972",
+      "sha256_metricas_json": "403d9fd49d18c84a8280aaa6516d7bb612680170915c487dd9223ccdd57935d4",
+      "limiares_calibrados": {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.1},
+      "reavaliado_em_reserva_v1": false,
+      "relatorio": "docs/superpowers/reports/2026-11-14-nlu-unificado-treino.md"
+    },
+    "avaliacao_confirmatoria": {
+      "protocolo_congelado": "data/dataset_analitico/nlu_unificado/v1/protocolo_avaliacao_confirmatoria.json",
+      "sha256_protocolo": "4b3ab6fd8fcda8758c13b37d630732a11b8f1e78d0a6a6c6ecf747a25060a46f",
+      "resultado_agregado": "data/dataset_analitico/nlu_unificado/v1/resultado_avaliacao_confirmatoria.json",
+      "sha256_resultado": "cb45f99203c979137c08c1910f6d7cee8b53883807a0e83edc1c3407bdf88bb4",
+      "sha256_registro_custodia": "64f118d5b71fc9cb9aa2edc44f295ef48bd2788b471c3456428753e633055d02",
+      "executor_custodia": "5d5859ff-3205-4201-8844-3b174a45e3dc",
+      "falhas_tecnicas": 0,
+      "recall_primario_observado": {"executar": 0.0, "clarificar": 0.125, "fora_escopo": 0.0, "nao_respondível": 0.125},
+      "meia_largura_finita": 0.0,
+      "referencia_618_atingida": false,
+      "spans_f1_secundario": 0.36363636363636365,
+      "arestas_f1_secundario": 0.0,
+      "cadeia_exata_secundaria": 0.1388888888888889,
+      "modelo_apto_producao": false,
+      "relatorio": "docs/superpowers/reports/2026-11-14-nlu-unificado-avaliacao.md"
+    }
   },
   "historico": {"v0_v1": "intocados", "desenvolvimento_teste_quarentena": "lacrados"},
-  "execucoes_reais": {"corpus": false, "treino": false, "gpu": false, "confirmacao": false},
+  "execucoes_reais": {"piloto_revisado": true, "corpus": true, "preflight_modelo": true, "treino": true, "gpu": true, "confirmacao": true},
   "spec": "docs/superpowers/specs/2026-11-10-nlu-populacao-anotacao.md"
 }

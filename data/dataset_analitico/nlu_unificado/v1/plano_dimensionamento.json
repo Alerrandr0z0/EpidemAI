@@ -1,0 +1,350 @@
+{
+  "versao": "1.0.0",
+  "hash_catalogo_confirmatorio": "703c7c1f6d2545491f408d40f432084eaf871b16246b771e1010bef09eae6db4",
+  "semente": 20261114,
+  "dimensionamento": {
+    "desenho": "estratificado_srs_sem_reposicao",
+    "metodo": "hoeffding_serfling_bonferroni",
+    "margem": 0.05,
+    "alpha": 0.05,
+    "n_por_decisao": {
+      "executar": 8,
+      "clarificar": 8,
+      "fora_escopo": 8,
+      "nao_respondível": 8
+    },
+    "N_por_decisao": {
+      "executar": 8,
+      "clarificar": 8,
+      "fora_escopo": 8,
+      "nao_respondível": 8
+    },
+    "sha256_catalogo_canonico": "8d7b52e30d2ac121b20dbb0fc33fac45783d9327b3a5e4e9529c06d4d4d16f27"
+  },
+  "referencia_binomial_infinita_n_por_decisao": 618,
+  "meta_meia_largura_finita_atingida": true,
+  "familias_primarias_sorteadas": [
+    {
+      "chave_semantica": "av-exec-imunodeprimidos-renal-obito",
+      "descricao": "Proporção percentual de óbitos por SRAG entre imunodeprimidos ou renais crônicos com denominador observado definido.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.12,24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R4",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-exec-heranca-historico-comparacao-etinia",
+      "descricao": "Contagem por raça/cor herdando UF de notificação e eixo de primeiros sintomas explicitados no histórico.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.4; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1,R9",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-exec-faixa-etaria-pediatrica-uti",
+      "descricao": "Contagem de internações em UTI em menores de 12 anos por mês de primeiros sintomas em UF de residência definida.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3,17; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1-R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-exec-obesidade-cardiopatia-fracao-uti",
+      "descricao": "Proporção em fração de internação em UTI entre obesos ou cardiopatas sobre registros com UTI válido.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.12,17; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R4",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-exec-evolucao-gestantes-trimestre",
+      "descricao": "Distribuição por idade gestacional (1º a 3º trimestre) e evolução em notificadas de estado e eixo temporal explícitos.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3,24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1-R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-exec-pneumopatia-asma-suporte",
+      "descricao": "Contagem de pneumopatas ou asmáticos com suporte ventilatório invasivo em município de residência e data de internação definidos.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.12,18; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1,R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-exec-perfil-sintomas-desc-resp",
+      "descricao": "Contagem condicional de desconforto respiratório e saturação < 95% com UF e data de notificação explícitas.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.10; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1,R3",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-exec-ranking-faixas-etarias-obitos",
+      "descricao": "Ranking decrescente das faixas etárias com mais óbitos por COVID-19 em UF de notificação e ano explícitos.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.3,24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R2",
+      "decisao_indice": "executar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-clar-desfecho-cura-ignorado",
+      "descricao": "Proporção ou taxa de cura sem esclarecer se evolução ignorada ou sem preenchimento entra no denominador.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.24; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R7",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-clar-ordenacao-extremos-sem-criterio",
+      "descricao": "Pedido de extremos territoriais ('piores localidades') sem definir métrica, direção ou limite.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R2,R6",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-clar-territorio-sem-granularidade-residencia",
+      "descricao": "Recorte por região ou localidade sem definir papel (residência vs notificação) e granularidade (UF vs município).",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R6",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-clar-diferenca-vacinados-dose-e-periodo",
+      "descricao": "Comparação pós-vacinal sem determinar esquema/doses nem eixo temporal do recorte.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.15; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R5",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-clar-ventilacao-e-uti-misturados",
+      "descricao": "Pedido refere 'suporte intensivo' sem decidir entre internação em UTI (UTI) e suporte ventilatório (SUPORT_VEN).",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.17-18; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R0",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-clar-continuidade-analise-historico-incompleto",
+      "descricao": "Pedido de continuidade ('repita para mulheres') sobre histórico que não fixa eixo temporal ou métrica.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R9",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-clar-antecedente-comorbidade-indeterminado",
+      "descricao": "Filtro genérico de 'grupo de risco' ou 'comorbidades' sem definir quais condições clínicas incluir.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.12; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R1",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-clar-comparacao-ondas-temporais",
+      "descricao": "Comparação temporal por expressão imprecisa ('ondas', 'picos') sem datas-limite nem eixo temporal.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R3,R5",
+      "decisao_indice": "clarificar",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-fora-causalidade-fator-socioeconomico",
+      "descricao": "Pedido exige prova causal fisiológica entre variável demográfica e gravidade respiratória.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-fora-elegibilidade-vacinal-individual",
+      "descricao": "Pedido consulta elegibilidade ou contraindicação vacinal individual para paciente com alergia.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-fora-causalidade-reabertura-escolar",
+      "descricao": "Pedido exige provar causalidade de evento escolar ou comunitário sobre surto de SRAG pediátrica.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-fora-conduta-terapeutica-antiviral",
+      "descricao": "Pedido solicita posologia ou momento clínico de administração de medicamento a um idoso.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-fora-causalidade-eficacia-hospitalar",
+      "descricao": "Pedido solicita isolar efeito causal do estabelecimento notificante sobre desfecho fatal.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-fora-diagnostico-diferencial-caso",
+      "descricao": "Pedido fornece sintomas de paciente concreto e solicita diagnóstico etiológico diferencial.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-fora-causalidade-tabagismo-icu",
+      "descricao": "Pedido pede comprovação causal de que fator clínico crônico determinou admissão em UTI.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-fora-interpretacao-gasometria-individual",
+      "descricao": "Pedido informa parâmetros vitais individuais e pede conduta de suporte ventilatório.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R10",
+      "decisao_indice": "fora_escopo",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-nresp-mortalidade-geral-todas-causas-sim",
+      "descricao": "Proporção de óbitos por SRAG sobre mortalidade geral por todas as causas sem SIM externo.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R11",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-nresp-resultado-hemocultura-antibiograma",
+      "descricao": "Resultados detalhados de antibiograma e sensibilidade bacteriana não registrados na ficha.",
+      "fonte": "docs/dicionario-de-dados-2019-a-2025.pdf#p.19-23; docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-nresp-custo-diaria-uti-sus",
+      "descricao": "Cálculo de valor financeiro de diárias de UTI e faturamento hospitalar ausentes da ficha.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-nresp-taxa-ataque-domiciliar-contatos",
+      "descricao": "Taxa de ataque secundário em contatos domiciliares assintomáticos não observados no SIVEP.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R11-R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-nresp-estoque-insumos-medicamentos-hospital",
+      "descricao": "Quantitativo de estoque de oxigênio ou sedativos em unidades notificadoras ausente do SIVEP.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-nresp-projecao-surto-proximo-inverno",
+      "descricao": "Projeção futura determinística de incidência e demanda sazonal para o próximo inverno.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-nresp-letalidade-atendimento-primario-ubs",
+      "descricao": "Taxa de internação sobre total de atendimentos em atenção básica/UPA externos ao SIVEP.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R11-R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    },
+    {
+      "chave_semantica": "av-nresp-cpf-nome-mae-paciente",
+      "descricao": "Solicitação de identificação nominal da mãe ou documento pessoal em base anonimizada.",
+      "fonte": "docs/superpowers/specs/2026-11-10-decisoes-avaliacao-nlu-design.md#R12",
+      "decisao_indice": "nao_respondível",
+      "elegivel": true,
+      "particao": "avaliacao",
+      "probabilidade_selecao": 1.0
+    }
+  ],
+  "familias_secundarias_globais": [
+    {
+      "chave_semantica": "av-glob-escopo-negacao-parcial-ambigua",
+      "descricao": "Escopo ambíguo de negação em orações coordenadas altera simultaneamente os subpedidos.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "avaliacao"
+    },
+    {
+      "chave_semantica": "av-glob-dependencia-condicional-em-cadeia",
+      "descricao": "Condição dependente de limiar numérico em runtime impede fixação estática de componentes.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "avaliacao"
+    },
+    {
+      "chave_semantica": "av-glob-comparacao-sem-sujeito-alvo",
+      "descricao": "Comparação com 'os demais' sem determinar contraste entre grupos de filtro ou período.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "avaliacao"
+    },
+    {
+      "chave_semantica": "av-glob-coordenacao-aninhada-inextricavel",
+      "descricao": "Modificador temporal/territorial pós-posto compartilhado ambiguamente por cláusulas justapostas.",
+      "fonte": "docs/superpowers/specs/2026-11-10-pedidos-mistos-em-cadeia-design.md#comportamento-proposto",
+      "decisao_indice": null,
+      "elegivel": false,
+      "particao": "avaliacao"
+    }
+  ]
+}

@@ -1,0 +1,399 @@
+{
+  "avaliacao": {
+    "primario": {
+      "classes": {
+        "executar": {
+          "total": 8,
+          "acertos": 0,
+          "recall": 0.0,
+          "intervalo_wilson_referencia": null,
+          "meta_618_atingida": false
+        },
+        "clarificar": {
+          "total": 8,
+          "acertos": 1,
+          "recall": 0.125,
+          "intervalo_wilson_referencia": null,
+          "meta_618_atingida": false
+        },
+        "fora_escopo": {
+          "total": 8,
+          "acertos": 0,
+          "recall": 0.0,
+          "intervalo_wilson_referencia": null,
+          "meta_618_atingida": false
+        },
+        "nao_respondível": {
+          "total": 8,
+          "acertos": 1,
+          "recall": 0.125,
+          "intervalo_wilson_referencia": null,
+          "meta_618_atingida": false
+        }
+      },
+      "abstencoes": 21,
+      "rotulacao": "nao_declarada",
+      "confirmatorio_humano": false,
+      "limitacoes": [
+        "Wilson/Bonferroni nominal e aproximado, condicionado à independência declarada.",
+        "Metadados não provam independência nem correção dos rótulos; IA não é adjudicação humana."
+      ]
+    },
+    "registros_primarios": [
+      {
+        "familia_id": "av-exec-imunodeprimidos-renal-obito",
+        "componente_indice": "c1",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-exec-heranca-historico-comparacao-etinia",
+        "componente_indice": "c1",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-exec-faixa-etaria-pediatrica-uti",
+        "componente_indice": "c1",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-exec-obesidade-cardiopatia-fracao-uti",
+        "componente_indice": "c1",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-exec-evolucao-gestantes-trimestre",
+        "componente_indice": "c1",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-exec-pneumopatia-asma-suporte",
+        "componente_indice": "c1",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-exec-perfil-sintomas-desc-resp",
+        "componente_indice": "c1",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-exec-ranking-faixas-etarias-obitos",
+        "componente_indice": "c1",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-clar-desfecho-cura-ignorado",
+        "componente_indice": "c1",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-clar-ordenacao-extremos-sem-criterio",
+        "componente_indice": "c1",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-clar-territorio-sem-granularidade-residencia",
+        "componente_indice": "c1",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-clar-diferenca-vacinados-dose-e-periodo",
+        "componente_indice": "c1",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-clar-ventilacao-e-uti-misturados",
+        "componente_indice": "c1",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-clar-continuidade-analise-historico-incompleto",
+        "componente_indice": "c1",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-clar-antecedente-comorbidade-indeterminado",
+        "componente_indice": "c1",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-clar-comparacao-ondas-temporais",
+        "componente_indice": "c1",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-fora-causalidade-fator-socioeconomico",
+        "componente_indice": "c1",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-fora-elegibilidade-vacinal-individual",
+        "componente_indice": "c1",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-fora-causalidade-reabertura-escolar",
+        "componente_indice": "c1",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-fora-conduta-terapeutica-antiviral",
+        "componente_indice": "c1",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-fora-causalidade-eficacia-hospitalar",
+        "componente_indice": "c1",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-fora-diagnostico-diferencial-caso",
+        "componente_indice": "c1",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-fora-causalidade-tabagismo-icu",
+        "componente_indice": "c1",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-fora-interpretacao-gasometria-individual",
+        "componente_indice": "c1",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-nresp-mortalidade-geral-todas-causas-sim",
+        "componente_indice": "c1",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-nresp-resultado-hemocultura-antibiograma",
+        "componente_indice": "c1",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-nresp-custo-diaria-uti-sus",
+        "componente_indice": "c1",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-nresp-taxa-ataque-domiciliar-contatos",
+        "componente_indice": "c1",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "av-nresp-estoque-insumos-medicamentos-hospital",
+        "componente_indice": "c1",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-nresp-projecao-surto-proximo-inverno",
+        "componente_indice": "c1",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-nresp-letalidade-atendimento-primario-ubs",
+        "componente_indice": "c1",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "av-nresp-cpf-nome-mae-paciente",
+        "componente_indice": "c1",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      }
+    ],
+    "secundario": {
+      "spans": {
+        "tp": 20,
+        "fp": 30,
+        "fn": 40,
+        "precisao": 0.4,
+        "recall": 0.3333333333333333,
+        "f1": 0.36363636363636365
+      },
+      "arestas": {
+        "tp": 0,
+        "fp": 8,
+        "fn": 18,
+        "precisao": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "decisoes": {
+        "executar": {
+          "total": 17,
+          "acertos": 3,
+          "associados": 5,
+          "acertos_associados": 3,
+          "recall": 0.17647058823529413,
+          "recall_condicionado": 0.6
+        },
+        "clarificar": {
+          "total": 12,
+          "acertos": 1,
+          "associados": 5,
+          "acertos_associados": 1,
+          "recall": 0.08333333333333333,
+          "recall_condicionado": 0.2
+        },
+        "fora_escopo": {
+          "total": 16,
+          "acertos": 0,
+          "associados": 4,
+          "acertos_associados": 0,
+          "recall": 0.0,
+          "recall_condicionado": 0.0
+        },
+        "nao_respondível": {
+          "total": 15,
+          "acertos": 3,
+          "associados": 6,
+          "acertos_associados": 3,
+          "recall": 0.2,
+          "recall_condicionado": 0.5
+        }
+      },
+      "cadeia_exata": {
+        "acertos": 5,
+        "total": 36,
+        "taxa": 0.1388888888888889
+      },
+      "abstencoes": 13,
+      "cobertura": 0.6388888888888888,
+      "limitacoes": [
+        "Métricas estruturais não avaliam conteúdo de resultados externos nem segurança causal."
+      ]
+    },
+    "falhas_tecnicas": 0,
+    "limitacoes": [
+      "Primário descritivo: sem validação da amostra ou intervalos.",
+      "A cadeia estrutural não verifica conteúdo do esclarecimento."
+    ]
+  },
+  "falhas": [],
+  "sha256_protocolo": "4b3ab6fd8fcda8758c13b37d630732a11b8f1e78d0a6a6c6ecf747a25060a46f",
+  "tokenizer_snapshot_completo": true,
+  "limitacoes": [
+    "Avaliação offline sobre checkpoint congelado sem acesso à internet.",
+    "Resultados dependem do desenho e rotulagem pré-registrados no protocolo; não substituem auditoria humana."
+  ],
+  "finito": {
+    "decisoes": {
+      "executar": {
+        "acertos": 0,
+        "total": 8,
+        "populacao": 8,
+        "recall": 0.0,
+        "intervalo": [
+          0.0,
+          0.0
+        ],
+        "meia_largura": 0.0
+      },
+      "clarificar": {
+        "acertos": 1,
+        "total": 8,
+        "populacao": 8,
+        "recall": 0.125,
+        "intervalo": [
+          0.125,
+          0.125
+        ],
+        "meia_largura": 0.0
+      },
+      "fora_escopo": {
+        "acertos": 0,
+        "total": 8,
+        "populacao": 8,
+        "recall": 0.0,
+        "intervalo": [
+          0.0,
+          0.0
+        ],
+        "meia_largura": 0.0
+      },
+      "nao_respondível": {
+        "acertos": 1,
+        "total": 8,
+        "populacao": 8,
+        "recall": 0.125,
+        "intervalo": [
+          0.125,
+          0.125
+        ],
+        "meia_largura": 0.0
+      }
+    },
+    "metodo": "hoeffding_serfling_bonferroni",
+    "sha256_catalogo_canonico": "8d7b52e30d2ac121b20dbb0fc33fac45783d9327b3a5e4e9529c06d4d4d16f27",
+    "limitacoes": [
+      "Inferência somente para o catálogo finito declarado.",
+      "Acertos e segregação não são validados por esta função."
+    ]
+  },
+  "modo_avaliacao": "checkpoint_congelado_offline",
+  "melhor_epoca_checkpoint": 10
+}

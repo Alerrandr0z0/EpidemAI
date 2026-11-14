@@ -1,0 +1,62 @@
+{
+  "versao": "1.2.0",
+  "congelado_em": "2026-11-14T20:38:10.374259+00:00",
+  "autorizacao_avaliacao": true,
+  "limiares": {
+    "bio": 0.4,
+    "decisao": 0.4,
+    "dependencia": 0.5,
+    "margem_dependencia": 0.1
+  },
+  "sha256_limiares": "b482c49e016c18fdba454026d1f26718e6d0c51b49e5cda88f11b3223432340c",
+  "hashes": {
+    "config": "acdd09571171021f3a62f7b8016529279f703d49cb037f626809c9105d249788",
+    "tokenizer": "ed180f9ed503fd006a32e079d2bdacec92fcd4ba51899b3fdcb52f1163decf32",
+    "tokenizer_config": "856c0b28c369e8aaff471148b2eae515cac73bc19d35867336088be873983b2d",
+    "special_tokens_map": "311de3f4eed9d76a43bf0d71f10e62e086ca65ccce9f15d5da0d2098bf519ecc",
+    "modelo_config": "42e25498ca15f56089364ed9587e4148ba2cda2df5b60020c8522d0507e9f49d",
+    "codigo": "c254701ae160efffb1b2aee76c907eeab9b06dd32c14232d5398f5ff13b18cf7",
+    "catalogo": "703c7c1f6d2545491f408d40f432084eaf871b16246b771e1010bef09eae6db4",
+    "checkpoint": "be9bf0fd023f5607c7dde56f4ef57b8e0d56946fbc03e1afb6c3b21da42cf107",
+    "manifesto": "223115231c5eca53d649e9d4c66313aec7fe17c208a91499820e874c16b25efb"
+  },
+  "hashes_modulos_inferencia": {
+    "avaliacao_nlu_unificado.py": "3dfb88ee0bbddbaf89c4a5be8e603011a702fefa0df013bf2bf383ed4106832f",
+    "precisao_avaliacao.py": "b14d5c295fa4a2ff48c570a8215e471f90d8006bf54ae8c89824a56129304bf9",
+    "populacao_nlu.py": "65c3888ec4862a5a078c6a0dc5f64040225a65446351ea433b2dbf43ab13d2e7",
+    "contrato_nlu_unificado.py": "3cb3f7856f3d03e8328fe815ed739cae5cc2f0a6d9250fb65ca8e7a5579675fa",
+    "decodificacao_nlu.py": "6409b9b212f4ada053950c211b17ca5cb9f8e7d427cba43ef3aff27ec3eaa805",
+    "inferencia_nlu.py": "c254701ae160efffb1b2aee76c907eeab9b06dd32c14232d5398f5ff13b18cf7",
+    "tokens_nlu.py": "3a45188dc5d15889e9534f9e11c9e713da03c7e689c1b7518bc94798bdfb1055",
+    "modelo_nlu.py": "a023523454d20854f094bdb2ec3bb4903bd97f631c5145a5cf43b2346245fc73",
+    "avaliar_nlu_cli.py": "d889d3caf1c987f3c562acea173807cf100f9c1418870724585ff91875681dc5"
+  },
+  "desenho_amostral": {
+    "plano": {
+      "desenho": "estratificado_srs_sem_reposicao",
+      "metodo": "hoeffding_serfling_bonferroni",
+      "margem": 0.05,
+      "alpha": 0.05,
+      "n_por_decisao": {
+        "executar": 8,
+        "clarificar": 8,
+        "fora_escopo": 8,
+        "nao_respondível": 8
+      },
+      "N_por_decisao": {
+        "executar": 8,
+        "clarificar": 8,
+        "fora_escopo": 8,
+        "nao_respondível": 8
+      },
+      "sha256_catalogo_canonico": "8d7b52e30d2ac121b20dbb0fc33fac45783d9327b3a5e4e9529c06d4d4d16f27"
+    },
+    "semente": 20261114,
+    "ids_secundarios": [
+      "av-033",
+      "av-034",
+      "av-035",
+      "av-036"
+    ]
+  }
+}

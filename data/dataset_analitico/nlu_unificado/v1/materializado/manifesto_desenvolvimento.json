@@ -1,0 +1,56 @@
+{
+  "versao": "1.0.0",
+  "arquivos": [
+    {
+      "papel": "desenvolvimento",
+      "caminho": "desenvolvimento.jsonl",
+      "sha256": "dd0d7bbd348c412bcbbae7d954ef1dfa611a2151ab876065c6dd2d026cf683c4",
+      "ids": [
+        "dev-001",
+        "dev-002",
+        "dev-003",
+        "dev-004",
+        "dev-005",
+        "dev-006",
+        "dev-007",
+        "dev-008",
+        "dev-009",
+        "dev-010",
+        "dev-011",
+        "dev-012",
+        "dev-013",
+        "dev-014",
+        "dev-015",
+        "dev-016",
+        "dev-017",
+        "dev-018",
+        "dev-019",
+        "dev-020",
+        "dev-021",
+        "dev-022",
+        "dev-023",
+        "dev-024"
+      ],
+      "familias": [
+        "dev-clar-comparacao-estados-sem-criterio",
+        "dev-clar-hospitalizacao-vs-uti",
+        "dev-clar-proporcao-positivos-denominador",
+        "dev-clar-recorte-anual-eixo-e-calendario",
+        "dev-exec-desfecho-sintomas-febre-dispneia",
+        "dev-exec-internacao-zona-raca",
+        "dev-exec-obito-influenza-outras-etiologias",
+        "dev-exec-tempo-entre-sintomas-internacao",
+        "dev-fora-causalidade-atraso-uti",
+        "dev-fora-causalidade-variante-gravidade",
+        "dev-fora-conduta-alta-domiciliar",
+        "dev-fora-indicacao-exame-imagem",
+        "dev-glob-alternativa-exclusiva-entre-pedidos",
+        "dev-glob-pronomes-multiplos-sem-ancora",
+        "dev-nresp-escala-apac-procedimento-cirurgico",
+        "dev-nresp-incidencia-por-bairro-censo",
+        "dev-nresp-lote-fabricante-reacao-adversa",
+        "dev-nresp-outras-arboviroses-dengue"
+      ]
+    }
+  ]
+}
