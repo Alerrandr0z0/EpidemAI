@@ -13,6 +13,6 @@
 
 ## Processo
 
-- [Plano único — NLU, Kaggle e avaliação](superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md) — única fila ativa de pendências; começar pela Task 1.
+- [Plano único — NLU, Kaggle e avaliação](superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md) — fila de execução NLU v1 concluída em 2026-11-14 (Tasks 1–7 executadas; modelo reprovado empiricamente para promoção, aguardando eventual v2 ou backlog explícito).
 - `superpowers/specs/` — contratos e critérios de referência; não são filas paralelas de execução.
 - `superpowers/reports/` — resultados e auditorias históricos preservados, não planos ativos.

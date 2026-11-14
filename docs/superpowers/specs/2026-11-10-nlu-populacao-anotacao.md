@@ -1,8 +1,8 @@
 # População, anotação e análise — protocolo experimental revisado por IA
 
-**Status:** protocolo de software experimental. O usuário dispensou validação humana para prosseguir. Revisão por IA não é adjudicação especializada; nenhuma aprovação humana de rótulos é presumida. Este documento substitui o rascunho sequencial anterior, sem autorizar geração de corpus, GPU, treino real ou acesso ao teste histórico.
+**Status:** protocolo experimental com **Tasks 1 a 7 concluídas em 2026-11-14** (catálogo confirmatório congelado, lote `treino`/`desenvolvimento` materializado, reserva confirmatória segregada sob custódia externa, treino offline completo de 14 épocas em CPU após deadlock de fila GPU no Kaggle, protocolo confirmatório `1.2.0` congelado e avaliação única executada via custodiante). O usuário dispensou validação humana para prosseguir. Revisão por IA não é adjudicação especializada; nenhuma aprovação humana de rótulos é presumida. **O desempenho empírico medido foi insuficiente para produção** (`recall` primário de `0,00`–`0,125` e `arestas F1 = 0,0`).
 
-**Plano vigente:** `docs/superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md`. A entrega de infraestrutura descrita aqui foi concluída; a nova etapa precisa materializar dados, treinar no Kaggle e medir a meta. A Task 1 do plano único deve atualizar este protocolo quando o desenho efetivo for fechado; não usar campos declaratórios como aprovação estatística.
+**Plano vigente:** `docs/superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md`. As seções 1–6 preservam a especificação metodológica inicial da infraestrutura (reconciliada nos trechos históricos abaixo com o estado executado em v1 nas seções 7–8); não usar campos declaratórios como aprovação estatística ou promoção empírica.
 
 ## 1. População e distribuição
 
@@ -46,7 +46,7 @@ Uma aresta `A → B` indica que A depende de B, não ordem textual nem mera part
 
 Revisão IA usa registros separados: `tipo_revisor=ia`, modelo revisor, identificadores distintos de autor/revisor, primeira leitura cega, decisão IA e SHA-256 da anotação completa. Desacordos precisam de terceiro contexto e registro de resolução; o rótulo final deve coincidir com o artefato. Registrar versões, contexto/sessão e fontes usadas quando houver corpus. Não inventar essas evidências. O validador devolve `exploratorios`, nunca `aprovados` humanos; ausência de revisão não libera automaticamente.
 
-Exemplos exploratórios da discussão e fixtures de testes são excluídos de qualquer confirmação futura. Não foi criado lote real anotado nesta implementação.
+Exemplos exploratórios da discussão e fixtures de testes são excluídos de qualquer confirmação futura. (Na entrega inicial de infraestrutura não havia lote real; o lote v1 efetivamente materializado e revisado está registrado nas seções 7 e 8.)
 
 ## 4. Separação e congelamento
 
@@ -56,7 +56,7 @@ Pré-registrar manifesto de dados, configuração e grade finita de limiares. Ve
 
 V0/v1 (107/13/12) e quarentena (29) permanecem intocadas e lacradas conforme os limites anteriores. Nenhum treino histórico é reanotado. Fontes futuras permitidas: guias públicos do MS e definições documentais SIVEP/SRAG; não usar pacientes, dados pessoais ou perguntas reais.
 
-Blocos de até 512 tokens, orçamento total proposto de 2.048 contando especiais; excesso gera esclarecimento, não truncamento. Antes de produzir corpus, fixar tokenizer/revisão e orçamento no registro de G.
+Blocos de até 512 tokens, orçamento inicial proposto de 2.048 contando especiais e atualizado para `4.096` no congelamento de `v1/config_treino.json` e `protocolo.json`; excesso gera esclarecimento, não truncamento. Antes de produzir corpus, fixar tokenizer/revisão e orçamento no registro de G.
 
 ## 5. Seleção, avaliação e limites
 
@@ -72,4 +72,29 @@ Métricas de spans e arestas usam associação exata por fonte/offset; omissões
 
 Critério de conclusão desta implementação: software integrado, testes CPU sem pesos externos, protocolo coerente, revisão independente por IA e relatório de limitações. A dispensa de validação humana resolve o gate **do experimento exploratório**, não cria adjudicação humana fictícia.
 
-Geração de corpus, piloto real, treino/GPU, confirmação, publicação e produção não são executados nesta entrega. Continuam operações futuras específicas, não pendências de código ocultas nem resultados presumidos.
+Na entrega inicial de infraestrutura não haviam sido executados corpus, piloto, treino nem confirmação; em `v1` (2026-11-14, seções 7 e 8) foram executados o catálogo confirmatório, piloto/lote materializado, treino offline e avaliação confirmatória segregada. Gerador IID `G` de 6.000 famílias, adjudicação clínica humana, publicação externa e promoção para produção continuam fora do escopo e **não** foram aprovados.
+
+## 7. Registro de Congelamento — Tasks 1, 2 e 3 (2026-11-14)
+
+- **Catálogo confirmatório e dimensionamento (`Task 1`):**
+  - `data/dataset_analitico/nlu_unificado/v1/catalogo_confirmatorio.json` (SHA-256 arquivo `703c7c1f6d2545491f408d40f432084eaf871b16246b771e1010bef09eae6db4`; canônico `8d7b52e30d2ac121b20dbb0fc33fac45783d9327b3a5e4e9529c06d4d4d16f27`): **103 famílias semânticas disjuntas** (`piloto`: 13, `treino`: 36, `desenvolvimento`: 18, `avaliacao`: 36).
+  - `data/dataset_analitico/nlu_unificado/v1/plano_dimensionamento.json` (SHA-256 `611701f1d7136b8ef8f32e0507c4329bf0f6e09f7a3608a8d1790f95e4efd03f`; `semente = 20261114`): desenho `estratificado_srs_sem_reposicao` com censo finito de avaliação (`N = n = 8` por estrato elegível: 32 famílias primárias sorteadas + 4 globais secundárias; meia largura binomial infinita comparativa requer `n = 618` por classe).
+- **Lote materializado `treino` e `desenvolvimento` (`Task 2`):**
+  - `data/dataset_analitico/nlu_unificado/v1/materializado/` com **52 exemplos de treino** (`manifesto_treino.json`, SHA-256 `61a4b78ec52f0fc880ed2e7dca146fdf8136560d0c95cd0996c79b2a141261b2`) e **24 exemplos de desenvolvimento** (`manifesto_desenvolvimento.json`, SHA-256 `55f69ef9378305e810e93397d156e46152895dbf524dbf50a93b6c920d3a8781`), 76/76 alinhados ao tokenizador real DeBERTinha (`max_tokens`: 67 treino, 52 desenvolvimento).
+  - Revisão cega independente (`990cf5be-f428-44b8-aa76-296859ad7320`, 73/76 concordância exata na 1ª leitura) e adjudicação em 3º contexto (`436b6a8e-06f6-464e-81fa-6c8219be84dd`) nos 3 desacordos (`dev-011`, `tr-004`, `tr-036`), validado por `corpus_nlu_cli validar` (`0` erros, `0` pendentes).
+- **Reserva confirmatória segregada (`Task 2`, custódia externa):**
+  - Gerada, revisada cegamente e validada em `/home/alerrandro/opencode-auditoria-nlu/reserva_confirmatoria_v1/` pelo subagente custodiante isolado (`5d5859ff-3205-4201-8844-3b174a45e3dc`) sem exposição de perguntas/alvos ao contexto de ajuste: **36 exemplos** (32 primários `8/8/8/8` + 4 globais secundários, `max_tokens = 168`).
+  - Redesenho pré-congelamento auditado em `av-030` após a 1ª leitura cega (`bb5e7265-38f2-42a9-8c1d-660569072fe5`) e adjudicação (`c67f24fa-0c71-4a7f-9deb-8336c3b8d950`), com nova leitura cega (`02d1550d-5821-4f38-ae3c-0429da35fee4`) convergindo `36/36` e restaurando `8/8/8/8`. Manifestos validados (`manifesto_avaliacao.json` SHA-256 `223115231c5eca53d649e9d4c66313aec7fe17c208a91499820e874c16b25efb`; `manifesto_custodia.json` SHA-256 `03513a9ddb48017eec7eb5b879e3c556a4a0bbc3d3f33f3a9ae0bbf0efc98f07`).
+- **Preflight real DeBERTinha e configuração congelada (`Task 3`):**
+  - `data/dataset_analitico/nlu_unificado/v1/config_treino.json` (SHA-256 final `acdd09571171021f3a62f7b8016529279f703d49cb037f626809c9105d249788`), preflight CLI aprovado sobre `v1/materializado/`, forward/backward CPU real (`ModeloNLU`, 41.980.424 parâmetros) e empacotamento offline (`pacote_kaggle_nlu.py`, 28 arquivos) verificados.
+  - `data/dataset_analitico/v1/`, `v0/` e `v1/populacao.json` permanecem integralmente intocados.
+
+## 8. Registro de Treino, Congelamento v1.2.0 e Avaliação Confirmatória (`Tasks 4–7`, `2026-11-14`)
+
+- **Empacotamento e treino final (`Tasks 4–5`):**
+  - Pacote offline fechado `/home/alerrandro/opencode-auditoria-nlu/pacote_kaggle_nlu_v1` (`28` arquivos, `SHA256_INVENTARIO = 7cff0d0e6442ad3ade6f1c123b2e8db2a00f5e3c6bf90295307b43b08a0538e3`). Kernel remoto no Kaggle ficou retido por deadlock de sessões GPU (`Maximum batch GPU session count of 2 reached`), e a execução completa equivalente rodou pela ponte offline com recorte exato de padding (`14` épocas em `380,13 s`).
+  - Checkpoint selecionado na Época 10 (`/home/alerrandro/opencode-auditoria-nlu/treino_nlu_v1/nlu-treino-v1/artefatos/melhor.pt`, SHA-256 `be9bf0fd023f5607c7dde56f4ef57b8e0d56946fbc03e1afb6c3b21da42cf107`, `limiares = {"bio": 0.4, "decisao": 0.4, "dependencia": 0.5, "margem_dependencia": 0.1}`). Relatório: `docs/superpowers/reports/2026-11-14-nlu-unificado-treino.md`.
+- **Congelamento v1.2.0 e avaliação única (`Task 6`):**
+  - `data/dataset_analitico/nlu_unificado/v1/protocolo_avaliacao_confirmatoria.json` (`SHA-256 = 4b3ab6fd8fcda8758c13b37d630732a11b8f1e78d0a6a6c6ecf747a25060a46f`) executado uma única vez pelo custodiante isolado (`5d5859ff-3205-4201-8844-3b174a45e3dc`) via `avaliar_nlu_cli.py`, com `falhas_tecnicas = 0`.
+  - Resultado agregado em `data/dataset_analitico/nlu_unificado/v1/resultado_avaliacao_confirmatoria.json` (`SHA-256 = cb45f99203c979137c08c1910f6d7cee8b53883807a0e83edc1c3407bdf88bb4`) e relatório `docs/superpowers/reports/2026-11-14-nlu-unificado-avaliacao.md`.
+  - Recall primário observado (`N = n = 8` por estrato): `executar = 0/8 (0,0%)`, `clarificar = 1/8 (12,5%)`, `fora_escopo = 0/8 (0,0%)`, `nao_respondível = 1/8 (12,5%)` (`meia_largura = 0,0` por censo finito no catálogo; `meta_618_atingida = False`). Secundário (`36` pedidos): `spans F1 = 0,3636`, `arestas F1 = 0,0`, `cadeia_exata = 5/36 (13,89%)`, `cobertura = 23/36 (63,89%)`. Modelo **não** aprovado para produção; reserva encerrada sem reajuste.
