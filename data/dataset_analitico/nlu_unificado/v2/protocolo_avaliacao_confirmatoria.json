@@ -1,0 +1,53 @@
+{
+  "versao": "1.2.0",
+  "hashes": {
+    "config": "13061b2900c03a999dbffae15308706283f05ee65fe2520d2e6aa364517e4e21",
+    "tokenizer": "4d94eba9ab0a7d90459ab12fd8125f37ed111bdd4c6a71ebf91a694bcc2ba582",
+    "tokenizer_config": "f5488e40f66f1d59c89d9f2eb51392ebc978d4096e3f33c66d30b2cb4b22c2e8",
+    "special_tokens_map": "14312eab40fcda429ecbe9b548bfdcf18b051c534e12970c6a8e86ae759cd885",
+    "modelo_config": "698fe516bdf775a11b80bd69b82c01e440ef1b8c2d17b6aa0ff22b9c74a48df9",
+    "codigo": "d889d3caf1c987f3c562acea173807cf100f9c1418870724585ff91875681dc5",
+    "checkpoint": "6ac725dbc044ca2ad1020a0f8215a37bf0e6f67b63c2536fadbc5958f16725f2",
+    "catalogo": "0d66d755e1dc08bbfd837b04e7c387a11c3247c9b8530da589088916b678b9c8",
+    "manifesto": "7a913f72ab6d837ef1e38be5cf51729d47a0677f44982e0726ece54791a9ed68"
+  },
+  "limiares": {
+    "bio": 0.45,
+    "decisao": 0.6,
+    "dependencia": 0.45,
+    "margem_dependencia": 0.05
+  },
+  "sha256_limiares": "b5a01833c04d91a9a02b8b26b9423ce490cf6e27bb6b9e2f5382c07db167a819",
+  "desenho_amostral": {
+    "plano": {
+      "desenho": "estratificado_srs_sem_reposicao",
+      "metodo": "hoeffding_serfling_bonferroni",
+      "margem": 0.05,
+      "alpha": 0.05,
+      "n_por_decisao": {
+        "executar": 16,
+        "clarificar": 16,
+        "fora_escopo": 16,
+        "nao_respondível": 16
+      },
+      "N_por_decisao": {
+        "executar": 16,
+        "clarificar": 16,
+        "fora_escopo": 16,
+        "nao_respondível": 16
+      },
+      "sha256_catalogo_canonico": "25bf497c1109c0098b68481aeace733207910ed1a4635005cb461fdfc5628265"
+    },
+    "semente": 20261114,
+    "ids_secundarios": [
+      "v2-res-065",
+      "v2-res-066",
+      "v2-res-067",
+      "v2-res-068",
+      "v2-res-069",
+      "v2-res-070",
+      "v2-res-071",
+      "v2-res-072"
+    ]
+  }
+}

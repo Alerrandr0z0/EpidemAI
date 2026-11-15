@@ -98,3 +98,29 @@ Na entrega inicial de infraestrutura não haviam sido executados corpus, piloto,
   - `data/dataset_analitico/nlu_unificado/v1/protocolo_avaliacao_confirmatoria.json` (`SHA-256 = 4b3ab6fd8fcda8758c13b37d630732a11b8f1e78d0a6a6c6ecf747a25060a46f`) executado uma única vez pelo custodiante isolado (`5d5859ff-3205-4201-8844-3b174a45e3dc`) via `avaliar_nlu_cli.py`, com `falhas_tecnicas = 0`.
   - Resultado agregado em `data/dataset_analitico/nlu_unificado/v1/resultado_avaliacao_confirmatoria.json` (`SHA-256 = cb45f99203c979137c08c1910f6d7cee8b53883807a0e83edc1c3407bdf88bb4`) e relatório `docs/superpowers/reports/2026-11-14-nlu-unificado-avaliacao.md`.
   - Recall primário observado (`N = n = 8` por estrato): `executar = 0/8 (0,0%)`, `clarificar = 1/8 (12,5%)`, `fora_escopo = 0/8 (0,0%)`, `nao_respondível = 1/8 (12,5%)` (`meia_largura = 0,0` por censo finito no catálogo; `meta_618_atingida = False`). Secundário (`36` pedidos): `spans F1 = 0,3636`, `arestas F1 = 0,0`, `cadeia_exata = 5/36 (13,89%)`, `cobertura = 23/36 (63,89%)`. Modelo **não** aprovado para produção; reserva encerrada sem reajuste.
+
+
+## Rodada v2 — Evolução de Arquitetura, A/B em Desenvolvimento e Avaliação Confirmatória (2026-11-14)
+
+- **Escopo de código pré-`v2`:**
+  - `experiments/dataset_analitico/treino_nlu.py`: adicionados `pesos_classes_decisao`, `label_smoothing_decisao`, `pos_weight_dependencia`, `clip_grad_norm` e suporte a `scheduler` em `perda_multitarefa` e `treinar_epoca_nlu`.
+  - `experiments/dataset_analitico/ciclo_nlu.py`: `_chave_selecao_epoca` passou a incluir `arestas.f1` além de recall médio, `spans.f1`, `cadeia_exata` e `-loss`; adicionado `criar_scheduler_nlu` (warmup linear + decaimento cosseno).
+  - `experiments/dataset_analitico/decodificacao_nlu.py`: `extrair_spans` passou a checar o piso de confiança mínimo (`0.5 * limiar.bio`) por token pertencente aos spans extraídos, evitando abstenção global por um único token `O`/pontuação ambíguo.
+  - `experiments/dataset_analitico/tokens_nlu.py`: suporte a fallback `(bos_token_id, eos_token_id)` quando `cls_token_id`/`sep_token_id` estão ausentes (`num_special_tokens_to_add(pair=False) == 2`), habilitando `Itau-Unibanco/NorBERTo-base`.
+  - `experiments/dataset_analitico/treinar_nlu_cli.py` e `pacote_kaggle_nlu.py`: validação estrita e allowlist das novas chaves opcionais mantendo retrocompatibilidade integral com `v1`.
+- **Corpus `v2` (`data/dataset_analitico/nlu_unificado/v2/`):**
+  - `treino`: `152` famílias disjuntas (`38` por decisão primária, incluindo grafos `depende_de` e contrastes `fora_escopo` vs. `nao_respondível`).
+  - `desenvolvimento`: `48` famílias disjuntas (`12` por decisão primária, incluindo pedidos multi-componente com dependências).
+  - Revisão cega independente (`subagente-revisor-cego-a454e8bb`, `gemini-2.5-pro`): `96,0%` (`192/200`) de concordância exata; as `8` divergências e `1` ressalva foram adjudicadas por 3º contexto independente (`subagente-adjudicador-b4b200ce`, `gemini-2.5-pro`).
+- **Experimento A/B em `desenvolvimento` `v2` (Kaggle `NvidiaTeslaT4`, offline):**
+  - `sagui-nlp/debertinha-ptbr-xsmall` (melhor época `21`, `753,05 s`): `spans F1 = 0,9333` (`63/68`), `arestas F1 = 0,6667` (`9/15`), `cadeia_exata = 36/48 (75,00%)`, `execucoes_indevidas = 9`, `cobertura = 97,92%`.
+  - `Itau-Unibanco/NorBERTo-base` (melhor época `9`, `581,53 s`): **`spans F1 = 0,9481` (`64/68`)**, **`arestas F1 = 0,8125` (`13/15`)**, **`cadeia_exata = 41/48 (85,42%)`**, **`execucoes_indevidas = 4`**, `cobertura = 95,83%`, recall em `dev`: `executar = 0,9355`, `clarificar = 0,9231`, `fora_escopo = 0,9167`, `nao_respondível = 0,9167`.
+- **Congelamento e Avaliação Confirmatória One-Shot (`reserva_confirmatoria_v2`):**
+  - Custodiante isolado (`e0996ea3`) construiu e selou `72` casos inéditos em `/home/alerrandro/opencode-auditoria-nlu/reserva_confirmatoria_v2/` (`64` primários estratificados `16/16/16/16` + `8` secundários globais mistos com grafos densos; concordância cega `100,0%`, `0` adjudicações).
+  - Modelo congelado: `Itau-Unibanco/NorBERTo-base` época `9` (`melhor.pt`, `sha256: 6ac725dbc044ca2ad1020a0f8215a37bf0e6f67b63c2536fadbc5958f16725f2`), limiares `{"bio": 0.45, "decisao": 0.6, "dependencia": 0.45, "margem_dependencia": 0.05}` (`sha256_protocolo: 30387ee390fc7e8b4517b1123137fbcec626809bf3798cfc27541b8c38b71aef`).
+  - **Primários estratificados (`64` casos, censo finito `N = n = 16` por estrato):**
+    - `spans F1 = 0,9677` (P=`1,0000` `60/60`, R=`0,9375` `60/64`), `cadeia_exata = 58/64 (90,62%)`, `cobertura = 60/64 (93,75%)`, `abstenções = 4`, `falhas técnicas = 0`.
+    - Recall por estrato (`meia_largura = 0,0` por censo finito; `meta_618_atingida = False` para `N = 16`): `executar = 15/16 (93,75%)`, `clarificar = 15/16 (93,75%)`, `fora_escopo = 16/16 (100,00%)`, `nao_respondível = 12/16 (75,00%)`.
+  - **Secundários globais (`8` casos multi-componente com grafos densos):** `spans F1 = 0,7027` (`13/16` P=`0,8125`, R=`0,6190`), `arestas F1 = 0,3000` (TP=`3`, FP=`5`, FN=`9`), `cadeia_exata = 0/8 (0,00%)`, `cobertura = 8/8 (100,00%)`.
+  - **Agregado global (`72` casos):** `spans F1 = 0,9068` (`73/76` P=`0,9605`, R=`0,8588`), `arestas F1 = 0,3000`, `cadeia_exata = 58/72 (80,56%)`, `cobertura = 66/72 (91,67%)`, `falhas = 0`.
+  - **Diagnóstico para `v3`:** evolução expressiva sobre `v1` (`cadeia_exata` global de `13,89%` para `80,56%`, `spans F1` de `0,3636` para `0,9068`); os principais gargalos residuais são grafos `depende_de` com 3+ nós/múltiplas arestas convergentes (`0/8` cadeia exata nos secundários) e a fronteira `nao_respondível` (`75%` primário / `60%` global). Reserva encerrada sem reajuste.

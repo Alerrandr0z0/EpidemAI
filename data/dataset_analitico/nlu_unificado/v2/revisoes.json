@@ -1,0 +1,3638 @@
+[
+  {
+    "id": "trn-ex-01",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b45dea06f94d74709871ca3dd6216d6d31e8dd75a149f5ed7632d0e4559ff984",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-02",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "1e13d872d9f8515d8f1a1cc1b42fee3a600eadfc0482f8cf3cf7e3bb58ce5b43",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-03",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "8eb44f0f4e4a7a1436b0cf5e9d3c1b9327c8dfe03672df236930171c8eb23f05",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-04",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "698f947f11720f5fbaa2223fa6757ee35e1e7cb14dfc03ea66279a895326e74a",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-05",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "bedb424a90575f9e941542ee8adb5d6c5b59133190647d6644f0050e77af5087",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-06",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "63d860edce01cb365380ca0963c8d62dfce80dab67bea07b3d6ff3bae9dca98b",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-07",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "be41be889a50ca41fc4f3653e9925d6297ab6d6a2e5e835dbc31134fbd69b2ee",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-08",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "eb96dde71f55c1cca6c7d569a1b7d947ebc3ed501b420a25eb32f3331b60d590",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-09",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "30b85804c02a3a74dbc8558709aa7827f00290981b07aadd016f372835319366",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-10",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "a4824fe5f8f67716c3596c8d0bfde2d0a1177217b685557bc7d749d6a7a20354",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-11",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b342b86d2313a98bafe51aaacfcd0c6de2235ece587f14b8903249e11d098850",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-12",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "9faa4af8db5fcf5cb1e2019bc7f394e2b02b06077b11469668457d8ba20c6e7e",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-13",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "6a0ebdacd2b26e4464d78be3b9b786f49f3aebf9a94f0134a843d9a50d008870",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-14",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "cdeb78cb6c6eb18220db4f99996c31112cd66f9e8130660cc86b21870b0b179c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-15",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "1781d1e7bc7d3175fd3d1e3f461140a4265bd7a1d09bca900b9c241f4bdb0d72",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-16",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "a924f19296973bc0e4c8ea27273889b9bb411cd4693eaddffb35e2ab5299fb65",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-17",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b2669eebd2c2fcbe68272bde78f7a01d98bf63fab4ad7b29fdd531d1122aa338",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-18",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "9991c7a52293c7369b391c17d18e38c4cb09a5f119363bb830ea55b195a74cb8",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-19",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "52c288dd603a84f8231c2fb404761742593511d453ea510352194ac7730a46eb",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-20",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "79a8d6861e3da08d87b3334faaf650abba0158a707289b316e8d510a0453edf1",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-21",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "8803529dde27c0d907124d226c67ff669cdfbd6458f37e565ccbb805b3ae695c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-22",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "a7530d6fa5e391f2b2fca0245a36159538900aa8e2f1cfdd06a2e97919a534b4",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-23",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "1be30e05281abe49b95179bc1277eb800969d86ebca7a0d0ce58a5e6e69d82f1",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-24",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "2fe4cd23d66d727eaea9a25306f853e8a8145da258c3fb9ece7d3dd64f980269",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-25",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7c89b0598c208df08d273f1ccf373de111b196f4127f1ae62ebb2c01a1caf1c4",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-26",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f31091fd45d46a4a91d6ce20c49d36cef74c70c9813aa872facdab3c30177fb1",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-27",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "539de9c2170856fb446f61b0d72b30eb461af755201e97b14629d487c44d4688",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-28",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "8cb5ae3c2dcd3abc2009726faef81f8f7bc75f254feb726a40ee9d69302f3f98",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-29",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "82c77509dc99c7816a2168b2de9f91227eba732fe7c1ba4c7fcbd74282f3ade7",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-30",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "6268450acec9e1e589ba0242f12e4c9603ce47732367d261858999d4f28fd673",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-31",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "c562a54b6eeebd89a83a80722dd711cbd787e9f4d3469c1e9ee9234ed3caf6ef",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-32",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "a991109655267cad96ef817a9e2ce58713851e68b3c43425be3df38af0e47adb",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-33",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "0333b6621824279c4031bfdb9e3fb2d5f0103e44fb8cd7bbb7804f25fe44a148",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-34",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "6402d9a04bceb18c5102921a698baf54ba1392d6f4771470f02b7d1d7a970d7f",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-35",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f176fff0123790b667a7081de650c506b4ef89992a48f5c28cab3078aaada18c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-36",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "44876d3c337a462f2508e87e11417b86301b96b5ba5d309cc26e8916c0f951d4",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  },
+  {
+    "id": "trn-ex-37",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "e90033fd95e2b61c342522a5e2c03aa111074ea80e4a571fd2ec42cc2c0301e8",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-ex-38",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "3ccdd599ab63e9d5de5b6a5f26166a63a6c6de9edac09063cf1e96efdd3413a5",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-01",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "004593c09d3dfff8fa5b925280ee135ac20ec421cb0a47e4ec1cd37db9c1c6c4",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-02",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ebce0964fc8cffbe36454cb0a9cf4bdd058ac34ede2846ebfe997a6f60f7a8be",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-03",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "4c76010368603d8af03c57e86d8ef0b897b551b3c3cf3c873f91ab1d20254d20",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-04",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "15acc545c6787a219f29e1650d734daba69362b50dbfce40cd47000eff42f8d9",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-05",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "d2f26ec24a0ecbbb670e2c8edd08325840eb604dd37df0764e834378c6ec0d35",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-06",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "e0e0b5feae98c44403fbddc3463bee46b66c182a014268528d8271aa77b390e9",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-07",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7b19622bcaf3d96b9583a38a9406b331a281062c9b090ee3519bb404f316638a",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-08",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b01eff85be00910eba28788ee0c04877b2d29524550fadad585055c7b6e27a0e",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-09",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "975ae3883e19245b609b07b5891394246b84178bdf490860915299074c632f7c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-10",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "074dbd49828c47299bd3e8a2e5ec535de036dc5a6f7cbfbbdd49d73c0e8793ff",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-11",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "abe71095121d68eca097dd3a29e10da75eb14e4b137ec027454855f0e9a26e5e",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-12",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "d624cc1aeef860abf7c1bfde8177932ea01a2cd74b551c1db1b5be4e5a435896",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-13",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "389a6bf5de4e951bf905ff8d67295f54fa2e0db8b7416d2dbfc7c5119f00ef60",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-14",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "209dab7008d2bd4c3ee54c8f85e1d8394b175586c49faf9b9146736930e6b641",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-15",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "0c769dedee95fb7dc75aeab2c31d39ed8eb06b792a4d6b18e85fe1162f4ba32d",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-16",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "401faae0945b32d33303b54034707c539236ca2036c01827d6b4fdb85282acce",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-17",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b9b9287002042d28cb5cfc1724645943bd51917cf3230f1df06d162a9cc4a0c1",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-18",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7d10e29483d88a99ba42695a2635256eb8bfc13298240314e03a790a77087b49",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-19",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ac50ea65b9aed497e2d70d9c9fc37ca59725d5d254eb41edab8e735fd88699fc",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-20",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "58b83f41109a12366f0193496877e3cd78374c60f876221ed49520d99725ba37",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-21",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "4530632d17609fa2a19d47ffe4d2e65d50b2ba7fde1199a667741da79b7e4408",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-22",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "c55b2d38d1a53575280b0239899ec5a68f5c15da77a57bb7d7f52aed36558f05",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-23",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "a990c3b76145c08d51cb3961d363f76456ed0f77ffe1997b39b8a9ca8a5a4952",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-24",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "47053c54c6982dd1548a1afca4aef96ed5b2472ec4369cba2a8c3c8c2180b27d",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  },
+  {
+    "id": "trn-cl-25",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "5762ee91a1c23bf4b32b6b672b803e8234ee5383c489df7fed862469f6026480",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  },
+  {
+    "id": "trn-cl-26",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7259a0c88a22b7d3d4cda3006fbef7318763f64b73ffea6dadb30a1eb6ce4007",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-27",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "9d8b03fa7281c9276facaa8b947e93100742df246fdd006aa9d17bda70576a17",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-28",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "cceac4bc1962dacf7621858bfee3466e0daaf9516df9fa0cf180761131493ab7",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-29",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "4671d69ad96591f4d220474b1998e8fc6cc44b14e0ddb6f107e79900e6759915",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-30",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "498aecf69cb04b07fb2721c38735cf08139a7f881237ef7001423545b90cf2d6",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-31",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "851aaedc8e40dbd6abbefe906dfc3e162a854b6e3293f33143ebf5488190f957",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-32",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "99e2a6eb204c8bba45d1629f0c14759e4d8e0d56b03c0ff468a0a71d50729fee",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-33",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "98967c0ab9547d5db3303b8ec766f7b831d8c5bc4c08656162a435a5c7f207f9",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-34",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "986d62f69ef4e72ece1320953c2b1214a1386f7ce3ad33c6e7708fc9bd6837b4",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-35",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "4dfc5b79baa9c90c81c30367da0e6d1333a1bdf42a4dcd0445dd0f8e465cff7f",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-36",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "45530badd2ed7c40df854735b2ca0a8a509ebbe0725c86912ea69f9ba8e4f92c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-37",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "2600b5cf3faf0c6d14088b948b97b757357f4981d621d2d591f1bc9dae97f23c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-cl-38",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "92fb376aee153116616ed9b3a53f447b6d6d53daa9bff0bbbaa2cbf380a72b95",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-01",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "526866622cf8f3443bac252f3dc37ee13bf6f411a0e1096492dba220545bb0c4",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-02",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f4023dc60c86de21f1c985a3eb14a5fecc934fc3bfd5535383697b7d0162b7dc",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-03",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "6a7a2de3d55d8ae9dfeadd2e66a45c29978e7d39bbee522b320ed468a03b43f5",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-04",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7c3871e6aaa49f70fc18b7034ca03c0049506d6f17f28cd64c43c6fe02940d3c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-05",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "3a8b567e565600d84e95d4bb48aeac2c385ef3d2b50b9310816a514ad1da5c24",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-06",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "449c8424e6fb54e196b7167144c0c989bc59dbde01b400348b84b72e74454b92",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-07",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "16d4892d51ebad0ec2f640553b11456ffa6b5cafe55e81c2ea8ef16776f0df2b",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-08",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "aab446793f5ec5bd200878d5b94e763d14066b5767a3cafb5817523b406fb8cf",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-09",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "010a3e343339c0a328b346182f2ff8404a594fcb6985d0c1cd664580e778db2f",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-10",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "2230e1fc8b258255a500657d4526178c6c3ecddd953ec2e724becf8608cec6b3",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-11",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "11284d9edb607f483e396f0ac24937eba72b94923afd5bbda29efdbe86ca044e",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-12",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f4843e3f48b7b609678fd4e66e428e2c275b74aa3a91608ceb341f40db45d1fe",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-13",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "a11ad521bf69773ef58c88a0456ca6996390ad597b745d3231fa69ec773c3870",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-14",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f8a51dab7e634e0d5c46369357a17e54b63af06fe83d52d907eda7ef61c3c035",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-15",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "43ea17e51b4eea7724a8fca17e0ced2edc833a96ef956e3858d1e8bffe56cc6b",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-16",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b3f249c63bdef414a505a925998272763f7bc3a4a2474acb36af4c2e2fece13f",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-17",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "3171a2dd07a41b9eece81001747cd55c380e08066d1c820d19e54ce8abcb2641",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-18",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "a1542c93c2ec1225c0c6fefc19923e091dacd82d32048d29fa1e50d8b11787d4",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-19",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "318e0d216ebb8879a8db7265aea34f6577cdd57be69fe08ecd6923de924f9bce",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-20",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b4b7efe410ab30fd7e86b464970f7f86238e398de4d094230ecbc9833ebca1f6",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-21",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "c7a5a95c5c8d248ad0b8087686f36b9c59c1924c84bc239f076320d8ea6108b3",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-22",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "cd58c4fb87109a8deda8ef6779d6f5ef80ff76b6b636d1854ae10cabbcc032fb",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-23",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b12aaec10165690179c979f66710dcb55e2c5ae0804e0f5f4f0f09f1663bdff9",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-24",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f93330945569c72163c59970a0e4cd6b614339576c3ef5f5cbfa2179e8151df3",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-25",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "2c893eb30f28855f48d6992b1e9fe7118004bd71a055f33f05511a82c6259af4",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-26",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "eadece0b2f6624153a66b850c9decd10b7ff499b33d4423a83fb7831dcb6333d",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-27",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "2e96fc930080d1316cf5399374d93c8ce421f7fdebbba2bb9ee7d5f24d6852cb",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-28",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "095d34c75ea198e41de37667293e85f1d8f306a410dbe27acab6977482eb04c5",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-29",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "671ebf471b1196be77c948d8e633e7e8550b5eaefcbf534125132e6c1dd15d82",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-30",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b457b7e763ce666af314d782caaa2de2c93e196ac635540e53377a8448a390f0",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-31",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "3bab87ffb4696025048f65657728119d3b812f41946130778ab2d33fad7e94cb",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-32",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ef56ef5fa1f7745cee30acc0589f34a320495161014188e3ee1f958c6f550968",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-33",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "349aa8e5761e64c18ca48a9e256c24257909cc996e263ca231438bf7cc7cb369",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-34",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ec09d94631bbce6f34c7ea5f9535b6b5be1de68ff919277bff0f455727e24d86",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-35",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f99fed28ad8128f93549d10ffee54af5f46b84c1346fa68fde6f05cef81b7261",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-36",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "17ac837007da2257abeb2e1cd0e121483a1ac471d71ddce4c928b6017a68d55d",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-37",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "27e5b8a831c205e0de9beb9aad53d29ddfbdede2a7b49e12a7417901325c918a",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-fe-38",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "74316c7fd1d1bc49c7c64c4307d22878ea2e6e9d8c64a1e989ba45ab49242b21",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-01",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "e972cbb13a23acb797c1e222e6117cbb737ad872277765093bd8470e68618821",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-02",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "51dbbbd5dba1848b383f5ea3e19392bd0352f5fe6ec652ad6f827e22a03e9484",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-03",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ab25505a107525079270c1b1aa2d1ea8d74284de25058a591a4ab7260d6d8471",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-04",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "88ca2315f63267dd599d27e05d85aba71d0eed4b198e57403534ac9e0de95da9",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-05",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "9b967fd970325c3be19a2c6c3b0e5936b400eff0579b8b1584e6edf427b623db",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-06",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ec71ee6e09e9eccff1370372a89e2067fc40a1aabb97bfe45d5a4c55254d6993",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-07",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "cb1d042e0b3139e1c4dc2e398bedf161feba1ce3b018bd35b505fc2d790db565",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-08",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "4a17c7a78703cc08a1efbafbfaf2bdc728633df38f8686946606c886bfd72b66",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-09",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "244c41cfe6eee15ea8331203a987a7d9d546144ae04351f6bc0048c3838e58fd",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-10",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "0e9c6a2ea2178421ce6b4fc2574051fd3e379c9335e88ca5d5797b136018bff1",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-11",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "48d73ded19159142b76054c5d0c1ad737bc160571be5eb7f4fb820f3c5afc356",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-12",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ebe37914f1361d6455d3dc66a7ab16edeb357fa6747daa23e363a7ac7a1c3218",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-13",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "aaea40738a0cde5217f9a935ad730019fb308db6f82a2521c26093a2c4321307",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-14",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "1c84ce23fa6c448659c6b457f405b06234871db534cead284e1142c8a58997fd",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-15",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "e0af57eafc7652cbdd8ebcaef0445616c434a97107d95f8e1534299ce92c8d66",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-16",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "9c0fa8327301739b063828040d9ee45ac24aabbc29a46f9c6dac5ae4547eccb8",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-17",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "467ffe7bd70e26593d93ae4dc9a485db69e5fa70e77aba5bd2093e0b09d2b2df",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-18",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "43d08e1d46de0b6f3c298a3aa872fd9e0f450b5e8dbc2882ae8548e399557ba9",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-19",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "0ee1eb7688c7ae9147a426553e9a18d3fb4d44d654f89ac48419ee18cd7fb2c3",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-20",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "34ee583a58b3abd4d8cea69ef9503f3bc8dc2bde2379fdfe4867ec61194ee5c9",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-21",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "3fdb66b37da095e9aa06ce1d076a79dd25d0e97a8c0dad04a0bcad7fa57c193a",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-22",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "0df46596d39dc7132199c32de0c7017fc1e3a944a6f2af38a7f1e6ff73f6df69",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-23",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "694b3211888dbbc7daf3f50ebaea1e187ab2ab4e2923035bc03697d5d5a13c11",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-24",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b31b54b16271c142f4f3c44bf675a2e3390fbc0fe4d00bc5ace1c47ede8e5ae2",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-25",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7fe36c734f0ccdb86229b605034e5299e8188211f9a150e2a265c9bf00181e1f",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-26",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "8c64a19b0ea2b7b21b14c7cd799c61ddfa867c355e32df4ef436acdd63c87949",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-27",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7fb9fb180c1a88500b0bc02a774f300262f3eef261aace1959d3868241c16023",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-28",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "244ea61881e738d256afb95e9196646aa2e04e5d0e4e1012f1704f90127037e5",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-29",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "8128c94af4da49b9678b4974e926b3452bf5bbb128fe671486f0dc639dce6d1e",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-30",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ef0f48d87a63ffd8ae5386c5055566b2ca9b34be98277952b3e873dfefd4a3ad",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-31",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "4b5ad6a7107146f724f51919f0fefaa9875bc9931bc20aab1bba8acbc2dfb5f4",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  },
+  {
+    "id": "trn-nr-32",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "56ea4a69d7ac2052d95f62e3457040dad0a4d88d5bff61c02304869499ada9c3",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  },
+  {
+    "id": "trn-nr-33",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7b72c68ad85d1c874c0f15a3946d7bf32f61ae0b20bb4afe5907a1ccdc2e4619",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-34",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "16222eca35d3031dbe6427b992d32b5d6e99195be094abf22e4608a7aa71fa78",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-35",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "78846529e1708c6642fdf4c74056eecd6c3df9937dc8fd36dab5d601610fcbbe",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  },
+  {
+    "id": "trn-nr-36",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "9279bdf40b17ba6560a951b56726e71f6bfc96452ef0363d934c4f946d0c9e78",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-37",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "33cb2c1cbc433a533910fa753a03d669a5802aa9cd96cfc8ec048e95d581a97e",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "trn-nr-38",
+    "particao": "treino",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "d227a2312685ee0ddf57d3d99d31b5f6760e9ce8c42195f28c18c6e645c8a138",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  },
+  {
+    "id": "dev-ex-01",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "c1217174b3d4601281b4a7d0ac1a32366de9b884f9b9db0e592f8e988844bd3b",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-02",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "70a11fce0f4dcc4bbac2b449ba882b97f8ee8aa2c36ff8685d70dd32ecd50771",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-03",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "c3fd0c373dd4321cdae456660ef318a3b85e0f58d3c7a01e021bb128709cd5fe",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-04",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "db3bab0c11b725eba31d33e2d81eaf853a525f41229a8738c087670cf5af3b12",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-05",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "1888c3bba7ac835e90b8c4e63d578a6cb4a5630a22639027065e994cfd14699e",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-06",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "d2f243be2c146e910b734994c9370dfb7453165aca2d3b628650ecd8afc3d49b",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-07",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "d1291d00bd02ad73c49ec000af819143f767b9f271b0f75585bb6d400a21e4f2",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-08",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "5da9119498b183e631320ade4f3960d9af7b85d422c280c1c7e7a901697435ca",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-09",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "6518a4f4d5861b7b876812ba576af8196ec03ede69dc42ba268fd45da457446c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-10",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f00788d9a55a61f2f90417086ff6aae23493fd5ba86d08e2c9c1b9f17fdfaee0",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-11",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7c088337a82a7d4ed90d1c61999b97a0f92caf7b19a52e9225cb65169382b0c2",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-ex-12",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ca73f2a88df09adebcf823a9528ce761ed578dfcb7173cf926eccbc368a6751a",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-01",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "09928c2e63e97e515205c1f2c1f7a034dd1082f16b418a99b8ef8c21ed3577ca",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-02",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "d4a6e17cec048a844b88ac2d731e9eeb199d0b3db6f9dbf62d4b8124d633f484",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-03",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "84e84921a56f9854bbb978f9010b0899f73078a3e6d640258bd78901c5b7100d",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-04",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "8b63288510b5e0a44bcc5368aff0414fb975ded84e987ab08f8686c9e5c34e66",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-05",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "336961fc62f05623fd605e1e45ecfc287754a08452786c45f0b47baea59335ce",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-06",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "7ea54edff70d48f3279dcd0950bad4e1463ff1f4f58103bf153a83df0e1ebb55",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-07",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "c8b53be1496b38375cd76e8d5d8b3e0cc9f2e63cf4d2bb2ac40c47f456cff9e2",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-08",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "393b97fbc10469f8fab28ffb5b663358fff9d46d73b99c41603cf0b713a3c9d5",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-09",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "6b31127efa5e180795d04477ddea94817be634f75eb81a3809f18ac9e8dac13a",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-10",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "b505bf5c61710494dc61ae31631f8df09398953c5f11153ff693d80260403d48",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-11",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "4a8a42950cc29e42092c4756f1e541275fa6a9944a18a9e88350b93b85db2783",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-cl-12",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "e61a7e75c514cc0ba3219f79bb7392ec13fd8f1964f54e584988586f28dad078",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "clarificar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-01",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "73126c427a3ec4a25658b74e70121d447d6bc20c61808ac619687f0b3aa59f78",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-02",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "d48c83de3d87565de6cdcfed47b102287d811f26c039542a740699188484f983",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-03",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "3caea16d3625c4b17aec645aa04f6b36257215e85f6c5f4fbe7d9f461d643049",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-04",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "f73be33cc881aea26912dc7ff521159927c580104e9e6beb7a4453e077a0e267",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-05",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "70588ee323936ab81991d22fc98c30606fc9c3235335105232c8711931fa218f",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-06",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "981cbb388d09f4aa868137ee0c3ba447c478179b464b20a23de1a8f67a9c6edc",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-07",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "e0b36e644a97e445c4a3922e49c8924320dcc0554bf184139b3794c484c2e431",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-08",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "08a91347e0ea7c6ac8db8cce684ed14144f4a0e1b5587125f88a356d327e9dee",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "fora_escopo",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-09",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "16455372e19439c49f32f7717bce535d6f04df7ac96be0a35d18e927a31c506c",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-10",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "ab7caea23c2048250e441d8eacf25ae1ddcdeb8b9565f3f5a29bbb8466c3a008",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-fe-11",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "6dde885799f16056c1464720574ac7b4b2cb977cbfcf7ad5d6eb0096c2e1f807",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  },
+  {
+    "id": "dev-fe-12",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "a2ec9f3252c73fd46fbd21a5dcdabafdecf5da6737c93bb924e6ad28e67e7321",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-01",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "3698a79343128751c6404f409065ad45afaad18fd8db6365822267f07e3f50f4",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-02",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "5a787cae3dd0d46ab0f283e6dfa7a45d9e6421fc01684c88cd36e424e90358b9",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-03",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "831d4a752946c2fea03ea9621420098700f858d4fbb97b879f99680d5d7bf939",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-04",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "23b0a96c11f7f501fdb028b5c61d22d8f0f762bd6118beda8654fceeb2313366",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-05",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "bebdde72d3e1460667ffde5f2c71e22fa05dba365f291a22b2df0c9b90ecd0f1",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-06",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "18717bdcc914b146c001b300e7b742f9819fc8d3eb813fc4bc43c4f1fa301a8f",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-07",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "755680a228c56b9ac9c45a228725cd5eaf8bb5df38dc3e0ea2cc12c34a718835",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-08",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "c6ee0a279116a4bffd92d6f4214a40f7b315e046fff97ad42440f732c0ac8a1a",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "nao_respondível",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-09",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "6f8d5a68fac7206d8ae9eb2117423a03307ab7669ca9211407f33d6a6b3484b8",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-10",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "af7a980b4080e928d8306e277c7b3079f7efc71fd11431579942679466afaf38",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-11",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "cc6b650ce66380d29586f348e157ccdb3c5dae32496ecde0bdb5b5f610d9768d",
+    "revisao_cega": true,
+    "desacordo": false,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ]
+  },
+  {
+    "id": "dev-nr-12",
+    "particao": "desenvolvimento",
+    "tipo_revisor": "ia",
+    "autor": "coordenador-v2",
+    "revisor": "subagente-revisor-cego-pro-a454e8bb",
+    "modelo_revisor": "gemini-2.5-pro",
+    "contexto_autor": "coordenador-45857790",
+    "contexto_revisor": "subagente-revisor-cego-a454e8bb",
+    "anotacao_sha256": "bfd7c388d1a26831cbd5010a58034532c689be408aa9cc1ecec06bcbbe71ce5b",
+    "revisao_cega": true,
+    "desacordo": true,
+    "componente_indice": "c0",
+    "decisao_ia": "executar",
+    "fontes_conferidas": [
+      "sintetica_epidemiologica_v2"
+    ],
+    "adjudicador": "subagente-adjudicador-pro-b4b200ce",
+    "contexto_adjudicador": "subagente-adjudicador-b4b200ce",
+    "modelo_adjudicador": "gemini-2.5-pro",
+    "resolucao": "adjudicado pelo 3o contexto independente"
+  }
+]
