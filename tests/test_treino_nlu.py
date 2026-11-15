@@ -326,3 +326,90 @@ def test_treinar_epoca_com_jitter_spans_e_pesos():
     for jitter_invalido in (-0.1, 1.0, True, float("nan")):
         with pytest.raises(ValueError, match="jitter_spans"):
             treinar_epoca_nlu(modelo, [ex], otimizador, jitter_spans=jitter_invalido)
+
+
+def test_perda_multitarefa_aplica_pos_weight_pesos_decisao_e_smoothing():
+    bio = torch.tensor([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+    decisoes = torch.tensor([[2.0, 0.5, 0.1, 0.1], [0.1, 2.0, 0.1, 0.1]])
+    dependencias = torch.tensor([[0.0, -2.0], [2.0, 0.0]])
+    alvos = {
+        "bio": torch.tensor([0, 1]),
+        "decisoes": torch.tensor([0, 1]),
+        "dependencias": torch.tensor([[0.0, 1.0], [0.0, 0.0]]),
+    }
+
+    base = perda_multitarefa({"bio": bio, "decisoes": decisoes, "dependencias": dependencias}, alvos)
+    com_pos_weight = perda_multitarefa(
+        {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
+        alvos,
+        pos_weight_dependencia=4.0,
+        pesos_classes_decisao=[1.0, 3.0, 1.0, 1.0],
+        label_smoothing_decisao=0.1,
+    )
+    assert float(com_pos_weight) > float(base)
+
+    with pytest.raises(ValueError, match="pos_weight_dependencia"):
+        perda_multitarefa(
+            {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
+            alvos,
+            pos_weight_dependencia=0.0,
+        )
+    with pytest.raises(ValueError, match="label_smoothing_decisao"):
+        perda_multitarefa(
+            {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
+            alvos,
+            label_smoothing_decisao=1.0,
+        )
+    with pytest.raises(ValueError, match="pesos_classes_decisao"):
+        perda_multitarefa(
+            {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
+            alvos,
+            pesos_classes_decisao=[1.0, 1.0],
+        )
+
+
+def test_treinar_epoca_com_clip_grad_norm_e_scheduler():
+    class ModeloSimples(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.p = nn.Parameter(torch.tensor(2.0))
+
+        def forward(self, input_ids, attention_mask, ordem_global, spans):
+            return {
+                "bio": self.p * torch.tensor([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
+                "decisoes": self.p * torch.tensor([[1.0, 0.0, 0.0, 0.0]]),
+                "dependencias": self.p * torch.zeros(1, 1),
+            }
+
+    anotacao_multi = AnotacaoNLU(
+        versao="1.0.0",
+        id="ex-clip",
+        familia_id="fam-clip",
+        entrada=EntradaNLU(pergunta="Óbito em SP", historico=[]),
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=0, fim=8, texto="Óbito em"),
+                decisao="executar",
+                depende_de=[],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    ex = montar_exemplo(anotacao_multi, TokenizerFalso(), limite=32, orcamento_tokens=200)
+    modelo = ModeloSimples()
+    otimizador = torch.optim.SGD(modelo.parameters(), lr=0.1)
+    scheduler = torch.optim.lr_scheduler.LambdaLR(otimizador, lambda passo: 0.5)
+
+    loss = treinar_epoca_nlu(
+        modelo,
+        [ex],
+        otimizador,
+        acumulacao=1,
+        clip_grad_norm=0.5,
+        scheduler=scheduler,
+        pos_weight_dependencia=2.0,
+        label_smoothing_decisao=0.05,
+    )
+    assert loss > 0.0
+    assert scheduler.last_epoch == 1

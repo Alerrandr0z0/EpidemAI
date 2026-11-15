@@ -19,7 +19,19 @@ _MODELO = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_to
            "vocab.txt", "spm.model", "model.safetensors", "pytorch_model.bin")
 _CONFIG = {"modelo", "revisao", "epocas", "taxa", "acumulacao", "limite", "orcamento_tokens",
            "semente", "candidatos_limiares"}
-_CONFIG_OPCIONAL = {"taxa_cabecas", "weight_decay", "jitter_spans", "pesos_perda"}
+_CONFIG_OPCIONAL = {
+    "taxa_cabecas",
+    "weight_decay",
+    "jitter_spans",
+    "pesos_perda",
+    "pesos_classes_bio",
+    "pesos_classes_decisao",
+    "label_smoothing_decisao",
+    "pos_weight_dependencia",
+    "clip_grad_norm",
+    "warmup_proporcao",
+    "decaimento_cosseno",
+}
 
 
 def _sha(dados: bytes) -> str:

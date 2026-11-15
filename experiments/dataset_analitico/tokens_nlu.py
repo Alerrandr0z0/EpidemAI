@@ -46,6 +46,16 @@ def _codificar(tokenizer, texto: str) -> tuple[list[int], list[tuple[int, int]]]
     return list(ids), normalizados
 
 
+def _especiais_bloco(tokenizer) -> tuple[int, int]:
+    if tokenizer.num_special_tokens_to_add(pair=False) != 2:
+        raise ValueError("tokenizer deve adicionar exatamente dois tokens especiais")
+    if tokenizer.cls_token_id is not None and tokenizer.sep_token_id is not None:
+        return int(tokenizer.cls_token_id), int(tokenizer.sep_token_id)
+    if getattr(tokenizer, "bos_token_id", None) is not None and getattr(tokenizer, "eos_token_id", None) is not None:
+        return int(tokenizer.bos_token_id), int(tokenizer.eos_token_id)
+    raise ValueError("tokenizer deve usar CLS/SEP ou BOS/EOS")
+
+
 def preparar_entrada(
     entrada: EntradaNLU, tokenizer, *, limite: int, orcamento_tokens: int,
 ) -> dict:
@@ -61,10 +71,7 @@ def preparar_entrada(
         raise ValueError("tokenizer fast com offsets é obrigatório")
     if isinstance(orcamento_tokens, bool) or not isinstance(orcamento_tokens, int) or orcamento_tokens <= 0:
         raise ValueError("orçamento deve ser inteiro positivo")
-    if tokenizer.cls_token_id is None or tokenizer.sep_token_id is None:
-        raise ValueError("tokenizer deve usar CLS e SEP")
-    if tokenizer.num_special_tokens_to_add(pair=False) != 2:
-        raise ValueError("tokenizer deve adicionar exatamente CLS e SEP")
+    id_inicio, id_fim = _especiais_bloco(tokenizer)
 
     segmentos = [
         (f"historico:{indice}", turno) for indice, turno in enumerate(entrada.historico)
@@ -74,7 +81,7 @@ def preparar_entrada(
     global_ = 0
     for indice, (fonte, texto) in enumerate(segmentos):
         if indice:
-            itens.append((tokenizer.sep_token_id, None))
+            itens.append((id_fim, None))
         ids, offsets = _codificar(tokenizer, texto)
         for id_, (inicio, fim) in zip(ids, offsets, strict=True):
             itens.append((id_, {
@@ -100,7 +107,7 @@ def preparar_entrada(
     tokens_reais = 0
 
     for bloco in blocos:
-        ids_bloco = [tokenizer.cls_token_id, *[item[0] for item in bloco], tokenizer.sep_token_id]
+        ids_bloco = [id_inicio, *[item[0] for item in bloco], id_fim]
         ordem_bloco = [-1, *[item[1]["global"] if item[1] else -1 for item in bloco], -1]
         mapa_bloco = [None, *[item[1] for item in bloco], None]
         tokens_reais += len(ids_bloco)

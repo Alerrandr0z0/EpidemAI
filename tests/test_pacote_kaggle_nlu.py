@@ -192,3 +192,28 @@ def test_gerar_pacote_kaggle_aceita_chaves_opcionais_config_treino(tmp_path):
     kwargs["destino"] = tmp_path / "pacote_invalido"
     with pytest.raises(ValueError, match="não permitidos"):
         preparar_pacote_nlu(args.base, **kwargs)
+
+
+def test_gerar_pacote_kaggle_aceita_novas_opcoes_v2_e_valida(tmp_path):
+    args, kwargs = preparar_pacote_fixture(tmp_path)
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    config.update({
+        "pesos_classes_bio": [1.5, 4.0, 1.0],
+        "pesos_classes_decisao": [1.0, 1.5, 2.0, 2.0],
+        "label_smoothing_decisao": 0.05,
+        "pos_weight_dependencia": 3.0,
+        "clip_grad_norm": 1.0,
+        "warmup_proporcao": 0.1,
+        "decaimento_cosseno": True,
+    })
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+    preparar_pacote_nlu(args.base, **kwargs)
+    pacote_cfg = json.loads((kwargs["destino"] / "config_treino.json").read_text(encoding="utf-8"))
+    assert pacote_cfg["pos_weight_dependencia"] == 3.0
+    assert pacote_cfg["decaimento_cosseno"] is True
+
+    config["warmup_proporcao"] = 0.8
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+    kwargs["destino"] = tmp_path / "pacote_warmup_invalido"
+    with pytest.raises(ValueError, match="warmup_proporcao"):
+        preparar_pacote_nlu(args.base, **kwargs)

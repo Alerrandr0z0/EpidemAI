@@ -37,15 +37,47 @@ def _media_mascarada(valores: torch.Tensor, mascara: torch.Tensor) -> torch.Tens
     return valores[mascara].mean()
 
 
+def _validar_pesos_classe(
+    valores, esperado: int, nome: str, *, dtype: torch.dtype, device: torch.device,
+) -> torch.Tensor | None:
+    if valores is None:
+        return None
+    lista = list(valores)
+    if len(lista) != esperado or any(
+        isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0
+        for v in lista
+    ):
+        raise ValueError(f"{nome} deve conter {esperado} números finitos positivos")
+    return torch.tensor(lista, dtype=dtype, device=device)
+
+
 def perda_multitarefa(
     saidas: dict[str, torch.Tensor],
     alvos: dict[str, torch.Tensor],
     *,
     pesos: dict[str, float] | None = None,
     pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
+    pesos_classes_decisao: tuple[float, float, float, float] | list[float] | None = None,
+    label_smoothing_decisao: float = 0.0,
+    pos_weight_dependencia: float | None = None,
 ) -> torch.Tensor:
     """Soma ponderada das médias de BIO, decisão e dependências; desconhecido é mascarado."""
     pesos_validos = validar_pesos_perda(pesos) if pesos is not None else {}
+    if (
+        isinstance(label_smoothing_decisao, bool)
+        or not isinstance(label_smoothing_decisao, (int, float))
+        or not math.isfinite(label_smoothing_decisao)
+        or not 0.0 <= label_smoothing_decisao < 1.0
+    ):
+        raise ValueError("label_smoothing_decisao deve estar em [0, 1)")
+    if pos_weight_dependencia is not None and (
+        isinstance(pos_weight_dependencia, bool)
+        or not isinstance(pos_weight_dependencia, (int, float))
+        or not math.isfinite(pos_weight_dependencia)
+        or pos_weight_dependencia <= 0
+    ):
+        raise ValueError("pos_weight_dependencia deve ser finito e positivo")
+
     bio = saidas["bio"]
     decisoes = saidas["decisoes"]
     dependencias = saidas["dependencias"]
@@ -53,15 +85,12 @@ def perda_multitarefa(
     alvo_decisao = alvos["decisoes"].long()
     alvo_dependencia = alvos["dependencias"].float()
 
-    peso_bio_tensor = None
-    if pesos_classes_bio is not None:
-        valores_bio = list(pesos_classes_bio)
-        if len(valores_bio) != 3 or any(
-            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0
-            for v in valores_bio
-        ):
-            raise ValueError("pesos_classes_bio deve conter três números finitos positivos")
-        peso_bio_tensor = torch.tensor(valores_bio, dtype=bio.dtype, device=bio.device)
+    peso_bio_tensor = _validar_pesos_classe(
+        pesos_classes_bio, 3, "pesos_classes_bio", dtype=bio.dtype, device=bio.device,
+    )
+    peso_decisao_tensor = _validar_pesos_classe(
+        pesos_classes_decisao, 4, "pesos_classes_decisao", dtype=decisoes.dtype, device=decisoes.device,
+    )
 
     if alvo_bio.ndim != 1 or alvo_decisao.ndim != 1 or alvo_dependencia.ndim != 2:
         raise ValueError("alvos devem ter uma dimensão, exceto dependências")
@@ -85,7 +114,14 @@ def perda_multitarefa(
         termo_bio = bio.sum() * 0.0
 
     if alvo_decisao.numel():
-        perda_decisao = F.cross_entropy(decisoes, alvo_decisao, ignore_index=-100, reduction="none")
+        perda_decisao = F.cross_entropy(
+            decisoes,
+            alvo_decisao,
+            weight=peso_decisao_tensor,
+            ignore_index=-100,
+            reduction="none",
+            label_smoothing=float(label_smoothing_decisao),
+        )
         termo_decisao = _media_mascarada(perda_decisao, alvo_decisao != -100)
     else:
         termo_decisao = decisoes.sum() * 0.0
@@ -95,8 +131,13 @@ def perda_multitarefa(
         mascara = torch.ones_like(alvo_dependencia, dtype=torch.bool)
         mascara.fill_diagonal_(False)
         mascara &= alvo_dependencia != -100
+        pos_weight_tensor = (
+            torch.tensor(float(pos_weight_dependencia), dtype=dependencias.dtype, device=dependencias.device)
+            if pos_weight_dependencia is not None
+            else None
+        )
         perda_dependencia = F.binary_cross_entropy_with_logits(
-            dependencias, alvo_dependencia, reduction="none",
+            dependencias, alvo_dependencia, reduction="none", pos_weight=pos_weight_tensor,
         )
         termo_dependencia = _media_mascarada(perda_dependencia, mascara)
     else:
@@ -153,6 +194,21 @@ def _perturbar_spans_pergunta(
     return perturbados
 
 
+def _finalizar_passo(
+    modelo,
+    otimizador,
+    *,
+    clip_grad_norm: float | None = None,
+    scheduler=None,
+) -> None:
+    if clip_grad_norm is not None:
+        torch.nn.utils.clip_grad_norm_(modelo.parameters(), float(clip_grad_norm))
+    otimizador.step()
+    if scheduler is not None:
+        scheduler.step()
+    otimizador.zero_grad(set_to_none=True)
+
+
 def treinar_epoca_nlu(
     modelo,
     exemplos: list[dict],
@@ -161,8 +217,13 @@ def treinar_epoca_nlu(
     acumulacao: int = 1,
     pesos_perda: dict[str, float] | None = None,
     pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
+    pesos_classes_decisao: tuple[float, float, float, float] | list[float] | None = None,
+    label_smoothing_decisao: float = 0.0,
+    pos_weight_dependencia: float | None = None,
     jitter_spans: float = 0.0,
     semente_jitter: int = 0,
+    clip_grad_norm: float | None = None,
+    scheduler=None,
 ) -> float:
     """Uma época com acumulação; a cauda parcial recebe o fator de correção."""
     if isinstance(acumulacao, bool) or not isinstance(acumulacao, int) or acumulacao < 1:
@@ -176,6 +237,13 @@ def treinar_epoca_nlu(
         raise ValueError("jitter_spans deve estar em [0, 1)")
     if isinstance(semente_jitter, bool) or not isinstance(semente_jitter, int):
         raise ValueError("semente_jitter deve ser inteiro")
+    if clip_grad_norm is not None and (
+        isinstance(clip_grad_norm, bool)
+        or not isinstance(clip_grad_norm, (int, float))
+        or not math.isfinite(clip_grad_norm)
+        or clip_grad_norm <= 0
+    ):
+        raise ValueError("clip_grad_norm deve ser finito e positivo")
     if pesos_perda is not None:
         validar_pesos_perda(pesos_perda)
     if not exemplos:
@@ -187,6 +255,13 @@ def treinar_epoca_nlu(
     perdas: list[float] = []
     passos = 0
     rng = random.Random(semente_jitter)
+    kwargs_perda = {
+        "pesos": pesos_perda,
+        "pesos_classes_bio": pesos_classes_bio,
+        "pesos_classes_decisao": pesos_classes_decisao,
+        "label_smoothing_decisao": label_smoothing_decisao,
+        "pos_weight_dependencia": pos_weight_dependencia,
+    }
 
     for exemplo in exemplos:
         entradas = {
@@ -199,18 +274,14 @@ def treinar_epoca_nlu(
         if not ((alvos["bio"] != -100).any() or (alvos["decisoes"] != -100).any() or mascara_dep.any()):
             raise ValueError("exemplo sem supervisão")
         saidas = modelo(**entradas, spans=exemplo["spans"])
-        perda = perda_multitarefa(
-            saidas, alvos, pesos=pesos_perda, pesos_classes_bio=pesos_classes_bio,
-        )
+        perda = perda_multitarefa(saidas, alvos, **kwargs_perda)
         if jitter_spans > 0.0 and exemplo["spans"]:
             spans_jitter = _perturbar_spans_pergunta(
                 exemplo["spans"], exemplo.get("tokens", exemplo), rng,
             )
             if spans_jitter != exemplo["spans"]:
                 saidas_jitter = modelo(**entradas, spans=spans_jitter)
-                perda_jitter = perda_multitarefa(
-                    saidas_jitter, alvos, pesos=pesos_perda, pesos_classes_bio=pesos_classes_bio,
-                )
+                perda_jitter = perda_multitarefa(saidas_jitter, alvos, **kwargs_perda)
                 perda = (1.0 - float(jitter_spans)) * perda + float(jitter_spans) * perda_jitter
         if not torch.isfinite(perda):
             raise ValueError("perda de treino não finita")
@@ -218,8 +289,7 @@ def treinar_epoca_nlu(
         perdas.append(float(perda.detach()))
         passos += 1
         if passos % acumulacao == 0:
-            otimizador.step()
-            otimizador.zero_grad(set_to_none=True)
+            _finalizar_passo(modelo, otimizador, clip_grad_norm=clip_grad_norm, scheduler=scheduler)
 
     resto = passos % acumulacao
     if resto:
@@ -228,8 +298,7 @@ def treinar_epoca_nlu(
             for parametro in grupo["params"]:
                 if parametro.grad is not None:
                     parametro.grad.mul_(fator)
-        otimizador.step()
-        otimizador.zero_grad(set_to_none=True)
+        _finalizar_passo(modelo, otimizador, clip_grad_norm=clip_grad_norm, scheduler=scheduler)
 
     return sum(perdas) / len(perdas)
 

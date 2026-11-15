@@ -91,8 +91,8 @@ def _chave(componente):
     return (componente.trecho.fonte, componente.trecho.inicio, componente.trecho.fim)
 
 
-def _chave_selecao_epoca(dev: dict) -> tuple[float, float, float, float]:
-    """Prioriza recall médio das decisões e F1 de spans sobre abstenção por loss."""
+def _chave_selecao_epoca(dev: dict) -> tuple[float, float, float, float, float]:
+    """Prioriza recall médio das decisões, F1 de spans e F1 de arestas sobre abstenção por loss."""
     decisoes = dev.get("decisoes")
     spans = dev.get("spans")
     if isinstance(decisoes, dict) and isinstance(spans, dict):
@@ -103,9 +103,16 @@ def _chave_selecao_epoca(dev: dict) -> tuple[float, float, float, float]:
         ]
         recall_medio = sum(recalls) / len(recalls) if recalls else 0.0
         f1_spans = float(spans.get("f1", 0.0))
+        f1_arestas = float((dev.get("arestas") or {}).get("f1") or 0.0)
         exata = float(dev.get("cadeia_exata", {}).get("taxa", 0.0))
-        return (round(recall_medio, 6), round(f1_spans, 6), round(exata, 6), -float(dev["loss"]))
-    return (0.0, 0.0, 0.0, -float(dev["loss"]))
+        return (
+            round(recall_medio, 6),
+            round(f1_spans, 6),
+            round(f1_arestas, 6),
+            round(exata, 6),
+            -float(dev["loss"]),
+        )
+    return (0.0, 0.0, 0.0, 0.0, -float(dev["loss"]))
 
 
 def _sem_decay(nome: str) -> bool:
@@ -166,6 +173,28 @@ def criar_otimizador_nlu(modelo, config: dict) -> torch.optim.Optimizer:
     return torch.optim.AdamW(modelo.parameters(), lr=taxa, weight_decay=weight_decay)
 
 
+def criar_scheduler_nlu(otimizador, config: dict, total_exemplos: int):
+    """Cria scheduler linear warmup + cosine decay opcional; retorna None se inativo."""
+    warmup_proporcao = float(config.get("warmup_proporcao", 0.0))
+    decaimento_cosseno = bool(config.get("decaimento_cosseno", False))
+    if not warmup_proporcao and not decaimento_cosseno:
+        return None
+    passos_por_epoca = math.ceil(max(1, total_exemplos) / max(1, int(config["acumulacao"])))
+    total_passos = max(1, passos_por_epoca * max(1, int(config["epocas"])))
+    passos_warmup = int(round(total_passos * warmup_proporcao))
+
+    def _fator_lr(passo: int) -> float:
+        if passos_warmup > 0 and passo < passos_warmup:
+            return float(passo + 1) / float(passos_warmup)
+        if not decaimento_cosseno:
+            return 1.0
+        restante = max(1, total_passos - passos_warmup)
+        progresso = min(1.0, max(0.0, float(passo - passos_warmup) / float(restante)))
+        return 0.5 * (1.0 + math.cos(math.pi * progresso))
+
+    return torch.optim.lr_scheduler.LambdaLR(otimizador, _fator_lr)
+
+
 def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
                 config: dict, saida: Path, hashes: dict) -> dict:
     if not treino or not desenvolvimento:
@@ -175,6 +204,7 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
         raise ValueError("saída não está vazia")
     candidatos = [LimiaresNLU.model_validate(c) for c in config["candidatos_limiares"]]
     otimizador = criar_otimizador_nlu(modelo, config)
+    scheduler = criar_scheduler_nlu(otimizador, config, len(treino))
     pesos_perda = config.get("pesos_perda")
     jitter_spans = float(config.get("jitter_spans", 0.0))
     kwargs_dev = {"pesos_perda": pesos_perda} if pesos_perda is not None else {}
@@ -191,6 +221,18 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
         if pesos_perda is not None:
             kwargs_treino["pesos_perda"] = pesos_perda
             kwargs_treino["pesos_classes_bio"] = (2.0, 5.0, 1.0)
+        if "pesos_classes_bio" in config:
+            kwargs_treino["pesos_classes_bio"] = config["pesos_classes_bio"]
+        if "pesos_classes_decisao" in config:
+            kwargs_treino["pesos_classes_decisao"] = config["pesos_classes_decisao"]
+        if "label_smoothing_decisao" in config:
+            kwargs_treino["label_smoothing_decisao"] = float(config["label_smoothing_decisao"])
+        if "pos_weight_dependencia" in config:
+            kwargs_treino["pos_weight_dependencia"] = float(config["pos_weight_dependencia"])
+        if "clip_grad_norm" in config:
+            kwargs_treino["clip_grad_norm"] = float(config["clip_grad_norm"])
+        if scheduler is not None:
+            kwargs_treino["scheduler"] = scheduler
         if jitter_spans > 0.0:
             kwargs_treino["jitter_spans"] = jitter_spans
             kwargs_treino["semente_jitter"] = int(config.get("semente", 0)) + epoca

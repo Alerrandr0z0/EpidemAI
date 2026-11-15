@@ -245,3 +245,21 @@ def test_extrair_spans_apara_pontuacao_borda_e_alinha_subwords_e_historico():
     )
     assert len(prev_i.componentes) == 1
     assert prev_i.componentes[0].trecho.texto == "Casos em SP"
+
+
+def test_extrair_spans_nao_aborta_por_token_o_ambiguo_fora_do_span():
+    pergunta = "Óbito em SP"
+    tokens = tokens_de(pergunta)
+    # "Óbito" (B=0.95), "em" (O=0.35 mas ainda vence Viterbi sobre I), "SP" (B=0.95)
+    bio = torch.log(torch.tensor([
+        [0.02, 0.95, 0.03],
+        [0.35, 0.33, 0.32],
+        [0.02, 0.95, 0.03],
+    ]))
+    previsao = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        tokens,
+        saidas(bio, logits_decisoes([0, 0]), logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])),
+        LimiaresNLU(bio=0.6, decisao=0.5, dependencia=0.5, margem_dependencia=0.1),
+    )
+    assert [c.trecho.texto for c in previsao.componentes] == ["Óbito", "SP"]

@@ -92,3 +92,40 @@ def test_chave_selecao_epoca_prioriza_recall_e_f1_sobre_abstencao_total():
         },
     }
     assert _chave_selecao_epoca(epoca_aprendeu) > _chave_selecao_epoca(epoca_colapso)
+
+
+def test_chave_selecao_epoca_considera_f1_arestas_e_scheduler():
+    from experiments.dataset_analitico.ciclo_nlu import _chave_selecao_epoca, criar_scheduler_nlu
+
+    sem_arestas = {
+        "loss": 1.0,
+        "spans": {"f1": 0.8},
+        "arestas": {"f1": 0.1},
+        "cadeia_exata": {"taxa": 0.3},
+        "decisoes": {"executar": {"total": 5, "recall": 0.8}},
+    }
+    com_arestas = {
+        "loss": 1.2,
+        "spans": {"f1": 0.8},
+        "arestas": {"f1": 0.65},
+        "cadeia_exata": {"taxa": 0.3},
+        "decisoes": {"executar": {"total": 5, "recall": 0.8}},
+    }
+    assert _chave_selecao_epoca(com_arestas) > _chave_selecao_epoca(sem_arestas)
+
+    param = nn.Parameter(torch.tensor(1.0))
+    otimizador = torch.optim.AdamW([param], lr=1e-3)
+    assert criar_scheduler_nlu(otimizador, {"epocas": 4, "acumulacao": 2}, 10) is None
+    scheduler = criar_scheduler_nlu(
+        otimizador,
+        {"epocas": 4, "acumulacao": 2, "warmup_proporcao": 0.25, "decaimento_cosseno": True},
+        10,
+    )
+    assert scheduler is not None
+    lrs = []
+    for _ in range(20):
+        lrs.append(otimizador.param_groups[0]["lr"])
+        otimizador.step()
+        scheduler.step()
+    assert lrs[0] < max(lrs)
+    assert lrs[-1] < max(lrs)

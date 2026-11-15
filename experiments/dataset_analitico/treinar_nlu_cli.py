@@ -58,6 +58,30 @@ def validar_config(config: dict) -> None:
             validar_pesos_perda(config["pesos_perda"], exigir_nao_vazio=True)
         except ValueError as exc:
             raise ValueError("configuração inválida em pesos_perda") from exc
+    for campo, esperado in (("pesos_classes_bio", 3), ("pesos_classes_decisao", 4)):
+        if campo in config:
+            valores = config[campo]
+            if (
+                not isinstance(valores, (list, tuple))
+                or len(valores) != esperado
+                or any(not _numero_finito(v) or v <= 0 for v in valores)
+            ):
+                raise ValueError(f"configuração inválida em {campo}")
+    if "label_smoothing_decisao" in config:
+        ls = config["label_smoothing_decisao"]
+        if not _numero_finito(ls) or not 0.0 <= ls < 1.0:
+            raise ValueError("configuração inválida em label_smoothing_decisao")
+    for campo in ("pos_weight_dependencia", "clip_grad_norm"):
+        if campo in config:
+            val = config[campo]
+            if not _numero_finito(val) or val <= 0:
+                raise ValueError(f"configuração inválida em {campo}")
+    if "warmup_proporcao" in config:
+        wp = config["warmup_proporcao"]
+        if not _numero_finito(wp) or not 0.0 <= wp <= 0.5:
+            raise ValueError("configuração inválida em warmup_proporcao")
+    if "decaimento_cosseno" in config and not isinstance(config["decaimento_cosseno"], bool):
+        raise ValueError("configuração inválida em decaimento_cosseno")
     candidatos = config.get("candidatos_limiares")
     if not isinstance(candidatos, list) or not candidatos:
         raise ValueError("configuração sem candidatos de limiares")

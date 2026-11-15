@@ -154,7 +154,7 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
         float(probabilidades_bio[idx_global, rotulo].item())
         for idx_global, rotulo in zip(indices_pergunta, rotulos_pergunta, strict=True)
     ]
-    if min(probs_caminho) < max(limiares.bio * 0.5, 1e-6) or (sum(probs_caminho) / len(probs_caminho)) < limiares.bio:
+    if (sum(probs_caminho) / len(probs_caminho)) < limiares.bio:
         raise ValueError(MSG_ESTRUTURA)
 
     rotulos = [0] * len(mapa)
@@ -182,10 +182,13 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
         raise ValueError(MSG_VAZIO)
 
     for comeco, fim in spans:
-        confianca_span = sum(
+        probs_span = [
             float(probabilidades_bio[pos, rotulos[pos]].item())
             for pos in range(comeco, fim)
-        ) / (fim - comeco)
+        ]
+        if min(probs_span) < max(limiares.bio * 0.5, 1e-6):
+            raise ValueError(MSG_ESTRUTURA)
+        confianca_span = sum(probs_span) / (fim - comeco)
         if confianca_span < limiares.bio:
             raise ValueError(MSG_ESTRUTURA)
 

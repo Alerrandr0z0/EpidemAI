@@ -126,3 +126,23 @@ def test_tokenizer_lento_falha_sem_aproximacao():
     with pytest.raises(ValueError, match="fast"):
         preparar_entrada(EntradaNLU(pergunta="Óbito em SP", historico=[]), tokenizer,
                          limite=32, orcamento_tokens=100)
+
+
+def test_preparar_entrada_aceita_bos_eos_sem_cls_sep():
+    class TokenizerBosEos(TokenizerFalso):
+        cls_token_id = None
+        sep_token_id = None
+        bos_token_id = 3
+        eos_token_id = 4
+        pad_token_id = 5
+
+    preparado = preparar_entrada(
+        EntradaNLU(pergunta="Óbito em SP", historico=["Casos"]),
+        TokenizerBosEos(),
+        limite=16,
+        orcamento_tokens=100,
+    )
+    ids = preparado["input_ids"][0].tolist()
+    assert ids[0] == 3
+    assert 4 in ids
+    assert ids.count(4) >= 2
