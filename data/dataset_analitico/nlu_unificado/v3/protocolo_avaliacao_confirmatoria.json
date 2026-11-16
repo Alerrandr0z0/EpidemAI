@@ -1,0 +1,51 @@
+{
+  "versao": "1.2.0",
+  "hashes": {
+    "config": "9c23920c1b1d5f191a3f86ed6409d73f12f29e724b37f1fdc0f0bb134eefcd9e",
+    "tokenizer": "ed180f9ed503fd006a32e079d2bdacec92fcd4ba51899b3fdcb52f1163decf32",
+    "tokenizer_config": "856c0b28c369e8aaff471148b2eae515cac73bc19d35867336088be873983b2d",
+    "special_tokens_map": "311de3f4eed9d76a43bf0d71f10e62e086ca65ccce9f15d5da0d2098bf519ecc",
+    "modelo_config": "42e25498ca15f56089364ed9587e4148ba2cda2df5b60020c8522d0507e9f49d",
+    "codigo": "d889d3caf1c987f3c562acea173807cf100f9c1418870724585ff91875681dc5",
+    "checkpoint": "c26ef25c5858f577dde631575c02252e672df676c99cd9dd41224c78f803e492",
+    "catalogo": "cdd8b2fe441380d8f99e71fb7e9847cb969667c6fc5597003431e035fd5907f0",
+    "manifesto": "a81caa7666f5b80748e8007ac7b87bedb5a971aa75f30ba4284ff63e82d8e9fc"
+  },
+  "limiares": {
+    "bio": 0.45,
+    "decisao": 0.5,
+    "dependencia": 0.45,
+    "margem_dependencia": 0.1
+  },
+  "sha256_limiares": "9404d4841b5e13fb3fd50d6220bab4df4244cb6797cea76ab054a5cc549a69c1",
+  "desenho_amostral": {
+    "plano": {
+      "desenho": "estratificado_srs_sem_reposicao",
+      "metodo": "hoeffding_serfling_bonferroni",
+      "margem": 0.05,
+      "alpha": 0.05,
+      "n_por_decisao": {
+        "executar": 16,
+        "clarificar": 16,
+        "fora_escopo": 16,
+        "nao_respondível": 16
+      },
+      "N_por_decisao": {
+        "executar": 16,
+        "clarificar": 16,
+        "fora_escopo": 16,
+        "nao_respondível": 16
+      },
+      "sha256_catalogo_canonico": "a88dc2a8a9aa1979982353d7560e46bec302586d12604f9a84136d5225b94254"
+    },
+    "semente": 20261116,
+    "n_secundarios": 32
+  },
+  "avaliacao_pareada": {
+    "v2_norberto_checkpoint_sha256": "6ac725dbc044ca2ad1020a0f8215a37bf0e6f67b63c2536fadbc5958f16725f2",
+    "v2_debertinha_checkpoint_sha256": "b993475b02af72f40b2891ed8af578493393202d95da46fb257f7ac208c357ff",
+    "v3_debertinha_checkpoint_sha256": "c26ef25c5858f577dde631575c02252e672df676c99cd9dd41224c78f803e492",
+    "avaliacao_jsonl_sha256": "ebe90364dd2d655755580f64c532ae6305e654b95485415e389d0f6aa37ce277",
+    "plano_dimensionamento_sha256": "fa7582c6f77c7ac63105130dc130750b5898f0c10b14b6bcf848953c986df0a2"
+  }
+}

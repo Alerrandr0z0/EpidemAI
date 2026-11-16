@@ -1,0 +1,3703 @@
+{
+  "versao": "3.0.0",
+  "desenho": "estratificado_srs_sem_reposicao",
+  "status": "exploratorio_nao_confirmatorio",
+  "familias": [
+    {
+      "chave_semantica": "v2-fam-trn-001",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-002",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-003",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-004",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-005",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-006",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-007",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-008",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-009",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-010",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-011",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-012",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-013",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-014",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-015",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-016",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-017",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-018",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-019",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-020",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-021",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-022",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-023",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-024",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-025",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-026",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-027",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-028",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-029",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-030",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-031",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-032",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-033",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-034",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-035",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-036",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-037",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-038",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-039",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-040",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-041",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-042",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-043",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-044",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-045",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-046",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-047",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-048",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-049",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-050",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-051",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-052",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-053",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-054",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-055",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-056",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-057",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-058",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-059",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-060",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-061",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-062",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-063",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-064",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-065",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-066",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-067",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-068",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-069",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-070",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-071",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-072",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-073",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-074",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-075",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-076",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-077",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-078",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-079",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-080",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-081",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-082",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-083",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-084",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-085",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-086",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-087",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-088",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-089",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-090",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-091",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-092",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-093",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-094",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-095",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-096",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-097",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-098",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-099",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-100",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-101",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-102",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-103",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-104",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-105",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-106",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-107",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-108",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-109",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-110",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-111",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-112",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-113",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-114",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-115",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-116",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-117",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-118",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-119",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-120",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-121",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-122",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-123",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-124",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-125",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-126",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-127",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-128",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-129",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-130",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-131",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-132",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-133",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-134",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-135",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-136",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-137",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-138",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-139",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-140",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-141",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-142",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-143",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-144",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-145",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-146",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-147",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-148",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-149",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-150",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-151",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-trn-152",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-001",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-002",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-003",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-004",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-005",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-006",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-007",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-008",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-009",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-010",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-011",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-012",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-013",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-014",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-015",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-016",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-017",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-018",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-019",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-020",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-021",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-022",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-023",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-024",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-025",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-026",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-027",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-028",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-029",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-030",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-031",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-032",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-033",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-034",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-035",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-036",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-037",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-038",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-039",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-040",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-041",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-042",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-043",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-044",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-045",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-046",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-047",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v2-fam-dev-048",
+      "fonte": "sintetica_epidemiologica_v2",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-01",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-02",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-03",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-04",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-05",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-06",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-07",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-08",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-09",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-10",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-11",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-12",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-13",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-14",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-15",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-16",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-17",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-18",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-19",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-20",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-21",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-22",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-23",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-24",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-25",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-26",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-27",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-28",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-29",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-30",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-31",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-32",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-33",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-34",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-35",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-36",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-37",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-38",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-39",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-40",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-41",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-42",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-43",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-44",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-45",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-46",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-47",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-48",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-49",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-50",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-51",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-52",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-53",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-54",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-55",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-56",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-57",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-58",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-59",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-60",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-61",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-62",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-63",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-64",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-65",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-66",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-67",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-68",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-69",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-70",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-71",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-72",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-73",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-74",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-75",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-76",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-77",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-78",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-79",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-80",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-81",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-82",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-1c-83",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-01",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-02",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-03",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-04",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-05",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-06",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-07",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-08",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-09",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-10",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-11",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-12",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-13",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-14",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-15",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-16",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-17",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-18",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-19",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-20",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-21",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-22",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-23",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-24",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-25",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-26",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-27",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-28",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-29",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-30",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-31",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-32",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-33",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-34",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-35",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-36",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-37",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-38",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-39",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-40",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-41",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-42",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-43",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-44",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-45",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-46",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-47",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-48",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-49",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-50",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-51",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-52",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-53",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-54",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-55",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-56",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-57",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-58",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-59",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-60",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-61",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-62",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-63",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-64",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-65",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-66",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-67",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-68",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-69",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-70",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-71",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-72",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-73",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-74",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-75",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-76",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-77",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-78",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-79",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-80",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-2c-81",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-01",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-02",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-03",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-04",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-05",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-06",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-07",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-08",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-09",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-10",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-11",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-12",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-13",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-14",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-15",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-16",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-17",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-18",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-19",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-20",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-21",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-22",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-23",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-24",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-25",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-26",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-27",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-28",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-29",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-30",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-31",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-32",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-33",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-34",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-35",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-36",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-37",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-38",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-39",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-40",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-41",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-42",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-43",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-44",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-45",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-46",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-47",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-48",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-49",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-50",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-51",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-52",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-53",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-54",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-55",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-56",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-57",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-58",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-59",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-60",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-61",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-62",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-63",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-64",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-65",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-66",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-67",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-68",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-69",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-70",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-71",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-72",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-73",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-3c-74",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-01",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-02",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-03",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-04",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-05",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-06",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-07",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-08",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-09",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-10",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-11",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-12",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-13",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-14",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-15",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-16",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-17",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-18",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-19",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-20",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-21",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-22",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-23",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-24",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-25",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-26",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-27",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-28",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-29",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-trn-4c-30",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "treino",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-01",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-02",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-03",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-04",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-05",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-06",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-07",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-08",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-09",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-1c-10",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-01",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-02",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-03",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-04",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-05",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-06",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-07",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-08",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-09",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-10",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "clarificar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-11",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-12",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "fora_escopo"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-13",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-14",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-2c-15",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "nao_respondível"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-01",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-02",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-03",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-04",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-05",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-06",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-07",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-08",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-09",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-10",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-11",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-12",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-13",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-14",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-15",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-16",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-17",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-18",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-19",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-20",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-21",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-22",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-3c-23",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-01",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-02",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-03",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-04",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-05",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-06",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-07",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-08",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-09",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-10",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-11",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    },
+    {
+      "chave_semantica": "v3-fam-dev-4c-12",
+      "fonte": "sintetica_epidemiologica_v3",
+      "particao": "desenvolvimento",
+      "elegivel": true,
+      "decisao_indice": "executar"
+    }
+  ]
+}
