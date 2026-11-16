@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from .canon_trecho_nlu import trecho_canonico
 from .contrato_nlu_unificado import AnotacaoNLU, validar_anotacao
 from .reserva_nlu import validar_revisoes
 
@@ -59,6 +60,8 @@ def validar_lote_nlu(anotacoes: list, revisoes: list[dict], catalogo: dict) -> d
         fontes = revisao.get("fontes_conferidas")
         if not isinstance(fonte, str) or not fonte.strip() or not isinstance(fontes, list) or fonte not in fontes:
             pendentes.append({"id": a.id, "motivo": "fonte ausente ou não conferida"})
+        if any(not trecho_canonico(a.entrada, c.trecho) for c in a.componentes):
+            erros.append({"id": a.id, "motivo": "trecho_nao_canonico"})
     if len(particoes) != len(ids):
         return {"erros": erros, "pendentes": pendentes, "exploratorios": []}
     resultado = validar_revisoes(anotacoes, revisoes, modo="ia_exploratoria",

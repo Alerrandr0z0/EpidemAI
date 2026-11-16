@@ -168,3 +168,12 @@ def test_cli_perfil_e_quase_duplicatas(tmp_path: Path, capsys):
     assert main(["quase-duplicatas", str(arq), "--limiar", "0.8"]) == 0
     saida_dup = json.loads(capsys.readouterr().out)
     assert saida_dup["total_pares"] == 1
+
+
+def test_distancia_lexical_copia_e_disjuntos():
+    from experiments.dataset_analitico.perfil_corpus_nlu import distancia_lexical
+
+    refs = ["Quantos casos de dengue em SP em 2024?"]
+    sims = distancia_lexical(["Quantos casos de dengue em SP em 2024?", "xyz qwert zxcv bnm"], refs)
+    assert sims[0] == 1.0
+    assert sims[1] < 0.1

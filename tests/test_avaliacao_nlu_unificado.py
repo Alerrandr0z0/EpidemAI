@@ -154,3 +154,35 @@ def test_indices_estratificados_ligam_spans_a_amostra_congelada():
     assert resultado["avaliacao"]["falhas_tecnicas"] == 1
     with pytest.raises(ValueError, match="amostra"):
         avaliar_indices_estratificados(catalogo, plano, ouro[:-1], previsoes[:-1], semente=42)
+
+
+def test_avaliar_pedidos_inclui_canonico_e_tolerante():
+    from experiments.dataset_analitico.contrato_nlu_unificado import (
+        AnotacaoNLU,
+        ComponenteNLU,
+        EntradaNLU,
+        Trecho,
+    )
+
+    entrada = EntradaNLU(pergunta="Óbito em SP?", historico=[])
+    ouro = AnotacaoNLU(
+        versao="1.0.0",
+        id="o1",
+        familia_id="f1",
+        entrada=entrada,
+        componentes=[ComponenteNLU(id="a", trecho=Trecho(fonte="pergunta", inicio=0, fim=12, texto="Óbito em SP?"), decisao="executar", depende_de=[])],
+        esclarecimento=None,
+    )
+    prev = AnotacaoNLU(
+        versao="1.0.0",
+        id="p1",
+        familia_id="f1",
+        entrada=entrada,
+        componentes=[ComponenteNLU(id="b", trecho=Trecho(fonte="pergunta", inicio=0, fim=11, texto="Óbito em SP"), decisao="executar", depende_de=[])],
+        esclarecimento=None,
+    )
+    res = avaliar_pedidos([ouro], [prev])
+    assert res["cadeia_exata"]["acertos"] == 0
+    assert res["canonico"]["cadeia_exata"]["acertos"] == 1
+    assert res["spans_tolerante"]["f1"] == 1.0
+    assert res["cadeia_tolerante"]["acertos"] == 1

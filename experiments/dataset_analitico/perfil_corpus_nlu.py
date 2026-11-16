@@ -149,6 +149,38 @@ def quase_duplicatas(
     return pares
 
 
+def _texto_pergunta(item: AnotacaoNLU | str) -> str:
+    return item if isinstance(item, str) else item.entrada.pergunta
+
+
+def distancia_lexical(
+    alvo: Sequence[AnotacaoNLU] | Sequence[str],
+    referencia: Sequence[AnotacaoNLU] | Sequence[str],
+    *,
+    n: tuple[int, ...] = (3, 5),
+) -> list[float]:
+    """Similaridade máxima de n-gramas de caracteres de cada item em ``alvo`` contra ``referencia``."""
+    if not n or any(k < 1 for k in n):
+        raise ValueError("n deve conter inteiros positivos")
+    if not alvo:
+        return []
+    if not referencia:
+        return [0.0 for _ in alvo]
+
+    textos_alvo = [_texto_pergunta(item) for item in alvo]
+    textos_ref = [_texto_pergunta(item) for item in referencia]
+    ref_shingles = {k: [_shingles(txt, k) for txt in textos_ref] for k in n}
+
+    resultados: list[float] = []
+    for txt in textos_alvo:
+        melhor_por_k = []
+        for k in n:
+            sh = _shingles(txt, k)
+            melhor_por_k.append(max(_jaccard(sh, r) for r in ref_shingles[k]))
+        resultados.append(round(sum(melhor_por_k) / len(melhor_por_k), 6))
+    return resultados
+
+
 def avaliar_por_estrato(
     ouro: Sequence[AnotacaoNLU],
     previsoes: Sequence[AnotacaoNLU],

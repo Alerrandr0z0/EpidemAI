@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from .treinar_nlu_cli import _ler_manifesto, _papeis, preflight, validar_config
 
 _CODIGO = (
-    "__init__.py", "treinar_nlu_cli.py", "contrato_nlu_unificado.py", "grafos_nlu.py",
+    "__init__.py", "treinar_nlu_cli.py", "contrato_nlu_unificado.py", "canon_trecho_nlu.py", "grafos_nlu.py",
     "decodificacao_nlu.py", "pedidos_mistos.py", "reserva_nlu.py", "modelo_nlu.py",
     "treino_nlu.py", "tokens_nlu.py", "ciclo_nlu.py", "inferencia_nlu.py",
     "avaliacao_nlu_unificado.py", "precisao_avaliacao.py", "resolucao_mista.py", "ponte_kaggle_nlu.py",
