@@ -80,7 +80,7 @@ def preparar_execucao_offline(pacote: Path, trabalho: Path, *, sha256_inventario
         destino.chmod(0o444)
     with (trabalho / "config_offline.json").open("xb") as arquivo:
         arquivo.write(derivada)
-    comando = [sys.executable, "-m", "experiments.dataset_analitico.treinar_nlu_cli",
+    comando = [sys.executable, "-u", "-m", "experiments.dataset_analitico.treinar_nlu_cli",
                "--base", str(snapshot / "dados"), "--manifesto-treino", str(snapshot / "manifesto_treino.json"),
                "--manifesto-dev", str(snapshot / "manifesto_desenvolvimento.json"),
                "--sha256-manifesto-treino", inventario["manifesto_treino_sha256"],
@@ -90,6 +90,21 @@ def preparar_execucao_offline(pacote: Path, trabalho: Path, *, sha256_inventario
     treino = comando + ["--autorizacao-treino", "SIM", "--autoriza-gpu"] if (
         autorizacao_treino == "SIM" and autoriza_gpu is True
     ) else None
+    ambiente = {
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "HF_DATASETS_OFFLINE": "1",
+        "PYTHONPATH": str(snapshot / "codigo"),
+        "PYTHONUNBUFFERED": "1",
+        "TOKENIZERS_PARALLELISM": "false",
+        "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+        "OMP_NUM_THREADS": "2",
+        "MKL_NUM_THREADS": "2",
+        "OPENBLAS_NUM_THREADS": "2",
+        "PYDEVD_DISABLE_FILE_VALIDATION": "1",
+    }
+    if autoriza_gpu is True:
+        ambiente["CUDA_VISIBLE_DEVICES"] = "0"
     registro = {"sha256_inventario": sha256_inventario, "sha256_config_original": _sha(original),
                 "sha256_config_offline": _sha(derivada), "modelo_original": modelo_original,
                 "modelo_local": config["modelo"], "revisao_original": config["revisao"],
@@ -99,5 +114,4 @@ def preparar_execucao_offline(pacote: Path, trabalho: Path, *, sha256_inventario
         json.dump(registro, arquivo, ensure_ascii=False, indent=2)
         arquivo.write("\n")
     return {**registro, "comando_preflight": comando + ["--preflight"], "comando_treino": treino,
-            "ambiente": {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
-                         "HF_DATASETS_OFFLINE": "1", "PYTHONPATH": str(snapshot / "codigo")}}
+            "ambiente": ambiente}

@@ -129,3 +129,80 @@ def test_chave_selecao_epoca_considera_f1_arestas_e_scheduler():
         scheduler.step()
     assert lrs[0] < max(lrs)
     assert lrs[-1] < max(lrs)
+
+
+def test_rng_cuda_ativo_consulta_apenas_dispositivo_do_modelo(monkeypatch):
+    from experiments.dataset_analitico.ciclo_nlu import _estado_para_cpu, _rng_cuda_ativo
+
+    chamadas = []
+
+    def falhar_all():
+        raise AssertionError("não deve chamar get_rng_state_all em ambiente multi-GPU")
+
+    def get_single(indice):
+        chamadas.append(indice)
+        return torch.tensor([1, 2, 3], dtype=torch.uint8)
+
+    monkeypatch.setattr(torch.cuda, "get_rng_state_all", falhar_all)
+    monkeypatch.setattr(torch.cuda, "get_rng_state", get_single)
+
+    assert _rng_cuda_ativo(torch.device("cpu")) is None
+    rng = _rng_cuda_ativo(torch.device("cuda", 0))
+    assert chamadas == [0]
+    assert len(rng) == 1
+
+    tensor_grad = torch.tensor([1.0, 2.0], requires_grad=True)
+    copia = _estado_para_cpu({"peso": tensor_grad})
+    assert copia["peso"].device.type == "cpu"
+    assert not copia["peso"].requires_grad
+    assert torch.equal(copia["peso"], tensor_grad.detach())
+
+
+def test_ajustar_nlu_grava_status_incremental_e_respeita_prazo(tmp_path):
+    import json
+    import time
+    from experiments.dataset_analitico.ciclo_nlu import ajustar_nlu
+    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from test_modelo_nlu import EncoderFalso
+
+    ouro = anotacao([componente("a", "Óbito", 0, 5, decisao="executar")],
+                    pergunta="Óbito em SP", historico=[])
+    exemplo = montar_exemplo(ouro, TokenizerFalso(), limite=32, orcamento_tokens=100)
+    encoder = EncoderFalso(dimensao=8)
+    modelo = ModeloNLU(encoder=encoder, dimensao=8)
+    config = {
+        "epocas": 1,
+        "taxa": 1e-4,
+        "acumulacao": 1,
+        "semente": 42,
+        "candidatos_limiares": [
+            {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.1},
+        ],
+    }
+
+    import pytest
+    with pytest.raises(TimeoutError, match="tempo limite"):
+        ajustar_nlu(
+            modelo, [exemplo], [exemplo],
+            config=config, saida=tmp_path / "expirado", hashes={"config": "x"},
+            prazo_monotonic=time.monotonic() - 1.0,
+        )
+
+    progresso = []
+    saida = tmp_path / "ok"
+    ajustar_nlu(
+        modelo, [exemplo], [exemplo],
+        config=config, saida=saida, hashes={"config": "x"},
+        ao_progresso=lambda etapa, dados: progresso.append((etapa, dados["etapa"])),
+    )
+    status = json.loads((saida / "status.json").read_text(encoding="utf-8"))
+    assert status["etapa"] == "concluido"
+    assert status["epoca"] == 1
+    assert status["melhor_epoca"] == 1
+    assert status["tempo_s"] >= 0
+    assert (saida / "ultimo.pt").exists()
+    assert (saida / "melhor.pt").exists()
+    assert (saida / "metricas.json").exists()
+    assert not list(saida.glob("*.tmp"))
+    assert any(et == "treino" for et, _ in progresso)
+    assert progresso[-1][0] == "concluido"

@@ -7,9 +7,17 @@ de treino/desenvolvimento sem qualquer entrada confirmatória.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import faulthandler
+import gc
 import hashlib
+import io
 import json
 import math
+import os
+import sys
+import threading
+import time
 from pathlib import Path
 
 from .contrato_nlu_unificado import AnotacaoNLU
@@ -171,7 +179,106 @@ def preflight(args) -> dict:
                    "manifesto_dev": args.sha256_manifesto_dev,
                     "config": hashlib.sha256(config_bytes).hexdigest()},
         "autoriza_gpu": getattr(args, "autoriza_gpu", False) is True,
+        "_timeout_segundos": _resolver_float_nao_negativo(
+            getattr(args, "timeout_segundos", None), "NLU_TIMEOUT_SEGUNDOS", padrao=None,
+        ),
+        "_heartbeat_segundos": _resolver_float_nao_negativo(
+            getattr(args, "heartbeat_segundos", None), "NLU_HEARTBEAT_SEGUNDOS", padrao=60.0,
+        ),
+        "_stall_dump_segundos": _resolver_float_nao_negativo(
+            None, "NLU_STALL_DUMP_SEGUNDOS", padrao=300.0,
+        ),
     }
+
+
+def _resolver_float_nao_negativo(valor_arg, env_nome: str, *, padrao: float | None) -> float | None:
+    bruto = valor_arg if valor_arg is not None else os.environ.get(env_nome)
+    if bruto is None or (isinstance(bruto, str) and not bruto.strip()):
+        return padrao
+    if isinstance(bruto, bool):
+        raise ValueError(f"valor booleano inválido para {env_nome}")
+    try:
+        valor = float(bruto)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"valor numérico inválido para {env_nome}: {bruto!r}") from exc
+    if not math.isfinite(valor) or valor < 0:
+        raise ValueError(f"valor deve ser finito e >= 0 para {env_nome}: {valor}")
+    return valor
+
+
+def _configurar_ambiente_seguro() -> None:
+    os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+    os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
+    os.environ.setdefault("OMP_NUM_THREADS", "2")
+    os.environ.setdefault("MKL_NUM_THREADS", "2")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
+
+
+def _ativar_faulthandler() -> None:
+    with contextlib.suppress(OSError, ValueError, AttributeError, io.UnsupportedOperation):
+        if not faulthandler.is_enabled():
+            faulthandler.enable(file=sys.stderr, all_threads=True)
+
+
+def _log(mensagem: str) -> None:
+    print(mensagem, file=sys.stderr, flush=True)
+
+
+class _MonitorProgresso:
+    """Emite heartbeat periódico em stderr e dump de threads se houver stall prolongado."""
+
+    def __init__(self, *, heartbeat_segundos: float, stall_dump_segundos: float) -> None:
+        self.heartbeat_segundos = float(heartbeat_segundos)
+        self.stall_dump_segundos = float(stall_dump_segundos)
+        self._inicio = time.monotonic()
+        self._ultimo_pulso = self._inicio
+        self._ultimo_dump_em = -1.0
+        self._etapa = "inicializacao"
+        self._lock = threading.Lock()
+        self._parar = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def iniciar(self) -> None:
+        if self.heartbeat_segundos <= 0:
+            return
+        self._thread = threading.Thread(target=self._loop, name="nlu-heartbeat", daemon=True)
+        self._thread.start()
+
+    def marcar(self, etapa: str) -> None:
+        with self._lock:
+            self._etapa = etapa
+            self._ultimo_pulso = time.monotonic()
+            self._ultimo_dump_em = -1.0
+
+    def parar(self) -> None:
+        self._parar.set()
+        if self._thread is not None and self._thread.is_alive():
+            self._thread.join(timeout=2.0)
+
+    def _loop(self) -> None:
+        while not self._parar.wait(self.heartbeat_segundos):
+            agora = time.monotonic()
+            with self._lock:
+                etapa = self._etapa
+                idle = agora - self._ultimo_pulso
+                total = agora - self._inicio
+                deve_dumpar = (
+                    self.stall_dump_segundos > 0
+                    and idle >= self.stall_dump_segundos
+                    and self._ultimo_dump_em < self._ultimo_pulso
+                )
+                if deve_dumpar:
+                    self._ultimo_dump_em = agora
+            _log(f"[nlu][heartbeat] etapa={etapa} | total={total:.1f}s | sem_progresso={idle:.1f}s")
+            if deve_dumpar:
+                _log(f"[nlu][stall] sem progresso há {idle:.1f}s na etapa {etapa}; dump de threads:")
+                with contextlib.suppress(OSError, ValueError, AttributeError, io.UnsupportedOperation):
+                    faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
+
+
+def _verificar_prazo(prazo_monotonic: float | None, etapa: str) -> None:
+    if prazo_monotonic is not None and time.monotonic() > prazo_monotonic:
+        raise TimeoutError(f"tempo limite excedido na etapa {etapa}")
 
 
 def principal(args, *, carregador=None, treinador=None):
@@ -200,6 +307,9 @@ def _carregar_modelo(config: dict):
 
 
 def _treinar(resumo: dict, carregador) -> dict:
+    _configurar_ambiente_seguro()
+    _ativar_faulthandler()
+
     import random
     import numpy as np
     import torch
@@ -209,30 +319,99 @@ def _treinar(resumo: dict, carregador) -> dict:
     from .treino_nlu import montar_exemplo
 
     config = resumo["config"]
-    random.seed(config["semente"])
-    np.random.seed(config["semente"] % (2**32))
-    torch.manual_seed(config["semente"])
-    tokenizer, encoder = carregador(config)
-    modelo = ModeloNLU(encoder, dimensao=encoder.config.hidden_size)
-    dispositivo = torch.device("cuda" if resumo["autoriza_gpu"] and torch.cuda.is_available() else "cpu")
-    modelo.to(dispositivo)
+    timeout_segundos = resumo.get("_timeout_segundos")
+    prazo_monotonic = (
+        time.monotonic() + float(timeout_segundos)
+        if timeout_segundos is not None and float(timeout_segundos) > 0
+        else None
+    )
+    heartbeat_segundos = float(resumo.get("_heartbeat_segundos") or 0.0)
+    stall_dump_segundos = float(resumo.get("_stall_dump_segundos") or 0.0)
+    monitor = _MonitorProgresso(
+        heartbeat_segundos=heartbeat_segundos,
+        stall_dump_segundos=stall_dump_segundos,
+    )
+    monitor.iniciar()
 
-    exemplos = {}
-    for papel in ("treino", "desenvolvimento"):
-        anotacoes = resumo["_anotacoes"][papel]
-        exemplos[papel] = [
-            montar_exemplo(
-                anotacao, tokenizer,
-                limite=config["limite"], orcamento_tokens=config["orcamento_tokens"],
+    modelo = None
+    encoder = None
+    exemplos = None
+    dispositivo = torch.device("cpu")
+    try:
+        random.seed(config["semente"])
+        np.random.seed(config["semente"] % (2**32))
+        torch.manual_seed(config["semente"])
+        dispositivo = torch.device("cuda" if resumo["autoriza_gpu"] and torch.cuda.is_available() else "cpu")
+        if dispositivo.type == "cuda":
+            torch.cuda.manual_seed_all(config["semente"])
+        _log(
+            f"[nlu] inicio | semente={config['semente']} | epocas={config['epocas']} | "
+            f"treino={len(resumo['_anotacoes']['treino'])} | dev={len(resumo['_anotacoes']['desenvolvimento'])} | "
+            f"dispositivo={dispositivo}"
+        )
+
+        _verificar_prazo(prazo_monotonic, "carga_modelo")
+        monitor.marcar("carga_modelo")
+        t_carga = time.monotonic()
+        _log(f"[nlu] carregando tokenizer e encoder ({config['modelo']})...")
+        tokenizer, encoder = carregador(config)
+        _log(f"[nlu] modelo carregado em {time.monotonic() - t_carga:.2f}s")
+
+        _verificar_prazo(prazo_monotonic, "mover_dispositivo")
+        monitor.marcar("mover_dispositivo")
+        t_dev = time.monotonic()
+        modelo = ModeloNLU(encoder, dimensao=encoder.config.hidden_size)
+        modelo.to(dispositivo)
+        if dispositivo.type == "cuda":
+            torch.cuda.synchronize(dispositivo)
+            nome_gpu = torch.cuda.get_device_name(dispositivo)
+            _log(
+                f"[nlu] modelo em cuda:{dispositivo.index or 0} ({nome_gpu}, "
+                f"gpus_visiveis={torch.cuda.device_count()}) em {time.monotonic() - t_dev:.2f}s"
             )
-            for anotacao in anotacoes
-        ]
+        else:
+            _log(f"[nlu] modelo em cpu em {time.monotonic() - t_dev:.2f}s")
 
-    return ajustar_nlu(modelo, exemplos["treino"], exemplos["desenvolvimento"],
-                       config=config, saida=Path(resumo["saida"]), hashes=resumo["hashes"])
+        _verificar_prazo(prazo_monotonic, "tokenizacao")
+        monitor.marcar("tokenizacao")
+        t_tok = time.monotonic()
+        exemplos = {}
+        for papel in ("treino", "desenvolvimento"):
+            anotacoes = resumo["_anotacoes"][papel]
+            exemplos[papel] = [
+                montar_exemplo(
+                    anotacao, tokenizer,
+                    limite=config["limite"], orcamento_tokens=config["orcamento_tokens"],
+                )
+                for anotacao in anotacoes
+            ]
+        _log(
+            f"[nlu] tokenizacao concluida ({len(exemplos['treino'])}+{len(exemplos['desenvolvimento'])}) "
+            f"em {time.monotonic() - t_tok:.2f}s"
+        )
+
+        monitor.marcar("treino")
+        return ajustar_nlu(
+            modelo,
+            exemplos["treino"],
+            exemplos["desenvolvimento"],
+            config=config,
+            saida=Path(resumo["saida"]),
+            hashes=resumo["hashes"],
+            prazo_monotonic=prazo_monotonic,
+            ao_progresso=lambda etapa, _dados: monitor.marcar(etapa),
+        )
+    finally:
+        monitor.parar()
+        del modelo, encoder, exemplos
+        gc.collect()
+        if dispositivo.type == "cuda" and torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
 
 def main() -> None:
+    _configurar_ambiente_seguro()
+    _ativar_faulthandler()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", type=Path, required=True)
     parser.add_argument("--manifesto-treino", type=Path, required=True)
@@ -244,9 +423,24 @@ def main() -> None:
     parser.add_argument("--autorizacao-treino", default=None)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--autoriza-gpu", action="store_true")
+    parser.add_argument("--timeout-segundos", type=float, default=None)
+    parser.add_argument("--heartbeat-segundos", type=float, default=None)
+    parser.add_argument("--json-completo", action="store_true")
     args = parser.parse_args()
     resultado = principal(args)
-    print(json.dumps({k: v for k, v in resultado.items() if not k.startswith("_")}, ensure_ascii=False, indent=2))
+    if resultado.get("preflight") or args.json_completo:
+        saida_stdout = {k: v for k, v in resultado.items() if not k.startswith("_")}
+    else:
+        saida_stdout = {
+            "melhor_epoca": resultado["melhor_epoca"],
+            "limiares": resultado["limiares"],
+            "desenvolvimento": resultado["desenvolvimento"],
+            "hashes": resultado["hashes"],
+            "versoes": resultado["versoes"],
+            "epocas_executadas": len(resultado.get("historico", [])),
+            "metricas_json": str(Path(args.saida) / "metricas.json"),
+        }
+    print(json.dumps(saida_stdout, ensure_ascii=False, indent=2), flush=True)
 
 
 if __name__ == "__main__":

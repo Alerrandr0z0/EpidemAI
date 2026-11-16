@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import random
+import time
 from collections.abc import Callable
 
 import torch
@@ -224,6 +225,8 @@ def treinar_epoca_nlu(
     semente_jitter: int = 0,
     clip_grad_norm: float | None = None,
     scheduler=None,
+    prazo_monotonic: float | None = None,
+    ao_passo: Callable[[int, int], None] | None = None,
 ) -> float:
     """Uma época com acumulação; a cauda parcial recebe o fator de correção."""
     if isinstance(acumulacao, bool) or not isinstance(acumulacao, int) or acumulacao < 1:
@@ -263,7 +266,10 @@ def treinar_epoca_nlu(
         "pos_weight_dependencia": pos_weight_dependencia,
     }
 
+    total_exemplos = len(exemplos)
     for exemplo in exemplos:
+        if prazo_monotonic is not None and time.monotonic() > prazo_monotonic:
+            raise TimeoutError("tempo limite excedido durante a época de treino")
         entradas = {
             chave: exemplo[chave].to(dispositivo)
             for chave in ("input_ids", "attention_mask", "ordem_global")
@@ -290,6 +296,8 @@ def treinar_epoca_nlu(
         passos += 1
         if passos % acumulacao == 0:
             _finalizar_passo(modelo, otimizador, clip_grad_norm=clip_grad_norm, scheduler=scheduler)
+        if ao_passo is not None and (passos % 20 == 0 or passos == total_exemplos):
+            ao_passo(passos, total_exemplos)
 
     resto = passos % acumulacao
     if resto:

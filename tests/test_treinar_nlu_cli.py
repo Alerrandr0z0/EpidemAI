@@ -286,3 +286,93 @@ def test_validar_config_aceita_hiperparametros_avancados_e_rejeita_invalidos():
         invalida = {**cfg, **patch}
         with pytest.raises(ValueError):
             validar_config(invalida)
+
+
+def test_cli_emite_progresso_status_e_respeita_timeout(tmp_path, capsys, monkeypatch):
+    from test_modelo_nlu import EncoderFalso
+    from test_tokens_nlu import TokenizerFalso
+
+    args = preparar(tmp_path / "run_ok")
+    args.preflight = False
+    args.autorizacao_treino = "SIM"
+    args.heartbeat_segundos = 0.0
+
+    def carregador(config):
+        encoder = EncoderFalso()
+        encoder.config = SimpleNamespace(hidden_size=8)
+        return TokenizerFalso(), encoder
+
+    resultado = principal(args, carregador=carregador)
+    capturado = capsys.readouterr()
+    assert "[nlu] inicio" in capturado.err
+    assert "[nlu] epoca 1/1" in capturado.err
+    assert "[nlu] concluido" in capturado.err
+    status = json.loads((args.saida / "status.json").read_text(encoding="utf-8"))
+    assert status["etapa"] == "concluido"
+    assert status["melhor_epoca"] == resultado["melhor_epoca"]
+
+    args_timeout = preparar(tmp_path / "run_timeout")
+    args_timeout.preflight = False
+    args_timeout.autorizacao_treino = "SIM"
+    args_timeout.heartbeat_segundos = 0.0
+    monkeypatch.setenv("NLU_TIMEOUT_SEGUNDOS", "0.000001")
+    with pytest.raises(TimeoutError, match="tempo limite"):
+        principal(args_timeout, carregador=carregador)
+
+
+def test_cli_main_emite_stdout_compacto_e_preserva_metricas_completas(tmp_path, capsys, monkeypatch):
+    import sys
+    from experiments.dataset_analitico import treinar_nlu_cli
+    from test_modelo_nlu import EncoderFalso
+    from test_tokens_nlu import TokenizerFalso
+
+    args = preparar(tmp_path / "run_cli")
+
+    def carregador_falso(config):
+        encoder = EncoderFalso()
+        encoder.config = SimpleNamespace(hidden_size=8)
+        return TokenizerFalso(), encoder
+
+    monkeypatch.setattr(treinar_nlu_cli, "_carregar_modelo", carregador_falso)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "treinar_nlu_cli",
+            "--base", str(args.base),
+            "--manifesto-treino", str(args.manifesto_treino),
+            "--manifesto-dev", str(args.manifesto_dev),
+            "--sha256-manifesto-treino", args.sha256_manifesto_treino,
+            "--sha256-manifesto-dev", args.sha256_manifesto_dev,
+            "--config", str(args.config),
+            "--saida", str(args.saida),
+            "--autorizacao-treino", "SIM",
+            "--heartbeat-segundos", "0",
+        ],
+    )
+    treinar_nlu_cli.main()
+    capturado = capsys.readouterr()
+    stdout_json = json.loads(capturado.out)
+    assert "historico" not in stdout_json
+    assert stdout_json["melhor_epoca"] == 1
+    assert stdout_json["epocas_executadas"] == 1
+    assert Path(stdout_json["metricas_json"]).exists()
+    metricas_completas = json.loads((args.saida / "metricas.json").read_text(encoding="utf-8"))
+    assert len(metricas_completas["historico"]) == 1
+
+
+def test_monitor_progresso_emite_heartbeat_e_stall(capsys):
+    import time
+    from experiments.dataset_analitico.treinar_nlu_cli import _MonitorProgresso
+
+    monitor = _MonitorProgresso(heartbeat_segundos=0.02, stall_dump_segundos=0.03)
+    monitor.iniciar()
+    try:
+        monitor.marcar("treino")
+        time.sleep(0.08)
+    finally:
+        monitor.parar()
+    capturado = capsys.readouterr()
+    assert "[nlu][heartbeat] etapa=treino" in capturado.err
+    assert "[nlu][stall]" in capturado.err
+    assert monitor._thread is not None and not monitor._thread.is_alive()

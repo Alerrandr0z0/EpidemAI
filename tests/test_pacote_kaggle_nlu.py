@@ -217,3 +217,28 @@ def test_gerar_pacote_kaggle_aceita_novas_opcoes_v2_e_valida(tmp_path):
     kwargs["destino"] = tmp_path / "pacote_warmup_invalido"
     with pytest.raises(ValueError, match="warmup_proporcao"):
         preparar_pacote_nlu(args.base, **kwargs)
+
+
+def test_ponte_offline_configura_ambiente_anti_deadlock(tmp_path):
+    args, kwargs = preparar_pacote_fixture(tmp_path)
+    preparar_pacote_nlu(args.base, **kwargs)
+    pacote = kwargs["destino"]
+    sha = hashlib.sha256((pacote / "inventario.json").read_bytes()).hexdigest()
+
+    ponte_cpu = preparar_execucao_offline(pacote, tmp_path / "exec_cpu", sha256_inventario=sha)
+    assert ponte_cpu["ambiente"]["PYTHONUNBUFFERED"] == "1"
+    assert ponte_cpu["ambiente"]["TOKENIZERS_PARALLELISM"] == "false"
+    assert ponte_cpu["ambiente"]["CUDA_DEVICE_ORDER"] == "PCI_BUS_ID"
+    assert ponte_cpu["ambiente"]["OMP_NUM_THREADS"] == "2"
+    assert ponte_cpu["ambiente"]["MKL_NUM_THREADS"] == "2"
+    assert ponte_cpu["ambiente"]["OPENBLAS_NUM_THREADS"] == "2"
+    assert ponte_cpu["ambiente"]["PYDEVD_DISABLE_FILE_VALIDATION"] == "1"
+    assert "CUDA_VISIBLE_DEVICES" not in ponte_cpu["ambiente"]
+    assert "-u" in ponte_cpu["comando_preflight"]
+
+    ponte_gpu = preparar_execucao_offline(
+        pacote, tmp_path / "exec_gpu", sha256_inventario=sha,
+        autorizacao_treino="SIM", autoriza_gpu=True,
+    )
+    assert ponte_gpu["ambiente"]["CUDA_VISIBLE_DEVICES"] == "0"
+    assert "-u" in ponte_gpu["comando_treino"]
