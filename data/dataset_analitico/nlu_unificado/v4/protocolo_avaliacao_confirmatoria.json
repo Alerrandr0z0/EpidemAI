@@ -1,0 +1,105 @@
+{
+  "versao": "1.2.0",
+  "hashes": {
+    "config": "9c23920c1b1d5f191a3f86ed6409d73f12f29e724b37f1fdc0f0bb134eefcd9e",
+    "tokenizer": "ed180f9ed503fd006a32e079d2bdacec92fcd4ba51899b3fdcb52f1163decf32",
+    "tokenizer_config": "856c0b28c369e8aaff471148b2eae515cac73bc19d35867336088be873983b2d",
+    "special_tokens_map": "311de3f4eed9d76a43bf0d71f10e62e086ca65ccce9f15d5da0d2098bf519ecc",
+    "modelo_config": "42e25498ca15f56089364ed9587e4148ba2cda2df5b60020c8522d0507e9f49d",
+    "codigo": "d889d3caf1c987f3c562acea173807cf100f9c1418870724585ff91875681dc5",
+    "checkpoint": "f9c19864438131377a4da7e1be2fb21114bbbc03737e36647371b0c0a77ac3fb",
+    "catalogo": "7bff09f7eab7eeb8b6347d9a1b77d5d3a4702c97119edcd1a49267bd3e4129bb",
+    "manifesto": "2e0ad5b441cadb9d3b79d7d803d0453a3df7cb20d5969ac354ea2daefe1c9e26"
+  },
+  "limiares": {
+    "bio": 0.65,
+    "decisao": 0.6,
+    "dependencia": 0.45,
+    "margem_dependencia": 0.1
+  },
+  "sha256_limiares": "99f639c8ea23cf1d0763ac96c8d76e2841dfecfe61ae4b4afe70e61274ad6549",
+  "desenho_amostral": {
+    "plano": {
+      "desenho": "estratificado_srs_sem_reposicao",
+      "metodo": "hoeffding_serfling_bonferroni",
+      "margem": 0.05,
+      "alpha": 0.05,
+      "n_por_decisao": {
+        "executar": 16,
+        "clarificar": 16,
+        "fora_escopo": 16,
+        "nao_respondível": 16
+      },
+      "N_por_decisao": {
+        "executar": 16,
+        "clarificar": 16,
+        "fora_escopo": 16,
+        "nao_respondível": 16
+      },
+      "sha256_catalogo_canonico": "7b6a8d053336f57ef384705ac7b83bb659d8be55f07023439aaa435fb3ccd1b3"
+    },
+    "semente": 20261116,
+    "ids_secundarios": [
+      "v4-res-065",
+      "v4-res-066",
+      "v4-res-067",
+      "v4-res-068",
+      "v4-res-069",
+      "v4-res-070",
+      "v4-res-071",
+      "v4-res-072",
+      "v4-res-073",
+      "v4-res-074",
+      "v4-res-075",
+      "v4-res-076",
+      "v4-res-077",
+      "v4-res-078",
+      "v4-res-079",
+      "v4-res-080",
+      "v4-res-081",
+      "v4-res-082",
+      "v4-res-083",
+      "v4-res-084",
+      "v4-res-085",
+      "v4-res-086",
+      "v4-res-087",
+      "v4-res-088",
+      "v4-res-089",
+      "v4-res-090",
+      "v4-res-091",
+      "v4-res-092",
+      "v4-res-093",
+      "v4-res-094",
+      "v4-res-095",
+      "v4-res-096",
+      "v4-res-097",
+      "v4-res-098",
+      "v4-res-099",
+      "v4-res-100",
+      "v4-res-101",
+      "v4-res-102",
+      "v4-res-103",
+      "v4-res-104",
+      "v4-res-105",
+      "v4-res-106",
+      "v4-res-107",
+      "v4-res-108",
+      "v4-res-109",
+      "v4-res-110",
+      "v4-res-111",
+      "v4-res-112"
+    ]
+  },
+  "avaliacao_pareada": {
+    "v3_debertinha_checkpoint_sha256": "c26ef25c5858f577dde631575c02252e672df676c99cd9dd41224c78f803e492",
+    "v3_limiares": {
+      "bio": 0.45,
+      "decisao": 0.5,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    "v4_debertinha_checkpoint_sha256": "f9c19864438131377a4da7e1be2fb21114bbbc03737e36647371b0c0a77ac3fb",
+    "avaliacao_jsonl_sha256": "ab643ce54bc4219f4d2b689aba715590c6627612b387a5ffb9e3ca5ecca4c22e",
+    "plano_dimensionamento_sha256": "c49e94cfd5a2f43d6d601dc6de666a83d9f1fbc7d48aa0b59557d1eaf1d2b59d"
+  }
+}
