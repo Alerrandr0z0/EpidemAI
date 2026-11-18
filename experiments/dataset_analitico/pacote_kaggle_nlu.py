@@ -31,6 +31,10 @@ _CONFIG_OPCIONAL = {
     "clip_grad_norm",
     "warmup_proporcao",
     "decaimento_cosseno",
+    "cabecas_v5",
+    "decodificacao_dag",
+    "p_spans_previstos",
+    "epoca_inicio_spans_previstos",
 }
 
 

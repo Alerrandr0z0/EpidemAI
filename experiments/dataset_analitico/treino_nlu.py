@@ -11,8 +11,10 @@ import torch
 from torch.nn import functional as F
 
 from .contrato_nlu_unificado import DECISOES, AnotacaoNLU, validar_anotacao
-from .decodificacao_nlu import LimiaresNLU
+from .decodificacao_nlu import LimiaresNLU, extrair_spans
 from .tokens_nlu import preparar_entrada
+
+_LIMIAR_SPANS_PREVISTOS = LimiaresNLU(bio=0.45, decisao=0.0, dependencia=0.5, margem_dependencia=0.0)
 
 
 _CHAVES_PESO = {"bio", "decisao", "dependencia"}
@@ -195,6 +197,48 @@ def _perturbar_spans_pergunta(
     return perturbados
 
 
+def alinhar_alvos_spans_previstos(
+    spans_previstos: list[tuple[int, int]],
+    spans_ouro: list[tuple[int, int]],
+    alvos_ouro: dict[str, torch.Tensor],
+    *,
+    iou_minimo: float = 0.5,
+) -> dict[str, torch.Tensor]:
+    """Alinha alvos de decisão e dependência de spans previstos aos spans ouro via IoU."""
+    device = alvos_ouro["decisoes"].device
+    quantidade = len(spans_previstos)
+    alvos_decisao = torch.full((quantidade,), -100, dtype=torch.long, device=device)
+    alvos_dep = torch.full((quantidade, quantidade), -100.0, dtype=torch.float32, device=device)
+    casamentos: dict[int, int] = {}
+
+    for p_idx, (ps, pe) in enumerate(spans_previstos):
+        melhor_iou = 0.0
+        melhor_g = None
+        for g_idx, (gs, ge) in enumerate(spans_ouro):
+            inter = max(0, min(pe, ge) - max(ps, gs))
+            if inter == 0:
+                continue
+            uniao = (pe - ps) + (ge - gs) - inter
+            iou = inter / uniao if uniao > 0 else 0.0
+            if iou >= iou_minimo and iou > melhor_iou:
+                melhor_iou = iou
+                melhor_g = g_idx
+        if melhor_g is not None:
+            casamentos[p_idx] = melhor_g
+            alvos_decisao[p_idx] = alvos_ouro["decisoes"][melhor_g]
+
+    for p_i, g_i in casamentos.items():
+        for p_j, g_j in casamentos.items():
+            if p_i != p_j:
+                alvos_dep[p_i, p_j] = alvos_ouro["dependencias"][g_i, g_j]
+
+    return {
+        "bio": torch.full_like(alvos_ouro["bio"], -100),
+        "decisoes": alvos_decisao,
+        "dependencias": alvos_dep,
+    }
+
+
 def _finalizar_passo(
     modelo,
     otimizador,
@@ -222,6 +266,7 @@ def treinar_epoca_nlu(
     label_smoothing_decisao: float = 0.0,
     pos_weight_dependencia: float | None = None,
     jitter_spans: float = 0.0,
+    p_spans_previstos: float = 0.0,
     semente_jitter: int = 0,
     clip_grad_norm: float | None = None,
     scheduler=None,
@@ -238,6 +283,13 @@ def treinar_epoca_nlu(
         or not 0.0 <= jitter_spans < 1.0
     ):
         raise ValueError("jitter_spans deve estar em [0, 1)")
+    if (
+        isinstance(p_spans_previstos, bool)
+        or not isinstance(p_spans_previstos, (int, float))
+        or not math.isfinite(p_spans_previstos)
+        or not 0.0 <= p_spans_previstos <= 1.0
+    ):
+        raise ValueError("p_spans_previstos deve estar em [0, 1]")
     if isinstance(semente_jitter, bool) or not isinstance(semente_jitter, int):
         raise ValueError("semente_jitter deve ser inteiro")
     if clip_grad_norm is not None and (
@@ -265,6 +317,7 @@ def treinar_epoca_nlu(
         "label_smoothing_decisao": label_smoothing_decisao,
         "pos_weight_dependencia": pos_weight_dependencia,
     }
+    suporta_reuso = hasattr(modelo, "codificar_tokens") and hasattr(modelo, "prever_spans")
 
     total_exemplos = len(exemplos)
     for exemplo in exemplos:
@@ -279,16 +332,43 @@ def treinar_epoca_nlu(
         mascara_dep.fill_diagonal_(False)
         if not ((alvos["bio"] != -100).any() or (alvos["decisoes"] != -100).any() or mascara_dep.any()):
             raise ValueError("exemplo sem supervisão")
-        saidas = modelo(**entradas, spans=exemplo["spans"])
+        estados = None
+        if suporta_reuso:
+            estados, bio = modelo.codificar_tokens(**entradas)
+            saidas = {"bio": bio, **modelo.prever_spans(estados, exemplo["spans"])}
+        else:
+            saidas = modelo(**entradas, spans=exemplo["spans"])
         perda = perda_multitarefa(saidas, alvos, **kwargs_perda)
+
+        def _rodar_spans(spans_alt: list[tuple[int, int]]) -> dict[str, torch.Tensor]:
+            if suporta_reuso and estados is not None:
+                return {"bio": saidas["bio"], **modelo.prever_spans(estados, spans_alt)}
+            return modelo(**entradas, spans=spans_alt)
+
         if jitter_spans > 0.0 and exemplo["spans"]:
             spans_jitter = _perturbar_spans_pergunta(
                 exemplo["spans"], exemplo.get("tokens", exemplo), rng,
             )
             if spans_jitter != exemplo["spans"]:
-                saidas_jitter = modelo(**entradas, spans=spans_jitter)
+                saidas_jitter = _rodar_spans(spans_jitter)
                 perda_jitter = perda_multitarefa(saidas_jitter, alvos, **kwargs_perda)
                 perda = (1.0 - float(jitter_spans)) * perda + float(jitter_spans) * perda_jitter
+
+        if p_spans_previstos > 0.0 and "ouro" in exemplo and "tokens" in exemplo:
+            try:
+                spans_prev = extrair_spans(
+                    exemplo["ouro"].entrada, exemplo["tokens"], saidas["bio"].detach(), _LIMIAR_SPANS_PREVISTOS,
+                )
+            except ValueError:
+                spans_prev = []
+            if spans_prev and spans_prev != exemplo["spans"]:
+                alvos_prev = alinhar_alvos_spans_previstos(spans_prev, exemplo["spans"], alvos)
+                if (alvos_prev["decisoes"] != -100).any():
+                    saidas_prev = _rodar_spans(spans_prev)
+                    perda_prev = perda_multitarefa(saidas_prev, alvos_prev, **kwargs_perda)
+                    alpha = 0.5 * float(p_spans_previstos)
+                    perda = (1.0 - alpha) * perda + alpha * perda_prev
+
         if not torch.isfinite(perda):
             raise ValueError("perda de treino não finita")
         (perda / acumulacao).backward()

@@ -243,8 +243,72 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
     return spans
 
 
+def calcular_confianca_saidas(saidas: dict, spans: list[tuple[int, int]]) -> float:
+    """Escore mínimo de confiança ∈ [0, 1] entre BIO dos spans, decisões e arestas."""
+    if not isinstance(saidas, dict) or not spans:
+        return 0.0
+    bio = _matriz(saidas.get("bio"))
+    decisoes = _matriz(saidas.get("decisoes"))
+    dependencias = _matriz(saidas.get("dependencias"))
+    if bio is None or decisoes is None or dependencias is None:
+        return 0.0
+    if not (torch.isfinite(bio).all() and torch.isfinite(decisoes).all() and torch.isfinite(dependencias).all()):
+        return 0.0
+    if decisoes.shape[0] != len(spans) or tuple(dependencias.shape) != (len(spans), len(spans)):
+        return 0.0
+
+    probs_bio = torch.softmax(bio, dim=-1).max(dim=-1).values
+    min_bio = min(float(probs_bio[inicio:fim].min().item()) for inicio, fim in spans if 0 <= inicio < fim <= probs_bio.shape[0])
+    min_dec = float(torch.softmax(decisoes, dim=-1).max(dim=-1).values.min().item())
+    if len(spans) > 1:
+        probs_dep = torch.sigmoid(dependencias)
+        off = probs_dep[~torch.eye(len(spans), dtype=torch.bool)]
+        min_edge = float((off - 0.5).abs().min().item()) * 2.0
+    else:
+        min_edge = 1.0
+    return max(0.0, min(1.0, min(min_bio, min_dec, min_edge)))
+
+
+def _decodificar_arestas_dag(
+    probabilidades_dependencia: torch.Tensor,
+    limiares: LimiaresNLU,
+    *,
+    decodificacao_dag: bool,
+) -> list[tuple[int, int]]:
+    quantidade = int(probabilidades_dependencia.shape[0])
+    candidatas: list[tuple[float, int, int]] = []
+    for dependente in range(quantidade):
+        for prerequisito in range(quantidade):
+            if dependente == prerequisito:
+                continue
+            probabilidade = float(probabilidades_dependencia[dependente, prerequisito])
+            if abs(probabilidade - limiares.dependencia) <= limiares.margem_dependencia:
+                raise ValueError(MSG_DEPENDENCIA)
+            if probabilidade > limiares.dependencia:
+                candidatas.append((probabilidade, dependente, prerequisito))
+
+    if not decodificacao_dag:
+        arestas = [(dep, pre) for _, dep, pre in candidatas]
+        if _tem_ciclo(quantidade, arestas):
+            raise ValueError(MSG_CICLO)
+        return arestas
+
+    # Seleciona as arestas mais prováveis mantendo aciclicidade sem abortar por ciclo fraco.
+    candidatas.sort(key=lambda item: (-item[0], item[1], item[2]))
+    arestas_dag: list[tuple[int, int]] = []
+    for _, dep, pre in candidatas:
+        if not _tem_ciclo(quantidade, arestas_dag + [(dep, pre)]):
+            arestas_dag.append((dep, pre))
+    return arestas_dag
+
+
 def decodificar(
-    entrada: EntradaNLU, tokens: dict, saidas: dict, limiares: LimiaresNLU,
+    entrada: EntradaNLU,
+    tokens: dict,
+    saidas: dict,
+    limiares: LimiaresNLU,
+    *,
+    decodificacao_dag: bool = False,
 ) -> AnotacaoNLU:
     """Converte saídas do modelo em anotação ou esclarecimento conservador."""
     try:
@@ -275,19 +339,12 @@ def decodificar(
     if not torch.isfinite(probabilidades_dependencia).all():
         return _clarificar(entrada, MSG_DEPENDENCIA)
 
-    arestas: list[tuple[int, int]] = []
-    for dependente in range(quantidade):
-        for prerequisito in range(quantidade):
-            if dependente == prerequisito:
-                continue
-            probabilidade = float(probabilidades_dependencia[dependente, prerequisito])
-            if abs(probabilidade - limiares.dependencia) <= limiares.margem_dependencia:
-                return _clarificar(entrada, MSG_DEPENDENCIA)
-            if probabilidade > limiares.dependencia:
-                arestas.append((dependente, prerequisito))
-
-    if _tem_ciclo(quantidade, arestas):
-        return _clarificar(entrada, MSG_CICLO)
+    try:
+        arestas = _decodificar_arestas_dag(
+            probabilidades_dependencia, limiares, decodificacao_dag=decodificacao_dag,
+        )
+    except ValueError as erro:
+        return _clarificar(entrada, str(erro))
 
     componentes = []
     for indice, (char_inicio, char_fim, texto) in enumerate(ordenados):

@@ -26,6 +26,7 @@ def avaliar_desenvolvimento(
     limiares: LimiaresNLU,
     *,
     pesos_perda: dict[str, float] | None = None,
+    decodificacao_dag: bool = False,
 ) -> dict:
     """Loss end-to-end: BIO + cabeças em spans previstos + penalidade de omissão.
 
@@ -40,7 +41,9 @@ def avaliar_desenvolvimento(
     indevidas = 0
     for exemplo in exemplos:
         anotacao = exemplo["ouro"]
-        previsto, saidas, spans = inferir_preparado(modelo, anotacao.entrada, exemplo["tokens"], limiares)
+        previsto, saidas, spans = inferir_preparado(
+            modelo, anotacao.entrada, exemplo["tokens"], limiares, decodificacao_dag=decodificacao_dag,
+        )
         previsoes.append(previsto)
         ouro.append(anotacao)
         referencia = {_chave(c): c for c in anotacao.componentes}
@@ -279,7 +282,14 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
     scheduler = criar_scheduler_nlu(otimizador, config, len(treino))
     pesos_perda = config.get("pesos_perda")
     jitter_spans = float(config.get("jitter_spans", 0.0))
-    kwargs_dev = {"pesos_perda": pesos_perda} if pesos_perda is not None else {}
+    decodificacao_dag = bool(config.get("decodificacao_dag", False))
+    p_spans_previstos = float(config.get("p_spans_previstos", 0.0))
+    epoca_inicio_spans_previstos = int(config.get("epoca_inicio_spans_previstos", 5))
+    kwargs_dev: dict = {}
+    if pesos_perda is not None:
+        kwargs_dev["pesos_perda"] = pesos_perda
+    if decodificacao_dag:
+        kwargs_dev["decodificacao_dag"] = True
     historico = []
     melhor = None
     versoes = {"python": platform.python_version(), "torch": str(torch.__version__)}
@@ -326,6 +336,8 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
         if jitter_spans > 0.0:
             kwargs_treino["jitter_spans"] = jitter_spans
             kwargs_treino["semente_jitter"] = int(config.get("semente", 0)) + epoca
+        if p_spans_previstos > 0.0 and epoca >= epoca_inicio_spans_previstos:
+            kwargs_treino["p_spans_previstos"] = p_spans_previstos
         exemplos_epoca = list(treino)
         if len(exemplos_epoca) > 1:
             rng_epoca = random.Random(int(config.get("semente", 0)) + epoca)

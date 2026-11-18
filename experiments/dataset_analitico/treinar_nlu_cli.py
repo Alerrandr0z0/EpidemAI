@@ -88,8 +88,17 @@ def validar_config(config: dict) -> None:
         wp = config["warmup_proporcao"]
         if not _numero_finito(wp) or not 0.0 <= wp <= 0.5:
             raise ValueError("configuração inválida em warmup_proporcao")
-    if "decaimento_cosseno" in config and not isinstance(config["decaimento_cosseno"], bool):
-        raise ValueError("configuração inválida em decaimento_cosseno")
+    for campo_bool in ("decaimento_cosseno", "cabecas_v5", "decodificacao_dag"):
+        if campo_bool in config and not isinstance(config[campo_bool], bool):
+            raise ValueError(f"configuração inválida em {campo_bool}")
+    if "p_spans_previstos" in config:
+        ps = config["p_spans_previstos"]
+        if not _numero_finito(ps) or not 0.0 <= ps <= 1.0:
+            raise ValueError("configuração inválida em p_spans_previstos")
+    if "epoca_inicio_spans_previstos" in config:
+        ei = config["epoca_inicio_spans_previstos"]
+        if isinstance(ei, bool) or not isinstance(ei, int) or ei < 1:
+            raise ValueError("configuração inválida em epoca_inicio_spans_previstos")
     candidatos = config.get("candidatos_limiares")
     if not isinstance(candidatos, list) or not candidatos:
         raise ValueError("configuração sem candidatos de limiares")
@@ -360,7 +369,11 @@ def _treinar(resumo: dict, carregador) -> dict:
         _verificar_prazo(prazo_monotonic, "mover_dispositivo")
         monitor.marcar("mover_dispositivo")
         t_dev = time.monotonic()
-        modelo = ModeloNLU(encoder, dimensao=encoder.config.hidden_size)
+        modelo = ModeloNLU(
+            encoder,
+            dimensao=encoder.config.hidden_size,
+            cabecas_v5=bool(config.get("cabecas_v5", False)),
+        )
         modelo.to(dispositivo)
         if dispositivo.type == "cuda":
             torch.cuda.synchronize(dispositivo)

@@ -263,3 +263,38 @@ def test_extrair_spans_nao_aborta_por_token_o_ambiguo_fora_do_span():
         LimiaresNLU(bio=0.6, decisao=0.5, dependencia=0.5, margem_dependencia=0.1),
     )
     assert [c.trecho.texto for c in previsao.componentes] == ["Óbito", "SP"]
+
+
+def test_decodificacao_dag_resolve_ciclo_pela_aresta_mais_forte():
+    from experiments.dataset_analitico.decodificacao_nlu import calcular_confianca_saidas
+
+    pergunta = "Óbito em SP"
+    tokens = tokens_de(pergunta)
+    bio = logits_bio([1, 0, 1])
+    # Aresta (1->0) muito forte (logit 4.0 -> p~0.982) e reversa (0->1) mais fraca (logit 0.5 -> p~0.622)
+    deps = logits_dependencias([[-10.0, 0.5], [4.0, -10.0]])
+    lim = LimiaresNLU(bio=0.5, decisao=0.5, dependencia=0.5, margem_dependencia=0.05)
+
+    # Modo legado ainda rejeita como ciclo
+    legado = decodificar(EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, logits_decisoes([0, 0]), deps), lim)
+    assert legado.esclarecimento is not None
+
+    # Modo DAG escolhe (1->0) e descarta (0->1) sem formar ciclo
+    dag = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        tokens,
+        saidas(bio, logits_decisoes([0, 0]), deps),
+        lim,
+        decodificacao_dag=True,
+    )
+    assert dag.esclarecimento is None
+    assert dag.componentes[0].depende_de == []
+    assert dag.componentes[1].depende_de == ["c0"]
+
+    conf = calcular_confianca_saidas(saidas(bio, logits_decisoes([0, 0]), deps), [(0, 1), (2, 3)])
+    assert 0.0 <= conf <= 1.0
+    conf_baixa = calcular_confianca_saidas(
+        saidas(bio, logits_decisoes([0, 0]), logits_dependencias([[-10.0, 0.02], [4.0, -10.0]])),
+        [(0, 1), (2, 3)],
+    )
+    assert conf_baixa < conf

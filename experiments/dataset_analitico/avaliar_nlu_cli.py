@@ -198,11 +198,15 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("modelo"), dict):
         raise ValueError("checkpoint inválido: dicionário de pesos ausente")
 
-    modelo = ModeloNLU(encoder, dimensao=encoder.config.hidden_size)
+    cabecas_v5 = bool(config_treino.get("cabecas_v5", False)) or any(
+        chave.startswith("contexto_spans.") for chave in checkpoint["modelo"]
+    )
+    modelo = ModeloNLU(encoder, dimensao=encoder.config.hidden_size, cabecas_v5=cabecas_v5)
     modelo.load_state_dict(checkpoint["modelo"], strict=True)
     modelo.eval()
     limite = config_treino["limite"]
     orcamento_tokens = config_treino["orcamento_tokens"]
+    decodificacao_dag = bool(config_treino.get("decodificacao_dag", False))
 
     def prever(entrada: EntradaNLU, modelo_ou_limiares=None, limiares=None):
         alvo_limiares = limiares if limiares is not None else modelo_ou_limiares
@@ -220,6 +224,7 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             limite=limite,
             orcamento_tokens=orcamento_tokens,
             limiares=limiares_validados,
+            decodificacao_dag=decodificacao_dag,
         )
 
     return prever, checkpoint.get("epoca")

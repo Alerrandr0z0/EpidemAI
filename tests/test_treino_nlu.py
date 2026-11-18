@@ -413,3 +413,45 @@ def test_treinar_epoca_com_clip_grad_norm_e_scheduler():
     )
     assert loss > 0.0
     assert scheduler.last_epoch == 1
+
+
+def test_alinhar_spans_previstos_e_treino_agendado():
+    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from experiments.dataset_analitico.treino_nlu import alinhar_alvos_spans_previstos
+
+    # Ouro: [(0, 2), (2, 4)], previsto [(0, 2), (3, 5)] -> span 0 casa com ouro 0 (IoU=1.0),
+    # span 1 sobrepoe ouro 1 em [3,4) (IoU = 1 / 3 < 0.5 -> mascarado -100!)
+    alvos_ouro = {
+        "bio": torch.tensor([1, 2, 1, 2, 0]),
+        "decisoes": torch.tensor([0, 2]),
+        "dependencias": torch.tensor([[0.0, 0.0], [1.0, 0.0]]),
+    }
+    alinhado = alinhar_alvos_spans_previstos(
+        [(0, 2), (3, 5)], [(0, 2), (2, 4)], alvos_ouro,
+    )
+    assert (alinhado["bio"] == -100).all()
+    assert alinhado["decisoes"].tolist() == [0, -100]
+    assert alinhado["dependencias"].tolist() == [[-100.0, -100.0], [-100.0, -100.0]]
+
+    # Quando ambos casam (IoU >= 0.5), preserva aresta direcionada
+    alinhado_ok = alinhar_alvos_spans_previstos(
+        [(2, 4), (0, 2)], [(0, 2), (2, 4)], alvos_ouro,
+    )
+    assert alinhado_ok["decisoes"].tolist() == [2, 0]
+    assert alinhado_ok["dependencias"].tolist() == [[-100.0, 1.0], [0.0, -100.0]]
+
+    # Integra com treinar_epoca_nlu(p_spans_previstos=0.5)
+    class EncDummy(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.emb = nn.Embedding(1000, 8)
+        def forward(self, input_ids, attention_mask):
+            return (self.emb(input_ids),)
+
+    ex = montar_exemplo(anotacao(), TokenizerFalso(), limite=32, orcamento_tokens=200)
+    modelo = ModeloNLU(EncDummy(), dimensao=8, cabecas_v5=True)
+    opt = torch.optim.SGD(modelo.parameters(), lr=0.05)
+    loss = treinar_epoca_nlu(
+        modelo, [ex], opt, acumulacao=1, p_spans_previstos=1.0, semente_jitter=1,
+    )
+    assert loss > 0.0
