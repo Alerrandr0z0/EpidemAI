@@ -12,13 +12,15 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from epidemai.api import app, exige_indice
+from epidemai.api import app
 from epidemai.analitico import processar_requisicao_analitica, responder_analitico_stream
 
 from epidemai.config import settings
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = settings.srag_db
+
+pytestmark = pytest.mark.usefixtures("nlu_componentes_independentes")
 
 
 class DublePipeline:
@@ -42,7 +44,8 @@ class DublePipeline:
 
 @pytest.fixture
 def cliente(monkeypatch):
-    app.dependency_overrides[exige_indice] = lambda: DublePipeline()
+    import epidemai.api as api
+    monkeypatch.setattr(api, "pipeline", lambda: DublePipeline())
     client = TestClient(app)
     yield client
     app.dependency_overrides.clear()
@@ -186,21 +189,94 @@ def test_cartao_analitico_declara_filtros_aplicados(cliente):
 
 
 def test_todas_as_30_perguntas_ouro_passam_pelo_residual_check():
-    """Nenhuma das 30 perguntas-ouro pode ser rejeitada indevidamente pelo Residual Check."""
+    """Das 30 referências, 25 são suportadas e cinco exigem clarificação explícita."""
     from epidemai.analitico import resolver_consulta_analitica
 
     ouro_path = BASE_DIR / "data" / "perguntas_ouro_dados.json"
     with open(ouro_path, "r", encoding="utf-8") as f:
         perguntas = json.load(f)
 
+    nao_implementadas = {
+        11: "termos_nao_resolvidos",  # distribuição anual em intervalo
+        12: "termos_nao_resolvidos",  # óbitos anuais em intervalo
+        17: "termos_nao_resolvidos",  # ano do maior pico
+        18: "termos_nao_resolvidos",  # óbitos confirmados por etiologia
+        19: "termos_nao_resolvidos",  # mês de maior frequência
+    }
+    assert len(perguntas) == 30
+    assert {p["id"] for p in perguntas} == set(range(1, 31))
     falhas = []
+    suportadas = []
     for p in perguntas:
         texto = p["pergunta"]
         consulta, sobras, motivo = resolver_consulta_analitica(texto)
+        if p["id"] in nao_implementadas:
+            assert consulta is None, (p["id"], texto, consulta)
+            assert motivo == nao_implementadas[p["id"]], (p["id"], motivo)
+            continue
+        suportadas.append(p["id"])
         if sobras or consulta is None:
             falhas.append((p["id"], texto, sobras, motivo))
 
     assert not falhas, f"Perguntas-ouro rejeitadas pelo residual check: {falhas}"
+    assert len(suportadas) == 25
+
+
+@pytest.mark.parametrize("id_pergunta", [11, 12, 17, 18, 19])
+def test_ouro_operacao_nao_representada_nao_executa_sql(id_pergunta, monkeypatch):
+    import epidemai.analitico as analitico
+
+    perguntas = json.loads((BASE_DIR / "data" / "perguntas_ouro_dados.json").read_text())
+    pergunta = next(p["pergunta"] for p in perguntas if p["id"] == id_pergunta)
+    execucoes = []
+    monkeypatch.setattr(analitico, "_executar_spec", lambda *a, **kw: execucoes.append(a))
+    spec, _, motivo = analitico.resolver_consulta_analitica(pergunta)
+    assert spec is None
+    assert motivo == "termos_nao_resolvidos"
+    resultado = processar_requisicao_analitica(pergunta)
+    assert resultado["selo"] == "SEM_RESPOSTA"
+    assert resultado["rota"] == "CLARIFICAR"
+    assert not execucoes
+
+
+def test_negacao_ambigua_nao_executa_nem_cai_no_rag(cliente, monkeypatch):
+    import epidemai.analitico as analitico
+
+    pergunta = "Em todos os casos, não nenhum homem com 22 anos em alto do sumare???"
+    execucoes = []
+    monkeypatch.setattr(analitico, "_executar_spec", lambda *a, **kw: execucoes.append(a))
+    spec, sobras, motivo = analitico.resolver_consulta_analitica(pergunta)
+    assert spec is None
+    assert sobras and motivo == "termos_nao_resolvidos"
+    resposta = cliente.post("/perguntar", json={"mensagem": pergunta})
+    assert resposta.status_code == 200
+    dados = resposta.json()
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert dados["rota"] == "CLARIFICAR"
+    assert "Definição documental" not in dados["resposta"]
+    assert "a consulta não foi executada" in dados["resposta"]
+    assert "criterios_nao_atendidos" in dados["motivo"]
+    assert not execucoes
+
+
+def test_followup_apos_turno_misto_nao_herda_coorte_nem_executa_sql(cliente, monkeypatch):
+    import epidemai.analitico as analitico
+
+    historico = [
+        {"role": "user", "content": "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?"},
+        {"role": "assistant", "content": "A vacinação não está disponível no catálogo."},
+    ]
+    execucoes = []
+    monkeypatch.setattr(analitico, "_executar_spec", lambda *a, **kw: execucoes.append(a))
+    resposta = cliente.post("/perguntar", json={
+        "mensagem": "Qual foi o principal agente etiológico?", "historico": historico,
+    })
+    assert resposta.status_code == 200
+    dados = resposta.json()
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert dados["rota"] == "CLARIFICAR"
+    assert "Definição documental" not in dados["resposta"]
+    assert not execucoes
 
 
 def test_cartao_suprimido_em_contagem_nao_mostra_obitos():
@@ -243,7 +319,7 @@ def test_homem_singular_extrai_sexo_masculino():
     from epidemai.analitico import resolver_consulta_analitica
     from epidemai.intencao import medida_de
     from epidemai.vocabulario import MetricaID
-    c, sobras, motivo = resolver_consulta_analitica("Em todos os casos, não nenhum homem com 22 anos em alto do sumare???")
+    c, sobras, motivo = resolver_consulta_analitica("Quantos casos de homem com 22 anos em alto do sumare?")
     assert c is not None
     assert any(cnd.campo == "sexo" and cnd.valor == "M" for cnd in c.filtros)
     assert c.idade is not None and c.idade.valor == 22
@@ -253,8 +329,8 @@ def test_homem_singular_extrai_sexo_masculino():
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_pergunta_todos_os_casos_homem_22_anos_alto_do_sumare_nao_cai_no_rag(cliente):
-    """A pergunta do usuário deve cair no fluxo analítico e retornar 0 casos em < 1s, NUNCA no RAG documental."""
-    resp = cliente.post("/perguntar", json={"mensagem": "Em todos os casos, não nenhum homem com 22 anos em alto do sumare???"})
+    """Recorte inequívoco de homem/idade/bairro retorna contagem, nunca RAG documental."""
+    resp = cliente.post("/perguntar", json={"mensagem": "Quantos casos de homem com 22 anos em alto do sumare?"})
     assert resp.status_code == 200
     dados = resp.json()
     assert dados["selo"] in ("DADO", "DADO_PARCIAL", "SEM_RESPOSTA")
@@ -283,7 +359,7 @@ def test_perguntar_analitico_erro_registra_telemetria_e_502(monkeypatch):
     registrada (concluiu=False), espelhando o tratamento do stream."""
     from epidemai import api as api_mod
 
-    app.dependency_overrides[exige_indice] = lambda: DublePipeline()
+    monkeypatch.setattr(api_mod, "pipeline", lambda: DublePipeline())
     eventos: list[dict] = []
 
     class TlmDuble:
@@ -316,7 +392,7 @@ def test_continuidade_com_historico_e_sintese():
         {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
         {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE · Sexo: Masculino · Idade: 22 anos*..."},
     ]
-    pergunta = "Em todos os anos não há nenhum caso??"
+    pergunta = "E quantos casos?"
 
     # Processar requisição analítica com histórico
     res = processar_requisicao_analitica(pergunta, historico=historico)
@@ -344,7 +420,7 @@ def test_sintese_com_cliente_llm_e_rejeicao_de_alucinacao():
         {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
         {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE · Sexo: Masculino · Idade: 22 anos*..."},
     ]
-    pergunta = "Em todos os anos não há nenhum caso??"
+    pergunta = "E quantos casos?"
 
     # 1. LLM com resposta factual autorizada
     res_ok = processar_requisicao_analitica(pergunta, historico=historico, cliente_llm=FakeLlmConforme())
@@ -360,7 +436,7 @@ def test_sintese_com_cliente_llm_e_rejeicao_de_alucinacao():
 
 def test_api_stream_analitico_com_historico(client):
     req_payload = {
-        "mensagem": "Em todos os anos não há nenhum caso??",
+        "mensagem": "E quantos casos?",
         "historico": [
             {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
             {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE*..."},
@@ -375,7 +451,7 @@ def test_api_stream_analitico_com_historico(client):
 
 def test_api_perguntar_analitico_com_historico(client):
     req_payload = {
-        "mensagem": "Em todos os anos não há nenhum caso??",
+        "mensagem": "E quantos casos?",
         "historico": [
             {"role": "user", "content": "Taxa de letalidade dos homens com 22 anos em alto do sumare?"},
             {"role": "assistant", "content": "### 📊 Vigilância Epidemiológica de SRAG\n*Bairro: ALTO DO SUMARE*..."},
@@ -391,6 +467,7 @@ def test_api_perguntar_analitico_com_historico(client):
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_transcript_turno_misto_e_followup_etiologico():
+    """Após turno misto, responde etiologia quando a coorte é reafirmada explicitamente."""
     q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?"
     res1 = processar_requisicao_analitica(q1)
     assert res1["rota"] == "DADOS"
@@ -400,7 +477,8 @@ def test_transcript_turno_misto_e_followup_etiologico():
         {"role": "assistant", "content": res1["resposta"]},
     ]
     res2 = processar_requisicao_analitica(
-        "Qual foi o principal agente etiológico?", historico=historico
+        "Qual foi o principal agente etiológico de SRAG em mulheres na Nova Betânia?",
+        historico=historico,
     )
 
     assert res2["rota"] == "DADOS"
@@ -417,7 +495,7 @@ def test_transcript_turno_misto_e_followup_etiologico():
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_api_perguntar_followup_etiologico(cliente):
-    q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?"
+    q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia?"
     res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
     historico = [
         {"role": "user", "content": q1},
@@ -441,7 +519,7 @@ def test_api_perguntar_followup_etiologico(cliente):
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_api_stream_followup_etiologico(cliente):
-    q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?"
+    q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia?"
     res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
     historico = [
         {"role": "user", "content": q1},
@@ -464,8 +542,9 @@ def test_api_stream_followup_etiologico(cliente):
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_dialogo_completo_faixa_etaria_e_duplo_followup(cliente):
-    """Garante que a faixa etária 'faixa 50-60' é capturada e que follow-ups múltiplos
-    ('Qual é letalidade? Também me diga qual foi principal agente etiológico') respondem ambas as partes.
+    """Após turno misto, ambas as perguntas reafirmam explicitamente a coorte.
+
+    Garante a faixa 50-60, a letalidade e a etiologia sem herança ambígua.
     """
     q1 = "Quais são taxa de letalidade entre a faixa 50-60 mulheres no bairro nova betânia? E qual percentagem dos vacinados dessa amostra?"
     res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
@@ -481,7 +560,10 @@ def test_dialogo_completo_faixa_etaria_e_duplo_followup(cliente):
         {"role": "user", "content": q1},
         {"role": "assistant", "content": res1["resposta"]},
     ]
-    q2 = "Não entendi... Qual é letalidade dessa amostra? Também me diga qual foi principal agente etiológico."
+    q2 = (
+        "Qual é letalidade de SRAG em mulheres entre a faixa 50-60 no bairro Nova Betânia? "
+        "Qual foi o principal agente etiológico de SRAG em mulheres entre a faixa 50-60 no bairro Nova Betânia?"
+    )
     resp2 = cliente.post("/perguntar", json={"mensagem": q2, "historico": historico})
 
     assert resp2.status_code == 200

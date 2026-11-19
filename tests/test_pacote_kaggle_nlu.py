@@ -38,6 +38,23 @@ def test_pacote_exclui_reserva_e_credenciais(tmp_path):
     assert (destino / "modelo" / "model.safetensors").read_bytes() == b"fixture nao sao pesos"
 
 
+def test_runtime_snapshot_standalone(tmp_path):
+    args, kwargs = preparar_pacote_fixture(tmp_path)
+    preparar_pacote_nlu(args.base, **kwargs)
+    codigo = kwargs["destino"] / "codigo"
+    ambiente = {**os.environ, "PYTHONPATH": str(codigo)}
+    processo = subprocess.run(
+        [sys.executable, "-c",
+         "import sys; from epidemai.nlu import modelo_nlu, inferencia_nlu, resolucao_mista; "
+         "from experiments.dataset_analitico import treinar_nlu_cli; "
+         "assert 'epidemai.pipeline' not in sys.modules; "
+         "assert all('/src/epidemai' not in str(getattr(m, '__file__', '')) "
+         "for n,m in sys.modules.items() if n.startswith('epidemai'))"],
+        cwd=tmp_path, env=ambiente, capture_output=True, text=True,
+    )
+    assert processo.returncode == 0, processo.stderr
+
+
 def test_hash_divergente_aborta_antes_do_treino(tmp_path):
     args, kwargs = preparar_pacote_fixture(tmp_path)
     kwargs["sha256_manifesto_treino"] = "0" * 64

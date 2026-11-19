@@ -1,8 +1,13 @@
+import pytest
+
 from epidemai.cartao import formatar_cartao_analitico
 from epidemai.claims_guard import ClaimTipada, FactPack, ClaimsGuard
 from epidemai.extrasor_slots import extrair_slots_fechados
 from epidemai.resolvedor import resolver_consulta_analitica
 from epidemai.sintetizador import gerar_fallback_determinista, montar_prompt_sintese
+
+
+pytestmark = pytest.mark.usefixtures("nlu_componentes_independentes")
 
 
 def _pack_etiologia():

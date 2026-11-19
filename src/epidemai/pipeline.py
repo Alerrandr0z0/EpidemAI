@@ -269,14 +269,6 @@ class RagPipeline:
             marcas["llm_s"] = round(time.perf_counter() - t0, 2)
         except Exception as e:  # noqa: BLE001 - LLM pode estar fora do ar
             marcas["llm_erro"] = str(e)[:120]
-        t0 = time.perf_counter()
-        try:
-            from epidemai.semantica import obter_classificador_semantico
-
-            obter_classificador_semantico()
-            marcas["semantica_s"] = round(time.perf_counter() - t0, 2)
-        except Exception as e:  # noqa: BLE001 - warmup não derruba o boot
-            marcas["semantica_erro"] = str(e)[:120]
         marcas["total_s"] = round(
             sum(v for k, v in marcas.items() if k.endswith("_s")), 2)
         return marcas

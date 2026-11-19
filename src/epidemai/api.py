@@ -23,7 +23,7 @@ import time
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.sse import format_sse_event
 from pydantic import BaseModel, Field, model_validator
 from starlette.concurrency import run_in_threadpool
@@ -115,7 +115,7 @@ class Requisicao(BaseModel):
         return dados
 
 
-def exige_indice(req: Requisicao | None = None):
+def exige_indice(request: Request, req: Requisicao | None = None):
     """Pipeline pronto, ou 503 — como dependência, não como guarda no corpo.
 
     Correção 2026-10-17: o mesmo bloco `if not p.indice_ok: raise HTTPException`
@@ -131,11 +131,23 @@ def exige_indice(req: Requisicao | None = None):
     função, então o 503 sai como status HTTP de verdade, e há uma única
     mensagem. `/buscar` ganhou a dica de reindexar, que antes não tinha.
     """
+    request.state.inicio_requisicao = time.perf_counter()
+    plano = None
+    if req is not None and not req.imagens and request.url.path in ("/perguntar", "/perguntar-stream"):
+        from .composicao_nlu import compor_plano
+        try:
+            plano = compor_plano(req.mensagem, [m.model_dump() for m in req.historico])
+        except Exception as e:
+            log.exception("NLU indisponível")
+            raise HTTPException(status_code=503, detail="inferência NLU indisponível") from e
+        request.state.plano_nlu = plano
     p = pipeline()
+    if plano is not None and plano.decisao.rota == RotaIntencao.DADOS:
+        return p
     if not p.indice_ok:
         if req is not None and not req.imagens:
             hist = [m.model_dump() for m in req.historico]
-            decisao = avaliar_requisicao(req.mensagem, hist)
+            decisao = plano.decisao if plano is not None else avaliar_requisicao(req.mensagem, hist)
             if decisao.rota == RotaIntencao.DADOS or (
                 decisao.rota == RotaIntencao.FORA_DE_ESCOPO
                 and decisao.escopo.motivo_inelegibilidade is not None
@@ -161,14 +173,15 @@ def status() -> dict:
 
 
 @router.post("/perguntar")
-def perguntar(req: Requisicao, p=Depends(exige_indice)) -> dict:
-    t0 = time.perf_counter()
+def perguntar(req: Requisicao, request: Request, p=Depends(exige_indice)) -> dict:
+    t0 = request.state.inicio_requisicao
     reg = _reg_base("perguntar", req)
     hist = [m.model_dump() for m in req.historico]
 
     # Roteamento multimodal (Fatia 2): consultas analíticas e recusas de escopo analítico
     if not req.imagens:
-        decisao = avaliar_requisicao(req.mensagem, hist)
+        plano = request.state.plano_nlu
+        decisao = plano.decisao
         if decisao.rota == RotaIntencao.DADOS or (
             decisao.rota == RotaIntencao.FORA_DE_ESCOPO
             and decisao.escopo.motivo_inelegibilidade is not None
@@ -177,7 +190,7 @@ def perguntar(req: Requisicao, p=Depends(exige_indice)) -> dict:
             try:
                 llm_cliente = getattr(p, "llm", None)
                 resultado = processar_requisicao_analitica(
-                    req.mensagem, historico=hist, cliente_llm=llm_cliente
+                    req.mensagem, historico=hist, cliente_llm=llm_cliente, plano=plano
                 )
                 resultado["latencia_total_s"] = round(time.perf_counter() - t0, 2)
                 reg.update(
@@ -233,7 +246,7 @@ def perguntar(req: Requisicao, p=Depends(exige_indice)) -> dict:
 
 
 @router.post("/perguntar-stream")
-async def perguntar_stream(req: Requisicao, p=Depends(exige_indice)) -> StreamingResponse:
+async def perguntar_stream(req: Requisicao, request: Request, p=Depends(exige_indice)) -> StreamingResponse:
     """Pipeline completo em SSE — a resposta chega token a token.
 
     Ganho de **latência percebida** (§54.1). Remedido no caminho real em
@@ -298,20 +311,21 @@ async def perguntar_stream(req: Requisicao, p=Depends(exige_indice)) -> Streamin
     quando a latência é a informação que interessa.
     """
     hist = [m.model_dump() for m in req.historico]
-    t0 = time.perf_counter()
+    t0 = request.state.inicio_requisicao
     reg = _reg_base("perguntar-stream", req)
     concluiu = False
 
     # Roteamento multimodal (Fatia 2): consultas analíticas e recusas de escopo analítico
     if not req.imagens:
-        decisao = avaliar_requisicao(req.mensagem, hist)
+        plano = request.state.plano_nlu
+        decisao = plano.decisao
         if decisao.rota == RotaIntencao.DADOS or (
             decisao.rota == RotaIntencao.FORA_DE_ESCOPO
             and decisao.escopo.motivo_inelegibilidade is not None
         ):
             llm_cliente = getattr(p, "llm", None)
             iterador = responder_analitico_stream(
-                req.mensagem, historico=hist, cliente_llm=llm_cliente
+                req.mensagem, historico=hist, cliente_llm=llm_cliente, plano=plano
             )
         else:
             iterador = p.responder_stream(req.mensagem, hist, midia=_midia(req))

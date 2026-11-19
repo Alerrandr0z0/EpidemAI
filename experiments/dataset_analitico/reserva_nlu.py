@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Literal
 
-from .contrato_nlu_unificado import DECISOES, AnotacaoNLU
+from epidemai.nlu.contrato_nlu_unificado import DECISOES, AnotacaoNLU
 
 PAPEIS = ("treino", "desenvolvimento", "confirmatorio")
 

@@ -20,8 +20,8 @@ import threading
 import time
 from pathlib import Path
 
-from .contrato_nlu_unificado import AnotacaoNLU
-from .decodificacao_nlu import LimiaresNLU
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU
 from .reserva_nlu import verificar_manifesto
 from .treino_nlu import validar_pesos_perda
 
@@ -388,7 +388,7 @@ def _treinar(resumo: dict, carregador) -> dict:
     import numpy as np
     import torch
 
-    from .modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
     from .ciclo_nlu import ajustar_nlu
     from .treino_nlu import montar_exemplo
 

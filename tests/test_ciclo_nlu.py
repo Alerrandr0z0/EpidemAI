@@ -3,7 +3,7 @@ import torch
 from torch import nn
 
 from experiments.dataset_analitico.ciclo_nlu import avaliar_desenvolvimento
-from experiments.dataset_analitico.decodificacao_nlu import LimiaresNLU
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU
 from experiments.dataset_analitico.treino_nlu import montar_exemplo
 from test_contrato_nlu_unificado import anotacao, componente
 from test_tokens_nlu import TokenizerFalso
@@ -33,7 +33,7 @@ def test_calibracao_conta_desbloqueio_por_aresta_omitida():
 
 def test_criar_otimizador_nlu_separa_taxa_encoder_e_cabecas():
     from experiments.dataset_analitico.ciclo_nlu import criar_otimizador_nlu
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
 
     class EncoderComNorm(nn.Module):
         def __init__(self, dimensao=8):
@@ -174,7 +174,7 @@ def test_ajustar_nlu_grava_status_incremental_e_respeita_prazo(tmp_path):
     import json
     import time
     from experiments.dataset_analitico.ciclo_nlu import ajustar_nlu
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
     from test_modelo_nlu import EncoderFalso
 
     ouro = anotacao([componente("a", "Óbito", 0, 5, decisao="executar")],
@@ -223,7 +223,7 @@ def test_ajustar_nlu_grava_status_incremental_e_respeita_prazo(tmp_path):
 def test_ajustar_nlu_retomar_deterministico_e_rejeita_divergencia(tmp_path):
     import pytest
     from experiments.dataset_analitico import ciclo_nlu
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
     from test_modelo_nlu import EncoderFalso
 
     ouro = anotacao([componente("a", "Óbito", 0, 5, decisao="executar")],
@@ -299,7 +299,7 @@ def test_calibracao_cacheada_equivale_a_avaliacao_direta(tmp_path):
         _calibrar_limiares_cacheado,
         avaliar_desenvolvimento,
     )
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
     from test_modelo_nlu import EncoderFalso
 
     ouro = anotacao([componente("a", "Óbito", 0, 5, decisao="executar")],
@@ -325,7 +325,7 @@ def test_calibracao_cacheada_equivale_a_avaliacao_direta(tmp_path):
 
 def test_scheduler_e_ajuste_consideram_tamanho_lote(tmp_path):
     from experiments.dataset_analitico.ciclo_nlu import ajustar_nlu, criar_scheduler_nlu
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
     from test_modelo_nlu import EncoderFalso
 
     modelo = ModeloNLU(EncoderFalso(dimensao=8), dimensao=8, cabecas_v5=True)
@@ -358,7 +358,7 @@ def test_scheduler_e_ajuste_consideram_tamanho_lote(tmp_path):
 
 def test_ajustar_nlu_respeita_paciencia_epocas(tmp_path, monkeypatch):
     from experiments.dataset_analitico import ciclo_nlu
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
     from test_modelo_nlu import EncoderFalso
 
     ouro = anotacao([componente("a", "Óbito", 0, 5, decisao="executar")], pergunta="Óbito em SP", historico=[])

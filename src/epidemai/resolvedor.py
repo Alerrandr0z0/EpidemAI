@@ -1,7 +1,7 @@
 """
 Módulo resolvedor de intenção analítica e segmentação de orações (epidemai.resolvedor).
 
-Converte perguntas em linguagem natural em QuerySpec estruturados via Bi-Encoder
+Converte perguntas em linguagem natural em QuerySpec estruturados via regras explícitas
 e extração determinística de slots, além de prover funções de segmentação de turnos compostos.
 """
 from __future__ import annotations
@@ -12,10 +12,9 @@ from typing import Any
 from pydantic import PrivateAttr
 
 from .campos_ativos import Filtros, Periodo
-from .extrasor_slots import extrair_slots_fechados, normalizar_texto
 from .intencao import spec_de_campos_ativos
 from .query_spec import Condicao, Dimensao, QuerySpec
-from .semantica import ClassificadorSemanticoBiEncoder, obter_classificador_semantico
+from .parametrizacao import parametrizar_span
 from .vocabulario import Escopo, MetricaID
 
 __all__ = [
@@ -104,26 +103,7 @@ def _resolver_metrica_efetiva(
     """Resolve métrica padrão quando há coorte válida sem palavra explícita de métrica."""
     if metrica is not None:
         return metrica
-    tem_filtros = bool(
-        filtros.bairros
-        or filtros.sexo
-        or filtros.anos_epi
-        or filtros.idade_anos is not None
-        or filtros.faixa_etaria
-    )
-    if tem_filtros or normalizar_texto(pergunta):
-        return MetricaID.CASOS_NOTIFICADOS
     return None
-
-
-def _anotar_gravidade_letalidade(t_norm: str, filtros: Any) -> None:
-    """Adiciona filtros de gravidade implícitos quando a métrica é letalidade."""
-    if "uti" in t_norm:
-        filtros.gravidade.append("uti")
-    if "ventilacao" in t_norm or "respirador" in t_norm or "intubad" in t_norm:
-        filtros.gravidade.append("ventilacao")
-    if ("interna" in t_norm or "hospital" in t_norm) and "uti" not in t_norm:
-        filtros.gravidade.append("internacao")
 
 
 def _empacotar_spec_compat(
@@ -155,32 +135,34 @@ def _empacotar_spec_compat(
 
 def resolver_consulta_analitica(
     pergunta: str,
-    classificador: ClassificadorSemanticoBiEncoder | None = None,
+    classificador: Any = None,
 ) -> tuple[QuerySpec | None, list[str], str | None]:
-    """Resolve a pergunta em um contrato QuerySpec via Bi-Encoder e slots determinísticos.
+    """Resolve a pergunta em um contrato QuerySpec via regras e slots determinísticos.
 
     Retorna (spec, dominios_nao_suportados, motivo_erro).
     """
-    cls_sem = classificador or obter_classificador_semantico()
-    intencao = cls_sem.classificar_intencao(pergunta)
+    # Argumento legado preservado apenas para compatibilidade de assinatura.
+    # Nunca executar um classificador injetado ou implícito.
+    intencao = parametrizar_span(pergunta)
 
     # 1. Se detectou domínios proibidos (vacina, comorbidade, etc.), falha fechado com a lista
     if intencao.dominios_nao_suportados:
         return None, intencao.dominios_nao_suportados, "criterios_nao_atendidos"
+    if intencao.erro:
+        return None, intencao.sobras, intencao.erro
 
     # 2. Extrai slots fechados
-    filtros, dimensoes_ext, ordenacao_ext, limite_ext = extrair_slots_fechados(pergunta)
+    filtros = intencao.filtros
+    dimensoes_ext = intencao.dimensoes
+    ordenacao_ext = intencao.ordenacao
+    limite_ext = intencao.limite
 
     # 3. Métrica identificada ou default canônico para coortes
     metrica = _resolver_metrica_efetiva(pergunta, filtros, intencao.metrica)
     if metrica is None:
         return None, [], "consulta_invalida"
 
-    # Se a métrica exigir filtros de gravidade (ex.: letalidade em uti ou internacao)
-    if metrica == MetricaID.LETALIDADE_ENCERRADOS:
-        _anotar_gravidade_letalidade(normalizar_texto(pergunta), filtros)
-
-    dimensoes = dimensoes_ext or ([intencao.dimensao] if intencao.dimensao else [])
+    dimensoes = dimensoes_ext
     spec = spec_de_campos_ativos(
         filtros=filtros,
         metrica=metrica,

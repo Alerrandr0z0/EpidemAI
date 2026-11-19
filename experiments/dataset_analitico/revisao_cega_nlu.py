@@ -3,7 +3,7 @@
 import hashlib
 import hmac
 
-from .contrato_nlu_unificado import validar_anotacao
+from epidemai.nlu.contrato_nlu_unificado import validar_anotacao
 
 
 def montar_revisao_cega(anotacoes: list, *, chave: bytes) -> tuple[list[dict], dict[str, str]]:

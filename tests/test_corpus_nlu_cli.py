@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from experiments.dataset_analitico.contrato_nlu_unificado import AnotacaoNLU
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 from experiments.dataset_analitico.corpus_nlu_cli import materializar_nlu, validar_lote_nlu
 from experiments.dataset_analitico.reserva_nlu import verificar_manifesto
 

@@ -7,8 +7,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from .canon_trecho_nlu import trecho_canonico
-from .contrato_nlu_unificado import AnotacaoNLU, validar_anotacao
+from epidemai.nlu.canon_trecho_nlu import trecho_canonico
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, validar_anotacao
 from .reserva_nlu import validar_revisoes
 
 PAPEIS = ("treino", "desenvolvimento")

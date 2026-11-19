@@ -9,7 +9,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from .contrato_nlu_unificado import AnotacaoNLU
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 
 _LINHA = re.compile(r"^(\d+)\. `([^`]+)` — (.+)$", re.MULTILINE)
 

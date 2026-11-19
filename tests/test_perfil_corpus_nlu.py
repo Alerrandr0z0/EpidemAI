@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from experiments.dataset_analitico.avaliacao_nlu_unificado import avaliar_pedidos
-from experiments.dataset_analitico.contrato_nlu_unificado import AnotacaoNLU
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 from experiments.dataset_analitico.perfil_corpus_nlu import (
     avaliar_por_estrato,
     classificar_topologia,

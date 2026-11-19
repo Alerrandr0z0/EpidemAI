@@ -1,7 +1,7 @@
 import pytest
 
-from experiments.dataset_analitico.pedidos_mistos import Componente, PedidoMisto
-from experiments.dataset_analitico.resolucao_mista import resolver_pedido
+from epidemai.nlu.pedidos_mistos import Componente, PedidoMisto
+from epidemai.nlu.resolucao_mista import resolver_pedido
 
 
 def componente(id, decisao="executar", depende_de=None):

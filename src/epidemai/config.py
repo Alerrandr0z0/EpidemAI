@@ -66,6 +66,17 @@ def _obter_caminho_srag_db() -> Path:
 
 @dataclass(frozen=True)
 class Settings:
+    nlu_checkpoint: Path = field(default_factory=lambda: Path(os.environ.get(
+        "EPIDEMAI_NLU_CHECKPOINT", "data/models/nlu-v6/melhor_fp16.pt")))
+    nlu_base: str = field(default_factory=lambda: os.environ.get(
+        "EPIDEMAI_NLU_BASE", "Itau-Unibanco/NorBERTo-base"))
+    nlu_revisao: str = field(default_factory=lambda: os.environ.get(
+        "EPIDEMAI_NLU_REVISAO", "db73446f89c96044863ea05a39f680524b84bccb"))
+    nlu_sha256: str = field(default_factory=lambda: os.environ.get(
+        "EPIDEMAI_NLU_SHA256", "c39f093c528a5d6090a9d68c87aba98fd84a1e0d9828d673b5675da15c5f8a98"))
+    nlu_config: Path | None = field(default_factory=lambda: (
+        Path(os.environ["EPIDEMAI_NLU_CONFIG"]) if os.environ.get("EPIDEMAI_NLU_CONFIG") else None))
+    nlu_timeout: float = field(default_factory=lambda: _float("EPIDEMAI_NLU_TIMEOUT", 30.0))
     # --- corpus
     docs_dir: Path = field(default_factory=lambda: Path(
         os.environ.get("EPIDEMAI_DOCS", str(RAIZ / "docs"))))

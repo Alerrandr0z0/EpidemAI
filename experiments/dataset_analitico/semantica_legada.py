@@ -1,7 +1,7 @@
 """
-CLASSIFICADOR SEMÂNTICO BI-ENCODER (FATIA 2, V2)
+CLASSIFICADOR HISTÓRICO BI-ENCODER — SOMENTE COMPARAÇÃO EXPERIMENTAL
 =================================================
-Substitui listas estáticas de palavras neutras (GLUE_WORDS) por embeddings densos.
+Preservado para caracterização; não integra o runtime nem o wheel do serviço.
 Utiliza protótipos canônicos de métricas, dimensões e domínios proibidos, calculando
 similaridade cosseno via produto escalar vetorial (latência <= 1ms após embedding).
 """
@@ -14,7 +14,7 @@ from typing import Callable
 
 import numpy as np
 
-from .vocabulario import DimensaoID, MetricaID
+from epidemai.vocabulario import DimensaoID, MetricaID
 
 log = logging.getLogger(__name__)
 

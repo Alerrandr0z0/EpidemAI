@@ -355,8 +355,8 @@ def _preparar_checkpoint_real_sintetico(tmp_path: Path):
     from tokenizers.processors import TemplateProcessing
     from transformers import DebertaV2Config, DebertaV2Model, PreTrainedTokenizerFast
 
-    from experiments.dataset_analitico.contrato_nlu_unificado import EntradaNLU
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.contrato_nlu_unificado import EntradaNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
     from experiments.dataset_analitico.populacao_nlu import dimensionar_avaliacao, sortear_familias
 
     modelo_dir = tmp_path / "modelo_src"

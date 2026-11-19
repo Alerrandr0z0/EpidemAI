@@ -157,7 +157,7 @@ def test_indices_estratificados_ligam_spans_a_amostra_congelada():
 
 
 def test_avaliar_pedidos_inclui_canonico_e_tolerante():
-    from experiments.dataset_analitico.contrato_nlu_unificado import (
+    from epidemai.nlu.contrato_nlu_unificado import (
         AnotacaoNLU,
         ComponenteNLU,
         EntradaNLU,
@@ -193,7 +193,7 @@ def test_avaliar_seletivo_e_estratos_e_calibrar_politica_seletiva():
         avaliar_seletivo_e_estratos,
         calibrar_politica_seletiva,
     )
-    from experiments.dataset_analitico.decodificacao_nlu import PoliticaSeletivaNLU
+    from epidemai.nlu.decodificacao_nlu import PoliticaSeletivaNLU
 
     o1 = anotacao([componente("c0", "Óbito", 0, 5, decisao="executar")], pergunta="Óbito em SP").model_copy(
         update={"id": "o1", "familia_id": "f1"}
@@ -230,7 +230,7 @@ def test_metricas_operacionais_ignoram_borda_tolerante_e_aresta_nao_executavel()
         _eh_execucao_indevida_operacional,
         calibrar_politica_seletiva,
     )
-    from experiments.dataset_analitico.contrato_nlu_unificado import (
+    from epidemai.nlu.contrato_nlu_unificado import (
         AnotacaoNLU,
         ComponenteNLU,
         EntradaNLU,
@@ -301,7 +301,7 @@ def test_metrica_operacional_propaga_bloqueio_de_ancestral_e_mantem_estrita():
         _eh_execucao_indevida,
         _eh_execucao_indevida_operacional,
     )
-    from experiments.dataset_analitico.contrato_nlu_unificado import (
+    from epidemai.nlu.contrato_nlu_unificado import (
         AnotacaoNLU,
         ComponenteNLU,
         EntradaNLU,
@@ -372,7 +372,7 @@ def test_metricas_operacionais_consideram_fecho_transitivo():
         _eh_execucao_indevida,
         _eh_execucao_indevida_operacional,
     )
-    from experiments.dataset_analitico.contrato_nlu_unificado import (
+    from epidemai.nlu.contrato_nlu_unificado import (
         AnotacaoNLU,
         ComponenteNLU,
         EntradaNLU,

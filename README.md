@@ -51,6 +51,48 @@ O selo é `DOCUMENTAL` quando veio do corpus com citação, e
 `SEM_RESPOSTA` quando a recuperação não achou nada acima do limiar. Não
 existe "parece", e o modelo não participa dessa decisão.
 
+### Interpretação analítica: NLU v6
+
+O fluxo analítico usa a NLU v6 para propor **tarefas, decisões e
+dependências**. Ela não prevê métricas e filtros: a parametrização
+determinística traduz apenas construções representáveis em `QuerySpec`;
+o executor, os cartões e os guards continuam responsáveis pelos resultados.
+Não há fallback silencioso para o Bi-Encoder anterior.
+
+O runtime canônico está em `src/epidemai/nlu/`; treino e avaliação em
+`experiments/` importam esse mesmo código. O serviço carrega o modelo
+preguiçosamente, uma vez por configuração, e serializa a inferência com
+espera limitada. `/health` continua independente do modelo.
+O Bi-Encoder anterior ficou apenas em
+`experiments/dataset_analitico/semantica_legada.py` para caracterização;
+não entra no wheel.
+
+Antes de iniciar o serviço, disponibilize o checkpoint **ajustado**, não
+apenas os pesos do NorBERTo original:
+
+```bash
+export EPIDEMAI_NLU_CHECKPOINT=/caminho/para/melhor_fp16.pt
+make subir
+```
+
+O caminho padrão é `data/models/nlu-v6/melhor_fp16.pt`. O SHA-256 esperado é
+`c39f093c528a5d6090a9d68c87aba98fd84a1e0d9828d673b5675da15c5f8a98`.
+O carregamento verifica os bytes antes de desserializar com
+`weights_only=True`. Configuração e tokenizer do
+`Itau-Unibanco/NorBERTo-base`, revisão
+`db73446f89c96044863ea05a39f680524b84bccb`, precisam estar no cache local:
+o loader não baixa arquivos. No Docker, checkpoint e cache também precisam
+estar acessíveis por volumes; exportar um caminho do host não o monta no container.
+
+O escore mínimo da política avaliada é `0,75`, com até quatro componentes;
+o escore não é probabilidade calibrada. Baixa confiança, restrições não
+interpretadas e operações dependentes ainda não implementadas pedem
+esclarecimento, sem execução da consulta correspondente. Componentes
+independentes podem produzir resposta parcial com as limitações explícitas.
+Essa integração conservadora pode recusar formulações antes aceitas.
+Falha técnica de carregamento/inferência retorna HTTP 503, não uma resposta RAG
+numérica substituta. REST e SSE compartilham o mesmo plano por requisição.
+
 ## Rodar
 
 O caminho é `make` — ele espera cada peça ficar pronta em vez de prometer um

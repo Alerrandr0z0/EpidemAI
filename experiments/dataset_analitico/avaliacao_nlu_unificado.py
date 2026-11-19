@@ -3,10 +3,10 @@
 from collections import Counter
 from typing import Literal
 
-from .canon_trecho_nlu import chave_canonica
-from .contrato_nlu_unificado import DECISOES, AnotacaoNLU, EntradaNLU, validar_anotacao
-from .decodificacao_nlu import PoliticaSeletivaNLU, aplicar_politica_seletiva
-from .grafos_nlu import TOPOLOGIAS, classificar_topologia_componentes
+from epidemai.nlu.canon_trecho_nlu import chave_canonica
+from epidemai.nlu.contrato_nlu_unificado import DECISOES, AnotacaoNLU, EntradaNLU, validar_anotacao
+from epidemai.nlu.decodificacao_nlu import PoliticaSeletivaNLU, aplicar_politica_seletiva
+from epidemai.nlu.grafos_nlu import TOPOLOGIAS, classificar_topologia_componentes
 from .precisao_avaliacao import intervalo_wilson
 
 
@@ -677,8 +677,8 @@ def avaliar_apresentacao(ouro: AnotacaoNLU, apresentacao: list[dict], *,
     Não julga veracidade clínica nem interpreta prosa livre: qualquer desvio de
     conteúdo/estado (inclusive alegação causal acrescentada) reprova a fixture.
     """
-    from .decodificacao_nlu import para_pedido_misto
-    from .resolucao_mista import resolver_pedido
+    from epidemai.nlu.decodificacao_nlu import para_pedido_misto
+    from epidemai.nlu.resolucao_mista import resolver_pedido
     pedido = para_pedido_misto(validar_anotacao(ouro))
     esperado = resolver_pedido(pedido, resultados=resultados_autorizados)
     return {"correta": apresentacao == esperado, "esperado": esperado,

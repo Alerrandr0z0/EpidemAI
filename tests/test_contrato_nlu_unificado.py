@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from experiments.dataset_analitico.contrato_nlu_unificado import (
+from epidemai.nlu.contrato_nlu_unificado import (
     AnotacaoNLU,
     ComponenteNLU,
     EntradaNLU,

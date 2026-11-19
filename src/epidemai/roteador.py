@@ -212,6 +212,11 @@ def _decidir_continuidade_analitica(
     from .estado_conversacional import resolver_turno_com_historico
 
     res = resolver_turno_com_historico(pergunta, historico)
+    if res.eh_elipse and not escopo.elegivel_2a:
+        return DecisaoRoteador(
+            rota=RotaIntencao.FORA_DE_ESCOPO, escopo=escopo,
+            motivo=f"consulta_analitica_fora_do_escopo_2a: {escopo.motivo_inelegibilidade}",
+        )
     if res.eh_elipse and res.sobras:
         return DecisaoRoteador(rota=RotaIntencao.DADOS, escopo=escopo, motivo="elipse_dominio_nao_suportado")
     if not ((res.eh_elipse or res.eh_continuacao) and res.spec is not None):

@@ -1,9 +1,9 @@
 import pytest
 from torch import nn
 
-from experiments.dataset_analitico.contrato_nlu_unificado import EntradaNLU
-from experiments.dataset_analitico.modelo_nlu import ModeloNLU
-from experiments.dataset_analitico.tokens_nlu import preparar_entrada
+from epidemai.nlu.contrato_nlu_unificado import EntradaNLU
+from epidemai.nlu.modelo_nlu import ModeloNLU
+from epidemai.nlu.tokens_nlu import preparar_entrada
 from test_tokens_nlu import TokenizerFalso
 
 

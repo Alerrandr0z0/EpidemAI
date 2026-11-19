@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from experiments.dataset_analitico.canon_trecho_nlu import (
+from epidemai.nlu.canon_trecho_nlu import (
     chave_canonica,
     normalizar_trecho,
     trecho_canonico,
 )
-from experiments.dataset_analitico.contrato_nlu_unificado import (
+from epidemai.nlu.contrato_nlu_unificado import (
     AnotacaoNLU,
     ComponenteNLU,
     EntradaNLU,

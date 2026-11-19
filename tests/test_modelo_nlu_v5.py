@@ -1,12 +1,12 @@
 import torch
 from torch import nn
 
-from experiments.dataset_analitico.contrato_nlu_unificado import EntradaNLU
-from experiments.dataset_analitico.decodificacao_nlu import LimiaresNLU
-from experiments.dataset_analitico.inferencia_nlu import prever_entrada
-from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+from epidemai.nlu.contrato_nlu_unificado import EntradaNLU
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU
+from epidemai.nlu.inferencia_nlu import prever_entrada
+from epidemai.nlu.modelo_nlu import ModeloNLU
 from experiments.dataset_analitico.pacote_kaggle_nlu import _CONFIG_OPCIONAL
-from experiments.dataset_analitico.tokens_nlu import preparar_entrada
+from epidemai.nlu.tokens_nlu import preparar_entrada
 from experiments.dataset_analitico.treinar_nlu_cli import validar_config
 from test_tokens_nlu import TokenizerFalso
 
@@ -184,7 +184,7 @@ def test_codificar_lote_tokens_com_padding_dinamico_equivale_ao_unitario():
 
 
 def test_crf_linear_bio_log_marginais_proibe_transicoes_ilegais_e_tem_gradiente():
-    from experiments.dataset_analitico.modelo_nlu import CRFLinealBIO
+    from epidemai.nlu.modelo_nlu import CRFLinealBIO
 
     crf = CRFLinealBIO()
     assert crf(torch.empty((0, 3))).shape == (0, 3)

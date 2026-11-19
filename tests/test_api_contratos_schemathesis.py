@@ -34,6 +34,7 @@ def test_timeout_recuperacao_em_buscar_retorna_504(cliente, monkeypatch):
     assert "timeout na recuperação RAG" in resp.json()["detail"]
 
 
+@pytest.mark.usefixtures("nlu_componentes_independentes")
 def test_timeout_recuperacao_em_perguntar_retorna_504(cliente, monkeypatch):
     from epidemai import api
 
@@ -43,7 +44,7 @@ def test_timeout_recuperacao_em_perguntar_retorna_504(cliente, monkeypatch):
 
     monkeypatch.setattr(api, "pipeline", lambda: duble_pipeline)
 
-    resp = cliente.post("/perguntar", json={"mensagem": "Qualquer pergunta clínica"})
+    resp = cliente.post("/perguntar", json={"mensagem": "O que é influenza?"})
     assert resp.status_code == 504
     assert "timeout na recuperação RAG" in resp.json()["detail"]
 

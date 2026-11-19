@@ -1,11 +1,11 @@
 import pytest
 from pydantic import ValidationError
 
-from experiments.dataset_analitico.pedidos_mistos import Componente, PedidoMisto
+from epidemai.nlu.pedidos_mistos import Componente, PedidoMisto
 
 
 def test_cadeia_profunda_pode_ser_validada_e_resolvida_sem_recursao():
-    from experiments.dataset_analitico.resolucao_mista import resolver_pedido
+    from epidemai.nlu.resolucao_mista import resolver_pedido
     n = 1100
     pedido = PedidoMisto(texto="pedido", componentes=[
         comp(str(i), [str(i + 1)] if i < n - 1 else []) for i in range(n)

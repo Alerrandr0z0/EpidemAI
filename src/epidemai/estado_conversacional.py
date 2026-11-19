@@ -19,7 +19,7 @@ from epidemai.resolvedor import (
     dividir_oracoes,
     resolver_consulta_analitica,
 )
-from epidemai.semantica import obter_classificador_semantico
+from epidemai.parametrizacao import identificar_metrica, parametrizar_span
 from epidemai.campos_ativos import Filtros, Periodo
 from epidemai.intencao import medida_de, spec_de_campos_ativos
 from epidemai.query_spec import QuerySpec
@@ -417,21 +417,7 @@ def _resolver_metrica_merge(
     contexto: ContextoAtivo,
 ) -> MetricaID:
     """Identifica a métrica para elipse conversacional mantendo fallback lexical."""
-    cls_sem = obter_classificador_semantico()
-    intencao = cls_sem.classificar_intencao(texto)
-    if intencao.metrica is not None:
-        return intencao.metrica
-    regras_metrica = (
-        (r"\b(caso|casos|notificad[oa]s?)\b", MetricaID.CASOS_NOTIFICADOS),
-        (r"\b(obito|obitos|morte|mortes)\b", MetricaID.OBITOS_TOTAIS),
-        (r"\b(letalidade|mortalidade)\b", MetricaID.LETALIDADE_ENCERRADOS),
-        (r"\b(interna|internac|internad|hospital)\b", MetricaID.HOSPITALIZACOES_TOTAIS),
-        (r"\buti\b", MetricaID.INTERNACOES_UTI),
-    )
-    for padrao, metrica_padrao in regras_metrica:
-        if re.search(padrao, t_norm):
-            return metrica_padrao
-    return contexto.metrica or MetricaID.CASOS_NOTIFICADOS
+    return identificar_metrica(texto) or contexto.metrica
 
 
 def _aplicar_merge(
@@ -439,11 +425,20 @@ def _aplicar_merge(
     contexto: ContextoAtivo,
 ) -> tuple[QuerySpec | None, list[str], str | None]:
     """Mescla deterministicamente a consulta do texto atual com o contexto ativo."""
+    parametros = parametrizar_span(texto, permitir_elipse=True)
+    if parametros.erro:
+        return None, parametros.dominios_nao_suportados or parametros.sobras, parametros.erro
     consulta_atual, dominios_proibidos, erro = _resolver_com_cache(texto)
-    if dominios_proibidos:
+    if dominios_proibidos and consulta_atual is not None:
         return None, dominios_proibidos, erro
 
-    ctx_atual = _contexto_de_spec(consulta_atual) if consulta_atual is not None else None
+    if consulta_atual is None:
+        ctx_atual = ContextoAtivo(
+            filtros=parametros.filtros, metrica=parametros.metrica or contexto.metrica,
+            dimensoes=parametros.dimensoes, ordenacao=parametros.ordenacao, limite=parametros.limite,
+        )
+    else:
+        ctx_atual = _contexto_de_spec(consulta_atual)
     t_norm = _norm(texto)
 
     bairros = list(ctx_atual.filtros.bairros) if (ctx_atual and ctx_atual.filtros.bairros) else list(contexto.filtros.bairros)
@@ -637,7 +632,7 @@ def _atualizar_contexto_clausula(
         consulta, sobras, _ = _aplicar_merge(cl, contexto)
         if consulta is not None and not sobras:
             return _contexto_de_spec(consulta), True
-        return contexto, False
+        return None, False
 
     consulta, sobras, _ = _resolver_com_cache(cl)
     if consulta is not None and not sobras:
@@ -645,7 +640,7 @@ def _atualizar_contexto_clausula(
             return _contexto_de_spec(_herdar_escopo(consulta, contexto)), True
         if _eh_consulta_analitica(cl, consulta):
             return _contexto_de_spec(consulta), True
-    return contexto, False
+    return None, False
 
 
 def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAtivo | None:

@@ -1,9 +1,9 @@
 import torch
 from torch import nn
 
-from experiments.dataset_analitico.contrato_nlu_unificado import EntradaNLU
-from experiments.dataset_analitico.decodificacao_nlu import LimiaresNLU
-from experiments.dataset_analitico.inferencia_nlu import prever_entrada
+from epidemai.nlu.contrato_nlu_unificado import EntradaNLU
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU
+from epidemai.nlu.inferencia_nlu import prever_entrada
 from test_tokens_nlu import TokenizerFalso
 
 
@@ -41,9 +41,9 @@ def test_excesso_nao_chama_encoder():
 
 
 def test_inferir_lote_preparado_agrupa_encoder_e_preserva_excesso():
-    from experiments.dataset_analitico.inferencia_nlu import inferir_lote_preparado, inferir_preparado
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
-    from experiments.dataset_analitico.tokens_nlu import preparar_entrada
+    from epidemai.nlu.inferencia_nlu import inferir_lote_preparado, inferir_preparado
+    from epidemai.nlu.modelo_nlu import ModeloNLU
+    from epidemai.nlu.tokens_nlu import preparar_entrada
 
     class EncContado(nn.Module):
         def __init__(self):

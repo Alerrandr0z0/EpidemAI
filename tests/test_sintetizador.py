@@ -34,6 +34,21 @@ def test_fallback_escalar_contagem():
     assert "foram registrados 150 casos para bairro Abolição" in texto
 
 
+def test_fallback_obitos_preserva_unidade_do_executor():
+    pack = FactPack(
+        claims=[ClaimTipada(
+            entidade="Mossoró", metrica="obitos_totais", valor=28, periodo="2023",
+        )],
+        periodo_extenso="2023", coorte="Mossoró",
+    )
+    resultado = {"metrica": {
+        "rotulo": "Óbitos por SRAG", "tipo": "contagem", "unidade": "obitos",
+    }}
+    texto = gerar_fallback_determinista(pack, resultado)
+    assert "28 obitos" in texto
+    assert "28 casos" not in texto
+
+
 def test_montar_prompt_sintese_estrutura():
     pack = FactPack(
         claims=[

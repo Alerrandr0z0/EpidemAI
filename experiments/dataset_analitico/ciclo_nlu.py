@@ -20,8 +20,8 @@ from .avaliacao_nlu_unificado import (
     _fecho_transitivo_indices,
     avaliar_pedidos,
 )
-from .decodificacao_nlu import LimiaresNLU
-from .inferencia_nlu import inferir_preparado
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU
+from epidemai.nlu.inferencia_nlu import inferir_preparado
 from .treino_nlu import calibrar_limiares, perda_multitarefa, treinar_epoca_nlu
 
 

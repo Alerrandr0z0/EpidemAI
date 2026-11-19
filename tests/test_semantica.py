@@ -1,6 +1,6 @@
 import numpy as np
 from epidemai.vocabulario import MetricaID, DimensaoID
-from epidemai.semantica import ClassificadorSemanticoBiEncoder
+from dataset_analitico.semantica_legada import ClassificadorSemanticoBiEncoder
 
 
 def test_classificador_semantico_reconhece_obitos_por_parafrase():
@@ -62,4 +62,3 @@ def test_classificador_reconhece_dimensao_etiologia():
 
     res = classificador.classificar_intencao("Qual o principal agente etiológico?")
     assert res.dimensao == DimensaoID.CLASSI_FIN
-

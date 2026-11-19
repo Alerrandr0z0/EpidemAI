@@ -22,11 +22,8 @@ from .intencao import (
     motivo_denominador_zero,
 )
 from .query_spec import QuerySpec
-from .resolvedor import (
-    dividir_oracoes,
-    resolver_consulta_analitica,
-)
-from .roteador import RotaIntencao, avaliar_requisicao
+from .roteador import RotaIntencao
+from .resolvedor import resolver_consulta_analitica as resolver_consulta_analitica
 from .sintetizador import (
     compor_resposta_analitica,
     gerar_fallback_determinista,
@@ -55,52 +52,11 @@ def _obter_motivo_msg_fora_de_escopo(decisao: Any) -> str:
 def _resolver_sentencas(
     pergunta: str,
     historico: list[dict[str, str]] | None = None,
+    plano=None,
 ) -> tuple[list[tuple[str, Any]], list[tuple[str, list[str]]]]:
-    from .estado_conversacional import resolver_turno_com_historico
-
-    sentencas_validas: list[tuple[str, Any]] = []
-    sentencas_invalidas: list[tuple[str, list[str]]] = []
-
-    candidatos = dividir_oracoes(pergunta)
-
-    # 1. Se a pergunta é composta por 2+ orações, resolve cada oração individualmente
-    if len(candidatos) > 1:
-        for candidato in candidatos:
-            if historico:
-                res_h = resolver_turno_com_historico(candidato, historico)
-                if res_h.eh_elipse or res_h.eh_continuacao:
-                    if res_h.sobras:
-                        sentencas_invalidas.append((candidato, res_h.sobras))
-                    elif res_h.spec is not None:
-                        sentencas_validas.append((candidato, res_h.spec))
-                    continue
-
-            consulta_c, sobras_c, _ = resolver_consulta_analitica(candidato)
-            if sobras_c:
-                sentencas_invalidas.append((candidato, sobras_c))
-            elif consulta_c is not None:
-                sentencas_validas.append((candidato, consulta_c))
-
-        return sentencas_validas, sentencas_invalidas
-
-    # 2. Oracão única: avalia continuidade com histórico primeiro
-    if historico:
-        res_h = resolver_turno_com_historico(pergunta, historico)
-        if res_h.eh_elipse or res_h.eh_continuacao:
-            if res_h.sobras:
-                sentencas_invalidas.append((pergunta, res_h.sobras))
-            elif res_h.spec is not None:
-                sentencas_validas.append((pergunta, res_h.spec))
-            return sentencas_validas, sentencas_invalidas
-
-    # 3. Resolução isolada de oração única
-    consulta_c, sobras_c, _ = resolver_consulta_analitica(pergunta)
-    if sobras_c:
-        sentencas_invalidas.append((pergunta, sobras_c))
-    elif consulta_c is not None:
-        sentencas_validas.append((pergunta, consulta_c))
-
-    return sentencas_validas, sentencas_invalidas
+    from .composicao_nlu import compor_plano
+    plano = plano or compor_plano(pergunta, historico)
+    return plano.validas, plano.invalidas
 
 
 def _obter_msg_filtros_nao_suportados(
@@ -291,10 +247,13 @@ def _executar_analitico_interno(
     db_path: Path | str | None = None,
     historico: list[dict[str, str]] | None = None,
     cliente_llm: Any | None = None,
+    plano=None,
 ) -> dict[str, Any]:
     """Núcleo comum de execução analítica: roteamento, resolução, execução, guard e síntese."""
     db_path = db_path or settings.srag_db
-    decisao = avaliar_requisicao(pergunta, historico=historico)
+    from .composicao_nlu import compor_plano
+    plano = plano or compor_plano(pergunta, historico)
+    decisao = plano.decisao
 
     # 1. Fora de escopo territorial ou agravo diferente
     if decisao.rota == RotaIntencao.FORA_DE_ESCOPO:
@@ -316,7 +275,7 @@ def _executar_analitico_interno(
         }
 
     # 2. Resolução de consulta (com histórico se fornecido)
-    sentencas_validas, sentencas_invalidas = _resolver_sentencas(pergunta, historico=historico)
+    sentencas_validas, sentencas_invalidas = _resolver_sentencas(pergunta, historico=historico, plano=plano)
 
     # Caso 2a: nenhuma sentença válida encontrada
     if not sentencas_validas:
@@ -425,6 +384,7 @@ def processar_requisicao_analitica(
     db_path: Path | str | None = None,
     historico: list[dict[str, str]] | None = None,
     cliente_llm: Any | None = None,
+    plano=None,
 ) -> dict[str, Any]:
     """Processa a requisição completa de dados analíticos na subfatia 2A."""
     interno = _executar_analitico_interno(
@@ -432,6 +392,7 @@ def processar_requisicao_analitica(
         db_path=db_path,
         historico=historico,
         cliente_llm=cliente_llm,
+        plano=plano,
     )
     if interno["rota"] == "FORA_DE_ESCOPO":
         return {
@@ -467,6 +428,7 @@ def responder_analitico_stream(
     db_path: Path | str | None = None,
     historico: list[dict[str, str]] | None = None,
     cliente_llm: Any | None = None,
+    plano=None,
 ) -> Iterator[dict[str, Any]]:
     """Gera eventos SSE para o fluxo de resposta analítica no chat em duas fases.
 
@@ -478,6 +440,7 @@ def responder_analitico_stream(
         db_path=db_path,
         historico=historico,
         cliente_llm=cliente_llm,
+        plano=plano,
     )
     tamanho_delta = 40
 

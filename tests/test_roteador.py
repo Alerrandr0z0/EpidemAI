@@ -162,7 +162,7 @@ def test_roteador_continuacao_agente_etiologico_com_contexto():
     historico = [
         {
             "role": "user",
-            "content": "Qual a letalidade de SRAG em mulheres na Nova Betânia? E a vacinação?",
+            "content": "Qual a letalidade de SRAG em mulheres na Nova Betânia?",
         },
         {"role": "assistant", "content": "..."},
     ]
@@ -294,5 +294,4 @@ def test_roteador_continuidade_documental_nao_deve_virar_dados():
         historico=hist,
     )
     assert dec3.rota == RotaIntencao.DOCUMENTAL
-
 

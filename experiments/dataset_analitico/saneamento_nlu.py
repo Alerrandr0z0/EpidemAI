@@ -7,14 +7,14 @@ import hashlib
 import json
 from pathlib import Path
 
-from .canon_trecho_nlu import (
+from epidemai.nlu.canon_trecho_nlu import (
     _REGEX_PONTE_COMA_V6 as _REGEX_PONTE_COMA_V6,
     _VERBOS_COMANDO_V6 as _VERBOS_COMANDO_V6,
     _construir_trecho_valido as _construir_trecho_valido,
     _sanear_regra_ponte as _sanear_regra_ponte,
     _sanear_regra_verbo as _sanear_regra_verbo,
 )
-from .contrato_nlu_unificado import AnotacaoNLU, Trecho, validar_anotacao
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, Trecho, validar_anotacao
 from .corpus_nlu_cli import validar_lote_nlu
 
 

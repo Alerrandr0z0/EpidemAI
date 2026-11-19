@@ -3,14 +3,14 @@ import math
 import pytest
 import torch
 
-from experiments.dataset_analitico.contrato_nlu_unificado import EntradaNLU
-from experiments.dataset_analitico.decodificacao_nlu import (
+from epidemai.nlu.contrato_nlu_unificado import EntradaNLU
+from epidemai.nlu.decodificacao_nlu import (
     LimiaresNLU,
     decodificar,
     para_pedido_misto,
 )
-from experiments.dataset_analitico.resolucao_mista import resolver_pedido
-from experiments.dataset_analitico.tokens_nlu import preparar_entrada
+from epidemai.nlu.resolucao_mista import resolver_pedido
+from epidemai.nlu.tokens_nlu import preparar_entrada
 from test_tokens_nlu import TokenizerFalso
 
 LIMIARES = LimiaresNLU(bio=0.5, decisao=0.5, dependencia=0.5, margem_dependencia=0.1)
@@ -266,7 +266,7 @@ def test_extrair_spans_nao_aborta_por_token_o_ambiguo_fora_do_span():
 
 
 def test_decodificacao_dag_resolve_ciclo_pela_aresta_mais_forte():
-    from experiments.dataset_analitico.decodificacao_nlu import calcular_confianca_saidas
+    from epidemai.nlu.decodificacao_nlu import calcular_confianca_saidas
 
     pergunta = "Óbito em SP"
     tokens = tokens_de(pergunta)
@@ -301,7 +301,7 @@ def test_decodificacao_dag_resolve_ciclo_pela_aresta_mais_forte():
 
 
 def test_politica_seletiva_valida_e_roteia_por_confianca_e_componentes():
-    from experiments.dataset_analitico.decodificacao_nlu import (
+    from epidemai.nlu.decodificacao_nlu import (
         PoliticaSeletivaNLU,
         aplicar_politica_seletiva,
     )
@@ -427,7 +427,7 @@ def test_fallback_por_componente_e_margem_em_nao_executavel():
 
 
 def test_pos_decodificacao_v6_autos_preambulo_bordas_e_reducao_transitiva():
-    from experiments.dataset_analitico.decodificacao_nlu import (
+    from epidemai.nlu.decodificacao_nlu import (
         _pos_sanear_trechos_v6,
         _refinar_arestas_transitivas_v6,
     )

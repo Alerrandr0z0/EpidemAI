@@ -9,11 +9,15 @@ from types import SimpleNamespace
 
 from .treinar_nlu_cli import _ler_manifesto, _papeis, preflight, validar_config
 
+_RUNTIME = (
+    "__init__.py", "contrato_nlu_unificado.py", "canon_trecho_nlu.py", "grafos_nlu.py",
+    "decodificacao_nlu.py", "pedidos_mistos.py", "modelo_nlu.py", "tokens_nlu.py",
+    "inferencia_nlu.py", "resolucao_mista.py",
+)
 _CODIGO = (
-    "__init__.py", "treinar_nlu_cli.py", "contrato_nlu_unificado.py", "canon_trecho_nlu.py", "grafos_nlu.py",
-    "decodificacao_nlu.py", "pedidos_mistos.py", "reserva_nlu.py", "modelo_nlu.py",
-    "treino_nlu.py", "tokens_nlu.py", "ciclo_nlu.py", "inferencia_nlu.py",
-    "avaliacao_nlu_unificado.py", "precisao_avaliacao.py", "resolucao_mista.py", "ponte_kaggle_nlu.py",
+    "__init__.py", "treinar_nlu_cli.py", "reserva_nlu.py",
+    "treino_nlu.py", "ciclo_nlu.py",
+    "avaliacao_nlu_unificado.py", "precisao_avaliacao.py", "ponte_kaggle_nlu.py",
 )
 _MODELO = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
            "vocab.txt", "spm.model", "model.safetensors", "pytorch_model.bin")
@@ -128,6 +132,10 @@ def _coletar_arquivos_modelo_e_codigo(modelo: Path) -> dict[str, bytes]:
     arquivos = {"modelo/" + nome: _ler_regular(modelo / nome) for nome in sorted(presentes)}
     diretorio = Path(__file__).resolve().parent
     arquivos["codigo/experiments/__init__.py"] = b""
+    arquivos["codigo/epidemai/__init__.py"] = b""
+    runtime = diretorio.parents[1] / "src" / "epidemai" / "nlu"
+    for nome in _RUNTIME:
+        arquivos[f"codigo/epidemai/nlu/{nome}"] = _ler_regular(runtime / nome)
     for nome in _CODIGO:
         arquivos[f"codigo/experiments/dataset_analitico/{nome}"] = _ler_regular(diretorio / nome)
     arquivos["kaggle_unificado.ipynb"] = _ler_regular(diretorio / "kaggle_unificado.ipynb")

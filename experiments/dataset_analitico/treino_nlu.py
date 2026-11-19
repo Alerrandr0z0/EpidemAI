@@ -11,9 +11,9 @@ from collections.abc import Callable
 import torch
 from torch.nn import functional as F
 
-from .contrato_nlu_unificado import DECISOES, AnotacaoNLU, validar_anotacao
-from .decodificacao_nlu import LimiaresNLU, extrair_spans
-from .tokens_nlu import preparar_entrada
+from epidemai.nlu.contrato_nlu_unificado import DECISOES, AnotacaoNLU, validar_anotacao
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU, extrair_spans
+from epidemai.nlu.tokens_nlu import preparar_entrada
 
 _LIMIAR_SPANS_PREVISTOS = LimiaresNLU(bio=0.45, decisao=0.0, dependencia=0.5, margem_dependencia=0.0)
 

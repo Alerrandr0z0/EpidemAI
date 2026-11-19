@@ -12,8 +12,8 @@ from pathlib import Path
 
 from .avaliacao_nlu_unificado import avaliar_pedidos
 from .avaliacao_nlu_unificado import classificar_topologia as classificar_topologia
-from .contrato_nlu_unificado import DECISOES, AnotacaoNLU, validar_anotacao
-from .grafos_nlu import TOPOLOGIAS as TOPOLOGIAS
+from epidemai.nlu.contrato_nlu_unificado import DECISOES, AnotacaoNLU, validar_anotacao
+from epidemai.nlu.grafos_nlu import TOPOLOGIAS as TOPOLOGIAS
 
 _ESPACOS = re.compile(r"\s+")
 _DIGITOS = re.compile(r"\d")

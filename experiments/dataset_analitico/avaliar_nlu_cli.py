@@ -17,11 +17,11 @@ from .avaliacao_nlu_unificado import (
     avaliar_indices_estratificados,
     avaliar_seletivo_e_estratos,
 )
-from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, validar_anotacao
-from .decodificacao_nlu import LimiaresNLU, PoliticaSeletivaNLU, calcular_confianca_saidas
-from .inferencia_nlu import inferir_preparado, prever_entrada
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, validar_anotacao
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU, PoliticaSeletivaNLU, calcular_confianca_saidas
+from epidemai.nlu.inferencia_nlu import inferir_preparado, prever_entrada
 from .reserva_nlu import verificar_manifesto
-from .tokens_nlu import preparar_entrada
+from epidemai.nlu.tokens_nlu import preparar_entrada
 from .treinar_nlu_cli import validar_config
 
 _ARQUIVOS = ("config", "tokenizer", "codigo", "checkpoint", "manifesto")
@@ -312,7 +312,7 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     import torch
     from transformers import AutoConfig, AutoModel, AutoTokenizer
 
-    from .modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
 
     faltantes = (set(_ARQUIVOS_SNAPSHOT_MODELO) | {"config", "checkpoint"}) - set(snapshots)
     if faltantes:
@@ -334,7 +334,7 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
         if not getattr(tokenizer, "is_fast", False):
             raise ValueError("tokenizer fast com offsets é obrigatório")
 
-    checkpoint = torch.load(io.BytesIO(snapshots["checkpoint"]), map_location="cpu", weights_only=False)
+    checkpoint = torch.load(io.BytesIO(snapshots["checkpoint"]), map_location="cpu", weights_only=True)
     if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("modelo"), dict):
         raise ValueError("checkpoint inválido: dicionário de pesos ausente")
 

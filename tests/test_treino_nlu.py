@@ -3,13 +3,13 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from experiments.dataset_analitico.contrato_nlu_unificado import (
+from epidemai.nlu.contrato_nlu_unificado import (
     AnotacaoNLU,
     ComponenteNLU,
     EntradaNLU,
     Trecho,
 )
-from experiments.dataset_analitico.decodificacao_nlu import LimiaresNLU, decodificar
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU, decodificar
 from experiments.dataset_analitico.treino_nlu import (
     calibrar_limiares,
     montar_exemplo,
@@ -416,7 +416,7 @@ def test_treinar_epoca_com_clip_grad_norm_e_scheduler():
 
 
 def test_alinhar_spans_previstos_e_treino_agendado():
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
     from experiments.dataset_analitico.treino_nlu import alinhar_alvos_spans_previstos
 
     # Ouro: [(0, 2), (2, 4)], previsto [(0, 2), (3, 5)] -> span 0 casa com ouro 0 (IoU=1.0),
@@ -458,7 +458,7 @@ def test_alinhar_spans_previstos_e_treino_agendado():
 
 
 def test_treinar_epoca_nlu_com_tamanho_lote_equivale_a_acumulacao():
-    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+    from epidemai.nlu.modelo_nlu import ModeloNLU
 
     class EncLoteContado(nn.Module):
         def __init__(self):

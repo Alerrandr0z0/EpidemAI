@@ -132,7 +132,8 @@ def _sintetizar_escalar_fallback(fp: FactPack, res: dict[str, Any]) -> str:
         if isinstance(c0.valor, (int, float)) and int(c0.valor) == c0.valor
         else str(c0.valor)
     )
-    return f"No período de {c0.periodo}, foram registrados {val_fmt} casos para {c0.entidade}."
+    unidade = metrica_dict.get("unidade") or "casos"
+    return f"No período de {c0.periodo}, foram registrados {val_fmt} {unidade} para {c0.entidade}."
 
 
 def gerar_fallback_determinista(

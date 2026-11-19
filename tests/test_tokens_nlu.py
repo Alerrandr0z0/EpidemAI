@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from experiments.dataset_analitico.contrato_nlu_unificado import EntradaNLU
-from experiments.dataset_analitico.tokens_nlu import preparar_entrada
+from epidemai.nlu.contrato_nlu_unificado import EntradaNLU
+from epidemai.nlu.tokens_nlu import preparar_entrada
 
 
 class TokenizerFalso:
