@@ -242,14 +242,13 @@ def _executar_spec(
     return res
 
 
-def _executar_analitico_interno(
+def _apurar_analitico(
     pergunta: str,
     db_path: Path | str | None = None,
     historico: list[dict[str, str]] | None = None,
-    cliente_llm: Any | None = None,
     plano=None,
 ) -> dict[str, Any]:
-    """Núcleo comum de execução analítica: roteamento, resolução, execução, guard e síntese."""
+    """Apura cartões, fontes e fatos sem executar a síntese."""
     db_path = db_path or settings.srag_db
     from .composicao_nlu import compor_plano
     plano = plano or compor_plano(pergunta, historico)
@@ -351,37 +350,54 @@ def _executar_analitico_interno(
         coorte=packs[0].coorte if packs else "",
     )
 
-    # Se for única consulta, passa o resultado normal; se forem múltiplas, síntese multi-pack
-    if len(resultados) == 1:
-        texto_sintese, guard_verdict = gerar_sintese_com_guard(
-            pergunta, fact_pack, resultados[0], cliente_llm=cliente_llm
-        )
-    else:
-        # Gera a síntese determinística combinada de cada resultado
-        partes_sintese = [gerar_fallback_determinista(packs[i], resultados[i]) for i in range(len(resultados))]
-        texto_sintese_candidato = " ".join(p for p in partes_sintese if p)
-        guard = ClaimsGuard(fact_pack)
-        verdict = guard.verificar(texto_sintese_candidato)
-        texto_sintese = texto_sintese_candidato
-        guard_verdict = verdict
-
-    resposta_final = compor_resposta_analitica(texto_cartao, texto_sintese)
-
     return {
         "selo": selo,
-        "resposta": resposta_final,
+        "resposta": texto_cartao,
         "cartoes": cartoes,
         "packs": packs,
         "rota": "DADOS",
         "motivo": None,
         "resultados": resultados,
         "fontes": [fonte_card],
-        "guard": guard_verdict.como_dict(),
+        "guard": {"aprovado": True},
         "fact_pack": fact_pack,
         "resultado_consulta": resultados[0] if resultados else None,
         "texto_cartao": texto_cartao,
-        "texto_sintese": texto_sintese,
+        "texto_sintese": "",
     }
+
+
+def _sintetizar_analitico(
+    pergunta: str, info: dict[str, Any], cliente_llm: Any | None = None,
+) -> dict[str, Any]:
+    """Completa a apuração com a síntese guardada, preservando recusas."""
+    if info["rota"] != "DADOS":
+        return info
+    resultados, packs, fact_pack = info["resultados"], info["packs"], info["fact_pack"]
+    if len(resultados) == 1:
+        texto_sintese, guard_verdict = gerar_sintese_com_guard(
+            pergunta, fact_pack, resultados[0], cliente_llm=cliente_llm
+        )
+    else:
+        partes_sintese = [gerar_fallback_determinista(packs[i], resultados[i]) for i in range(len(resultados))]
+        texto_sintese = " ".join(p for p in partes_sintese if p)
+        guard_verdict = ClaimsGuard(fact_pack).verificar(texto_sintese)
+    info["texto_sintese"] = texto_sintese
+    info["guard"] = guard_verdict.como_dict()
+    info["resposta"] = compor_resposta_analitica(info["texto_cartao"], texto_sintese)
+    return info
+
+
+def _executar_analitico_interno(
+    pergunta: str,
+    db_path: Path | str | None = None,
+    historico: list[dict[str, str]] | None = None,
+    cliente_llm: Any | None = None,
+    plano=None,
+) -> dict[str, Any]:
+    """Compõe apuração determinística e síntese para a resposta síncrona."""
+    info = _apurar_analitico(pergunta, db_path=db_path, historico=historico, plano=plano)
+    return _sintetizar_analitico(pergunta, info, cliente_llm=cliente_llm)
 
 
 def processar_requisicao_analitica(
@@ -437,14 +453,13 @@ def responder_analitico_stream(
 ) -> Iterator[dict[str, Any]]:
     """Gera eventos SSE para o fluxo de resposta analítica no chat em duas fases.
 
-    Fase 1: Emite o evento 'inicio' e imediatamente os deltas do cartão determinístico (TTFT ~10ms).
+    Fase 1: Emite o evento 'inicio' e todos os deltas do cartão determinístico.
     Fase 2: Gera e valida a síntese explicativa ancorada (ClaimsGuard) e emite seus deltas, finalizando com 'fim'.
     """
-    info = _executar_analitico_interno(
+    info = _apurar_analitico(
         pergunta=pergunta,
         db_path=db_path,
         historico=historico,
-        cliente_llm=cliente_llm,
         plano=plano,
     )
     tamanho_delta = 40
@@ -478,6 +493,7 @@ def responder_analitico_stream(
     for i in range(0, len(texto_cartao), tamanho_delta):
         yield {"tipo": "delta", "texto": texto_cartao[i : i + tamanho_delta]}
 
+    info = _sintetizar_analitico(pergunta, info, cliente_llm=cliente_llm)
     texto_sintese = info.get("texto_sintese", "")
     if texto_sintese:
         separador = "\n\n"
