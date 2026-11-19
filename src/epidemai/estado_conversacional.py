@@ -14,9 +14,7 @@ from typing import Any
 
 from epidemai.extrasor_slots import normalizar_texto as _norm
 from epidemai.resolvedor import (
-    QuerySpecCompat,
-    _DimensaoCompat,
-    _FiltrosCompat,
+    _empacotar_spec_compat,
     dividir_oracoes,
     resolver_consulta_analitica,
 )
@@ -244,24 +242,7 @@ def _materializar_spec(contexto: ContextoAtivo) -> QuerySpec:
         limite=contexto.limite,
         escopo=Escopo(agravo="SRAG", territorio="Mossoró", fonte="2A"),
     )
-    dimensoes_compat = [_DimensaoCompat(campo=d.campo, granularidade=d.granularidade) for d in spec.dimensoes]
-    filtros_compat = _FiltrosCompat(spec.filtros, contexto.filtros)
-    spec_compat = QuerySpecCompat.model_construct(
-        contrato_versao=spec.contrato_versao,
-        escopo=spec.escopo,
-        medida=spec.medida,
-        dimensoes=dimensoes_compat,
-        filtros=filtros_compat,
-        idade=spec.idade,
-        tempo=spec.tempo,
-        cobertura=spec.cobertura,
-        ordenacao=spec.ordenacao,
-        limite=spec.limite,
-        proveniencia_intencao=spec.proveniencia_intencao,
-    )
-    spec_compat._metrica = contexto.metrica
-    spec_compat._filtros_compat = filtros_compat
-    return spec_compat
+    return _empacotar_spec_compat(spec, contexto.metrica, contexto.filtros)
 
 
 def detectar_elipse(texto: str) -> bool:
@@ -426,9 +407,11 @@ def _mesclar_tempo_contexto(
 def _aplicar_merge(
     texto: str,
     contexto: ContextoAtivo,
+    _analise=None,
 ) -> tuple[QuerySpec | None, list[str], str | None]:
     """Mescla deterministicamente a consulta do texto atual com o contexto ativo."""
-    parametros = parametrizar_span(texto, permitir_elipse=True)
+    parametros = (_analise.parametros(texto, True) if _analise is not None
+                  else parametrizar_span(texto, permitir_elipse=True))
     if parametros.erro:
         return None, parametros.dominios_nao_suportados or parametros.sobras, parametros.erro
     # A análise elíptica integral já validou estes mesmos slots. Resolver de
@@ -613,6 +596,7 @@ def _herdar_escopo(consulta_atual: QuerySpec, contexto: ContextoAtivo) -> QueryS
 def _atualizar_contexto_clausula(
     cl: str,
     contexto: ContextoAtivo | None,
+    _analise=None,
 ) -> tuple[ContextoAtivo | None, bool]:
     """Processa uma cláusula do histórico e informa se o turno encontrou novo contexto."""
     from .padroes_consulta import _PADROES_DADOS, tem_intencao_conceitual_ou_documental
@@ -624,18 +608,18 @@ def _atualizar_contexto_clausula(
         return contexto, False
 
     if contexto is None:
-        consulta, sobras, _ = _resolver_com_cache(cl)
+        consulta, sobras, _ = (_analise.resolver(cl) if _analise is not None else _resolver_com_cache(cl))
         if consulta is not None and not sobras and _eh_consulta_analitica(cl, consulta):
             return _contexto_de_spec(consulta), True
         return contexto, False
 
     if detectar_elipse(cl):
-        consulta, sobras, _ = _aplicar_merge(cl, contexto)
+        consulta, sobras, _ = (_aplicar_merge(cl, contexto, _analise) if _analise is not None else _aplicar_merge(cl, contexto))
         if consulta is not None and not sobras:
             return _contexto_de_spec(consulta), True
         return None, False
 
-    consulta, sobras, _ = _resolver_com_cache(cl)
+    consulta, sobras, _ = (_analise.resolver(cl) if _analise is not None else _resolver_com_cache(cl))
     if consulta is not None and not sobras:
         if detectar_continuacao_analitica(cl, consulta, contexto):
             return _contexto_de_spec(_herdar_escopo(consulta, contexto)), True
@@ -645,6 +629,10 @@ def _atualizar_contexto_clausula(
 
 
 def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAtivo | None:
+    return _extrair_contexto(historico)
+
+
+def _extrair_contexto(historico, _analise=None):
     """Extrai deterministicamente o contexto analítico ativo reconstruído a partir do histórico."""
     if not historico:
         return None
@@ -660,7 +648,8 @@ def extrair_contexto_ativo(historico: list[dict[str, str]] | None) -> ContextoAt
         for cl in dividir_oracoes(texto):
             if not cl:
                 continue
-            contexto, atualizado = _atualizar_contexto_clausula(cl, contexto)
+            contexto, atualizado = (_atualizar_contexto_clausula(cl, contexto, _analise)
+                                    if _analise is not None else _atualizar_contexto_clausula(cl, contexto))
             if atualizado:
                 break
 
@@ -730,8 +719,12 @@ def resolver_turno_com_historico(
     pergunta_atual: str,
     historico: list[dict[str, str]] | None,
 ) -> ResultadoMescla:
+    return _resolver_turno(pergunta_atual, historico)
+
+
+def _resolver_turno(pergunta_atual, historico, _analise=None):
     """Resolve o turno atual considerando histórico, elipses e continuidade analítica."""
-    contexto = extrair_contexto_ativo(historico)
+    contexto = (_analise.contexto(historico) if _analise is not None else extrair_contexto_ativo(historico))
 
     from .padroes_consulta import _PADROES_DADOS
 
@@ -748,7 +741,8 @@ def resolver_turno_com_historico(
             eh_continuacao=False,
         )
 
-    consulta_atual, sobras_atual, _ = _resolver_com_cache(pergunta_atual)
+    consulta_atual, sobras_atual, _ = (_analise.resolver(pergunta_atual)
+        if _analise is not None else _resolver_com_cache(pergunta_atual))
 
     if contexto is None:
         return ResultadoMescla(
@@ -759,7 +753,8 @@ def resolver_turno_com_historico(
         )
 
     if detectar_elipse(pergunta_atual):
-        spec_m, sobras_m, _ = _aplicar_merge(pergunta_atual, contexto)
+        spec_m, sobras_m, _ = (_aplicar_merge(pergunta_atual, contexto, _analise)
+            if _analise is not None else _aplicar_merge(pergunta_atual, contexto))
         return ResultadoMescla(
             spec=spec_m,
             sobras=sobras_m,

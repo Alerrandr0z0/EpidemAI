@@ -97,19 +97,12 @@ class QuerySpecCompat(QuerySpec):
         return self._metrica
 
 
-def _resolver_metrica_efetiva(
-    pergunta: str, filtros: Any, metrica: MetricaID | None
-) -> MetricaID | None:
-    """Resolve métrica padrão quando há coorte válida sem palavra explícita de métrica."""
-    if metrica is not None:
-        return metrica
-    return None
-
-
 def _empacotar_spec_compat(
     spec: QuerySpec, metrica: MetricaID, filtros: Any
 ) -> QuerySpecCompat:
     """Constrói wrapper compatível preservando acesso legado a filtros e métrica."""
+    spec = spec.model_copy(deep=True)
+    filtros = filtros.model_copy(deep=True)
     dimensoes_compat = [
         _DimensaoCompat(campo=d.campo, granularidade=d.granularidade)
         for d in spec.dimensoes
@@ -144,6 +137,11 @@ def resolver_consulta_analitica(
     # Argumento legado preservado apenas para compatibilidade de assinatura.
     # Nunca executar um classificador injetado ou implícito.
     intencao = parametrizar_span(pergunta)
+    return _resolver_de_parametros(intencao)
+
+
+def _resolver_de_parametros(intencao):
+    """Materializa a mesma análise lexical, sem nova interpretação."""
 
     # 1. Se detectou domínios proibidos (vacina, comorbidade, etc.), falha fechado com a lista
     if intencao.dominios_nao_suportados:
@@ -157,8 +155,8 @@ def resolver_consulta_analitica(
     ordenacao_ext = intencao.ordenacao
     limite_ext = intencao.limite
 
-    # 3. Métrica identificada ou default canônico para coortes
-    metrica = _resolver_metrica_efetiva(pergunta, filtros, intencao.metrica)
+    # 3. Métrica já identificada pela análise lexical
+    metrica = intencao.metrica
     if metrica is None:
         return None, [], "consulta_invalida"
 

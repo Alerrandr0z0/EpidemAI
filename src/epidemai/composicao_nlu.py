@@ -6,7 +6,7 @@ import threading
 from typing import Any
 
 from .config import settings
-from .roteador import DecisaoRoteador, RotaIntencao, avaliar_requisicao, extrair_escopo
+from .roteador import DecisaoRoteador, RotaIntencao, extrair_escopo
 
 
 CONFIG_V6 = {
@@ -43,10 +43,9 @@ class PlanoNLU:
 
 
 def compor_plano(pergunta, historico=None, *, preditor=None):
+    from .analise_request import _AnaliseRequest
+    from .roteador import _avaliar_requisicao
     from .nlu.contrato_nlu_unificado import validar_anotacao
-    from .estado_conversacional import resolver_turno_com_historico
-    from .resolvedor import resolver_consulta_analitica
-    from .parametrizacao import parametrizar_span
     from .padroes_consulta import (
         _PADROES_DADOS, _PADROES_CONCEITUAIS, tem_intencao_conceitual_ou_documental,
     )
@@ -54,6 +53,7 @@ def compor_plano(pergunta, historico=None, *, preditor=None):
     import re
 
     historico = historico or []
+    analise = _AnaliseRequest()
     # O v6 não tem classe DOCUMENTAL. Preservar a política inequívoca
     # somente quando não há construção quantitativa no mesmo turno.
     t = normalizar_texto(pergunta)
@@ -64,7 +64,7 @@ def compor_plano(pergunta, historico=None, *, preditor=None):
         bool(re.search(r"\b202\d\b", t)) and bool(re.search(r"casos?|obitos?|letalidade|uti", t)))
     if not any(re.search(p, t) for p in _PADROES_CONCEITUAIS):
         quantitativo = quantitativo or any(re.search(p, t) for p in _PADROES_DADOS)
-    rota_lexical = avaliar_requisicao(pergunta, historico).rota
+    rota_lexical = _avaliar_requisicao(pergunta, historico, analise).rota
     if (documental or rota_lexical == RotaIntencao.DOCUMENTAL) and not quantitativo:
         return PlanoNLU(DecisaoRoteador(
             RotaIntencao.DOCUMENTAL, extrair_escopo(pergunta), "documental_inequivoco"))
@@ -119,7 +119,7 @@ def compor_plano(pergunta, historico=None, *, preditor=None):
         if c.depende_de:
             plano.invalidas.append((texto, ["operação dependente não implementada; esclareça a coorte"]))
             continue
-        decisao_componente = avaliar_requisicao(texto, historico)
+        decisao_componente = _avaliar_requisicao(texto, historico, analise)
         escopo = decisao_componente.escopo
         if decisao_componente.rota == RotaIntencao.FORA_DE_ESCOPO:
             plano.invalidas.append((texto, [decisao_componente.motivo]))
@@ -127,7 +127,7 @@ def compor_plano(pergunta, historico=None, *, preditor=None):
         if not escopo.elegivel_2a:
             plano.invalidas.append((texto, [escopo.motivo_inelegibilidade]))
             continue
-        parametros_contextuais = parametrizar_span(texto, permitir_elipse=True)
+        parametros_contextuais = analise.parametros(texto, True)
         if historico_misto and parametros_contextuais.erro is None and (
             parametros_contextuais.limpar_tempo or (
                 not parametros_contextuais.filtros.model_dump(exclude_defaults=True)
@@ -135,9 +135,9 @@ def compor_plano(pergunta, historico=None, *, preditor=None):
         ):
             plano.invalidas.append((texto, ["contexto com múltiplas coortes; esclareça o recorte"]))
             continue
-        spec, sobras, erro = resolver_consulta_analitica(texto)
+        spec, sobras, erro = analise.resolver(texto)
         if historico_seguro:
-            res = resolver_turno_com_historico(texto, historico_seguro)
+            res = analise.mesclar(texto, historico_seguro)
             if res.eh_elipse or res.eh_continuacao or (
                 parametros_contextuais.erro is None and parametros_contextuais.limpar_tempo
             ):

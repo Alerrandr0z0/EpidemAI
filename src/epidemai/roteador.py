@@ -208,10 +208,12 @@ def _decidir_continuidade_analitica(
     pergunta: str,
     historico: list[dict[str, str]],
     escopo: EscopoDetectado,
+    _analise=None,
 ) -> DecisaoRoteador | None:
     from .estado_conversacional import resolver_turno_com_historico
 
-    res = resolver_turno_com_historico(pergunta, historico)
+    res = (_analise.mesclar(pergunta, historico) if _analise is not None
+           else resolver_turno_com_historico(pergunta, historico))
     if res.eh_elipse and not escopo.elegivel_2a:
         return DecisaoRoteador(
             rota=RotaIntencao.FORA_DE_ESCOPO, escopo=escopo,
@@ -293,6 +295,10 @@ def avaliar_requisicao(
     pergunta: str,
     historico: list[dict[str, str]] | None = None,
 ) -> DecisaoRoteador:
+    return _avaliar_requisicao(pergunta, historico)
+
+
+def _avaliar_requisicao(pergunta, historico=None, _analise=None):
     """Avaliação rigorosa de rota, escopo e conformidade epistêmica."""
     texto = _normalizar_texto(pergunta)
     escopo = extrair_escopo(pergunta)
@@ -317,7 +323,8 @@ def avaliar_requisicao(
         decisao = _decidir_oos_topico_ativo(pergunta, texto, historico, escopo, tem_dados=tem_dados)
         if decisao is not None:
             return decisao
-        decisao = _decidir_continuidade_analitica(pergunta, historico, escopo)
+        decisao = (_decidir_continuidade_analitica(pergunta, historico, escopo, _analise)
+                   if _analise is not None else _decidir_continuidade_analitica(pergunta, historico, escopo))
         if decisao is not None:
             return decisao
 
