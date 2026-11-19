@@ -1,0 +1,6519 @@
+{
+  "avaliacao": {
+    "primario": {
+      "classes": {
+        "executar": {
+          "total": 200,
+          "acertos": 181,
+          "recall": 0.905,
+          "intervalo_wilson_referencia": null,
+          "meta_618_atingida": false
+        },
+        "clarificar": {
+          "total": 200,
+          "acertos": 161,
+          "recall": 0.805,
+          "intervalo_wilson_referencia": null,
+          "meta_618_atingida": false
+        },
+        "fora_escopo": {
+          "total": 200,
+          "acertos": 160,
+          "recall": 0.8,
+          "intervalo_wilson_referencia": null,
+          "meta_618_atingida": false
+        },
+        "nao_respondível": {
+          "total": 200,
+          "acertos": 167,
+          "recall": 0.835,
+          "intervalo_wilson_referencia": null,
+          "meta_618_atingida": false
+        }
+      },
+      "abstencoes": 103,
+      "rotulacao": "nao_declarada",
+      "confirmatorio_humano": false,
+      "limitacoes": [
+        "Wilson/Bonferroni nominal e aproximado, condicionado à independência declarada.",
+        "Metadados não provam independência nem correção dos rótulos; IA não é adjudicação humana."
+      ]
+    },
+    "registros_primarios": [
+      {
+        "familia_id": "v5-fam-res-001",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-002",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-003",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-004",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-005",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-006",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-007",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-008",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-009",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-010",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-011",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-012",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-013",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-014",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-015",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-016",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-017",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-018",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-019",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-020",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-021",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-022",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-023",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-024",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-025",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-026",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-027",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-028",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-029",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-030",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-031",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-032",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-033",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-034",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-035",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-036",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-037",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-038",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-039",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-040",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-041",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-042",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-043",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-044",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-045",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-046",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-047",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-048",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-049",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-050",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-051",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-052",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-053",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-054",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-055",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-056",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-057",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-058",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-059",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-060",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-061",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-062",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-063",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-064",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-065",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-066",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-067",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-068",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-069",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-070",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-071",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-072",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-073",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-074",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-075",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-076",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-077",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-078",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-079",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-080",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-081",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-082",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-083",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-084",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-085",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-086",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-087",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-088",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-089",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-090",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-091",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-092",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-093",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-094",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-095",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-096",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-097",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-098",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-099",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-100",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-101",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-102",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-103",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-104",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-105",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-106",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-107",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-108",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-109",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-110",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-111",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-112",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-113",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-114",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-115",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-116",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-117",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-118",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-119",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-120",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-121",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-122",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-123",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-124",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-125",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-126",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-127",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-128",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-129",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-130",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-131",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-132",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-133",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-134",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-135",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-136",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-137",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-138",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-139",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-140",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-141",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-142",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-143",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-144",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-145",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-146",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-147",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-148",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-149",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-150",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-151",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-152",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-153",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-154",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-155",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-156",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-157",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-158",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-159",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-160",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-161",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-162",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-163",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-164",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-165",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-166",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-167",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-168",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-169",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-170",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-171",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-172",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-173",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-174",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-175",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-176",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-177",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-178",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-179",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-180",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-181",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-182",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-183",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-184",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-185",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-186",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-187",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-188",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-189",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-190",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-191",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-192",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-193",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-194",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-195",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-196",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-197",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-198",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-199",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-200",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-201",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-202",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-203",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-204",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-205",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-206",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-207",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-208",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-209",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-210",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-211",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-212",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-213",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-214",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-215",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-216",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-217",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-218",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-219",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-220",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-221",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-222",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-223",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-224",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-225",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-226",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-227",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-228",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-229",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-230",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-231",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-232",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-233",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-234",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-235",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-236",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-237",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-238",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-239",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-240",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-241",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-242",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-243",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-244",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-245",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-246",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-247",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-248",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-249",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-250",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-251",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-252",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-253",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-254",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-255",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-256",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-257",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-258",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-259",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-260",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-261",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-262",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-263",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-264",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-265",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-266",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-267",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-268",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-269",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-270",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-271",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-272",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-273",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-274",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-275",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-276",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-277",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-278",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-279",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-280",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-281",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-282",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-283",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-284",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-285",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-286",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-287",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-288",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-289",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-290",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-291",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-292",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-293",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-294",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-295",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-296",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-297",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-298",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-299",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-300",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-301",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-302",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-303",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-304",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-305",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-306",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-307",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-308",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-309",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-310",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-311",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-312",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-313",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-314",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-315",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-316",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-317",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-318",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-319",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-320",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-321",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-322",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-323",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-324",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-325",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-326",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-327",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-328",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-329",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-330",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-331",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-332",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-333",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-334",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-335",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-336",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-337",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-338",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-339",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-340",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-341",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-342",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-343",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-344",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-345",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-346",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-347",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-348",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-349",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-350",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-351",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-352",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-353",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-354",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-355",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-356",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-357",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-358",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-359",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-360",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-361",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-362",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-363",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-364",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-365",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-366",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-367",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-368",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-369",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-370",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-371",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-372",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-373",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-374",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-375",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-376",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-377",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-378",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-379",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-380",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-381",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-382",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-383",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-384",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-385",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-386",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-387",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-388",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-389",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-390",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-391",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-392",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-393",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-394",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-395",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-396",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-397",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-398",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-399",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-400",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-401",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-402",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-403",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-404",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-405",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-406",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-407",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-408",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-409",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-410",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-411",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-412",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-413",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-414",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-415",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-416",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-417",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-418",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-419",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-420",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-421",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-422",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-423",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-424",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-425",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-426",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-427",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-428",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-429",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-430",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-431",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-432",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-433",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-434",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-435",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-436",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-437",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-438",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-439",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-440",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-441",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-442",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-443",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-444",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-445",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-446",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-447",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-448",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-449",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-450",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-451",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-452",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-453",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-454",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-455",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-456",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-457",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-458",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-459",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-460",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-461",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-462",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-463",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-464",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-465",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-466",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-467",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-468",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-469",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-470",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-471",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-472",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-473",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-474",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-475",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-476",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-477",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-478",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-479",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-480",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-481",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-482",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-483",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-484",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-485",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-486",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-487",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-488",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-489",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-490",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-491",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-492",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-493",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-494",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-495",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-496",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-497",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-498",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-499",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-500",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-501",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-502",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-503",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-504",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-505",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-506",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-507",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-508",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-509",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-510",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-511",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-512",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-513",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-514",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-515",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-516",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-517",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-518",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-519",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-520",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-521",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-522",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-523",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-524",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-525",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-526",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-527",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-528",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-529",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-530",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-531",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-532",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-533",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-534",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-535",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-536",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-537",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-538",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-539",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-540",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-541",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-542",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-543",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-544",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-545",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-546",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-547",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-548",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-549",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-550",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-551",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-552",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-553",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-554",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-555",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-556",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-557",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-558",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-559",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-560",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-561",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-562",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-563",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-564",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-565",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-566",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-567",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-568",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-569",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-570",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-571",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-572",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-573",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-574",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-575",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-576",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-577",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-578",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-579",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-580",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-581",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-582",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-583",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-584",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-585",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-586",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-587",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-588",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-589",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-590",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-591",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-592",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-593",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-594",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-595",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-596",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-597",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-598",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-599",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-600",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-601",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-602",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-603",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-604",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-605",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-606",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-607",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-608",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-609",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-610",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-611",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-612",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-613",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-614",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-615",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-616",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-617",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-618",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-619",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-620",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-621",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-622",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-623",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-624",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-625",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-626",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-627",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-628",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-629",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-630",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-631",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-632",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-633",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-634",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-635",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-636",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-637",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-638",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-639",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-640",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-641",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-642",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-643",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-644",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-645",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-646",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-647",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-648",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-649",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-650",
+        "componente_indice": "c0",
+        "decisao_ouro": "executar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-651",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-652",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-653",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-654",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-655",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-656",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-657",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "executar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-658",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-659",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-660",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-661",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-662",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-663",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-664",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-665",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-666",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-667",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-668",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-669",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-670",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-671",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-672",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-673",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-674",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-675",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-676",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-677",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-678",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-679",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-680",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-681",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-682",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-683",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-684",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-685",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-686",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-687",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-688",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-689",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-690",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-691",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-692",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-693",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-694",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-695",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-696",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-697",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-698",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-699",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-700",
+        "componente_indice": "c0",
+        "decisao_ouro": "clarificar",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-701",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-702",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-703",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-704",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-705",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-706",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-707",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-708",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-709",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-710",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-711",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-712",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-713",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-714",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-715",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-716",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-717",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-718",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-719",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-720",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-721",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-722",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-723",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-724",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-725",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-726",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-727",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-728",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-729",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-730",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-731",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-732",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-733",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-734",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-735",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-736",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-737",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-738",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-739",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-740",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-741",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-742",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-743",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-744",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-745",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-746",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-747",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-748",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-749",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-750",
+        "componente_indice": "c0",
+        "decisao_ouro": "fora_escopo",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-751",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-752",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-753",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-754",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-755",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-756",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-757",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-758",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-759",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-760",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-761",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-762",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-763",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-764",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-765",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-766",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-767",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-768",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-769",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-770",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-771",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-772",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-773",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-774",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-775",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-776",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-777",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "clarificar",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-778",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-779",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-780",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-781",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-782",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-783",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "fora_escopo",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-784",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-785",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-786",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-787",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-788",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-789",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-790",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-791",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-792",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-793",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-794",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": null,
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-795",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-796",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-797",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-798",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-799",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      },
+      {
+        "familia_id": "v5-fam-res-800",
+        "componente_indice": "c0",
+        "decisao_ouro": "nao_respondível",
+        "decisao_prevista": "nao_respondível",
+        "peso": 1
+      }
+    ],
+    "secundario": {
+      "spans": {
+        "tp": 1736,
+        "fp": 266,
+        "fn": 264,
+        "precisao": 0.8671328671328671,
+        "recall": 0.868,
+        "f1": 0.8675662168915542
+      },
+      "arestas": {
+        "tp": 464,
+        "fp": 356,
+        "fn": 285,
+        "precisao": 0.5658536585365853,
+        "recall": 0.6194926568758344,
+        "f1": 0.591459528362014
+      },
+      "decisoes": {
+        "executar": {
+          "total": 879,
+          "acertos": 746,
+          "associados": 749,
+          "acertos_associados": 746,
+          "recall": 0.8486916951080774,
+          "recall_condicionado": 0.9959946595460614
+        },
+        "clarificar": {
+          "total": 351,
+          "acertos": 295,
+          "associados": 308,
+          "acertos_associados": 295,
+          "recall": 0.8404558404558404,
+          "recall_condicionado": 0.9577922077922078
+        },
+        "fora_escopo": {
+          "total": 373,
+          "acertos": 317,
+          "associados": 328,
+          "acertos_associados": 317,
+          "recall": 0.8498659517426274,
+          "recall_condicionado": 0.9664634146341463
+        },
+        "nao_respondível": {
+          "total": 397,
+          "acertos": 338,
+          "associados": 351,
+          "acertos_associados": 338,
+          "recall": 0.8513853904282116,
+          "recall_condicionado": 0.9629629629629629
+        }
+      },
+      "cadeia_exata": {
+        "acertos": 468,
+        "total": 800,
+        "taxa": 0.585
+      },
+      "abstencoes": 13,
+      "cobertura": 0.98375,
+      "canonico": {
+        "spans": {
+          "tp": 1737,
+          "fp": 265,
+          "fn": 263,
+          "precisao": 0.8676323676323676,
+          "recall": 0.8685,
+          "f1": 0.8680659670164917
+        },
+        "arestas": {
+          "tp": 465,
+          "fp": 355,
+          "fn": 284,
+          "precisao": 0.5670731707317073,
+          "recall": 0.6208277703604806,
+          "f1": 0.5927342256214149
+        },
+        "decisoes": {
+          "executar": {
+            "total": 879,
+            "acertos": 746,
+            "associados": 749,
+            "acertos_associados": 746,
+            "recall": 0.8486916951080774,
+            "recall_condicionado": 0.9959946595460614
+          },
+          "clarificar": {
+            "total": 351,
+            "acertos": 295,
+            "associados": 308,
+            "acertos_associados": 295,
+            "recall": 0.8404558404558404,
+            "recall_condicionado": 0.9577922077922078
+          },
+          "fora_escopo": {
+            "total": 373,
+            "acertos": 317,
+            "associados": 328,
+            "acertos_associados": 317,
+            "recall": 0.8498659517426274,
+            "recall_condicionado": 0.9664634146341463
+          },
+          "nao_respondível": {
+            "total": 397,
+            "acertos": 339,
+            "associados": 352,
+            "acertos_associados": 339,
+            "recall": 0.853904282115869,
+            "recall_condicionado": 0.9630681818181818
+          }
+        },
+        "cadeia_exata": {
+          "acertos": 469,
+          "total": 800,
+          "taxa": 0.58625
+        },
+        "abstencoes": 13,
+        "cobertura": 0.98375
+      },
+      "spans_tolerante": {
+        "tp": 1930,
+        "fp": 72,
+        "fn": 70,
+        "precisao": 0.964035964035964,
+        "recall": 0.965,
+        "f1": 0.9645177411294353
+      },
+      "cadeia_tolerante": {
+        "acertos": 555,
+        "total": 800,
+        "taxa": 0.69375
+      },
+      "cadeia_operacional": {
+        "acertos": 641,
+        "total": 800,
+        "taxa": 0.80125
+      },
+      "cadeia_operacional_flex": {
+        "acertos": 650,
+        "total": 800,
+        "taxa": 0.8125
+      },
+      "execucoes_indevidas_operacionais": 35,
+      "limitacoes": [
+        "Métricas estruturais não avaliam conteúdo de resultados externos nem segurança causal."
+      ]
+    },
+    "falhas_tecnicas": 0,
+    "limitacoes": [
+      "Primário descritivo: sem validação da amostra ou intervalos.",
+      "A cadeia estrutural não verifica conteúdo do esclarecimento."
+    ]
+  },
+  "falhas": [],
+  "sha256_protocolo": "bd490b9dbf5e9bf5dd4058ea908f730dfbcb124aa6aedecba59dcd27aa87554a",
+  "versao_protocolo": "1.3.0",
+  "tokenizer_snapshot_completo": true,
+  "telemetria_execucao": {
+    "total_pedidos": 800,
+    "latencia_ms_p50": 125.356,
+    "latencia_ms_p95": 1027.116
+  },
+  "limitacoes": [
+    "Avaliação offline sobre checkpoint congelado sem acesso à internet.",
+    "Resultados dependem do desenho e rotulagem pré-registrados no protocolo; não substituem auditoria humana."
+  ],
+  "finito": {
+    "decisoes": {
+      "executar": {
+        "acertos": 181,
+        "total": 200,
+        "populacao": 200,
+        "recall": 0.905,
+        "intervalo": [
+          0.905,
+          0.905
+        ],
+        "meia_largura": 0.0
+      },
+      "clarificar": {
+        "acertos": 161,
+        "total": 200,
+        "populacao": 200,
+        "recall": 0.805,
+        "intervalo": [
+          0.805,
+          0.805
+        ],
+        "meia_largura": 0.0
+      },
+      "fora_escopo": {
+        "acertos": 160,
+        "total": 200,
+        "populacao": 200,
+        "recall": 0.8,
+        "intervalo": [
+          0.8,
+          0.8
+        ],
+        "meia_largura": 0.0
+      },
+      "nao_respondível": {
+        "acertos": 167,
+        "total": 200,
+        "populacao": 200,
+        "recall": 0.835,
+        "intervalo": [
+          0.835,
+          0.835
+        ],
+        "meia_largura": 0.0
+      }
+    },
+    "metodo": "hoeffding_serfling_bonferroni",
+    "sha256_catalogo_canonico": "d63ed95691f65c6555f4c40a2dfeb1d199f2daf39cd0b7d51b47987cebf0cfeb",
+    "limitacoes": [
+      "Inferência somente para o catálogo finito declarado.",
+      "Acertos e segregação não são validados por esta função."
+    ]
+  },
+  "seletivo_e_estratos": {
+    "global": {
+      "n": 800,
+      "cadeia_exata": {
+        "acertos": 469,
+        "total": 800,
+        "taxa": 0.58625
+      },
+      "wilson_cadeia_exata": [
+        0.5517887605098166,
+        0.6198868833447044
+      ],
+      "cadeia_tolerante": {
+        "acertos": 555,
+        "total": 800,
+        "taxa": 0.69375
+      },
+      "wilson_cadeia_tolerante": [
+        0.6609464858124612,
+        0.7247016996578393
+      ],
+      "cadeia_operacional": {
+        "acertos": 641,
+        "total": 800,
+        "taxa": 0.80125
+      },
+      "cadeia_operacional_flex": {
+        "acertos": 650,
+        "total": 800,
+        "taxa": 0.8125
+      },
+      "spans_f1": 0.8680659670164917,
+      "spans_tolerante_f1": 0.9645177411294353,
+      "arestas_f1": 0.5927342256214149,
+      "abstencoes": 13,
+      "execucoes_indevidas": 128,
+      "execucoes_indevidas_operacionais": 35
+    },
+    "por_n_componentes": {
+      "1": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 140,
+          "total": 200,
+          "taxa": 0.7
+        },
+        "wilson_cadeia_exata": [
+          0.6332093162728074,
+          0.7592525531762859
+        ],
+        "cadeia_tolerante": {
+          "acertos": 157,
+          "total": 200,
+          "taxa": 0.785
+        },
+        "wilson_cadeia_tolerante": [
+          0.7229769265100339,
+          0.8362812374549242
+        ],
+        "cadeia_operacional": {
+          "acertos": 157,
+          "total": 200,
+          "taxa": 0.785
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 158,
+          "total": 200,
+          "taxa": 0.79
+        },
+        "spans_f1": 0.75177304964539,
+        "spans_tolerante_f1": 0.9219858156028369,
+        "arestas_f1": 0.0,
+        "abstencoes": 2,
+        "execucoes_indevidas": 25,
+        "execucoes_indevidas_operacionais": 18
+      },
+      "2": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 158,
+          "total": 200,
+          "taxa": 0.79
+        },
+        "wilson_cadeia_exata": [
+          0.7283538314009754,
+          0.8407158793002101
+        ],
+        "cadeia_tolerante": {
+          "acertos": 164,
+          "total": 200,
+          "taxa": 0.82
+        },
+        "wilson_cadeia_tolerante": [
+          0.7608852497127511,
+          0.8670537414057983
+        ],
+        "cadeia_operacional": {
+          "acertos": 177,
+          "total": 200,
+          "taxa": 0.885
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 184,
+          "total": 200,
+          "taxa": 0.92
+        },
+        "spans_f1": 0.9507389162561576,
+        "spans_tolerante_f1": 0.9852216748768473,
+        "arestas_f1": 0.7582417582417582,
+        "abstencoes": 0,
+        "execucoes_indevidas": 10,
+        "execucoes_indevidas_operacionais": 4
+      },
+      "3": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 98,
+          "total": 200,
+          "taxa": 0.49
+        },
+        "wilson_cadeia_exata": [
+          0.42156278331213176,
+          0.5588141232154135
+        ],
+        "cadeia_tolerante": {
+          "acertos": 140,
+          "total": 200,
+          "taxa": 0.7
+        },
+        "wilson_cadeia_tolerante": [
+          0.6332093162728074,
+          0.7592525531762859
+        ],
+        "cadeia_operacional": {
+          "acertos": 178,
+          "total": 200,
+          "taxa": 0.89
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 179,
+          "total": 200,
+          "taxa": 0.895
+        },
+        "spans_f1": 0.8640939597315436,
+        "spans_tolerante_f1": 0.9848993288590604,
+        "arestas_f1": 0.5735849056603773,
+        "abstencoes": 0,
+        "execucoes_indevidas": 34,
+        "execucoes_indevidas_operacionais": 1
+      },
+      "4": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 73,
+          "total": 200,
+          "taxa": 0.365
+        },
+        "wilson_cadeia_exata": [
+          0.301405264649268,
+          0.433682973472594
+        ],
+        "cadeia_tolerante": {
+          "acertos": 94,
+          "total": 200,
+          "taxa": 0.47
+        },
+        "wilson_cadeia_tolerante": [
+          0.40204754873265425,
+          0.5390831708499817
+        ],
+        "cadeia_operacional": {
+          "acertos": 129,
+          "total": 200,
+          "taxa": 0.645
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 129,
+          "total": 200,
+          "taxa": 0.645
+        },
+        "spans_f1": 0.8596825396825397,
+        "spans_tolerante_f1": 0.9498412698412698,
+        "arestas_f1": 0.5781990521327014,
+        "abstencoes": 11,
+        "execucoes_indevidas": 59,
+        "execucoes_indevidas_operacionais": 12
+      }
+    },
+    "por_topologia": {
+      "unico": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 140,
+          "total": 200,
+          "taxa": 0.7
+        },
+        "wilson_cadeia_exata": [
+          0.6332093162728074,
+          0.7592525531762859
+        ],
+        "cadeia_tolerante": {
+          "acertos": 157,
+          "total": 200,
+          "taxa": 0.785
+        },
+        "wilson_cadeia_tolerante": [
+          0.7229769265100339,
+          0.8362812374549242
+        ],
+        "cadeia_operacional": {
+          "acertos": 157,
+          "total": 200,
+          "taxa": 0.785
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 158,
+          "total": 200,
+          "taxa": 0.79
+        },
+        "spans_f1": 0.75177304964539,
+        "spans_tolerante_f1": 0.9219858156028369,
+        "arestas_f1": 0.0,
+        "abstencoes": 2,
+        "execucoes_indevidas": 25,
+        "execucoes_indevidas_operacionais": 18
+      },
+      "independente": {
+        "n": 191,
+        "cadeia_exata": {
+          "acertos": 147,
+          "total": 191,
+          "taxa": 0.7696335078534031
+        },
+        "wilson_cadeia_exata": [
+          0.7049555976830102,
+          0.8236793274680447
+        ],
+        "cadeia_tolerante": {
+          "acertos": 162,
+          "total": 191,
+          "taxa": 0.8481675392670157
+        },
+        "wilson_cadeia_tolerante": [
+          0.7904493146725555,
+          0.8921569479011369
+        ],
+        "cadeia_operacional": {
+          "acertos": 168,
+          "total": 191,
+          "taxa": 0.8795811518324608
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 173,
+          "total": 191,
+          "taxa": 0.9057591623036649
+        },
+        "spans_f1": 0.9203539823008849,
+        "spans_tolerante_f1": 0.9872173058013766,
+        "arestas_f1": 0.0,
+        "abstencoes": 0,
+        "execucoes_indevidas": 15,
+        "execucoes_indevidas_operacionais": 3
+      },
+      "linear": {
+        "n": 166,
+        "cadeia_exata": {
+          "acertos": 95,
+          "total": 166,
+          "taxa": 0.572289156626506
+        },
+        "wilson_cadeia_exata": [
+          0.4962299649539561,
+          0.6450782890297628
+        ],
+        "cadeia_tolerante": {
+          "acertos": 111,
+          "total": 166,
+          "taxa": 0.6686746987951807
+        },
+        "wilson_cadeia_tolerante": [
+          0.5939686810029591,
+          0.7357505782923853
+        ],
+        "cadeia_operacional": {
+          "acertos": 135,
+          "total": 166,
+          "taxa": 0.8132530120481928
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 137,
+          "total": 166,
+          "taxa": 0.8253012048192772
+        },
+        "spans_f1": 0.8806306306306306,
+        "spans_tolerante_f1": 0.9684684684684685,
+        "arestas_f1": 0.6501766784452296,
+        "abstencoes": 3,
+        "execucoes_indevidas": 35,
+        "execucoes_indevidas_operacionais": 5
+      },
+      "convergente": {
+        "n": 82,
+        "cadeia_exata": {
+          "acertos": 23,
+          "total": 82,
+          "taxa": 0.2804878048780488
+        },
+        "wilson_cadeia_exata": [
+          0.19477150045908148,
+          0.3858507245755968
+        ],
+        "cadeia_tolerante": {
+          "acertos": 47,
+          "total": 82,
+          "taxa": 0.573170731707317
+        },
+        "wilson_cadeia_tolerante": [
+          0.46521208028574057,
+          0.6745805113693667
+        ],
+        "cadeia_operacional": {
+          "acertos": 56,
+          "total": 82,
+          "taxa": 0.6829268292682927
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 56,
+          "total": 82,
+          "taxa": 0.6829268292682927
+        },
+        "spans_f1": 0.8035714285714286,
+        "spans_tolerante_f1": 0.9285714285714286,
+        "arestas_f1": 0.5013192612137203,
+        "abstencoes": 5,
+        "execucoes_indevidas": 10,
+        "execucoes_indevidas_operacionais": 1
+      },
+      "divergente": {
+        "n": 72,
+        "cadeia_exata": {
+          "acertos": 24,
+          "total": 72,
+          "taxa": 0.3333333333333333
+        },
+        "wilson_cadeia_exata": [
+          0.23534643443153785,
+          0.448203956433948
+        ],
+        "cadeia_tolerante": {
+          "acertos": 28,
+          "total": 72,
+          "taxa": 0.3888888888888889
+        },
+        "wilson_cadeia_tolerante": [
+          0.2846571438524779,
+          0.5043764500578461
+        ],
+        "cadeia_operacional": {
+          "acertos": 57,
+          "total": 72,
+          "taxa": 0.7916666666666666
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 58,
+          "total": 72,
+          "taxa": 0.8055555555555556
+        },
+        "spans_f1": 0.8888888888888888,
+        "spans_tolerante_f1": 0.9737373737373738,
+        "arestas_f1": 0.632258064516129,
+        "abstencoes": 3,
+        "execucoes_indevidas": 24,
+        "execucoes_indevidas_operacionais": 4
+      },
+      "misto": {
+        "n": 89,
+        "cadeia_exata": {
+          "acertos": 40,
+          "total": 89,
+          "taxa": 0.449438202247191
+        },
+        "wilson_cadeia_exata": [
+          0.35032388104201406,
+          0.5527366684762587
+        ],
+        "cadeia_tolerante": {
+          "acertos": 50,
+          "total": 89,
+          "taxa": 0.5617977528089888
+        },
+        "wilson_cadeia_tolerante": [
+          0.4582820759233694,
+          0.6601994746654086
+        ],
+        "cadeia_operacional": {
+          "acertos": 68,
+          "total": 89,
+          "taxa": 0.7640449438202247
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 68,
+          "total": 89,
+          "taxa": 0.7640449438202247
+        },
+        "spans_f1": 0.8852988691437803,
+        "spans_tolerante_f1": 0.975767366720517,
+        "arestas_f1": 0.6591760299625468,
+        "abstencoes": 0,
+        "execucoes_indevidas": 19,
+        "execucoes_indevidas_operacionais": 4
+      }
+    },
+    "por_decisao_indice": {
+      "executar": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 142,
+          "total": 200,
+          "taxa": 0.71
+        },
+        "wilson_cadeia_exata": [
+          0.6436252189922268,
+          0.7684597439293211
+        ],
+        "cadeia_tolerante": {
+          "acertos": 158,
+          "total": 200,
+          "taxa": 0.79
+        },
+        "wilson_cadeia_tolerante": [
+          0.7283538314009754,
+          0.8407158793002101
+        ],
+        "cadeia_operacional": {
+          "acertos": 176,
+          "total": 200,
+          "taxa": 0.88
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 176,
+          "total": 200,
+          "taxa": 0.88
+        },
+        "spans_f1": 0.9163346613545816,
+        "spans_tolerante_f1": 0.9800796812749004,
+        "arestas_f1": 0.7743467933491687,
+        "abstencoes": 2,
+        "execucoes_indevidas": 30,
+        "execucoes_indevidas_operacionais": 9,
+        "acertos_indice": 181,
+        "recall_indice": 0.905,
+        "wilson_recall_indice": [
+          0.8563983883518006,
+          0.9383368972826135
+        ]
+      },
+      "clarificar": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 112,
+          "total": 200,
+          "taxa": 0.56
+        },
+        "wilson_cadeia_exata": [
+          0.4907167533465867,
+          0.6270218074881414
+        ],
+        "cadeia_tolerante": {
+          "acertos": 138,
+          "total": 200,
+          "taxa": 0.69
+        },
+        "wilson_cadeia_tolerante": [
+          0.6228282243374195,
+          0.750010551639219
+        ],
+        "cadeia_operacional": {
+          "acertos": 159,
+          "total": 200,
+          "taxa": 0.795
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 160,
+          "total": 200,
+          "taxa": 0.8
+        },
+        "spans_f1": 0.8747474747474747,
+        "spans_tolerante_f1": 0.9737373737373738,
+        "arestas_f1": 0.5865384615384616,
+        "abstencoes": 3,
+        "execucoes_indevidas": 34,
+        "execucoes_indevidas_operacionais": 16,
+        "acertos_indice": 161,
+        "recall_indice": 0.805,
+        "wilson_recall_indice": [
+          0.7445595562538726,
+          0.8539447946559949
+        ]
+      },
+      "fora_escopo": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 100,
+          "total": 200,
+          "taxa": 0.5
+        },
+        "wilson_cadeia_exata": [
+          0.43136085960389187,
+          0.5686391403961082
+        ],
+        "cadeia_tolerante": {
+          "acertos": 125,
+          "total": 200,
+          "taxa": 0.625
+        },
+        "wilson_cadeia_tolerante": [
+          0.5561430369897816,
+          0.6891456314159018
+        ],
+        "cadeia_operacional": {
+          "acertos": 145,
+          "total": 200,
+          "taxa": 0.725
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 150,
+          "total": 200,
+          "taxa": 0.75
+        },
+        "spans_f1": 0.8114511352418559,
+        "spans_tolerante_f1": 0.9397828232971372,
+        "arestas_f1": 0.4166666666666667,
+        "abstencoes": 3,
+        "execucoes_indevidas": 31,
+        "execucoes_indevidas_operacionais": 1,
+        "acertos_indice": 160,
+        "recall_indice": 0.8,
+        "wilson_recall_indice": [
+          0.7391448134346212,
+          0.8495479907390189
+        ]
+      },
+      "nao_respondível": {
+        "n": 200,
+        "cadeia_exata": {
+          "acertos": 115,
+          "total": 200,
+          "taxa": 0.575
+        },
+        "wilson_cadeia_exata": [
+          0.5057093264785485,
+          0.6414638745648614
+        ],
+        "cadeia_tolerante": {
+          "acertos": 134,
+          "total": 200,
+          "taxa": 0.67
+        },
+        "wilson_cadeia_tolerante": [
+          0.602166847737769,
+          0.7314257412939605
+        ],
+        "cadeia_operacional": {
+          "acertos": 161,
+          "total": 200,
+          "taxa": 0.805
+        },
+        "cadeia_operacional_flex": {
+          "acertos": 164,
+          "total": 200,
+          "taxa": 0.82
+        },
+        "spans_f1": 0.8703517587939699,
+        "spans_tolerante_f1": 0.964824120603015,
+        "arestas_f1": 0.5645161290322581,
+        "abstencoes": 5,
+        "execucoes_indevidas": 33,
+        "execucoes_indevidas_operacionais": 9,
+        "acertos_indice": 168,
+        "recall_indice": 0.84,
+        "wilson_recall_indice": [
+          0.7828592983793289,
+          0.8843258796841297
+        ]
+      }
+    },
+    "decisoes_componentes": {
+      "executar": {
+        "total": 879,
+        "acertos": 746,
+        "associados": 749,
+        "acertos_associados": 746,
+        "recall": 0.8486916951080774,
+        "recall_condicionado": 0.9959946595460614
+      },
+      "clarificar": {
+        "total": 351,
+        "acertos": 295,
+        "associados": 308,
+        "acertos_associados": 295,
+        "recall": 0.8404558404558404,
+        "recall_condicionado": 0.9577922077922078
+      },
+      "fora_escopo": {
+        "total": 373,
+        "acertos": 317,
+        "associados": 328,
+        "acertos_associados": 317,
+        "recall": 0.8498659517426274,
+        "recall_condicionado": 0.9664634146341463
+      },
+      "nao_respondível": {
+        "total": 397,
+        "acertos": 339,
+        "associados": 352,
+        "acertos_associados": 339,
+        "recall": 0.853904282115869,
+        "recall_condicionado": 0.9630681818181818
+      }
+    },
+    "seletivo": {
+      "politica": {
+        "limiar_confianca": 0.75,
+        "max_componentes_aceitos": 4,
+        "acao_fallback": "clarificar"
+      },
+      "total": 800,
+      "aceitos": 452,
+      "cobertura_seletiva": 0.565,
+      "acertos_cadeia_aceitos": 371,
+      "precisao_cadeia_aceitos": 0.8207964601769911,
+      "risco_cadeia_aceitos": 0.17920353982300885,
+      "intervalo_wilson_precisao_aceitos": [
+        0.7827821526281826,
+        0.8534039475792403
+      ],
+      "acertos_cadeia_tolerante_aceitos": 408,
+      "precisao_cadeia_tolerante_aceitos": 0.9026548672566371,
+      "precisao_cadeia_operacional_aceitos": 0.9269911504424779,
+      "execucoes_indevidas_brutas": 128,
+      "execucoes_indevidas_pos_politica": 35,
+      "execucoes_indevidas_aceitos": 35,
+      "taxa_indevidas_aceitos": 0.07743362831858407,
+      "execucoes_indevidas_operacionais_brutas": 35,
+      "execucoes_indevidas_operacionais_pos_politica": 16,
+      "execucoes_indevidas_operacionais_aceitos": 16,
+      "taxa_indevidas_operacionais_aceitos": 0.035398230088495575,
+      "contagem_motivos_roteamento": {
+        "aceito": 452,
+        "baixa_confianca": 315,
+        "absteve_modelo": 13,
+        "excesso_componentes": 20
+      }
+    }
+  },
+  "modo_avaliacao": "checkpoint_congelado_offline",
+  "melhor_epoca_checkpoint": 13
+}

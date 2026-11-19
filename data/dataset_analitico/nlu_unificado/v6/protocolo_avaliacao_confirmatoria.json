@@ -1,0 +1,51 @@
+{
+  "versao": "1.3.0",
+  "hashes": {
+    "config": "76f3b6e4ee19cef9cdee27ebb1acdc8339ed795a97fc17d61f1878bc64842b8d",
+    "tokenizer": "4d94eba9ab0a7d90459ab12fd8125f37ed111bdd4c6a71ebf91a694bcc2ba582",
+    "tokenizer_config": "f5488e40f66f1d59c89d9f2eb51392ebc978d4096e3f33c66d30b2cb4b22c2e8",
+    "special_tokens_map": "14312eab40fcda429ecbe9b548bfdcf18b051c534e12970c6a8e86ae759cd885",
+    "modelo_config": "698fe516bdf775a11b80bd69b82c01e440ef1b8c2d17b6aa0ff22b9c74a48df9",
+    "codigo": "32a868a5af24ccee875d7b22ee8a084448141040a4fdfe60c4dfe706aaf9eb4d",
+    "catalogo": "d935c968449f61f9ea9325b023300e4bf3ca10e09cf3119bd8568ebb26cf746c",
+    "checkpoint": "c39f093c528a5d6090a9d68c87aba98fd84a1e0d9828d673b5675da15c5f8a98",
+    "manifesto": "53cda4f49063b979aa579b311a9378ab2a83c236338b1c41f213344a3d8ceca5"
+  },
+  "limiares": {
+    "bio": 0.5,
+    "decisao": 0.5,
+    "dependencia": 0.5,
+    "margem_dependencia": 0.05
+  },
+  "sha256_limiares": "048075388c6cb4f50bac5e4b3fd7adee879a9647011e7d82c9d58ded4d11cc23",
+  "politica_seletiva": {
+    "limiar_confianca": 0.75,
+    "max_componentes_aceitos": 4,
+    "acao_fallback": "clarificar"
+  },
+  "sha256_politica_seletiva": "b53ecd7e00d6b7c8a6026fcbdd5befed207d6b8cac75eec8edde189d7ac25e99",
+  "desenho_amostral": {
+    "plano": {
+      "desenho": "estratificado_srs_sem_reposicao",
+      "metodo": "hoeffding_serfling_bonferroni",
+      "margem": 0.01,
+      "alpha": 0.05,
+      "n_por_decisao": {
+        "executar": 200,
+        "clarificar": 200,
+        "fora_escopo": 200,
+        "nao_respondível": 200
+      },
+      "N_por_decisao": {
+        "executar": 200,
+        "clarificar": 200,
+        "fora_escopo": 200,
+        "nao_respondível": 200
+      },
+      "sha256_catalogo_canonico": "d63ed95691f65c6555f4c40a2dfeb1d199f2daf39cd0b7d51b47987cebf0cfeb"
+    },
+    "semente": 20261118,
+    "ids_secundarios": []
+  },
+  "nota_dimensionamento": "Censo finito integral da reserva_confirmatoria_v6 saneada a partir da v5 (n=N=200 por classe, 800 famílias totais)."
+}

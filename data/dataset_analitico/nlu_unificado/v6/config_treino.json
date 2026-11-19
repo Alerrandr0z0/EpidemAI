@@ -1,0 +1,385 @@
+{
+  "modelo": "Itau-Unibanco/NorBERTo-base",
+  "revisao": "db73446f89c96044863ea05a39f680524b84bccb",
+  "epocas": 15,
+  "paciencia_epocas": 5,
+  "tamanho_lote": 16,
+  "acumulacao": 1,
+  "amp": true,
+  "taxa": 3e-05,
+  "taxa_cabecas": 0.00015,
+  "weight_decay": 0.01,
+  "warmup_proporcao": 0.1,
+  "decaimento_cosseno": true,
+  "clip_grad_norm": 1.0,
+  "limite": 384,
+  "orcamento_tokens": 4096,
+  "semente": 42,
+  "cabecas_v5": true,
+  "cabecas_v6": true,
+  "usar_crf": true,
+  "decodificacao_dag": true,
+  "absorver_spans_ponte": true,
+  "fallback_por_componente": true,
+  "encoder_dropout": 0.1,
+  "label_smoothing_decisao": 0.05,
+  "label_smoothing_dependencia": 0.05,
+  "pesos_perda": {
+    "bio": 1.0,
+    "decisao": 1.0,
+    "dependencia": 1.2
+  },
+  "pesos_classes_bio": [
+    1.0,
+    2.0,
+    1.2
+  ],
+  "pesos_classes_decisao": [
+    1.0,
+    1.15,
+    1.15,
+    1.2
+  ],
+  "pos_weight_dependencia": 2.0,
+  "p_spans_previstos": 0.35,
+  "epoca_inicio_spans_previstos": 2,
+  "jitter_spans": 0.1,
+  "candidatos_limiares": [
+    {
+      "bio": 0.45,
+      "decisao": 0.4,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.4,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.4,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.4,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.4,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.4,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.5,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.5,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.5,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.5,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.5,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.5,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.6,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.6,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.6,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.6,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.6,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.45,
+      "decisao": 0.6,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.4,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.4,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.4,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.4,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.4,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.4,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.5,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.5,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.5,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.5,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.5,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.5,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.6,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.6,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.6,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.6,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.6,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.55,
+      "decisao": 0.6,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.4,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.4,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.4,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.4,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.4,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.4,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.5,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.5,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.5,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.5,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.5,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.5,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.6,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.6,
+      "dependencia": 0.45,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.6,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.6,
+      "dependencia": 0.55,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.6,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.65,
+      "decisao": 0.6,
+      "dependencia": 0.65,
+      "margem_dependencia": 0.1
+    },
+    {
+      "bio": 0.5,
+      "decisao": 0.5,
+      "dependencia": 0.5,
+      "margem_dependencia": 0.05
+    },
+    {
+      "bio": 0.5,
+      "decisao": 0.5,
+      "dependencia": 0.5,
+      "margem_dependencia": 0.1
+    }
+  ]
+}
