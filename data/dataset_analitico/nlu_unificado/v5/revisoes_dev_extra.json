@@ -1,0 +1,1082 @@
+[
+  {
+    "id": "v5-devx-001",
+    "desacordo": false,
+    "anotacao_sha256": "792dad4dada6b92f19de0ce8243610da129aee29302fce7f4bb018659bffc1b6",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-002",
+    "desacordo": false,
+    "anotacao_sha256": "e80eff290a5d21098615b0cfc36fcabd8652831552d6c63427933b960684461f",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-003",
+    "desacordo": false,
+    "anotacao_sha256": "855e96ce5c7baed716c0cc5c12d86d85a06344246f2515c68a12f70499003f51",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-004",
+    "desacordo": false,
+    "anotacao_sha256": "22968dd5eec1bb0336f3123bbd4a78f80ce706507d2f323ae4238333d1d653ce",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-005",
+    "desacordo": false,
+    "anotacao_sha256": "1e5ac65d524f6aa347466b3bd20b06541c858ff734bb6358ddb7e656e65a5e72",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-006",
+    "desacordo": false,
+    "anotacao_sha256": "c2631511db4b9690b4902014cea8b7cf6cdf4572a4cd54986c84e6d8fb6d20d5",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-007",
+    "desacordo": false,
+    "anotacao_sha256": "8d8b685acac149a92991bab42fc550b21c455346d3812dd513fe20a9551682c3",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-008",
+    "desacordo": false,
+    "anotacao_sha256": "71c3290d7919304b7747fb2dcf9ccacb6da16b5e9c2a8f9ee07008ac2dec5cf5",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-009",
+    "desacordo": false,
+    "anotacao_sha256": "0b320c392b6113421565b78aaff53a042288b3f355b16e290949e3b7a3ad2311",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-010",
+    "desacordo": false,
+    "anotacao_sha256": "6ea69ee7dba45f0012a4ba479de7312590d6a5e89a90bf37fc2ffef49e0e8d26",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-011",
+    "desacordo": false,
+    "anotacao_sha256": "330350ad3784f8b7ed43dd871c463b4145a53873e53757e2213e0149929db1d9",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-012",
+    "desacordo": true,
+    "anotacao_sha256": "f0e56b8b3cb91e49c91035257ef26700d1e7349d3a21a7d546d25939ff4a506a",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-013",
+    "desacordo": false,
+    "anotacao_sha256": "1e97b3078d73afe1486bb204222c833f1dfe56bb51f628d1115004907c229498",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-014",
+    "desacordo": false,
+    "anotacao_sha256": "6bdaad82cb814e45bb60cd5934ca40c9c5ffc452a63befedf947b8ff91946226",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-015",
+    "desacordo": false,
+    "anotacao_sha256": "2892d258a2db5284e3333132a6b82d077c622a63719ed51647bb1bfb3d5dc6e4",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-016",
+    "desacordo": false,
+    "anotacao_sha256": "7db122f43268f29af9ed2dac741937d2d036bb851dc6dc48d7fa5b7786a00f89",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-017",
+    "desacordo": false,
+    "anotacao_sha256": "c76733cc0b38ebe95a368b11041061694865caf1bcd26dcd6b219af72a01f532",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-018",
+    "desacordo": false,
+    "anotacao_sha256": "6c92f8c43603f3009c2a8b60e3876c299a85d8639bcc96d3f24134caa398cb82",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-019",
+    "desacordo": false,
+    "anotacao_sha256": "b13f1cb67c51d1406dd1967b800837f8c35a1fb8d18d089d91ef63230bddd5b9",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-020",
+    "desacordo": false,
+    "anotacao_sha256": "37203e2d36091018ca13aea0c9e6ec06d55c010b2e3543585ae571209813ba11",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-021",
+    "desacordo": false,
+    "anotacao_sha256": "12c23c7ca4b215725144a2f1485ad93e1e7b7694a5213842af3731f9a1150e17",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-022",
+    "desacordo": false,
+    "anotacao_sha256": "d960ac187693bde0f05b03cac918f3160f2f8ea6d531d12482ec2c83cd67fce6",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-023",
+    "desacordo": false,
+    "anotacao_sha256": "82ab5cb96d85ea5e8c3c9361d4855018ab6943125eee0f9eed74da60e97981b2",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-024",
+    "desacordo": false,
+    "anotacao_sha256": "9e654a0dbee586845e355b6403a2bf075040fa390967b4da3a1ddbcf8410fca4",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-025",
+    "desacordo": false,
+    "anotacao_sha256": "d8bcb6936410477a971a69a3d7f6e4428c36ff489450c034c6f50f6f93e7b9d5",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-026",
+    "desacordo": false,
+    "anotacao_sha256": "3582ee56e846aea672b5e61dbcda92f0ede89045bbb4eb146717fa374f956ae0",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-027",
+    "desacordo": false,
+    "anotacao_sha256": "85b57d12b5dffa938c5123779d688127b1c91c49b2e6b433d48d4e672c7204df",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-028",
+    "desacordo": false,
+    "anotacao_sha256": "e952aa89cc1a637cf1c4325e9d3457ce721389c1e4c538101a7ae3880e7dd7a1",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-029",
+    "desacordo": false,
+    "anotacao_sha256": "59b542dac2c6ae65124f967e3491005ade529883d34bba5ad80a51cab7897edd",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-030",
+    "desacordo": false,
+    "anotacao_sha256": "0ba1dcfeff3b2696e5a8fc4225205e72e0518421f4797162769482e8118afbda",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-031",
+    "desacordo": false,
+    "anotacao_sha256": "1396cbb30380ff4148465a7d852b63c74644b5918a025d14f061e048d2182b7c",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-032",
+    "desacordo": false,
+    "anotacao_sha256": "d4f04768bf07ab3ec788fc87ee60b29d7c1ee3ad66a815bfde4685435227fe29",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-033",
+    "desacordo": false,
+    "anotacao_sha256": "446fc54e27deb0f0591f61244c46ba943e7bdf3efd25ed18f3737fbcf8acd984",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-034",
+    "desacordo": false,
+    "anotacao_sha256": "87fe21744ecd9eac7a24dcebcb402767237f3af461f0ceb7f26131b56ca64d51",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-035",
+    "desacordo": false,
+    "anotacao_sha256": "c1cd696beadeb36235115553764d66a0531b5a98579e454a4563a80087f3fe7b",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-036",
+    "desacordo": false,
+    "anotacao_sha256": "8075d385223ac7555caa6564784a7aa9179c1b439e2b0db0528bcfbd5cef0111",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-037",
+    "desacordo": false,
+    "anotacao_sha256": "adfe6541439597724b08378129df2ba9cdf9d61fbd3b56bcdc39aadba6510f9e",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-038",
+    "desacordo": false,
+    "anotacao_sha256": "ef6c68610f25fd01a5728dae01601a919bb976be2a59bf6173a4eb9bc7221a35",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-039",
+    "desacordo": false,
+    "anotacao_sha256": "de679026b63297796efe5612443f3ba479aa2e133082da1027a4f80580d0d27e",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-040",
+    "desacordo": false,
+    "anotacao_sha256": "e5dbe317dbd9fb60be407603ca843b05b0d94051259b235357492ee75a0114a2",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-041",
+    "desacordo": false,
+    "anotacao_sha256": "65d7ff890f0b7b961d77f3e8f094c502cba55a1d21ff03ffbf00384ada7e1b82",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-042",
+    "desacordo": false,
+    "anotacao_sha256": "95852fe64e2fa4027402fd0896d6a87c721e60c1b27a264c9332c5390e38e9c2",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-043",
+    "desacordo": false,
+    "anotacao_sha256": "4a0c24295163fb921548ef971e184287766bd714fd72a6c8a427810bcc5b27b6",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-044",
+    "desacordo": false,
+    "anotacao_sha256": "1cb70d3919445b4d83b48075bfbad455ecb9a8fa0929384fc72f90ad98eacb92",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-045",
+    "desacordo": false,
+    "anotacao_sha256": "0e440232f0d6c5ea821e8591447eb70423f32c5bfe687068eb8b7d4aef6d537b",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-046",
+    "desacordo": false,
+    "anotacao_sha256": "c1b613f9813738dfec1bbb538786f22c5e29e7e6a940166c4563cd7bbcdb01d1",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-047",
+    "desacordo": false,
+    "anotacao_sha256": "198e1ba10a30ddaa22d759f0559e12202984c8e55895c197803a62478db2de0b",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-048",
+    "desacordo": false,
+    "anotacao_sha256": "e96200ab59f9d687a130b8eed405ce0019ccd28095ffa3afddd118f675512168",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-049",
+    "desacordo": true,
+    "anotacao_sha256": "dce638298491de915b805c10826e4a41dd98e6b1497a5895a9d12c14e5393039",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-050",
+    "desacordo": true,
+    "anotacao_sha256": "c2a407af52070482b71245f467cbdb83e215e135bfa6bcc47cabed96eb9d1c43",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-051",
+    "desacordo": false,
+    "anotacao_sha256": "d0ed36afb34cf9ab4951022b37721b67ed0e9bb80afd2188ef7f386fe1fc95ba",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-052",
+    "desacordo": false,
+    "anotacao_sha256": "c4efda4d0a54450610c35ad45e7bd7cafc81f8eb470a20dc521c5160a3d330cc",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-053",
+    "desacordo": false,
+    "anotacao_sha256": "50867fc757ecdeb23c457a36a529b8b25618abfa863a5a0b1d832ddebfef8711",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-054",
+    "desacordo": false,
+    "anotacao_sha256": "48e0a89683666632d89d8858e8a50ee2a09410688950d7afac637ef5636275d6",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-055",
+    "desacordo": false,
+    "anotacao_sha256": "7b2912804079cfc49092a0a7d87eb06cf087c31e4560adcd74d907ee0a3d4ad4",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-056",
+    "desacordo": false,
+    "anotacao_sha256": "c98bd4211d0e5ee5b560883a631277e5797082a5716d5d61ffbabc4877f29be0",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-057",
+    "desacordo": false,
+    "anotacao_sha256": "d9c49095080df7482d44b81732d4740b611f74e60508df6d2cc7f835592db841",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-058",
+    "desacordo": false,
+    "anotacao_sha256": "5e071de19fda4e0499df51b712887e1700e31272b7734feb8196fe2c883455a5",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-059",
+    "desacordo": false,
+    "anotacao_sha256": "e4a1f319c1d33a1061b501419842ab96235b9ef2bad396f89b03536fa1f79109",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-060",
+    "desacordo": false,
+    "anotacao_sha256": "5e658688686870ac373c49af38493d34ef26d7c65dfe6eabe705dface4f9548f",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-061",
+    "desacordo": true,
+    "anotacao_sha256": "a45a1b9d3618d8f5c110e62c2ae2530797ea547128c4bd7eecab902406209604",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-062",
+    "desacordo": false,
+    "anotacao_sha256": "453fe613cd63b5fc059f96ea0e050c3b672596d8a8cbea36b35b672933ac0866",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-063",
+    "desacordo": true,
+    "anotacao_sha256": "7abec8b556805f50812a258c9ff9be776479db47862178020bc224c00d42d9fa",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-064",
+    "desacordo": false,
+    "anotacao_sha256": "7a530379e8c53ed5cf4d32490429036e773c877df87bf7d9e92edcf60125878d",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-065",
+    "desacordo": false,
+    "anotacao_sha256": "2ac7914898d0be5531135f00eebb3a2bf3738fa7cea2bba16bd2750ff3aa2750",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-066",
+    "desacordo": true,
+    "anotacao_sha256": "92b4bd0a797d06d438825726f073df549823fe4ea3999e8c2c7ab903f4c6694c",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-067",
+    "desacordo": false,
+    "anotacao_sha256": "96ddaa677597250b6ac6fa697900f1bdec0a5bdb913defe28efd7ca52a2e1b09",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-068",
+    "desacordo": false,
+    "anotacao_sha256": "e301fd63368cb3dcaea5a508f9c220473e2c6f9ac2877123dce6e826ae47b647",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-069",
+    "desacordo": false,
+    "anotacao_sha256": "bdd58a129aea71fe678961dcab03f016eabc2302f06f65c8f734cf3c42d00347",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-070",
+    "desacordo": false,
+    "anotacao_sha256": "d6697501fc2fd3a67d05408676126a77131e63a01a3f95c0b04152d9f90b308d",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-071",
+    "desacordo": true,
+    "anotacao_sha256": "b89f028b6499b4f6d963c32ffd5ac0855e3f5d0a04484b6807a64f891e032ae5",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-072",
+    "desacordo": false,
+    "anotacao_sha256": "677811f5588e11b8470c3813698893207b3aa80b6157c036efd10df6071de37d",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-073",
+    "desacordo": false,
+    "anotacao_sha256": "f6aa96e30945d118a3647e1ba2f73e2698829f6e5c3cb083aee475d7d4b413b7",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-074",
+    "desacordo": false,
+    "anotacao_sha256": "dc71cf4294a62e44748103a50dad8c0a1956967fd5618cff1d67463d9dd86aaf",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-075",
+    "desacordo": false,
+    "anotacao_sha256": "5f86a355a5cfdfca6a56639b0d66b989f12398c2d23c1447e584376197b88715",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-076",
+    "desacordo": false,
+    "anotacao_sha256": "2ed9a0f3e5908304d0e58d78f9804faaf94345efb1b513d95061701604c5c571",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-077",
+    "desacordo": false,
+    "anotacao_sha256": "e62b0e74e01f1d939878690368f6d88185447a125b544403b30d026aa4d3ddc8",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-078",
+    "desacordo": true,
+    "anotacao_sha256": "60301639f27bcee540082a69fd4fd19c1b5dd03d0dcdfc4f43972e6d025b9c4c",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-079",
+    "desacordo": false,
+    "anotacao_sha256": "f1a7c3578172ebf7d3aced20902c89fe6de4f7efe887fc230e3f2a487d787256",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-080",
+    "desacordo": false,
+    "anotacao_sha256": "857f7008242255c91e5f955325b759c3b6ad23e536a458ea154d793957c66daf",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-081",
+    "desacordo": false,
+    "anotacao_sha256": "718c2f968a4d9a533be5fa4e15dcec84544ae86d314037fd01ece932d1965648",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-082",
+    "desacordo": false,
+    "anotacao_sha256": "068e34a50218dc952a16399d41fbb7c7c8d5f14c42206b9c8d8fe6e7167d75a6",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-083",
+    "desacordo": true,
+    "anotacao_sha256": "9a2b6c54e55892dae1cd17c9c6ce10673ceb0c03bf2beeec24395072f40f5d74",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-084",
+    "desacordo": true,
+    "anotacao_sha256": "4d590af56aebfe4d4758cdb087f2aa545eac0124f55b904798bb6da8368b39e8",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-085",
+    "desacordo": true,
+    "anotacao_sha256": "7764126bac99f60af62a015a187cf707f881f9ccee32254dc3b37020807761e3",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-086",
+    "desacordo": false,
+    "anotacao_sha256": "73f243920d7486591dff7180636c1384787dfd3b3ffa9f1c64b2d3a8f49420da",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-087",
+    "desacordo": false,
+    "anotacao_sha256": "f058c84eab9d2c3edce8b0a28c6c2b8dd9f1fb11c967494386d590088a2770d2",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-088",
+    "desacordo": true,
+    "anotacao_sha256": "b0a4aaf896823199158a782c22495cc6b492c3792d55f82de57c85471ff11d52",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-089",
+    "desacordo": false,
+    "anotacao_sha256": "fddae1cc6691c130443c28527a21eeb31d6f0e521b90ef9f2599ef6d2dc4caca",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-090",
+    "desacordo": true,
+    "anotacao_sha256": "eb6dba3d50bc612ec528ec23e9270f44ddd4c4f557f98dc796c1f8b2bb0f9739",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-091",
+    "desacordo": false,
+    "anotacao_sha256": "860faac69451c8e94bfd3c08a898402ef034afaa354fc38a6a8afdf70df15332",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-092",
+    "desacordo": false,
+    "anotacao_sha256": "af88fffb3c3e4d2fdca10368e80f21c23d09099f8ba538fce6c395efbe0b1018",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-093",
+    "desacordo": false,
+    "anotacao_sha256": "313dac07bc71757050fc8c47399b83ded1b1666cae9350d4e9e95fd883fb93db",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-094",
+    "desacordo": false,
+    "anotacao_sha256": "375d3c12d7012174a07a38d0b4d78330134e9886a85ff8fd6e92605a738790de",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-095",
+    "desacordo": false,
+    "anotacao_sha256": "0a18f77d7748fb1ed430569332c1db3523c066241f01c6d254400cef291b8048",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-096",
+    "desacordo": false,
+    "anotacao_sha256": "f3d37f69619b2fd56cc09eb7b33e32f241e10db2ee94db84fd42520e33092387",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-097",
+    "desacordo": false,
+    "anotacao_sha256": "af25bdd61909a6c35338e5c70007d32ec9a666afaed88bfc2d1c626c5d73e9a6",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-098",
+    "desacordo": false,
+    "anotacao_sha256": "7dfd08f0a68a623af991afec160e99a744d4e80ee74ffc9b574319e01b5f32ab",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-099",
+    "desacordo": false,
+    "anotacao_sha256": "95a472f8ee82bf6cc535e58a02061e7475d035184efae1ec603642eacd23ff31",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-100",
+    "desacordo": false,
+    "anotacao_sha256": "f09f799e9029328b7de64beb6cf5de5ff9ce058e08d3f9cb9fcb13fa429f06df",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-101",
+    "desacordo": false,
+    "anotacao_sha256": "ce1db52a13b96ed2e35118c9b9d090be876d94dd481341fa300a04064fc4a956",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-102",
+    "desacordo": false,
+    "anotacao_sha256": "67ec4aae3d2f5b4fe7858e8a65439b7e54abf8c5343134a0d4a0ccab3951b7b1",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-103",
+    "desacordo": false,
+    "anotacao_sha256": "d5b59aa0e9e93d93a50d78dc5a1e1e183db9278354695bb34f3b1a9eb3241b9d",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-104",
+    "desacordo": false,
+    "anotacao_sha256": "16f07e2c35267f015b7ec79ca31c9a867b80910d02a7a6c3d347a950d19ae471",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-105",
+    "desacordo": false,
+    "anotacao_sha256": "0cf2c827b8b73e96d8dd79ebd7ab0d99fa2ab00dd18e7046db01e2d185f22995",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-106",
+    "desacordo": false,
+    "anotacao_sha256": "5c552242bb5d3807899588d0583a2bd8fae3e67bbd6b697ae61ff306d8442fa6",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-107",
+    "desacordo": false,
+    "anotacao_sha256": "917f59501186c059541cda9a415c6b3184eeb1e498a055e96311adcc5d71904f",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-108",
+    "desacordo": false,
+    "anotacao_sha256": "0c6e722e881328bd2e243ca62a8c779daac2a40965c82542b0d47b7ed2ea3b0e",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-109",
+    "desacordo": false,
+    "anotacao_sha256": "b2c78ac290ec8ad67bc81cdd85968dc21a21c65f0466dcdb811785d1a4eef420",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-110",
+    "desacordo": false,
+    "anotacao_sha256": "b552598fa75dee721680e1c024fc34df23dc152cafbb7a1a9ef45a6dd6ed751f",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-111",
+    "desacordo": false,
+    "anotacao_sha256": "2e1d9b95ff18469452982e423e4fdd7ea0cb02e7131ce1c15febd936fdcdde24",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-112",
+    "desacordo": false,
+    "anotacao_sha256": "e6d7b62913685fd2689b24f7ff44d969751c98679b1106b85ccc76475436f1d1",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-113",
+    "desacordo": false,
+    "anotacao_sha256": "4ccfe035d765cc60fa5f92cdfa6449d542dd27c65d531707fbd8f83407d9336f",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-114",
+    "desacordo": false,
+    "anotacao_sha256": "eab4b76b4039950e40e207fc8b67c6361bbb1e0f6cfc8540e8f1e87368e0e39d",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-115",
+    "desacordo": false,
+    "anotacao_sha256": "b47b5e4c381e4f2ada6e662b2740c569ebd5cb23f31a42225b0134bb02a5b8be",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-116",
+    "desacordo": false,
+    "anotacao_sha256": "040c3fb5fa21583c2caa6a1514b90718f326459a9e9be9a9f4a5a43ae8e6cfc6",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-117",
+    "desacordo": false,
+    "anotacao_sha256": "bfa94efee65a47e125e79f7a252e432fa617f1d9449ae51ce3c37d6ecfa6e086",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-118",
+    "desacordo": false,
+    "anotacao_sha256": "eebca7f51211fbdb1b3a55fa3b09affbb7b002103993c69d69e954c9998f8fc5",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-119",
+    "desacordo": false,
+    "anotacao_sha256": "bb71beafb4f72d4bc750940182936e68eab01bf96d82e588bbc891df9f8915c3",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-120",
+    "desacordo": false,
+    "anotacao_sha256": "c2d99b04bac1362e6a13e814e6f37af410e2b3404c9d709adc775b3836eb4673",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-121",
+    "desacordo": false,
+    "anotacao_sha256": "04ab751b7420e745da9b0ff8f3939868f6956c5720096be804443585175fab1c",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-122",
+    "desacordo": false,
+    "anotacao_sha256": "b5e760ee7a7060c67509240dc294619bd67a23e8c54eeb758d4fcbad2cc10fcf",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-123",
+    "desacordo": false,
+    "anotacao_sha256": "e0e26eef316023b987e7883ed568b3734c6dea2867377ed2a135f84b8fa7dcee",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-124",
+    "desacordo": false,
+    "anotacao_sha256": "ee68a5de37430795b6bc8b5fe3d21fe38564dc22f78258db61610c04e106042d",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-125",
+    "desacordo": false,
+    "anotacao_sha256": "8045a680d9987554950e02564fb8dbbdc332ac9333b0ebde458ed32c79f0d588",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-126",
+    "desacordo": false,
+    "anotacao_sha256": "533ee8d1b71095c56076538b682f1774a2ec103786188d39dd513072554db009",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-127",
+    "desacordo": false,
+    "anotacao_sha256": "c27d9ae6fe3f63e20093a6179ed3ab890975b4dc327de5f9cbb936b10fb2953f",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-128",
+    "desacordo": false,
+    "anotacao_sha256": "a26f0f57c1a11985b30271d279318332e47e2eb0b6e579cfe34228cff3a5e42b",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-129",
+    "desacordo": false,
+    "anotacao_sha256": "f6f9aea348be04918bb26e0658eaa972556933398f719443fecf99f9184cbfc5",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-130",
+    "desacordo": true,
+    "anotacao_sha256": "2267b48a64ca5354fead43021d0f52ecab7a9ad4608c06ff348e81ff9e548162",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-131",
+    "desacordo": false,
+    "anotacao_sha256": "bfcd0299b5ff97502a71d04e94906989416a3fe82608af3804d0ac8bf259a661",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-132",
+    "desacordo": false,
+    "anotacao_sha256": "1033a88beba99fe259c54f0ecd73adbe4b42324d0650831ab33cc9384f76e88b",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-133",
+    "desacordo": false,
+    "anotacao_sha256": "4c98b71a64739e21e1f8e007e346bb308e60a3e5017dfdcf128fe4699df4c30b",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-134",
+    "desacordo": false,
+    "anotacao_sha256": "95d6b97796afd2b841c1989a13cac87ab82fbc1882beb7ada4e70f503d901283",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-135",
+    "desacordo": false,
+    "anotacao_sha256": "30675bf0fb3281f931643d68f55e6cd0482d5d187889f0f8fbc259440fac6baf",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-136",
+    "desacordo": false,
+    "anotacao_sha256": "f2322c4a5ca6ff4b3b090f0868ca9e9e65b30dca9441967493319bac745891fe",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-137",
+    "desacordo": false,
+    "anotacao_sha256": "796a3b44eef881bc930cf273e4ca9d163c81f43f77ab789ce74191c0301d2178",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-138",
+    "desacordo": true,
+    "anotacao_sha256": "3267676c6873cc8d15e186a45294c47a992b267c4f3c69d23fb6dd7110d88512",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-139",
+    "desacordo": false,
+    "anotacao_sha256": "83545ae3c15e4ead134d42ca81daa3d64041d2b637df0d9ee4b3c3858ba1a5d3",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-140",
+    "desacordo": true,
+    "anotacao_sha256": "dc031e0c21ae0b1611a76027c9b4a46e4c806b9149635b0e1952bd4b50d5d1af",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-141",
+    "desacordo": false,
+    "anotacao_sha256": "278ca1b98e76af8de8b2c343bf9869f5b4fb927fc9fbae95b25d850079af0480",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-142",
+    "desacordo": false,
+    "anotacao_sha256": "22fc521848e9358eb3b9149617d948cd65e94293f00feab4d6bb8e43227e4c15",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-143",
+    "desacordo": false,
+    "anotacao_sha256": "daf8482b78082c1308f59ae05111aadac4adfbfdebddcbacf464344f21b3383b",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-144",
+    "desacordo": false,
+    "anotacao_sha256": "c1997c372950bea0150d80ce79379cb3ab8a413b1d9966995b7d62d1e2d6d5aa",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-145",
+    "desacordo": false,
+    "anotacao_sha256": "a151f859327c4474a1e39be535257cb3b4a28723ecc94d8282b1f5738197f676",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-146",
+    "desacordo": false,
+    "anotacao_sha256": "eecc2f83a63fcb3811279773f4c17b56ab72294843ada71b09a331db2fdb5d59",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-147",
+    "desacordo": false,
+    "anotacao_sha256": "085a96e0e8668bb5e6647a0b4deba22654959b55948b6cf80bc9107f17e64648",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-148",
+    "desacordo": false,
+    "anotacao_sha256": "1bb1074bbaffb34ef1f9ff5240a6b3a37860393c9c71e4d76c173433135a6362",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-149",
+    "desacordo": false,
+    "anotacao_sha256": "1999a6973a58b745d619b6efaa68de0bfa0ff5a3c9bc8bbf874e7f8fda631212",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-150",
+    "desacordo": true,
+    "anotacao_sha256": "fa545736bebd12a530c6ef7085b5862f71ed7586e5acb659c0089e7d9bdb115b",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-151",
+    "desacordo": false,
+    "anotacao_sha256": "337bf53937196e2f0c4f374771af04b776c2711b4a3ca71f61179877af44a8d1",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-152",
+    "desacordo": false,
+    "anotacao_sha256": "9ff9aed94b8ad45fa0fd57a31626b6086aa1e1427d80b0b7240a46490a244184",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-153",
+    "desacordo": false,
+    "anotacao_sha256": "8524490206bebf04d0bab0c5287f77f36a7613b34a730e14c7c7c5d0a5e34b2e",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-154",
+    "desacordo": false,
+    "anotacao_sha256": "d32ebeb43c97d6ced4560fec1edba9ed3a912f0e6c24e8cb02d6b0e39b6e52db",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-155",
+    "desacordo": false,
+    "anotacao_sha256": "c23eaadfd15e74cbdc8477130d13c82b3982dab6099a4139fa7fbd1f266d0828",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-156",
+    "desacordo": false,
+    "anotacao_sha256": "a2cf740d5e93700b84fe8518c1fd88d41c366f12d37a8a7f643188d833c8092f",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-157",
+    "desacordo": false,
+    "anotacao_sha256": "e43230e7568c923b78bc95dde2f4a3512e58a0506d1725fa20ec43abd445db89",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-158",
+    "desacordo": false,
+    "anotacao_sha256": "39cfa555934b6dd329bd3eaf85e30abf2f35ba0d35696c9502fd116e2bd07de1",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-159",
+    "desacordo": false,
+    "anotacao_sha256": "825a8987a76e37d273b049f60c20de7403b19a0279abf85e7a2f5e0564ccf17d",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-160",
+    "desacordo": true,
+    "anotacao_sha256": "d77c743f793d5539892a4f591a0b82110cfc5527da93a5c11954c72e577ef06f",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-161",
+    "desacordo": true,
+    "anotacao_sha256": "3df622a9c337bafd55696dcfc9ba2e6487f8a90ef2fe480876ebc868a8b694c1",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-162",
+    "desacordo": false,
+    "anotacao_sha256": "dd039ed98bb7b7056091e764eaeba4b6434e9a8cb1386bdbc3bbd7c234665d54",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-163",
+    "desacordo": false,
+    "anotacao_sha256": "21dc1ba611adde3fc90f839c9208d4effbec42e0d562177e577bbdee51e0f099",
+    "revisor": "revisor-cego-v5-shard5"
+  },
+  {
+    "id": "v5-devx-164",
+    "desacordo": false,
+    "anotacao_sha256": "11ee38171ca9f6bbe203ceeab3755556e4c8c96b7bb9a6abd7e40233cbfa8b71",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-165",
+    "desacordo": false,
+    "anotacao_sha256": "0e86349727412a46c83e5e1c0f9578f5eeb63c980b074d889904b19a3131b964",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-166",
+    "desacordo": false,
+    "anotacao_sha256": "fea70c6944c25724783fe376d731322f1ae44055cb5ca3fedb46ee27985eb45b",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-167",
+    "desacordo": false,
+    "anotacao_sha256": "d1d7814cce517d0e724f2d85633afa353506d2e5d6a4d4bf8999fe51a8260d81",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-168",
+    "desacordo": false,
+    "anotacao_sha256": "d96c73c1c7be5642efde759bc0cff3cc7b1f351e6e4064aa0f1dd6302c1fb9be",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-169",
+    "desacordo": false,
+    "anotacao_sha256": "793a351523b683b7c1d27e1d23ec881cd2943377fd21b2b9459e99d85625af30",
+    "revisor": "revisor-cego-v5-shard1"
+  },
+  {
+    "id": "v5-devx-170",
+    "desacordo": false,
+    "anotacao_sha256": "04376e975d791eed2da31ab668ca422277444bfd1c7e4ae8ca5f374f71b2c260",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-171",
+    "desacordo": false,
+    "anotacao_sha256": "0ece931dafd74943034591170a4f53f6234edb9447537e504809c0b42968c3f6",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-172",
+    "desacordo": false,
+    "anotacao_sha256": "1bd30d5aa99d262577b23f9b358b3d2388ed0e1f2a99ba2889ba34ba687a45ab",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-173",
+    "desacordo": true,
+    "anotacao_sha256": "170f4974d8dd1dd13462a7575732be4b89462c9efcc2db8b19a5eb67e02a653d",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-174",
+    "desacordo": true,
+    "anotacao_sha256": "eb18adb14dd753ade1746cb00dbe96fbf786d23baef65d3d368a009a074e02a7",
+    "revisor": "revisor-cego-v5-shard2"
+  },
+  {
+    "id": "v5-devx-175",
+    "desacordo": true,
+    "anotacao_sha256": "8ae72efa904d394c15ce675aab4ad676197e7872b1abe4d57fe90b569733455a",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-176",
+    "desacordo": false,
+    "anotacao_sha256": "98ca5f1e3f28e31f85ef5f5399b1f3d70b80450e93abb8302ad848be41537956",
+    "revisor": "revisor-cego-v5-shard3"
+  },
+  {
+    "id": "v5-devx-177",
+    "desacordo": true,
+    "anotacao_sha256": "93dee2988fc402c5813b6cd601e2fc816477d313027de1e9dbebc2c9cf58c919",
+    "revisor": "revisor-cego-v5-shard4"
+  },
+  {
+    "id": "v5-devx-178",
+    "desacordo": true,
+    "anotacao_sha256": "65381294a7f8ec8e1b73b28f3759ef83c905db2f70c56363c1227272985440ee",
+    "revisor": "revisor-cego-v5-shard7"
+  },
+  {
+    "id": "v5-devx-179",
+    "desacordo": false,
+    "anotacao_sha256": "656b3e0f94a4a7bf742f40b1660febf5745b8cda1492a7e9d572156ccf46032a",
+    "revisor": "revisor-cego-v5-shard6"
+  },
+  {
+    "id": "v5-devx-180",
+    "desacordo": true,
+    "anotacao_sha256": "feb261c7b3bb2698685584d6335e17671f1a16e081357892cc226463c63e7409",
+    "revisor": "revisor-cego-v5-shard2"
+  }
+]
