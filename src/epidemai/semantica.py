@@ -281,93 +281,17 @@ class ClassificadorSemanticoBiEncoder:
         tau_dimensao: float = 0.45,
     ) -> ResultadoIntencaoSemantica:
         """Classifica a intenção métrica e dimensão a partir do texto."""
+        del tau_dimensao  # mantido na assinatura pública por compatibilidade
         dominios_proibidos = self.detectar_dominios_nao_suportados(texto)
-
         t_norm = _remover_acentos(texto)
-        metrica_identificada: MetricaID | None = None
-        score_metrica = 0.0
 
-        # 1. Taxas e proporções compostas
-        if ("taxa" in t_norm or "proporcao" in t_norm or "percentual" in t_norm or "porcentagem" in t_norm or "chance" in t_norm):
-            if any(w in t_norm for w in ["morte", "morrer", "obito", "letalidade", "falec"]):
-                metrica_identificada = MetricaID.LETALIDADE_ENCERRADOS
-                score_metrica = 0.95
-            elif "uti" in t_norm and ("hospital" in t_norm or "interna" in t_norm):
-                metrica_identificada = MetricaID.TAXA_UTI_HOSPITALIZADOS
-                score_metrica = 0.95
-
-        # 2. Heurísticas de reforço semântico para formas coloquiais comuns
+        metrica_identificada, score_metrica = _identificar_metrica_heuristica(t_norm)
         if metrica_identificada is None:
-            if any(w in t_norm for w in ["morreram", "morreu", "faleceram", "faleceu", "falecimento", "perderam a vida", "perdeu a vida", "obito", "obitos", "mortes", "morte", "vitimas fatais", "vitima fatal"]):
-                metrica_identificada = MetricaID.OBITOS_TOTAIS
-                score_metrica = 0.95
-            elif any(w in t_norm for w in ["letalidade", "taxa de morte", "chance de morrer", "taxa de letalidade"]):
-                metrica_identificada = MetricaID.LETALIDADE_ENCERRADOS
-                score_metrica = 0.95
-            elif any(w in t_norm for w in ["respirador", "ventilador", "intubad", "entubad"]):
-                metrica_identificada = MetricaID.SUPORTE_VENTILATORIO
-                score_metrica = 0.95
-            elif any(w in t_norm for w in ["uti", "terapia intensiva"]):
-                metrica_identificada = MetricaID.INTERNACOES_UTI
-                score_metrica = 0.95
-            elif any(w in t_norm for w in ["total de casos", "numero de casos", "quantos casos", "volume de casos"]):
-                metrica_identificada = MetricaID.CASOS_NOTIFICADOS
-                score_metrica = 0.95
-            elif any(w in t_norm for w in ["hospitalizad", "hospitalizacao", "internad", "internacao"]):
-                metrica_identificada = MetricaID.HOSPITALIZACOES_TOTAIS
-                score_metrica = 0.90
+            metrica_identificada, score_metrica = _classificar_metrica_densa(
+                self, texto, tau_metrica
+            )
 
-        # Se não resolvido pelo reforço e encoder disponível, usa similaridade densa
-        if metrica_identificada is None and self._metricas_emb is not None:
-            q_vec = self._vetorizar(texto)
-            if q_vec is not None:
-                sims_m = np.dot(self._metricas_emb, q_vec)
-                max_idx = int(np.argmax(sims_m))
-                if sims_m[max_idx] >= tau_metrica:
-                    metrica_identificada = self._metricas_rotulos[max_idx]
-                    score_metrica = float(sims_m[max_idx])
-
-        # Dimensões (apenas se indicar distribuição/agregação genuína ou dimensão canônica)
-        dimensao_identificada: DimensaoID | None = None
-        score_dim = 0.0
-
-        if re.search(
-            r"\b(agentes?\s+etiologic[oa]s?|etiologia|classificacao\s+final|quais\s+(?:os\s+)?agentes|principal\s+agente)\b",
-            t_norm,
-        ):
-            dimensao_identificada = DimensaoID.CLASSI_FIN
-            score_dim = 0.95
-        elif re.search(
-            r"\b(por\s+bairros?|nos\s+bairros|em\s+cada\s+bairro|quais\s+(?:os\s+)?bairros?|ranking\s+(?:de\s+)?bairros?|bairros?\s+com\s+mais|qual\s+bairro\s+teve\s+mais|distribuicao\s+(?:por\s+|de\s+)?bairros?)\b",
-            t_norm,
-        ):
-            dimensao_identificada = DimensaoID.BAIRRO
-            score_dim = 0.95
-        elif re.search(
-            r"\b(por\s+ano|a\s+cada\s+ano|ao\s+longo\s+dos\s+anos|distribuicao\s+anual|serie\s+anual|serie\s+historica|evolucao\s+anual|em\s+cada\s+ano)\b",
-            t_norm,
-        ):
-            dimensao_identificada = DimensaoID.ANO_EPI
-            score_dim = 0.95
-        elif re.search(
-            r"\b(por\s+sexo|por\s+genero|distribuicao\s+por\s+sexo|entre\s+homens\s+e\s+mulheres)\b",
-            t_norm,
-        ):
-            dimensao_identificada = DimensaoID.SEXO
-            score_dim = 0.95
-        elif re.search(
-            r"\b(por\s+mes|a\s+cada\s+mes|distribuicao\s+por\s+mes|sazonalidade\s+mensal|mes\s+com\s+mais)\b",
-            t_norm,
-        ):
-            dimensao_identificada = DimensaoID.MES
-            score_dim = 0.95
-        elif re.search(
-            r"\b(por\s+zona|distribuicao\s+por\s+zona|comparacao\s+urbana\s+e\s+rural)\b",
-            t_norm,
-        ):
-            dimensao_identificada = DimensaoID.ZONA
-            score_dim = 0.95
-
+        dimensao_identificada, score_dim = _identificar_dimensao_heuristica(t_norm)
         return ResultadoIntencaoSemantica(
             metrica=metrica_identificada,
             score_metrica=score_metrica,
@@ -375,6 +299,108 @@ class ClassificadorSemanticoBiEncoder:
             score_dimensao=score_dim,
             dominios_nao_suportados=dominios_proibidos,
         )
+
+
+_TERMOS_PROPORCAO = ("taxa", "proporcao", "percentual", "porcentagem", "chance")
+
+_REGRAS_METRICA_COLOQUIAL: tuple[tuple[tuple[str, ...], MetricaID, float], ...] = (
+    (
+        (
+            "morreram", "morreu", "faleceram", "faleceu", "falecimento",
+            "perderam a vida", "perdeu a vida", "obito", "obitos", "mortes",
+            "morte", "vitimas fatais", "vitima fatal",
+        ),
+        MetricaID.OBITOS_TOTAIS,
+        0.95,
+    ),
+    (
+        ("letalidade", "taxa de morte", "chance de morrer", "taxa de letalidade"),
+        MetricaID.LETALIDADE_ENCERRADOS,
+        0.95,
+    ),
+    (
+        ("respirador", "ventilador", "intubad", "entubad"),
+        MetricaID.SUPORTE_VENTILATORIO,
+        0.95,
+    ),
+    (("uti", "terapia intensiva"), MetricaID.INTERNACOES_UTI, 0.95),
+    (
+        ("total de casos", "numero de casos", "quantos casos", "volume de casos"),
+        MetricaID.CASOS_NOTIFICADOS,
+        0.95,
+    ),
+    (
+        ("hospitalizad", "hospitalizacao", "internad", "internacao"),
+        MetricaID.HOSPITALIZACOES_TOTAIS,
+        0.90,
+    ),
+)
+
+_REGRAS_DIMENSAO_SEMANTICA: tuple[tuple[str, DimensaoID], ...] = (
+    (
+        r"\b(agentes?\s+etiologic[oa]s?|etiologia|classificacao\s+final|quais\s+(?:os\s+)?agentes|principal\s+agente)\b",
+        DimensaoID.CLASSI_FIN,
+    ),
+    (
+        r"\b(por\s+bairros?|nos\s+bairros|em\s+cada\s+bairro|quais\s+(?:os\s+)?bairros?|ranking\s+(?:de\s+)?bairros?|bairros?\s+com\s+mais|qual\s+bairro\s+teve\s+mais|distribuicao\s+(?:por\s+|de\s+)?bairros?)\b",
+        DimensaoID.BAIRRO,
+    ),
+    (
+        r"\b(por\s+ano|a\s+cada\s+ano|ao\s+longo\s+dos\s+anos|distribuicao\s+anual|serie\s+anual|serie\s+historica|evolucao\s+anual|em\s+cada\s+ano)\b",
+        DimensaoID.ANO_EPI,
+    ),
+    (
+        r"\b(por\s+sexo|por\s+genero|distribuicao\s+por\s+sexo|entre\s+homens\s+e\s+mulheres)\b",
+        DimensaoID.SEXO,
+    ),
+    (
+        r"\b(por\s+mes|a\s+cada\s+mes|distribuicao\s+por\s+mes|sazonalidade\s+mensal|mes\s+com\s+mais)\b",
+        DimensaoID.MES,
+    ),
+    (
+        r"\b(por\s+zona|distribuicao\s+por\s+zona|comparacao\s+urbana\s+e\s+rural)\b",
+        DimensaoID.ZONA,
+    ),
+)
+
+
+def _identificar_metrica_heuristica(t_norm: str) -> tuple[MetricaID | None, float]:
+    """Identifica métrica por regras compostas e heurísticas coloquiais."""
+    if any(termo in t_norm for termo in _TERMOS_PROPORCAO):
+        if any(w in t_norm for w in ("morte", "morrer", "obito", "letalidade", "falec")):
+            return MetricaID.LETALIDADE_ENCERRADOS, 0.95
+        if "uti" in t_norm and ("hospital" in t_norm or "interna" in t_norm):
+            return MetricaID.TAXA_UTI_HOSPITALIZADOS, 0.95
+
+    for termos, metrica_id, score in _REGRAS_METRICA_COLOQUIAL:
+        if any(w in t_norm for w in termos):
+            return metrica_id, score
+
+    return None, 0.0
+
+
+def _identificar_dimensao_heuristica(t_norm: str) -> tuple[DimensaoID | None, float]:
+    """Identifica dimensão analítica de agrupamento via padrões canônicos."""
+    for padrao, dim_id in _REGRAS_DIMENSAO_SEMANTICA:
+        if re.search(padrao, t_norm):
+            return dim_id, 0.95
+    return None, 0.0
+
+
+def _classificar_metrica_densa(
+    clf: ClassificadorSemanticoBiEncoder, texto: str, tau_metrica: float
+) -> tuple[MetricaID | None, float]:
+    """Resolve métrica por similaridade vetorial quando regras lexicais não casam."""
+    if clf._metricas_emb is None:
+        return None, 0.0
+    q_vec = clf._vetorizar(texto)
+    if q_vec is None:
+        return None, 0.0
+    sims_m = np.dot(clf._metricas_emb, q_vec)
+    max_idx = int(np.argmax(sims_m))
+    if sims_m[max_idx] >= tau_metrica:
+        return clf._metricas_rotulos[max_idx], float(sims_m[max_idx])
+    return None, 0.0
 
 
 _INSTANCIA_GLOBAL: ClassificadorSemanticoBiEncoder | None = None

@@ -66,6 +66,40 @@ def gravar_identidade(db: sqlite3.Connection, identity: IndexIdentity) -> None:
     )
 
 
+def _validar_estrutura_identidade(identity: IndexIdentity) -> None:
+    """Valida versões do schema/contexto, hash SHA-256 do corpus e contagem de chunks."""
+    if (
+        type(identity.schema_version) is not int
+        or identity.schema_version != SCHEMA_VERSION
+        or type(identity.context_format_version) is not int
+        or identity.context_format_version != CONTEXT_FORMAT_VERSION
+    ):
+        raise IndexIncompativel("versão de índice ou contexto incompatível")
+    if not isinstance(identity.corpus_hash, str) or not re.fullmatch(
+        r"[0-9a-f]{64}", identity.corpus_hash
+    ):
+        raise IndexIncompativel("hash do corpus malformado")
+    if type(identity.chunk_count) is not int or identity.chunk_count <= 0:
+        raise IndexIncompativel("contagem de chunks inválida")
+
+
+def _validar_proveniencia_identidade(identity: IndexIdentity) -> None:
+    """Valida timestamp UTC e metadados do modelo de embedding em IndexIdentity."""
+    try:
+        if not isinstance(identity.created_at_utc, str) or not identity.created_at_utc.endswith("Z"):
+            raise ValueError("não UTC")
+        datetime.fromisoformat(identity.created_at_utc[:-1] + "+00:00")
+    except ValueError as exc:
+        raise IndexIncompativel("created_at_utc inválido") from exc
+    for campo in (identity.embedding_model, identity.embedding_revision):
+        if campo is not None and (not isinstance(campo, str) or not campo):
+            raise IndexIncompativel("metadados de embedding inválidos")
+    if identity.embed_max_length is not None and (
+        type(identity.embed_max_length) is not int or identity.embed_max_length <= 0
+    ):
+        raise IndexIncompativel("embed_max_length inválido")
+
+
 def ler_identidade(db: sqlite3.Connection) -> IndexIdentity:
     try:
         rows = db.execute(
@@ -78,28 +112,8 @@ def ler_identidade(db: sqlite3.Connection) -> IndexIdentity:
     if len(rows) != 1 or rows[0][0] != 1:
         raise IndexIncompativel("index_meta deve conter exatamente o singleton id=1")
     identity = IndexIdentity(*rows[0][1:])
-    if (type(identity.schema_version) is not int
-            or identity.schema_version != SCHEMA_VERSION
-            or type(identity.context_format_version) is not int
-            or identity.context_format_version != CONTEXT_FORMAT_VERSION):
-        raise IndexIncompativel("versão de índice ou contexto incompatível")
-    if (not isinstance(identity.corpus_hash, str)
-            or not re.fullmatch(r"[0-9a-f]{64}", identity.corpus_hash)):
-        raise IndexIncompativel("hash do corpus malformado")
-    if type(identity.chunk_count) is not int or identity.chunk_count <= 0:
-        raise IndexIncompativel("contagem de chunks inválida")
-    try:
-        if not isinstance(identity.created_at_utc, str) or not identity.created_at_utc.endswith("Z"):
-            raise ValueError("não UTC")
-        datetime.fromisoformat(identity.created_at_utc[:-1] + "+00:00")
-    except ValueError as exc:
-        raise IndexIncompativel("created_at_utc inválido") from exc
-    for campo in (identity.embedding_model, identity.embedding_revision):
-        if campo is not None and (not isinstance(campo, str) or not campo):
-            raise IndexIncompativel("metadados de embedding inválidos")
-    if (identity.embed_max_length is not None
-            and (type(identity.embed_max_length) is not int or identity.embed_max_length <= 0)):
-        raise IndexIncompativel("embed_max_length inválido")
+    _validar_estrutura_identidade(identity)
+    _validar_proveniencia_identidade(identity)
     return identity
 
 

@@ -87,83 +87,59 @@ def _resolver_coluna_sql(
     return def_campo.campo
 
 
+_OPERADORES_BINARIOS_SQL = frozenset({"=", "!=", ">", ">=", "<", "<="})
+
+
+def _normalizar_valor_condicao(valor: Any, col: str, campo: str) -> Any:
+    """Normaliza strings para colunas em caixa alta e canonicaliza BAIRRO_REF."""
+    if isinstance(valor, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
+        valor = valor.strip().upper()
+    if col == "_bairro" and campo.upper() == "BAIRRO_REF" and isinstance(valor, str):
+        try:
+            valor = canonical_bairro(valor)
+        except ValueError:
+            pass
+    return valor
+
+
+def _compilar_condicao_entre(cond: Condicao, col: str) -> tuple[str, list[Any]]:
+    """Compila predicado SQL BETWEEN com normalização de limites."""
+    if cond.valor_ate is None:
+        raise ValueError("Operador 'entre' requer que 'valor_ate' seja informado.")
+    valor = _normalizar_valor_condicao(cond.valor, col, cond.campo)
+    valor_ate = _normalizar_valor_condicao(cond.valor_ate, col, cond.campo)
+    return f"{col} BETWEEN ? AND ?", [valor, valor_ate]
+
+
+def _compilar_condicao_em(cond: Condicao, col: str) -> tuple[str, list[Any]]:
+    """Compila predicado SQL IN normalizando cada elemento da coleção."""
+    valores_raw = cond.valor if isinstance(cond.valor, (list, tuple, set)) else [cond.valor]
+    valores = [_normalizar_valor_condicao(v, col, cond.campo) for v in valores_raw]
+    if not valores:
+        return "1 = 0", []
+    placeholders = ", ".join(["?"] * len(valores))
+    return f"{col} IN ({placeholders})", list(valores)
+
+
 def _compilar_condicao(
     cond: Condicao, registro: RegistroCampos
 ) -> tuple[str, list[Any]]:
     """Compila uma Condicao para predicado SQL com parâmetros posicionais."""
     col = _resolver_coluna_sql(cond.campo, registro, context="filter")
-    params: list[Any] = []
     op = cond.operador
 
-    # Normalização de valor para colunas normalizadas em caixa alta (ex: _bairro, _zona)
-    valor = cond.valor
-    if isinstance(valor, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
-        valor = valor.strip().upper()
-    if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF" and isinstance(valor, str):
-        try:
-            valor = canonical_bairro(valor)
-        except ValueError:
-            pass
-
-    if op == "=":
-        sql = f"{col} = ?"
-        params.append(valor)
-    elif op == "!=":
-        sql = f"{col} != ?"
-        params.append(valor)
-    elif op == ">":
-        sql = f"{col} > ?"
-        params.append(valor)
-    elif op == ">=":
-        sql = f"{col} >= ?"
-        params.append(valor)
-    elif op == "<":
-        sql = f"{col} < ?"
-        params.append(valor)
-    elif op == "<=":
-        sql = f"{col} <= ?"
-        params.append(valor)
-    elif op == "entre":
-        if cond.valor_ate is None:
-            raise ValueError("Operador 'entre' requer que 'valor_ate' seja informado.")
-        valor_ate = cond.valor_ate
-        if isinstance(valor_ate, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
-            valor_ate = valor_ate.strip().upper()
-            if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF":
-                try:
-                    valor_ate = canonical_bairro(valor_ate)
-                except ValueError:
-                    pass
-        sql = f"{col} BETWEEN ? AND ?"
-        params.extend([valor, valor_ate])
-    elif op == "em":
-        valores_raw = cond.valor if isinstance(cond.valor, (list, tuple, set)) else [cond.valor]
-        valores = []
-        for v in valores_raw:
-            if isinstance(v, str) and col in ("_bairro", "_zona", "UPPER(TRIM(CS_SEXO))"):
-                v = v.strip().upper()
-                if col == "_bairro" and cond.campo.upper() == "BAIRRO_REF":
-                    try:
-                        v = canonical_bairro(v)
-                    except ValueError:
-                        pass
-                valores.append(v)
-            else:
-                valores.append(v)
-        if not valores:
-            sql = "1 = 0"
-        else:
-            placeholders = ", ".join(["?"] * len(valores))
-            sql = f"{col} IN ({placeholders})"
-            params.extend(list(valores))
-    elif op == "nao_nulo":
-        sql = f"({col} IS NOT NULL AND {col} != '')"
-    elif op == "nulo":
-        sql = f"({col} IS NULL OR {col} = '')"
-    else:
-        raise ValueError(f"Operador desconhecido: '{op}'")
-
-    return sql, params
+    if op in _OPERADORES_BINARIOS_SQL:
+        valor = _normalizar_valor_condicao(cond.valor, col, cond.campo)
+        return f"{col} {op} ?", [valor]
+    if op == "entre":
+        return _compilar_condicao_entre(cond, col)
+    if op == "em":
+        return _compilar_condicao_em(cond, col)
+    if op == "nao_nulo":
+        return f"({col} IS NOT NULL AND {col} != '')", []
+    if op == "nulo":
+        return f"({col} IS NULL OR {col} = '')", []
+    raise ValueError(f"Operador desconhecido: '{op}'")
 
 
 def _compilar_idade(idade: IdadeExpressao) -> tuple[str, list[Any]]:
@@ -325,119 +301,127 @@ def _compilar_tempo(
     return sql, params
 
 
+def _denominador_campo_valido_sql(
+    campo_base: str, registro: RegistroCampos
+) -> tuple[str, list[Any]]:
+    """Constrói expressão SQL de denominador para registros com campo válido."""
+    col_den = (
+        _resolver_coluna_sql(campo_base, registro, context="filter")
+        if campo_base
+        else "1"
+    )
+    ignorados = (
+        registro.obter(campo_base).ignorados
+        if (campo_base and registro.validar_campo(campo_base))
+        else []
+    )
+    if ignorados:
+        placeholders = ", ".join(["?"] * len(ignorados))
+        den_sql = (
+            f"SUM(CASE WHEN {col_den} IS NOT NULL AND {col_den} != '' "
+            f"AND {col_den} NOT IN ({placeholders}) THEN 1 ELSE 0 END) AS denominador"
+        )
+        return den_sql, list(ignorados)
+    den_sql = (
+        f"SUM(CASE WHEN {col_den} IS NOT NULL AND {col_den} != '' "
+        "THEN 1 ELSE 0 END) AS denominador"
+    )
+    return den_sql, []
+
+
+def _compilar_medida_contagem_condicional(
+    medida: Medida, cobertura: Cobertura, registro: RegistroCampos
+) -> tuple[str, str, list[Any]]:
+    """Compila numerador e denominador para medidas de contagem condicional."""
+    params: list[Any] = []
+    cond = medida.condicao or medida.numerador
+    if cond is not None:
+        c_sql, c_params = _compilar_condicao(cond, registro)
+        num_sql = f"SUM(CASE WHEN {c_sql} THEN 1 ELSE 0 END) AS numerador"
+        params.extend(c_params)
+        campo_base = cond.campo
+    elif medida.campo:
+        col = _resolver_coluna_sql(medida.campo, registro, context="filter")
+        num_sql = f"SUM(CASE WHEN {col} = 1 THEN 1 ELSE 0 END) AS numerador"
+        campo_base = medida.campo
+    else:
+        num_sql = "COUNT(*) AS numerador"
+        campo_base = ""
+
+    if cobertura.denominador == "registros_com_campo_valido" and campo_base:
+        den_sql, d_params = _denominador_campo_valido_sql(campo_base, registro)
+        params.extend(d_params)
+    elif medida.denominador is not None:
+        d_sql, d_params = _compilar_condicao(medida.denominador, registro)
+        den_sql = f"SUM(CASE WHEN {d_sql} THEN 1 ELSE 0 END) AS denominador"
+        params.extend(d_params)
+    else:
+        den_sql = "NULL AS denominador"
+    return num_sql, den_sql, params
+
+
+def _compilar_medida_razao(
+    medida: Medida, cobertura: Cobertura, registro: RegistroCampos
+) -> tuple[str, str, list[Any]]:
+    """Compila numerador e denominador para medidas de razão ou proporção."""
+    params: list[Any] = []
+    if medida.numerador is not None:
+        n_sql, n_params = _compilar_condicao(medida.numerador, registro)
+        num_sql = f"SUM(CASE WHEN {n_sql} THEN 1 ELSE 0 END) AS numerador"
+        params.extend(n_params)
+    else:
+        num_sql = "COUNT(*) AS numerador"
+
+    if medida.denominador is not None:
+        d_sql, d_params = _compilar_condicao(medida.denominador, registro)
+        den_sql = f"SUM(CASE WHEN {d_sql} THEN 1 ELSE 0 END) AS denominador"
+        params.extend(d_params)
+    elif cobertura.denominador == "registros_com_campo_valido":
+        campo_base = (
+            medida.numerador.campo if medida.numerador else (medida.campo or "")
+        )
+        den_sql, d_params = _denominador_campo_valido_sql(campo_base, registro)
+        params.extend(d_params)
+    else:
+        den_sql = "COUNT(*) AS denominador"
+    return num_sql, den_sql, params
+
+
+def _compilar_medida_agregacao(
+    medida: Medida, registro: RegistroCampos
+) -> tuple[str, str, list[Any]]:
+    """Compila medidas contínuas de média, mínimo ou máximo."""
+    campo_med = medida.campo or "NU_IDADE_N"
+    if campo_med.upper() in ("NU_IDADE_N", "IDADE_ANOS", "IDADE"):
+        col = (
+            "(CASE WHEN TP_IDADE = 3 OR TP_IDADE IS NULL THEN NU_IDADE_N "
+            "WHEN TP_IDADE = 2 THEN NU_IDADE_N / 12.0 "
+            "WHEN TP_IDADE = 1 THEN NU_IDADE_N / 365.25 ELSE 0 END)"
+        )
+    else:
+        col = _resolver_coluna_sql(campo_med, registro, context="filter")
+
+    func = (
+        "AVG"
+        if medida.tipo in ("media", "duracao_media")
+        else ("MIN" if medida.tipo == "minimo" else "MAX")
+    )
+    return f"{func}({col}) AS numerador", "NULL AS denominador", []
+
+
 def _compilar_medida(
     medida: Medida, cobertura: Cobertura, registro: RegistroCampos
 ) -> tuple[str, str, list[Any]]:
     """Compila numerador e denominador SQL acompanhados dos parâmetros do SELECT."""
     tipo = medida.tipo
-    params: list[Any] = []
-
     if tipo == "contagem":
-        return "COUNT(*) AS numerador", "NULL AS denominador", params
-
+        return "COUNT(*) AS numerador", "NULL AS denominador", []
     if tipo == "contagem_condicional":
-        cond = medida.condicao or medida.numerador
-        if cond is not None:
-            c_sql, c_params = _compilar_condicao(cond, registro)
-            num_sql = f"SUM(CASE WHEN {c_sql} THEN 1 ELSE 0 END) AS numerador"
-            params.extend(c_params)
-            campo_base = cond.campo
-        elif medida.campo:
-            col = _resolver_coluna_sql(medida.campo, registro, context="filter")
-            num_sql = f"SUM(CASE WHEN {col} = 1 THEN 1 ELSE 0 END) AS numerador"
-            campo_base = medida.campo
-        else:
-            num_sql = "COUNT(*) AS numerador"
-            campo_base = ""
-
-        if cobertura.denominador == "registros_com_campo_valido" and campo_base:
-            col_den = _resolver_coluna_sql(campo_base, registro, context="filter")
-            ignorados: list[str] = []
-            if registro.validar_campo(campo_base):
-                ignorados = registro.obter(campo_base).ignorados
-
-            if ignorados:
-                placeholders = ", ".join(["?"] * len(ignorados))
-                den_sql = (
-                    f"SUM(CASE WHEN {col_den} IS NOT NULL AND {col_den} != '' "
-                    f"AND {col_den} NOT IN ({placeholders}) THEN 1 ELSE 0 END) AS denominador"
-                )
-                params.extend(ignorados)
-            else:
-                den_sql = (
-                    f"SUM(CASE WHEN {col_den} IS NOT NULL AND {col_den} != '' "
-                    "THEN 1 ELSE 0 END) AS denominador"
-                )
-        elif medida.denominador is not None:
-            d_sql, d_params = _compilar_condicao(medida.denominador, registro)
-            den_sql = f"SUM(CASE WHEN {d_sql} THEN 1 ELSE 0 END) AS denominador"
-            params.extend(d_params)
-        else:
-            den_sql = "NULL AS denominador"
-
-        return num_sql, den_sql, params
-
+        return _compilar_medida_contagem_condicional(medida, cobertura, registro)
     if tipo == "razao":
-        if medida.numerador is not None:
-            n_sql, n_params = _compilar_condicao(medida.numerador, registro)
-            num_sql = f"SUM(CASE WHEN {n_sql} THEN 1 ELSE 0 END) AS numerador"
-            params.extend(n_params)
-        else:
-            num_sql = "COUNT(*) AS numerador"
-
-        if medida.denominador is not None:
-            d_sql, d_params = _compilar_condicao(medida.denominador, registro)
-            den_sql = f"SUM(CASE WHEN {d_sql} THEN 1 ELSE 0 END) AS denominador"
-            params.extend(d_params)
-        elif cobertura.denominador == "registros_com_campo_valido":
-            campo_base = (
-                medida.numerador.campo if medida.numerador else (medida.campo or "")
-            )
-            col_den = (
-                _resolver_coluna_sql(campo_base, registro, context="filter")
-                if campo_base
-                else "1"
-            )
-            ignorados = (
-                registro.obter(campo_base).ignorados
-                if (campo_base and registro.validar_campo(campo_base))
-                else []
-            )
-            if ignorados:
-                placeholders = ", ".join(["?"] * len(ignorados))
-                den_sql = (
-                    f"SUM(CASE WHEN {col_den} IS NOT NULL AND {col_den} != '' "
-                    f"AND {col_den} NOT IN ({placeholders}) THEN 1 ELSE 0 END) AS denominador"
-                )
-                params.extend(ignorados)
-            else:
-                den_sql = (
-                    f"SUM(CASE WHEN {col_den} IS NOT NULL AND {col_den} != '' "
-                    "THEN 1 ELSE 0 END) AS denominador"
-                )
-        else:
-            den_sql = "COUNT(*) AS denominador"
-
-        return num_sql, den_sql, params
-
+        return _compilar_medida_razao(medida, cobertura, registro)
     if tipo in ("media", "duracao_media", "minimo", "maximo"):
-        campo_med = medida.campo or "NU_IDADE_N"
-        if campo_med.upper() in ("NU_IDADE_N", "IDADE_ANOS", "IDADE"):
-            col = (
-                "(CASE WHEN TP_IDADE = 3 OR TP_IDADE IS NULL THEN NU_IDADE_N "
-                "WHEN TP_IDADE = 2 THEN NU_IDADE_N / 12.0 "
-                "WHEN TP_IDADE = 1 THEN NU_IDADE_N / 365.25 ELSE 0 END)"
-            )
-        else:
-            col = _resolver_coluna_sql(campo_med, registro, context="filter")
-
-        func = (
-            "AVG"
-            if tipo in ("media", "duracao_media")
-            else ("MIN" if tipo == "minimo" else "MAX")
-        )
-        return f"{func}({col}) AS numerador", "NULL AS denominador", params
-
+        return _compilar_medida_agregacao(medida, registro)
     raise ValueError(f"Tipo de medida desconhecido: '{tipo}'")
 
 

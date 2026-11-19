@@ -122,6 +122,79 @@ def _obter_msg_filtros_nao_suportados(
     return msg_refusa, todos_sobras
 
 
+def _registrar_condicao_filtro(campo_up: str, valor: Any, filtros_dict: dict[str, Any]) -> None:
+    if campo_up in ("BAIRRO", "BAIRRO_REF"):
+        b_list = valor if isinstance(valor, list) else [valor]
+        filtros_dict["bairros"] = list(dict.fromkeys(filtros_dict["bairros"] + [str(b) for b in b_list]))
+    elif campo_up in ("SEXO", "CS_SEXO"):
+        filtros_dict["sexo"] = str(valor)
+    elif campo_up in ("ANO_EPI", "_ANO_EPI", "ANOS_EPI", "ANO_NOTIFICACAO"):
+        a_list = valor if isinstance(valor, list) else [valor]
+        filtros_dict["anos_epi"] = sorted(list(set(filtros_dict["anos_epi"] + [int(a) for a in a_list])))
+    elif campo_up == "CLASSI_FIN":
+        cf_list = valor if isinstance(valor, list) else [valor]
+        filtros_dict["classi_fin"] = sorted(list(set(filtros_dict["classi_fin"] + [int(cf) for cf in cf_list])))
+
+
+def _registrar_condicao_gravidade(campo_up: str, valor: Any, filtros_dict: dict[str, Any]) -> None:
+    if campo_up == "UTI" and valor == 1 and "uti" not in filtros_dict["gravidade"]:
+        filtros_dict["gravidade"].append("uti")
+    elif campo_up == "HOSPITAL" and valor == 1 and "internacao" not in filtros_dict["gravidade"]:
+        filtros_dict["gravidade"].append("internacao")
+    elif campo_up == "SUPORT_VEN" and "ventilacao" not in filtros_dict["gravidade"]:
+        filtros_dict["gravidade"].append("ventilacao")
+
+
+def _aplicar_condicoes_spec(condicoes: list, filtros_dict: dict[str, Any]) -> None:
+    for c in condicoes:
+        campo = getattr(c, "campo", None) or (c.get("campo") if isinstance(c, dict) else None)
+        valor = getattr(c, "valor", None) if not isinstance(c, dict) else c.get("valor")
+        if not campo:
+            continue
+        campo_up = campo.strip().upper()
+        _registrar_condicao_filtro(campo_up, valor, filtros_dict)
+        _registrar_condicao_gravidade(campo_up, valor, filtros_dict)
+
+
+def _aplicar_idade_spec(idade: Any, filtros_dict: dict[str, Any]) -> None:
+    if idade is None:
+        return
+    op = getattr(idade, "operador", None) or (idade.get("operador") if isinstance(idade, dict) else None)
+    val = getattr(idade, "valor", None) if not isinstance(idade, dict) else idade.get("valor")
+    val_ate = getattr(idade, "valor_ate", None) if not isinstance(idade, dict) else idade.get("valor_ate")
+    if op == "exato":
+        filtros_dict["idade_anos"] = val
+    elif op == "entre":
+        filtros_dict["idade_min"] = val
+        filtros_dict["idade_max"] = val_ate
+    elif op == "menor" and val == 2:
+        filtros_dict["faixa_etaria"] = "menor_2"
+    elif op == "maior_igual" and val == 60:
+        filtros_dict["faixa_etaria"] = "idoso_60_mais"
+    elif op == "maior_igual":
+        filtros_dict["idade_min"] = val
+    elif op == "maior":
+        filtros_dict["idade_min"] = val + 1
+    elif op == "menor_igual":
+        filtros_dict["idade_max"] = val
+    elif op == "menor":
+        filtros_dict["idade_max"] = val - 1
+
+
+def _aplicar_tempo_spec(tempo: Any, filtros_dict: dict[str, Any]) -> None:
+    if tempo is None:
+        return
+    de = getattr(tempo, "de", None) if not isinstance(tempo, dict) else tempo.get("de")
+    ate = getattr(tempo, "ate", None) if not isinstance(tempo, dict) else tempo.get("ate")
+    campo_t = getattr(tempo, "campo", None) if not isinstance(tempo, dict) else tempo.get("campo")
+    if de or ate:
+        filtros_dict["periodo"] = {
+            "de": de,
+            "ate": ate,
+            "base": "sintomas" if campo_t == "DT_SIN_PRI" else "notificacao",
+        }
+
+
 def _montar_consulta_dict(spec: QuerySpec) -> dict[str, Any]:
     """Monta a estrutura 'consulta' a partir do spec com compatibilidade para fact pack e cartão."""
     filtros_dict: dict[str, Any] = {
@@ -136,95 +209,23 @@ def _montar_consulta_dict(spec: QuerySpec) -> dict[str, Any]:
         "gravidade": [],
         "periodo": None,
     }
-
-    condicoes = spec.filtros if isinstance(spec.filtros, list) else []
-    for c in condicoes:
-        campo = getattr(c, "campo", None) or (c.get("campo") if isinstance(c, dict) else None)
-        valor = getattr(c, "valor", None) if not isinstance(c, dict) else c.get("valor")
-        if not campo:
-            continue
-        campo_up = campo.strip().upper()
-        if campo_up in ("BAIRRO", "BAIRRO_REF"):
-            b_list = valor if isinstance(valor, list) else [valor]
-            filtros_dict["bairros"] = list(dict.fromkeys(filtros_dict["bairros"] + [str(b) for b in b_list]))
-        elif campo_up in ("SEXO", "CS_SEXO"):
-            filtros_dict["sexo"] = str(valor)
-        elif campo_up in ("ANO_EPI", "_ANO_EPI", "ANOS_EPI", "ANO_NOTIFICACAO"):
-            a_list = valor if isinstance(valor, list) else [valor]
-            filtros_dict["anos_epi"] = sorted(list(set(filtros_dict["anos_epi"] + [int(a) for a in a_list])))
-        elif campo_up == "CLASSI_FIN":
-            cf_list = valor if isinstance(valor, list) else [valor]
-            filtros_dict["classi_fin"] = sorted(list(set(filtros_dict["classi_fin"] + [int(cf) for cf in cf_list])))
-        elif campo_up == "UTI" and valor == 1:
-            if "uti" not in filtros_dict["gravidade"]:
-                filtros_dict["gravidade"].append("uti")
-        elif campo_up == "HOSPITAL" and valor == 1:
-            if "internacao" not in filtros_dict["gravidade"]:
-                filtros_dict["gravidade"].append("internacao")
-        elif campo_up == "SUPORT_VEN":
-            if "ventilacao" not in filtros_dict["gravidade"]:
-                filtros_dict["gravidade"].append("ventilacao")
-
-    idade = spec.idade
-    if idade is not None:
-        op = getattr(idade, "operador", None) or (idade.get("operador") if isinstance(idade, dict) else None)
-        val = getattr(idade, "valor", None) if not isinstance(idade, dict) else idade.get("valor")
-        val_ate = getattr(idade, "valor_ate", None) if not isinstance(idade, dict) else idade.get("valor_ate")
-        if op == "exato":
-            filtros_dict["idade_anos"] = val
-        elif op == "entre":
-            filtros_dict["idade_min"] = val
-            filtros_dict["idade_max"] = val_ate
-        elif op == "menor" and val == 2:
-            filtros_dict["faixa_etaria"] = "menor_2"
-        elif op == "maior_igual" and val == 60:
-            filtros_dict["faixa_etaria"] = "idoso_60_mais"
-        elif op == "maior_igual":
-            filtros_dict["idade_min"] = val
-        elif op == "maior":
-            filtros_dict["idade_min"] = val + 1
-        elif op == "menor_igual":
-            filtros_dict["idade_max"] = val
-        elif op == "menor":
-            filtros_dict["idade_max"] = val - 1
-
-    tempo = spec.tempo
-    if tempo is not None:
-        de = getattr(tempo, "de", None) if not isinstance(tempo, dict) else tempo.get("de")
-        ate = getattr(tempo, "ate", None) if not isinstance(tempo, dict) else tempo.get("ate")
-        campo_t = getattr(tempo, "campo", None) if not isinstance(tempo, dict) else tempo.get("campo")
-        if de or ate:
-            filtros_dict["periodo"] = {
-                "de": de,
-                "ate": ate,
-                "base": "sintomas" if campo_t == "DT_SIN_PRI" else "notificacao",
-            }
+    _aplicar_condicoes_spec(spec.filtros if isinstance(spec.filtros, list) else [], filtros_dict)
+    _aplicar_idade_spec(spec.idade, filtros_dict)
+    _aplicar_tempo_spec(spec.tempo, filtros_dict)
 
     dimensoes_list = [
         d.campo if hasattr(d, "campo") else (d["campo"] if isinstance(d, dict) else str(d))
         for d in spec.dimensoes
     ]
-
     consulta_dict = spec.model_dump(mode="json")
     consulta_dict["filtros"] = filtros_dict
     consulta_dict["dimensoes"] = dimensoes_list
-    if spec.idade is not None:
-        consulta_dict["idade"] = (
-            spec.idade.model_dump(mode="json")
-            if hasattr(spec.idade, "model_dump")
-            else spec.idade
-        )
-    else:
-        consulta_dict["idade"] = None
-    if spec.tempo is not None:
-        consulta_dict["tempo"] = (
-            spec.tempo.model_dump(mode="json")
-            if hasattr(spec.tempo, "model_dump")
-            else spec.tempo
-        )
-    else:
-        consulta_dict["tempo"] = None
-
+    consulta_dict["idade"] = (
+        spec.idade.model_dump(mode="json") if hasattr(spec.idade, "model_dump") else spec.idade
+    )
+    consulta_dict["tempo"] = (
+        spec.tempo.model_dump(mode="json") if hasattr(spec.tempo, "model_dump") else spec.tempo
+    )
     return consulta_dict
 
 

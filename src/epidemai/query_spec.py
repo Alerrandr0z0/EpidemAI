@@ -49,6 +49,74 @@ class IdadeExpressao(_ModeloFechado):
         return self
 
 
+def _normalizar_condicao_bairro(cond: Condicao) -> None:
+    """Canonicaliza valores de bairro em uma Condicao conforme o operador."""
+    if cond.operador == "em":
+        if isinstance(cond.valor, (list, tuple, set)):
+            cond.valor = [canonical_bairro(v) for v in cond.valor]
+        elif cond.valor is not None:
+            cond.valor = [canonical_bairro(cond.valor)]
+    elif cond.operador in ("=", "!="):
+        if cond.valor is not None:
+            cond.valor = canonical_bairro(cond.valor)
+    elif cond.operador == "entre":
+        if cond.valor is not None:
+            cond.valor = canonical_bairro(cond.valor)
+        if cond.valor_ate is not None:
+            cond.valor_ate = canonical_bairro(cond.valor_ate)
+
+
+def _validar_valor_sexo(v: Any) -> None:
+    """Garante que um valor individual de sexo pertença a {'M', 'F', 'I'}."""
+    if not isinstance(v, str) or v.strip().upper() not in {"M", "F", "I"}:
+        raise ValueError(f"Valor de sexo inválido: '{v}'. Deve ser 'M', 'F' ou 'I'.")
+
+
+def _validar_condicao_sexo(cond: Condicao) -> None:
+    """Valida valores de sexo conforme o operador da Condicao."""
+    if cond.operador == "em":
+        if isinstance(cond.valor, (list, tuple, set)):
+            for v in cond.valor:
+                _validar_valor_sexo(v)
+        elif cond.valor is not None:
+            _validar_valor_sexo(cond.valor)
+    elif cond.operador in ("=", "!="):
+        if cond.valor is not None:
+            _validar_valor_sexo(cond.valor)
+    elif cond.operador == "entre":
+        for v in (cond.valor, cond.valor_ate):
+            if v is not None:
+                _validar_valor_sexo(v)
+
+
+def _converter_classi_fin_int(v: Any) -> int:
+    """Converte e valida um código individual de CLASSI_FIN."""
+    try:
+        iv = int(v)
+    except (ValueError, TypeError):
+        raise ValueError(f"Valor de classi_fin inválido: {v}")
+    if iv not in VALID_CLASSI_FIN:
+        raise ValueError(f"classi_fin fora do domínio {VALID_CLASSI_FIN}: {v}")
+    return iv
+
+
+def _validar_condicao_classi_fin(cond: Condicao) -> None:
+    """Valida domínio e unicidade de códigos de classi_fin conforme o operador."""
+    if cond.operador == "em":
+        if not isinstance(cond.valor, (list, tuple, set)):
+            raise ValueError("Operador 'em' para classi_fin requer lista ou coleção")
+        int_vals = [_converter_classi_fin_int(v) for v in cond.valor]
+        if len(set(int_vals)) != len(int_vals):
+            raise ValueError("classi_fin não pode conter valores duplicados")
+    elif cond.operador in ("=", "!="):
+        if cond.valor is not None:
+            _converter_classi_fin_int(cond.valor)
+    elif cond.operador == "entre":
+        for v in (cond.valor, cond.valor_ate):
+            if v is not None:
+                _converter_classi_fin_int(v)
+
+
 class Condicao(_ModeloFechado):
     """Predicado ou condição parametrizada para filtros e agregações condicionais."""
 
@@ -64,96 +132,12 @@ class Condicao(_ModeloFechado):
             return self
 
         campo_norm = self.campo.strip().lower()
-
-        # 1. Bairro / Bairro_Ref canonicalization and validation
         if campo_norm in ("bairro", "bairro_ref"):
-            if self.operador == "em":
-                if isinstance(self.valor, (list, tuple, set)):
-                    self.valor = [canonical_bairro(v) for v in self.valor]
-                elif self.valor is not None:
-                    self.valor = [canonical_bairro(self.valor)]
-            elif self.operador in ("=", "!="):
-                if self.valor is not None:
-                    self.valor = canonical_bairro(self.valor)
-            elif self.operador == "entre":
-                if self.valor is not None:
-                    self.valor = canonical_bairro(self.valor)
-                if self.valor_ate is not None:
-                    self.valor_ate = canonical_bairro(self.valor_ate)
-
-        # 2. Sexo validation (case-insensitive "sexo" -> valor ∈ {M, F, I})
+            _normalizar_condicao_bairro(self)
         elif campo_norm == "sexo":
-            validos_sexo = {"M", "F", "I"}
-            if self.operador == "em":
-                if isinstance(self.valor, (list, tuple, set)):
-                    for v in self.valor:
-                        if not isinstance(v, str) or v.strip().upper() not in validos_sexo:
-                            raise ValueError(
-                                f"Valor de sexo inválido: '{v}'. Deve ser 'M', 'F' ou 'I'."
-                            )
-                elif self.valor is not None:
-                    if (
-                        not isinstance(self.valor, str)
-                        or self.valor.strip().upper() not in validos_sexo
-                    ):
-                        raise ValueError(
-                            f"Valor de sexo inválido: '{self.valor}'. Deve ser 'M', 'F' ou 'I'."
-                        )
-            elif self.operador in ("=", "!="):
-                if self.valor is not None:
-                    if (
-                        not isinstance(self.valor, str)
-                        or self.valor.strip().upper() not in validos_sexo
-                    ):
-                        raise ValueError(
-                            f"Valor de sexo inválido: '{self.valor}'. Deve ser 'M', 'F' ou 'I'."
-                        )
-            elif self.operador == "entre":
-                for v in (self.valor, self.valor_ate):
-                    if v is not None and (
-                        not isinstance(v, str) or v.strip().upper() not in validos_sexo
-                    ):
-                        raise ValueError(
-                            f"Valor de sexo inválido: '{v}'. Deve ser 'M', 'F' ou 'I'."
-                        )
-
-        # 3. Classi_fin validation (ints ⊆ VALID_CLASSI_FIN, sem duplicatas)
+            _validar_condicao_sexo(self)
         elif campo_norm in ("classi_fin", "classificacao"):
-            if self.operador == "em":
-                if not isinstance(self.valor, (list, tuple, set)):
-                    raise ValueError("Operador 'em' para classi_fin requer lista ou coleção")
-                int_vals = []
-                for v in self.valor:
-                    try:
-                        iv = int(v)
-                    except (ValueError, TypeError):
-                        raise ValueError(f"Valor de classi_fin inválido: {v}")
-                    if iv not in VALID_CLASSI_FIN:
-                        raise ValueError(f"classi_fin fora do domínio {VALID_CLASSI_FIN}: {v}")
-                    int_vals.append(iv)
-                if len(set(int_vals)) != len(int_vals):
-                    raise ValueError("classi_fin não pode conter valores duplicados")
-            elif self.operador in ("=", "!="):
-                if self.valor is not None:
-                    try:
-                        iv = int(self.valor)
-                    except (ValueError, TypeError):
-                        raise ValueError(f"Valor de classi_fin inválido: {self.valor}")
-                    if iv not in VALID_CLASSI_FIN:
-                        raise ValueError(
-                            f"classi_fin fora do domínio {VALID_CLASSI_FIN}: {self.valor}"
-                        )
-            elif self.operador == "entre":
-                for v in (self.valor, self.valor_ate):
-                    if v is not None:
-                        try:
-                            iv = int(v)
-                        except (ValueError, TypeError):
-                            raise ValueError(f"Valor de classi_fin inválido: {v}")
-                        if iv not in VALID_CLASSI_FIN:
-                            raise ValueError(
-                                f"classi_fin fora do domínio {VALID_CLASSI_FIN}: {v}"
-                            )
+            _validar_condicao_classi_fin(self)
 
         return self
 

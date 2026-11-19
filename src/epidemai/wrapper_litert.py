@@ -470,10 +470,11 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._json({"error": "rota desconhecida"}, 404)
 
-    def do_POST(self):  # noqa: N802
+    def _ler_requisicao_chat(self) -> tuple[list, int, float, bool, str] | None:
+        """Lê e valida o corpo de `/v1/chat/completions`, respondendo erro quando inválido."""
         if self.path.rstrip("/") != "/v1/chat/completions":
             self._json({"error": "rota desconhecida"}, 404)
-            return
+            return None
         n = int(self.headers.get("Content-Length", 0))
         req = json.loads(self.rfile.read(n) or b"{}")
         mensagens = req.get("messages") or []
@@ -483,7 +484,7 @@ class Handler(BaseHTTPRequestHandler):
         modelo = req.get("model") or MODELO_PADRAO.stem
         if not mensagens:
             self._json({"error": "messages vazio"}, 400)
-            return
+            return None
 
         # Imagem: valida ANTES de enfileirar e antes dos headers. Com
         # `--sem-midia` o Engine nem tem o executor de visão — aceitar aqui
@@ -493,77 +494,94 @@ class Handler(BaseHTTPRequestHandler):
         if n_img and not self.midia:
             self._json({"error": "imagem desabilitada; remova --sem-midia do "
                                  "wrapper"}, 400)
-            return
+            return None
         try:
             _dividir(mensagens)
         except ValueError as e:
             self._json({"error": str(e)}, 400)
+            return None
+        return mensagens, max_tokens, temperatura, stream, modelo
+
+    def _entregar_delta_stream(self, fluxo, texto: str, modelo: str) -> bool:
+        """Escreve um pedaço; `False` = o cliente se foi no meio.
+
+        Antes da desconexão ser detectada, o trabalho na fila continuava gerando
+        para uma fila sem consumidor até o fim — tempo de motor pago por zero retorno,
+        e o request seguinte esperando atrás dele. O `throw` marca o abandono e o
+        trabalho sai do laço de geração (ver `_gerar_stream`).
+        """
+        try:
+            self._escrever_delta(texto, modelo)
+        except (BrokenPipeError, ConnectionResetError, ConnectionError, OSError):
+            try:
+                fluxo.throw(Abandonado)
+            except StopIteration:   # gerador já tinha terminado
+                pass
+            return False
+        return True
+
+    def _responder_stream(
+        self, mensagens: list, max_tokens: int, temperatura: float, modelo: str
+    ) -> None:
+        """Enfileira geração SSE garantindo admissão antes do envio de headers."""
+        # A admissão decide ANTES do primeiro byte — com os headers já
+        # enviados, um 503 não é mais possível (§62.27).
+        try:
+            fluxo = self._gerar_stream(mensagens, max_tokens, temperatura)
+            primeiro = next(fluxo)
+        except FilaRecusada as e:
+            self._json({"error": str(e)}, 503)
             return
+        except StopIteration:
+            primeiro = None
+        except Exception as e:  # noqa: BLE001 - motor caiu antes do 1º byte
+            self._json({"error": f"motor: {e}"}, 500)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.end_headers()
 
+        completo = True
+        if primeiro is not None:
+            completo = self._entregar_delta_stream(fluxo, primeiro, modelo)
+        if completo:
+            for texto in fluxo:
+                if not self._entregar_delta_stream(fluxo, texto, modelo):
+                    completo = False
+                    break
+        if completo:
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+
+    def _responder_sincrono(
+        self, mensagens: list, max_tokens: int, temperatura: float, modelo: str
+    ) -> None:
+        """Executa geração síncrona em fila e retorna JSON OpenAI-compatível."""
+        try:
+            texto = self._gerar(mensagens, max_tokens, temperatura)
+        except FilaRecusada as e:
+            self._json({"error": str(e)}, 503)
+            return
+        except Exception as e:  # noqa: BLE001
+            self._json({"error": f"motor: {e}"}, 500)
+            return
+        self._json({"id": "wrapper", "object": "chat.completion",
+                    "model": modelo, "choices": [{"index": 0,
+                    "message": {"role": "assistant",
+                                "content": texto},
+                    "finish_reason": "stop"}]})
+
+    def do_POST(self):  # noqa: N802
+        dados = self._ler_requisicao_chat()
+        if dados is None:
+            return
+        mensagens, max_tokens, temperatura, stream, modelo = dados
         if stream:
-            # A admissão decide ANTES do primeiro byte — com os headers já
-            # enviados, um 503 não é mais possível (§62.27).
-            try:
-                fluxo = self._gerar_stream(mensagens, max_tokens, temperatura)
-                primeiro = next(fluxo)
-            except FilaRecusada as e:
-                self._json({"error": str(e)}, 503)
-                return
-            except StopIteration:
-                primeiro = None
-            except Exception as e:  # noqa: BLE001 - motor caiu antes do 1º byte
-                self._json({"error": f"motor: {e}"}, 500)
-                return
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("Cache-Control", "no-cache")
-            self.send_header("Connection", "close")
-            self.end_headers()
-
-            def entregar(texto: str) -> bool:
-                """Escreve um pedaço; `False` = o cliente se foi no meio.
-
-                Antes da desconexão ser detectada, o trabalho na fila
-                continuava gerando para uma fila sem consumidor até o fim —
-                tempo de motor pago por zero retorno, e o request seguinte
-                esperando atrás dele. O `throw` marca o abandono e o trabalho
-                sai do laço de geração (ver `_gerar_stream`)."""
-                try:
-                    self._escrever_delta(texto, modelo)
-                except (BrokenPipeError, ConnectionResetError,
-                        ConnectionError, OSError):
-                    try:
-                        fluxo.throw(Abandonado)
-                    except StopIteration:   # gerador já tinha terminado
-                        pass
-                    return False
-                return True
-
-            completo = True
-            if primeiro is not None:
-                completo = entregar(primeiro)
-            if completo:
-                for texto in fluxo:
-                    if not entregar(texto):
-                        completo = False
-                        break
-            if completo:
-                self.wfile.write(b"data: [DONE]\n\n")
-                self.wfile.flush()
+            self._responder_stream(mensagens, max_tokens, temperatura, modelo)
         else:
-            try:
-                texto = self._gerar(mensagens, max_tokens, temperatura)
-            except FilaRecusada as e:
-                self._json({"error": str(e)}, 503)
-                return
-            except Exception as e:  # noqa: BLE001
-                self._json({"error": f"motor: {e}"}, 500)
-                return
-            self._json({"id": "wrapper", "object": "chat.completion",
-                        "model": modelo, "choices": [{"index": 0,
-                        "message": {"role": "assistant",
-                                    "content": texto},
-                        "finish_reason": "stop"}]})
+            self._responder_sincrono(mensagens, max_tokens, temperatura, modelo)
 
     def _gerar_stream(self, mensagens, max_tokens, temperatura):
         """Enfileira (com admissão) e repassa os pedaços conforme chegam.

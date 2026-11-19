@@ -163,118 +163,76 @@ def rotear(pergunta: str, historico: list[dict[str, str]] | None = None) -> Rota
     return classificar_intencao_rapida(pergunta, historico=historico)
 
 
-def avaliar_requisicao(
+def _decidir_oos_topico_ativo(
     pergunta: str,
-    historico: list[dict[str, str]] | None = None,
-) -> DecisaoRoteador:
-    """Avaliação rigorosa de rota, escopo e conformidade epistêmica."""
-    texto = _normalizar_texto(pergunta)
-    escopo = extrair_escopo(pergunta)
+    texto: str,
+    historico: list[dict[str, str]],
+    escopo: EscopoDetectado,
+    *,
+    tem_dados: bool,
+) -> DecisaoRoteador | None:
+    from .estado_conversacional import detectar_elipse, extrair_topico_ativo
 
-    # 1. Filtro fora de escopo geral (não é saúde)
-    if any(termo in texto for termo in _TERMOS_FORA_GERAIS):
-        termos_saude = _TERMOS_SRAG | set(_OUTROS_AGRAVOS.keys()) | {
-            "obito", "obitos", "paciente", "uti", "leito", "hospital",
-            "vacina", "vacinacao", "sintoma", "febre", "tosse"
-        }
-        if not any(t in texto for t in termos_saude):
-            return DecisaoRoteador(
-                rota=RotaIntencao.FORA_DE_ESCOPO,
-                escopo=escopo,
-                motivo="tema_fora_da_saude_publica",
-            )
+    topico = extrair_topico_ativo(historico)
+    if topico in {"SRAG", "COVID-19", "Influenza"}:
+        return None
+    t_norm = _normalizar_texto(pergunta)
+    agravo_explicito = (
+        any(re.search(rf"\b{re.escape(k)}\b", t_norm) for k in _OUTROS_AGRAVOS)
+        or any(re.search(rf"\b{re.escape(t)}\b", t_norm) for t in _TERMOS_SRAG)
+    )
+    if agravo_explicito:
+        return None
+    intencao_analitica = tem_dados or (
+        any(termo in texto for termo in ["obitos", "casos", "uti", "internacoes", "letalidade"])
+        and bool(re.search(r"\b202\d\b", texto))
+    ) or detectar_elipse(pergunta)
+    if not intencao_analitica:
+        return None
+    escopo_recusa = EscopoDetectado(
+        agravo=topico.upper(),
+        territorio=escopo.territorio,
+        eh_srag=False,
+        eh_mossoro=escopo.eh_mossoro,
+        elegivel_2a=False,
+        motivo_inelegibilidade=f"agravo_nao_atendido_na_2a ({topico.upper()})",
+    )
+    return DecisaoRoteador(
+        rota=RotaIntencao.FORA_DE_ESCOPO,
+        escopo=escopo_recusa,
+        motivo=f"analitica_fora_de_escopo_topico_ativo_{topico.lower()}",
+    )
 
-    # 2. Perguntas conceituais/metodológicas sobre indicadores (DOCUMENTAL puro)
-    for padrao in _PADROES_CONCEITUAIS:
-        if re.search(padrao, texto):
-            return DecisaoRoteador(
-                rota=RotaIntencao.DOCUMENTAL,
-                escopo=escopo,
-                motivo="pergunta_conceitual_ou_metodologica",
-            )
 
-    tem_dados = any(re.search(p, texto) for p in _PADROES_DADOS)
-    tem_doc = any(re.search(p, texto) for p in _PADROES_DOCUMENTAL)
+def _decidir_continuidade_analitica(
+    pergunta: str,
+    historico: list[dict[str, str]],
+    escopo: EscopoDetectado,
+) -> DecisaoRoteador | None:
+    from .estado_conversacional import resolver_turno_com_historico
 
-    # 3. Proteção OOS via tópico ativo: quando o tópico ativo da conversa
-    # não é coberto pela base analítica local (SIVEP/SRAG), qualquer consulta
-    # com intenção analítica sem citar agravo explicitamente é FORA_DE_ESCOPO.
-    # Avaliado ANTES da continuidade analítica para não ressuscitar um QuerySpec
-    # de SRAG antigo quando a conversa já mudou de agravo.
-    if historico:
-        from .estado_conversacional import extrair_topico_ativo
+    res = resolver_turno_com_historico(pergunta, historico)
+    if res.eh_elipse and res.sobras:
+        return DecisaoRoteador(rota=RotaIntencao.DADOS, escopo=escopo, motivo="elipse_dominio_nao_suportado")
+    if not ((res.eh_elipse or res.eh_continuacao) and res.spec is not None):
+        return None
+    if not escopo.elegivel_2a:
+        return DecisaoRoteador(
+            rota=RotaIntencao.FORA_DE_ESCOPO,
+            escopo=escopo,
+            motivo=f"consulta_analitica_fora_do_escopo_2a: {escopo.motivo_inelegibilidade}",
+        )
+    return DecisaoRoteador(
+        rota=RotaIntencao.DADOS,
+        escopo=escopo,
+        motivo="elipse_continuidade_analitica" if res.eh_elipse else "continuacao_analitica_contextual",
+    )
 
-        topico = extrair_topico_ativo(historico)
-        eh_topico_local = topico in {"SRAG", "COVID-19", "Influenza"}
-        if not eh_topico_local:
-            t_norm = _normalizar_texto(pergunta)
-            agravo_explicito = (
-                any(re.search(rf"\b{re.escape(k)}\b", t_norm) for k in _OUTROS_AGRAVOS)
-                or any(re.search(rf"\b{re.escape(t)}\b", t_norm) for t in _TERMOS_SRAG)
-            )
-            if not agravo_explicito:
-                intencao_analitica = tem_dados or (
-                    any(termo in texto for termo in ["obitos", "casos", "uti", "internacoes", "letalidade"])
-                    and bool(re.search(r"\b202\d\b", texto))
-                )
-                if not intencao_analitica:
-                    from .estado_conversacional import detectar_elipse
 
-                    intencao_analitica = detectar_elipse(pergunta)
-
-                if intencao_analitica:
-                    motivo_ineleg = f"agravo_nao_atendido_na_2a ({topico.upper()})"
-                    escopo_recusa = EscopoDetectado(
-                        agravo=topico.upper(),
-                        territorio=escopo.territorio,
-                        eh_srag=False,
-                        eh_mossoro=escopo.eh_mossoro,
-                        elegivel_2a=False,
-                        motivo_inelegibilidade=motivo_ineleg,
-                    )
-                    return DecisaoRoteador(
-                        rota=RotaIntencao.FORA_DE_ESCOPO,
-                        escopo=escopo_recusa,
-                        motivo=f"analitica_fora_de_escopo_topico_ativo_{topico.lower()}",
-                    )
-
-    # 4. Continuidade analítica (elipses ou continuidade contextual no histórico)
-    if historico:
-        from .estado_conversacional import resolver_turno_com_historico
-
-        res = resolver_turno_com_historico(pergunta, historico)
-
-        if res.eh_elipse and res.sobras:
-            return DecisaoRoteador(
-                rota=RotaIntencao.DADOS,
-                escopo=escopo,
-                motivo="elipse_dominio_nao_suportado",
-            )
-
-        if (res.eh_elipse or res.eh_continuacao) and res.spec is not None:
-            if not escopo.elegivel_2a:
-                return DecisaoRoteador(
-                    rota=RotaIntencao.FORA_DE_ESCOPO,
-                    escopo=escopo,
-                    motivo=f"consulta_analitica_fora_do_escopo_2a: {escopo.motivo_inelegibilidade}",
-                )
-            return DecisaoRoteador(
-                rota=RotaIntencao.DADOS,
-                escopo=escopo,
-                motivo=(
-                    "elipse_continuidade_analitica"
-                    if res.eh_elipse
-                    else "continuacao_analitica_contextual"
-                ),
-            )
-
-    # 5. Perguntas com intenção analítica/quantitativa
+def _decidir_intencao_explicita(escopo: EscopoDetectado, *, tem_dados: bool, tem_doc: bool) -> DecisaoRoteador | None:
     if tem_dados:
-        # Se for sobre agravo diferente de SRAG ou território fora de Mossoró:
-        # não pode rotear para DADOS do snapshot local 2A
         if not escopo.elegivel_2a:
             if tem_doc:
-                # Pergunta híbrida sobre outro agravo/território: cai no documental
                 return DecisaoRoteador(
                     rota=RotaIntencao.DOCUMENTAL,
                     escopo=escopo,
@@ -285,40 +243,30 @@ def avaliar_requisicao(
                 escopo=escopo,
                 motivo=f"consulta_analitica_fora_do_escopo_2a: {escopo.motivo_inelegibilidade}",
             )
-
         if tem_doc:
             return DecisaoRoteador(
-                rota=RotaIntencao.HIBRIDO,
-                escopo=escopo,
-                motivo="combina_dados_locais_e_condutas_documentais",
+                rota=RotaIntencao.HIBRIDO, escopo=escopo, motivo="combina_dados_locais_e_condutas_documentais"
             )
-        return DecisaoRoteador(
-            rota=RotaIntencao.DADOS,
-            escopo=escopo,
-            motivo="consulta_quantitativa_elegivel_2a",
-        )
-
-    # 4. Perguntas documentais puras
+        return DecisaoRoteador(rota=RotaIntencao.DADOS, escopo=escopo, motivo="consulta_quantitativa_elegivel_2a")
     if tem_doc:
         return DecisaoRoteador(
-            rota=RotaIntencao.DOCUMENTAL,
-            escopo=escopo,
-            motivo="pergunta_clinica_normativa_ou_protocolar",
+            rota=RotaIntencao.DOCUMENTAL, escopo=escopo, motivo="pergunta_clinica_normativa_ou_protocolar"
         )
+    return None
 
-    # 5. Consultas nominais de dados sem verbos de contagem (ex: "Óbitos por SRAG em 2021")
+
+def _decidir_continuidade_documental_ou_fallback(
+    pergunta: str,
+    texto: str,
+    historico: list[dict[str, str]] | None,
+    escopo: EscopoDetectado,
+) -> DecisaoRoteador:
     if (
         escopo.elegivel_2a
         and any(termo in texto for termo in ["obitos", "casos", "uti", "internacoes", "letalidade"])
         and bool(re.search(r"\b202\d\b", texto))
     ):
-        return DecisaoRoteador(
-            rota=RotaIntencao.DADOS,
-            escopo=escopo,
-            motivo="consulta_nominal_quantitativa_com_ano",
-        )
-
-    # 6. Continuidade conversacional dependente do histórico (tópico ativo do diálogo)
+        return DecisaoRoteador(rota=RotaIntencao.DADOS, escopo=escopo, motivo="consulta_nominal_quantitativa_com_ano")
     if historico:
         from .estado_conversacional import extrair_topico_ativo
 
@@ -326,24 +274,49 @@ def avaliar_requisicao(
             topico = extrair_topico_ativo(historico)
             if topico in {"SRAG", "COVID-19", "Influenza"} or topico.lower() in _OUTROS_AGRAVOS or topico in _OUTROS_AGRAVOS:
                 return DecisaoRoteador(
-                    rota=RotaIntencao.DOCUMENTAL,
-                    escopo=escopo,
-                    motivo=f"continuidade_documental_topico_{topico.lower()}",
+                    rota=RotaIntencao.DOCUMENTAL, escopo=escopo, motivo=f"continuidade_documental_topico_{topico.lower()}"
                 )
-
-    # 7. Fallback seguro para contexto em saúde: DOCUMENTAL
     termos_saude_geral = _TERMOS_SRAG | set(_OUTROS_AGRAVOS.keys()) | {
         "saude", "vigilancia", "epidemiologia", "vacina", "sintoma"
     }
     if any(termo in texto for termo in termos_saude_geral):
-        return DecisaoRoteador(
-            rota=RotaIntencao.DOCUMENTAL,
-            escopo=escopo,
-            motivo="fallback_contextual_saude",
-        )
+        return DecisaoRoteador(rota=RotaIntencao.DOCUMENTAL, escopo=escopo, motivo="fallback_contextual_saude")
+    return DecisaoRoteador(rota=RotaIntencao.FORA_DE_ESCOPO, escopo=escopo, motivo="sem_termos_de_saude_ou_vigilancia")
 
-    return DecisaoRoteador(
-        rota=RotaIntencao.FORA_DE_ESCOPO,
-        escopo=escopo,
-        motivo="sem_termos_de_saude_ou_vigilancia",
-    )
+
+def avaliar_requisicao(
+    pergunta: str,
+    historico: list[dict[str, str]] | None = None,
+) -> DecisaoRoteador:
+    """Avaliação rigorosa de rota, escopo e conformidade epistêmica."""
+    texto = _normalizar_texto(pergunta)
+    escopo = extrair_escopo(pergunta)
+
+    if any(termo in texto for termo in _TERMOS_FORA_GERAIS):
+        termos_saude = _TERMOS_SRAG | set(_OUTROS_AGRAVOS.keys()) | {
+            "obito", "obitos", "paciente", "uti", "leito", "hospital",
+            "vacina", "vacinacao", "sintoma", "febre", "tosse",
+        }
+        if not any(t in texto for t in termos_saude):
+            return DecisaoRoteador(rota=RotaIntencao.FORA_DE_ESCOPO, escopo=escopo, motivo="tema_fora_da_saude_publica")
+
+    if any(re.search(padrao, texto) for padrao in _PADROES_CONCEITUAIS):
+        return DecisaoRoteador(rota=RotaIntencao.DOCUMENTAL, escopo=escopo, motivo="pergunta_conceitual_ou_metodologica")
+
+    tem_dados = any(re.search(p, texto) for p in _PADROES_DADOS)
+    tem_doc = any(re.search(p, texto) for p in _PADROES_DOCUMENTAL)
+
+    # Proteção OOS avaliada ANTES da continuidade analítica para não ressuscitar QuerySpec de SRAG
+    # quando a conversa já mudou de agravo.
+    if historico:
+        decisao = _decidir_oos_topico_ativo(pergunta, texto, historico, escopo, tem_dados=tem_dados)
+        if decisao is not None:
+            return decisao
+        decisao = _decidir_continuidade_analitica(pergunta, historico, escopo)
+        if decisao is not None:
+            return decisao
+
+    decisao = _decidir_intencao_explicita(escopo, tem_dados=tem_dados, tem_doc=tem_doc)
+    if decisao is not None:
+        return decisao
+    return _decidir_continuidade_documental_ou_fallback(pergunta, texto, historico, escopo)

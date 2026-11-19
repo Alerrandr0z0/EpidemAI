@@ -9,99 +9,109 @@ from .claims_guard import ClaimsGuard, FactPack
 log = logging.getLogger(__name__)
 
 
-def gerar_fallback_determinista(
-    pack: FactPack | None = None,
-    resultado: dict[str, Any] | None = None,
-    *,
-    fact_pack: FactPack | None = None,
+def _nome_dimensao_serie(res: dict[str, Any]) -> str:
+    """Extrai o nome canônico da primeira dimensão ativa do resultado."""
+    dimensoes = res.get("consulta", {}).get("dimensoes") or []
+    dim_item = dimensoes[0] if dimensoes else ""
+    return getattr(dim_item, "campo", None) or (
+        dim_item.get("campo") if isinstance(dim_item, dict) else str(dim_item)
+    )
+
+
+def _sintetizar_serie_classi_fin(
+    fp: FactPack, itens_serie: list[Any], coorte_str: str
 ) -> str:
-    """Gera síntese em linguagem natural determinística a partir do FactPack."""
-    fp = pack if pack is not None else fact_pack
-    if fp is None:
-        raise ValueError("FactPack é obrigatório")
-    res = resultado if resultado is not None else {}
-
-    if not fp.claims:
-        return "Consulta processada com base nos registros oficiais de vigilância de Mossoró/RN."
-
-    # 1. Séries temporais ou rankings
-    serie = res.get("serie")
-    if serie:
-        dimensoes = res.get("consulta", {}).get("dimensoes") or []
-        dim_item = dimensoes[0] if dimensoes else ""
-        dim_nome = getattr(dim_item, "campo", None) or (dim_item.get("campo") if isinstance(dim_item, dict) else str(dim_item))
-        itens_serie = fp.claims[: len(serie)]
-        coorte_str = f" para {fp.coorte}" if fp.coorte else ""
-
-        if dim_nome == "classi_fin":
-            if len(itens_serie) == 1:
-                c0 = itens_serie[0]
-                nome_agente = c0.entidade.split(" (")[0]
-                return (
-                    f"No período de {fp.periodo_extenso}, o principal agente etiológico identificado"
-                    f"{coorte_str} foi {nome_agente}, com {int(c0.valor)} casos."
-                )
-            partes = [f"{cl.entidade.split(' (')[0]} ({int(cl.valor)} casos)" for cl in itens_serie[:4]]
-            return (
-                f"No período de {fp.periodo_extenso}, os agentes etiológicos identificados"
-                f"{coorte_str} foram: {', '.join(partes)}."
-            )
-
-        if dim_nome == "bairro":
-            partes = []
-            for cl in itens_serie[:3]:
-                nome_b = cl.entidade.split(" (")[0]
-                val_fmt = (
-                    f"{cl.valor:.2f}".replace(".", ",")
-                    if isinstance(cl.valor, float) and not cl.valor.is_integer()
-                    else f"{int(cl.valor):,}".replace(",", ".")
-                )
-                partes.append(f"{nome_b} ({val_fmt})")
-            rotulo_metrica = res.get("metrica", {}).get("rotulo", "registros")
-            return (
-                f"No período de {fp.periodo_extenso}, os bairros com os maiores valores de "
-                f"{rotulo_metrica.lower()}{coorte_str} foram: {', '.join(partes)}."
-            )
-
-        if dim_nome == "ano_epi":
-            partes = []
-            for cl in itens_serie:
-                val_fmt = (
-                    f"{int(cl.valor):,}".replace(",", ".")
-                    if isinstance(cl.valor, (int, float)) and int(cl.valor) == cl.valor
-                    else str(cl.valor)
-                )
-                partes.append(f"{cl.periodo}: {val_fmt}")
-            rotulo_metrica = res.get("metrica", {}).get("rotulo", "casos notificados")
-            return f"A evolução anual de {rotulo_metrica.lower()}{coorte_str} foi: {', '.join(partes)}."
-
-        partes = [f"{cl.entidade.split(' (')[0]} ({cl.valor})" for cl in itens_serie[:3]]
+    """Formata resposta determinista de série agrupada por classificação etiológica."""
+    if len(itens_serie) == 1:
+        c0 = itens_serie[0]
+        nome_agente = c0.entidade.split(" (")[0]
         return (
-            f"No período de {fp.periodo_extenso}, a apuração"
-            f"{coorte_str} registrou: {', '.join(partes)}."
+            f"No período de {fp.periodo_extenso}, o principal agente etiológico identificado"
+            f"{coorte_str} foi {nome_agente}, com {int(c0.valor)} casos."
         )
+    partes = [f"{cl.entidade.split(' (')[0]} ({int(cl.valor)} casos)" for cl in itens_serie[:4]]
+    return (
+        f"No período de {fp.periodo_extenso}, os agentes etiológicos identificados"
+        f"{coorte_str} foram: {', '.join(partes)}."
+    )
 
-    # 2. Resultados escalares
+
+def _sintetizar_serie_bairro(
+    fp: FactPack, itens_serie: list[Any], coorte_str: str, res: dict[str, Any]
+) -> str:
+    """Formata ranking/série de bairros no fallback determinista."""
+    partes = []
+    for cl in itens_serie[:3]:
+        nome_b = cl.entidade.split(" (")[0]
+        val_fmt = (
+            f"{cl.valor:.2f}".replace(".", ",")
+            if isinstance(cl.valor, float) and not cl.valor.is_integer()
+            else f"{int(cl.valor):,}".replace(",", ".")
+        )
+        partes.append(f"{nome_b} ({val_fmt})")
+    rotulo_metrica = res.get("metrica", {}).get("rotulo", "registros")
+    return (
+        f"No período de {fp.periodo_extenso}, os bairros com os maiores valores de "
+        f"{rotulo_metrica.lower()}{coorte_str} foram: {', '.join(partes)}."
+    )
+
+
+def _sintetizar_serie_ano_epi(
+    itens_serie: list[Any], coorte_str: str, res: dict[str, Any]
+) -> str:
+    """Formata série histórica anual no fallback determinista."""
+    partes = []
+    for cl in itens_serie:
+        val_fmt = (
+            f"{int(cl.valor):,}".replace(",", ".")
+            if isinstance(cl.valor, (int, float)) and int(cl.valor) == cl.valor
+            else str(cl.valor)
+        )
+        partes.append(f"{cl.periodo}: {val_fmt}")
+    rotulo_metrica = res.get("metrica", {}).get("rotulo", "casos notificados")
+    return f"A evolução anual de {rotulo_metrica.lower()}{coorte_str} foi: {', '.join(partes)}."
+
+
+def _sintetizar_serie_fallback(
+    fp: FactPack, serie: list[Any], res: dict[str, Any]
+) -> str:
+    """Despacha formatação determinista para séries ou rankings conforme a dimensão."""
+    dim_nome = _nome_dimensao_serie(res)
+    itens_serie = fp.claims[: len(serie)]
+    coorte_str = f" para {fp.coorte}" if fp.coorte else ""
+
+    if dim_nome == "classi_fin":
+        return _sintetizar_serie_classi_fin(fp, itens_serie, coorte_str)
+    if dim_nome == "bairro":
+        return _sintetizar_serie_bairro(fp, itens_serie, coorte_str, res)
+    if dim_nome == "ano_epi":
+        return _sintetizar_serie_ano_epi(itens_serie, coorte_str, res)
+
+    partes = [f"{cl.entidade.split(' (')[0]} ({cl.valor})" for cl in itens_serie[:3]]
+    return (
+        f"No período de {fp.periodo_extenso}, a apuração"
+        f"{coorte_str} registrou: {', '.join(partes)}."
+    )
+
+
+def _sintetizar_escalar_fallback(fp: FactPack, res: dict[str, Any]) -> str:
+    """Formata resposta determinista para consultas escalares (zero, razão ou contagem)."""
     c0 = fp.claims[0]
     metrica_dict = res.get("metrica") or {}
     metrica_rotulo = metrica_dict.get("rotulo", "Casos notificados")
     metrica_tipo = metrica_dict.get("tipo", "contagem")
     motivo = res.get("motivo")
-
     claim_coorte = next((c for c in fp.claims if c.metrica == "total_casos"), None)
 
-    # Caso zero casos / sem desfechos apurados / supressão
     if c0.valor == 0 or motivo in ("zero_casos", "sem_casos_encerrados", "supressao_territorial"):
         if metrica_tipo in ("taxa", "proporcao"):
             texto = f"Confirmando os registros da série histórica ({c0.periodo}), não há casos com desfecho apurado para {c0.entidade}."
         else:
             texto = f"Confirmando os registros da série histórica ({c0.periodo}), não há casos notificados para {c0.entidade}."
-
         if claim_coorte and claim_coorte.valor:
             texto += f" No total, foram registrados {claim_coorte.valor} casos para {claim_coorte.entidade} no período."
         return texto
 
-    # Caso taxa / proporção com valor positivo
     if metrica_tipo in ("taxa", "proporcao"):
         claim_num = next((c for c in fp.claims if c.metrica == "numerador"), None)
         claim_den = next((c for c in fp.claims if c.metrica == "denominador"), None)
@@ -117,9 +127,34 @@ def gerar_fallback_determinista(
             )
         return f"No período de {c0.periodo}, a {metrica_rotulo.lower()} para {c0.entidade} foi de {val_fmt}%."
 
-    # Caso contagem positiva
-    val_fmt = f"{int(c0.valor):,}".replace(",", ".") if isinstance(c0.valor, (int, float)) and int(c0.valor) == c0.valor else str(c0.valor)
+    val_fmt = (
+        f"{int(c0.valor):,}".replace(",", ".")
+        if isinstance(c0.valor, (int, float)) and int(c0.valor) == c0.valor
+        else str(c0.valor)
+    )
     return f"No período de {c0.periodo}, foram registrados {val_fmt} casos para {c0.entidade}."
+
+
+def gerar_fallback_determinista(
+    pack: FactPack | None = None,
+    resultado: dict[str, Any] | None = None,
+    *,
+    fact_pack: FactPack | None = None,
+) -> str:
+    """Gera síntese em linguagem natural determinística a partir do FactPack."""
+    fp = pack if pack is not None else fact_pack
+    if fp is None:
+        raise ValueError("FactPack é obrigatório")
+    res = resultado if resultado is not None else {}
+
+    if not fp.claims:
+        return "Consulta processada com base nos registros oficiais de vigilância de Mossoró/RN."
+
+    serie = res.get("serie")
+    if serie:
+        return _sintetizar_serie_fallback(fp, serie, res)
+
+    return _sintetizar_escalar_fallback(fp, res)
 
 
 def montar_prompt_sintese(

@@ -3,150 +3,262 @@ from __future__ import annotations
 
 from typing import Any
 
-from .vocabulario import MetricaID, NOMES_CLASSI_FIN
+from .vocabulario import NOMES_CLASSI_FIN, MetricaID
+
+_ROTULOS_DIM = {
+    "ano_epi": "Ano Epidemiológico",
+    "semana_epi": "Semana Epidemiológica",
+    "mes": "Mês",
+    "bairro": "Bairro",
+    "zona": "Zona Territorial",
+    "sexo": "Sexo Registrado",
+    "classi_fin": "Agente Etiológico",
+}
+_MESES_MAP_REV = {
+    "01": "Janeiro", "02": "Fevereiro", "03": "Março", "04": "Abril",
+    "05": "Maio", "06": "Junho", "07": "Julho", "08": "Agosto",
+    "09": "Setembro", "10": "Outubro", "11": "Novembro", "12": "Dezembro",
+}
+_SEXO_MAP = {"M": "Masculino", "F": "Feminino", "I": "Ignorado"}
+_AVISOS_POR_CODIGO = {
+    "supressao_territorial": "Células territoriais com menos de 5 casos foram suprimidas para garantia de privacidade (k-anonimato).",
+    "denominador_pequeno": "Denominador amostral reduzido (< 20 casos). O valor pontual foi mantido sem supressão.",
+    "dados_desatualizados": "Snapshot defasado em relação à data atual.",
+}
+
+
+def _campo_valor_condicao(condicao: Any) -> tuple[str | None, Any]:
+    campo = getattr(condicao, "campo", None) or (condicao.get("campo") if isinstance(condicao, dict) else None)
+    valor = condicao.get("valor") if isinstance(condicao, dict) else getattr(condicao, "valor", None)
+    return (campo.strip().upper() if isinstance(campo, str) else None), valor
+
+
+def _ler_filtros_e_idade(consulta: Any) -> tuple[Any, Any]:
+    if hasattr(consulta, "filtros"):
+        return consulta.filtros, getattr(consulta, "idade", None)
+    if isinstance(consulta, dict):
+        return consulta.get("filtros"), consulta.get("idade")
+    return None, None
+
+
+def _valores_condicoes(filtros_raw: Any, campos: tuple[str, ...]) -> list[Any]:
+    if not isinstance(filtros_raw, list):
+        return []
+    achados: list[Any] = []
+    for cond in filtros_raw:
+        campo, valor = _campo_valor_condicao(cond)
+        if campo in campos:
+            achados.extend(valor if isinstance(valor, list) else [valor])
+    return achados
+
+
+def _rotulo_bairros(filtros_raw: Any) -> str | None:
+    if isinstance(filtros_raw, dict):
+        bairros = list(filtros_raw.get("bairros") or [])
+    else:
+        bairros = []
+        for valor in _valores_condicoes(filtros_raw, ("BAIRRO", "BAIRRO_REF")):
+            if valor and str(valor) not in bairros:
+                bairros.append(str(valor))
+    return f"Bairro: {', '.join(bairros)}" if bairros else None
+
+
+def _rotulo_sexo(filtros_raw: Any) -> str | None:
+    sexo = filtros_raw.get("sexo") if isinstance(filtros_raw, dict) else None
+    if sexo is None and isinstance(filtros_raw, list):
+        valores = _valores_condicoes(filtros_raw, ("SEXO", "CS_SEXO"))
+        sexo = str(valores[-1]) if valores else None
+    if not sexo:
+        return None
+    return f"Sexo: {'Masculino' if sexo == 'M' else 'Feminino'}"
+
+
+def _rotulo_idade_de_spec(idade_raw: Any) -> str | None:
+    if idade_raw is None:
+        return None
+    op = getattr(idade_raw, "operador", None) or (idade_raw.get("operador") if isinstance(idade_raw, dict) else None)
+    val = idade_raw.get("valor") if isinstance(idade_raw, dict) else getattr(idade_raw, "valor", None)
+    val_ate = idade_raw.get("valor_ate") if isinstance(idade_raw, dict) else getattr(idade_raw, "valor_ate", None)
+    unid = idade_raw.get("unidade", "anos") if isinstance(idade_raw, dict) else getattr(idade_raw, "unidade", "anos")
+    unid_str = unid or "anos"
+    if op == "exato":
+        return f"Idade: {val} {unid_str}"
+    if op == "entre":
+        return f"Idade: {val} a {val_ate} {unid_str}"
+    if op == "menor" and val == 2:
+        return "Faixa etária: Menores de 2 anos"
+    if op == "maior_igual" and val == 60:
+        return "Faixa etária: Idosos (60+ anos)"
+    if op == "maior_igual":
+        return f"Idade: a partir de {val} {unid_str}"
+    if op == "menor":
+        return f"Idade: menores de {val} {unid_str}"
+    return None
+
+
+def _rotulo_idade_de_dict(filtros_raw: Any) -> str | None:
+    if not isinstance(filtros_raw, dict):
+        return None
+    if filtros_raw.get("idade_anos") is not None:
+        return f"Idade: {filtros_raw['idade_anos']} anos"
+    if filtros_raw.get("idade_min") is not None and filtros_raw.get("idade_max") is not None:
+        return f"Idade: {filtros_raw['idade_min']} a {filtros_raw['idade_max']} anos"
+    faixa = filtros_raw.get("faixa_etaria")
+    if faixa == "menor_2":
+        return "Faixa etária: Menores de 2 anos"
+    if faixa == "idoso_60_mais":
+        return "Faixa etária: Idosos (60+ anos)"
+    return None
+
+
+def _rotulo_anos(filtros_raw: Any) -> str | None:
+    if isinstance(filtros_raw, dict):
+        anos_epi = list(filtros_raw.get("anos_epi") or [])
+    else:
+        anos_epi = []
+        for valor in _valores_condicoes(filtros_raw, ("ANO_EPI", "_ANO_EPI", "ANOS_EPI", "ANO_NOTIFICACAO")):
+            if valor and int(valor) not in anos_epi:
+                anos_epi.append(int(valor))
+    if not anos_epi:
+        return None
+    return f"Ano: {', '.join(str(a) for a in sorted(anos_epi))}"
+
+
+def _rotulo_classi_fin(filtros_raw: Any) -> str | None:
+    if isinstance(filtros_raw, dict):
+        classi_fin = list(filtros_raw.get("classi_fin") or [])
+    else:
+        classi_fin = []
+        for valor in _valores_condicoes(filtros_raw, ("CLASSI_FIN", "CLASSIFICACAO")):
+            if valor is not None and int(valor) not in classi_fin:
+                classi_fin.append(int(valor))
+    if not classi_fin:
+        return None
+    nomes_cf = {1: "Influenza", 5: "COVID-19"}
+    etiologias = [nomes_cf.get(c, NOMES_CLASSI_FIN.get(c, str(c))) for c in sorted(classi_fin)]
+    return f"Etiologia: {', '.join(etiologias)}"
+
+
+def _rotulo_gravidade(filtros_raw: Any) -> str | None:
+    if isinstance(filtros_raw, dict):
+        gravidade = list(filtros_raw.get("gravidade") or [])
+    elif isinstance(filtros_raw, list):
+        mapa = {"UTI": "uti", "HOSPITAL": "internacao", "SUPORT_VEN": "ventilacao"}
+        gravidade = []
+        for cond in filtros_raw:
+            campo, valor = _campo_valor_condicao(cond)
+            rot = mapa.get(campo or "")
+            if rot and valor == 1 and rot not in gravidade:
+                gravidade.append(rot)
+    else:
+        gravidade = []
+    if not gravidade:
+        return None
+    return f"Gravidade: {', '.join(g.upper() for g in gravidade)}"
 
 
 def _extrair_filtros_aplicados(consulta: Any) -> list[str]:
     """Extrai rótulos dos filtros aplicados a partir de um QuerySpec ou dict de consulta."""
     if not consulta:
         return []
+    filtros_raw, idade_raw = _ler_filtros_e_idade(consulta)
+    idade_rotulo = _rotulo_idade_de_spec(idade_raw)
+    if idade_rotulo is None:
+        idade_rotulo = _rotulo_idade_de_dict(filtros_raw)
+    candidatos = (
+        _rotulo_bairros(filtros_raw),
+        _rotulo_sexo(filtros_raw),
+        idade_rotulo,
+        _rotulo_anos(filtros_raw),
+        _rotulo_classi_fin(filtros_raw),
+        _rotulo_gravidade(filtros_raw),
+    )
+    return [rot for rot in candidatos if rot]
 
-    if hasattr(consulta, "filtros"):
-        filtros_raw = consulta.filtros
-        idade_raw = getattr(consulta, "idade", None)
-    elif isinstance(consulta, dict):
-        filtros_raw = consulta.get("filtros")
-        idade_raw = consulta.get("idade")
-    else:
-        filtros_raw = None
-        idade_raw = None
 
-    filtros_aplicados: list[str] = []
+def _formatar_bloco_escalar(
+    resultado: dict[str, Any],
+    *,
+    metrica_info: dict[str, Any],
+    metadados: dict[str, Any],
+    filtros_aplicados: list[str],
+) -> list[str]:
+    rotulo_metrica = metrica_info.get("rotulo", "Dado Epidemiológico")
+    unidade = metrica_info.get("unidade", "")
+    tipo = metrica_info.get("tipo", "contagem")
+    valor = resultado.get("valor")
+    linhas: list[str] = []
 
-    # 1. Bairros
-    bairros: list[str] = []
-    if isinstance(filtros_raw, dict):
-        bairros = filtros_raw.get("bairros") or []
-    elif isinstance(filtros_raw, list):
-        for c in filtros_raw:
-            campo = getattr(c, "campo", None) or (c.get("campo") if isinstance(c, dict) else None)
-            val = getattr(c, "valor", None) if not isinstance(c, dict) else c.get("valor")
-            if campo and campo.strip().upper() in ("BAIRRO", "BAIRRO_REF"):
-                b_list = val if isinstance(val, list) else [val]
-                for b in b_list:
-                    if b and str(b) not in bairros:
-                        bairros.append(str(b))
-    if bairros:
-        filtros_aplicados.append(f"Bairro: {', '.join(bairros)}")
+    if valor is None:
+        motivo = resultado.get("motivo", "sem_dados")
+        linhas.append(f"- **Métrica:** {rotulo_metrica}")
+        if motivo in ("supressao_territorial", "sem_casos_encerrados", "sem_casos_notificados"):
+            if tipo in {"taxa", "proporcao"} or "letalidade" in str(metrica_info.get("id", "")):
+                linhas.append("- **Resultado:** *Nenhum caso com desfecho registrado no recorte especificado (ou n < 5).*")
+                linhas.append("  - **Óbitos apurados:** 0")
+                linhas.append("  - **Casos encerrados:** 0")
+            else:
+                linhas.append("- **Resultado:** *Nenhum caso registrado no recorte especificado (ou n < 5).*")
+                linhas.append(f"  - **Total apurado:** 0 {unidade}".rstrip())
+        else:
+            linhas.append(f"- **Valor apurado:** *Indefinido ({motivo})*")
+        return linhas
 
-    # 2. Sexo
-    sexo = None
-    if isinstance(filtros_raw, dict):
-        sexo = filtros_raw.get("sexo")
-    elif isinstance(filtros_raw, list):
-        for c in filtros_raw:
-            campo = getattr(c, "campo", None) or (c.get("campo") if isinstance(c, dict) else None)
-            val = getattr(c, "valor", None) if not isinstance(c, dict) else c.get("valor")
-            if campo and campo.strip().upper() in ("SEXO", "CS_SEXO"):
-                sexo = str(val)
-    if sexo:
-        sexo_str = "Masculino" if sexo == "M" else "Feminino"
-        filtros_aplicados.append(f"Sexo: {sexo_str}")
+    if tipo in {"taxa", "proporcao"}:
+        num = resultado.get("numerador", {})
+        den = resultado.get("denominador", {})
+        val_fmt = f"{valor:.2f}%".replace(".", ",")
+        detalhe = ""
+        if num and den:
+            num_val = f"{num.get('valor'):,}".replace(",", ".")
+            den_val = f"{den.get('valor'):,}".replace(",", ".")
+            detalhe = f"{num_val} {num.get('rotulo', 'óbitos')} em {den_val} {den.get('rotulo', 'casos encerrados')}"
+        linhas.append(f"<kpi-card>\n{val_fmt}\n{rotulo_metrica}\n{detalhe}\n</kpi-card>")
+        if metrica_info.get("id") == MetricaID.LETALIDADE_ENCERRADOS.value and not filtros_aplicados:
+            total_snap = metadados.get("snapshot_registros", 2445)
+            obitos_num = num.get("valor", 688) if num else 688
+            taxa_alt = (obitos_num / total_snap * 100) if total_snap else 28.14
+            linhas.append(
+                f"\n> **Alternativa contextual:** Considerando o total acumulado de {total_snap:,} fichas notificadas, "
+                f"a letalidade sobre o total de notificações é de **{taxa_alt:.2f}%** ({obitos_num:,} óbitos).".replace(",", ".")
+            )
+        return linhas
 
-    # 3. Idade / Faixa etária
-    texto_idade = None
-    if idade_raw is not None:
-        op = getattr(idade_raw, "operador", None) or (idade_raw.get("operador") if isinstance(idade_raw, dict) else None)
-        val = getattr(idade_raw, "valor", None) if not isinstance(idade_raw, dict) else idade_raw.get("valor")
-        val_ate = getattr(idade_raw, "valor_ate", None) if not isinstance(idade_raw, dict) else idade_raw.get("valor_ate")
-        unid = getattr(idade_raw, "unidade", "anos") if not isinstance(idade_raw, dict) else idade_raw.get("unidade", "anos")
-        unid_str = unid or "anos"
+    val_fmt = f"{valor:,} {unidade}".replace(",", ".").rstrip()
+    linhas.append(f"<kpi-card>\n{val_fmt}\n{rotulo_metrica}\n</kpi-card>")
+    return linhas
 
-        if op == "exato":
-            texto_idade = f"Idade: {val} {unid_str}"
-        elif op == "entre":
-            texto_idade = f"Idade: {val} a {val_ate} {unid_str}"
-        elif op == "menor" and val == 2:
-            texto_idade = "Faixa etária: Menores de 2 anos"
-        elif op == "maior_igual" and val == 60:
-            texto_idade = "Faixa etária: Idosos (60+ anos)"
-        elif op == "maior_igual":
-            texto_idade = f"Idade: a partir de {val} {unid_str}"
-        elif op == "menor":
-            texto_idade = f"Idade: menores de {val} {unid_str}"
 
-    if texto_idade is None and isinstance(filtros_raw, dict):
-        if filtros_raw.get("idade_anos") is not None:
-            texto_idade = f"Idade: {filtros_raw['idade_anos']} anos"
-        elif filtros_raw.get("idade_min") is not None and filtros_raw.get("idade_max") is not None:
-            texto_idade = f"Idade: {filtros_raw['idade_min']} a {filtros_raw['idade_max']} anos"
-        elif filtros_raw.get("faixa_etaria") == "menor_2":
-            texto_idade = "Faixa etária: Menores de 2 anos"
-        elif filtros_raw.get("faixa_etaria") == "idoso_60_mais":
-            texto_idade = "Faixa etária: Idosos (60+ anos)"
+def _rotulo_linha_serie(dim_nome: str, chave_val: str) -> str:
+    if dim_nome == "mes" and chave_val in _MESES_MAP_REV:
+        return f"{chave_val} ({_MESES_MAP_REV[chave_val]})"
+    if dim_nome == "sexo" and chave_val in _SEXO_MAP:
+        return _SEXO_MAP[chave_val]
+    if dim_nome == "classi_fin":
+        try:
+            return NOMES_CLASSI_FIN.get(int(chave_val), chave_val)
+        except (ValueError, TypeError):
+            return chave_val
+    return chave_val
 
-    if texto_idade:
-        filtros_aplicados.append(texto_idade)
 
-    # 4. Anos / Tempo
-    anos_epi: list[int] = []
-    if isinstance(filtros_raw, dict):
-        anos_epi = list(filtros_raw.get("anos_epi") or [])
-    elif isinstance(filtros_raw, list):
-        for c in filtros_raw:
-            campo = getattr(c, "campo", None) or (c.get("campo") if isinstance(c, dict) else None)
-            val = getattr(c, "valor", None) if not isinstance(c, dict) else c.get("valor")
-            if campo and campo.strip().upper() in ("ANO_EPI", "_ANO_EPI", "ANOS_EPI", "ANO_NOTIFICACAO"):
-                a_list = val if isinstance(val, list) else [val]
-                for a in a_list:
-                    if a and int(a) not in anos_epi:
-                        anos_epi.append(int(a))
-    if anos_epi:
-        anos_epi = sorted(anos_epi)
-        filtros_aplicados.append(f"Ano: {', '.join(str(a) for a in anos_epi)}")
-
-    # 5. Etiologia / Classi_fin
-    classi_fin: list[int] = []
-    if isinstance(filtros_raw, dict):
-        classi_fin = list(filtros_raw.get("classi_fin") or [])
-    elif isinstance(filtros_raw, list):
-        for c in filtros_raw:
-            campo = getattr(c, "campo", None) or (c.get("campo") if isinstance(c, dict) else None)
-            val = getattr(c, "valor", None) if not isinstance(c, dict) else c.get("valor")
-            if campo and campo.strip().upper() in ("CLASSI_FIN", "CLASSIFICACAO"):
-                cf_list = val if isinstance(val, list) else [val]
-                for cf in cf_list:
-                    if cf is not None and int(cf) not in classi_fin:
-                        classi_fin.append(int(cf))
-    if classi_fin:
-        classi_fin = sorted(classi_fin)
-        nomes_cf = {1: "Influenza", 5: "COVID-19"}
-        etiologias = [nomes_cf.get(c, NOMES_CLASSI_FIN.get(c, str(c))) for c in classi_fin]
-        filtros_aplicados.append(f"Etiologia: {', '.join(etiologias)}")
-
-    # 6. Gravidade
-    gravidade: list[str] = []
-    if isinstance(filtros_raw, dict):
-        gravidade = list(filtros_raw.get("gravidade") or [])
-    elif isinstance(filtros_raw, list):
-        for c in filtros_raw:
-            campo = getattr(c, "campo", None) or (c.get("campo") if isinstance(c, dict) else None)
-            val = getattr(c, "valor", None) if not isinstance(c, dict) else c.get("valor")
-            if campo:
-                campo_up = campo.strip().upper()
-                if campo_up == "UTI" and val == 1:
-                    if "uti" not in gravidade:
-                        gravidade.append("uti")
-                elif campo_up == "HOSPITAL" and val == 1:
-                    if "internacao" not in gravidade:
-                        gravidade.append("internacao")
-                elif campo_up == "SUPORT_VEN" and val == 1:
-                    if "ventilacao" not in gravidade:
-                        gravidade.append("ventilacao")
-    if gravidade:
-        filtros_aplicados.append(f"Gravidade: {', '.join(g.upper() for g in gravidade)}")
-
-    return filtros_aplicados
+def _formatar_bloco_serie(
+    serie: list[dict[str, Any]],
+    *,
+    consulta: Any,
+    rotulo_metrica: str,
+    unidade: str,
+) -> list[str]:
+    dimensoes = consulta.get("dimensoes", []) if isinstance(consulta, dict) else getattr(consulta, "dimensoes", [])
+    dim_item = dimensoes[0] if dimensoes else "Categoria"
+    dim_nome = getattr(dim_item, "campo", None) or (dim_item.get("campo") if isinstance(dim_item, dict) else str(dim_item))
+    nome_col = _ROTULOS_DIM.get(dim_nome, dim_nome.capitalize())
+    linhas = [f"| {nome_col} | {rotulo_metrica} ({unidade}) |", "| :--- | :--- |"]
+    for item in serie:
+        chave_val = _rotulo_linha_serie(dim_nome, str(item.get(dim_nome, "")))
+        val_formatado = f"{item.get('valor', 0):,}".replace(",", ".")
+        linhas.append(f"| **{chave_val}** | {val_formatado} |")
+    return linhas
 
 
 def formatar_cartao_analitico(resultado: dict[str, Any], avisos_extras: list[str] | None = None) -> str:
@@ -154,137 +266,40 @@ def formatar_cartao_analitico(resultado: dict[str, Any], avisos_extras: list[str
     metrica_info = resultado.get("metrica", {})
     rotulo_metrica = metrica_info.get("rotulo", "Dado Epidemiológico")
     unidade = metrica_info.get("unidade", "")
-    tipo = metrica_info.get("tipo", "contagem")
     metadados = resultado.get("metadados", {})
     avisos = resultado.get("avisos", [])
     serie = resultado.get("serie")
-    valor = resultado.get("valor")
     consulta = resultado.get("consulta", {})
 
     linhas = ["### Vigilância Epidemiológica · Mossoró/RN\n"]
-
     filtros_aplicados = _extrair_filtros_aplicados(consulta)
     if filtros_aplicados:
         linhas.append(f"*{' · '.join(filtros_aplicados)}*\n")
 
-    # Bloco Escalar
     if serie is None:
-        if valor is None:
-            motivo = resultado.get("motivo", "sem_dados")
-            linhas.append(f"- **Métrica:** {rotulo_metrica}")
-            if motivo in ("supressao_territorial", "sem_casos_encerrados", "sem_casos_notificados"):
-                if tipo in {"taxa", "proporcao"} or "letalidade" in str(metrica_info.get("id", "")):
-                    linhas.append("- **Resultado:** *Nenhum caso com desfecho registrado no recorte especificado (ou n < 5).*")
-                    linhas.append("  - **Óbitos apurados:** 0")
-                    linhas.append("  - **Casos encerrados:** 0")
-                else:
-                    linhas.append("- **Resultado:** *Nenhum caso registrado no recorte especificado (ou n < 5).*")
-                    linhas.append(f"  - **Total apurado:** 0 {unidade}".rstrip())
-            else:
-                linhas.append(f"- **Valor apurado:** *Indefinido ({motivo})*")
-        elif tipo in {"taxa", "proporcao"}:
-            num = resultado.get("numerador", {})
-            den = resultado.get("denominador", {})
-            val_fmt = f"{valor:.2f}%".replace(".", ",")
-            detalhe = ""
-            if num and den:
-                num_val = f"{num.get('valor'):,}".replace(",", ".")
-                den_val = f"{den.get('valor'):,}".replace(",", ".")
-                num_rot = num.get("rotulo", "óbitos")
-                den_rot = den.get("rotulo", "casos encerrados")
-                detalhe = f"{num_val} {num_rot} em {den_val} {den_rot}"
-
-            linhas.append(
-                f"<kpi-card>\n"
-                f"{val_fmt}\n"
-                f"{rotulo_metrica}\n"
-                f"{detalhe}\n"
-                f"</kpi-card>"
-            )
-
-            if metrica_info.get("id") == MetricaID.LETALIDADE_ENCERRADOS.value and not filtros_aplicados:
-                total_snap = metadados.get("snapshot_registros", 2445)
-                obitos_num = num.get("valor", 688) if num else 688
-                taxa_alt = (obitos_num / total_snap * 100) if total_snap else 28.14
-                linhas.append(
-                    f"\n> **Alternativa contextual:** Considerando o total acumulado de {total_snap:,} fichas notificadas, "
-                    f"a letalidade sobre o total de notificações é de **{taxa_alt:.2f}%** ({obitos_num:,} óbitos).".replace(",", ".")
-                )
-        else:
-            val_fmt = f"{valor:,} {unidade}".replace(",", ".").rstrip()
-            linhas.append(
-                f"<kpi-card>\n"
-                f"{val_fmt}\n"
-                f"{rotulo_metrica}\n"
-                f"</kpi-card>"
-            )
-
-    # Bloco de Série
+        linhas.extend(_formatar_bloco_escalar(
+            resultado, metrica_info=metrica_info, metadados=metadados, filtros_aplicados=filtros_aplicados
+        ))
     else:
-        dimensoes = consulta.get("dimensoes", []) if isinstance(consulta, dict) else getattr(consulta, "dimensoes", [])
-        dim_item = dimensoes[0] if dimensoes else "Categoria"
-        dim_nome = getattr(dim_item, "campo", None) or (dim_item.get("campo") if isinstance(dim_item, dict) else str(dim_item))
-        rotulos_dim = {
-            "ano_epi": "Ano Epidemiológico",
-            "semana_epi": "Semana Epidemiológica",
-            "mes": "Mês",
-            "bairro": "Bairro",
-            "zona": "Zona Territorial",
-            "sexo": "Sexo Registrado",
-            "classi_fin": "Agente Etiológico",
-        }
-        nome_col = rotulos_dim.get(dim_nome, dim_nome.capitalize())
-        meses_map_rev = {
-            "01": "Janeiro", "02": "Fevereiro", "03": "Março", "04": "Abril",
-            "05": "Maio", "06": "Junho", "07": "Julho", "08": "Agosto",
-            "09": "Setembro", "10": "Outubro", "11": "Novembro", "12": "Dezembro",
-        }
-        sexo_map = {"M": "Masculino", "F": "Feminino", "I": "Ignorado"}
+        linhas.extend(_formatar_bloco_serie(
+            serie, consulta=consulta, rotulo_metrica=rotulo_metrica, unidade=unidade
+        ))
 
-        linhas.append(f"| {nome_col} | {rotulo_metrica} ({unidade}) |")
-        linhas.append("| :--- | :--- |")
-        for item in serie:
-            chave_val = str(item.get(dim_nome, ""))
-            if dim_nome == "mes" and chave_val in meses_map_rev:
-                chave_val = f"{chave_val} ({meses_map_rev[chave_val]})"
-            elif dim_nome == "sexo" and chave_val in sexo_map:
-                chave_val = sexo_map[chave_val]
-            elif dim_nome == "classi_fin":
-                try:
-                    chave_val = NOMES_CLASSI_FIN.get(int(chave_val), chave_val)
-                except (ValueError, TypeError):
-                    pass
-
-            val_formatado = f"{item.get('valor', 0):,}".replace(",", ".")
-            linhas.append(f"| **{chave_val}** | {val_formatado} |")
-
-    # Avisos metodológicos e de privacidade
     avisos_textos = []
     for av in avisos:
         cod = av.get("codigo")
-        if cod == "supressao_territorial":
-            avisos_textos.append("Células territoriais com menos de 5 casos foram suprimidas para garantia de privacidade (k-anonimato).")
-        elif cod == "denominador_pequeno":
-            avisos_textos.append("Denominador amostral reduzido (< 20 casos). O valor pontual foi mantido sem supressão.")
-        elif cod == "periodo_incompleto":
+        if cod == "periodo_incompleto":
             avisos_textos.append(f"Período incompleto no snapshot ({metadados.get('snapshot_epi_ate', '')}).")
-        elif cod == "dados_desatualizados":
-            avisos_textos.append("Snapshot defasado em relação à data atual.")
-
+        elif cod in _AVISOS_POR_CODIGO:
+            avisos_textos.append(_AVISOS_POR_CODIGO[cod])
     if avisos_extras:
         avisos_textos.extend(avisos_extras)
-
     if avisos_textos:
         linhas.append("\n" + "> **Nota:** " + " ".join(avisos_textos))
 
-    # Rodapé de proveniência
     snap_data = metadados.get("snapshot_ate", "N/D")
     sha = (metadados.get("snapshot_sha256") or "")[:8]
-    linhas.append(
-        f"\n---\n"
-        f"*Fonte: SIVEP-Gripe Mossoró (snapshot até {snap_data}, id `{sha}`).*"
-    )
-
+    linhas.append(f"\n---\n*Fonte: SIVEP-Gripe Mossoró (snapshot até {snap_data}, id `{sha}`).*")
     return "\n".join(linhas)
 
 

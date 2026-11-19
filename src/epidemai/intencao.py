@@ -81,6 +81,65 @@ def medida_de(metrica: MetricaID) -> Medida:
     raise ValueError(f"Métrica não mapeada para QuerySpec: {metrica}")
 
 
+_CONDICOES_GRAVIDADE: dict[str, tuple[str, str, Any]] = {
+    "uti": ("UTI", "=", 1),
+    "internacao": ("HOSPITAL", "=", 1),
+    "ventilacao": ("SUPORT_VEN", "em", [1, 2]),
+}
+
+
+def _filtros_spec_de_campos(filtros: Filtros) -> list[Condicao]:
+    """Constrói a lista de Condicao SQL-alinhadas a partir dos filtros conversacionais."""
+    filtros_spec: list[Condicao] = []
+    for campo, valores in (
+        ("ano_epi", filtros.anos_epi),
+        ("bairro", filtros.bairros),
+        ("classi_fin", filtros.classi_fin),
+    ):
+        if valores:
+            filtros_spec.append(Condicao(campo=campo, operador="em", valor=list(valores)))
+
+    for g in filtros.gravidade:
+        regra = _CONDICOES_GRAVIDADE.get(g)
+        if regra is not None:
+            campo_g, op_g, val_g = regra
+            filtros_spec.append(Condicao(campo=campo_g, operador=op_g, valor=list(val_g) if isinstance(val_g, list) else val_g))
+
+    if filtros.sexo:
+        filtros_spec.append(Condicao(campo="sexo", operador="=", valor=filtros.sexo))
+    return filtros_spec
+
+
+def _idade_spec_de_campos(filtros: Filtros) -> IdadeExpressao | None:
+    """Converte restrições etárias dos campos ativos em IdadeExpressao."""
+    if filtros.faixa_etaria == "menor_2":
+        return IdadeExpressao(operador="menor", valor=2, unidade="anos")
+    if filtros.faixa_etaria == "idoso_60_mais":
+        return IdadeExpressao(operador="maior_igual", valor=60, unidade="anos")
+    if filtros.idade_anos is not None:
+        return IdadeExpressao(operador="exato", valor=filtros.idade_anos, unidade="anos")
+    if filtros.idade_min is not None and filtros.idade_max is not None:
+        return IdadeExpressao(
+            operador="entre",
+            valor=filtros.idade_min,
+            valor_ate=filtros.idade_max,
+            unidade="anos",
+        )
+    if filtros.idade_min is not None:
+        return IdadeExpressao(operador="maior_igual", valor=filtros.idade_min, unidade="anos")
+    if filtros.idade_max is not None:
+        return IdadeExpressao(operador="menor_igual", valor=filtros.idade_max, unidade="anos")
+    return None
+
+
+def _tempo_spec_de_campos(filtros: Filtros) -> Tempo | None:
+    """Converte o filtro de período ativo no bloco Tempo de QuerySpec."""
+    if filtros.periodo is None:
+        return None
+    campo_data = "DT_SIN_PRI" if filtros.periodo.base == "sintomas" else "DT_NOTIFIC"
+    return Tempo(campo=campo_data, de=filtros.periodo.de, ate=filtros.periodo.ate)
+
+
 def spec_de_campos_ativos(
     filtros: Filtros,
     metrica: MetricaID,
@@ -96,75 +155,9 @@ def spec_de_campos_ativos(
     atribuindo proveniência com via="gramatica".
     """
     medida = medida_de(metrica)
-
-    filtros_spec: list[Condicao] = []
-
-    if filtros.anos_epi:
-        filtros_spec.append(
-            Condicao(campo="ano_epi", operador="em", valor=list(filtros.anos_epi))
-        )
-
-    if filtros.bairros:
-        filtros_spec.append(
-            Condicao(campo="bairro", operador="em", valor=list(filtros.bairros))
-        )
-
-    if filtros.classi_fin:
-        filtros_spec.append(
-            Condicao(campo="classi_fin", operador="em", valor=list(filtros.classi_fin))
-        )
-
-    for g in filtros.gravidade:
-        if g == "uti":
-            filtros_spec.append(Condicao(campo="UTI", operador="=", valor=1))
-        elif g == "internacao":
-            filtros_spec.append(Condicao(campo="HOSPITAL", operador="=", valor=1))
-        elif g == "ventilacao":
-            filtros_spec.append(Condicao(campo="SUPORT_VEN", operador="em", valor=[1, 2]))
-
-    if filtros.sexo:
-        filtros_spec.append(
-            Condicao(campo="sexo", operador="=", valor=filtros.sexo)
-        )
-
-    # Idade expressa
-    idade: IdadeExpressao | None = None
-    if filtros.faixa_etaria == "menor_2":
-        idade = IdadeExpressao(operador="menor", valor=2, unidade="anos")
-    elif filtros.faixa_etaria == "idoso_60_mais":
-        idade = IdadeExpressao(operador="maior_igual", valor=60, unidade="anos")
-    elif filtros.idade_anos is not None:
-        idade = IdadeExpressao(
-            operador="exato", valor=filtros.idade_anos, unidade="anos"
-        )
-    elif filtros.idade_min is not None and filtros.idade_max is not None:
-        idade = IdadeExpressao(
-            operador="entre",
-            valor=filtros.idade_min,
-            valor_ate=filtros.idade_max,
-            unidade="anos",
-        )
-    elif filtros.idade_min is not None:
-        idade = IdadeExpressao(
-            operador="maior_igual", valor=filtros.idade_min, unidade="anos"
-        )
-    elif filtros.idade_max is not None:
-        idade = IdadeExpressao(
-            operador="menor_igual", valor=filtros.idade_max, unidade="anos"
-        )
-
-    # Período temporal
-    tempo: Tempo | None = None
-    if filtros.periodo is not None:
-        campo_data = (
-            "DT_SIN_PRI" if filtros.periodo.base == "sintomas" else "DT_NOTIFIC"
-        )
-        tempo = Tempo(
-            campo=campo_data,
-            de=filtros.periodo.de,
-            ate=filtros.periodo.ate,
-        )
-
+    filtros_spec = _filtros_spec_de_campos(filtros)
+    idade = _idade_spec_de_campos(filtros)
+    tempo = _tempo_spec_de_campos(filtros)
     dimensoes_spec: list[Dimensao] = [
         Dimensao(campo=d.value if isinstance(d, DimensaoID) else str(d))
         for d in (dimensoes or [])

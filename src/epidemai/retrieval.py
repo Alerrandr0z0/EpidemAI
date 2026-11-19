@@ -639,6 +639,191 @@ class Retriever:
             fica.append(cid)
         return fica or list(ordem)
 
+    def _aplicar_filtros_pool(
+        self, ordem: list[int], top_k: int, topico: str | None
+    ) -> list[int]:
+        """Remove backmatter, duplicatas e itens incompatíveis com o tópico ativo."""
+        if self.cfg.pool_sem_backmatter:
+            ordem = self._sem_backmatter(ordem)
+        if self.cfg.pool_dedup:
+            ordem = self._sem_duplicatas(ordem)
+        if topico:
+            ordem_filtrada = [
+                cid for cid in ordem if not self._eh_incompativel_com_topico(cid, topico)
+            ]
+            if len(ordem_filtrada) >= top_k:
+                ordem = ordem_filtrada
+        return ordem
+
+    def _fundir_hippo(
+        self,
+        pergunta: str,
+        score: dict[int, float],
+        origens: dict[int, list[str]],
+        trace: RetrievalTrace | None,
+    ) -> None:
+        """Executa expansão HippoRAG via PageRank personalizado quando habilitada."""
+        if not getattr(self.cfg, "hippo_enabled", False):
+            return
+        from .hippo import sementes_da_pergunta, difundir_pagerank, ranquear_chunks
+
+        W, ents, chunk_ent, lex = self._hippo()
+        sem_nomes = sementes_da_pergunta(pergunta, ents, lex)
+        if not sem_nomes:
+            return
+        sem_idx = {ents[k]: w for k, w in sem_nomes.items() if k in ents}
+        p = difundir_pagerank(sem_idx, W)
+        hippo = ranquear_chunks(
+            p, chunk_ent, excluir=set(score), top_k=self.cfg.hippo_top_k
+        )
+        for pos, (cid, _) in enumerate(hippo, start=1):
+            score[cid] = 1.0 / (self.cfg.rrf_k + pos)
+            origens[cid] = ["hippo"]
+        if trace is not None:
+            trace.hippo = [cid for cid, _ in hippo]
+
+    def _buscar_pool_rrf(
+        self,
+        pergunta: str,
+        denso: list[int],
+        k1: int,
+        top_k: int,
+        topico: str | None,
+        trace: RetrievalTrace | None,
+    ) -> tuple[list[int], dict[int, float], dict[int, list[str]]]:
+        """Funde BM25 + denso (+ HippoRAG opcional) por RRF e filtra o pool para rerank."""
+        # Fusão por RANQUE (Cormack 2009): não precisa calibrar escala
+        # entre BM25 (ilimitado) e cosseno. k=60 é o default medido como
+        # near-optimal; pesos afinados vencem em 20/20 indexações (arXiv
+        # 2609.22770) mas com n=19 seria overfitting.
+        score: dict[int, float] = {}
+        origens: dict[int, list[str]] = {}
+        inicio = time.perf_counter()
+        bm25 = self.buscar_bm25(pergunta, k1)
+        if trace is not None:
+            trace.bm25 = list(bm25)
+            trace.tempos_ms["bm25"] = (time.perf_counter() - inicio) * 1000
+        for lista, nome in ((bm25, "bm25"), (denso, "denso")):
+            for pos, cid in enumerate(lista, start=1):
+                score[cid] = score.get(cid, 0.0) + 1.0 / (self.cfg.rrf_k + pos)
+                origens.setdefault(cid, []).append(nome)
+
+        inicio_hippo = time.perf_counter()
+        self._fundir_hippo(pergunta, score, origens, trace)
+        if trace is not None:
+            trace.tempos_ms["hippo"] = (time.perf_counter() - inicio_hippo) * 1000
+
+        # O prefixo RRF limita candidatos, mas não deve descartar os
+        # melhores resultados lexicais que sobreviveram aos filtros:
+        # o chunk 1398 (dengue) é BM25-20 e cai fora do prefixo RRF-20.
+        # Dedup e filtros permanecem ANTES da seleção de candidatos.
+        corte = self.cfg.top_k_pool if self.cfg.top_k_pool > 0 else len(score)
+        ordem = sorted(score, key=score.get, reverse=True)
+        if trace is not None:
+            trace.fundido = list(ordem)
+        inicio_filtros = time.perf_counter()
+        ordem = self._aplicar_filtros_pool(ordem, top_k, topico)
+        if trace is not None:
+            trace.filtrado = list(ordem)
+            trace.tempos_ms["filtros"] = (time.perf_counter() - inicio_filtros) * 1000
+        if self.cfg.top_k_pool > 0:
+            selecionados = set(ordem[:corte]) | set(bm25)
+            pool = [cid for cid in ordem if cid in selecionados]
+        else:
+            pool = ordem
+        return pool, score, origens
+
+    def _buscar_pool_denso(
+        self,
+        pergunta: str,
+        denso: list[int],
+        top_k: int,
+        topico: str | None,
+        trace: RetrievalTrace | None,
+    ) -> tuple[list[int], dict[int, float], dict[int, list[str]]]:
+        """Monta pool exclusivamente denso atribuindo scores de similaridade de cosseno."""
+        # só denso. O score aqui é a similaridade de cosseno, não RRF.
+        # serve para ordenar e para o limiar de contexto em context.py
+        # (SCORE_MINIMO=1e-4: passa para os dois tipos de score, mas
+        # um limiar futuro precisa saber em que escala está).
+        sims = self._similaridade(pergunta)
+        pool = self._aplicar_filtros_pool(list(denso), top_k, topico)
+        score = {
+            cid: float(sims.get(cid, 0.0)) if sims else 1.0
+            for cid in denso
+        }
+        origens = {cid: ["denso"] for cid in denso}
+        if trace is not None:
+            trace.fundido = list(denso)
+            trace.filtrado = list(pool)
+        return pool, score, origens
+
+    def _aplicar_ancora_bm25(
+        self,
+        ancora: str,
+        k1: int,
+        top_k: int,
+        rerank: list[int],
+        score: dict[int, float],
+        origens: dict[int, list[str]],
+    ) -> list[int]:
+        """Garante vaga lexical ao conceito-âncora se apareceu no top 3 do BM25."""
+        # Garantia lexical da âncora: a consulta separada existe para achar
+        # um conceito que o vocabulário do corpus nomeia de outro jeito. Se o
+        # BM25 dessa consulta colocou o termo no top 3 e o reranker da
+        # pergunta original o descartou, ele volta como última vaga. Sem
+        # isso, a Q2 achava o chunk 462/131 no BM25 (#1/#2), mas o reranker o
+        # deixava em 15º e o prompt continuava sem o "até cinco dias". Só
+        # roda quando o gatilho existe; o holdout não vê diferença.
+        for cid in self.buscar_bm25(ancora, k1)[:3]:
+            if cid in rerank:
+                continue
+            if cid not in score:
+                # A âncora pode estar fora do pool do RRF; sem um score
+                # positivo ela seria descartada por SCORE_MINIMO no
+                # empacotamento de contexto.
+                score[cid] = max(score.values(), default=1.0)
+                origens[cid] = ["ancora"]
+            if len(rerank) >= top_k:
+                return [*rerank[:-1], cid]
+            return [*rerank, cid]
+        return rerank
+
+    def _montar_hits_ordenados(
+        self,
+        rerank: list[int],
+        score: dict[int, float],
+        origens: dict[int, list[str]],
+    ) -> list[SearchHit]:
+        """Materializa os objetos SearchHit preservando a ordem final do rerank."""
+        # dict() do sqlite exige pares (id, linha). A subquery-seletor de 6
+        # colunas quebrava com "length 6; 2 is required" — o SELECT direto
+        # numa passagem só é o caminho limpo.
+        linhas = {
+            row[0]: row[1:]
+            for row in self.db.execute(
+                "SELECT id, titulo, contexto, corpo, guide, capitulo, secao, pagina"
+                " FROM chunks WHERE id IN (%s)" % ",".join("?" * len(rerank)),
+                rerank,
+            )
+        }
+        return [
+            SearchHit(
+                chunk_id=cid,
+                score=score.get(cid, 0.0),
+                titulo=linhas[cid][0] or "",
+                contexto=linhas[cid][1] or "",
+                corpo=linhas[cid][2] or "",
+                guia=linhas[cid][3] or "",
+                capitulo=linhas[cid][4] or "",
+                secao=linhas[cid][5] or "",
+                origens=origens.get(cid, []),
+                pagina=linhas[cid][6],
+            )
+            for cid in rerank
+            if cid in linhas
+        ]
+
     def buscar(self, pergunta: str, top_k: int | None = None,
                topico: str | None = None,
                trace: RetrievalTrace | None = None) -> list[SearchHit]:
@@ -652,96 +837,22 @@ class Retriever:
         inicio_total = time.perf_counter()
         top_k = top_k or self.cfg.top_k_final
         k1 = self.cfg.top_k_denso
-        ancora = (consulta_ancora(pergunta)
-                  if self.cfg.expansao_consultas else None)
+        ancora = consulta_ancora(pergunta) if self.cfg.expansao_consultas else None
 
         inicio = time.perf_counter()
         denso = self.buscar_denso(pergunta, k1)
         if trace is not None:
             trace.denso = list(denso)
             trace.tempos_ms["denso"] = (time.perf_counter() - inicio) * 1000
-        score: dict[int, float] = {}
-        origens: dict[int, list[str]] = {}
-        bm25: list[int] = []
 
         if self.cfg.fusao == "rrf":
-            # Fusão por RANQUE (Cormack 2009): não precisa calibrar escala
-            # entre BM25 (ilimitado) e cosseno. k=60 é o default medido como
-            # near-optimal; pesos afinados vencem em 20/20 indexações (arXiv
-            # 2609.22770) mas com n=19 seria overfitting.
-            inicio = time.perf_counter()
-            bm25 = self.buscar_bm25(pergunta, k1)
-            if trace is not None:
-                trace.bm25 = list(bm25)
-                trace.tempos_ms["bm25"] = (time.perf_counter() - inicio) * 1000
-            for lista, nome in ((bm25, "bm25"), (denso, "denso")):
-                for pos, cid in enumerate(lista, start=1):
-                    score[cid] = score.get(cid, 0.0) + 1.0 / (self.cfg.rrf_k + pos)
-                    origens.setdefault(cid, []).append(nome)
-            inicio_hippo = time.perf_counter()
-            if getattr(self.cfg, "hippo_enabled", False):
-                from .hippo import sementes_da_pergunta, difundir_pagerank, ranquear_chunks
-                W, ents, chunk_ent, lex = self._hippo()
-                sem_nomes = sementes_da_pergunta(pergunta, ents, lex)
-                if sem_nomes:
-                    sem_idx = {ents[k]: w for k, w in sem_nomes.items() if k in ents}
-                    p = difundir_pagerank(sem_idx, W)
-                    hippo = ranquear_chunks(p, chunk_ent, excluir=set(score),
-                                             top_k=self.cfg.hippo_top_k)
-                    for pos, (cid, _) in enumerate(hippo, start=1):
-                        score[cid] = 1.0 / (self.cfg.rrf_k + pos)
-                        origens[cid] = ["hippo"]
-                    if trace is not None:
-                        trace.hippo = [cid for cid, _ in hippo]
-            if trace is not None:
-                trace.tempos_ms["hippo"] = (time.perf_counter() - inicio_hippo) * 1000
-            # O prefixo RRF limita candidatos, mas não deve descartar os
-            # melhores resultados lexicais que sobreviveram aos filtros:
-            # o chunk 1398 (dengue) é BM25-20 e cai fora do prefixo RRF-20.
-            # Dedup e filtros permanecem ANTES da seleção de candidatos.
-            corte = self.cfg.top_k_pool if self.cfg.top_k_pool > 0 else len(score)
-            ordem = sorted(score, key=score.get, reverse=True)
-            if trace is not None:
-                trace.fundido = list(ordem)
-            inicio_filtros = time.perf_counter()
-            if self.cfg.pool_sem_backmatter:
-                ordem = self._sem_backmatter(ordem)
-            if self.cfg.pool_dedup:
-                ordem = self._sem_duplicatas(ordem)
-            if topico:
-                ordem_filtrada = [cid for cid in ordem if not self._eh_incompativel_com_topico(cid, topico)]
-                if len(ordem_filtrada) >= top_k:
-                    ordem = ordem_filtrada
-            if trace is not None:
-                trace.filtrado = list(ordem)
-                trace.tempos_ms["filtros"] = (time.perf_counter() - inicio_filtros) * 1000
-            if self.cfg.top_k_pool > 0:
-                selecionados = set(ordem[:corte]) | set(bm25)
-                pool = [cid for cid in ordem if cid in selecionados]
-            else:
-                pool = ordem
+            pool, score, origens = self._buscar_pool_rrf(
+                pergunta, denso, k1, top_k, topico, trace
+            )
         else:
-            # só denso. O score aqui é a similaridade de cosseno, não RRF.
-            # serve para ordenar e para o limiar de contexto em context.py
-            # (SCORE_MINIMO=1e-4: passa para os dois tipos de score, mas
-            # um limiar futuro precisa saber em que escala está).
-            sims = self._similaridade(pergunta)
-            score = {cid: 1.0 for cid in denso}
-            pool = list(denso)
-            if self.cfg.pool_sem_backmatter:
-                pool = self._sem_backmatter(pool)
-            if self.cfg.pool_dedup:
-                pool = self._sem_duplicatas(pool)
-            if topico:
-                pool_filtrado = [cid for cid in pool if not self._eh_incompativel_com_topico(cid, topico)]
-                if len(pool_filtrado) >= top_k:
-                    pool = pool_filtrado
-            for cid in denso:
-                score[cid] = float(sims.get(cid, 0.0)) if sims else 1.0
-                origens[cid] = ["denso"]
-            if trace is not None:
-                trace.fundido = list(denso)
-                trace.filtrado = list(pool)
+            pool, score, origens = self._buscar_pool_denso(
+                pergunta, denso, top_k, topico, trace
+            )
 
         if trace is not None:
             trace.pool_rerank = list(pool)
@@ -749,49 +860,20 @@ class Retriever:
             if trace is not None:
                 trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
             return []
+
         inicio = time.perf_counter()
         rerank = self.rerank(pergunta, pool, top_k)
         if trace is not None:
             trace.tempos_ms["rerank"] = (time.perf_counter() - inicio) * 1000
 
-        # Garantia lexical da âncora: a consulta separada existe para achar
-        # um conceito que o vocabulário do corpus nomeia de outro jeito. Se o
-        # BM25 dessa consulta colocou o termo no top 3 e o reranker da
-        # pergunta original o descartou, ele volta como última vaga. Sem
-        # isso, a Q2 achava o chunk 462/131 no BM25 (#1/#2), mas o reranker o
-        # deixava em 15º e o prompt continuava sem o "até cinco dias". Só
-        # roda quando o gatilho existe; o holdout não vê diferença.
         if ancora:
-            for cid in self.buscar_bm25(ancora, k1)[:3]:
-                if cid in rerank:
-                    continue
-                if cid not in score:
-                    # A âncora pode estar fora do pool do RRF; sem um score
-                    # positivo ela seria descartada por SCORE_MINIMO no
-                    # empacotamento de contexto.
-                    score[cid] = max(score.values(), default=1.0)
-                    origens[cid] = ["ancora"]
-                if len(rerank) >= top_k:
-                    rerank = [*rerank[:-1], cid]
-                else:
-                    rerank = [*rerank, cid]
-                break
+            rerank = self._aplicar_ancora_bm25(
+                ancora, k1, top_k, rerank, score, origens
+            )
         if trace is not None:
             trace.rerank = list(rerank)
 
-        # dict() do sqlite exige pares (id, linha). A subquery-seletor de 6
-        # colunas quebrava com "length 6; 2 is required" — o SELECT direto
-        # numa passagem só é o caminho limpo.
-        linhas = {row[0]: row[1:] for row in self.db.execute(
-            "SELECT id, titulo, contexto, corpo, guide, capitulo, secao, pagina"
-            " FROM chunks WHERE id IN (%s)" % ",".join("?" * len(rerank)), rerank)}
-        hits = [SearchHit(chunk_id=cid, score=score.get(cid, 0.0),
-                          titulo=linhas[cid][0] or "", contexto=linhas[cid][1] or "",
-                          corpo=linhas[cid][2] or "", guia=linhas[cid][3] or "",
-                          capitulo=linhas[cid][4] or "",
-                          secao=linhas[cid][5] or "", origens=origens.get(cid, []),
-                          pagina=linhas[cid][6])
-                for cid in rerank if cid in linhas]
+        hits = self._montar_hits_ordenados(rerank, score, origens)
         if trace is not None:
             trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
         return hits
