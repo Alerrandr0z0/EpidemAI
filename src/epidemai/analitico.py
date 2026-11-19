@@ -322,8 +322,13 @@ def _executar_analitico_interno(
         packs.append(construir_fact_pack(res, db_path))
         selos.append(res.get("selo", "DADO"))
 
-    # O selo final é DADO_PARCIAL se houver inválidas ou qualquer DADO_PARCIAL
-    selo = "DADO_PARCIAL" if sentencas_invalidas or any(s == "DADO_PARCIAL" for s in selos) else "DADO"
+    # Sem resultado respondível, inválidas não tornam a resposta parcial.
+    if all(s == "SEM_RESPOSTA" for s in selos):
+        selo = "SEM_RESPOSTA"
+    elif sentencas_invalidas or any(s != "DADO" for s in selos):
+        selo = "DADO_PARCIAL"
+    else:
+        selo = "DADO"
 
     # Junta os cartões com separador limpo
     texto_cartao = "\n\n---\n\n".join(cartoes)

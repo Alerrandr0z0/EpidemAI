@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass, field
 import re
+from threading import Lock
 from typing import Any
 
 from epidemai.extrasor_slots import normalizar_texto as _norm
@@ -19,7 +20,7 @@ from epidemai.resolvedor import (
     dividir_oracoes,
     resolver_consulta_analitica,
 )
-from epidemai.parametrizacao import identificar_metrica, parametrizar_span
+from epidemai.parametrizacao import parametrizar_span
 from epidemai.campos_ativos import Filtros, Periodo
 from epidemai.intencao import medida_de, spec_de_campos_ativos
 from epidemai.query_spec import QuerySpec
@@ -31,17 +32,28 @@ from epidemai.vocabulario import DimensaoID, Escopo, MetricaID, Ordenacao
 # nunca são expostos a mutação externa.
 _CACHE_RESOLVER: OrderedDict[str, tuple[QuerySpec | None, list[str], str | None]] = OrderedDict()
 _CACHE_LIMITE = 256
+_CACHE_RESOLVER_LOCK = Lock()
 
 
 def _resolver_com_cache(texto: str) -> tuple[QuerySpec | None, list[str], str | None]:
-    if texto in _CACHE_RESOLVER:
-        _CACHE_RESOLVER.move_to_end(texto)
-        spec, sobras, erro = _CACHE_RESOLVER[texto]
-    else:
-        spec, sobras, erro = resolver_consulta_analitica(texto)
-        if len(_CACHE_RESOLVER) >= _CACHE_LIMITE:
-            _CACHE_RESOLVER.popitem(last=False)
-        _CACHE_RESOLVER[texto] = (spec, sobras, erro)
+    with _CACHE_RESOLVER_LOCK:
+        if texto in _CACHE_RESOLVER:
+            _CACHE_RESOLVER.move_to_end(texto)
+            resultado = _CACHE_RESOLVER[texto]
+        else:
+            resultado = None
+    if resultado is None:
+        calculado = resolver_consulta_analitica(texto)
+        with _CACHE_RESOLVER_LOCK:
+            # Outra requisição pode ter publicado o mesmo texto durante o cálculo.
+            if texto in _CACHE_RESOLVER:
+                _CACHE_RESOLVER.move_to_end(texto)
+                resultado = _CACHE_RESOLVER[texto]
+            else:
+                if len(_CACHE_RESOLVER) >= _CACHE_LIMITE:
+                    _CACHE_RESOLVER.popitem(last=False)
+                _CACHE_RESOLVER[texto] = resultado = calculado
+    spec, sobras, erro = resultado
     return (
         spec.model_copy(deep=True) if spec is not None else None,
         list(sobras),
@@ -411,15 +423,6 @@ def _mesclar_tempo_contexto(
     return list(contexto.filtros.anos_epi), contexto.filtros.periodo
 
 
-def _resolver_metrica_merge(
-    texto: str,
-    t_norm: str,
-    contexto: ContextoAtivo,
-) -> MetricaID:
-    """Identifica a métrica para elipse conversacional mantendo fallback lexical."""
-    return identificar_metrica(texto) or contexto.metrica
-
-
 def _aplicar_merge(
     texto: str,
     contexto: ContextoAtivo,
@@ -428,17 +431,15 @@ def _aplicar_merge(
     parametros = parametrizar_span(texto, permitir_elipse=True)
     if parametros.erro:
         return None, parametros.dominios_nao_suportados or parametros.sobras, parametros.erro
-    consulta_atual, dominios_proibidos, erro = _resolver_com_cache(texto)
-    if dominios_proibidos and consulta_atual is not None:
-        return None, dominios_proibidos, erro
-
-    if consulta_atual is None:
-        ctx_atual = ContextoAtivo(
-            filtros=parametros.filtros, metrica=parametros.metrica or contexto.metrica,
-            dimensoes=parametros.dimensoes, ordenacao=parametros.ordenacao, limite=parametros.limite,
-        )
-    else:
-        ctx_atual = _contexto_de_spec(consulta_atual)
+    # A análise elíptica integral já validou estes mesmos slots. Resolver de
+    # novo no modo normal e reidentificar métrica só repetia a gramática.
+    ctx_atual = ContextoAtivo(
+        filtros=parametros.filtros.model_copy(deep=True),
+        metrica=parametros.metrica or contexto.metrica,
+        dimensoes=list(parametros.dimensoes),
+        ordenacao=parametros.ordenacao.model_copy(deep=True) if parametros.ordenacao else None,
+        limite=parametros.limite,
+    )
     t_norm = _norm(texto)
 
     bairros = list(ctx_atual.filtros.bairros) if (ctx_atual and ctx_atual.filtros.bairros) else list(contexto.filtros.bairros)
@@ -447,7 +448,7 @@ def _aplicar_merge(
     anos_epi, periodo = _mesclar_tempo_contexto(t_norm, ctx_atual, contexto)
     classi_fin = list(ctx_atual.filtros.classi_fin) if (ctx_atual and ctx_atual.filtros.classi_fin) else list(contexto.filtros.classi_fin)
     gravidade = list(ctx_atual.filtros.gravidade) if (ctx_atual and ctx_atual.filtros.gravidade) else list(contexto.filtros.gravidade)
-    metrica = _resolver_metrica_merge(texto, t_norm, contexto)
+    metrica = parametros.metrica or contexto.metrica
 
     fonte_dim = ctx_atual if (ctx_atual and ctx_atual.dimensoes) else contexto
     dimensoes = list(fonte_dim.dimensoes)

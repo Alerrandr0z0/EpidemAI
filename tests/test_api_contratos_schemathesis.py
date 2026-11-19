@@ -87,7 +87,8 @@ def test_contrato_schemathesis_perguntar_sem_erro_interno(case):
         "guard": {"aprovado": True}, "recuperacao": {"n_hits": 0}, "fontes": [],
     }
     with patch("epidemai.api.pipeline", return_value=pipeline), patch(
-        "epidemai.api.avaliar_requisicao", return_value=SimpleNamespace(rota=RotaIntencao.DOCUMENTAL)
+        "epidemai.composicao_nlu.compor_plano",
+        return_value=SimpleNamespace(decisao=SimpleNamespace(rota=RotaIntencao.DOCUMENTAL)),
     ):
         response = case.call()
         assert response.status_code != 500
