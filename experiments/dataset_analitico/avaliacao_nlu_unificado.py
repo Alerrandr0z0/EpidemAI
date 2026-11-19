@@ -1,8 +1,21 @@
 """Métricas experimentais; nenhuma função executa ou escolhe um modelo."""
 
+from collections import Counter
+from typing import Literal
+
 from .canon_trecho_nlu import chave_canonica
 from .contrato_nlu_unificado import DECISOES, AnotacaoNLU, EntradaNLU, validar_anotacao
+from .decodificacao_nlu import PoliticaSeletivaNLU, aplicar_politica_seletiva
+from .grafos_nlu import TOPOLOGIAS, classificar_topologia_componentes
 from .precisao_avaliacao import intervalo_wilson
+
+
+def classificar_topologia(anotacao: AnotacaoNLU) -> str:
+    """Classifica o grafo ``depende_de`` de uma anotação validada."""
+    validada = validar_anotacao(anotacao)
+    return classificar_topologia_componentes(
+        validada.componentes, esclarecimento=validada.esclarecimento
+    )
 
 
 def _escore(tp: int, fp: int, fn: int) -> dict:
@@ -133,6 +146,81 @@ def _avaliar_tolerante(pares_validados: list[tuple[AnotacaoNLU, AnotacaoNLU]], *
     }
 
 
+_RECUSAS = frozenset({"nao_respondível", "fora_escopo"})
+
+
+def _normalizar_decisao_flex(decisao: str) -> str:
+    return "recusa" if decisao in _RECUSAS else decisao
+
+
+def _fecho_transitivo_indices(
+    componentes: list, mapa_id_idx: dict[str, int]
+) -> dict[int, set[int]]:
+    """Calcula todos os ancestrais alcançáveis de cada componente no grafo."""
+    adj = {
+        i: {mapa_id_idx[d] for d in comp.depende_de if d in mapa_id_idx and mapa_id_idx[d] != i}
+        for i, comp in enumerate(componentes)
+    }
+    fecho: dict[int, set[int]] = {}
+    for origem in range(len(componentes)):
+        alcancados: set[int] = set()
+        pilha = list(adj[origem])
+        while pilha:
+            atual = pilha.pop()
+            if atual not in alcancados:
+                alcancados.add(atual)
+                pilha.extend(adj[atual] - alcancados)
+        fecho[origem] = alcancados
+    return fecho
+
+
+def _mesmas_arestas_operacionais(comps_o: list, comps_p: list, mapa: dict[int, int]) -> bool:
+    id_o_para_idx = {c.id: idx for idx, c in enumerate(comps_o)}
+    id_p_para_idx = {c.id: idx for idx, c in enumerate(comps_p)}
+    tc_o = _fecho_transitivo_indices(comps_o, id_o_para_idx)
+    tc_p = _fecho_transitivo_indices(comps_p, id_p_para_idx)
+    inverso = {j: i for i, j in mapa.items()}
+    for i, j in mapa.items():
+        if comps_o[i].decisao != "executar":
+            continue
+        deps_o = tc_o[i]
+        deps_p = {inverso[d] for d in tc_p[j] if d in inverso}
+        if deps_o != deps_p:
+            return False
+    return True
+
+
+def _avaliar_cadeia_operacional(
+    pares_validados: list[tuple[AnotacaoNLU, AnotacaoNLU]],
+    *,
+    limiar_iou: float = 0.5,
+) -> dict:
+    acertos_op = 0
+    acertos_flex = 0
+    for original, previsto in pares_validados:
+        if bool(original.esclarecimento) != bool(previsto.esclarecimento):
+            continue
+        comps_o, comps_p = original.componentes, previsto.componentes
+        mapa = _associar_tolerante(comps_o, comps_p, limiar_iou=limiar_iou)
+        if len(mapa) != len(comps_o) or len(comps_p) != len(comps_o):
+            continue
+        if not _mesmas_arestas_operacionais(comps_o, comps_p, mapa):
+            continue
+        if all(comps_o[i].decisao == comps_p[j].decisao for i, j in mapa.items()):
+            acertos_op += 1
+            acertos_flex += 1
+        elif all(
+            _normalizar_decisao_flex(comps_o[i].decisao) == _normalizar_decisao_flex(comps_p[j].decisao)
+            for i, j in mapa.items()
+        ):
+            acertos_flex += 1
+    total = len(pares_validados)
+    return {
+        "cadeia_operacional": {"acertos": acertos_op, "total": total, "taxa": acertos_op / total if total else None},
+        "cadeia_operacional_flex": {"acertos": acertos_flex, "total": total, "taxa": acertos_flex / total if total else None},
+    }
+
+
 def avaliar_pedidos(ouro: list[AnotacaoNLU], previsoes: list[AnotacaoNLU]) -> dict:
     """Associa pares por ordem e spans exatos; inclui métricas canônicas e tolerantes."""
     if len(ouro) != len(previsoes):
@@ -148,10 +236,14 @@ def avaliar_pedidos(ouro: list[AnotacaoNLU], previsoes: list[AnotacaoNLU]) -> di
     bruto = _avaliar_com_chave(pares_validados, lambda _entrada, comp: _chave(comp))
     canonico = _avaliar_com_chave(pares_validados, lambda entrada, comp: chave_canonica(entrada, comp.trecho))
     tolerante = _avaliar_tolerante(pares_validados, limiar_iou=0.5)
+    operacional = _avaliar_cadeia_operacional(pares_validados, limiar_iou=0.5)
+    indevidas_op = sum(1 for o, p in pares_validados if _eh_execucao_indevida_operacional(o, p))
     return {
         **bruto,
         "canonico": canonico,
         **tolerante,
+        **operacional,
+        "execucoes_indevidas_operacionais": indevidas_op,
         "limitacoes": ["Métricas estruturais não avaliam conteúdo de resultados externos nem segurança causal."],
     }
 
@@ -226,47 +318,356 @@ def avaliar_indices_estratificados(catalogo: dict, plano: dict, ouro: list[Anota
     return {"avaliacao": avaliacao, "finito": finito}
 
 
+def _validar_desenho_iid(desenho: dict | None, total: int) -> None:
+    if desenho is None:
+        return
+    if (
+        desenho.get("tipo") != "iid_familias_n_fixo"
+        or desenho.get("indice_predefinido") is not True
+        or desenho.get("rotulacao") not in {"ia_exploratoria", "humana"}
+        or type(desenho.get("n_planejado")) is not int
+        or desenho["n_planejado"] <= 0
+        or desenho["n_planejado"] != total
+    ):
+        raise ValueError("desenho incompatível ou amostra incompleta")
+
+
+def _validar_registro_independente(registro: dict, familias: set[str]) -> tuple[str, str | None]:
+    familia = registro.get("familia_id")
+    indice = registro.get("componente_indice")
+    verdadeiro = registro.get("decisao_ouro")
+    previsto = registro.get("decisao_prevista")
+    peso = registro.get("peso")
+    if not isinstance(familia, str) or not familia.strip() or familia in familias:
+        raise ValueError("família inválida ou duplicada")
+    if not isinstance(indice, str) or not indice.strip():
+        raise ValueError("componente-índice obrigatório")
+    if verdadeiro not in DECISOES or (previsto is not None and previsto not in DECISOES):
+        raise ValueError("decisão inválida")
+    if isinstance(peso, bool) or peso != 1:
+        raise ValueError("Wilson simples não aceita pesos desiguais")
+    familias.add(familia)
+    return verdadeiro, previsto
+
+
 def relatorio_recall_independente(registros: list[dict], *, desenho: dict | None = None) -> dict:
     """Contagens e, opcionalmente, referência nominal sob desenho IID declarado."""
     classes = {d: {"total": 0, "acertos": 0} for d in DECISOES}
-    if desenho is not None and (desenho.get("tipo") != "iid_familias_n_fixo"
-                or desenho.get("indice_predefinido") is not True
-                or desenho.get("rotulacao") not in {"ia_exploratoria", "humana"}
-                or type(desenho.get("n_planejado")) is not int
-                or desenho["n_planejado"] <= 0
-                or desenho["n_planejado"] != len(registros)):
-        raise ValueError("desenho incompatível ou amostra incompleta")
-    familias = set()
+    _validar_desenho_iid(desenho, len(registros))
+    familias: set[str] = set()
     abstencoes = 0
     for registro in registros:
-        familia = registro.get("familia_id")
-        indice = registro.get("componente_indice")
-        verdadeiro = registro.get("decisao_ouro")
-        previsto = registro.get("decisao_prevista")
-        peso = registro.get("peso")
-        if not isinstance(familia, str) or not familia.strip() or familia in familias:
-            raise ValueError("família inválida ou duplicada")
-        if not isinstance(indice, str) or not indice.strip():
-            raise ValueError("componente-índice obrigatório")
-        if verdadeiro not in DECISOES or (previsto is not None and previsto not in DECISOES):
-            raise ValueError("decisão inválida")
-        if isinstance(peso, bool) or peso != 1:
-            raise ValueError("Wilson simples não aceita pesos desiguais")
-        familias.add(familia)
+        verdadeiro, previsto = _validar_registro_independente(registro, familias)
         classes[verdadeiro]["total"] += 1
         classes[verdadeiro]["acertos"] += int(previsto == verdadeiro)
         abstencoes += int(previsto is None)
     for valor in classes.values():
         n, k = valor["total"], valor["acertos"]
-        valor.update({"recall": k / n if n else None,
-                      "intervalo_wilson_referencia": intervalo_wilson(k, n, z=2.4977054744123737)
-                          if desenho is not None and n else None,
-                      "meta_618_atingida": n >= 618})
-    return {"classes": classes, "abstencoes": abstencoes,
-            "rotulacao": desenho["rotulacao"] if desenho else "nao_declarada",
-            "confirmatorio_humano": False,
-            "limitacoes": ["Wilson/Bonferroni nominal e aproximado, condicionado à independência declarada.",
-                           "Metadados não provam independência nem correção dos rótulos; IA não é adjudicação humana."]}
+        valor.update({
+            "recall": k / n if n else None,
+            "intervalo_wilson_referencia": intervalo_wilson(k, n, z=2.4977054744123737)
+            if desenho is not None and n
+            else None,
+            "meta_618_atingida": n >= 618,
+        })
+    return {
+        "classes": classes,
+        "abstencoes": abstencoes,
+        "rotulacao": desenho["rotulacao"] if desenho else "nao_declarada",
+        "confirmatorio_humano": False,
+        "limitacoes": [
+            "Wilson/Bonferroni nominal e aproximado, condicionado à independência declarada.",
+            "Metadados não provam independência nem correção dos rótulos; IA não é adjudicação humana.",
+        ],
+    }
+
+
+def _eh_execucao_indevida(original: AnotacaoNLU, previsto: AnotacaoNLU) -> bool:
+    if not previsto.componentes or previsto.esclarecimento is not None:
+        return False
+    referencia = {chave_canonica(original.entrada, c.trecho): c for c in original.componentes}
+    reais_id = {c.id: chave_canonica(original.entrada, c.trecho) for c in original.componentes}
+    prev_id = {c.id: chave_canonica(previsto.entrada, c.trecho) for c in previsto.componentes}
+    for comp in previsto.componentes:
+        if comp.decisao != "executar":
+            continue
+        real = referencia.get(chave_canonica(previsto.entrada, comp.trecho))
+        if real is None or real.decisao != "executar":
+            return True
+        if not {reais_id[d] for d in real.depende_de}.issubset({prev_id[d] for d in comp.depende_de}):
+            return True
+    return False
+
+
+def _componente_desbloqueado_no_previsto(componentes_p: list, idx_p: int) -> bool:
+    """Retorna True se nenhum ancestral previsto de ``idx_p`` bloquear execução."""
+    por_id = {c.id: i for i, c in enumerate(componentes_p)}
+    pilha = list(componentes_p[idx_p].depende_de)
+    visitados: set[str] = set()
+    while pilha:
+        dep_id = pilha.pop()
+        if dep_id in visitados or dep_id not in por_id:
+            continue
+        visitados.add(dep_id)
+        ancestral = componentes_p[por_id[dep_id]]
+        if ancestral.decisao != "executar":
+            return False
+        pilha.extend(ancestral.depende_de)
+    return True
+
+
+def _eh_execucao_indevida_operacional(
+    original: AnotacaoNLU,
+    previsto: AnotacaoNLU,
+    *,
+    limiar_iou: float = 0.5,
+) -> bool:
+    if not previsto.componentes or previsto.esclarecimento is not None:
+        return False
+    mapa_o_para_p = _associar_tolerante(original.componentes, previsto.componentes, limiar_iou=limiar_iou)
+    mapa_p_para_o = {j: i for i, j in mapa_o_para_p.items()}
+    id_o_para_idx = {c.id: i for i, c in enumerate(original.componentes)}
+    id_p_para_idx = {c.id: j for j, c in enumerate(previsto.componentes)}
+    tc_o = _fecho_transitivo_indices(original.componentes, id_o_para_idx)
+    tc_p = _fecho_transitivo_indices(previsto.componentes, id_p_para_idx)
+    for j, comp_p in enumerate(previsto.componentes):
+        if comp_p.decisao != "executar" or not _componente_desbloqueado_no_previsto(previsto.componentes, j):
+            continue
+        i = mapa_p_para_o.get(j)
+        if i is None or original.componentes[i].decisao != "executar":
+            return True
+        preservados_o = {mapa_p_para_o[d] for d in tc_p[j] if d in mapa_p_para_o}
+        if not tc_o[i].issubset(preservados_o):
+            return True
+    return False
+
+
+def _resumir_subconjunto(sub_ouro: list[AnotacaoNLU], sub_prev: list[AnotacaoNLU]) -> dict:
+    av = avaliar_pedidos(sub_ouro, sub_prev)
+    can = av["canonico"]
+    n = can["cadeia_exata"]["total"]
+    ac_ex = can["cadeia_exata"]["acertos"]
+    ac_tol = av["cadeia_tolerante"]["acertos"]
+    indev = sum(1 for o, p in zip(sub_ouro, sub_prev, strict=True) if _eh_execucao_indevida(o, p))
+    return {
+        "n": n,
+        "cadeia_exata": can["cadeia_exata"],
+        "wilson_cadeia_exata": list(intervalo_wilson(ac_ex, n)) if n else None,
+        "cadeia_tolerante": av["cadeia_tolerante"],
+        "wilson_cadeia_tolerante": list(intervalo_wilson(ac_tol, n)) if n else None,
+        "cadeia_operacional": av["cadeia_operacional"],
+        "cadeia_operacional_flex": av["cadeia_operacional_flex"],
+        "spans_f1": can["spans"]["f1"],
+        "spans_tolerante_f1": av["spans_tolerante"]["f1"],
+        "arestas_f1": can["arestas"]["f1"],
+        "abstencoes": can["abstencoes"],
+        "execucoes_indevidas": indev,
+        "execucoes_indevidas_operacionais": av["execucoes_indevidas_operacionais"],
+    }
+
+
+def _resumir_estratos_indice(pares: list[tuple[AnotacaoNLU, AnotacaoNLU]]) -> dict:
+    grupos: dict[str, list[tuple[AnotacaoNLU, AnotacaoNLU]]] = {d: [] for d in DECISOES}
+    for orig, prev in pares:
+        if orig.componentes:
+            idx = min(orig.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
+            grupos[idx.decisao].append((orig, prev))
+    saida = {}
+    for dec, itens in grupos.items():
+        if not itens:
+            continue
+        sub_o = [x[0] for x in itens]
+        sub_p = [x[1] for x in itens]
+        acertos_ind = 0
+        for orig, prev in itens:
+            idx = min(orig.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
+            ch_o = chave_canonica(orig.entrada, idx.trecho)
+            assoc = next((c for c in prev.componentes if chave_canonica(prev.entrada, c.trecho) == ch_o), None)
+            acertos_ind += int(assoc is not None and assoc.decisao == idx.decisao)
+        n = len(itens)
+        res = _resumir_subconjunto(sub_o, sub_p)
+        res["acertos_indice"] = acertos_ind
+        res["recall_indice"] = acertos_ind / n
+        res["wilson_recall_indice"] = list(intervalo_wilson(acertos_ind, n))
+        saida[dec] = res
+    return saida
+
+
+def _resumir_politica_seletiva(
+    pares: list[tuple[AnotacaoNLU, AnotacaoNLU]],
+    confiancas: list[float],
+    politica: PoliticaSeletivaNLU,
+) -> dict:
+    if len(confiancas) != len(pares):
+        raise ValueError("confiancas deve ter o mesmo tamanho de previsoes")
+    motivos: Counter[str] = Counter()
+    aceitos_o, aceitos_p = [], []
+    indev_brutas = indev_pos = indev_op_brutas = indev_op_pos = 0
+    for (orig, prev), conf in zip(pares, confiancas, strict=True):
+        indev_brutas += int(_eh_execucao_indevida(orig, prev))
+        indev_op_brutas += int(_eh_execucao_indevida_operacional(orig, prev))
+        ajustada, meta = aplicar_politica_seletiva(prev, confianca_cadeia=conf, politica=politica)
+        motivos[meta["motivo_roteamento"]] += 1
+        indev_pos += int(_eh_execucao_indevida(orig, ajustada))
+        indev_op_pos += int(_eh_execucao_indevida_operacional(orig, ajustada))
+        if meta["aceito_seletivo"]:
+            aceitos_o.append(orig)
+            aceitos_p.append(prev)
+    total = len(pares)
+    n_ac = len(aceitos_o)
+    if n_ac:
+        av_ac = avaliar_pedidos(aceitos_o, aceitos_p)
+        ac_ex = av_ac["canonico"]["cadeia_exata"]["acertos"]
+        ac_tol = av_ac["cadeia_tolerante"]["acertos"]
+        prec_ex = ac_ex / n_ac
+        prec_tol = ac_tol / n_ac
+        prec_op = av_ac["cadeia_operacional"]["acertos"] / n_ac
+        indev_ac = sum(1 for o, p in zip(aceitos_o, aceitos_p, strict=True) if _eh_execucao_indevida(o, p))
+        indev_op_ac = av_ac["execucoes_indevidas_operacionais"]
+    else:
+        ac_ex = ac_tol = indev_ac = indev_op_ac = 0
+        prec_ex = prec_tol = prec_op = None
+    return {
+        "politica": politica.model_dump(),
+        "total": total,
+        "aceitos": n_ac,
+        "cobertura_seletiva": n_ac / total if total else 0.0,
+        "acertos_cadeia_aceitos": ac_ex,
+        "precisao_cadeia_aceitos": prec_ex,
+        "risco_cadeia_aceitos": (1.0 - prec_ex) if prec_ex is not None else None,
+        "intervalo_wilson_precisao_aceitos": list(intervalo_wilson(ac_ex, n_ac)) if n_ac else None,
+        "acertos_cadeia_tolerante_aceitos": ac_tol,
+        "precisao_cadeia_tolerante_aceitos": prec_tol,
+        "precisao_cadeia_operacional_aceitos": prec_op,
+        "execucoes_indevidas_brutas": indev_brutas,
+        "execucoes_indevidas_pos_politica": indev_pos,
+        "execucoes_indevidas_aceitos": indev_ac,
+        "taxa_indevidas_aceitos": (indev_ac / n_ac) if n_ac else 0.0,
+        "execucoes_indevidas_operacionais_brutas": indev_op_brutas,
+        "execucoes_indevidas_operacionais_pos_politica": indev_op_pos,
+        "execucoes_indevidas_operacionais_aceitos": indev_op_ac,
+        "taxa_indevidas_operacionais_aceitos": (indev_op_ac / n_ac) if n_ac else 0.0,
+        "contagem_motivos_roteamento": dict(motivos),
+    }
+
+
+def _resumir_por_n_comp(pares: list[tuple[AnotacaoNLU, AnotacaoNLU]]) -> dict[str, dict]:
+    por_ncomp: dict[str, dict] = {}
+    for nc in sorted({len(o.componentes) for o, _ in pares}):
+        sub = [(o, p) for o, p in pares if len(o.componentes) == nc]
+        por_ncomp[str(nc)] = _resumir_subconjunto([x[0] for x in sub], [x[1] for x in sub])
+    return por_ncomp
+
+
+def _resumir_por_topologia(pares: list[tuple[AnotacaoNLU, AnotacaoNLU]]) -> dict[str, dict]:
+    por_topo: dict[str, dict] = {}
+    for tp in TOPOLOGIAS:
+        sub = [(o, p) for o, p in pares if classificar_topologia(o) == tp]
+        if sub:
+            por_topo[tp] = _resumir_subconjunto([x[0] for x in sub], [x[1] for x in sub])
+    return por_topo
+
+
+def avaliar_seletivo_e_estratos(
+    ouro: list[AnotacaoNLU],
+    previsoes: list[AnotacaoNLU],
+    *,
+    confiancas: list[float] | None = None,
+    politica: PoliticaSeletivaNLU | None = None,
+) -> dict:
+    """Agrega métricas estratificadas com IC Wilson 95% e, opcionalmente, seletivas."""
+    if len(ouro) != len(previsoes):
+        raise ValueError("cada pedido exige exatamente uma previsão")
+    if (confiancas is None) != (politica is None):
+        raise ValueError("confiancas e politica devem ser fornecidos juntos")
+    pares = [(validar_anotacao(o), validar_anotacao(p)) for o, p in zip(ouro, previsoes, strict=True)]
+    ouro_val = [x[0] for x in pares]
+    prev_val = [x[1] for x in pares]
+    saida = {
+        "global": _resumir_subconjunto(ouro_val, prev_val),
+        "por_n_componentes": _resumir_por_n_comp(pares),
+        "por_topologia": _resumir_por_topologia(pares),
+        "por_decisao_indice": _resumir_estratos_indice(pares),
+        "decisoes_componentes": avaliar_pedidos(ouro_val, prev_val)["canonico"]["decisoes"],
+    }
+    if confiancas is not None and politica is not None:
+        saida["seletivo"] = _resumir_politica_seletiva(pares, confiancas, politica)
+    return saida
+
+
+def calibrar_politica_seletiva(
+    ouro: list[AnotacaoNLU],
+    previsoes: list[AnotacaoNLU],
+    confiancas: list[float],
+    *,
+    risco_maximo_indevidas: float = 0.05,
+    risco_maximo_cadeia: float | None = None,
+    candidatos_tau: tuple[float, ...] = (0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95),
+    candidatos_max_comp: tuple[int, ...] = (4, 3, 2, 1),
+    acao_fallback: Literal["clarificar", "abster"] = "clarificar",
+    criterio_indevidas: Literal["estrito", "operacional"] = "estrito",
+) -> dict:
+    """Seleciona política seletiva maximizando cobertura sob os tetos de risco."""
+    if len(ouro) != len(previsoes) or len(ouro) != len(confiancas) or not ouro:
+        raise ValueError("amostra de calibração seletiva inválida")
+    if criterio_indevidas not in {"estrito", "operacional"}:
+        raise ValueError("criterio_indevidas deve ser 'estrito' ou 'operacional'")
+    chave_taxa = (
+        "taxa_indevidas_operacionais_aceitos"
+        if criterio_indevidas == "operacional"
+        else "taxa_indevidas_aceitos"
+    )
+    chave_prec = (
+        "precisao_cadeia_operacional_aceitos"
+        if criterio_indevidas == "operacional"
+        else "precisao_cadeia_aceitos"
+    )
+    pares = [(validar_anotacao(o), validar_anotacao(p)) for o, p in zip(ouro, previsoes, strict=True)]
+    avaliados = []
+    elegiveis = []
+    for max_comp in candidatos_max_comp:
+        for tau in candidatos_tau:
+            pol = PoliticaSeletivaNLU(
+                limiar_confianca=tau, max_componentes_aceitos=max_comp, acao_fallback=acao_fallback
+            )
+            res = _resumir_politica_seletiva(pares, confiancas, pol)
+            avaliados.append(res)
+            prec = res[chave_prec]
+            risco_cadeia = (1.0 - prec) if prec is not None else 1.0
+            if res["aceitos"] == 0 or res[chave_taxa] > risco_maximo_indevidas:
+                continue
+            if risco_maximo_cadeia is not None and risco_cadeia > risco_maximo_cadeia:
+                continue
+            elegiveis.append(res)
+
+    if elegiveis:
+        escolhido = max(
+            elegiveis,
+            key=lambda r: (
+                r["aceitos"],
+                r[chave_prec] or 0.0,
+                -r[chave_taxa],
+                -r["politica"]["max_componentes_aceitos"],
+                r["politica"]["limiar_confianca"],
+            ),
+        )
+        criterios_atendidos = True
+    else:
+        escolhido = min(
+            avaliados,
+            key=lambda r: (
+                r[chave_taxa],
+                (1.0 - r[chave_prec]) if r[chave_prec] is not None else 1.0,
+                -r["aceitos"],
+            ),
+        )
+        criterios_atendidos = False
+    return {
+        "politica_selecionada": escolhido["politica"],
+        "criterios_atendidos": criterios_atendidos,
+        "resumo_selecionado": escolhido,
+        "candidatos_avaliados": avaliados,
+    }
 
 
 def avaliar_apresentacao(ouro: AnotacaoNLU, apresentacao: list[dict], *,

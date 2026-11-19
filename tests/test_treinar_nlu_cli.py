@@ -376,3 +376,128 @@ def test_monitor_progresso_emite_heartbeat_e_stall(capsys):
     assert "[nlu][heartbeat] etapa=treino" in capturado.err
     assert "[nlu][stall]" in capturado.err
     assert monitor._thread is not None and not monitor._thread.is_alive()
+
+
+def test_cli_retomar_permite_diretorio_existente_com_checkpoint(tmp_path):
+    from test_modelo_nlu import EncoderFalso
+    from test_tokens_nlu import TokenizerFalso
+
+    args = preparar(tmp_path / "run_resume")
+    args.preflight = False
+    args.autorizacao_treino = "SIM"
+
+    def carregador(config):
+        encoder = EncoderFalso()
+        encoder.config = SimpleNamespace(hidden_size=8)
+        return TokenizerFalso(), encoder
+
+    principal(args, carregador=carregador)
+    args.retomar = True
+    resumo_preflight = principal(SimpleNamespace(**{**vars(args), "preflight": True}), carregador=carregador)
+    assert resumo_preflight["retomar"] is True
+    res_ret = principal(args, carregador=carregador)
+    assert res_ret["melhor_epoca"] == 1
+
+
+def test_cli_aceita_tamanho_lote_e_amp_e_rejeita_valores_invalidos(tmp_path):
+    from experiments.dataset_analitico.treinar_nlu_cli import validar_config
+    from test_modelo_nlu import EncoderFalso
+    from test_tokens_nlu import TokenizerFalso
+
+    cfg = {**config_valida(), "tamanho_lote": 4, "amp": False}
+    validar_config(cfg)
+    for ruim in ({**cfg, "tamanho_lote": 0}, {**cfg, "tamanho_lote": True}, {**cfg, "amp": 1}):
+        with pytest.raises(ValueError):
+            validar_config(ruim)
+
+    args = preparar(tmp_path / "run_lote")
+    cfg_salva = json.loads(args.config.read_text(encoding="utf-8"))
+    cfg_salva.update({"tamanho_lote": 2, "amp": True})
+    args.config = tmp_path / "run_lote/config_lote.json"
+    args.sha256_config = escrever(args.config, json.dumps(cfg_salva))
+    args.preflight = False
+    args.autorizacao_treino = "SIM"
+
+    def carregador(config):
+        encoder = EncoderFalso()
+        encoder.config = SimpleNamespace(hidden_size=8)
+        return TokenizerFalso(), encoder
+
+    resumo = principal(args, carregador=carregador)
+    assert resumo["melhor_epoca"] == 1
+
+
+def test_config_v6_dropout_encoder_e_saneamento_nlu():
+    import torch
+    from experiments.dataset_analitico.pacote_kaggle_nlu import _CONFIG_OPCIONAL
+    from experiments.dataset_analitico.saneamento_nlu import sanear_anotacao_v6
+    from experiments.dataset_analitico.treinar_nlu_cli import _aplicar_dropout_encoder, validar_config
+
+    novos_campos = {
+        "cabecas_v6", "usar_crf", "label_smoothing_dependencia",
+        "encoder_dropout", "paciencia_epocas", "absorver_spans_ponte", "fallback_por_componente",
+    }
+    assert novos_campos <= _CONFIG_OPCIONAL
+    cfg = {
+        **config_valida(),
+        "cabecas_v6": True,
+        "usar_crf": True,
+        "label_smoothing_dependencia": 0.05,
+        "encoder_dropout": 0.1,
+        "paciencia_epocas": 4,
+        "absorver_spans_ponte": True,
+        "fallback_por_componente": True,
+    }
+    validar_config(cfg)
+    for invalido in (
+        {**cfg, "label_smoothing_dependencia": 1.0},
+        {**cfg, "encoder_dropout": 0.8},
+        {**cfg, "paciencia_epocas": 0},
+        {**cfg, "usar_crf": "sim"},
+    ):
+        with pytest.raises(ValueError):
+            validar_config(invalido)
+
+    class ModDropout(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.config = SimpleNamespace(attention_dropout=0.0, mlp_dropout=0.0, embedding_dropout=0.0)
+            self.drop = torch.nn.Dropout(0.0)
+
+    mod = ModDropout()
+    _aplicar_dropout_encoder(mod, 0.15)
+    assert mod.config.attention_dropout == 0.15
+    assert mod.config.mlp_dropout == 0.15
+    assert mod.drop.p == 0.15
+
+    # Saneamento: Regra 1 inclui verbo de comando e Regra 2 remove ponte com vírgula
+    pergunta = "Para auditoria, requisita-se os casos de dengue em Natal e, com base nisso, calcule a média."
+    i_casos = pergunta.index("os casos")
+    f_casos = pergunta.index(" e,")
+    i_ponte = pergunta.index("com base")
+    f_calc = pergunta.index(".")
+    bruta = AnotacaoNLU(
+        versao="1.0.0",
+        id="san-1",
+        familia_id="fam-san-1",
+        entrada=EntradaNLU(pergunta=pergunta, historico=[]),
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=i_casos, fim=f_casos, texto=pergunta[i_casos:f_casos]),
+                decisao="executar",
+                depende_de=[],
+            ),
+            ComponenteNLU(
+                id="c1",
+                trecho=Trecho(fonte="pergunta", inicio=i_ponte, fim=f_calc, texto=pergunta[i_ponte:f_calc]),
+                decisao="executar",
+                depende_de=["c0"],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    saneada = sanear_anotacao_v6(bruta)
+    assert saneada.componentes[0].trecho.texto == "requisita-se os casos de dengue em Natal"
+    assert saneada.componentes[1].trecho.texto == "calcule a média"
+    assert sanear_anotacao_v6(saneada) == saneada  # idempotente

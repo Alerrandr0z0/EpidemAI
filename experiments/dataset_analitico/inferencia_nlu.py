@@ -15,34 +15,42 @@ def inferir_preparado(
     limiares: LimiaresNLU,
     *,
     decodificacao_dag: bool = False,
+    absorver_spans_ponte: bool = False,
+    fallback_por_componente: bool = False,
+    codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
 ):
     """Retorna anotação e logits; reutiliza estados do encoder quando o modelo suporta."""
+    opcoes = {
+        "decodificacao_dag": decodificacao_dag,
+        "absorver_spans_ponte": absorver_spans_ponte,
+        "fallback_por_componente": fallback_por_componente,
+    }
     if tokens["excesso"]:
-        return decodificar(entrada, tokens, {}, limiares, decodificacao_dag=decodificacao_dag), None, []
+        return decodificar(entrada, tokens, {}, limiares, **opcoes), None, []
     modo = modelo.training
     modelo.eval()
     try:
         dispositivo = next(modelo.parameters()).device
         argumentos = {k: tokens[k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
-        if hasattr(modelo, "codificar_tokens") and hasattr(modelo, "prever_spans"):
-            estados, bio = modelo.codificar_tokens(**argumentos)
+        if codificado is not None or (hasattr(modelo, "codificar_tokens") and hasattr(modelo, "prever_spans")):
+            estados, bio = codificado if codificado is not None else modelo.codificar_tokens(**argumentos)
             primeira = {"bio": bio}
             try:
                 spans = extrair_spans(entrada, tokens, bio, limiares)
             except ValueError:
-                return decodificar(entrada, tokens, primeira, limiares, decodificacao_dag=decodificacao_dag), primeira, []
+                return decodificar(entrada, tokens, primeira, limiares, **opcoes), primeira, []
             segunda = {"bio": bio, **modelo.prever_spans(estados, spans)}
-            return decodificar(entrada, tokens, segunda, limiares, decodificacao_dag=decodificacao_dag), segunda, spans
+            return decodificar(entrada, tokens, segunda, limiares, **opcoes), segunda, spans
 
         primeira = modelo(**argumentos, spans=[])
         try:
             spans = extrair_spans(entrada, tokens, primeira["bio"], limiares)
         except ValueError:
-            return decodificar(entrada, tokens, primeira, limiares, decodificacao_dag=decodificacao_dag), primeira, []
+            return decodificar(entrada, tokens, primeira, limiares, **opcoes), primeira, []
         segunda = modelo(**argumentos, spans=spans)
         # A decisão estrutural é da primeira passagem, não uma nova divisão.
         segunda["bio"] = primeira["bio"]
-        return decodificar(entrada, tokens, segunda, limiares, decodificacao_dag=decodificacao_dag), segunda, spans
+        return decodificar(entrada, tokens, segunda, limiares, **opcoes), segunda, spans
     finally:
         modelo.train(modo)
 
@@ -56,6 +64,69 @@ def prever_entrada(
     orcamento_tokens: int,
     limiares: LimiaresNLU,
     decodificacao_dag: bool = False,
+    absorver_spans_ponte: bool = False,
+    fallback_por_componente: bool = False,
 ):
     tokens = preparar_entrada(entrada, tokenizer, limite=limite, orcamento_tokens=orcamento_tokens)
-    return inferir_preparado(modelo, entrada, tokens, limiares, decodificacao_dag=decodificacao_dag)[0]
+    return inferir_preparado(
+        modelo,
+        entrada,
+        tokens,
+        limiares,
+        decodificacao_dag=decodificacao_dag,
+        absorver_spans_ponte=absorver_spans_ponte,
+        fallback_por_componente=fallback_por_componente,
+    )[0]
+
+
+@torch.no_grad()
+def inferir_lote_preparado(
+    modelo,
+    entradas: list[EntradaNLU],
+    tokens_lote: list[dict],
+    limiares: LimiaresNLU,
+    *,
+    decodificacao_dag: bool = False,
+    absorver_spans_ponte: bool = False,
+    fallback_por_componente: bool = False,
+    tamanho_lote: int = 32,
+) -> list[tuple]:
+    """Inferência em lote reutilizando uma passada do encoder por mini-lote."""
+    if len(entradas) != len(tokens_lote):
+        raise ValueError("entradas e tokens_lote devem ter o mesmo tamanho")
+    if isinstance(tamanho_lote, bool) or not isinstance(tamanho_lote, int) or tamanho_lote < 1:
+        raise ValueError("tamanho_lote deve ser inteiro >= 1")
+    if not entradas:
+        return []
+
+    modo = modelo.training
+    modelo.eval()
+    try:
+        codificados: list[tuple[torch.Tensor, torch.Tensor] | None] = [None] * len(entradas)
+        if hasattr(modelo, "codificar_lote_tokens"):
+            dispositivo = next(modelo.parameters()).device
+            indices_validos = [i for i, tok in enumerate(tokens_lote) if not tok["excesso"]]
+            for pos in range(0, len(indices_validos), tamanho_lote):
+                sub_indices = indices_validos[pos : pos + tamanho_lote]
+                lote_tensores = [
+                    {k: tokens_lote[i][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                    for i in sub_indices
+                ]
+                for idx_orig, cod in zip(sub_indices, modelo.codificar_lote_tokens(lote_tensores), strict=True):
+                    codificados[idx_orig] = cod
+
+        return [
+            inferir_preparado(
+                modelo,
+                entrada,
+                tok,
+                limiares,
+                decodificacao_dag=decodificacao_dag,
+                absorver_spans_ponte=absorver_spans_ponte,
+                fallback_por_componente=fallback_por_componente,
+                codificado=cod,
+            )
+            for entrada, tok, cod in zip(entradas, tokens_lote, codificados, strict=True)
+        ]
+    finally:
+        modelo.train(modo)

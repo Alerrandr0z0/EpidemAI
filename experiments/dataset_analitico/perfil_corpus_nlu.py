@@ -11,35 +11,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from .avaliacao_nlu_unificado import avaliar_pedidos
+from .avaliacao_nlu_unificado import classificar_topologia as classificar_topologia
 from .contrato_nlu_unificado import DECISOES, AnotacaoNLU, validar_anotacao
+from .grafos_nlu import TOPOLOGIAS as TOPOLOGIAS
 
-TOPOLOGIAS = ("esclarecimento", "unico", "independente", "linear", "convergente", "divergente", "misto")
 _ESPACOS = re.compile(r"\s+")
 _DIGITOS = re.compile(r"\d")
-
-
-def classificar_topologia(anotacao: AnotacaoNLU) -> str:
-    """Classifica o grafo ``depende_de`` de uma anotação validada."""
-    anotacao = validar_anotacao(anotacao)
-    if anotacao.esclarecimento is not None or not anotacao.componentes:
-        return "esclarecimento"
-    comps = anotacao.componentes
-    if len(comps) == 1:
-        return "unico"
-    arestas = [(dep, comp.id) for comp in comps for dep in comp.depende_de]
-    if not arestas:
-        return "independente"
-    entrada = Counter(dst for _, dst in arestas)
-    saida = Counter(src for src, _ in arestas)
-    max_ent = max(entrada.values())
-    max_sai = max(saida.values())
-    if max_ent == 1 and max_sai == 1:
-        return "linear" if len(arestas) == len(comps) - 1 else "misto"
-    if max_ent > 1 and max_sai == 1:
-        return "convergente"
-    if max_sai > 1 and max_ent == 1:
-        return "divergente"
-    return "misto"
 
 
 def perfil_corpus(anotacoes: Sequence[AnotacaoNLU]) -> dict:

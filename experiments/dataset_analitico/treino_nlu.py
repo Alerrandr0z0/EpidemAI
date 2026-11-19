@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import math
 import random
 import time
@@ -54,25 +55,19 @@ def _validar_pesos_classe(
     return torch.tensor(lista, dtype=dtype, device=device)
 
 
-def perda_multitarefa(
-    saidas: dict[str, torch.Tensor],
-    alvos: dict[str, torch.Tensor],
-    *,
-    pesos: dict[str, float] | None = None,
-    pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
-    pesos_classes_decisao: tuple[float, float, float, float] | list[float] | None = None,
-    label_smoothing_decisao: float = 0.0,
-    pos_weight_dependencia: float | None = None,
-) -> torch.Tensor:
-    """Soma ponderada das médias de BIO, decisão e dependências; desconhecido é mascarado."""
+def _validar_opcoes_perda(
+    pesos: dict[str, float] | None,
+    label_smoothing_decisao: float,
+    pos_weight_dependencia: float | None,
+    label_smoothing_dependencia: float = 0.0,
+) -> dict[str, float]:
     pesos_validos = validar_pesos_perda(pesos) if pesos is not None else {}
-    if (
-        isinstance(label_smoothing_decisao, bool)
-        or not isinstance(label_smoothing_decisao, (int, float))
-        or not math.isfinite(label_smoothing_decisao)
-        or not 0.0 <= label_smoothing_decisao < 1.0
+    for nome, valor in (
+        ("label_smoothing_decisao", label_smoothing_decisao),
+        ("label_smoothing_dependencia", label_smoothing_dependencia),
     ):
-        raise ValueError("label_smoothing_decisao deve estar em [0, 1)")
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or not 0.0 <= valor < 1.0:
+            raise ValueError(f"{nome} deve estar em [0, 1)")
     if pos_weight_dependencia is not None and (
         isinstance(pos_weight_dependencia, bool)
         or not isinstance(pos_weight_dependencia, (int, float))
@@ -80,21 +75,17 @@ def perda_multitarefa(
         or pos_weight_dependencia <= 0
     ):
         raise ValueError("pos_weight_dependencia deve ser finito e positivo")
+    return pesos_validos
 
-    bio = saidas["bio"]
-    decisoes = saidas["decisoes"]
-    dependencias = saidas["dependencias"]
-    alvo_bio = alvos["bio"].long()
-    alvo_decisao = alvos["decisoes"].long()
-    alvo_dependencia = alvos["dependencias"].float()
 
-    peso_bio_tensor = _validar_pesos_classe(
-        pesos_classes_bio, 3, "pesos_classes_bio", dtype=bio.dtype, device=bio.device,
-    )
-    peso_decisao_tensor = _validar_pesos_classe(
-        pesos_classes_decisao, 4, "pesos_classes_decisao", dtype=decisoes.dtype, device=decisoes.device,
-    )
-
+def _validar_formas_alvos_perda(
+    bio: torch.Tensor,
+    decisoes: torch.Tensor,
+    dependencias: torch.Tensor,
+    alvo_bio: torch.Tensor,
+    alvo_decisao: torch.Tensor,
+    alvo_dependencia: torch.Tensor,
+) -> None:
     if alvo_bio.ndim != 1 or alvo_decisao.ndim != 1 or alvo_dependencia.ndim != 2:
         raise ValueError("alvos devem ter uma dimensão, exceto dependências")
     if bio.ndim != 2 or bio.shape[1] != 3 or bio.shape[0] != alvo_bio.shape[0]:
@@ -108,6 +99,21 @@ def perda_multitarefa(
     ):
         raise ValueError("formas incompatíveis em dependências")
 
+
+def _acumular_perdas_cabecas(
+    bio: torch.Tensor,
+    decisoes: torch.Tensor,
+    dependencias: torch.Tensor,
+    alvo_bio: torch.Tensor,
+    alvo_decisao: torch.Tensor,
+    alvo_dependencia: torch.Tensor,
+    *,
+    peso_bio_tensor: torch.Tensor | None,
+    peso_decisao_tensor: torch.Tensor | None,
+    label_smoothing_decisao: float,
+    pos_weight_dependencia: float | None,
+    label_smoothing_dependencia: float = 0.0,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     if alvo_bio.numel():
         perda_bio = F.cross_entropy(
             bio, alvo_bio, weight=peso_bio_tensor, ignore_index=-100, reduction="none",
@@ -129,8 +135,7 @@ def perda_multitarefa(
     else:
         termo_decisao = decisoes.sum() * 0.0
 
-    quantidade = dependencias.shape[0]
-    if quantidade:
+    if dependencias.shape[0]:
         mascara = torch.ones_like(alvo_dependencia, dtype=torch.bool)
         mascara.fill_diagonal_(False)
         mascara &= alvo_dependencia != -100
@@ -139,13 +144,64 @@ def perda_multitarefa(
             if pos_weight_dependencia is not None
             else None
         )
+        if label_smoothing_dependencia > 0.0:
+            eps = float(label_smoothing_dependencia)
+            alvo_dep_efetivo = torch.where(
+                mascara,
+                alvo_dependencia * (1.0 - eps) + 0.5 * eps,
+                torch.zeros_like(alvo_dependencia),
+            )
+        else:
+            alvo_dep_efetivo = alvo_dependencia
         perda_dependencia = F.binary_cross_entropy_with_logits(
-            dependencias, alvo_dependencia, reduction="none", pos_weight=pos_weight_tensor,
+            dependencias, alvo_dep_efetivo, reduction="none", pos_weight=pos_weight_tensor,
         )
         termo_dependencia = _media_mascarada(perda_dependencia, mascara)
     else:
         termo_dependencia = dependencias.sum() * 0.0
+    return termo_bio, termo_decisao, termo_dependencia
 
+
+def perda_multitarefa(
+    saidas: dict[str, torch.Tensor],
+    alvos: dict[str, torch.Tensor],
+    *,
+    pesos: dict[str, float] | None = None,
+    pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
+    pesos_classes_decisao: tuple[float, float, float, float] | list[float] | None = None,
+    label_smoothing_decisao: float = 0.0,
+    label_smoothing_dependencia: float = 0.0,
+    pos_weight_dependencia: float | None = None,
+) -> torch.Tensor:
+    """Soma ponderada das médias de BIO, decisão e dependências; desconhecido é mascarado."""
+    pesos_validos = _validar_opcoes_perda(
+        pesos, label_smoothing_decisao, pos_weight_dependencia, label_smoothing_dependencia,
+    )
+    bio, decisoes, dependencias = saidas["bio"], saidas["decisoes"], saidas["dependencias"]
+    alvo_bio = alvos["bio"].long()
+    alvo_decisao = alvos["decisoes"].long()
+    alvo_dependencia = alvos["dependencias"].float()
+
+    peso_bio_tensor = _validar_pesos_classe(
+        pesos_classes_bio, 3, "pesos_classes_bio", dtype=bio.dtype, device=bio.device,
+    )
+    peso_decisao_tensor = _validar_pesos_classe(
+        pesos_classes_decisao, 4, "pesos_classes_decisao", dtype=decisoes.dtype, device=decisoes.device,
+    )
+    _validar_formas_alvos_perda(bio, decisoes, dependencias, alvo_bio, alvo_decisao, alvo_dependencia)
+    termo_bio, termo_decisao, termo_dependencia = _acumular_perdas_cabecas(
+        bio,
+        decisoes,
+        dependencias,
+        alvo_bio,
+        alvo_decisao,
+        alvo_dependencia,
+        peso_bio_tensor=peso_bio_tensor,
+        peso_decisao_tensor=peso_decisao_tensor,
+        label_smoothing_decisao=label_smoothing_decisao,
+        pos_weight_dependencia=pos_weight_dependencia,
+        label_smoothing_dependencia=label_smoothing_dependencia,
+    )
     return (
         pesos_validos.get("bio", 1.0) * termo_bio
         + pesos_validos.get("decisao", 1.0) * termo_decisao
@@ -239,19 +295,203 @@ def alinhar_alvos_spans_previstos(
     }
 
 
+def _pad_token_id_modelo(modelo) -> int:
+    config = getattr(getattr(modelo, "encoder", None), "config", None)
+    pad_id = getattr(config, "pad_token_id", None) if config is not None else None
+    return int(pad_id) if isinstance(pad_id, int) and not isinstance(pad_id, bool) else 0
+
+
+def _contexto_amp(dispositivo: torch.device, usar_amp: bool):
+    if not (usar_amp and dispositivo.type == "cuda"):
+        return contextlib.nullcontext()
+    dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    return torch.amp.autocast("cuda", dtype=dtype)
+
+
 def _finalizar_passo(
     modelo,
     otimizador,
     *,
     clip_grad_norm: float | None = None,
     scheduler=None,
+    scaler=None,
 ) -> None:
+    if scaler is not None:
+        scaler.unscale_(otimizador)
     if clip_grad_norm is not None:
         torch.nn.utils.clip_grad_norm_(modelo.parameters(), float(clip_grad_norm))
-    otimizador.step()
+    if scaler is not None:
+        scaler.step(otimizador)
+        scaler.update()
+    else:
+        otimizador.step()
     if scheduler is not None:
         scheduler.step()
     otimizador.zero_grad(set_to_none=True)
+
+
+def _validar_fracoes_e_clip_epoca(
+    jitter_spans: float,
+    p_spans_previstos: float,
+    clip_grad_norm: float | None,
+) -> None:
+    for nome, valor, fechado in (
+        ("jitter_spans", jitter_spans, False),
+        ("p_spans_previstos", p_spans_previstos, True),
+    ):
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+            raise ValueError(f"{nome} inválido")
+        dentro = 0.0 <= valor <= 1.0 if fechado else 0.0 <= valor < 1.0
+        if not dentro:
+            raise ValueError(f"{nome} deve estar em [0, 1{']' if fechado else ')'}")
+    if clip_grad_norm is not None and (
+        isinstance(clip_grad_norm, bool)
+        or not isinstance(clip_grad_norm, (int, float))
+        or not math.isfinite(clip_grad_norm)
+        or clip_grad_norm <= 0
+    ):
+        raise ValueError("clip_grad_norm deve ser finito e positivo")
+
+
+def _validar_parametros_epoca(
+    exemplos: list[dict],
+    acumulacao: int,
+    tamanho_lote: int,
+    usar_amp: bool,
+    jitter_spans: float,
+    p_spans_previstos: float,
+    semente_jitter: int,
+    clip_grad_norm: float | None,
+    pesos_perda: dict[str, float] | None,
+) -> None:
+    for nome_int, valor_int in (("acumulacao", acumulacao), ("tamanho_lote", tamanho_lote)):
+        if isinstance(valor_int, bool) or not isinstance(valor_int, int) or valor_int < 1:
+            raise ValueError(f"{nome_int.replace('acumulacao', 'acumulação')} deve ser inteiro >= 1")
+    if not isinstance(usar_amp, bool):
+        raise ValueError("usar_amp deve ser booleano")
+    if isinstance(semente_jitter, bool) or not isinstance(semente_jitter, int):
+        raise ValueError("semente_jitter deve ser inteiro")
+    _validar_fracoes_e_clip_epoca(jitter_spans, p_spans_previstos, clip_grad_norm)
+    if pesos_perda is not None:
+        validar_pesos_perda(pesos_perda)
+    if not exemplos:
+        raise ValueError("treino vazio")
+
+
+def _preparar_supervisao_passo(exemplo: dict, dispositivo: torch.device) -> tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]]:
+    entradas = {chave: exemplo[chave].to(dispositivo) for chave in ("input_ids", "attention_mask", "ordem_global")}
+    alvos = {chave: valor.to(dispositivo) for chave, valor in exemplo["alvos"].items()}
+    mascara_dep = alvos["dependencias"] != -100
+    mascara_dep.fill_diagonal_(False)
+    if not ((alvos["bio"] != -100).any() or (alvos["decisoes"] != -100).any() or mascara_dep.any()):
+        raise ValueError("exemplo sem supervisão")
+    return entradas, alvos
+
+
+def _calcular_perda_exemplo_nlu(
+    modelo,
+    exemplo: dict,
+    dispositivo: torch.device,
+    *,
+    suporta_reuso: bool,
+    kwargs_perda: dict,
+    jitter_spans: float,
+    p_spans_previstos: float,
+    rng: random.Random,
+    codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
+    preparado: tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]] | None = None,
+) -> torch.Tensor:
+    entradas, alvos = preparado if preparado is not None else _preparar_supervisao_passo(exemplo, dispositivo)
+    estados = None
+    if codificado is not None:
+        estados, bio = codificado
+        saidas = {"bio": bio, **modelo.prever_spans(estados, exemplo["spans"])}
+    elif suporta_reuso:
+        estados, bio = modelo.codificar_tokens(**entradas)
+        saidas = {"bio": bio, **modelo.prever_spans(estados, exemplo["spans"])}
+    else:
+        saidas = modelo(**entradas, spans=exemplo["spans"])
+    perda = perda_multitarefa(saidas, alvos, **kwargs_perda)
+
+    def _rodar_spans(spans_alt: list[tuple[int, int]]) -> dict[str, torch.Tensor]:
+        if (codificado is not None or suporta_reuso) and estados is not None:
+            return {"bio": saidas["bio"], **modelo.prever_spans(estados, spans_alt)}
+        return modelo(**entradas, spans=spans_alt)
+
+    if jitter_spans > 0.0 and exemplo["spans"]:
+        spans_jitter = _perturbar_spans_pergunta(exemplo["spans"], exemplo.get("tokens", exemplo), rng)
+        if spans_jitter != exemplo["spans"]:
+            perda_jitter = perda_multitarefa(_rodar_spans(spans_jitter), alvos, **kwargs_perda)
+            perda = (1.0 - float(jitter_spans)) * perda + float(jitter_spans) * perda_jitter
+
+    if p_spans_previstos > 0.0 and "ouro" in exemplo and "tokens" in exemplo:
+        try:
+            spans_prev = extrair_spans(
+                exemplo["ouro"].entrada, exemplo["tokens"], saidas["bio"].detach(), _LIMIAR_SPANS_PREVISTOS,
+            )
+        except ValueError:
+            spans_prev = []
+        if spans_prev and spans_prev != exemplo["spans"]:
+            alvos_prev = alinhar_alvos_spans_previstos(spans_prev, exemplo["spans"], alvos)
+            if (alvos_prev["decisoes"] != -100).any():
+                perda_prev = perda_multitarefa(_rodar_spans(spans_prev), alvos_prev, **kwargs_perda)
+                alpha = 0.5 * float(p_spans_previstos)
+                perda = (1.0 - alpha) * perda + alpha * perda_prev
+
+    if not torch.isfinite(perda):
+        raise ValueError("perda de treino não finita")
+    return perda
+
+
+def _executar_mini_lote_nlu(
+    modelo,
+    lote: list[dict],
+    dispositivo: torch.device,
+    *,
+    suporta_reuso: bool,
+    suporta_lote: bool,
+    pad_token_id: int,
+    kwargs_perda: dict,
+    jitter_spans: float,
+    p_spans_previstos: float,
+    rng: random.Random,
+) -> tuple[torch.Tensor, list[float]]:
+    if suporta_lote and len(lote) > 1:
+        preparados = [_preparar_supervisao_passo(ex, dispositivo) for ex in lote]
+        codificados = modelo.codificar_lote_tokens(
+            [ent for ent, _ in preparados],
+            pad_token_id=pad_token_id,
+        )
+        perdas_lote = [
+            _calcular_perda_exemplo_nlu(
+                modelo,
+                ex,
+                dispositivo,
+                suporta_reuso=True,
+                kwargs_perda=kwargs_perda,
+                jitter_spans=jitter_spans,
+                p_spans_previstos=p_spans_previstos,
+                rng=rng,
+                codificado=cod,
+                preparado=prep,
+            )
+            for ex, prep, cod in zip(lote, preparados, codificados, strict=True)
+        ]
+    else:
+        perdas_lote = [
+            _calcular_perda_exemplo_nlu(
+                modelo,
+                ex,
+                dispositivo,
+                suporta_reuso=suporta_reuso,
+                kwargs_perda=kwargs_perda,
+                jitter_spans=jitter_spans,
+                p_spans_previstos=p_spans_previstos,
+                rng=rng,
+            )
+            for ex in lote
+        ]
+    return torch.stack(perdas_lote).mean(), [float(p.detach()) for p in perdas_lote]
 
 
 def treinar_epoca_nlu(
@@ -260,10 +500,13 @@ def treinar_epoca_nlu(
     otimizador,
     *,
     acumulacao: int = 1,
+    tamanho_lote: int = 1,
+    usar_amp: bool = False,
     pesos_perda: dict[str, float] | None = None,
     pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
     pesos_classes_decisao: tuple[float, float, float, float] | list[float] | None = None,
     label_smoothing_decisao: float = 0.0,
+    label_smoothing_dependencia: float = 0.0,
     pos_weight_dependencia: float | None = None,
     jitter_spans: float = 0.0,
     p_spans_previstos: float = 0.0,
@@ -273,120 +516,79 @@ def treinar_epoca_nlu(
     prazo_monotonic: float | None = None,
     ao_passo: Callable[[int, int], None] | None = None,
 ) -> float:
-    """Uma época com acumulação; a cauda parcial recebe o fator de correção."""
-    if isinstance(acumulacao, bool) or not isinstance(acumulacao, int) or acumulacao < 1:
-        raise ValueError("acumulação deve ser inteiro >= 1")
-    if (
-        isinstance(jitter_spans, bool)
-        or not isinstance(jitter_spans, (int, float))
-        or not math.isfinite(jitter_spans)
-        or not 0.0 <= jitter_spans < 1.0
-    ):
-        raise ValueError("jitter_spans deve estar em [0, 1)")
-    if (
-        isinstance(p_spans_previstos, bool)
-        or not isinstance(p_spans_previstos, (int, float))
-        or not math.isfinite(p_spans_previstos)
-        or not 0.0 <= p_spans_previstos <= 1.0
-    ):
-        raise ValueError("p_spans_previstos deve estar em [0, 1]")
-    if isinstance(semente_jitter, bool) or not isinstance(semente_jitter, int):
-        raise ValueError("semente_jitter deve ser inteiro")
-    if clip_grad_norm is not None and (
-        isinstance(clip_grad_norm, bool)
-        or not isinstance(clip_grad_norm, (int, float))
-        or not math.isfinite(clip_grad_norm)
-        or clip_grad_norm <= 0
-    ):
-        raise ValueError("clip_grad_norm deve ser finito e positivo")
-    if pesos_perda is not None:
-        validar_pesos_perda(pesos_perda)
-    if not exemplos:
-        raise ValueError("treino vazio")
-
+    """Uma época com mini-lotes, acumulação e AMP opcional; preserva compatibilidade para tamanho_lote=1."""
+    _validar_parametros_epoca(
+        exemplos, acumulacao, tamanho_lote, usar_amp, jitter_spans, p_spans_previstos, semente_jitter, clip_grad_norm, pesos_perda,
+    )
     modelo.train()
     dispositivo = next(modelo.parameters()).device
     otimizador.zero_grad(set_to_none=True)
     perdas: list[float] = []
-    passos = 0
+    passos_lote = 0
+    exemplos_vistos = 0
     rng = random.Random(semente_jitter)
     kwargs_perda = {
         "pesos": pesos_perda,
         "pesos_classes_bio": pesos_classes_bio,
         "pesos_classes_decisao": pesos_classes_decisao,
         "label_smoothing_decisao": label_smoothing_decisao,
+        "label_smoothing_dependencia": label_smoothing_dependencia,
         "pos_weight_dependencia": pos_weight_dependencia,
     }
     suporta_reuso = hasattr(modelo, "codificar_tokens") and hasattr(modelo, "prever_spans")
+    suporta_lote = hasattr(modelo, "codificar_lote_tokens") and hasattr(modelo, "prever_spans")
+    pad_token_id = _pad_token_id_modelo(modelo)
+    scaler = (
+        torch.amp.GradScaler("cuda")
+        if (usar_amp and dispositivo.type == "cuda" and not torch.cuda.is_bf16_supported())
+        else None
+    )
 
     total_exemplos = len(exemplos)
-    for exemplo in exemplos:
+    for inicio in range(0, total_exemplos, tamanho_lote):
         if prazo_monotonic is not None and time.monotonic() > prazo_monotonic:
             raise TimeoutError("tempo limite excedido durante a época de treino")
-        entradas = {
-            chave: exemplo[chave].to(dispositivo)
-            for chave in ("input_ids", "attention_mask", "ordem_global")
-        }
-        alvos = {chave: valor.to(dispositivo) for chave, valor in exemplo["alvos"].items()}
-        mascara_dep = alvos["dependencias"] != -100
-        mascara_dep.fill_diagonal_(False)
-        if not ((alvos["bio"] != -100).any() or (alvos["decisoes"] != -100).any() or mascara_dep.any()):
-            raise ValueError("exemplo sem supervisão")
-        estados = None
-        if suporta_reuso:
-            estados, bio = modelo.codificar_tokens(**entradas)
-            saidas = {"bio": bio, **modelo.prever_spans(estados, exemplo["spans"])}
-        else:
-            saidas = modelo(**entradas, spans=exemplo["spans"])
-        perda = perda_multitarefa(saidas, alvos, **kwargs_perda)
-
-        def _rodar_spans(spans_alt: list[tuple[int, int]]) -> dict[str, torch.Tensor]:
-            if suporta_reuso and estados is not None:
-                return {"bio": saidas["bio"], **modelo.prever_spans(estados, spans_alt)}
-            return modelo(**entradas, spans=spans_alt)
-
-        if jitter_spans > 0.0 and exemplo["spans"]:
-            spans_jitter = _perturbar_spans_pergunta(
-                exemplo["spans"], exemplo.get("tokens", exemplo), rng,
+        lote = exemplos[inicio : inicio + tamanho_lote]
+        with _contexto_amp(dispositivo, usar_amp):
+            perda_lote, perdas_float = _executar_mini_lote_nlu(
+                modelo,
+                lote,
+                dispositivo,
+                suporta_reuso=suporta_reuso,
+                suporta_lote=suporta_lote,
+                pad_token_id=pad_token_id,
+                kwargs_perda=kwargs_perda,
+                jitter_spans=jitter_spans,
+                p_spans_previstos=p_spans_previstos,
+                rng=rng,
             )
-            if spans_jitter != exemplo["spans"]:
-                saidas_jitter = _rodar_spans(spans_jitter)
-                perda_jitter = perda_multitarefa(saidas_jitter, alvos, **kwargs_perda)
-                perda = (1.0 - float(jitter_spans)) * perda + float(jitter_spans) * perda_jitter
+        escalada = perda_lote / acumulacao
+        if scaler is not None:
+            scaler.scale(escalada).backward()
+        else:
+            escalada.backward()
+        perdas.extend(perdas_float)
+        passos_lote += 1
+        exemplos_vistos += len(lote)
+        if passos_lote % acumulacao == 0:
+            _finalizar_passo(
+                modelo, otimizador, clip_grad_norm=clip_grad_norm, scheduler=scheduler, scaler=scaler,
+            )
+        if ao_passo is not None and (exemplos_vistos % 20 < len(lote) or exemplos_vistos == total_exemplos):
+            ao_passo(exemplos_vistos, total_exemplos)
 
-        if p_spans_previstos > 0.0 and "ouro" in exemplo and "tokens" in exemplo:
-            try:
-                spans_prev = extrair_spans(
-                    exemplo["ouro"].entrada, exemplo["tokens"], saidas["bio"].detach(), _LIMIAR_SPANS_PREVISTOS,
-                )
-            except ValueError:
-                spans_prev = []
-            if spans_prev and spans_prev != exemplo["spans"]:
-                alvos_prev = alinhar_alvos_spans_previstos(spans_prev, exemplo["spans"], alvos)
-                if (alvos_prev["decisoes"] != -100).any():
-                    saidas_prev = _rodar_spans(spans_prev)
-                    perda_prev = perda_multitarefa(saidas_prev, alvos_prev, **kwargs_perda)
-                    alpha = 0.5 * float(p_spans_previstos)
-                    perda = (1.0 - alpha) * perda + alpha * perda_prev
-
-        if not torch.isfinite(perda):
-            raise ValueError("perda de treino não finita")
-        (perda / acumulacao).backward()
-        perdas.append(float(perda.detach()))
-        passos += 1
-        if passos % acumulacao == 0:
-            _finalizar_passo(modelo, otimizador, clip_grad_norm=clip_grad_norm, scheduler=scheduler)
-        if ao_passo is not None and (passos % 20 == 0 or passos == total_exemplos):
-            ao_passo(passos, total_exemplos)
-
-    resto = passos % acumulacao
+    resto = passos_lote % acumulacao
     if resto:
+        if scaler is not None:
+            scaler.unscale_(otimizador)
         fator = acumulacao / resto
         for grupo in otimizador.param_groups:
             for parametro in grupo["params"]:
                 if parametro.grad is not None:
                     parametro.grad.mul_(fator)
-        _finalizar_passo(modelo, otimizador, clip_grad_norm=clip_grad_norm, scheduler=scheduler)
+        _finalizar_passo(
+            modelo, otimizador, clip_grad_norm=clip_grad_norm, scheduler=scheduler, scaler=None,
+        )
 
     return sum(perdas) / len(perdas)
 
@@ -428,37 +630,20 @@ def calibrar_limiares(
     return candidatos[melhor_indice]
 
 
-def montar_exemplo(
-    anotacao: AnotacaoNLU, tokenizer, *, limite: int, orcamento_tokens: int,
-) -> dict:
-    """Converte uma anotação ouro em entrada do modelo e alvos mascarados."""
-    anotacao = validar_anotacao(anotacao)
-    preparado = preparar_entrada(
-        anotacao.entrada, tokenizer, limite=limite, orcamento_tokens=orcamento_tokens,
+def _mapear_tokens_componentes(
+    componentes: list, preparado: dict,
+) -> tuple[list[int], list[tuple[int, int]]]:
+    mapa = sorted(
+        (item for bloco in preparado["mapa_tokens"] for item in bloco if item is not None),
+        key=lambda item: item["global"],
     )
-    if preparado["excesso"]:
-        raise ValueError("exemplo excede o orçamento de tokens")
-
-    mapa = [
-        item
-        for bloco in preparado["mapa_tokens"]
-        for item in bloco
-        if item is not None
-    ]
-    mapa.sort(key=lambda item: item["global"])
     por_global = {item["global"]: item for item in mapa}
     pergunta = [item for item in mapa if item["fonte"] == "pergunta"]
-
-    componentes = sorted(anotacao.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
     rotulos = [0] * len(mapa)
     spans: list[tuple[int, int]] = []
     for componente in componentes:
-        inicio = componente.trecho.inicio
-        fim = componente.trecho.fim
-        indices = [
-            item["global"] for item in pergunta
-            if item["inicio"] >= inicio and item["fim"] <= fim
-        ]
+        inicio, fim = componente.trecho.inicio, componente.trecho.fim
+        indices = [item["global"] for item in pergunta if item["inicio"] >= inicio and item["fim"] <= fim]
         if not indices:
             raise ValueError(f"componente sem token alinhado: {componente.id}")
         if por_global[indices[0]]["inicio"] != inicio:
@@ -471,17 +656,35 @@ def montar_exemplo(
         for indice in indices[1:]:
             rotulos[indice] = 2
         spans.append((indices[0], indices[-1] + 1))
+    return rotulos, spans
 
+
+def _construir_matriz_dependencias(componentes: list) -> torch.Tensor:
     indice_por_id = {componente.id: posicao for posicao, componente in enumerate(componentes)}
     dependencias = torch.zeros(len(componentes), len(componentes), dtype=torch.float32)
     for posicao, componente in enumerate(componentes):
         for dependencia in componente.depende_de:
             dependencias[posicao, indice_por_id[dependencia]] = 1.0
+    return dependencias
 
+
+def montar_exemplo(
+    anotacao: AnotacaoNLU, tokenizer, *, limite: int, orcamento_tokens: int,
+) -> dict:
+    """Converte uma anotação ouro em entrada do modelo e alvos mascarados."""
+    anotacao = validar_anotacao(anotacao)
+    preparado = preparar_entrada(
+        anotacao.entrada, tokenizer, limite=limite, orcamento_tokens=orcamento_tokens,
+    )
+    if preparado["excesso"]:
+        raise ValueError("exemplo excede o orçamento de tokens")
+
+    componentes = sorted(anotacao.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
+    rotulos, spans = _mapear_tokens_componentes(componentes, preparado)
     alvos = {
         "bio": torch.tensor(rotulos, dtype=torch.long),
         "decisoes": torch.tensor([DECISOES.index(c.decisao) for c in componentes], dtype=torch.long),
-        "dependencias": dependencias,
+        "dependencias": _construir_matriz_dependencias(componentes),
     }
     return {
         "ouro": anotacao,

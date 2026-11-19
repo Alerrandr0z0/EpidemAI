@@ -9,14 +9,156 @@ import platform
 import random
 import sys
 import time
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import torch
 
-from .avaliacao_nlu_unificado import avaliar_pedidos
+from .avaliacao_nlu_unificado import (
+    _associar_tolerante,
+    _componente_desbloqueado_no_previsto,
+    _fecho_transitivo_indices,
+    avaliar_pedidos,
+)
 from .decodificacao_nlu import LimiaresNLU
 from .inferencia_nlu import inferir_preparado
 from .treino_nlu import calibrar_limiares, perda_multitarefa, treinar_epoca_nlu
+
+
+def _contar_desbloqueios_indevidos(anotacao, previsto) -> int:
+    referencia = {_chave(c): c for c in anotacao.componentes}
+    reais_por_id = {c.id: _chave(c) for c in anotacao.componentes}
+    previstos_por_id = {c.id: _chave(c) for c in previsto.componentes}
+    indevidas = 0
+    for componente in previsto.componentes:
+        if componente.decisao != "executar":
+            continue
+        real = referencia.get(_chave(componente))
+        if real is None or real.decisao != "executar":
+            indevidas += 1
+            continue
+        exigidas = {reais_por_id[d] for d in real.depende_de}
+        preservadas = {previstos_por_id[d] for d in componente.depende_de}
+        # Conservador: não remover um bloqueador obrigatório mesmo se outro
+        # bloqueador ainda impedir a execução neste instante.
+        indevidas += int(not exigidas.issubset(preservadas))
+    return indevidas
+
+
+def _contar_desbloqueios_indevidos_operacional(anotacao, previsto, *, limiar_iou: float = 0.5) -> int:
+    if not previsto.componentes or previsto.esclarecimento is not None:
+        return 0
+    mapa_o_para_p = _associar_tolerante(anotacao.componentes, previsto.componentes, limiar_iou=limiar_iou)
+    mapa_p_para_o = {j: i for i, j in mapa_o_para_p.items()}
+    id_o_para_idx = {c.id: i for i, c in enumerate(anotacao.componentes)}
+    id_p_para_idx = {c.id: j for j, c in enumerate(previsto.componentes)}
+    tc_o = _fecho_transitivo_indices(anotacao.componentes, id_o_para_idx)
+    tc_p = _fecho_transitivo_indices(previsto.componentes, id_p_para_idx)
+    indevidas = 0
+    for j, componente in enumerate(previsto.componentes):
+        if componente.decisao != "executar" or not _componente_desbloqueado_no_previsto(previsto.componentes, j):
+            continue
+        i = mapa_p_para_o.get(j)
+        if i is None or anotacao.componentes[i].decisao != "executar":
+            indevidas += 1
+            continue
+        preservadas = {mapa_p_para_o[d] for d in tc_p[j] if d in mapa_p_para_o}
+        indevidas += int(not tc_o[i].issubset(preservadas))
+    return indevidas
+
+
+def _avaliar_item_desenvolvimento(
+    modelo,
+    exemplo: dict,
+    limiares: LimiaresNLU,
+    *,
+    pesos_perda: dict[str, float] | None,
+    decodificacao_dag: bool,
+    absorver_spans_ponte: bool = False,
+    fallback_por_componente: bool = False,
+    codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
+) -> tuple[object, object, float, int, int]:
+    anotacao = exemplo["ouro"]
+    previsto, saidas, spans = inferir_preparado(
+        modelo,
+        anotacao.entrada,
+        exemplo["tokens"],
+        limiares,
+        decodificacao_dag=decodificacao_dag,
+        absorver_spans_ponte=absorver_spans_ponte,
+        fallback_por_componente=fallback_por_componente,
+        codificado=codificado,
+    )
+    if saidas is None:
+        raise ValueError("exemplo de desenvolvimento excede orçamento")
+    indevidas = _contar_desbloqueios_indevidos(anotacao, previsto)
+    indevidas_op = _contar_desbloqueios_indevidos_operacional(anotacao, previsto)
+    device = saidas["bio"].device
+    por_span = {span: i for i, span in enumerate(exemplo["spans"])}
+    alvos_decisao = torch.full((len(spans),), -100, dtype=torch.long, device=device)
+    alvos_dep = torch.full((len(spans), len(spans)), -100., device=device)
+    associados = {}
+    for i, span in enumerate(spans):
+        if span in por_span:
+            associados[i] = por_span[span]
+            alvos_decisao[i] = exemplo["alvos"]["decisoes"][por_span[span]]
+    for i, real_i in associados.items():
+        for j, real_j in associados.items():
+            alvos_dep[i, j] = exemplo["alvos"]["dependencias"][real_i, real_j]
+    # Primeira passagem pode não ter cabeças caso BIO seja inválido.
+    n = len(spans)
+    completas = {
+        "bio": saidas["bio"],
+        "decisoes": saidas["decisoes"] if n else saidas["bio"].new_empty((0, 4)),
+        "dependencias": saidas["dependencias"] if n else saidas["bio"].new_empty((0, 0)),
+    }
+    alvos = {"bio": exemplo["alvos"]["bio"].to(device), "decisoes": alvos_decisao, "dependencias": alvos_dep}
+    loss = float(perda_multitarefa(completas, alvos, pesos=pesos_perda))
+    faltas = len(por_span) + len(spans) - 2 * len(associados)
+    loss += faltas * math.log(4) / max(1, len(por_span))
+    if not math.isfinite(loss):
+        raise ValueError("loss de desenvolvimento não finita")
+    return previsto, anotacao, loss, indevidas, indevidas_op
+
+
+@torch.no_grad()
+def _avaliar_desenvolvimento_impl(
+    modelo,
+    exemplos: list[dict],
+    limiares: LimiaresNLU,
+    *,
+    pesos_perda: dict[str, float] | None = None,
+    decodificacao_dag: bool = False,
+    absorver_spans_ponte: bool = False,
+    fallback_por_componente: bool = False,
+    codificados: list[tuple[torch.Tensor, torch.Tensor] | None] | None = None,
+) -> dict:
+    if not exemplos:
+        raise ValueError("desenvolvimento vazio")
+    pares_cod = codificados if codificados is not None else [None] * len(exemplos)
+    previsoes, ouro, perdas = [], [], []
+    indevidas = indevidas_op = 0
+    for exemplo, cod in zip(exemplos, pares_cod, strict=True):
+        previsto, anotacao, loss, ind, ind_op = _avaliar_item_desenvolvimento(
+            modelo,
+            exemplo,
+            limiares,
+            pesos_perda=pesos_perda,
+            decodificacao_dag=decodificacao_dag,
+            absorver_spans_ponte=absorver_spans_ponte,
+            fallback_por_componente=fallback_por_componente,
+            codificado=cod,
+        )
+        previsoes.append(previsto)
+        ouro.append(anotacao)
+        perdas.append(loss)
+        indevidas += ind
+        indevidas_op += ind_op
+    metricas = avaliar_pedidos(ouro, previsoes)
+    metricas["loss"] = sum(perdas) / len(perdas)
+    metricas["execucoes_indevidas"] = indevidas
+    metricas["execucoes_indevidas_operacionais"] = indevidas_op
+    return metricas
 
 
 @torch.no_grad()
@@ -27,6 +169,8 @@ def avaliar_desenvolvimento(
     *,
     pesos_perda: dict[str, float] | None = None,
     decodificacao_dag: bool = False,
+    absorver_spans_ponte: bool = False,
+    fallback_por_componente: bool = False,
 ) -> dict:
     """Loss end-to-end: BIO + cabeças em spans previstos + penalidade de omissão.
 
@@ -35,63 +179,18 @@ def avaliar_desenvolvimento(
     não se transforma perda de componentes em melhora da seleção de época.
     Essa loss substituta é critério de seleção, não estimativa de recall.
     """
-    if not exemplos:
-        raise ValueError("desenvolvimento vazio")
-    previsoes, ouro, perdas = [], [], []
-    indevidas = 0
-    for exemplo in exemplos:
-        anotacao = exemplo["ouro"]
-        previsto, saidas, spans = inferir_preparado(
-            modelo, anotacao.entrada, exemplo["tokens"], limiares, decodificacao_dag=decodificacao_dag,
-        )
-        previsoes.append(previsto)
-        ouro.append(anotacao)
-        referencia = {_chave(c): c for c in anotacao.componentes}
-        reais_por_id = {c.id: _chave(c) for c in anotacao.componentes}
-        previstos_por_id = {c.id: _chave(c) for c in previsto.componentes}
-        for componente in previsto.componentes:
-            if componente.decisao != "executar":
-                continue
-            real = referencia.get(_chave(componente))
-            if real is None or real.decisao != "executar":
-                indevidas += 1
-                continue
-            exigidas = {reais_por_id[d] for d in real.depende_de}
-            preservadas = {previstos_por_id[d] for d in componente.depende_de}
-            # Conservador: não remover um bloqueador obrigatório mesmo se outro
-            # bloqueador ainda impedir a execução neste instante.
-            indevidas += int(not exigidas.issubset(preservadas))
-        if saidas is None:
-            raise ValueError("exemplo de desenvolvimento excede orçamento")
-        device = saidas["bio"].device
-        por_span = {span: i for i, span in enumerate(exemplo["spans"])}
-        alvos_decisao = torch.full((len(spans),), -100, dtype=torch.long, device=device)
-        alvos_dep = torch.full((len(spans), len(spans)), -100., device=device)
-        associados = {}
-        for i, span in enumerate(spans):
-            if span in por_span:
-                associados[i] = por_span[span]
-                alvos_decisao[i] = exemplo["alvos"]["decisoes"][por_span[span]]
-        for i, real_i in associados.items():
-            for j, real_j in associados.items():
-                alvos_dep[i, j] = exemplo["alvos"]["dependencias"][real_i, real_j]
-        # Primeira passagem pode não ter cabeças caso BIO seja inválido.
-        n = len(spans)
-        completas = {"bio": saidas["bio"],
-                     "decisoes": saidas["decisoes"] if n else saidas["bio"].new_empty((0, 4)),
-                     "dependencias": saidas["dependencias"] if n else saidas["bio"].new_empty((0, 0))}
-        alvos = {"bio": exemplo["alvos"]["bio"].to(device), "decisoes": alvos_decisao,
-                 "dependencias": alvos_dep}
-        loss = float(perda_multitarefa(completas, alvos, pesos=pesos_perda))
-        faltas = len(por_span) + len(spans) - 2 * len(associados)
-        loss += faltas * math.log(4) / max(1, len(por_span))
-        if not math.isfinite(loss):
-            raise ValueError("loss de desenvolvimento não finita")
-        perdas.append(loss)
-    metricas = avaliar_pedidos(ouro, previsoes)
-    metricas["loss"] = sum(perdas) / len(perdas)
-    metricas["execucoes_indevidas"] = indevidas
-    return metricas
+    return _avaliar_desenvolvimento_impl(
+        modelo,
+        exemplos,
+        limiares,
+        pesos_perda=pesos_perda,
+        decodificacao_dag=decodificacao_dag,
+        absorver_spans_ponte=absorver_spans_ponte,
+        fallback_por_componente=fallback_por_componente,
+    )
+
+
+_AVALIAR_DESENVOLVIMENTO_PADRAO = avaliar_desenvolvimento
 
 
 def _chave(componente):
@@ -99,7 +198,7 @@ def _chave(componente):
 
 
 def _chave_selecao_epoca(dev: dict) -> tuple[float, float, float, float, float]:
-    """Prioriza recall médio das decisões, F1 de spans e F1 de arestas sobre abstenção por loss."""
+    """Prioriza score estrutural composto (cadeia, arestas, spans, recall) e -loss."""
     decisoes = dev.get("decisoes")
     spans = dev.get("spans")
     if isinstance(decisoes, dict) and isinstance(spans, dict):
@@ -112,11 +211,12 @@ def _chave_selecao_epoca(dev: dict) -> tuple[float, float, float, float, float]:
         f1_spans = float(spans.get("f1", 0.0))
         f1_arestas = float((dev.get("arestas") or {}).get("f1") or 0.0)
         exata = float(dev.get("cadeia_exata", {}).get("taxa", 0.0))
+        composto = 0.35 * exata + 0.25 * f1_arestas + 0.25 * f1_spans + 0.15 * recall_medio
         return (
-            round(recall_medio, 6),
-            round(f1_spans, 6),
-            round(f1_arestas, 6),
+            round(composto, 6),
             round(exata, 6),
+            round(f1_arestas, 6),
+            round(recall_medio, 6),
             -float(dev["loss"]),
         )
     return (0.0, 0.0, 0.0, 0.0, -float(dev["loss"]))
@@ -133,49 +233,54 @@ def _sem_decay(nome: str) -> bool:
     )
 
 
+def _grupos_parametros_otimizador(modelo, taxa: float, taxa_cabecas: float, weight_decay: float) -> list[dict]:
+    params_norm = {
+        id(param)
+        for modulo in modelo.modules()
+        if isinstance(modulo, torch.nn.LayerNorm)
+        for param in modulo.parameters(recurse=False)
+    }
+    baldes: dict[tuple[bool, bool], list] = {
+        (True, False): [],
+        (True, True): [],
+        (False, False): [],
+        (False, True): [],
+    }
+    for nome, param in modelo.named_parameters():
+        if not param.requires_grad:
+            continue
+        eh_encoder = nome.startswith("encoder.")
+        sem_decay = id(param) in params_norm or _sem_decay(nome) or weight_decay == 0.0
+        baldes[(eh_encoder, sem_decay)].append(param)
+
+    grupos = []
+    especificacoes = (
+        ((True, False), taxa, weight_decay),
+        ((True, True), taxa, 0.0),
+        ((False, False), taxa_cabecas, weight_decay),
+        ((False, True), taxa_cabecas, 0.0),
+    )
+    for chave, lr_grupo, wd_grupo in especificacoes:
+        if baldes[chave]:
+            grupos.append({"params": baldes[chave], "lr": lr_grupo, "weight_decay": wd_grupo})
+    if not grupos:
+        raise ValueError("modelo sem parâmetros treináveis")
+    return grupos
+
+
 def criar_otimizador_nlu(modelo, config: dict) -> torch.optim.Optimizer:
     """Cria AdamW com taxas separadas para encoder e cabeças e decay seletivo."""
     taxa = float(config["taxa"])
     taxa_cabecas = float(config.get("taxa_cabecas", taxa))
     weight_decay = float(config.get("weight_decay", 0.0))
-    if not math.isfinite(taxa) or taxa <= 0:
-        raise ValueError("taxa deve ser finita e positiva")
-    if not math.isfinite(taxa_cabecas) or taxa_cabecas <= 0:
-        raise ValueError("taxa_cabecas deve ser finita e positiva")
+    for valor, nome in ((taxa, "taxa"), (taxa_cabecas, "taxa_cabecas")):
+        if not math.isfinite(valor) or valor <= 0:
+            raise ValueError(f"{nome} deve ser finita e positiva")
     if not math.isfinite(weight_decay) or weight_decay < 0:
         raise ValueError("weight_decay deve ser finito e não negativo")
 
     if hasattr(modelo, "encoder") and (taxa_cabecas != taxa or weight_decay > 0.0):
-        params_norm = {
-            id(param)
-            for modulo in modelo.modules()
-            if isinstance(modulo, torch.nn.LayerNorm)
-            for param in modulo.parameters(recurse=False)
-        }
-        encoder_com_decay, encoder_sem_decay = [], []
-        cabecas_com_decay, cabecas_sem_decay = [], []
-        for nome, param in modelo.named_parameters():
-            if not param.requires_grad:
-                continue
-            eh_encoder = nome.startswith("encoder.")
-            sem_decay = id(param) in params_norm or _sem_decay(nome) or weight_decay == 0.0
-            if eh_encoder:
-                (encoder_sem_decay if sem_decay else encoder_com_decay).append(param)
-            else:
-                (cabecas_sem_decay if sem_decay else cabecas_com_decay).append(param)
-
-        grupos = []
-        for params, lr_grupo, wd_grupo in (
-            (encoder_com_decay, taxa, weight_decay),
-            (encoder_sem_decay, taxa, 0.0),
-            (cabecas_com_decay, taxa_cabecas, weight_decay),
-            (cabecas_sem_decay, taxa_cabecas, 0.0),
-        ):
-            if params:
-                grupos.append({"params": params, "lr": lr_grupo, "weight_decay": wd_grupo})
-        if not grupos:
-            raise ValueError("modelo sem parâmetros treináveis")
-        return torch.optim.AdamW(grupos)
+        return torch.optim.AdamW(_grupos_parametros_otimizador(modelo, taxa, taxa_cabecas, weight_decay))
 
     return torch.optim.AdamW(modelo.parameters(), lr=taxa, weight_decay=weight_decay)
 
@@ -186,7 +291,9 @@ def criar_scheduler_nlu(otimizador, config: dict, total_exemplos: int):
     decaimento_cosseno = bool(config.get("decaimento_cosseno", False))
     if not warmup_proporcao and not decaimento_cosseno:
         return None
-    passos_por_epoca = math.ceil(max(1, total_exemplos) / max(1, int(config["acumulacao"])))
+    tamanho_lote = max(1, int(config.get("tamanho_lote", 1)))
+    total_lotes = math.ceil(max(1, total_exemplos) / tamanho_lote)
+    passos_por_epoca = math.ceil(total_lotes / max(1, int(config["acumulacao"])))
     total_passos = max(1, passos_por_epoca * max(1, int(config["epocas"])))
     passos_warmup = int(round(total_passos * warmup_proporcao))
 
@@ -247,15 +354,18 @@ def _escrever_json_atomico(dados: dict, destino: Path) -> None:
 
 def _resumo_dev(dev: dict) -> dict:
     cadeia = (dev.get("cadeia_exata") or {}).get("taxa")
+    cadeia_op = (dev.get("cadeia_operacional") or {}).get("taxa")
     spans_f1 = (dev.get("spans") or {}).get("f1")
     arestas_f1 = (dev.get("arestas") or {}).get("f1")
     return {
         "loss": round(float(dev["loss"]), 6),
         "cadeia_exata": round(float(cadeia), 6) if cadeia is not None else None,
+        "cadeia_operacional": round(float(cadeia_op), 6) if cadeia_op is not None else None,
         "spans_f1": round(float(spans_f1), 6) if spans_f1 is not None else None,
         "arestas_f1": round(float(arestas_f1), 6) if arestas_f1 is not None else None,
         "cobertura": round(float(dev["cobertura"]), 6) if dev.get("cobertura") is not None else None,
         "execucoes_indevidas": dev.get("execucoes_indevidas"),
+        "execucoes_indevidas_operacionais": dev.get("execucoes_indevidas_operacionais"),
     }
 
 
@@ -268,37 +378,256 @@ def _log_progresso(mensagem: str) -> None:
     print(mensagem, file=sys.stderr, flush=True)
 
 
-def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
-                config: dict, saida: Path, hashes: dict,
-                prazo_monotonic: float | None = None, ao_progresso=None) -> dict:
-    if not treino or not desenvolvimento:
-        raise ValueError("treino e desenvolvimento devem ser não vazios")
-    saida.mkdir(parents=True, exist_ok=True)
-    if any(saida.iterdir()):
-        raise ValueError("saída não está vazia")
-    inicio_ajuste = time.monotonic()
-    candidatos = [LimiaresNLU.model_validate(c) for c in config["candidatos_limiares"]]
-    otimizador = criar_otimizador_nlu(modelo, config)
-    scheduler = criar_scheduler_nlu(otimizador, config, len(treino))
-    pesos_perda = config.get("pesos_perda")
-    jitter_spans = float(config.get("jitter_spans", 0.0))
-    decodificacao_dag = bool(config.get("decodificacao_dag", False))
-    p_spans_previstos = float(config.get("p_spans_previstos", 0.0))
-    epoca_inicio_spans_previstos = int(config.get("epoca_inicio_spans_previstos", 5))
-    kwargs_dev: dict = {}
-    if pesos_perda is not None:
-        kwargs_dev["pesos_perda"] = pesos_perda
-    if decodificacao_dag:
-        kwargs_dev["decodificacao_dag"] = True
-    historico = []
-    melhor = None
-    versoes = {"python": platform.python_version(), "torch": str(torch.__version__)}
-    from importlib.metadata import PackageNotFoundError, version
+def _versoes_ambiente() -> dict[str, str | None]:
+    versoes: dict[str, str | None] = {"python": platform.python_version(), "torch": str(torch.__version__)}
     try:
         versoes["transformers"] = version("transformers")
     except PackageNotFoundError:
         versoes["transformers"] = None
+    return versoes
 
+
+def _kwargs_epoca_treino(
+    config: dict,
+    *,
+    epoca: int,
+    scheduler,
+    prazo_monotonic: float | None,
+    ao_progresso,
+) -> dict:
+    kwargs: dict = {"acumulacao": config["acumulacao"]}
+    if "tamanho_lote" in config:
+        kwargs["tamanho_lote"] = int(config["tamanho_lote"])
+    if "amp" in config:
+        kwargs["usar_amp"] = bool(config["amp"])
+    if config.get("pesos_perda") is not None:
+        kwargs["pesos_perda"] = config["pesos_perda"]
+        kwargs["pesos_classes_bio"] = (2.0, 5.0, 1.0)
+    for chave in ("pesos_classes_bio", "pesos_classes_decisao"):
+        if chave in config:
+            kwargs[chave] = config[chave]
+    for chave in ("label_smoothing_decisao", "label_smoothing_dependencia", "pos_weight_dependencia", "clip_grad_norm"):
+        if chave in config:
+            kwargs[chave] = float(config[chave])
+    if scheduler is not None:
+        kwargs["scheduler"] = scheduler
+    jitter = float(config.get("jitter_spans", 0.0))
+    if jitter > 0.0:
+        kwargs["jitter_spans"] = jitter
+        kwargs["semente_jitter"] = int(config.get("semente", 0)) + epoca
+    p_spans = float(config.get("p_spans_previstos", 0.0))
+    ep_inicio = int(config.get("epoca_inicio_spans_previstos", 5))
+    if p_spans > 0.0 and epoca >= ep_inicio:
+        kwargs["p_spans_previstos"] = p_spans
+    if prazo_monotonic is not None:
+        kwargs["prazo_monotonic"] = prazo_monotonic
+    if ao_progresso is not None:
+        kwargs["ao_passo"] = lambda passo, total, ep=epoca: ao_progresso(
+            f"treino:epoca_{ep}:{passo}/{total}",
+            {"etapa": "treino", "epoca": ep, "passo": passo, "total_passos": total},
+        )
+    return kwargs
+
+
+def _restaurar_retomada(
+    saida: Path,
+    *,
+    modelo,
+    otimizador,
+    scheduler,
+    config: dict,
+    hashes: dict,
+) -> tuple[int, list[dict], dict]:
+    ultimo_path, melhor_path = saida / "ultimo.pt", saida / "melhor.pt"
+    ultimo = torch.load(ultimo_path, map_location="cpu", weights_only=False)
+    melhor = torch.load(melhor_path, map_location="cpu", weights_only=False)
+    if ultimo.get("hashes") != hashes or ultimo.get("config") != config:
+        raise ValueError("checkpoint incompatível com hashes ou config atuais")
+    dispositivo = _dispositivo_modelo(modelo)
+    modelo.load_state_dict(ultimo["modelo"], strict=True)
+    otimizador.load_state_dict(ultimo["otimizador"])
+    if scheduler is not None and ultimo.get("scheduler") is not None:
+        scheduler.load_state_dict(ultimo["scheduler"])
+    if "rng_cpu" in ultimo:
+        torch.set_rng_state(ultimo["rng_cpu"])
+    if "rng_python" in ultimo:
+        random.setstate(ultimo["rng_python"])
+    if dispositivo.type == "cuda" and ultimo.get("rng_cuda"):
+        indice = dispositivo.index if dispositivo.index is not None else torch.cuda.current_device()
+        torch.cuda.set_rng_state(ultimo["rng_cuda"][0], indice)
+    historico = list(ultimo.get("historico", []))
+    epoca_inicial = int(ultimo["epoca"]) + 1
+    return epoca_inicial, historico, melhor
+
+
+@torch.no_grad()
+def _pre_codificar_desenvolvimento(
+    modelo,
+    desenvolvimento: list[dict],
+    *,
+    tamanho_lote: int = 32,
+) -> list[tuple[torch.Tensor, torch.Tensor] | None] | None:
+    if not (hasattr(modelo, "codificar_tokens") and hasattr(modelo, "prever_spans")):
+        return None
+    modo = modelo.training
+    modelo.eval()
+    try:
+        dispositivo = _dispositivo_modelo(modelo)
+        codificados: list[tuple[torch.Tensor, torch.Tensor] | None] = [None] * len(desenvolvimento)
+        indices_validos = [i for i, ex in enumerate(desenvolvimento) if not ex["tokens"]["excesso"]]
+        if hasattr(modelo, "codificar_lote_tokens"):
+            for pos in range(0, len(indices_validos), max(1, tamanho_lote)):
+                sub_indices = indices_validos[pos : pos + max(1, tamanho_lote)]
+                lote_tensores = [
+                    {k: desenvolvimento[i]["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                    for i in sub_indices
+                ]
+                for idx_orig, cod in zip(sub_indices, modelo.codificar_lote_tokens(lote_tensores), strict=True):
+                    codificados[idx_orig] = cod
+        else:
+            for idx_orig in indices_validos:
+                tok = desenvolvimento[idx_orig]["tokens"]
+                args = {k: tok[k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                codificados[idx_orig] = modelo.codificar_tokens(**args)
+        return codificados
+    finally:
+        modelo.train(modo)
+
+
+def _calibrar_limiares_cacheado(
+    modelo,
+    desenvolvimento: list[dict],
+    candidatos: list[LimiaresNLU],
+    *,
+    kwargs_dev: dict,
+    prazo_monotonic: float | None,
+    ao_progresso,
+) -> tuple[LimiaresNLU, list[dict]]:
+    usar_cache = len(candidatos) > 1 and avaliar_desenvolvimento is _AVALIAR_DESENVOLVIMENTO_PADRAO
+    codificados = _pre_codificar_desenvolvimento(modelo, desenvolvimento) if usar_cache else None
+    avaliacoes: list[dict] = []
+    total_candidatos = len(candidatos)
+
+    def avaliar(candidato: LimiaresNLU) -> dict:
+        _verificar_prazo(prazo_monotonic, "calibracao")
+        if codificados is not None:
+            dev = _avaliar_desenvolvimento_impl(
+                modelo, desenvolvimento, candidato, codificados=codificados, **kwargs_dev
+            )
+        else:
+            dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidato, **kwargs_dev)
+        avaliacoes.append({"limiares": candidato.model_dump(), "metricas": dev})
+        indice_atual = len(avaliacoes)
+        if ao_progresso is not None:
+            ao_progresso(
+                "calibracao",
+                {"etapa": "calibracao", "candidato": indice_atual, "total_candidatos": total_candidatos},
+            )
+        if indice_atual == 1 or indice_atual == total_candidatos or indice_atual % 10 == 0:
+            _log_progresso(
+                f"[nlu] calibracao {indice_atual}/{total_candidatos} | "
+                f"indevidas={dev['execucoes_indevidas']} | cadeia={dev['cadeia_exata']['taxa']:.4f}"
+            )
+        indev = dev.get("execucoes_indevidas_operacionais")
+        if indev is None:
+            indev = dev["execucoes_indevidas"]
+        return {
+            "execucoes_indevidas": indev,
+            "cadeia_exata": dev["cadeia_exata"]["taxa"],
+            "cobertura": dev["cobertura"],
+        }
+
+    return calibrar_limiares(candidatos, avaliar), avaliacoes
+
+
+def _registrar_checkpoint_epoca(
+    *,
+    epoca: int,
+    modelo,
+    otimizador,
+    scheduler,
+    historico: list[dict],
+    config: dict,
+    hashes: dict,
+    versoes: dict,
+    dev: dict,
+    melhor: dict | None,
+    saida: Path,
+) -> dict:
+    dispositivo_atual = _dispositivo_modelo(modelo)
+    checkpoint = {
+        "epoca": epoca,
+        "modelo": _estado_para_cpu(modelo.state_dict()),
+        "otimizador": _estado_para_cpu(otimizador.state_dict()),
+        "scheduler": _estado_para_cpu(scheduler.state_dict()) if scheduler is not None else None,
+        "historico": list(historico),
+        "rng_cpu": torch.get_rng_state(),
+        "rng_python": random.getstate(),
+        "rng_cuda": _rng_cuda_ativo(dispositivo_atual),
+        "config": config,
+        "hashes": hashes,
+        "versoes": versoes,
+        "desenvolvimento": dev,
+        "supervisao": "spans_ouro_apenas_no_treino",
+    }
+    _salvar_torch_atomico(checkpoint, saida / "ultimo.pt")
+    if melhor is None or _chave_selecao_epoca(dev) > _chave_selecao_epoca(melhor["desenvolvimento"]):
+        melhor = checkpoint
+        _salvar_torch_atomico(melhor, saida / "melhor.pt")
+    return melhor
+
+
+def _inicializar_ajuste(
+    *,
+    modelo,
+    config: dict,
+    saida: Path,
+    hashes: dict,
+    treino_len: int,
+    retomar: bool,
+):
+    candidatos = [LimiaresNLU.model_validate(c) for c in config["candidatos_limiares"]]
+    otimizador = criar_otimizador_nlu(modelo, config)
+    scheduler = criar_scheduler_nlu(otimizador, config, treino_len)
+    kwargs_dev: dict = {}
+    if config.get("pesos_perda") is not None:
+        kwargs_dev["pesos_perda"] = config["pesos_perda"]
+    for flag in ("decodificacao_dag", "absorver_spans_ponte", "fallback_por_componente"):
+        if bool(config.get(flag, False)):
+            kwargs_dev[flag] = True
+
+    epoca_inicial, historico, melhor = 1, [], None
+    if retomar and (saida / "ultimo.pt").is_file() and (saida / "melhor.pt").is_file():
+        epoca_inicial, historico, melhor = _restaurar_retomada(
+            saida, modelo=modelo, otimizador=otimizador, scheduler=scheduler, config=config, hashes=hashes
+        )
+    elif retomar and any(saida.iterdir()):
+        raise ValueError("diretório de retomada incompleto: ultimo.pt ou melhor.pt ausente")
+    return candidatos, otimizador, scheduler, kwargs_dev, epoca_inicial, historico, melhor
+
+
+def ajustar_nlu(
+    modelo,
+    treino: list[dict],
+    desenvolvimento: list[dict],
+    *,
+    config: dict,
+    saida: Path,
+    hashes: dict,
+    prazo_monotonic: float | None = None,
+    ao_progresso=None,
+    retomar: bool = False,
+) -> dict:
+    if not treino or not desenvolvimento:
+        raise ValueError("treino e desenvolvimento devem ser não vazios")
+    saida.mkdir(parents=True, exist_ok=True)
+    if any(saida.iterdir()) and not retomar:
+        raise ValueError("saída não está vazia")
+    inicio_ajuste = time.monotonic()
+    candidatos, otimizador, scheduler, kwargs_dev, epoca_inicial, historico, melhor = _inicializar_ajuste(
+        modelo=modelo, config=config, saida=saida, hashes=hashes, treino_len=len(treino), retomar=retomar
+    )
+    versoes = _versoes_ambiente()
     total_epocas = int(config["epocas"])
 
     def _atualizar_status(etapa: str, **extras) -> None:
@@ -313,66 +642,32 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
         if ao_progresso is not None:
             ao_progresso(etapa, dados)
 
-    _atualizar_status("inicio_treino", epoca=0, melhor_epoca=None)
-    for epoca in range(1, total_epocas + 1):
+    _atualizar_status("inicio_treino", epoca=epoca_inicial - 1, melhor_epoca=melhor["epoca"] if melhor else None)
+    for epoca in range(epoca_inicial, total_epocas + 1):
         _verificar_prazo(prazo_monotonic, f"epoca_{epoca}")
         t_epoca = time.monotonic()
-        kwargs_treino: dict = {"acumulacao": config["acumulacao"]}
-        if pesos_perda is not None:
-            kwargs_treino["pesos_perda"] = pesos_perda
-            kwargs_treino["pesos_classes_bio"] = (2.0, 5.0, 1.0)
-        if "pesos_classes_bio" in config:
-            kwargs_treino["pesos_classes_bio"] = config["pesos_classes_bio"]
-        if "pesos_classes_decisao" in config:
-            kwargs_treino["pesos_classes_decisao"] = config["pesos_classes_decisao"]
-        if "label_smoothing_decisao" in config:
-            kwargs_treino["label_smoothing_decisao"] = float(config["label_smoothing_decisao"])
-        if "pos_weight_dependencia" in config:
-            kwargs_treino["pos_weight_dependencia"] = float(config["pos_weight_dependencia"])
-        if "clip_grad_norm" in config:
-            kwargs_treino["clip_grad_norm"] = float(config["clip_grad_norm"])
-        if scheduler is not None:
-            kwargs_treino["scheduler"] = scheduler
-        if jitter_spans > 0.0:
-            kwargs_treino["jitter_spans"] = jitter_spans
-            kwargs_treino["semente_jitter"] = int(config.get("semente", 0)) + epoca
-        if p_spans_previstos > 0.0 and epoca >= epoca_inicio_spans_previstos:
-            kwargs_treino["p_spans_previstos"] = p_spans_previstos
         exemplos_epoca = list(treino)
         if len(exemplos_epoca) > 1:
-            rng_epoca = random.Random(int(config.get("semente", 0)) + epoca)
-            rng_epoca.shuffle(exemplos_epoca)
-        if prazo_monotonic is not None:
-            kwargs_treino["prazo_monotonic"] = prazo_monotonic
-        if ao_progresso is not None:
-            kwargs_treino["ao_passo"] = lambda passo, total, ep=epoca: ao_progresso(
-                f"treino:epoca_{ep}:{passo}/{total}",
-                {"etapa": "treino", "epoca": ep, "passo": passo, "total_passos": total},
-            )
+            random.Random(int(config.get("semente", 0)) + epoca).shuffle(exemplos_epoca)
+        kwargs_treino = _kwargs_epoca_treino(
+            config, epoca=epoca, scheduler=scheduler, prazo_monotonic=prazo_monotonic, ao_progresso=ao_progresso
+        )
         loss = treinar_epoca_nlu(modelo, exemplos_epoca, otimizador, **kwargs_treino)
-        dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidatos[0], **kwargs_dev)
+        if avaliar_desenvolvimento is _AVALIAR_DESENVOLVIMENTO_PADRAO and hasattr(modelo, "codificar_lote_tokens"):
+            codificados_dev = _pre_codificar_desenvolvimento(modelo, desenvolvimento)
+            dev = _avaliar_desenvolvimento_impl(
+                modelo, desenvolvimento, candidatos[0], codificados=codificados_dev, **kwargs_dev
+            )
+        else:
+            dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidatos[0], **kwargs_dev)
         duracao_epoca = round(time.monotonic() - t_epoca, 2)
         historico.append({"epoca": epoca, "loss_treino": loss, "desenvolvimento": dev, "duracao_s": duracao_epoca})
-        dispositivo_atual = _dispositivo_modelo(modelo)
-        checkpoint = {
-            "epoca": epoca,
-            "modelo": _estado_para_cpu(modelo.state_dict()),
-            "otimizador": _estado_para_cpu(otimizador.state_dict()),
-            "rng_cpu": torch.get_rng_state(),
-            "rng_python": random.getstate(),
-            "rng_cuda": _rng_cuda_ativo(dispositivo_atual),
-            "config": config,
-            "hashes": hashes,
-            "versoes": versoes,
-            "desenvolvimento": dev,
-            "supervisao": "spans_ouro_apenas_no_treino",
-        }
-        _salvar_torch_atomico(checkpoint, saida / "ultimo.pt")
-        if melhor is None or _chave_selecao_epoca(dev) > _chave_selecao_epoca(melhor["desenvolvimento"]):
-            melhor = checkpoint
-            _salvar_torch_atomico(melhor, saida / "melhor.pt")
+        melhor = _registrar_checkpoint_epoca(
+            epoca=epoca, modelo=modelo, otimizador=otimizador, scheduler=scheduler,
+            historico=historico, config=config, hashes=hashes, versoes=versoes,
+            dev=dev, melhor=melhor, saida=saida,
+        )
         resumo_ultimo = _resumo_dev(dev)
-        resumo_melhor = _resumo_dev(melhor["desenvolvimento"])
         _atualizar_status(
             "treino",
             epoca=epoca,
@@ -380,7 +675,7 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
             loss_treino=round(float(loss), 6),
             duracao_epoca_s=duracao_epoca,
             ultimo_dev=resumo_ultimo,
-            melhor_dev=resumo_melhor,
+            melhor_dev=_resumo_dev(melhor["desenvolvimento"]),
         )
         cadeia_txt = f"{resumo_ultimo['cadeia_exata']:.4f}" if resumo_ultimo["cadeia_exata"] is not None else "n/a"
         arestas_txt = f"{resumo_ultimo['arestas_f1']:.4f}" if resumo_ultimo["arestas_f1"] is not None else "n/a"
@@ -389,47 +684,40 @@ def ajustar_nlu(modelo, treino: list[dict], desenvolvimento: list[dict], *,
             f"loss={loss:.4f} | dev_loss={dev['loss']:.4f} | cadeia={cadeia_txt} | "
             f"arestas_f1={arestas_txt} | melhor={melhor['epoca']}"
         )
-        _liberar_memoria_cuda(dispositivo_atual)
-
-    modelo.load_state_dict(melhor["modelo"])
-    avaliacoes = []
-    total_candidatos = len(candidatos)
-    _atualizar_status(
-        "calibracao",
-        epoca=melhor["epoca"],
-        melhor_epoca=melhor["epoca"],
-        candidato=0,
-        total_candidatos=total_candidatos,
-    )
-    _log_progresso(f"[nlu] calibrando {total_candidatos} limiares (melhor_epoca={melhor['epoca']})...")
-
-    def avaliar(candidato):
-        _verificar_prazo(prazo_monotonic, "calibracao")
-        dev = avaliar_desenvolvimento(modelo, desenvolvimento, candidato, **kwargs_dev)
-        avaliacoes.append({"limiares": candidato.model_dump(), "metricas": dev})
-        indice_atual = len(avaliacoes)
-        if ao_progresso is not None:
-            ao_progresso(
-                "calibracao",
-                {"etapa": "calibracao", "candidato": indice_atual, "total_candidatos": total_candidatos},
-            )
-        if indice_atual == 1 or indice_atual == total_candidatos or indice_atual % 10 == 0:
+        _liberar_memoria_cuda(_dispositivo_modelo(modelo))
+        paciencia = config.get("paciencia_epocas")
+        if paciencia is not None and (epoca - int(melhor["epoca"])) >= int(paciencia):
             _log_progresso(
-                f"[nlu] calibracao {indice_atual}/{total_candidatos} | "
-                f"indevidas={dev['execucoes_indevidas']} | cadeia={dev['cadeia_exata']['taxa']:.4f}"
+                f"[nlu] parada antecipada na epoca {epoca}/{total_epocas} "
+                f"(sem melhora ha {epoca - int(melhor['epoca'])} epocas; melhor={melhor['epoca']})"
             )
-        return {"execucoes_indevidas": dev["execucoes_indevidas"],
-                "cadeia_exata": dev["cadeia_exata"]["taxa"], "cobertura": dev["cobertura"]}
+            break
 
-    limiares = calibrar_limiares(candidatos, avaliar)
+    assert melhor is not None
+    modelo.load_state_dict(melhor["modelo"])
+    _atualizar_status(
+        "calibracao", epoca=melhor["epoca"], melhor_epoca=melhor["epoca"], candidato=0, total_candidatos=len(candidatos)
+    )
+    _log_progresso(f"[nlu] calibrando {len(candidatos)} limiares (melhor_epoca={melhor['epoca']})...")
+    limiares, avaliacoes = _calibrar_limiares_cacheado(
+        modelo, desenvolvimento, candidatos, kwargs_dev=kwargs_dev,
+        prazo_monotonic=prazo_monotonic, ao_progresso=ao_progresso,
+    )
     melhor["limiares"] = limiares.model_dump()
     melhor["calibracao"] = avaliacoes
     _salvar_torch_atomico(melhor, saida / "melhor.pt")
-    relatorio = {"melhor_epoca": melhor["epoca"], "limiares": limiares.model_dump(),
-                 "historico": historico, "hashes": hashes, "versoes": versoes,
-                 "desenvolvimento": next(a["metricas"] for a in avaliacoes if a["limiares"] == limiares.model_dump()),
-                 "limitacoes": ["Loss substituta end-to-end de seleção; sem calibração probabilística garantida.",
-                                "Não é avaliação confirmatória nem certificação de segurança."]}
+    relatorio = {
+        "melhor_epoca": melhor["epoca"],
+        "limiares": limiares.model_dump(),
+        "historico": historico,
+        "hashes": hashes,
+        "versoes": versoes,
+        "desenvolvimento": next(a["metricas"] for a in avaliacoes if a["limiares"] == limiares.model_dump()),
+        "limitacoes": [
+            "Loss substituta end-to-end de seleção; sem calibração probabilística garantida.",
+            "Não é avaliação confirmatória nem certificação de segurança.",
+        ],
+    }
     _escrever_json_atomico(relatorio, saida / "metricas.json")
     _atualizar_status(
         "concluido",

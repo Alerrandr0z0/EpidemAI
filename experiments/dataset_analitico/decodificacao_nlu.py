@@ -7,11 +7,27 @@ Nenhum resultado externo, SQL ou autorização é criado aqui.
 from __future__ import annotations
 
 import math
+import re
+from typing import Literal
 
 import torch
-from pydantic import field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 
-from .contrato_nlu_unificado import DECISOES, AnotacaoNLU, ComponenteNLU, EntradaNLU, Fechado, Trecho
+from .canon_trecho_nlu import (
+    _sanear_regra_ponte,
+    _sanear_regra_verbo,
+    normalizar_trecho,
+    trecho_canonico,
+)
+from .contrato_nlu_unificado import (
+    DECISOES,
+    AnotacaoNLU,
+    ComponenteNLU,
+    EntradaNLU,
+    Fechado,
+    Trecho,
+    validar_anotacao,
+)
 from .pedidos_mistos import Componente, PedidoMisto
 from .grafos_nlu import ordenar_dependencias
 
@@ -49,6 +65,108 @@ class LimiaresNLU(Fechado):
         if isinstance(valor, bool) or not math.isfinite(valor) or valor < 0:
             raise ValueError("margem deve ser finita e não negativa")
         return valor
+
+
+class PoliticaSeletivaNLU(BaseModel):
+    """Política declarativa de predição seletiva com fallback para clarificação/abstenção."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    limiar_confianca: float = 0.0
+    max_componentes_aceitos: int = 4
+    acao_fallback: Literal["clarificar", "abster"] = "clarificar"
+
+    @field_validator("limiar_confianca", mode="before")
+    @classmethod
+    def confianca_valida(cls, valor: float) -> float:
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or not 0.0 <= valor <= 1.0:
+            raise ValueError("limiar_confianca deve ser finito e estar em [0, 1]")
+        return float(valor)
+
+    @field_validator("max_componentes_aceitos", mode="before")
+    @classmethod
+    def max_comp_valido(cls, valor: int) -> int:
+        if isinstance(valor, bool) or not isinstance(valor, int) or not 1 <= valor <= 8:
+            raise ValueError("max_componentes_aceitos deve ser inteiro em [1, 8]")
+        return valor
+
+
+def aplicar_politica_seletiva(
+    anotacao: AnotacaoNLU,
+    *,
+    confianca_cadeia: float,
+    politica: PoliticaSeletivaNLU,
+) -> tuple[AnotacaoNLU, dict]:
+    """Aplica política seletiva auditável sem alterar trechos canônicos quando clarifica."""
+    anotacao = validar_anotacao(anotacao)
+    if (
+        isinstance(confianca_cadeia, bool)
+        or not isinstance(confianca_cadeia, (int, float))
+        or not math.isfinite(confianca_cadeia)
+        or not 0.0 <= confianca_cadeia <= 1.0
+    ):
+        raise ValueError("confianca_cadeia deve estar em [0, 1]")
+    if not isinstance(politica, PoliticaSeletivaNLU):
+        raise ValueError("politica deve ser PoliticaSeletivaNLU")
+
+    n_orig = len(anotacao.componentes)
+    conf_f = float(confianca_cadeia)
+    if anotacao.esclarecimento is not None or not anotacao.componentes:
+        return anotacao, {
+            "aceito_seletivo": False,
+            "motivo_roteamento": "absteve_modelo",
+            "confianca_cadeia": conf_f,
+            "n_componentes_original": n_orig,
+        }
+
+    motivo = None
+    if n_orig > politica.max_componentes_aceitos:
+        motivo = "excesso_componentes"
+    elif conf_f < politica.limiar_confianca:
+        motivo = "baixa_confianca"
+
+    if motivo is None:
+        return anotacao, {
+            "aceito_seletivo": True,
+            "motivo_roteamento": "aceito",
+            "confianca_cadeia": conf_f,
+            "n_componentes_original": n_orig,
+        }
+
+    if politica.acao_fallback == "abster":
+        ajustada = AnotacaoNLU(
+            versao=anotacao.versao,
+            id=anotacao.id,
+            familia_id=anotacao.familia_id,
+            entrada=anotacao.entrada,
+            componentes=[],
+            esclarecimento="Pedido encaminhado para confirmação por política seletiva.",
+        )
+    else:
+        ajustada = validar_anotacao(
+            AnotacaoNLU(
+                versao=anotacao.versao,
+                id=anotacao.id,
+                familia_id=anotacao.familia_id,
+                entrada=anotacao.entrada,
+                componentes=[
+                    ComponenteNLU(
+                        id=comp.id,
+                        trecho=comp.trecho,
+                        decisao="clarificar",
+                        depende_de=list(comp.depende_de),
+                    )
+                    for comp in anotacao.componentes
+                ],
+                esclarecimento=None,
+            )
+        )
+    return ajustada, {
+        "aceito_seletivo": False,
+        "motivo_roteamento": motivo,
+        "confianca_cadeia": conf_f,
+        "n_componentes_original": n_orig,
+    }
 
 
 def _clarificar(entrada: EntradaNLU, mensagem: str) -> AnotacaoNLU:
@@ -102,8 +220,7 @@ def _decodificar_bio_viterbi(log_probs: torch.Tensor) -> list[int]:
     return caminho
 
 
-def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU) -> list[tuple[int, int]]:
-    """Valida BIO via Viterbi restrito; retorna índices globais de tokens ou erro."""
+def _validar_mapa_e_bio(tokens: dict, bio) -> tuple[list[dict], torch.Tensor, list[int], list[int]]:
     if tokens.get("excesso"):
         raise ValueError(MSG_EXCESSO)
     mapa = [
@@ -116,19 +233,23 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
     if not mapa or [item["global"] for item in mapa] != list(range(len(mapa))):
         raise ValueError(MSG_ESTRUTURA)
 
-    bio = _matriz(bio)
-    if bio is None or bio.ndim != 2 or tuple(bio.shape) != (len(mapa), 3):
-        raise ValueError(MSG_ESTRUTURA)
-    if not torch.isfinite(bio).all():
+    bio_t = _matriz(bio)
+    if bio_t is None or bio_t.ndim != 2 or tuple(bio_t.shape) != (len(mapa), 3) or not torch.isfinite(bio_t).all():
         raise ValueError(MSG_ESTRUTURA)
 
     indices_historico = [i for i, item in enumerate(mapa) if item["fonte"] != "pergunta"]
     indices_pergunta = [i for i, item in enumerate(mapa) if item["fonte"] == "pergunta"]
-    if not indices_pergunta:
+    if not indices_pergunta or indices_pergunta != list(range(indices_pergunta[0], indices_pergunta[-1] + 1)):
         raise ValueError(MSG_ESTRUTURA)
-    if indices_pergunta != list(range(indices_pergunta[0], indices_pergunta[-1] + 1)):
-        raise ValueError(MSG_ESTRUTURA)
+    return mapa, bio_t, indices_historico, indices_pergunta
 
+
+def _mascarar_historico_bio(
+    bio: torch.Tensor,
+    indices_historico: list[int],
+    indices_pergunta: list[int],
+    limiar_bio: float,
+) -> tuple[torch.Tensor, torch.Tensor]:
     if indices_historico and indices_pergunta[0] > 0:
         bio = bio.clone()
         for idx_hist in indices_historico:
@@ -143,24 +264,17 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
         raise ValueError(MSG_ESTRUTURA)
 
     for idx_hist in indices_historico:
-        if (
-            int(probabilidades_bio[idx_hist].argmax().item()) in (1, 2)
-            and float(probabilidades_bio[idx_hist].max().item()) >= limiares.bio
-        ):
+        classe_hist = int(probabilidades_bio[idx_hist].argmax().item())
+        if classe_hist in (1, 2) and float(probabilidades_bio[idx_hist].max().item()) >= limiar_bio:
             raise ValueError(MSG_ESTRUTURA)
+    return bio, probabilidades_bio
 
-    rotulos_pergunta = _decodificar_bio_viterbi(torch.log_softmax(bio[indices_pergunta], dim=-1))
-    probs_caminho = [
-        float(probabilidades_bio[idx_global, rotulo].item())
-        for idx_global, rotulo in zip(indices_pergunta, rotulos_pergunta, strict=True)
-    ]
-    if (sum(probs_caminho) / len(probs_caminho)) < limiares.bio:
-        raise ValueError(MSG_ESTRUTURA)
 
-    rotulos = [0] * len(mapa)
-    for idx_global, rotulo in zip(indices_pergunta, rotulos_pergunta, strict=True):
-        rotulos[idx_global] = rotulo
-
+def _agrupar_spans_bio(
+    rotulos: list[int],
+    probabilidades_bio: torch.Tensor,
+    limiar_bio: float,
+) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     inicio = None
     for posicao, rotulo in enumerate(rotulos):
@@ -171,44 +285,38 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
         elif rotulo == 2:
             if inicio is None:
                 raise ValueError(MSG_ESTRUTURA)
-        else:
-            if inicio is not None:
-                spans.append((inicio, posicao))
-                inicio = None
+        elif inicio is not None:
+            spans.append((inicio, posicao))
+            inicio = None
     if inicio is not None:
         spans.append((inicio, len(rotulos)))
-
     if not spans:
         raise ValueError(MSG_VAZIO)
 
+    piso_token = max(limiar_bio * 0.5, 1e-6)
     for comeco, fim in spans:
-        probs_span = [
-            float(probabilidades_bio[pos, rotulos[pos]].item())
-            for pos in range(comeco, fim)
-        ]
-        if min(probs_span) < max(limiares.bio * 0.5, 1e-6):
+        probs_span = [float(probabilidades_bio[pos, rotulos[pos]].item()) for pos in range(comeco, fim)]
+        if min(probs_span) < piso_token or (sum(probs_span) / (fim - comeco)) < limiar_bio:
             raise ValueError(MSG_ESTRUTURA)
-        confianca_span = sum(probs_span) / (fim - comeco)
-        if confianca_span < limiares.bio:
-            raise ValueError(MSG_ESTRUTURA)
+    return spans
 
+
+def _token_contiguo_palavra(anterior: dict, posterior: dict) -> bool:
+    return (
+        anterior["fonte"] == "pergunta"
+        and posterior["fonte"] == "pergunta"
+        and anterior["fim"] == posterior["inicio"]
+        and anterior["texto"][-1:].isalnum()
+        and posterior["texto"][:1].isalnum()
+    )
+
+
+def _normalizar_bordas_spans(spans: list[tuple[int, int]], mapa: list[dict]) -> list[tuple[int, int]]:
     spans_normalizados: list[tuple[int, int]] = []
     for comeco, fim in spans:
-        while (
-            comeco > 0
-            and mapa[comeco - 1]["fonte"] == "pergunta"
-            and mapa[comeco - 1]["fim"] == mapa[comeco]["inicio"]
-            and mapa[comeco - 1]["texto"][-1:].isalnum()
-            and mapa[comeco]["texto"][:1].isalnum()
-        ):
+        while comeco > 0 and _token_contiguo_palavra(mapa[comeco - 1], mapa[comeco]):
             comeco -= 1
-        while (
-            fim < len(mapa)
-            and mapa[fim]["fonte"] == "pergunta"
-            and mapa[fim - 1]["fim"] == mapa[fim]["inicio"]
-            and mapa[fim - 1]["texto"][-1:].isalnum()
-            and mapa[fim]["texto"][:1].isalnum()
-        ):
+        while fim < len(mapa) and _token_contiguo_palavra(mapa[fim - 1], mapa[fim]):
             fim += 1
         while comeco < fim and not mapa[comeco]["texto"].strip(".,;:?! \t\n"):
             comeco += 1
@@ -216,17 +324,22 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
             fim -= 1
         if comeco < fim:
             spans_normalizados.append((comeco, fim))
-    spans = spans_normalizados
-    if not spans:
+    if not spans_normalizados:
         raise ValueError(MSG_VAZIO)
+    return spans_normalizados
 
+
+def _validar_trechos_spans(
+    spans: list[tuple[int, int]],
+    mapa: list[dict],
+    entrada: EntradaNLU,
+) -> list[tuple[int, int]]:
     trechos: list[tuple[int, int, str]] = []
     for comeco, fim in spans:
         itens = mapa[comeco:fim]
         if any(item["fonte"] != "pergunta" for item in itens):
             raise ValueError(MSG_ESTRUTURA)
-        char_inicio = itens[0]["inicio"]
-        char_fim = itens[-1]["fim"]
+        char_inicio, char_fim = itens[0]["inicio"], itens[-1]["fim"]
         if not (0 <= char_inicio < char_fim <= len(entrada.pergunta)):
             raise ValueError(MSG_ESTRUTURA)
         texto = entrada.pergunta[char_inicio:char_fim]
@@ -241,6 +354,29 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
         if anterior[1] > atual[0]:
             raise ValueError(MSG_ESTRUTURA)
     return spans
+
+
+def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU) -> list[tuple[int, int]]:
+    """Valida BIO via Viterbi restrito; retorna índices globais de tokens ou erro."""
+    mapa, bio_t, indices_historico, indices_pergunta = _validar_mapa_e_bio(tokens, bio)
+    bio_t, probabilidades_bio = _mascarar_historico_bio(
+        bio_t, indices_historico, indices_pergunta, limiares.bio
+    )
+    rotulos_pergunta = _decodificar_bio_viterbi(torch.log_softmax(bio_t[indices_pergunta], dim=-1))
+    probs_caminho = [
+        float(probabilidades_bio[idx_global, rotulo].item())
+        for idx_global, rotulo in zip(indices_pergunta, rotulos_pergunta, strict=True)
+    ]
+    if (sum(probs_caminho) / len(probs_caminho)) < limiares.bio:
+        raise ValueError(MSG_ESTRUTURA)
+
+    rotulos = [0] * len(mapa)
+    for idx_global, rotulo in zip(indices_pergunta, rotulos_pergunta, strict=True):
+        rotulos[idx_global] = rotulo
+
+    spans = _agrupar_spans_bio(rotulos, probabilidades_bio, limiares.bio)
+    spans = _normalizar_bordas_spans(spans, mapa)
+    return _validar_trechos_spans(spans, mapa, entrada)
 
 
 def calcular_confianca_saidas(saidas: dict, spans: list[tuple[int, int]]) -> float:
@@ -269,20 +405,233 @@ def calcular_confianca_saidas(saidas: dict, spans: list[tuple[int, int]]) -> flo
     return max(0.0, min(1.0, min(min_bio, min_dec, min_edge)))
 
 
+_CONECTIVOS_ISOLADOS = frozenset({"agora", "a", "e", "depois", "então", "também", "assim"})
+_REGEX_PONTE_CURTA = re.compile(
+    r"^(?:e\s+)?(?:a partir|com base|juntando|comparando|combinando|cruzando|integrando|somando|usando|"
+    r"dentro|sobre|quanto|com (?:esse|essa|esses|essas|isso|tal|ambos)|unindo|confrontando|consolidando|"
+    r"relacionando|reunindo|agregando|considerando|de posse|diante|tendo|frente|à luz|"
+    r"para (?:tais|esses|essas|estes|estas)\s+\w+|"
+    r"para (?:identificar|calcular|estimar|avaliar|verificar|determinar|descobrir|chegar a))\b",
+    re.IGNORECASE,
+)
+_RE_VERBO_AUTOS = re.compile(
+    r"^(?:junte-se|autue-se|arquive-se|encaminhe-se|remeta-se|solicita-se|requisita-se)$",
+    re.IGNORECASE,
+)
+_RE_AOS_AUTOS = re.compile(r"^\s+aos\s+autos\s+$", re.IGNORECASE)
+_RE_INICIO_VINHETA = re.compile(r"^(?:paciente|tem\s+muita\s+gente)\b", re.IGNORECASE)
+_RE_PREAMBULO_CLINICO = re.compile(
+    r"\b(?:paciente|anos|upa|pa|triagem|febre|dispneia|saturando|acidente|picada|soro|tomar)\b",
+    re.IGNORECASE,
+)
+_RE_PISTA_DIAMANTE_RAZAO = re.compile(
+    r"\b(?:letalidade|propor[cç][aã]o|raz[aã]o|coeficiente|taxa\s+de\s+mortalidade|"
+    r"sobre\s+o\s+total|sobre\s+ess[ea]s|entre\s+ambos|entre\s+eles|entre\s+elas|"
+    r"ambos\s+os|ambas\s+as|as\s+duas|os\s+dois|as\s+tr[eê]s|os\s+tr[eê]s|"
+    r"cruze|cruzando|combinando|integrando|somando|subtraindo|dividindo|diferen[cç]a\s+proporcional)\b",
+    re.IGNORECASE,
+)
+_RE_DIAMANTE_LETALIDADE = re.compile(
+    r"\b(?:letalidade|propor[cç][aã]o\s+d[eo]s?\s+.*?\s+sobre)\b",
+    re.IGNORECASE,
+)
+
+
+def _detectar_fragmentos_especiais_v6(
+    entrada: EntradaNLU,
+    trechos: list[tuple[int, int, str]],
+    indices_ponte: set[int],
+) -> tuple[set[int], bool]:
+    """Detecta preâmbulo clínico descartável ou verbo 'aos autos' cindido em c0."""
+    atualizados = set(indices_ponte)
+    fundir_autos = False
+    if len(trechos) == 2 and not atualizados:
+        (_i0, f0, t0), (i1, f1, t1) = trechos[0], trechos[1]
+        gap = entrada.pergunta[f0:i1]
+        tem_marcador = ":" in gap or bool(_RE_INICIO_VINHETA.match(entrada.pergunta.strip()))
+        tem_interrogacao = t1.strip().endswith("?") or entrada.pergunta[f1:].strip().startswith("?")
+        if (
+            tem_interrogacao
+            and not t0.strip().endswith("?")
+            and tem_marcador
+            and _RE_PREAMBULO_CLINICO.search(entrada.pergunta[:i1])
+        ):
+            atualizados = {0}
+    if len(trechos) >= 2 and 0 not in atualizados:
+        (_i0, f0, t0), (i1, _f1, _t1) = trechos[0], trechos[1]
+        gap = entrada.pergunta[f0:i1]
+        if _RE_VERBO_AUTOS.match(t0.strip()) and _RE_AOS_AUTOS.match(gap):
+            fundir_autos = True
+            atualizados.add(0)
+    return atualizados, fundir_autos
+
+
+def _pos_sanear_trechos_v6(
+    entrada: EntradaNLU, trechos: list[tuple[int, int, str]]
+) -> list[tuple[int, int, str]]:
+    """Aplica a convenção canônica de bordas v6 aos trechos previstos."""
+    novos: list[tuple[int, int, str]] = []
+    prev_fim = 0
+    unico = len(trechos) == 1
+    for ini, fim, txt in trechos:
+        tr = Trecho(fonte="pergunta", inicio=ini, fim=fim, texto=txt)
+        saneado = _sanear_regra_verbo(entrada, tr, prev_fim)
+        if saneado == tr:
+            saneado = _sanear_regra_ponte(entrada, tr)
+        if saneado == tr and unico and ini > 0 and entrada.pergunta[:ini].strip().lower() == "para":
+            cand = normalizar_trecho(
+                entrada, Trecho(fonte="pergunta", inicio=0, fim=fim, texto=entrada.pergunta[:fim])
+            )
+            if trecho_canonico(entrada, cand):
+                saneado = cand
+        if saneado.inicio >= prev_fim and saneado.fim <= len(entrada.pergunta):
+            tr = saneado
+        novos.append((tr.inicio, tr.fim, tr.texto))
+        prev_fim = tr.fim
+    return novos
+
+
+def _eh_span_ponte_curta(texto: str) -> bool:
+    limpo = texto.strip()
+    if not limpo:
+        return False
+    palavras = limpo.split()
+    if len(palavras) == 1 and palavras[0].lower().strip(".,;:?!") in _CONECTIVOS_ISOLADOS:
+        return True
+    return len(palavras) <= 6 and bool(_REGEX_PONTE_CURTA.match(limpo))
+
+
+def _identificar_spans_ponte(trechos: list[tuple[int, int, str]]) -> set[int]:
+    if len(trechos) <= 1:
+        return set()
+    return {k for k, (_, _, texto) in enumerate(trechos[:-1]) if _eh_span_ponte_curta(texto)}
+
+
+def _resolver_deps_sem_pontes(
+    n: int,
+    arestas: list[tuple[int, int]],
+    drop: set[int],
+) -> list[tuple[int, int]]:
+    por_dep: dict[int, list[int]] = {i: [] for i in range(n)}
+    for dep, pre in arestas:
+        por_dep[dep].append(pre)
+
+    def _alcancaveis(no: int, visitados: set[int]) -> set[int]:
+        saida: set[int] = set()
+        for pre in por_dep[no]:
+            if pre in visitados:
+                continue
+            if pre in drop:
+                saida.update(_alcancaveis(pre, visitados | {pre}))
+            else:
+                saida.add(pre)
+        return saida
+
+    mantidos = [i for i in range(n) if i not in drop]
+    novo_indice = {orig: idx for idx, orig in enumerate(mantidos)}
+    pares_brutos: dict[int, set[int]] = {orig: _alcancaveis(orig, {orig}) for orig in mantidos}
+    for d in sorted(drop):
+        destino = next((m for m in mantidos if m > d), None)
+        if destino is not None:
+            pares_brutos[destino].update(_alcancaveis(d, {d}))
+
+    filtradas: list[tuple[int, int]] = []
+    for dep_orig in mantidos:
+        dep_novo = novo_indice[dep_orig]
+        for pre_orig in sorted(pares_brutos[dep_orig]):
+            if pre_orig != dep_orig and pre_orig in novo_indice:
+                filtradas.append((dep_novo, novo_indice[pre_orig]))
+    return filtradas
+
+
+def _absorver_spans_ponte(
+    trechos: list[tuple[int, int, str]],
+    classes: list[int],
+    arestas: list[tuple[int, int]],
+    indices_ponte: set[int],
+    *,
+    decodificacao_dag: bool,
+) -> tuple[list[tuple[int, int, str]], list[int], list[tuple[int, int]]]:
+    if not indices_ponte or len(indices_ponte) >= len(trechos):
+        return trechos, classes, arestas
+    mantidos = [i for i in range(len(trechos)) if i not in indices_ponte]
+    novas_arestas = _resolver_deps_sem_pontes(len(trechos), arestas, indices_ponte)
+    if _tem_ciclo(len(mantidos), novas_arestas):
+        if not decodificacao_dag:
+            raise ValueError(MSG_CICLO)
+        sem_ciclo: list[tuple[int, int]] = []
+        for aresta in novas_arestas:
+            if not _tem_ciclo(len(mantidos), sem_ciclo + [aresta]):
+                sem_ciclo.append(aresta)
+        novas_arestas = sem_ciclo
+    return [trechos[i] for i in mantidos], [classes[i] for i in mantidos], novas_arestas
+
+
+def _decodificar_decisoes(
+    decisoes: torch.Tensor | None,
+    quantidade: int,
+    limiares: LimiaresNLU,
+    *,
+    indices_ignorados: set[int],
+    fallback_por_componente: bool,
+) -> list[int]:
+    if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (quantidade, 4):
+        raise ValueError(MSG_ESTRUTURA)
+    probabilidades = torch.softmax(decisoes, dim=-1)
+    if not torch.isfinite(probabilidades).all():
+        raise ValueError(MSG_DECISAO)
+    max_probs = probabilidades.max(dim=-1).values
+    classes = probabilidades.argmax(dim=-1).tolist()
+    mantidos = [i for i in range(quantidade) if i not in indices_ignorados]
+    abaixo = [i for i in mantidos if float(max_probs[i].item()) < limiares.decisao]
+    if not abaixo:
+        return classes
+    if not fallback_por_componente or len(abaixo) == len(mantidos):
+        raise ValueError(MSG_DECISAO)
+    indice_clarificar = DECISOES.index("clarificar")
+    for i in abaixo:
+        classes[i] = indice_clarificar
+    return classes
+
+
+def _deve_checar_margem_aresta(
+    dependente: int,
+    *,
+    decodificacao_dag: bool,
+    classes_decisao: list[int] | None,
+    indices_ignorados: set[int] | None,
+) -> bool:
+    if not decodificacao_dag:
+        return True
+    if indices_ignorados and dependente in indices_ignorados:
+        return False
+    if classes_decisao is not None and DECISOES[classes_decisao[dependente]] != "executar":
+        return False
+    return True
+
+
 def _decodificar_arestas_dag(
     probabilidades_dependencia: torch.Tensor,
     limiares: LimiaresNLU,
     *,
     decodificacao_dag: bool,
+    classes_decisao: list[int] | None = None,
+    indices_ignorados: set[int] | None = None,
 ) -> list[tuple[int, int]]:
     quantidade = int(probabilidades_dependencia.shape[0])
     candidatas: list[tuple[float, int, int]] = []
     for dependente in range(quantidade):
+        checar_margem = _deve_checar_margem_aresta(
+            dependente,
+            decodificacao_dag=decodificacao_dag,
+            classes_decisao=classes_decisao,
+            indices_ignorados=indices_ignorados,
+        )
         for prerequisito in range(quantidade):
             if dependente == prerequisito:
                 continue
             probabilidade = float(probabilidades_dependencia[dependente, prerequisito])
-            if abs(probabilidade - limiares.dependencia) <= limiares.margem_dependencia:
+            if checar_margem and abs(probabilidade - limiares.dependencia) <= limiares.margem_dependencia:
                 raise ValueError(MSG_DEPENDENCIA)
             if probabilidade > limiares.dependencia:
                 candidatas.append((probabilidade, dependente, prerequisito))
@@ -302,6 +651,90 @@ def _decodificar_arestas_dag(
     return arestas_dag
 
 
+def _alcanca_indireto_dag(adj: dict[int, set[int]], origem: int, destino: int) -> bool:
+    visitados: set[int] = set()
+    fila = [v for v in adj[origem] if v != destino]
+    while fila:
+        atual = fila.pop()
+        if atual == destino:
+            return True
+        if atual not in visitados:
+            visitados.add(atual)
+            fila.extend(adj[atual] - visitados)
+    return False
+
+
+def _recuperar_losangos_v6(
+    u: int,
+    n: int,
+    adj: dict[int, set[int]],
+    probs_dep: torch.Tensor,
+) -> None:
+    for v in list(adj[u]):
+        for w in list(adj[v]):
+            if w in adj[u] or w >= u or float(probs_dep[u, w].item()) < 0.30:
+                continue
+            candidatas = [(x, y) for x in range(n) for y in adj[x]] + [(u, w)]
+            if not _tem_ciclo(n, candidatas):
+                adj[u].add(w)
+
+
+def _refinar_arestas_transitivas_v6(
+    trechos: list[tuple[int, int, str]],
+    arestas: list[tuple[int, int]],
+    probs_dep: torch.Tensor,
+) -> list[tuple[int, int]]:
+    """Remove atalhos transitivos sem pista léxica e recupera losangos de letalidade."""
+    n = len(trechos)
+    if n < 3 or probs_dep.shape[0] != n:
+        return arestas
+    adj: dict[int, set[int]] = {u: set() for u in range(n)}
+    for dep, pre in arestas:
+        adj[dep].add(pre)
+    for u in range(n):
+        texto_u = trechos[u][2]
+        tem_pista_razao = bool(_RE_PISTA_DIAMANTE_RAZAO.search(texto_u))
+        for w in list(adj[u]):
+            if (
+                _alcanca_indireto_dag(adj, u, w)
+                and not tem_pista_razao
+                and float(probs_dep[u, w].item()) < 0.88
+            ):
+                adj[u].remove(w)
+        if tem_pista_razao and _RE_DIAMANTE_LETALIDADE.search(texto_u):
+            _recuperar_losangos_v6(u, n, adj, probs_dep)
+    return sorted((u, v) for u in range(n) for v in adj[u])
+
+
+def _aplicar_ponte_e_saneamento_v6(
+    entrada: EntradaNLU,
+    trechos: list[tuple[int, int, str]],
+    classes: list[int],
+    arestas: list[tuple[int, int]],
+    probabilidades_dependencia: torch.Tensor,
+    *,
+    indices_ponte: set[int],
+    fundir_autos: bool,
+    decodificacao_dag: bool,
+    absorver_spans_ponte: bool,
+) -> tuple[list[tuple[int, int, str]], list[int], list[tuple[int, int]]]:
+    """Aplica absorção de pontes, fusão de verbo 'aos autos', redução transitiva e saneamento de bordas."""
+    quantidade = len(trechos)
+    if indices_ponte:
+        old_t0 = trechos[0]
+        old_t1 = trechos[1] if len(trechos) >= 2 else None
+        trechos, classes, arestas = _absorver_spans_ponte(
+            trechos, classes, arestas, indices_ponte, decodificacao_dag=decodificacao_dag,
+        )
+        if fundir_autos and old_t1 is not None and len(trechos) < quantidade:
+            trechos[0] = (old_t0[0], old_t1[1], entrada.pergunta[old_t0[0]:old_t1[1]])
+    elif absorver_spans_ponte and decodificacao_dag:
+        arestas = _refinar_arestas_transitivas_v6(trechos, arestas, probabilidades_dependencia)
+    if absorver_spans_ponte:
+        trechos = _pos_sanear_trechos_v6(entrada, trechos)
+    return trechos, classes, arestas
+
+
 def decodificar(
     entrada: EntradaNLU,
     tokens: dict,
@@ -309,6 +742,8 @@ def decodificar(
     limiares: LimiaresNLU,
     *,
     decodificacao_dag: bool = False,
+    absorver_spans_ponte: bool = False,
+    fallback_por_componente: bool = False,
 ) -> AnotacaoNLU:
     """Converte saídas do modelo em anotação ou esclarecimento conservador."""
     try:
@@ -319,35 +754,50 @@ def decodificar(
                   key=lambda item: item["global"])
     trechos = [(mapa[i]["inicio"], mapa[j - 1]["fim"],
                 entrada.pergunta[mapa[i]["inicio"]:mapa[j - 1]["fim"]]) for i, j in spans]
-    ordenados = trechos
-
-    decisoes = _matriz(saidas.get("decisoes"))
-    if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (len(trechos), 4):
-        return _clarificar(entrada, MSG_ESTRUTURA)
-    probabilidades_decisao = torch.softmax(decisoes, dim=-1)
-    if not torch.isfinite(probabilidades_decisao).all():
-        return _clarificar(entrada, MSG_DECISAO)
-    if float(probabilidades_decisao.max(dim=-1).values.min()) < limiares.decisao:
-        return _clarificar(entrada, MSG_DECISAO)
-    classes = probabilidades_decisao.argmax(dim=-1).tolist()
-
-    dependencias = _matriz(saidas.get("dependencias"))
-    quantidade = len(trechos)
-    if dependencias is None or dependencias.ndim != 2 or tuple(dependencias.shape) != (quantidade, quantidade):
-        return _clarificar(entrada, MSG_ESTRUTURA)
-    probabilidades_dependencia = torch.sigmoid(dependencias)
-    if not torch.isfinite(probabilidades_dependencia).all():
-        return _clarificar(entrada, MSG_DEPENDENCIA)
+    indices_ponte, fundir_autos = (
+        _detectar_fragmentos_especiais_v6(entrada, trechos, _identificar_spans_ponte(trechos))
+        if absorver_spans_ponte
+        else (set(), False)
+    )
 
     try:
+        classes = _decodificar_decisoes(
+            _matriz(saidas.get("decisoes")),
+            len(trechos),
+            limiares,
+            indices_ignorados=indices_ponte,
+            fallback_por_componente=fallback_por_componente,
+        )
+        dependencias = _matriz(saidas.get("dependencias"))
+        quantidade = len(trechos)
+        if dependencias is None or dependencias.ndim != 2 or tuple(dependencias.shape) != (quantidade, quantidade):
+            raise ValueError(MSG_ESTRUTURA)
+        probabilidades_dependencia = torch.sigmoid(dependencias)
+        if not torch.isfinite(probabilidades_dependencia).all():
+            raise ValueError(MSG_DEPENDENCIA)
         arestas = _decodificar_arestas_dag(
-            probabilidades_dependencia, limiares, decodificacao_dag=decodificacao_dag,
+            probabilidades_dependencia,
+            limiares,
+            decodificacao_dag=decodificacao_dag,
+            classes_decisao=classes,
+            indices_ignorados=indices_ponte,
+        )
+        trechos, classes, arestas = _aplicar_ponte_e_saneamento_v6(
+            entrada,
+            trechos,
+            classes,
+            arestas,
+            probabilidades_dependencia,
+            indices_ponte=indices_ponte,
+            fundir_autos=fundir_autos,
+            decodificacao_dag=decodificacao_dag,
+            absorver_spans_ponte=absorver_spans_ponte,
         )
     except ValueError as erro:
         return _clarificar(entrada, str(erro))
 
     componentes = []
-    for indice, (char_inicio, char_fim, texto) in enumerate(ordenados):
+    for indice, (char_inicio, char_fim, texto) in enumerate(trechos):
         depende_de = [
             f"c{prerequisito}"
             for dependente, prerequisito in sorted(arestas)

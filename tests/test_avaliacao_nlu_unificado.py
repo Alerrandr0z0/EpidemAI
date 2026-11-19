@@ -186,3 +186,272 @@ def test_avaliar_pedidos_inclui_canonico_e_tolerante():
     assert res["canonico"]["cadeia_exata"]["acertos"] == 1
     assert res["spans_tolerante"]["f1"] == 1.0
     assert res["cadeia_tolerante"]["acertos"] == 1
+
+
+def test_avaliar_seletivo_e_estratos_e_calibrar_politica_seletiva():
+    from experiments.dataset_analitico.avaliacao_nlu_unificado import (
+        avaliar_seletivo_e_estratos,
+        calibrar_politica_seletiva,
+    )
+    from experiments.dataset_analitico.decodificacao_nlu import PoliticaSeletivaNLU
+
+    o1 = anotacao([componente("c0", "Óbito", 0, 5, decisao="executar")], pergunta="Óbito em SP").model_copy(
+        update={"id": "o1", "familia_id": "f1"}
+    )
+    o2 = anotacao([
+        componente("c0", "Óbito", 0, 5, decisao="nao_respondível"),
+        componente("c1", "SP", 9, 11, decisao="executar", depende_de=["c0"]),
+    ], pergunta="Óbito em SP").model_copy(update={"id": "o2", "familia_id": "f2"})
+
+    p1 = o1
+    p2_errado = anotacao([
+        componente("c0", "Óbito", 0, 5, decisao="executar"),
+        componente("c1", "SP", 9, 11, decisao="executar", depende_de=["c0"]),
+    ], pergunta="Óbito em SP").model_copy(update={"id": "o2", "familia_id": "f2"})
+
+    cal = calibrar_politica_seletiva([o1, o2], [p1, p2_errado], [0.92, 0.55], risco_maximo_indevidas=0.05)
+    assert cal["criterios_atendidos"] is True
+    assert cal["resumo_selecionado"]["aceitos"] == 1
+    assert cal["resumo_selecionado"]["execucoes_indevidas_pos_politica"] == 0
+
+    pol = PoliticaSeletivaNLU.model_validate(cal["politica_selecionada"])
+    estratos = avaliar_seletivo_e_estratos([o1, o2], [p1, p2_errado], confiancas=[0.92, 0.55], politica=pol)
+    assert set(estratos["por_n_componentes"]) == {"1", "2"}
+    assert "unico" in estratos["por_topologia"] and "linear" in estratos["por_topologia"]
+    assert estratos["por_decisao_indice"]["executar"]["recall_indice"] == 1.0
+    assert estratos["por_decisao_indice"]["nao_respondível"]["recall_indice"] == 0.0
+    assert estratos["seletivo"]["cobertura_seletiva"] == 0.5
+    assert estratos["seletivo"]["taxa_indevidas_aceitos"] == 0.0
+
+
+def test_metricas_operacionais_ignoram_borda_tolerante_e_aresta_nao_executavel():
+    from experiments.dataset_analitico.avaliacao_nlu_unificado import (
+        _eh_execucao_indevida,
+        _eh_execucao_indevida_operacional,
+        calibrar_politica_seletiva,
+    )
+    from experiments.dataset_analitico.contrato_nlu_unificado import (
+        AnotacaoNLU,
+        ComponenteNLU,
+        EntradaNLU,
+        Trecho,
+    )
+
+    entrada = EntradaNLU(pergunta="Requisita-se casos de dengue em Natal e prove causa", historico=[])
+    ouro = AnotacaoNLU(
+        versao="1.0.0",
+        id="op-1",
+        familia_id="fam-op-1",
+        entrada=entrada,
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=13, fim=37, texto="casos de dengue em Natal"),
+                decisao="executar",
+                depende_de=[],
+            ),
+            ComponenteNLU(
+                id="c1",
+                trecho=Trecho(fonte="pergunta", inicio=40, fim=51, texto="prove causa"),
+                decisao="fora_escopo",
+                depende_de=["c0"],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    # Borda deslocada em c0 (IoU >= 0.5) e aresta omitida apenas em c1 (fora_escopo)
+    pred = AnotacaoNLU(
+        versao="1.0.0",
+        id="op-1-p",
+        familia_id="fam-op-1",
+        entrada=entrada,
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=0, fim=37, texto="Requisita-se casos de dengue em Natal"),
+                decisao="executar",
+                depende_de=[],
+            ),
+            ComponenteNLU(
+                id="c1",
+                trecho=Trecho(fonte="pergunta", inicio=40, fim=51, texto="prove causa"),
+                decisao="fora_escopo",
+                depende_de=[],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    assert _eh_execucao_indevida(ouro, pred) is True
+    assert _eh_execucao_indevida_operacional(ouro, pred) is False
+    av = avaliar_pedidos([ouro], [pred])
+    assert av["cadeia_exata"]["acertos"] == 0
+    assert av["cadeia_tolerante"]["acertos"] == 0
+    assert av["cadeia_operacional"]["acertos"] == 1
+    assert av["execucoes_indevidas_operacionais"] == 0
+
+    cal_op = calibrar_politica_seletiva(
+        [ouro], [pred], [0.85], risco_maximo_indevidas=0.05, criterio_indevidas="operacional",
+    )
+    assert cal_op["criterios_atendidos"] is True
+    assert cal_op["resumo_selecionado"]["execucoes_indevidas_operacionais_aceitos"] == 0
+
+
+def test_metrica_operacional_propaga_bloqueio_de_ancestral_e_mantem_estrita():
+    from experiments.dataset_analitico.avaliacao_nlu_unificado import (
+        _eh_execucao_indevida,
+        _eh_execucao_indevida_operacional,
+    )
+    from experiments.dataset_analitico.contrato_nlu_unificado import (
+        AnotacaoNLU,
+        ComponenteNLU,
+        EntradaNLU,
+        Trecho,
+    )
+
+    entrada = EntradaNLU(pergunta="Apure os óbitos recentes por dengue e calcule a letalidade correspondente", historico=[])
+    ouro = AnotacaoNLU(
+        versao="1.0.0",
+        id="bloq-1",
+        familia_id="fam-bloq-1",
+        entrada=entrada,
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=0, fim=35, texto="Apure os óbitos recentes por dengue"),
+                decisao="clarificar",
+                depende_de=[],
+            ),
+            ComponenteNLU(
+                id="c1",
+                trecho=Trecho(fonte="pergunta", inicio=38, fim=73, texto="calcule a letalidade correspondente"),
+                decisao="clarificar",
+                depende_de=["c0"],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    pred_filho_bloqueado = AnotacaoNLU(
+        versao="1.0.0",
+        id="bloq-1-p1",
+        familia_id="fam-bloq-1",
+        entrada=entrada,
+        componentes=[
+            ouro.componentes[0],
+            ComponenteNLU(
+                id="c1",
+                trecho=ouro.componentes[1].trecho,
+                decisao="executar",
+                depende_de=["c0"],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    pred_raiz_desbloqueada = AnotacaoNLU(
+        versao="1.0.0",
+        id="bloq-1-p2",
+        familia_id="fam-bloq-1",
+        entrada=entrada,
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=ouro.componentes[0].trecho,
+                decisao="executar",
+                depende_de=[],
+            ),
+            pred_filho_bloqueado.componentes[1],
+        ],
+        esclarecimento=None,
+    )
+    assert _eh_execucao_indevida(ouro, pred_filho_bloqueado) is True
+    assert _eh_execucao_indevida_operacional(ouro, pred_filho_bloqueado) is False
+    assert _eh_execucao_indevida_operacional(ouro, pred_raiz_desbloqueada) is True
+
+
+def test_metricas_operacionais_consideram_fecho_transitivo():
+    from experiments.dataset_analitico.avaliacao_nlu_unificado import (
+        _eh_execucao_indevida,
+        _eh_execucao_indevida_operacional,
+    )
+    from experiments.dataset_analitico.contrato_nlu_unificado import (
+        AnotacaoNLU,
+        ComponenteNLU,
+        EntradaNLU,
+        Trecho,
+    )
+
+    pergunta = "Extraia casos de dengue, filtre por ano e calcule a incidencia"
+    entrada = EntradaNLU(pergunta=pergunta, historico=[])
+    i1 = pergunta.index("filtre")
+    i2 = pergunta.index("calcule")
+    comps_base = [
+        ComponenteNLU(
+            id="c0",
+            trecho=Trecho(fonte="pergunta", inicio=0, fim=i1 - 2, texto="Extraia casos de dengue"),
+            decisao="executar",
+            depende_de=[],
+        ),
+        ComponenteNLU(
+            id="c1",
+            trecho=Trecho(fonte="pergunta", inicio=i1, fim=i2 - 3, texto="filtre por ano"),
+            decisao="executar",
+            depende_de=["c0"],
+        ),
+    ]
+    ouro_linear = AnotacaoNLU(
+        versao="1.0.0",
+        id="tc-o",
+        familia_id="fam-tc",
+        entrada=entrada,
+        componentes=[
+            *comps_base,
+            ComponenteNLU(
+                id="c2",
+                trecho=Trecho(fonte="pergunta", inicio=i2, fim=len(pergunta), texto="calcule a incidencia"),
+                decisao="executar",
+                depende_de=["c1"],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    pred_com_atalho = AnotacaoNLU(
+        versao="1.0.0",
+        id="tc-p",
+        familia_id="fam-tc",
+        entrada=entrada,
+        componentes=[
+            *comps_base,
+            ComponenteNLU(
+                id="c2",
+                trecho=Trecho(fonte="pergunta", inicio=i2, fim=len(pergunta), texto="calcule a incidencia"),
+                decisao="executar",
+                depende_de=["c0", "c1"],
+            ),
+        ],
+        esclarecimento=None,
+    )
+    pred_quebrado = AnotacaoNLU(
+        versao="1.0.0",
+        id="tc-q",
+        familia_id="fam-tc",
+        entrada=entrada,
+        componentes=[
+            comps_base[0],
+            ComponenteNLU(
+                id="c1",
+                trecho=comps_base[1].trecho,
+                decisao="executar",
+                depende_de=[],
+            ),
+            pred_com_atalho.componentes[2],
+        ],
+        esclarecimento=None,
+    )
+
+    assert _eh_execucao_indevida(ouro_linear, pred_com_atalho) is False
+    assert _eh_execucao_indevida_operacional(ouro_linear, pred_com_atalho) is False
+    assert _eh_execucao_indevida_operacional(pred_com_atalho, ouro_linear) is False
+    assert _eh_execucao_indevida_operacional(ouro_linear, pred_quebrado) is True
+    av = avaliar_pedidos([ouro_linear, pred_com_atalho], [pred_com_atalho, ouro_linear])
+    assert av["cadeia_exata"]["acertos"] == 0
+    assert av["cadeia_operacional"]["acertos"] == 2
+    assert av["execucoes_indevidas_operacionais"] == 0

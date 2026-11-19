@@ -493,3 +493,31 @@ def test_avaliar_checkpoint_congelado_e_cli_main_geram_resultado_auditavel(tmp_p
     salvo = json.loads(saida_path.read_text(encoding="utf-8"))
     assert salvo["sha256_protocolo"] == sha_prot
     assert salvo["melhor_epoca_checkpoint"] == 3
+
+
+def test_protocolo_v130_valida_politica_seletiva_telemetria_e_estratos(tmp_path):
+    caminhos, protocolo_path, _, _ = _preparar_checkpoint_real_sintetico(tmp_path)
+    obj = json.loads(protocolo_path.read_text(encoding="utf-8"))
+    politica = {"limiar_confianca": 0.7, "max_componentes_aceitos": 3, "acao_fallback": "clarificar"}
+    pb = json.dumps(politica, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    obj["versao"] = "1.3.0"
+    obj["politica_seletiva"] = politica
+    obj["sha256_politica_seletiva"] = sha(pb)
+    protocolo_path.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    sha_v13 = sha(protocolo_path.read_bytes())
+
+    resultado = avaliar_checkpoint_congelado(tmp_path, caminhos, protocolo_path, sha256_protocolo=sha_v13)
+    assert resultado["versao_protocolo"] == "1.3.0"
+    assert resultado["telemetria_execucao"]["total_pedidos"] == 16
+    assert resultado["telemetria_execucao"]["latencia_ms_p50"] >= 0.0
+    assert resultado["telemetria_execucao"]["latencia_ms_p95"] >= resultado["telemetria_execucao"]["latencia_ms_p50"]
+    assert resultado["seletivo_e_estratos"]["seletivo"]["politica"] == politica
+    assert "global" in resultado["seletivo_e_estratos"]
+
+    # Adulterar política após congelamento deve abortar
+    obj_adulterado = json.loads(protocolo_path.read_text(encoding="utf-8"))
+    obj_adulterado["politica_seletiva"]["limiar_confianca"] = 0.1
+    prot_ruim = tmp_path / "prot_ruim.json"
+    prot_ruim.write_text(json.dumps(obj_adulterado, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="política seletiva divergente"):
+        verificar_congelamento(caminhos, prot_ruim, sha256_protocolo=sha(prot_ruim.read_bytes()))

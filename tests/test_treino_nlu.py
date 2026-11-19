@@ -455,3 +455,96 @@ def test_alinhar_spans_previstos_e_treino_agendado():
         modelo, [ex], opt, acumulacao=1, p_spans_previstos=1.0, semente_jitter=1,
     )
     assert loss > 0.0
+
+
+def test_treinar_epoca_nlu_com_tamanho_lote_equivale_a_acumulacao():
+    from experiments.dataset_analitico.modelo_nlu import ModeloNLU
+
+    class EncLoteContado(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.emb = nn.Embedding(1000, 8)
+            self.chamadas = 0
+
+        def forward(self, input_ids, attention_mask):
+            self.chamadas += 1
+            return (self.emb(input_ids),)
+
+    ex1 = montar_exemplo(anotacao(), TokenizerFalso(), limite=32, orcamento_tokens=200)
+    anot2_mod = AnotacaoNLU(
+        versao="1.0.0",
+        id="ex-lote-2",
+        familia_id="fam-lote-2",
+        entrada=EntradaNLU(pergunta="Internação em 2024", historico=[]),
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=0, fim=10, texto="Internação"),
+                decisao="executar",
+                depende_de=[],
+            )
+        ],
+        esclarecimento=None,
+    )
+    ex2 = montar_exemplo(anot2_mod, TokenizerFalso(), limite=32, orcamento_tokens=200)
+
+    torch.manual_seed(11)
+    enc_seq = EncLoteContado()
+    m_seq = ModeloNLU(enc_seq, dimensao=8, cabecas_v5=False)
+    opt_seq = torch.optim.SGD(m_seq.parameters(), lr=0.1)
+    loss_seq = treinar_epoca_nlu(m_seq, [ex1, ex2], opt_seq, acumulacao=2, tamanho_lote=1)
+
+    torch.manual_seed(11)
+    enc_lote = EncLoteContado()
+    m_lote = ModeloNLU(enc_lote, dimensao=8, cabecas_v5=False)
+    opt_lote = torch.optim.SGD(m_lote.parameters(), lr=0.1)
+    loss_lote = treinar_epoca_nlu(m_lote, [ex1, ex2], opt_lote, acumulacao=1, tamanho_lote=2)
+
+    assert enc_seq.chamadas == 2
+    assert enc_lote.chamadas == 1
+    assert loss_lote == loss_seq or abs(loss_lote - loss_seq) < 1e-5
+    for k in m_seq.state_dict():
+        assert torch.allclose(m_seq.state_dict()[k], m_lote.state_dict()[k], atol=1e-5)
+
+    with pytest.raises(ValueError, match="tamanho_lote"):
+        treinar_epoca_nlu(m_lote, [ex1], opt_lote, tamanho_lote=0)
+    with pytest.raises(ValueError, match="usar_amp"):
+        treinar_epoca_nlu(m_lote, [ex1], opt_lote, usar_amp="sim")
+
+
+def test_label_smoothing_dependencia_suaviza_alvos_e_valida_limites():
+    bio = torch.tensor([[0.2, -0.3, 0.5], [3.0, 1.0, -2.0]])
+    decisoes = torch.tensor([[0.5, -0.1, 0.2, 0.0], [-0.2, 0.8, 0.1, -0.3]])
+    dependencias = torch.tensor([[0.0, 2.5], [-1.5, 0.0]], requires_grad=True)
+    alvos = {
+        "bio": torch.tensor([0, 2]),
+        "decisoes": torch.tensor([0, 1]),
+        "dependencias": torch.tensor([[0.0, 1.0], [0.0, 0.0]]),
+    }
+
+    eps = 0.1
+    suave = alvos["dependencias"] * (1.0 - eps) + 0.5 * eps
+    esperado = (
+        F.cross_entropy(bio, alvos["bio"])
+        + F.cross_entropy(decisoes, alvos["decisoes"])
+        + torch.stack([
+            F.binary_cross_entropy_with_logits(dependencias[0, 1], suave[0, 1]),
+            F.binary_cross_entropy_with_logits(dependencias[1, 0], suave[1, 0]),
+        ]).mean()
+    )
+    observado = perda_multitarefa(
+        {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
+        alvos,
+        label_smoothing_dependencia=eps,
+    )
+    assert observado.item() == pytest.approx(esperado.item())
+    observado.backward()
+    assert dependencias.grad is not None and torch.isfinite(dependencias.grad).all()
+
+    for ruim in (-0.01, 1.0, True, float("nan")):
+        with pytest.raises(ValueError, match="label_smoothing_dependencia"):
+            perda_multitarefa(
+                {"bio": bio, "decisoes": decisoes, "dependencias": dependencias.detach()},
+                alvos,
+                label_smoothing_dependencia=ruim,
+            )

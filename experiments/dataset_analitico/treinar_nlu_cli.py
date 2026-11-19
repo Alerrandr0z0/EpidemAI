@@ -36,69 +36,89 @@ def _numero_finito(valor) -> bool:
     return not isinstance(valor, bool) and isinstance(valor, (int, float)) and math.isfinite(valor)
 
 
-def validar_config(config: dict) -> None:
+def _validar_campos_basicos_config(config: dict) -> None:
     if not isinstance(config, dict):
         raise ValueError("configuração deve ser objeto")
     for campo in ("modelo", "revisao"):
         if not _texto(config.get(campo)):
             raise ValueError(f"configuração sem {campo}")
-    for campo, minimo in (("epocas", 1), ("acumulacao", 1), ("limite", 3), ("orcamento_tokens", 1), ("semente", 0)):
+    for campo, minimo in (("epocas", 1), ("acumulacao", 1), ("tamanho_lote", 1), ("limite", 3), ("orcamento_tokens", 1), ("semente", 0)):
+        if campo == "tamanho_lote" and campo not in config:
+            continue
         valor = config.get(campo)
         if isinstance(valor, bool) or not isinstance(valor, int) or valor < minimo:
             raise ValueError(f"configuração inválida em {campo}")
     taxa = config.get("taxa")
     if not _numero_finito(taxa) or taxa <= 0:
         raise ValueError("configuração inválida em taxa")
-    if "taxa_cabecas" in config:
-        taxa_cabecas = config["taxa_cabecas"]
-        if not _numero_finito(taxa_cabecas) or taxa_cabecas <= 0:
-            raise ValueError("configuração inválida em taxa_cabecas")
-    if "weight_decay" in config:
-        weight_decay = config["weight_decay"]
-        if not _numero_finito(weight_decay) or weight_decay < 0:
-            raise ValueError("configuração inválida em weight_decay")
-    if "jitter_spans" in config:
-        jitter_spans = config["jitter_spans"]
-        if not _numero_finito(jitter_spans) or not 0.0 <= jitter_spans < 1.0:
-            raise ValueError("configuração inválida em jitter_spans")
+
+
+def _validar_faixas_numericas_config(config: dict) -> None:
+    faixas = (
+        ("taxa_cabecas", 0.0, False, None, True),
+        ("weight_decay", 0.0, True, None, True),
+        ("jitter_spans", 0.0, True, 1.0, False),
+        ("label_smoothing_decisao", 0.0, True, 1.0, False),
+        ("label_smoothing_dependencia", 0.0, True, 1.0, False),
+        ("pos_weight_dependencia", 0.0, False, None, True),
+        ("clip_grad_norm", 0.0, False, None, True),
+        ("warmup_proporcao", 0.0, True, 0.5, True),
+        ("p_spans_previstos", 0.0, True, 1.0, True),
+        ("encoder_dropout", 0.0, True, 0.5, True),
+    )
+    for campo, inf, inc_inf, sup, inc_sup in faixas:
+        if campo not in config:
+            continue
+        val = config[campo]
+        if not _numero_finito(val):
+            raise ValueError(f"configuração inválida em {campo}")
+        acima = val >= inf if inc_inf else val > inf
+        abaixo = True if sup is None else (val <= sup if inc_sup else val < sup)
+        if not (acima and abaixo):
+            raise ValueError(f"configuração inválida em {campo}")
+
+
+def _validar_pesos_e_flags_config(config: dict) -> None:
     if "pesos_perda" in config:
         try:
             validar_pesos_perda(config["pesos_perda"], exigir_nao_vazio=True)
         except ValueError as exc:
             raise ValueError("configuração inválida em pesos_perda") from exc
     for campo, esperado in (("pesos_classes_bio", 3), ("pesos_classes_decisao", 4)):
-        if campo in config:
-            valores = config[campo]
-            if (
-                not isinstance(valores, (list, tuple))
-                or len(valores) != esperado
-                or any(not _numero_finito(v) or v <= 0 for v in valores)
-            ):
-                raise ValueError(f"configuração inválida em {campo}")
-    if "label_smoothing_decisao" in config:
-        ls = config["label_smoothing_decisao"]
-        if not _numero_finito(ls) or not 0.0 <= ls < 1.0:
-            raise ValueError("configuração inválida em label_smoothing_decisao")
-    for campo in ("pos_weight_dependencia", "clip_grad_norm"):
-        if campo in config:
-            val = config[campo]
-            if not _numero_finito(val) or val <= 0:
-                raise ValueError(f"configuração inválida em {campo}")
-    if "warmup_proporcao" in config:
-        wp = config["warmup_proporcao"]
-        if not _numero_finito(wp) or not 0.0 <= wp <= 0.5:
-            raise ValueError("configuração inválida em warmup_proporcao")
-    for campo_bool in ("decaimento_cosseno", "cabecas_v5", "decodificacao_dag"):
+        if campo not in config:
+            continue
+        valores = config[campo]
+        if (
+            not isinstance(valores, (list, tuple))
+            or len(valores) != esperado
+            or any(not _numero_finito(v) or v <= 0 for v in valores)
+        ):
+            raise ValueError(f"configuração inválida em {campo}")
+    for campo_bool in (
+        "decaimento_cosseno",
+        "cabecas_v5",
+        "cabecas_v6",
+        "usar_crf",
+        "decodificacao_dag",
+        "absorver_spans_ponte",
+        "fallback_por_componente",
+        "amp",
+    ):
         if campo_bool in config and not isinstance(config[campo_bool], bool):
             raise ValueError(f"configuração inválida em {campo_bool}")
-    if "p_spans_previstos" in config:
-        ps = config["p_spans_previstos"]
-        if not _numero_finito(ps) or not 0.0 <= ps <= 1.0:
-            raise ValueError("configuração inválida em p_spans_previstos")
-    if "epoca_inicio_spans_previstos" in config:
-        ei = config["epoca_inicio_spans_previstos"]
-        if isinstance(ei, bool) or not isinstance(ei, int) or ei < 1:
-            raise ValueError("configuração inválida em epoca_inicio_spans_previstos")
+    for campo_int in ("epoca_inicio_spans_previstos", "paciencia_epocas"):
+        if campo_int in config:
+            valor = config[campo_int]
+            if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
+                raise ValueError(f"configuração inválida em {campo_int}")
+
+
+def _validar_hiperparametros_nlu(config: dict) -> None:
+    _validar_faixas_numericas_config(config)
+    _validar_pesos_e_flags_config(config)
+
+
+def _validar_candidatos_limiares(config: dict) -> None:
     candidatos = config.get("candidatos_limiares")
     if not isinstance(candidatos, list) or not candidatos:
         raise ValueError("configuração sem candidatos de limiares")
@@ -106,6 +126,13 @@ def validar_config(config: dict) -> None:
         [LimiaresNLU.model_validate(candidato) for candidato in candidatos]
     except Exception as exc:
         raise ValueError("candidato de limiar inválido") from exc
+
+
+def validar_config(config: dict) -> None:
+    """Valida campos obrigatórios, hiperparâmetros e candidatos de limiares."""
+    _validar_campos_basicos_config(config)
+    _validar_hiperparametros_nlu(config)
+    _validar_candidatos_limiares(config)
 
 
 def _ler_manifesto(caminho: Path, sha_esperado: str) -> dict:
@@ -128,6 +155,39 @@ def _papeis(manifesto: dict) -> set[str]:
     return {entrada.get("papel") for entrada in arquivos if isinstance(entrada, dict)}
 
 
+def _validar_separacao_manifestos(manifestos: dict[str, dict]) -> None:
+    familias: dict[str, set[str]] = {"treino": set(), "desenvolvimento": set()}
+    ids: dict[str, set[str]] = {"treino": set(), "desenvolvimento": set()}
+    for papel, manifesto in manifestos.items():
+        for entrada in manifesto["arquivos"]:
+            familias[papel].update(entrada["familias"])
+            ids[papel].update(entrada["ids"])
+    if familias["treino"] & familias["desenvolvimento"]:
+        raise ValueError("família cruza treino e desenvolvimento")
+    if ids["treino"] & ids["desenvolvimento"]:
+        raise ValueError("ID cruza treino e desenvolvimento")
+
+
+def _carregar_anotacoes_manifestos(caminhos: dict[str, list[Path]], manifestos: dict[str, dict]) -> dict[str, list]:
+    anotacoes: dict[str, list] = {}
+    for papel, manifesto in manifestos.items():
+        registros = []
+        for caminho, entrada in zip(caminhos[papel], manifesto["arquivos"], strict=True):
+            conteudo = caminho.read_bytes()
+            if hashlib.sha256(conteudo).hexdigest() != entrada["sha256"]:
+                raise ValueError("dados alterados durante preflight")
+            lote = [AnotacaoNLU.model_validate(json.loads(linha)) for linha in conteudo.splitlines() if linha.strip()]
+            if (
+                len({a.id for a in lote}) != len(lote)
+                or {a.id for a in lote} != set(entrada["ids"])
+                or {a.familia_id for a in lote} != set(entrada["familias"])
+            ):
+                raise ValueError("metadados do manifesto divergem do conteúdo")
+            registros.extend(lote)
+        anotacoes[papel] = registros
+    return anotacoes
+
+
 def preflight(args) -> dict:
     """Valida config, hashes, papéis e separação sem carregar modelo."""
     config_bytes = Path(args.config).read_bytes()
@@ -146,47 +206,29 @@ def preflight(args) -> dict:
         papel: verificar_manifesto(Path(args.base), manifesto, papel=papel)
         for papel, manifesto in manifestos.items()
     }
-
-    familias = {"treino": set(), "desenvolvimento": set()}
-    ids = {"treino": set(), "desenvolvimento": set()}
-    for papel, manifesto in manifestos.items():
-        for entrada in manifesto["arquivos"]:
-            familias[papel].update(entrada["familias"])
-            ids[papel].update(entrada["ids"])
-    if familias["treino"] & familias["desenvolvimento"]:
-        raise ValueError("família cruza treino e desenvolvimento")
-    if ids["treino"] & ids["desenvolvimento"]:
-        raise ValueError("ID cruza treino e desenvolvimento")
-
+    _validar_separacao_manifestos(manifestos)
     # Usar snapshots dos mesmos bytes verificados, não reabrir dados após carregar o modelo.
-    anotacoes = {}
-    for papel, manifesto in manifestos.items():
-        registros = []
-        for caminho, entrada in zip(caminhos[papel], manifesto["arquivos"], strict=True):
-            conteudo = caminho.read_bytes()
-            if hashlib.sha256(conteudo).hexdigest() != entrada["sha256"]:
-                raise ValueError("dados alterados durante preflight")
-            lote = [AnotacaoNLU.model_validate(json.loads(linha)) for linha in conteudo.splitlines() if linha.strip()]
-            if (len({a.id for a in lote}) != len(lote) or {a.id for a in lote} != set(entrada["ids"])
-                    or {a.familia_id for a in lote} != set(entrada["familias"])):
-                raise ValueError("metadados do manifesto divergem do conteúdo")
-            registros.extend(lote)
-        anotacoes[papel] = registros
+    anotacoes = _carregar_anotacoes_manifestos(caminhos, manifestos)
+
+    retomar = bool(getattr(args, "retomar", False))
     saida = Path(args.saida)
-    if saida.exists() and (not saida.is_dir() or any(saida.iterdir())):
+    if saida.exists() and (not saida.is_dir() or (any(saida.iterdir()) and not retomar)):
         raise ValueError("diretório de saída deve estar vazio ou não existir")
 
     return {
         "preflight": bool(getattr(args, "preflight", False)),
         "autorizado": getattr(args, "autorizacao_treino", None) == "SIM",
+        "retomar": retomar,
         "config": config,
         "saida": str(args.saida),
         "treino": [str(caminho) for caminho in caminhos["treino"]],
         "desenvolvimento": [str(caminho) for caminho in caminhos["desenvolvimento"]],
         "_anotacoes": anotacoes,
-        "hashes": {"manifesto_treino": args.sha256_manifesto_treino,
-                   "manifesto_dev": args.sha256_manifesto_dev,
-                    "config": hashlib.sha256(config_bytes).hexdigest()},
+        "hashes": {
+            "manifesto_treino": args.sha256_manifesto_treino,
+            "manifesto_dev": args.sha256_manifesto_dev,
+            "config": hashlib.sha256(config_bytes).hexdigest(),
+        },
         "autoriza_gpu": getattr(args, "autoriza_gpu", False) is True,
         "_timeout_segundos": _resolver_float_nao_negativo(
             getattr(args, "timeout_segundos", None), "NLU_TIMEOUT_SEGUNDOS", padrao=None,
@@ -301,6 +343,29 @@ def principal(args, *, carregador=None, treinador=None):
     return treinador(resumo, carregador)
 
 
+def _aplicar_dropout_encoder(encoder, dropout: float | None) -> None:
+    if dropout is None:
+        return
+    import torch
+
+    valor = float(dropout)
+    config_enc = getattr(encoder, "config", None)
+    if config_enc is not None:
+        for attr in (
+            "attention_dropout",
+            "mlp_dropout",
+            "embedding_dropout",
+            "hidden_dropout_prob",
+            "attention_probs_dropout_prob",
+        ):
+            if hasattr(config_enc, attr):
+                setattr(config_enc, attr, valor)
+    if hasattr(encoder, "modules"):
+        for modulo in encoder.modules():
+            if isinstance(modulo, torch.nn.Dropout):
+                modulo.p = valor
+
+
 def _carregar_modelo(config: dict):
     from transformers import AutoModel, AutoTokenizer
 
@@ -364,6 +429,7 @@ def _treinar(resumo: dict, carregador) -> dict:
         t_carga = time.monotonic()
         _log(f"[nlu] carregando tokenizer e encoder ({config['modelo']})...")
         tokenizer, encoder = carregador(config)
+        _aplicar_dropout_encoder(encoder, config.get("encoder_dropout"))
         _log(f"[nlu] modelo carregado em {time.monotonic() - t_carga:.2f}s")
 
         _verificar_prazo(prazo_monotonic, "mover_dispositivo")
@@ -373,6 +439,8 @@ def _treinar(resumo: dict, carregador) -> dict:
             encoder,
             dimensao=encoder.config.hidden_size,
             cabecas_v5=bool(config.get("cabecas_v5", False)),
+            cabecas_v6=bool(config.get("cabecas_v6", False)),
+            usar_crf=config.get("usar_crf"),
         )
         modelo.to(dispositivo)
         if dispositivo.type == "cuda":
@@ -413,6 +481,7 @@ def _treinar(resumo: dict, carregador) -> dict:
             hashes=resumo["hashes"],
             prazo_monotonic=prazo_monotonic,
             ao_progresso=lambda etapa, _dados: monitor.marcar(etapa),
+            retomar=bool(resumo.get("retomar", False)),
         )
     finally:
         monitor.parar()
@@ -436,6 +505,7 @@ def main() -> None:
     parser.add_argument("--autorizacao-treino", default=None)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--autoriza-gpu", action="store_true")
+    parser.add_argument("--retomar", action="store_true")
     parser.add_argument("--timeout-segundos", type=float, default=None)
     parser.add_argument("--heartbeat-segundos", type=float, default=None)
     parser.add_argument("--json-completo", action="store_true")

@@ -6,21 +6,42 @@ import argparse
 import hashlib
 import io
 import json
+import math
 import tempfile
+import time
 from pathlib import Path
 from types import MappingProxyType
 
-from .avaliacao_nlu_unificado import avaliar_indices, avaliar_indices_estratificados
+from .avaliacao_nlu_unificado import (
+    avaliar_indices,
+    avaliar_indices_estratificados,
+    avaliar_seletivo_e_estratos,
+)
 from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, validar_anotacao
-from .decodificacao_nlu import LimiaresNLU
-from .inferencia_nlu import prever_entrada
+from .decodificacao_nlu import LimiaresNLU, PoliticaSeletivaNLU, calcular_confianca_saidas
+from .inferencia_nlu import inferir_preparado, prever_entrada
 from .reserva_nlu import verificar_manifesto
+from .tokens_nlu import preparar_entrada
 from .treinar_nlu_cli import validar_config
 
 _ARQUIVOS = ("config", "tokenizer", "codigo", "checkpoint", "manifesto")
-_ARQUIVOS_COMPLETOS = ("config", "tokenizer", "tokenizer_config", "special_tokens_map",
-                       "modelo_config", "codigo", "checkpoint", "manifesto")
+_ARQUIVOS_COMPLETOS = (
+    "config",
+    "tokenizer",
+    "tokenizer_config",
+    "special_tokens_map",
+    "modelo_config",
+    "codigo",
+    "checkpoint",
+    "manifesto",
+)
 _ARQUIVOS_ESTRATIFICADOS = (*_ARQUIVOS_COMPLETOS[:-2], "catalogo", "checkpoint", "manifesto")
+_VERSOES_PROTOCOLO = {
+    "1.0.0": _ARQUIVOS,
+    "1.1.0": _ARQUIVOS_COMPLETOS,
+    "1.2.0": _ARQUIVOS_ESTRATIFICADOS,
+    "1.3.0": _ARQUIVOS_ESTRATIFICADOS,
+}
 
 
 def _sha(dados: bytes) -> str:
@@ -38,6 +59,50 @@ def _ler_regular(caminho: Path) -> bytes:
     return caminho.read_bytes()
 
 
+def _validar_limiares_protocolo(objeto: dict) -> dict:
+    limiares = objeto.get("limiares")
+    try:
+        LimiaresNLU.model_validate(limiares)
+        dados_limiares = json.dumps(limiares, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    except (TypeError, ValueError) as exc:
+        raise ValueError("limiares inválidos") from exc
+    if _sha(dados_limiares) != objeto.get("sha256_limiares"):
+        raise ValueError("limiares divergentes")
+    return dict(limiares)
+
+
+def _validar_desenho_protocolo(objeto: dict) -> dict | None:
+    desenho = objeto.get("desenho_amostral")
+    if objeto.get("versao") not in {"1.2.0", "1.3.0"}:
+        return desenho
+    if (
+        not isinstance(desenho, dict)
+        or set(desenho) != {"plano", "semente", "ids_secundarios"}
+        or not isinstance(desenho["plano"], dict)
+        or type(desenho["semente"]) is not int
+        or desenho["semente"] < 0
+        or not isinstance(desenho["ids_secundarios"], list)
+        or any(not isinstance(id_, str) or not id_.strip() for id_ in desenho["ids_secundarios"])
+        or len(set(desenho["ids_secundarios"])) != len(desenho["ids_secundarios"])
+    ):
+        raise ValueError("desenho amostral inválido")
+    return desenho
+
+
+def _validar_politica_protocolo(objeto: dict) -> PoliticaSeletivaNLU | None:
+    if objeto.get("versao") != "1.3.0":
+        return None
+    politica = objeto.get("politica_seletiva")
+    try:
+        validada = PoliticaSeletivaNLU.model_validate(politica)
+        dados = json.dumps(politica, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    except (TypeError, ValueError) as exc:
+        raise ValueError("política seletiva inválida") from exc
+    if _sha(dados) != objeto.get("sha256_politica_seletiva"):
+        raise ValueError("política seletiva divergente")
+    return validada
+
+
 def verificar_congelamento(arquivos: dict[str, Path], protocolo: Path, *, sha256_protocolo: str) -> dict:
     """Verifica hashes registrados e retorna snapshots, sem desserializar pesos.
 
@@ -53,55 +118,36 @@ def verificar_congelamento(arquivos: dict[str, Path], protocolo: Path, *, sha256
     if _sha(dados_protocolo) != sha256_protocolo:
         raise ValueError("protocolo divergente")
     objeto = json.loads(dados_protocolo)
-    if not isinstance(objeto, dict) or objeto.get("versao") not in {"1.0.0", "1.1.0", "1.2.0"}:
+    if not isinstance(objeto, dict) or objeto.get("versao") not in _VERSOES_PROTOCOLO:
         raise ValueError("protocolo inválido")
-    nomes = {"1.0.0": _ARQUIVOS, "1.1.0": _ARQUIVOS_COMPLETOS,
-             "1.2.0": _ARQUIVOS_ESTRATIFICADOS}[objeto["versao"]]
+    nomes = _VERSOES_PROTOCOLO[objeto["versao"]]
     if set(arquivos) != set(nomes):
         raise ValueError("lista de artefatos incompatível")
     hashes = objeto.get("hashes")
     if not isinstance(hashes, dict) or set(hashes) != set(nomes) or not all(map(_digest_valido, hashes.values())):
         raise ValueError("hashes de artefatos inválidos")
-    limiares = objeto.get("limiares")
-    try:
-        LimiaresNLU.model_validate(limiares)
-        dados_limiares = json.dumps(limiares, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-    except (TypeError, ValueError) as exc:
-        raise ValueError("limiares inválidos") from exc
-    if _sha(dados_limiares) != objeto.get("sha256_limiares"):
-        raise ValueError("limiares divergentes")
-    desenho = objeto.get("desenho_amostral")
-    if objeto["versao"] == "1.2.0" and (
-        not isinstance(desenho, dict) or set(desenho) != {"plano", "semente", "ids_secundarios"}
-        or not isinstance(desenho["plano"], dict) or type(desenho["semente"]) is not int
-        or desenho["semente"] < 0 or not isinstance(desenho["ids_secundarios"], list)
-        or any(not isinstance(id_, str) or not id_.strip() for id_ in desenho["ids_secundarios"])
-        or len(set(desenho["ids_secundarios"])) != len(desenho["ids_secundarios"])
-    ):
-        raise ValueError("desenho amostral inválido")
+    limiares = _validar_limiares_protocolo(objeto)
+    desenho = _validar_desenho_protocolo(objeto)
+    politica = _validar_politica_protocolo(objeto)
     snapshots = {}
     for nome in nomes:
         conteudo = _ler_regular(arquivos[nome])
         if _sha(conteudo) != hashes[nome]:
             raise ValueError(f"{nome} divergente")
         snapshots[nome] = conteudo
-    return {"hashes": dict(hashes), "sha256_protocolo": sha256_protocolo, "versao_protocolo": objeto["versao"],
-            "sha256_limiares": objeto["sha256_limiares"], "_limiares": dict(limiares),
-            "_snapshots": snapshots, "_desenho": desenho}
+    return {
+        "hashes": dict(hashes),
+        "sha256_protocolo": sha256_protocolo,
+        "versao_protocolo": objeto["versao"],
+        "sha256_limiares": objeto["sha256_limiares"],
+        "_limiares": limiares,
+        "_snapshots": snapshots,
+        "_desenho": desenho,
+        "_politica_seletiva": politica,
+    }
 
 
-def avaliar_fixtures_congelado(base: Path, arquivos: dict[str, Path], protocolo: Path, *,
-                               sha256_protocolo: str, prever) -> dict:
-    """Integra preflight e matching com preditor injetado; não carrega pesos.
-
-    Para teste local, não para alegação confirmatória. O preditor só recebe
-    entrada, snapshots de modelo e limiares. Não recebe manifesto ou gabarito.
-    """
-    if not callable(prever):
-        raise ValueError("preditor é obrigatório")
-    congelado = verificar_congelamento(arquivos, protocolo, sha256_protocolo=sha256_protocolo)
-    snapshots = congelado["_snapshots"]
-    manifesto = json.loads(snapshots["manifesto"])
+def _carregar_referencias_confirmatorias(base: Path, manifesto: dict) -> list[AnotacaoNLU]:
     if not isinstance(manifesto, dict) or not isinstance(manifesto.get("arquivos"), list):
         raise ValueError("manifesto inválido")
     if any(not isinstance(e, dict) or e.get("papel") != "confirmatorio" for e in manifesto["arquivos"]):
@@ -113,49 +159,143 @@ def avaliar_fixtures_congelado(base: Path, arquivos: dict[str, Path], protocolo:
         if _sha(dados) != entrada["sha256"]:
             raise ValueError("dados alterados após verificação")
         lote = [AnotacaoNLU.model_validate_json(linha) for linha in dados.splitlines() if linha.strip()]
-        if (len({a.id for a in lote}) != len(lote) or {a.id for a in lote} != set(entrada["ids"])
-                or {a.familia_id for a in lote} != set(entrada["familias"])):
+        if (
+            len({a.id for a in lote}) != len(lote)
+            or {a.id for a in lote} != set(entrada["ids"])
+            or {a.familia_id for a in lote} != set(entrada["familias"])
+        ):
             raise ValueError("metadados do manifesto divergem dos dados")
         referencias.extend(lote)
     familias_primarias = [a.familia_id for a in referencias if a.componentes]
     if len(set(familias_primarias)) != len(familias_primarias):
         raise ValueError("família primária duplicada")
-    if congelado["versao_protocolo"] == "1.2.0":
-        from .populacao_nlu import sortear_familias
+    return referencias
 
-        catalogo = json.loads(snapshots["catalogo"])
-        desenho = congelado["_desenho"]
-        sorteadas = sortear_familias(catalogo, desenho["plano"], semente=desenho["semente"])
-        esperadas = {f["chave_semantica"]: f["decisao_indice"] for f in sorteadas}
-        observadas = {a.familia_id: min(a.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim)).decisao
-                      for a in referencias if a.componentes}
-        secundarios = {a.id for a in referencias if not a.componentes}
-        if observadas != esperadas or secundarios != set(desenho["ids_secundarios"]):
-            raise ValueError("amostra não corresponde ao sorteio pré-registrado")
-    modelo = MappingProxyType({nome: conteudo for nome, conteudo in snapshots.items()
-                               if nome not in {"manifesto", "catalogo"}})
-    limiares = MappingProxyType(congelado["_limiares"])
-    previsoes = []
-    falhas = []
+
+def _validar_sorteio_protocolo(congelado: dict, referencias: list[AnotacaoNLU]) -> tuple[dict | None, dict | None]:
+    if congelado["versao_protocolo"] not in {"1.2.0", "1.3.0"}:
+        return None, None
+    from .populacao_nlu import sortear_familias
+
+    catalogo = json.loads(congelado["_snapshots"]["catalogo"])
+    desenho = congelado["_desenho"]
+    sorteadas = sortear_familias(catalogo, desenho["plano"], semente=desenho["semente"])
+    esperadas = {f["chave_semantica"]: f["decisao_indice"] for f in sorteadas}
+    observadas = {
+        a.familia_id: min(a.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim)).decisao
+        for a in referencias
+        if a.componentes
+    }
+    secundarios = {a.id for a in referencias if not a.componentes}
+    if observadas != esperadas or secundarios != set(desenho["ids_secundarios"]):
+        raise ValueError("amostra não corresponde ao sorteio pré-registrado")
+    return catalogo, desenho
+
+
+def _percentil_ms(latencias: list[float], fracao: float) -> float | None:
+    if not latencias:
+        return None
+    ordenadas = sorted(latencias)
+    indice = min(len(ordenadas) - 1, max(0, math.ceil(fracao * len(ordenadas)) - 1))
+    return round(ordenadas[indice], 3)
+
+
+def _executar_predicoes_congeladas(
+    referencias: list[AnotacaoNLU],
+    prever,
+    modelo: MappingProxyType,
+    limiares: MappingProxyType,
+) -> tuple[list[AnotacaoNLU | None], list[float], list[dict], list[float]]:
+    previsoes: list[AnotacaoNLU | None] = []
+    confiancas: list[float] = []
+    falhas: list[dict] = []
+    latencias_ms: list[float] = []
+    com_confianca = getattr(prever, "com_confianca", None)
+
     for referencia in referencias:
         entrada = EntradaNLU.model_validate(referencia.entrada.model_dump())
+        t0 = time.perf_counter()
         try:
-            predicao = validar_anotacao(prever(entrada, modelo, limiares))
+            if callable(com_confianca):
+                pred_bruta, conf = com_confianca(entrada, modelo, limiares)
+            else:
+                pred_bruta = prever(entrada, modelo, limiares)
+                conf = 1.0 if getattr(pred_bruta, "componentes", None) else 0.0
+            predicao = validar_anotacao(pred_bruta)
             if predicao.entrada != referencia.entrada:
                 raise ValueError("entrada alterada")
         except Exception as exc:
             predicao = None
+            conf = 0.0
             falhas.append({"id": referencia.id, "tipo": type(exc).__name__})
+        latencias_ms.append((time.perf_counter() - t0) * 1000.0)
         previsoes.append(predicao)
-    resultado = {"avaliacao": avaliar_indices(referencias, previsoes), "falhas": falhas,
-            "sha256_protocolo": congelado["sha256_protocolo"],
-            "tokenizer_snapshot_completo": congelado["versao_protocolo"] in {"1.1.0", "1.2.0"},
-            "limitacoes": ["Preditor injetado, sem autenticação de execução nem custódia.",
-                           "Resultado descritivo; não é avaliação confirmatória."]}
-    if congelado["versao_protocolo"] == "1.2.0":
+        confiancas.append(float(conf))
+    return previsoes, confiancas, falhas, latencias_ms
+
+
+def avaliar_fixtures_congelado(
+    base: Path,
+    arquivos: dict[str, Path],
+    protocolo: Path,
+    *,
+    sha256_protocolo: str,
+    prever,
+) -> dict:
+    """Integra preflight e matching com preditor injetado; não carrega pesos.
+
+    Para teste local, não para alegação confirmatória. O preditor só recebe
+    entrada, snapshots de modelo e limiares. Não recebe manifesto ou gabarito.
+    """
+    if not callable(prever):
+        raise ValueError("preditor é obrigatório")
+    congelado = verificar_congelamento(arquivos, protocolo, sha256_protocolo=sha256_protocolo)
+    snapshots = congelado["_snapshots"]
+    manifesto = json.loads(snapshots["manifesto"])
+    referencias = _carregar_referencias_confirmatorias(base, manifesto)
+    catalogo, desenho = _validar_sorteio_protocolo(congelado, referencias)
+
+    modelo = MappingProxyType({
+        nome: conteudo for nome, conteudo in snapshots.items() if nome not in {"manifesto", "catalogo"}
+    })
+    limiares = MappingProxyType(congelado["_limiares"])
+    previsoes, confiancas, falhas, latencias_ms = _executar_predicoes_congeladas(
+        referencias, prever, modelo, limiares
+    )
+    resultado = {
+        "avaliacao": avaliar_indices(referencias, previsoes),
+        "falhas": falhas,
+        "sha256_protocolo": congelado["sha256_protocolo"],
+        "versao_protocolo": congelado["versao_protocolo"],
+        "tokenizer_snapshot_completo": congelado["versao_protocolo"] in {"1.1.0", "1.2.0", "1.3.0"},
+        "telemetria_execucao": {
+            "total_pedidos": len(referencias),
+            "latencia_ms_p50": _percentil_ms(latencias_ms, 0.50),
+            "latencia_ms_p95": _percentil_ms(latencias_ms, 0.95),
+        },
+        "limitacoes": [
+            "Preditor injetado, sem autenticação de execução nem custódia.",
+            "Resultado descritivo; não é avaliação confirmatória.",
+        ],
+    }
+    if congelado["versao_protocolo"] in {"1.2.0", "1.3.0"} and catalogo is not None and desenho is not None:
         resultado["finito"] = avaliar_indices_estratificados(
             catalogo, desenho["plano"], referencias, previsoes, semente=desenho["semente"]
         )["finito"]
+    if congelado["versao_protocolo"] == "1.3.0":
+        previsoes_totais = [
+            pred if pred is not None else AnotacaoNLU(
+                versao="1.0.0", id="falha-tecnica", familia_id="nao-atribuida",
+                entrada=ref.entrada, componentes=[], esclarecimento="Falha técnica de inferência.",
+            )
+            for ref, pred in zip(referencias, previsoes, strict=True)
+        ]
+        resultado["seletivo_e_estratos"] = avaliar_seletivo_e_estratos(
+            referencias,
+            previsoes_totais,
+            confiancas=confiancas,
+            politica=congelado["_politica_seletiva"],
+        )
     return resultado
 
 
@@ -198,25 +338,67 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("modelo"), dict):
         raise ValueError("checkpoint inválido: dicionário de pesos ausente")
 
-    cabecas_v5 = bool(config_treino.get("cabecas_v5", False)) or any(
-        chave.startswith("contexto_spans.") for chave in checkpoint["modelo"]
+    cabecas_v6 = bool(config_treino.get("cabecas_v6", False)) or "emb_sem_gap" in checkpoint["modelo"]
+    cabecas_v5 = (
+        bool(config_treino.get("cabecas_v5", False))
+        or cabecas_v6
+        or any(chave.startswith("contexto_spans.") for chave in checkpoint["modelo"])
     )
-    modelo = ModeloNLU(encoder, dimensao=encoder.config.hidden_size, cabecas_v5=cabecas_v5)
-    modelo.load_state_dict(checkpoint["modelo"], strict=True)
+    usar_crf = (
+        bool(config_treino["usar_crf"])
+        if "usar_crf" in config_treino
+        else any(chave.startswith("crf_bio.") for chave in checkpoint["modelo"])
+    )
+    modelo = ModeloNLU(
+        encoder,
+        dimensao=encoder.config.hidden_size,
+        cabecas_v5=cabecas_v5,
+        cabecas_v6=cabecas_v6,
+        usar_crf=usar_crf,
+    )
+    pesos_fp32 = {
+        k: (v.float() if torch.is_floating_point(v) else v)
+        for k, v in checkpoint["modelo"].items()
+    }
+    modelo.load_state_dict(pesos_fp32, strict=True)
     modelo.eval()
     limite = config_treino["limite"]
     orcamento_tokens = config_treino["orcamento_tokens"]
     decodificacao_dag = bool(config_treino.get("decodificacao_dag", False))
+    absorver_spans_ponte = bool(config_treino.get("absorver_spans_ponte", False))
+    fallback_por_componente = bool(config_treino.get("fallback_por_componente", False))
 
-    def prever(entrada: EntradaNLU, modelo_ou_limiares=None, limiares=None):
+    def _limiares_de_chamada(modelo_ou_limiares=None, limiares=None) -> LimiaresNLU:
         alvo_limiares = limiares if limiares is not None else modelo_ou_limiares
         if alvo_limiares is None:
             raise ValueError("limiares são obrigatórios para inferência")
-        limiares_validados = (
+        return (
             alvo_limiares
             if isinstance(alvo_limiares, LimiaresNLU)
             else LimiaresNLU.model_validate(dict(alvo_limiares))
         )
+
+    def prever_com_confianca(entrada: EntradaNLU, modelo_ou_limiares=None, limiares=None) -> tuple[AnotacaoNLU, float]:
+        limiares_validados = _limiares_de_chamada(modelo_ou_limiares, limiares)
+        tokens = preparar_entrada(entrada, tokenizer, limite=limite, orcamento_tokens=orcamento_tokens)
+        anotacao, saidas, spans = inferir_preparado(
+            modelo,
+            entrada,
+            tokens,
+            limiares_validados,
+            decodificacao_dag=decodificacao_dag,
+            absorver_spans_ponte=absorver_spans_ponte,
+            fallback_por_componente=fallback_por_componente,
+        )
+        conf = (
+            float(calcular_confianca_saidas(saidas, spans))
+            if (anotacao.esclarecimento is None and saidas is not None and spans)
+            else 0.0
+        )
+        return anotacao, conf
+
+    def prever(entrada: EntradaNLU, modelo_ou_limiares=None, limiares=None) -> AnotacaoNLU:
+        limiares_validados = _limiares_de_chamada(modelo_ou_limiares, limiares)
         return prever_entrada(
             modelo,
             entrada,
@@ -225,8 +407,11 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             orcamento_tokens=orcamento_tokens,
             limiares=limiares_validados,
             decodificacao_dag=decodificacao_dag,
+            absorver_spans_ponte=absorver_spans_ponte,
+            fallback_por_componente=fallback_por_componente,
         )
 
+    prever.com_confianca = prever_com_confianca
     return prever, checkpoint.get("epoca")
 
 

@@ -298,3 +298,189 @@ def test_decodificacao_dag_resolve_ciclo_pela_aresta_mais_forte():
         [(0, 1), (2, 3)],
     )
     assert conf_baixa < conf
+
+
+def test_politica_seletiva_valida_e_roteia_por_confianca_e_componentes():
+    from experiments.dataset_analitico.decodificacao_nlu import (
+        PoliticaSeletivaNLU,
+        aplicar_politica_seletiva,
+    )
+
+    with pytest.raises(ValueError):
+        PoliticaSeletivaNLU(limiar_confianca=1.2)
+    with pytest.raises(ValueError):
+        PoliticaSeletivaNLU(max_componentes_aceitos=True)
+    with pytest.raises(ValueError):
+        PoliticaSeletivaNLU(desconhecido=1)
+
+    pergunta = "Óbito em SP"
+    tokens = tokens_de(pergunta)
+    anot = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        tokens,
+        saidas(logits_bio([1, 0, 1]), logits_decisoes([0, 0]), logits_dependencias([[-10.0, -10.0], [10.0, -10.0]])),
+        LIMIARES,
+        decodificacao_dag=True,
+    )
+    pol_clar = PoliticaSeletivaNLU(limiar_confianca=0.8, max_componentes_aceitos=2, acao_fallback="clarificar")
+    aceita, meta_aceita = aplicar_politica_seletiva(anot, confianca_cadeia=0.85, politica=pol_clar)
+    assert aceita == anot
+    assert meta_aceita == {
+        "aceito_seletivo": True, "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.85, "n_componentes_original": 2,
+    }
+
+    clarificada, meta_baixa = aplicar_politica_seletiva(anot, confianca_cadeia=0.6, politica=pol_clar)
+    assert meta_baixa["aceito_seletivo"] is False
+    assert meta_baixa["motivo_roteamento"] == "baixa_confianca"
+    assert [c.decisao for c in clarificada.componentes] == ["clarificar", "clarificar"]
+    assert clarificada.componentes[1].depende_de == ["c0"]
+
+    pol_max1 = PoliticaSeletivaNLU(limiar_confianca=0.5, max_componentes_aceitos=1, acao_fallback="abster")
+    abstida, meta_comp = aplicar_politica_seletiva(anot, confianca_cadeia=0.95, politica=pol_max1)
+    assert meta_comp["aceito_seletivo"] is False
+    assert meta_comp["motivo_roteamento"] == "excesso_componentes"
+    assert abstida.componentes == []
+    assert abstida.esclarecimento is not None
+
+    _, meta_abst_mod = aplicar_politica_seletiva(abstida, confianca_cadeia=0.95, politica=pol_clar)
+    assert meta_abst_mod["motivo_roteamento"] == "absteve_modelo"
+
+
+def test_absorver_spans_ponte_transfere_dependencias_e_mantem_dag():
+    pergunta = "Casos SP com base nisso calcule"
+    tokens = tokens_de(pergunta)
+    # 6 tokens: Casos(B) SP(I) com(B) base(I) nisso(I) calcule(B)
+    bio = logits_bio([1, 2, 1, 2, 2, 1])
+    # ponte (c1='com base nisso') depende de c0; c2 ('calcule') veio sem aresta direta
+    decisoes = logits_decisoes([0, 0, 0])
+    deps = logits_dependencias([
+        [-10.0, -10.0, -10.0],
+        [10.0, -10.0, -10.0],
+        [-10.0, -10.0, -10.0],
+    ])
+    sem_abs = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        tokens,
+        saidas(bio, decisoes, deps),
+        LIMIARES,
+        decodificacao_dag=True,
+        absorver_spans_ponte=False,
+    )
+    assert [c.trecho.texto for c in sem_abs.componentes] == ["Casos SP", "com base nisso", "calcule"]
+
+    com_abs = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]),
+        tokens,
+        saidas(bio, decisoes, deps),
+        LIMIARES,
+        decodificacao_dag=True,
+        absorver_spans_ponte=True,
+    )
+    assert com_abs.esclarecimento is None
+    assert [c.trecho.texto for c in com_abs.componentes] == ["Casos SP", "calcule"]
+    assert com_abs.componentes[1].depende_de == ["c0"]
+
+
+def test_fallback_por_componente_e_margem_em_nao_executavel():
+    pergunta = "Óbito em SP"
+    tokens = tokens_de(pergunta)
+    bio = logits_bio([1, 0, 1])
+    # c0 confiante (executar), c1 incerto (< 0.5)
+    decisoes_mistas = torch.tensor([[10.0, -10.0, -10.0, -10.0], [0.1, 0.0, 0.0, 0.0]])
+    deps = logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])
+
+    global_clar = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes_mistas, deps), LIMIARES,
+        fallback_por_componente=False,
+    )
+    assert global_clar.componentes == []
+
+    gradual = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes_mistas, deps), LIMIARES,
+        fallback_por_componente=True,
+    )
+    assert [c.decisao for c in gradual.componentes] == ["executar", "clarificar"]
+
+    # Todos incertos -> esclarecimento global mesmo com fallback_por_componente=True
+    todos_incertos = torch.zeros((2, 4))
+    assert decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, todos_incertos, deps), LIMIARES,
+        fallback_por_componente=True,
+    ).componentes == []
+
+    # Aresta em zona de margem (p=0.52) cujo destino é fora_escopo não aborta quando decodificacao_dag=True
+    dec_fe = logits_decisoes([0, 2])
+    logit_amb = math.log(0.52 / 0.48)
+    deps_amb = logits_dependencias([[-10.0, -10.0], [logit_amb, -10.0]])
+    abortado = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, dec_fe, deps_amb), LIMIARES,
+        decodificacao_dag=False,
+    )
+    assert abortado.componentes == []
+    aceito_dag = decodificar(
+        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, dec_fe, deps_amb), LIMIARES,
+        decodificacao_dag=True,
+    )
+    assert [c.decisao for c in aceito_dag.componentes] == ["executar", "fora_escopo"]
+    assert aceito_dag.componentes[1].depende_de == ["c0"]
+
+
+def test_pos_decodificacao_v6_autos_preambulo_bordas_e_reducao_transitiva():
+    from experiments.dataset_analitico.decodificacao_nlu import (
+        _pos_sanear_trechos_v6,
+        _refinar_arestas_transitivas_v6,
+    )
+
+    # 1. Fusão de verbo administrativo cindido antes de " aos autos "
+    p_autos = "Junte-se aos autos o laudo medico"
+    toks_autos = tokens_de(p_autos)
+    # tokens: ["Junte", "-", "se", "aos", "autos", "o", "laudo", "medico"] -> 8 tokens
+    bio_autos = logits_bio([1, 2, 2, 0, 0, 1, 2, 2])
+    res_autos = decodificar(
+        EntradaNLU(pergunta=p_autos, historico=[]),
+        toks_autos,
+        saidas(bio_autos, logits_decisoes([0, 2]), logits_dependencias([[-10.0, -10.0], [10.0, -10.0]])),
+        LIMIARES,
+        decodificacao_dag=True,
+        absorver_spans_ponte=True,
+    )
+    assert len(res_autos.componentes) == 1
+    assert res_autos.componentes[0].trecho.texto == p_autos
+    assert res_autos.componentes[0].decisao == "fora_escopo"
+
+    # 2. Absorção de preâmbulo clínico antes de pergunta interrogativa
+    p_clin = "Paciente 68 anos: qual dose tomar?"
+    toks_clin = tokens_de(p_clin)
+    # tokens: ["Paciente", "68", "anos", ":", "qual", "dose", "tomar", "?"] -> 8 tokens
+    bio_clin = logits_bio([1, 2, 2, 0, 1, 2, 2, 2])
+    res_clin = decodificar(
+        EntradaNLU(pergunta=p_clin, historico=[]),
+        toks_clin,
+        saidas(bio_clin, logits_decisoes([2, 2]), logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])),
+        LIMIARES,
+        decodificacao_dag=True,
+        absorver_spans_ponte=True,
+    )
+    assert [c.trecho.texto for c in res_clin.componentes] == ["qual dose tomar"]
+
+    # 3. Normalização canônica v6 de bordas (_pos_sanear_trechos_v6)
+    p_borda = "Informe os casos e com base nisso, calcule a media"
+    ent_borda = EntradaNLU(pergunta=p_borda, historico=[])
+    i_casos = p_borda.index("os casos")
+    f_casos = i_casos + len("os casos")
+    i_ponte = p_borda.index("com base nisso, calcule a media")
+    saneados = _pos_sanear_trechos_v6(
+        ent_borda,
+        [(i_casos, f_casos, "os casos"), (i_ponte, len(p_borda), p_borda[i_ponte:])],
+    )
+    assert [t[2] for t in saneados] == ["Informe os casos", "calcule a media"]
+
+    # 4. Redução transitiva seletiva sem pista vs recuperação de losango em letalidade
+    trechos_sem_pista = [(0, 10, "busque A"), (12, 22, "filtre B"), (24, 34, "liste B")]
+    probs_podar = torch.tensor([[0.0, 0.0, 0.0], [0.95, 0.0, 0.0], [0.72, 0.95, 0.0]])
+    assert _refinar_arestas_transitivas_v6(trechos_sem_pista, [(1, 0), (2, 0), (2, 1)], probs_podar) == [(1, 0), (2, 1)]
+
+    trechos_letal = [(0, 10, "busque A"), (12, 22, "apure obitos"), (24, 45, "calcule a letalidade")]
+    probs_rec = torch.tensor([[0.0, 0.0, 0.0], [0.95, 0.0, 0.0], [0.35, 0.95, 0.0]])
+    assert _refinar_arestas_transitivas_v6(trechos_letal, [(1, 0), (2, 1)], probs_rec) == [(1, 0), (2, 0), (2, 1)]
