@@ -9,6 +9,50 @@
 
 ## Índice de decisões
 
+### Fechamento da revisão arquitetural
+
+- **Apuração/síntese:** o SSE analítico entrega `inicio` e os cartões antes
+  da síntese. O JSON compõe as mesmas fases; o `fim` preserva resposta, selo
+  e guard. Fechamento antecipado do gerador não inicia a síntese.
+  Evidência: `tests/test_stream_analitico_fases.py`, sem limiares temporais.
+- **Reuso por requisição:** análise lexical, contexto reconstruído e mesclas
+  são reutilizados por uma instância privada, com cópias profundas. Texto e
+  modo normal/elíptico distinguem as análises; histórico efetivo distingue
+  contexto e mesclas. Não há cache global contextual. No caso «E em 2023?»
+  após «Quantos casos de mulheres em 2022?», as chamadas lexicais passaram
+  de 10 a frio/8 a quente na auditoria inicial para **3/3**, uma por chave.
+  Isso mede chamadas, não redução de latência.
+  Evidência: `tests/test_reuso_analise_request.py`.
+- **Compatibilidade de consultas:** estado e resolvedor usam um único
+  empacotador, com snapshots isolados e roundtrip do contrato canônico
+  testado. Os acessores legados continuam disponíveis; não são uma visão
+  sincronizada para mutações em atributos privados como `filtros._f`.
+  Não foi realizada uma migração geral do esquema `QuerySpec`.
+- **Imports:** reexports sob demanda evitam carregar RAG ao importar o
+  pacote ou a NLU. Migração autorizada: a factory deve ser importada de
+  `epidemai.pipeline`, não da raiz do pacote; ver README.
+  Evidência: `tests/test_imports_publicos.py`, em subprocessos isolados.
+- **Ferramentas:** corrigidos os comandos de `experiments/groundtruth.py`.
+  MonoPTT5 foi identificado como comparação histórica manual e preservado.
+  OpenVINO, a semântica legada experimental e os módulos de treino/avaliação
+  permanecem por terem consumidores reais; ausência de callers automáticos
+  não é prova de ausência de uso manual.
+- **Dependências:** `soupsieve` transitivo, fornecido por `beautifulsoup4`,
+  atualizado no lock de 3.0.4 para **4.0**, sem novas dependências nem troca
+  de registry. Corrige [GHSA-mmhr-3c5m-f64f](https://github.com/facelessuser/soupsieve/security/advisories/GHSA-mmhr-3c5m-f64f).
+  `make audit` não encontrou vulnerabilidades conhecidas após a atualização;
+  o pacote local e os wheels CPU de torch/torchvision não são auditáveis
+  nessa consulta PyPI e continuam explicitamente excluídos pelo auditor.
+- **Validação conjunta:** `make lint`, `make arquitetura`, `make format-check`,
+  `make type-check`, `make test-fast`, `make audit`, `make verificar-testes`
+  e `uv build` passaram. A suíte completa também passou em Python **3.12.13**
+  num ambiente isolado: **1.467 passed, 1 xfailed**. O wheel foi inspecionado:
+  contém o helper request-scoped, não contém `experiments/` nem dados, e
+  permite importar a NLU sem carregar o RAG.
+
+Este fechamento cobre os achados dessa revisão, não todas as medições e
+decisões históricas registradas abaixo.
+
 O que está **adotado** hoje, e onde está a medição que sustenta:
 
 | decisão | onde | efeito medido |
@@ -6971,4 +7015,3 @@ Investigar se o modelo tri-híbrido **LiquidAI LFM3-1.7B** (convoluções curtas
 - **Gemma-4-E2B permanece como o modelo oficial de produção:**
   1. O co-design vertical da Google (Gemma + LiteRT-LM + kernels XNNPACK AVX-VNNI + MTP embutido) entrega geração 2,43 s mais rápida por consulta e prefill 2,4× superior em CPU x86.
   2. O LFM3-1.7B é notável pelo tamanho compacto em disco (1,02 GB vs 2,59 GB), mas a ausência de speculative decoding nativo e a imaturidade de microkernels SIMD para convoluções 1D em compiladores abertos limitam seu throughput prático em CPU.
-
