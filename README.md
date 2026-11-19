@@ -93,6 +93,27 @@ Essa integração conservadora pode recusar formulações antes aceitas.
 Falha técnica de carregamento/inferência retorna HTTP 503, não uma resposta RAG
 numérica substituta. REST e SSE compartilham o mesmo plano por requisição.
 
+No SSE analítico, a apuração determinística entrega `inicio` e os deltas dos
+cartões antes de chamar a síntese. A síntese só é enviada após o `ClaimsGuard`;
+o evento `fim` conserva a resposta, o selo e o guard da execução JSON.
+Fechar o gerador antes dessa fase evita iniciar a síntese. Essa ordem não
+estabelece uma garantia de latência: a consulta ao banco antecede `inicio`.
+
+A composição reutiliza análises lexicais e mesclas somente durante a
+requisição, com cópias isoladas. O modo normal e o elíptico têm chaves distintas;
+as verificações de escopo continuam sendo aplicadas a cada componente.
+
+### Imports Python
+
+Importar `epidemai` ou `epidemai.nlu` não inicializa a cadeia RAG. Os reexports
+de classes e configurações são carregados quando acessados.
+
+**Migração:** a função antes importada por `from epidemai import pipeline`
+agora deve ser importada por `from epidemai.pipeline import pipeline`.
+O nome `epidemai.pipeline` identifica o módulo; o import antigo não falha
+imediatamente, mas retorna um módulo, não uma função chamável.
+Os endpoints REST não mudaram.
+
 ## Rodar
 
 O caminho é `make` — ele espera cada peça ficar pronta em vez de prometer um

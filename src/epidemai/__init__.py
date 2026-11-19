@@ -19,12 +19,40 @@ Rodar o serviço:
 
 __version__ = "0.2.0"
 
-from .config import Settings, settings
-from .context import ContextBlock, build_context
-from .guard import CitationGuard, GuardVerdict
-from .llm_client import LlmClient, LlmIndisponivel
-from .pipeline import RagPipeline, pipeline
-from .retrieval import Retriever, SearchHit
+from importlib import import_module
+
+_EXPORTS = {
+    "Settings": "config",
+    "settings": "config",
+    "ContextBlock": "context",
+    "build_context": "context",
+    "CitationGuard": "guard",
+    "GuardVerdict": "guard",
+    "LlmClient": "llm_client",
+    "LlmIndisponivel": "llm_client",
+    "RagPipeline": "pipeline",
+    "Retriever": "retrieval",
+    "SearchHit": "retrieval",
+}
+
+
+def __getattr__(name: str):
+    """Resolve exports sem inicializar o RAG ao importar o pacote.
+
+    A factory deve ser importada de ``epidemai.pipeline``; no pacote,
+    ``pipeline`` designa somente o submódulo, sem sombra por reexport.
+    """
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = import_module(f".{module_name}", __name__)
+    value = getattr(module, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(__all__))
 
 __all__ = [
     "CitationGuard",
@@ -37,6 +65,5 @@ __all__ = [
     "SearchHit",
     "Settings",
     "build_context",
-    "pipeline",
     "settings",
 ]

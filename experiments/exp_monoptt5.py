@@ -1,6 +1,9 @@
 """
 MonoPTT5 — reranker T5 para português
 =====================================
+Comparação histórica standalone, não integrada ao runtime. Mantida para
+reprodução manual; sua execução pode baixar pesos e requer índice e gabarito.
+
 Não é um CrossEncoder do sentence-transformers: é T5ForConditionalGeneration.
 O pipeline é o do MonoT5 original (Castelvecchi et al. 2021):
 

@@ -15,8 +15,13 @@ Aqui o gabarito é montado por LEITURA: junta-se o gabarito antigo com o
 que cada sistema recuperou e o humano decide. O script só prepara o
 material e grava a decisão; ele não decide o que é resposta.
 
-    python -m epidemai.groundtruth --preparar   -> imprime a tabela
-    python -m epidemai.groundtruth --gravar f.json
+Ferramenta experimental/manual, fora do pacote de produção. Na raiz do repo:
+
+    PYTHONPATH=src:experiments uv run --locked --all-extras python -m groundtruth --preparar data/perguntas_dominio.json
+    PYTHONPATH=src:experiments uv run --locked --all-extras python -m groundtruth --decisoes f.json
+
+``--preparar`` imprime a tabela e grava o pool; ``--decisoes`` grava o
+gabarito revisado. Consulte ``--help`` para caminhos de entrada e saída.
 """
 from __future__ import annotations
 
