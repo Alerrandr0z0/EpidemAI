@@ -19,7 +19,11 @@
   fontes/guia/desenho congelados, perda e casos de conformidade registrados.
   Grade 54+2 reconciliada; origem do limiar posterior v6 permanece não demonstrada.
   Revisão externa registrada em 180/300; não alegar cobertura integral.
-- Próxima etapa: E1, contrato K5 com regressão K4; v7 ainda não treinado.
+- [E1 concluída](superpowers/reports/nlu-v7-e1-k5.md):
+  contrato K5 `2.0.0`, treino/decoder/loss e avaliação versionados; K4 preservado.
+  Suíte completa 1.739 passed + 1 xfailed anterior; audit/build aprovados.
+  Complexidade continua com reprovações anteriores, sem aumento.
+- Próxima etapa: E2, revisão cega K5 do corpus; v7 ainda não treinado.
   Não ampliar o roteador temporário, implementar DAG runtime ou integrar PET-SAUDE.
   Cada etapa concluída/verificada terá seu commit.
 

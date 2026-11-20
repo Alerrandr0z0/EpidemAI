@@ -1,17 +1,19 @@
 """Serviço offline: saída NLU não constitui autorização para executar SQL."""
 
-from dataclasses import dataclass
 import hashlib
 import io
 import math
-from pathlib import Path
 import threading
+from dataclasses import dataclass
+from pathlib import Path
 
 import torch
 
-from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU
+from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, decisoes_para_versao
 from .decodificacao_nlu import (
-    LimiaresNLU, PoliticaSeletivaNLU, aplicar_politica_seletiva,
+    LimiaresNLU,
+    PoliticaSeletivaNLU,
+    aplicar_politica_seletiva,
     calcular_confianca_saidas,
 )
 from .inferencia_nlu import inferir_preparado
@@ -28,6 +30,44 @@ def carregar_pesos_verificados(checkpoint: Path, sha256: str) -> dict:
     if not isinstance(pesos, dict) or not isinstance(pesos.get("modelo"), dict):
         raise ValueError("checkpoint inválido: dicionário de pesos ausente")
     return pesos
+
+
+def validar_config_contrato(config: dict, estado: dict, revisao: str) -> str:
+    """Rejeita metadados ou cabeça incompatíveis antes de carregar o encoder."""
+    versao = config.get("versao_contrato", "1.0.0")
+    classes = decisoes_para_versao(versao)
+    if versao == "2.0.0" and "classes_decisao" not in config:
+        raise ValueError("K5 exige classes_decisao explícitas e ordenadas")
+    if "classes_decisao" in config and tuple(config["classes_decisao"]) != classes:
+        raise ValueError("classes_decisao incompatíveis ou fora de ordem")
+    if "revisao" in config and config["revisao"] != revisao:
+        raise ValueError("revisão da configuração divergente")
+    for chave, ndim in (("decisao.weight", 2), ("decisao.bias", 1)):
+        tensor = estado.get(chave)
+        if not isinstance(tensor, torch.Tensor) or tensor.ndim != ndim or tensor.shape[0] != len(classes):
+            raise ValueError(f"pesos {chave} incompatíveis com versão {versao}")
+    return versao
+
+
+def validar_metadata_checkpoint(pesos: dict, config: dict, revisao: str) -> str:
+    """Compara só a semântica das colunas, não parâmetros de seleção/execução."""
+    versao = validar_config_contrato(config, pesos["modelo"], revisao)
+    embedded = pesos.get("config", {})
+    if not isinstance(embedded, dict):
+        raise ValueError("config do checkpoint deve ser dicionário")
+    if versao == "2.0.0" and not all(
+        chave in embedded for chave in ("versao_contrato", "classes_decisao")
+    ):
+        raise ValueError("checkpoint K5 exige versão e classes_decisao explícitas")
+    if "versao_contrato" in embedded and embedded["versao_contrato"] != versao:
+        raise ValueError("versão do checkpoint divergente")
+    if "classes_decisao" in embedded and embedded["classes_decisao"] != list(
+        decisoes_para_versao(versao)
+    ) and embedded["classes_decisao"] != decisoes_para_versao(versao):
+        raise ValueError("classes_decisao do checkpoint divergentes")
+    if "revisao" in embedded and embedded["revisao"] != revisao:
+        raise ValueError("revisão do checkpoint divergente")
+    return versao
 
 
 @dataclass(frozen=True)
@@ -53,6 +93,7 @@ class ServicoNLU:
             if type(config.get(chave)) is not int or config[chave] <= 0:
                 raise ValueError(f"{chave} deve ser inteiro positivo")
         pesos = carregar_pesos_verificados(checkpoint, sha256_checkpoint)
+        versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
         from transformers import AutoConfig, AutoModel, AutoTokenizer
 
         offline = dict(local_files_only=True, revision=revisao, trust_remote_code=False)
@@ -70,6 +111,7 @@ class ServicoNLU:
         self._modelo = ModeloNLU(
             encoder, dimensao=encoder.config.hidden_size,
             cabecas_v5=v5, cabecas_v6=v6, usar_crf=crf,
+            versao_contrato=versao_contrato,
         )
         self._modelo.load_state_dict({
             k: v.float() if torch.is_floating_point(v) else v for k, v in estado.items()

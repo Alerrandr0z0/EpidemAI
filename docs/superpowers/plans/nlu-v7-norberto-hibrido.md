@@ -2,8 +2,9 @@
 
 ## Estado e objetivo
 
-**Estado:** E0 concluída, com limitações históricas declaradas; próxima etapa E1.
-Contrato v7, corpus e treinamento ainda não implementados.
+**Estado:** E0 e E1 concluídas; próxima etapa E2.
+Contrato K5 implementado, com regressão K4 e limitações de verificação declaradas.
+Corpus v7 e treinamento NorBERTo real ainda não realizados.
 Nenhuma métrica deste plano é resultado v7.
 
 **Prioridade determinada pelo usuário:** treinar o NorBERTo para atacar o
@@ -170,15 +171,21 @@ não resolvidas, mas não substituídas por declarações de reprodução exata.
 
 ### E1 — Contrato K5 e caminho de treinamento
 
-- [ ] Introduzir contrato v7 explicitamente versionado; proposta inicial `2.0.0`.
-- [ ] Parametrizar K e ordem de classes no modelo, treino, loss, decoder e avaliador.
+- [x] Introduzir contrato v7 explicitamente versionado; implementado `2.0.0`.
+- [x] Parametrizar K e ordem de classes no modelo, treino, loss, decoder e avaliador.
   Não basta alterar uma constante: há validações K4 fixas no código atual.
-- [ ] Preservar leitura/reprodução K4; rejeitar config, pesos e rótulos incompatíveis.
-- [ ] Registrar contrato, configuração, revisão/tokenizer, classes e hashes no artefato.
-- [ ] Revisar políticas que hoje tratam apenas `executar`, incluindo margem das
+- [x] Preservar leitura/reprodução K4; rejeitar config, pesos e rótulos incompatíveis.
+- [x] Registrar contrato, configuração, revisão/tokenizer, classes e hashes no artefato.
+- [x] Revisar políticas que hoje tratam apenas `executar`, incluindo margem das
   arestas: dependências documentais não podem receber tratamento acidentalmente fraco.
-- [ ] Testar forward/loss/backprop K5, offsets Unicode, DAG, decisões e abstenção.
-- [ ] Provar import da NLU sem SQL/RAG e sem loaders experimentais.
+- [x] Testar forward/loss/backprop K5, offsets Unicode, DAG, decisões e abstenção.
+- [x] Provar import da NLU sem SQL/RAG e sem loaders experimentais.
+
+Fechamento: [implementação e evidências E1](../reports/nlu-v7-e1-k5.md).
+Suíte completa: 1.739 passed e 1 xfailed preexistente; audit/build aprovados.
+`make complexidade` continua reprovado nos mesmos blocos do HEAD, sem aumento.
+O primeiro conjunto de avaliação teve RED retrospectivo; correções posteriores
+têm RED/GREEN cronológico. Nenhum treino real ou migração HTTP foi feito.
 
 **Escopo provável:** `src/epidemai/nlu/` e consumidores de treino/avaliação em
 `experiments/dataset_analitico/`. Não migrar HTTP nesta etapa.
@@ -381,7 +388,7 @@ aceitar mudanças futuras.
 
 ## 7. Regra de encerramento e próximo passo
 
-Próxima ação: **E1**, seguida por E2; o pacote e corpus validados liberam E3.
+Próxima ação: **E2**; o pacote e corpus validados liberam E3.
 O sucesso inicial é um treino v7 auditável, mesmo que o resultado reprove promoção.
 Não declarar DAG executável, preservação de parâmetros ou remoção de confirmação
 apenas porque o modelo passou a reconhecer `documental`.

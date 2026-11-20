@@ -26,10 +26,11 @@ from .contrato_nlu_unificado import (
     EntradaNLU,
     Fechado,
     Trecho,
+    decisoes_para_versao,
     validar_anotacao,
 )
-from .pedidos_mistos import Componente, PedidoMisto
 from .grafos_nlu import ordenar_dependencias
+from .pedidos_mistos import Componente, PedidoMisto
 
 MSG_ESTRUTURA = "Não foi possível interpretar a estrutura do pedido; reformule ou detalhe os componentes."
 MSG_EXCESSO = "A entrada excede o orçamento aprovado; reduza o histórico ou detalhe o pedido."
@@ -169,9 +170,9 @@ def aplicar_politica_seletiva(
     }
 
 
-def _clarificar(entrada: EntradaNLU, mensagem: str) -> AnotacaoNLU:
+def _clarificar(entrada: EntradaNLU, mensagem: str, versao_contrato: str = "1.0.0") -> AnotacaoNLU:
     return AnotacaoNLU(
-        versao="1.0.0", id="predicao", familia_id="nao_atribuida",
+        versao=versao_contrato, id="predicao", familia_id="nao_atribuida",
         entrada=entrada, componentes=[], esclarecimento=mensagem,
     )
 
@@ -574,8 +575,9 @@ def _decodificar_decisoes(
     *,
     indices_ignorados: set[int],
     fallback_por_componente: bool,
+    versao_contrato: str = "1.0.0",
 ) -> list[int]:
-    if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (quantidade, 4):
+    if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (quantidade, len(decisoes_para_versao(versao_contrato))):
         raise ValueError(MSG_ESTRUTURA)
     probabilidades = torch.softmax(decisoes, dim=-1)
     if not torch.isfinite(probabilidades).all():
@@ -605,7 +607,7 @@ def _deve_checar_margem_aresta(
         return True
     if indices_ignorados and dependente in indices_ignorados:
         return False
-    if classes_decisao is not None and DECISOES[classes_decisao[dependente]] != "executar":
+    if classes_decisao is not None and classes_decisao[dependente] not in (0, 4):
         return False
     return True
 
@@ -744,12 +746,14 @@ def decodificar(
     decodificacao_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
+    versao_contrato: str = "1.0.0",
 ) -> AnotacaoNLU:
     """Converte saídas do modelo em anotação ou esclarecimento conservador."""
+    decisoes_contrato = decisoes_para_versao(versao_contrato)
     try:
         spans = extrair_spans(entrada, tokens, saidas.get("bio"), limiares)
     except ValueError as erro:
-        return _clarificar(entrada, str(erro))
+        return _clarificar(entrada, str(erro), versao_contrato)
     mapa = sorted((item for bloco in tokens["mapa_tokens"] for item in bloco if item is not None),
                   key=lambda item: item["global"])
     trechos = [(mapa[i]["inicio"], mapa[j - 1]["fim"],
@@ -767,6 +771,7 @@ def decodificar(
             limiares,
             indices_ignorados=indices_ponte,
             fallback_por_componente=fallback_por_componente,
+            versao_contrato=versao_contrato,
         )
         dependencias = _matriz(saidas.get("dependencias"))
         quantidade = len(trechos)
@@ -794,7 +799,7 @@ def decodificar(
             absorver_spans_ponte=absorver_spans_ponte,
         )
     except ValueError as erro:
-        return _clarificar(entrada, str(erro))
+        return _clarificar(entrada, str(erro), versao_contrato)
 
     componentes = []
     for indice, (char_inicio, char_fim, texto) in enumerate(trechos):
@@ -808,12 +813,12 @@ def decodificar(
             trecho=Trecho(
                 fonte="pergunta", inicio=char_inicio, fim=char_fim, texto=texto,
             ),
-            decisao=DECISOES[classes[indice]],
+            decisao=decisoes_contrato[classes[indice]],
             depende_de=depende_de,
         ))
 
     return AnotacaoNLU(
-        versao="1.0.0", id="predicao", familia_id="nao_atribuida",
+        versao=versao_contrato, id="predicao", familia_id="nao_atribuida",
         entrada=entrada, componentes=componentes, esclarecimento=None,
     )
 
@@ -821,6 +826,9 @@ def decodificar(
 def para_pedido_misto(previsao: AnotacaoNLU) -> PedidoMisto:
     if not isinstance(previsao, AnotacaoNLU):
         raise ValueError("previsão deve ser AnotacaoNLU")
+    previsao = validar_anotacao(previsao)
+    if any(c.decisao == "documental" for c in previsao.componentes):
+        raise ValueError("PedidoMisto histórico não suporta decisão documental")
     return PedidoMisto(
         texto=previsao.entrada.pergunta,
         componentes=[
