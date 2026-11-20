@@ -9,6 +9,16 @@
 
 ## Índice de decisões
 
+### NLU v7 — prioridade ativa: treinamento do NorBERTo
+
+- [Plano executável](superpowers/plans/nlu-v7-norberto-hibrido.md):
+  contrato K5, corpus revisado/segregado, treino conjunto e avaliação congelada.
+- [Fundamentação e auditoria v6](superpowers/specs/nlu-v7-fundamentacao.md):
+  fontes locais, déficits medidos, lacunas e pesquisa primária de 2022–2025.
+- Próxima etapa: E0, congelamento metodológico; v7 ainda não treinado.
+  Não ampliar o roteador temporário, implementar DAG runtime ou integrar PET-SAUDE.
+  Cada etapa concluída/verificada terá seu commit.
+
 ### Correção do roteamento — primeira fatia documental
 
 - [Implementação e avaliação NLU](superpowers/reports/roteamento-documental-primeira-fatia.md):
@@ -19,6 +29,7 @@
   documental nem presumir que `executar` autoriza uma operação externa.
 - Esta fatia não resolve todas as formulações nem o atrito da confirmação
   obrigatória nas consultas de dados; esses limites permanecem explícitos.
+- Sua ampliação está congelada: a prioridade seguinte é treinar a NLU v7.
 
 ### Separação de responsabilidades — plano aceito
 

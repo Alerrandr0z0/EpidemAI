@@ -1,0 +1,383 @@
+# Plano executável — NLU v7: NorBERTo documental, analítico e misto
+
+## Estado e objetivo
+
+**Estado:** formalização concluída; contrato v7, corpus e treinamento ainda não
+implementados. Nenhuma métrica deste plano é resultado v7.
+
+**Prioridade determinada pelo usuário:** treinar o NorBERTo para atacar o
+roteamento e a decomposição, não ampliar rotas temporárias descartáveis.
+Cada etapa concluída e verificada terá seu commit, sem alterações alheias.
+PET-SAUDE permanece fora do escopo, inclusive alterações naquele repositório.
+
+Objetivo: ajustar conjuntamente o encoder e as cabeças para decompor perguntas,
+atribuir cinco decisões por componente e prever dependências. O modelo interpreta;
+não autoriza execução, não conhece SQL do provedor e não substitui o RAG.
+
+Este é o plano ativo da evolução NLU. Os planos v1–v6 permanecem históricos.
+O desacoplamento já entregue continua sendo uma restrição arquitetural, não uma
+justificativa para restaurar o resolvedor analítico antigo.
+
+Documentos de apoio:
+
+- [Fundamentação, metodologia v6 e pesquisa recente](../specs/nlu-v7-fundamentacao.md).
+- [Primeira fatia documental já entregue](../reports/roteamento-documental-primeira-fatia.md).
+- [Contrato atual de consultas externas](../../integracoes-consultas.md).
+
+## 1. Escopo e decisões fixadas
+
+### Incluído nesta rodada
+
+1. Guia de anotação e contrato versionado K5, compatível com reprodução K4.
+2. Corpus sintético fundamentado no acervo local, revisado cegamente por IA.
+3. Separação por famílias/raízes de geração, calibração e reserva custodiada.
+4. Fine-tuning conjunto do **Itau-Unibanco/NorBERTo-base**.
+5. Diagnóstico dos déficits v6 e avaliação reproduzível do baseline v7.
+6. Ablação pequena do decoder; outras melhorias somente após diagnóstico.
+
+### Não é pré-requisito do treino
+
+- Executor DAG híbrido, paralelismo, síntese unificada ou mudanças no frontend.
+- Verificador neural adicional, refinamento entre arestas ou fallback Gemma.
+- Retreinar outro encoder ou comparar NorBERTo com DeBERTinha nesta rodada.
+- Homologação do acervo operacional, deployment ou execução automática de dados.
+
+### Restrições permanentes
+
+- Não expandir `_documental_direto`; mantê-lo congelado até substituição validada.
+- Não remapear `fora_escopo` para documental.
+- Não importar `experiments/` em produção nem copiar o runtime NLU para lá.
+- Não reconectar `composicao_nlu`/`parametrizacao`/SQL SRAG ao caminho HTTP.
+- Capacidades, regras de negócio, autorização e consultas pertencem ao provedor.
+- Manter confirmação atual até uma avaliação específica justificar outra política.
+  Nenhuma métrica de NLU, isoladamente, autoriza remover esse controle.
+- Não usar dados de pacientes ou perguntas privadas na geração do corpus.
+
+## 2. Semântica e convenções que o corpus deve fixar
+
+Ordem de rótulos v7: `executar`, `clarificar`, `fora_escopo`,
+`nao_respondível`, `documental`. Os quatro índices antigos não mudam.
+
+| Decisão | Significado |
+|---|---|
+| executar | Pedido analítico candidato à resolução; não é permissão para GET/SQL |
+| documental | Pedido cuja resposta requer evidência documental |
+| clarificar | Informação ausente ou ambiguidade relevante que o usuário pode resolver |
+| fora_escopo | Pedido fora do escopo declarado no guia, não simplesmente fora do catálogo |
+| nao_respondível | Impossibilidade justificada pelas regras de anotação, não falha técnica |
+
+O guia deve conter exemplos limítrofes e razões explícitas. Ausência de operação
+no deployment, indisponibilidade da fonte e falta de evidência recuperada são
+estados posteriores, não mudanças automáticas do rótulo semântico.
+
+- Perguntas mistas têm decisões por componente; não recebem uma sexta classe.
+- Componentes contíguos e não sobrepostos, ancorados na pergunta original.
+  Filtros não viram componentes separados; histórico é contexto, não ouro.
+- Offsets são pontos de código Python. Normalização não altera a entrada anotada.
+- `A.depende_de = [B]` significa **A depende de B**; B executaria primeiro.
+  Diagramas de fluxo devem declarar a convenção se usarem setas invertidas.
+- Ordem textual não determina precedência; referências posteriores são elegíveis.
+- Arestas analítico↔documental são permitidas quando a pergunta as exige.
+- Ciclos, referências ausentes, IDs repetidos e autodependências são inválidos.
+- Trechos não representáveis e ambiguidades não serão descartados para melhorar
+  métricas: terão esclarecimento global e estrato de avaliação próprio.
+- O limite inicial é quatro componentes. Perguntas acima dele testam o fallback,
+  não recebem cortes arbitrários nem promessa de generalização ilimitada.
+
+**Separar intenção de incerteza:** `clarificar` ouro descreve o pedido.
+Abstenção do modelo sobre um pedido claro é limitação do modelo. Registrar ambas
+separadamente na avaliação, mesmo que a interface ainda use envelope semelhante.
+
+## 3. Fontes locais e geração do corpus
+
+Originais: `docs/*.pdf`. Texto de trabalho: `data/cache/md/*.md`.
+Acervo confirmado: GVS volumes 1–3, **6ª edição revisada, 2024**; Guia de
+Vigilância Integrada da Covid-19, Influenza e outros Vírus Respiratórios,
+**1ª edição, 2024**. Não usar a referência equivocada “volume único, 2023”.
+O dicionário de dados local pode orientar terminologia, não introduzir esquema
+SQL no contrato do modelo.
+
+Registrar documento, edição, hash PDF/Markdown, seção e página conferível no PDF.
+Não presumir que Markdown preserva páginas, tabelas ou posologias. A fonte
+fundamenta o cenário; não é uma resposta a ser memorizada pelo encoder.
+
+### Processo de geração
+
+1. Definir cenário, componentes, decisões e dependências pretendidas.
+2. Produzir pergunta/histórico e variantes linguísticas fundamentadas.
+3. Outro contexto reconstruir a interpretação sem ver a anotação inicial.
+4. Confrontar pergunta e estrutura; corrigir ou colocar em quarentena.
+5. Validar estrutura e tokenização; registrar hashes e proveniência.
+
+O grafo planejado não vira ouro automaticamente: a pergunta precisa realmente
+expressá-lo. Identificadores distintos não comprovam independência semântica.
+
+Manter `v6/` e reservas anteriores imutáveis. No novo corpus, revisar referências
+históricas afetadas pela classe documental; não converter todos os `fora_escopo`.
+Registrar migrações por ID, motivo e digest. Não incorporar perguntas confirmatórias
+antigas ao treino nem consultar seus textos para construir exemplos novos.
+
+### Matriz inicial de cobertura, não prevalência
+
+- Meta de planejamento: cerca de 4.000 perguntas e 40 eixos/famílias temáticas
+  novas. Não confundir eixos, templates, famílias independentes e componentes.
+- Distribuição inicial de 1/2/3/4 componentes: 20/30/30/20%.
+- Cruzar quantidade com decisão, topologia, histórico, negação, elipse,
+  referência posterior, posição textual e estilo/persona.
+- Incluir convergência, divergência, distratores e componentes independentes.
+- Incluir contrastes mínimos que mudam somente uma referência/dependência.
+  Todas as variantes do mesmo cenário ficam na mesma partição.
+- Reservar combinações estruturais inéditas, não somente personas inéditas.
+- Exemplos de outros domínios são testes semânticos, não novas integrações.
+- Não classificar automaticamente relato pessoal como pedido normativo, nem
+  “medicamento sem registro” como impossibilidade de resposta. Aplicar o guia.
+
+Tamanhos e proporções serão congelados após inventário, antes de treinar.
+Não alegar balanceamento sem contar decisões por componente e por pergunta.
+
+## 4. Sequência de execução e gates
+
+Cada etapa tem um responsável de implementação e outro de verificação quando
+houver delegação. O orquestrador reconcilia os artefatos e faz o commit.
+
+### E0 — Congelamento metodológico e reprodução v6
+
+- [ ] Inventariar fontes locais e regras de anotação, incluindo casos de fronteira.
+- [ ] Reconciliar a grade de 54 limiares do pacote Colab com os 56 da configuração
+  v6 atual; registrar origem e momento da escolha, sem reescrever o passado.
+- [ ] Investigar a cobertura de revisão de `dev_extra`: 180 registros para 300 casos.
+- [ ] Fixar unidades, splits, metas, sementes, orçamento e ambiente de execução.
+- [ ] Definir a perda seletiva estrita v7: unidade de aceitação, evento de erro,
+  numerador/denominador, omissões e abstenções. Não confundir índice com pergunta.
+- [ ] Registrar baseline v6, seu checkpoint e limites da comparação.
+
+**Artefatos:** `v7/guia_anotacao.md`, `v7/fontes.json`, desenho experimental e
+relatório de reconciliação em `docs/superpowers/reports/`.
+Nada de reserva selada será aberto para essa reconciliação.
+
+**Aceite:** distinção explícita entre evidência, lacuna e hipótese; contagens,
+hashes e links verificados. As lacunas históricas podem ser documentadas como
+não resolvidas, mas não substituídas por declarações de reprodução exata.
+**Commit:** `docs(nlu): freeze v7 annotation and evaluation design`.
+
+### E1 — Contrato K5 e caminho de treinamento
+
+- [ ] Introduzir contrato v7 explicitamente versionado; proposta inicial `2.0.0`.
+- [ ] Parametrizar K e ordem de classes no modelo, treino, loss, decoder e avaliador.
+  Não basta alterar uma constante: há validações K4 fixas no código atual.
+- [ ] Preservar leitura/reprodução K4; rejeitar config, pesos e rótulos incompatíveis.
+- [ ] Registrar contrato, configuração, revisão/tokenizer, classes e hashes no artefato.
+- [ ] Revisar políticas que hoje tratam apenas `executar`, incluindo margem das
+  arestas: dependências documentais não podem receber tratamento acidentalmente fraco.
+- [ ] Testar forward/loss/backprop K5, offsets Unicode, DAG, decisões e abstenção.
+- [ ] Provar import da NLU sem SQL/RAG e sem loaders experimentais.
+
+**Escopo provável:** `src/epidemai/nlu/` e consumidores de treino/avaliação em
+`experiments/dataset_analitico/`. Não migrar HTTP nesta etapa.
+Preservar CRF, pooling/contexto de spans e arquitetura relacional v6 como baseline.
+Não adicionar novos flags de arquitetura sem necessidade comprovada.
+
+**Aceite:** TDD RED/GREEN; K4 continua válido; incompatibilidades falham explicitamente;
+K5 treina e decodifica exemplos minúsculos offline com cinco classes.
+**Commit:** `feat(nlu): support versioned five-decision training`.
+
+### E2 — Corpus v7 revisado e partições congeladas
+
+- [ ] Gerar/revisar cenários e contrastes segundo a matriz, sem acesso à reserva.
+- [ ] Registrar autoria, modelos/contextos, leitura cega, desacordos e adjudicação.
+- [ ] Garantir revisão rastreável para todos os exemplos usados; revisão por IA
+  continua exploratória e não equivale a adjudicação clínica humana.
+- [ ] Separar por raízes/famílias/templates, verificar duplicatas e proximidade;
+  revisar indícios sem afirmar que distância lexical prova ausência de vazamento.
+- [ ] Validar cada exemplo com o tokenizer NorBERTo fixado, sem truncamento silencioso.
+- [ ] Publicar distribuição de perguntas, componentes, decisões, grafos e históricos.
+- [ ] Congelar manifestos; colocar ambiguidades de anotação em quarentena auditável.
+
+| Papel | Tamanho inicial proposto | Uso permitido |
+|---|---:|---|
+| treino | ~4.000 perguntas | Gradientes |
+| dev interno | 150 | Seleção de época |
+| dev calibração | 150 | Limiares e política seletiva |
+| holdout externo | 150 | Verificação após congelamento, sem ajuste |
+| reserva confirmatória | 1.000 | Avaliação final por custodiante |
+
+São estimativas de planejamento, não dimensionamento estatístico comprovado.
+Revisar suportes por classe/topologia antes do congelamento.
+Se o holdout orientar qualquer mudança, declarar seu consumo e não reutilizá-lo
+como teste intocado. Não mover seus casos para treino silenciosamente.
+
+**Aceite:** validadores, manifestos e auditoria de segregação aprovados; nenhum
+exemplo ativo sem revisão registrada; reserva com protocolo de custódia.
+**Commit:** `data(nlu): freeze reviewed v7 training and development corpus`.
+Textos da reserva não entram no pacote acessível ao processo de ajuste.
+
+### E3 — Primeiro treino NorBERTo v7 e calibração
+
+- [ ] Reusar encoder pré-treinado com revisão fixa e ajustar encoder/cabeças juntos.
+  “Treinar do início” não significa pré-treinar o encoder do zero.
+- [ ] Usar hiperparâmetros v6 como referência inicial, adaptando pesos K5 e
+  registrando mudanças. Não assumir que a nova classe mantém calibração antiga.
+- [ ] Preparar pacote offline, teste de uma atualização e retomada antes da GPU.
+- [ ] Pré-registrar orçamento, limite de épocas/tempo e sementes.
+  Referência: 42, 1337, 2026; somente runs concluídas contam como evidência.
+- [ ] Selecionar época no dev interno; calibrar limiares/política só no dev próprio.
+- [ ] Congelar modelo, tokenizer, configuração, código e política com hashes.
+- [ ] Emitir relatório de falhas e métricas antes de qualquer alteração de arquitetura.
+
+**Execução:** Python 3.12 no fluxo local; treino GPU em ambiente isolado apropriado
+e registrado. Não substituir o lock CPU local por wheels CUDA. Não instalar
+dependências ou consumir GPU sem o gate de dependências/orçamento aplicável.
+A indisponibilidade de GPU deve ser informada, não disfarçada como treino concluído.
+
+**Aceite:** run completo reproduzível, artefatos/telemetria e resultados reais.
+Uma run abaixo das metas encerra a etapa como modelo reprovado, não como sucesso
+de promoção. Pesos volumosos ficam em armazenamento de artefatos, com digest
+versionado, não entram automaticamente no Git.
+**Commit:** `experiment(nlu): record v7 baseline training and calibration`.
+
+### E4 — Diagnóstico e ablações estruturais, sem novo runtime
+
+- [ ] Comparar dependências com spans/decisões ouro e com entrada prevista:
+  os primeiros são apenas diagnóstico, não números end-to-end.
+- [ ] Separar omissões, arestas espúrias, inversões e referências mal resolvidas.
+- [ ] Estratificar puros/mistos, 1–4 componentes, topologias, histórico e desafio
+  estrutural versus linguístico.
+- [ ] Comparar baseline K5 atual, decoder sem heurísticas específicas e decoder
+  global sobre os mesmos escores; até quatro nós permitem enumerar 543 DAGs.
+- [ ] Considerar presença e ausência de arestas na função objetivo; não favorecer
+  grafos densos simplesmente somando probabilidades positivas.
+- [ ] Verificar o impacto da redução transitiva sobre dependências ouro diretas.
+
+**Somente se o diagnóstico justificar:** refinamento entre vetores de arestas ou
+tarefa auxiliar; novo treino controlado no mesmo corpus/sementes/orçamento.
+Outro experimento possível é detector leve de erros, treinado em previsões fora
+da amostra de treino/dev, nunca nos 800 casos confirmatórios v6 nem na reserva v7.
+
+Não implementar todos esses métodos em lote. Cada variante deve responder uma
+hipótese e ter custo adicional medido. Não importar MST/árvore para DAG multipais,
+proibir dependência entre classes, escolher operandos por proximidade, impor
+ordem textual ou remover arestas para evitar HTTP duplicado.
+
+**Aceite:** tabela comparável de variantes, falhas e custo; escolher no dev e
+congelar antes do holdout/reserva. Melhoria não demonstrada não entra no runtime.
+**Commit por ablação encerrada:** `experiment(nlu): evaluate <variant> on v7`.
+
+### E5 — Avaliação final e decisão de promoção
+
+- [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
+- [ ] Modelo vê o texto reservado apenas na inferência final; ajuste não recebe
+  perguntas/rótulos. O custodiante pode auditar a referência antes de selar.
+- [ ] A reserva tem 200 casos por decisão do componente-índice, inicialmente o
+  primeiro na ordem textual, sem classe global artificial para pedidos mistos.
+- [ ] Avaliar também todos os componentes e pedidos completos; omissão e abstenção
+  não somem dos denominadores nem viram acerto automático de `clarificar`.
+- [ ] Registrar falhas técnicas sem reposição invisível; não ajustar após resultados.
+- [ ] Emitir veredito aprovado/reprovado para integração limitada, com limitações.
+
+Se houver avaliação completa dos 1.000 casos, chamá-la de censo desse catálogo.
+Isso não certifica perguntas futuras. Intervalos populacionais só serão usados
+com pressupostos e unidades justificáveis; paráfrases correlacionadas não são
+amostras independentes. Uma nova tentativa exige novo protocolo/reserva não
+consumida; não reutilizar a mesma prova para otimizar repetidamente.
+
+**Commit:** `report(nlu): publish frozen v7 evaluation and promotion decision`.
+
+### E6 — Integração posterior, condicionada à evidência
+
+Primeiro corte: roteamento documental/dados sem planejamento generativo
+obrigatório, preservando protocolo de consultas externas e erros.
+Integrar somente o subconjunto validado e cobrir REST/SSE com paridade.
+A retirada do fast path deverá ser parte dessa substituição testada, não feita
+antes de existir um caminho validado.
+
+Pedidos mistos independentes, resposta parcial por componente, dependências com
+bindings tipados e revisão da confirmação são entregas posteriores distintas.
+Manter números do provedor e citações documentais identificáveis; não prometer
+retrocompatibilidade ou síntese fiel sem testes de consumidores.
+
+**Aceite:** regressão/contratos, isolamento de imports, testes de não execução,
+prova HTTP e, se tocar interface, smoke de navegador. Cada fatia tem seu commit.
+Não inserir “SQL assinado”: o mecanismo atual assina planos de operações HTTP.
+
+## 5. Métricas e critérios de aceite
+
+Propostas iniciais a pré-registrar em E0; não são garantias nem substituem análise
+dos suportes/erros críticos:
+
+| Dimensão | Meta inicial |
+|---|---|
+| Recall do componente-índice por decisão | ≥80% nas cinco classes |
+| Spans canônicos F1 | ≥0,85 |
+| Arestas canônicas F1 | ≥0,75 |
+| Cadeia exata de quatro componentes | Comparação pareada em subconjunto analítico compatível; publicar documental/misto separadamente |
+| Cobertura seletiva | Alvo ≥75%, somente sob o critério de risco registrado |
+| Erro estrutural indevido entre aceitos | Alvo ≤5% pelo critério estrito; publicar também operacional |
+| Inferência CPU, modelo aquecido | Alvo p50≤80 ms / p95≤150 ms em carga declarada |
+
+Não comparar percentuais de corpora diferentes como prova causal de melhoria.
+Os 36,5% v6 são referência histórica, não gate direto para o agregado híbrido v7.
+O subconjunto pareado deve ter protocolo declarado e não ser construído lendo
+a reserva antiga. Comparações nele são secundárias e não substituem a reserva v7.
+Reportar baseline e variantes no mesmo conjunto v7, com variação entre sementes
+quando disponível. Não selecionar arquitetura na reserva.
+
+Publicar: precisão/recall/F1, grafo/cadeia inteiros, matriz de confusão, cobertura,
+risco condicionado à aceitação, erros de decisão e de referência, componentes
+omitidos e custo. Diferenciar erro previsto de NLU de HTTP realmente executado.
+Não ocultar um critério estrito ruim por outro operacional mais permissivo.
+Taxa pontual de 5% não é limite superior de risco futuro; registrar incerteza e
+pressupostos. Confiança 0,75 não significa 75% de probabilidade de grafo correto.
+
+Para a política principal, propor aceitação por pergunta completa: denominador
+é o número de perguntas aceitas; numerador estrito conta perguntas com pelo menos
+um componente indevidamente liberado ou pré-requisito obrigatório ausente,
+segundo associação ouro prevista no protocolo. Não contar arestas/componentes
+como observações independentes. Omissões também penalizam recall e cadeia exata;
+abstenções permanecem no total de perguntas para cobertura, mas não no denominador
+condicionado à aceitação. Atendimento parcial requer métrica própria, sem excluir
+silenciosamente partes recusadas. E0 deve congelar exemplos e implementação dessa
+perda para K5 antes de qualquer seleção; não importar o nome “estrito” sem definição.
+
+Medir latência de carga, tokenização, encoder, cabeças/decoder e total NLU, por
+tokens/componentes, hardware, threads e concorrência. Endpoint, recuperação e
+geração LLM são medidas separadas. Não extrapolar os 35,99 ms em 16 exemplos v6.
+
+## 6. Verificação de engenharia por etapa
+
+Os testes novos devem provar a falha antes da correção, sem enfraquecer asserts
+existentes. Testes normais não dependem de modelo baixado, rede ou LLM vivo.
+
+```bash
+# Ambiente Python 3.12 gerenciado; não reconfigurar o ambiente do usuário.
+PYTHONPATH=src:experiments uv run --locked --all-extras pytest \
+  tests/test_contrato_nlu_unificado.py tests/test_modelo_nlu_v5.py \
+  tests/test_decodificacao_nlu.py tests/test_nlu_runtime.py \
+  tests/test_treinar_nlu_cli.py -q
+make lint
+make arquitetura
+make format-check
+make type-check
+make complexidade
+make verificar-testes
+make test-fast
+```
+
+Antes de promoção ampla: `make test-all`, `make audit`, `uv build` e inspeção do
+wheel. O comando focado acima é o ponto de partida existente; acrescentar os
+novos testes K5/etapa conforme forem implementados, sem substituir a regressão.
+Não ampliar silenciosamente os escopos incrementais de formatação/tipagem.
+Capturar comandos exatos, exits, versões e relatórios; resultados anteriores
+invalidam-se se o código relevante mudar. Novas dependências exigem revisão própria.
+O gate de integridade possui exceções antigas auditadas: não regenerá-las para
+aceitar mudanças futuras.
+
+## 7. Regra de encerramento e próximo passo
+
+Próxima ação: **E0**, seguida por E1 e E2; o pacote e corpus validados liberam E3.
+O sucesso inicial é um treino v7 auditável, mesmo que o resultado reprove promoção.
+Não declarar DAG executável, preservação de parâmetros ou remoção de confirmação
+apenas porque o modelo passou a reconhecer `documental`.
+
+Decisões externas podem bloquear GPU, custódia ou deployment; registrar o que
+falta. Não inventar credenciais, infraestrutura, proveniência ou autorização.
+Não iniciar integração PET-SAUDE como “generalização”.
