@@ -72,6 +72,11 @@ Sem catálogo, não há operações externas disponíveis; perguntas documentais
 continuam usando o RAG. O planejamento textual depende do LLM, mas uma
 confirmação válida não depende de nova inferência nem do índice documental.
 
+Definições simples sem histórico (`O que é X?` / `Defina X.`, com `X` de uma
+palavra alfabética) vão diretamente ao RAG, sem planejamento pelo Gemma.
+As demais formulações ainda passam pelo planejador; essa otimização não é
+um classificador geral nem elimina a confirmação das consultas de dados.
+
 Contrato, configuração, limites e exemplos: [integrações de consultas](docs/integracoes-consultas.md).
 
 ### NLU v6 e caracterização histórica

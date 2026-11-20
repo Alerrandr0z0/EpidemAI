@@ -61,7 +61,20 @@ e `nome_http` são controles técnicos de transporte, não parâmetros livres
 do modelo. O catálogo inteiro, incluindo URL e recorte público, participa
 da assinatura das propostas.
 
-## Dois pedidos, nenhuma reinterpretação na confirmação
+## Roteamento documental transitório
+
+Definições sem histórico nas formas completas `O que é X[?]` e `Defina X[.]`,
+com `X` de uma palavra alfabética, seguem diretamente para RAG, sem chamar
+o Gemma para planejar. Isso independe de haver catálogo de dados.
+O Gemma ainda pode ser usado pelo RAG para gerar a resposta documental.
+Outras formulações continuam no planejador; não reconhecer uma pergunta
+nessa sintaxe não a classifica automaticamente como dados.
+
+A NLU v6 foi avaliada offline e não dispõe de rótulo documental; não foi
+promovida a roteador por remapeamento de `fora_escopo`.
+[Avaliação e limites da primeira fatia](superpowers/reports/roteamento-documental-primeira-fatia.md).
+
+## Dois pedidos para dados, nenhuma reinterpretação na confirmação
 
 1. `POST /perguntar` ou `/perguntar-stream` recebe a pergunta normalmente.
 2. Uma consulta proposta retorna `selo=SEM_RESPOSTA`, `rota=CONFIRMAR` e

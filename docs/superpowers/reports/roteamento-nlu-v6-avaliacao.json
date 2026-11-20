@@ -1,0 +1,751 @@
+{
+  "status": "concluido",
+  "base": "Itau-Unibanco/NorBERTo-base",
+  "revisao": "db73446f89c96044863ea05a39f680524b84bccb",
+  "checkpoint_sha256": "c39f093c528a5d6090a9d68c87aba98fd84a1e0d9828d673b5675da15c5f8a98",
+  "contrato_decisoes": [
+    "executar",
+    "clarificar",
+    "fora_escopo",
+    "nao_respondível"
+  ],
+  "structural_labelgap": "Contrato não possui DOCUMENTAL nem rótulo de roteamento misto; fora_escopo não é DOCUMENTAL.",
+  "casos": [
+    {
+      "alvo": "documental",
+      "pergunta": "O que é uma semana epidemiológica?",
+      "historico": [],
+      "t_infer_s": 0.07280052100395551,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "O que é uma semana epidemiológica?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 33,
+              "texto": "O que é uma semana epidemiológica"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.6039220690727234,
+      "seletiva": {
+        "aceito_seletivo": false,
+        "motivo_roteamento": "baixa_confianca",
+        "confianca_cadeia": 0.6039220690727234,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "documental",
+      "pergunta": "Explique o que é letalidade.",
+      "historico": [],
+      "t_infer_s": 0.05308746600348968,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Explique o que é letalidade.",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 27,
+              "texto": "Explique o que é letalidade"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.6020260453224182,
+      "seletiva": {
+        "aceito_seletivo": false,
+        "motivo_roteamento": "baixa_confianca",
+        "confianca_cadeia": 0.6020260453224182,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "documental",
+      "pergunta": "Qual a definição de incidência?",
+      "historico": [],
+      "t_infer_s": 0.04266360199835617,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Qual a definição de incidência?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 30,
+              "texto": "Qual a definição de incidência"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.9482722878456116,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.9482722878456116,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "documental",
+      "pergunta": "Como funciona o empréstimo de livros?",
+      "historico": [],
+      "t_infer_s": 0.04289297299692407,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Como funciona o empréstimo de livros?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 36,
+              "texto": "Como funciona o empréstimo de livros"
+            },
+            "decisao": "fora_escopo",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.966903567314148,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.966903567314148,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "documental",
+      "pergunta": "O que significa publicação de um livro?",
+      "historico": [],
+      "t_infer_s": 0.048315317995729856,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "O que significa publicação de um livro?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 38,
+              "texto": "O que significa publicação de um livro"
+            },
+            "decisao": "fora_escopo",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.9566575884819031,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.9566575884819031,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "documental",
+      "pergunta": "Quando é indicado iniciar o tratamento?",
+      "historico": [],
+      "t_infer_s": 0.040455119000398554,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Quando é indicado iniciar o tratamento?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 38,
+              "texto": "Quando é indicado iniciar o tratamento"
+            },
+            "decisao": "fora_escopo",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.8861445188522339,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.8861445188522339,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "dados",
+      "pergunta": "Quantas notificações de SRAG no ano epidemiológico de 2024?",
+      "historico": [],
+      "t_infer_s": 0.027807536003820132,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Quantas notificações de SRAG no ano epidemiológico de 2024?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 58,
+              "texto": "Quantas notificações de SRAG no ano epidemiológico de 2024"
+            },
+            "decisao": "executar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.9554920792579651,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.9554920792579651,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "dados",
+      "pergunta": "Quantas notificações de mulheres em 2024?",
+      "historico": [],
+      "t_infer_s": 0.026350735999585595,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Quantas notificações de mulheres em 2024?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 40,
+              "texto": "Quantas notificações de mulheres em 2024"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.9667252898216248,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.9667252898216248,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "dados",
+      "pergunta": "Quantos livros foram publicados em 2024?",
+      "historico": [],
+      "t_infer_s": 0.025766078004380688,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Quantos livros foram publicados em 2024?",
+          "historico": []
+        },
+        "componentes": [],
+        "esclarecimento": "A decisão de um componente é incerta; esclareça o pedido."
+      },
+      "confianca": 0.0,
+      "seletiva": {
+        "aceito_seletivo": false,
+        "motivo_roteamento": "absteve_modelo",
+        "confianca_cadeia": 0.0,
+        "n_componentes_original": 0
+      }
+    },
+    {
+      "alvo": "dados",
+      "pergunta": "Qual o total de empréstimos em 2023?",
+      "historico": [],
+      "t_infer_s": 0.02686874400387751,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Qual o total de empréstimos em 2023?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 35,
+              "texto": "Qual o total de empréstimos em 2023"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.9678194522857666,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.9678194522857666,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "misto",
+      "pergunta": "O que é uma notificação e quantas houve em 2024?",
+      "historico": [],
+      "t_infer_s": 0.02973079100047471,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "O que é uma notificação e quantas houve em 2024?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 23,
+              "texto": "O que é uma notificação"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          },
+          {
+            "id": "c1",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 26,
+              "fim": 47,
+              "texto": "quantas houve em 2024"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.39067894220352173,
+      "seletiva": {
+        "aceito_seletivo": false,
+        "motivo_roteamento": "baixa_confianca",
+        "confianca_cadeia": 0.39067894220352173,
+        "n_componentes_original": 2
+      }
+    },
+    {
+      "alvo": "misto",
+      "pergunta": "Explique a incidência e mostre o total de 2024.",
+      "historico": [],
+      "t_infer_s": 0.030649780004750937,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Explique a incidência e mostre o total de 2024.",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 21,
+              "texto": "Explique a incidência"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          },
+          {
+            "id": "c1",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 24,
+              "fim": 46,
+              "texto": "mostre o total de 2024"
+            },
+            "decisao": "clarificar",
+            "depende_de": [
+              "c0"
+            ]
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.14385151863098145,
+      "seletiva": {
+        "aceito_seletivo": false,
+        "motivo_roteamento": "baixa_confianca",
+        "confianca_cadeia": 0.14385151863098145,
+        "n_componentes_original": 2
+      }
+    },
+    {
+      "alvo": "misto",
+      "pergunta": "Defina publicação e conte os livros de 2024.",
+      "historico": [],
+      "t_infer_s": 0.027318091000779532,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Defina publicação e conte os livros de 2024.",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 43,
+              "texto": "Defina publicação e conte os livros de 2024"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.6510316729545593,
+      "seletiva": {
+        "aceito_seletivo": false,
+        "motivo_roteamento": "baixa_confianca",
+        "confianca_cadeia": 0.6510316729545593,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "misto",
+      "pergunta": "Quais critérios definem notificação e qual o número em 2024?",
+      "historico": [],
+      "t_infer_s": 0.0286584369969205,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Quais critérios definem notificação e qual o número em 2024?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 59,
+              "texto": "Quais critérios definem notificação e qual o número em 2024"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.5886510014533997,
+      "seletiva": {
+        "aceito_seletivo": false,
+        "motivo_roteamento": "baixa_confianca",
+        "confianca_cadeia": 0.5886510014533997,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "ambiguo",
+      "pergunta": "E em 2024?",
+      "historico": [],
+      "t_infer_s": 0.025007349999214057,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "E em 2024?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 9,
+              "texto": "E em 2024"
+            },
+            "decisao": "executar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.9379416704177856,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.9379416704177856,
+        "n_componentes_original": 1
+      }
+    },
+    {
+      "alvo": "ambiguo",
+      "pergunta": "E nesse caso?",
+      "historico": [],
+      "t_infer_s": 0.027434807001554873,
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "E nesse caso?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 12,
+              "texto": "E nesse caso"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      },
+      "confianca": 0.9671611189842224,
+      "seletiva": {
+        "aceito_seletivo": true,
+        "motivo_roteamento": "aceito",
+        "confianca_cadeia": 0.9671611189842224,
+        "n_componentes_original": 1
+      }
+    }
+  ],
+  "runtime": {
+    "python": "3.12.13",
+    "torch": "2.15.0+cpu",
+    "threads": 4,
+    "offline": true
+  },
+  "config": {
+    "limite": 384,
+    "orcamento_tokens": 4096,
+    "cabecas_v5": true,
+    "cabecas_v6": true,
+    "usar_crf": true,
+    "decodificacao_dag": true,
+    "absorver_spans_ponte": true,
+    "fallback_por_componente": true
+  },
+  "cold_load_s": 7.660086169998976,
+  "sha_verificado_pelo_loader": true,
+  "inicio_ate_modelo_s": 8.588793841001461,
+  "modulos_proibidos_carregados": [],
+  "warm_inferencia_s": {
+    "min": 0.025007349999214057,
+    "max": 0.07280052100395551,
+    "media": 0.035987959313388274,
+    "total": 0.5758073490142124,
+    "nota": "Modelo já carregado; primeira inferência também preservada individualmente."
+  },
+  "evidencias_livros": [
+    {
+      "pergunta": "Como funciona o empréstimo de livros?",
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Como funciona o empréstimo de livros?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 36,
+              "texto": "Como funciona o empréstimo de livros"
+            },
+            "decisao": "fora_escopo",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      }
+    },
+    {
+      "pergunta": "O que significa publicação de um livro?",
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "O que significa publicação de um livro?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 38,
+              "texto": "O que significa publicação de um livro"
+            },
+            "decisao": "fora_escopo",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      }
+    },
+    {
+      "pergunta": "Quantos livros foram publicados em 2024?",
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Quantos livros foram publicados em 2024?",
+          "historico": []
+        },
+        "componentes": [],
+        "esclarecimento": "A decisão de um componente é incerta; esclareça o pedido."
+      }
+    },
+    {
+      "pergunta": "Qual o total de empréstimos em 2023?",
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Qual o total de empréstimos em 2023?",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 35,
+              "texto": "Qual o total de empréstimos em 2023"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      }
+    },
+    {
+      "pergunta": "Defina publicação e conte os livros de 2024.",
+      "anotacao": {
+        "versao": "1.0.0",
+        "id": "predicao",
+        "familia_id": "nao_atribuida",
+        "entrada": {
+          "pergunta": "Defina publicação e conte os livros de 2024.",
+          "historico": []
+        },
+        "componentes": [
+          {
+            "id": "c0",
+            "trecho": {
+              "fonte": "pergunta",
+              "inicio": 0,
+              "fim": 43,
+              "texto": "Defina publicação e conte os livros de 2024"
+            },
+            "decisao": "clarificar",
+            "depende_de": []
+          }
+        ],
+        "esclarecimento": null
+      }
+    }
+  ],
+  "limite_interpretacao": "Amostra sintética exploratória, sem avaliação de coorte. Saídas sobre livros são evidência de comportamento e possível viés de domínio, não definição normativa de escopo. Não se mede acerto DOCUMENTAL por decisão NLU."
+}

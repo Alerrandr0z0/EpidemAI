@@ -9,6 +9,17 @@
 
 ## Índice de decisões
 
+### Correção do roteamento — primeira fatia documental
+
+- [Implementação e avaliação NLU](superpowers/reports/roteamento-documental-primeira-fatia.md):
+  definições completas de uma palavra, sem histórico, seguem diretamente
+  ao RAG, sem planejamento generativo e independentemente do catálogo.
+- A NLU v6 foi exercitada offline em 16 casos: inferência média de 35,99 ms,
+  mas sem rótulo DOCUMENTAL no contrato. Não remapear `fora_escopo` para
+  documental nem presumir que `executar` autoriza uma operação externa.
+- Esta fatia não resolve todas as formulações nem o atrito da confirmação
+  obrigatória nas consultas de dados; esses limites permanecem explícitos.
+
 ### Separação de responsabilidades — plano aceito
 
 - Plano aceito: [desacoplamento dos serviços](superpowers/plans/2026-11-19-desacoplamento-servicos.md).

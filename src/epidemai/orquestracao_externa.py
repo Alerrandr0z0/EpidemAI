@@ -13,6 +13,7 @@ import math
 import re
 import secrets
 import time
+import unicodedata
 
 from epidemai.consultas_externas import (
     Catalogo,
@@ -22,6 +23,18 @@ from epidemai.consultas_externas import (
     executar,
     planejar,
 )
+
+def _documental_direto(pergunta):
+    """Reconhece só definições de uma palavra; não é classificador geral.
+
+    Aceita «O que é X[?]» ou «Defina X[.]», com X alfabético Unicode.
+    NFC é usado apenas na correspondência, sem alterar o payload original.
+    """
+    texto = unicodedata.normalize("NFC", pergunta).strip()
+    match = re.fullmatch(r"(?:O que é (.+?)\??|Defina (.+?)\.?)", texto,
+                         flags=re.IGNORECASE)
+    return bool(match and (match[1] or match[2]).isalpha())
+
 
 def _qualidade(op, qualidade):
     partes = ["Fonte e recorte declarados"]
@@ -151,6 +164,9 @@ class ServicoConsultas:
                                  fonte=op.fonte, aviso=aviso)
             resposta["resultado_consulta"] = resultado
             return resposta
+
+        if not historico and _documental_direto(pergunta):
+            return None
 
         plano = planejar(pergunta, historico, self.catalogo, self.llm)
         if plano.acao == "documental":
