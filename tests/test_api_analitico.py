@@ -1,9 +1,9 @@
 """
-TESTES DE INTEGRAÇÃO DO AGENTE ANALÍTICO NA API (FATIA 2, FASE 1)
-=================================================================
-Verifica se as rotas /perguntar e /perguntar-stream interceptam e respondem
-consultas quantitativas de SRAG com selo DADO, recusam perguntas fora de escopo
-e mantêm consultas clínicas no RAG documental.
+Fronteira HTTP externa e regressões standalone do analítico experimental.
+
+O HTTP não calcula letalidade, não herda filtros e não consulta SQL. O catálogo
+vazio desta fixture exige esclarecer; contagem confirmada é testada separadamente.
+Os testes standalone abaixo continuam exercitando os contratos históricos.
 """
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ class DublePipeline:
     erro_indice = ""
 
     def responder(self, pergunta, historico=None, midia=None):
+        assert pergunta == "Qual a definição de Síndrome Respiratória Aguda Grave?", "fallback RAG proibido"
         return {
             "resposta": "Definição documental de SRAG segundo o Guia.",
             "selo": "DOCUMENTAL",
@@ -37,6 +38,7 @@ class DublePipeline:
         }
 
     def responder_stream(self, pergunta, historico=None, midia=None):
+        assert pergunta == "Qual a definição de Síndrome Respiratória Aguda Grave?", "fallback RAG proibido"
         yield {"tipo": "inicio", "n_hits": 1, "contexto_chars": 100, "fontes": [{"n": 1, "citacao": "Guia MS 2023"}]}
         yield {"tipo": "delta", "texto": "Definição documental de SRAG."}
         yield {"tipo": "fim", "resposta": "Definição documental de SRAG.", "selo": "DOCUMENTAL", "guard": {"aprovado": True}}
@@ -45,9 +47,31 @@ class DublePipeline:
 @pytest.fixture
 def cliente(monkeypatch):
     import epidemai.api as api
+    import epidemai.analitico as analitico
+    import httpx
+    from epidemai.consultas_externas import Catalogo
+    from epidemai.orquestracao_externa import ServicoConsultas
+
+    class Llm:
+        def chat(self, mensagens, max_tokens=300):
+            pergunta = mensagens[-1]["content"]
+            if pergunta in ("O que é influenza?", "Qual a definição de Síndrome Respiratória Aguda Grave?"):
+                acao = "documental"
+            else:
+                acao = "clarificar"
+            return json.dumps(dict(acao=acao, operacao=None, argumentos={},
+                                   esclarecimento="Pedido não suportado." if acao == "clarificar" else None))
+
+    def proibido(*args, **kwargs):
+        raise AssertionError("SQL/HTTP não autorizado")
+    monkeypatch.setattr(analitico, "_executar_spec", proibido)
+    transporte = httpx.Client(transport=httpx.MockTransport(proibido))
+    servico = ServicoConsultas(Catalogo(operacoes=[]), Llm(), client=transporte)
+    monkeypatch.setattr(api, "obter_servico_consultas", lambda: servico)
     monkeypatch.setattr(api, "pipeline", lambda: DublePipeline())
     client = TestClient(app)
     yield client
+    transporte.close()
     app.dependency_overrides.clear()
 
 
@@ -57,7 +81,7 @@ def client(cliente):
 
 
 @pytest.mark.parametrize("rota", ["/perguntar", "/perguntar-stream"])
-def test_indice_indisponivel_nao_bloqueia_consulta_analitica(monkeypatch, rota):
+def test_indice_indisponivel_nao_bloqueia_consulta_analitica(monkeypatch, rota, cliente):
     import epidemai.api as api
 
     class SemIndice(DublePipeline):
@@ -72,21 +96,19 @@ def test_indice_indisponivel_nao_bloqueia_consulta_analitica(monkeypatch, rota):
     assert resp.status_code == 503
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
-def test_perguntar_letalidade_acumulada_retorna_dado(cliente):
-    """'Qual é letalidade acumulada atual?' deve emitir cartão com 29,15% e selo DADO_PARCIAL."""
+def test_perguntar_letalidade_acumulada_nao_inventa_dado(cliente):
+    """Derivação não declarada não retorna a antiga taxa global."""
     resp = cliente.post("/perguntar", json={"mensagem": "Qual é letalidade acumulada atual?"})
     assert resp.status_code == 200
     dados = resp.json()
-    assert "DADO" in dados["selo"]
-    assert "29,15%" in dados["resposta"]
-    assert "688" in dados["resposta"]
-    assert "2.360" in dados["resposta"]
-    assert len(dados["fontes"]) == 1
-    assert "SIVEP-Gripe" in dados["fontes"][0]["citacao"]
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert dados["rota"] == "CLARIFICAR"
+    assert "29,15%" not in dados["resposta"]
+    assert "688" not in dados["resposta"]
+    assert "2.360" not in dados["resposta"]
+    assert dados["fontes"] == []
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_perguntar_stream_letalidade_em_mossoro(cliente):
     """'Qual é letalidade acumulada em Mossoró?' em streaming deve emitir início, delta e fim."""
     resp = cliente.post("/perguntar-stream", json={"mensagem": "Qual é letalidade acumulada em Mossoró?"})
@@ -104,8 +126,9 @@ def test_perguntar_stream_letalidade_em_mossoro(cliente):
     assert "fim" in tipos
 
     fim = next(e for e in eventos if e.get("tipo") == "fim")
-    assert "DADO" in fim["selo"]
-    assert "29,15%" in fim["resposta"]
+    assert fim["selo"] == "SEM_RESPOSTA"
+    assert fim["rota"] == "CLARIFICAR"
+    assert "29,15%" not in fim["resposta"]
 
 
 def test_recusa_escopo_dengue_na_2a(cliente):
@@ -114,8 +137,8 @@ def test_recusa_escopo_dengue_na_2a(cliente):
     assert resp.status_code == 200
     dados = resp.json()
     assert dados["selo"] == "SEM_RESPOSTA"
-    assert "SRAG" in dados["resposta"]
-    assert "DENGUE" in dados["resposta"]
+    assert dados["rota"] == "CLARIFICAR"
+    assert dados["fontes"] == []
 
 
 def test_recusa_escopo_brasil_na_2a(cliente):
@@ -124,8 +147,8 @@ def test_recusa_escopo_brasil_na_2a(cliente):
     assert resp.status_code == 200
     dados = resp.json()
     assert dados["selo"] == "SEM_RESPOSTA"
-    assert "Mossoró/RN" in dados["resposta"]
-    assert "BRASIL" in dados["resposta"]
+    assert dados["rota"] == "CLARIFICAR"
+    assert dados["fontes"] == []
 
 
 def test_pergunta_clinica_vai_para_rag_documental(cliente):
@@ -137,15 +160,16 @@ def test_pergunta_clinica_vai_para_rag_documental(cliente):
     assert "Definição documental" in dados["resposta"]
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_homens_22_anos_alto_do_sumare_nao_emite_taxa_global(cliente):
-    """Pergunta sobre homens de 22 anos no Alto do Sumaré deve reportar 0 casos, NUNCA 21,37%."""
+    """Recorte não declarado não vira zero nem taxa global."""
     resp = cliente.post("/perguntar", json={"mensagem": "Taxa de letalidade dos homens com 22 anos em alto do sumare"})
     assert resp.status_code == 200
     dados = resp.json()
     assert "21,37%" not in dados["resposta"]
-    assert "0" in dados["resposta"]
-    assert "Nenhum caso" in dados["resposta"]
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert dados["rota"] == "CLARIFICAR"
+    assert "Nenhum caso" not in dados["resposta"]
+    assert "resultado_consulta" not in dados
 
 
 def test_filtro_nao_suportado_recusa_explicitamente(cliente):
@@ -154,7 +178,8 @@ def test_filtro_nao_suportado_recusa_explicitamente(cliente):
     assert resp.status_code == 200
     dados = resp.json()
     assert dados["selo"] == "SEM_RESPOSTA"
-    assert "diabéticos" in dados["resposta"] or "diabeticos" in dados["resposta"]
+    assert dados["rota"] == "CLARIFICAR"
+    assert "resultado_consulta" not in dados
 
 
 def test_resolver_consulta_analitica_com_idade_e_bairro():
@@ -176,16 +201,17 @@ def test_resolver_consulta_analitica_com_sobras():
 
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
-def test_cartao_analitico_declara_filtros_aplicados(cliente):
-    """O cartão analítico deve explicitar todos os filtros aplicados no cabeçalho."""
+def test_recusa_nao_declara_filtros_como_aplicados(cliente):
+    """Não declarar falsamente filtros executados quando catálogo não os suporta."""
     resp = cliente.post("/perguntar", json={"mensagem": "Taxa de letalidade dos homens com 22 anos em alto do sumare"})
     assert resp.status_code == 200
     dados = resp.json()
     resp_text = dados["resposta"]
-    assert "Bairro: ALTO DO SUMARE" in resp_text or "Bairro: ALTO DO SUMARÉ" in resp_text
-    assert "Sexo: Masculino" in resp_text
-    assert "Idade: 22 anos" in resp_text
+    assert dados["rota"] == "CLARIFICAR"
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert "Bairro:" not in resp_text
+    assert "Sexo:" not in resp_text
+    assert "Idade:" not in resp_text
 
 
 def test_todas_as_30_perguntas_ouro_passam_pelo_residual_check():
@@ -254,8 +280,8 @@ def test_negacao_ambigua_nao_executa_nem_cai_no_rag(cliente, monkeypatch):
     assert dados["selo"] == "SEM_RESPOSTA"
     assert dados["rota"] == "CLARIFICAR"
     assert "Definição documental" not in dados["resposta"]
-    assert "a consulta não foi executada" in dados["resposta"]
-    assert "criterios_nao_atendidos" in dados["motivo"]
+    assert "resultado_consulta" not in dados
+    assert dados["motivo"] == "clarification_required"
     assert not execucoes
 
 
@@ -327,36 +353,31 @@ def test_homem_singular_extrai_sexo_masculino():
     assert c.medida == medida_de(MetricaID.CASOS_NOTIFICADOS)
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_pergunta_todos_os_casos_homem_22_anos_alto_do_sumare_nao_cai_no_rag(cliente):
-    """Recorte inequívoco de homem/idade/bairro retorna contagem, nunca RAG documental."""
+    """Recorte não declarado exige esclarecer, nunca inventa contagem zero."""
     resp = cliente.post("/perguntar", json={"mensagem": "Quantos casos de homem com 22 anos em alto do sumare?"})
     assert resp.status_code == 200
     dados = resp.json()
-    assert dados["selo"] in ("DADO", "DADO_PARCIAL", "SEM_RESPOSTA")
+    assert dados["selo"] == "SEM_RESPOSTA"
     assert "Definição documental" not in dados["resposta"]
-    assert "Casos notificados" in dados["resposta"] or "casos" in dados["resposta"].lower()
-    assert "0" in dados["resposta"]
-    assert "ALTO DO SUMARE" in dados["resposta"]
+    assert dados["rota"] == "CLARIFICAR"
+    assert "resultado_consulta" not in dados
+    assert "0" not in dados["resposta"]
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
-def test_ordem_resposta_cartao_antes_da_sintese(cliente):
-    """I3: /perguntar deve compor a resposta na mesma ordem do stream:
-    cartão determinístico primeiro, síntese explicativa no final."""
+def test_operacao_ausente_nao_emite_cartao_ou_sintese(cliente):
+    """Sem operação declarada não há cartão nem síntese inventados."""
     resp = cliente.post("/perguntar", json={"mensagem": "Taxa de letalidade dos homens com 22 anos em alto do sumare"})
     assert resp.status_code == 200
     dados = resp.json()
-    assert dados["resposta"].lstrip().startswith("### Vigilância Epidemiológica"), (
-        "Cartão determinístico deve vir antes da síntese (paridade com o stream)"
-    )
-    sintese = dados["resposta"].rsplit("\n\n", 1)[-1]
-    assert sintese.strip() and "###" not in sintese, "Síntese deve ser o parágrafo final da resposta"
+    assert dados["rota"] == "CLARIFICAR"
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert "###" not in dados["resposta"]
+    assert "resultado_consulta" not in dados
 
 
-def test_perguntar_analitico_erro_registra_telemetria_e_502(monkeypatch):
-    """I4: exceção no caminho analítico do /perguntar deve virar 502 com telemetria
-    registrada (concluiu=False), espelhando o tratamento do stream."""
+def test_perguntar_consultas_erro_registra_telemetria_e_503(monkeypatch):
+    """Falha antes dos headers é 503 sanitizado, nunca zero ou fallback."""
     from epidemai import api as api_mod
 
     monkeypatch.setattr(api_mod, "pipeline", lambda: DublePipeline())
@@ -366,24 +387,17 @@ def test_perguntar_analitico_erro_registra_telemetria_e_502(monkeypatch):
         def registrar(self, **kw):
             eventos.append(kw)
 
-    tlm_original = api_mod.telemetria
-    proc_original = api_mod.processar_requisicao_analitica
-
     def explode(*args, **kwargs):
         raise RuntimeError("falha simulada")
 
-    api_mod.telemetria = TlmDuble()
-    api_mod.processar_requisicao_analitica = explode
-    try:
-        client = TestClient(app, raise_server_exceptions=False)
-        resp = client.post("/perguntar", json={"mensagem": "Quantos casos de SRAG em Mossoró em 2024?"})
-        assert resp.status_code == 502
-        assert eventos, "Telemetria deve registrar a falha do caminho analítico"
-        assert eventos[-1].get("concluiu") is False
-    finally:
-        api_mod.telemetria = tlm_original
-        api_mod.processar_requisicao_analitica = proc_original
-        app.dependency_overrides.clear()
+    monkeypatch.setattr(api_mod, "telemetria", TlmDuble())
+    monkeypatch.setattr(api_mod, "obter_servico_consultas", explode)
+    client = TestClient(app, raise_server_exceptions=False)
+    resp = client.post("/perguntar", json={"mensagem": "Quantos casos de SRAG em Mossoró em 2024?"})
+    assert resp.status_code == 503
+    assert resp.json() == {"detail": "serviço de consultas indisponível"}
+    assert eventos, "Telemetria deve registrar a falha do caminho externo"
+    assert eventos[-1].get("concluiu") is False
 
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
@@ -446,7 +460,11 @@ def test_api_stream_analitico_com_historico(client):
     assert resp.status_code == 200
     conteudo = resp.text
     assert "data: " in conteudo
-    assert "ALTO DO SUMARE" in conteudo
+    fim = next(json.loads(l[6:]) for l in conteudo.splitlines()
+               if l.startswith("data: ") and json.loads(l[6:]).get("tipo") == "fim")
+    assert fim["rota"] == "CLARIFICAR"
+    assert fim["selo"] == "SEM_RESPOSTA"
+    assert "resultado_consulta" not in fim
 
 
 def test_api_perguntar_analitico_com_historico(client):
@@ -460,9 +478,9 @@ def test_api_perguntar_analitico_com_historico(client):
     resp = client.post("/perguntar", json=req_payload)
     assert resp.status_code == 200
     dados = resp.json()
-    assert dados["selo"] in ("DADO", "DADO_PARCIAL")
-    assert "ALTO DO SUMARE" in dados["resposta"]
-    assert "22 anos" in dados["resposta"] or "22" in dados["resposta"]
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert dados["rota"] == "CLARIFICAR"
+    assert "resultado_consulta" not in dados
 
 
 @pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
@@ -493,7 +511,6 @@ def test_transcript_turno_misto_e_followup_etiologico():
     assert "total de Mossoró" not in sintese
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_api_perguntar_followup_etiologico(cliente):
     q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia?"
     res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
@@ -511,13 +528,13 @@ def test_api_perguntar_followup_etiologico(cliente):
 
     assert resp.status_code == 200
     dados = resp.json()
-    assert dados["rota"] == "DADOS"
-    assert "COVID-19" in dados["resposta"]
-    assert "NOVA BETANIA" in dados["resposta"]
+    assert dados["rota"] == "CLARIFICAR"
+    assert dados["selo"] == "SEM_RESPOSTA"
+    assert "COVID-19" not in dados["resposta"]
+    assert "resultado_consulta" not in dados
     assert "meningite" not in dados["resposta"].lower()
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_api_stream_followup_etiologico(cliente):
     q1 = "Qual a letalidade de SRAG em mulheres na Nova Betânia?"
     res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
@@ -536,25 +553,21 @@ def test_api_stream_followup_etiologico(cliente):
     assert resp.status_code == 200
     conteudo = resp.text
     assert "data: " in conteudo
-    assert "COVID-19" in conteudo
+    assert "COVID-19" not in conteudo
+    assert "CLARIFICAR" in conteudo
+    assert "SEM_RESPOSTA" in conteudo
     assert "meningite" not in conteudo.lower()
 
 
-@pytest.mark.skipif(not DB_PATH.exists(), reason="Banco srag_mossoro.db não encontrado no path local")
 def test_dialogo_completo_faixa_etaria_e_duplo_followup(cliente):
-    """Após turno misto, ambas as perguntas reafirmam explicitamente a coorte.
-
-    Garante a faixa 50-60, a letalidade e a etiologia sem herança ambígua.
-    """
+    """Derivações e turnos mistos não ganham capacidades por contexto."""
     q1 = "Quais são taxa de letalidade entre a faixa 50-60 mulheres no bairro nova betânia? E qual percentagem dos vacinados dessa amostra?"
     res1 = cliente.post("/perguntar", json={"mensagem": q1}).json()
 
-    assert res1["rota"] == "DADOS"
-    assert res1["selo"] in ("DADO", "DADO_PARCIAL")
-    assert "50 a 60 anos" in res1["resposta"]
-    assert "NOVA BETANIA" in res1["resposta"]
-    assert "27,27%" in res1["resposta"]
-    assert "vacina" in res1["resposta"].lower()
+    assert res1["rota"] == "CLARIFICAR"
+    assert res1["selo"] == "SEM_RESPOSTA"
+    assert "27,27%" not in res1["resposta"]
+    assert "resultado_consulta" not in res1
 
     historico = [
         {"role": "user", "content": q1},
@@ -568,11 +581,11 @@ def test_dialogo_completo_faixa_etaria_e_duplo_followup(cliente):
 
     assert resp2.status_code == 200
     res2 = resp2.json()
-    assert res2["rota"] == "DADOS"
-    assert res2["selo"] in ("DADO", "DADO_PARCIAL")
-    assert "27,27%" in res2["resposta"]
-    assert "COVID-19" in res2["resposta"]
-    assert "50 a 60 anos" in res2["resposta"]
+    assert res2["rota"] == "CLARIFICAR"
+    assert res2["selo"] == "SEM_RESPOSTA"
+    assert "27,27%" not in res2["resposta"]
+    assert "COVID-19" not in res2["resposta"]
+    assert "resultado_consulta" not in res2
 
 
 def test_resolvedor_retorna_queryspec():

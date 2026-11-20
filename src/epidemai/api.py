@@ -16,6 +16,7 @@ supervisor distinguir "processo morreu" de "dependência caiu".
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import threading
@@ -25,17 +26,15 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.sse import format_sse_event
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
 from . import __version__, telemetria
-from .analitico import processar_requisicao_analitica, responder_analitico_stream
 from .deepsearch import BuscaIndisponivel, DeepsearchOcupado, PrazoDeepsearchExcedido, deepsearch
 from .config import settings
-from .llm_client import LlmIndisponivel
+from .llm_client import LlmClient, LlmIndisponivel
 from .pipeline import pipeline
-from .roteador import RotaIntencao, avaliar_requisicao
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -43,6 +42,42 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_consultas_lock = threading.Lock()
+_consultas_chave = None
+_consultas_servico = None
+
+
+def obter_servico_consultas():
+    """Uma instância por configuração; trocar manifesto invalida confirmações."""
+    global _consultas_chave, _consultas_servico
+    from .consultas_externas import Catalogo
+    from .orquestracao_externa import ServicoConsultas
+
+    with _consultas_lock:
+        try:
+            path = settings.capacidades_path
+            conteudo = b""
+            if path is not None:
+                with path.open("rb") as arquivo:
+                    conteudo = arquivo.read(256 * 1024 + 1)
+                if len(conteudo) > 256 * 1024:
+                    raise ValueError("catálogo excede limite")
+            chave = (str(path), hashlib.sha256(conteudo).digest(),
+                     tuple((k, repr(v)) for k, v in vars(settings).items()
+                           if k.startswith("llm_")))
+            if chave != _consultas_chave:
+                # Não reutilizar um segredo de uma configuração anterior.
+                _consultas_servico = None
+                _consultas_chave = None
+                catalogo = Catalogo.model_validate_json(conteudo) if path is not None else Catalogo(operacoes=[])
+                _consultas_servico = ServicoConsultas(catalogo, LlmClient(settings))
+                _consultas_chave = chave
+            return _consultas_servico
+        except Exception as e:
+            _consultas_servico = None
+            _consultas_chave = None
+            raise HTTPException(503, "configuração de consultas indisponível") from e
 
 
 def _reg_base(rota: str, req: Requisicao) -> dict:
@@ -103,15 +138,29 @@ class Requisicao(BaseModel):
     `audios` é recusado explicitamente, em vez de virar texto em silêncio.
     """
 
+    model_config = ConfigDict(json_schema_extra={
+        # Publica a mesma exclusão do validador, inclusive token vazio.
+        "not": {
+            "required": ["imagens", "confirmacao_consulta"],
+            "properties": {
+                "imagens": {"type": "array", "minItems": 1},
+                "confirmacao_consulta": {"type": "string"},
+            },
+        },
+    })
+
     mensagem: str = Field(min_length=1, max_length=2000)
     historico: list[Mensagem] = Field(default_factory=list, max_length=20)
     imagens: list[Imagem] = Field(default_factory=list, max_length=1)
+    confirmacao_consulta: str | None = Field(default=None, max_length=8192, repr=False)
 
     @model_validator(mode="before")
     @classmethod
     def _sem_audio(cls, dados):
         if isinstance(dados, dict) and dados.get("audios"):
             raise ValueError("áudio não é suportado; anexe uma imagem")
+        if isinstance(dados, dict) and dados.get("imagens") and dados.get("confirmacao_consulta") is not None:
+            raise ValueError("imagem não pode acompanhar confirmação de consulta")
         return dados
 
 
@@ -132,27 +181,25 @@ def exige_indice(request: Request, req: Requisicao | None = None):
     mensagem. `/buscar` ganhou a dica de reindexar, que antes não tinha.
     """
     request.state.inicio_requisicao = time.perf_counter()
-    plano = None
+    request.state.resposta_consulta = None
     if req is not None and not req.imagens and request.url.path in ("/perguntar", "/perguntar-stream"):
-        from .composicao_nlu import compor_plano
         try:
-            plano = compor_plano(req.mensagem, [m.model_dump() for m in req.historico])
+            resultado = obter_servico_consultas().responder(
+                req.mensagem, [m.model_dump() for m in req.historico],
+                confirmacao=req.confirmacao_consulta,
+            )
+        except HTTPException:
+            raise
         except Exception as e:
-            log.exception("NLU indisponível")
-            raise HTTPException(status_code=503, detail="inferência NLU indisponível") from e
-        request.state.plano_nlu = plano
+            telemetria.registrar(**_reg_base(request.url.path.strip("/"), req),
+                                erro="consultas", concluiu=False,
+                                total_s=round(time.perf_counter() - request.state.inicio_requisicao, 2))
+            raise HTTPException(503, "serviço de consultas indisponível") from e
+        if resultado is not None:
+            request.state.resposta_consulta = dict(resultado)
+            return None
     p = pipeline()
-    if plano is not None and plano.decisao.rota == RotaIntencao.DADOS:
-        return p
     if not p.indice_ok:
-        if req is not None and not req.imagens:
-            hist = [m.model_dump() for m in req.historico]
-            decisao = plano.decisao if plano is not None else avaliar_requisicao(req.mensagem, hist)
-            if decisao.rota == RotaIntencao.DADOS or (
-                decisao.rota == RotaIntencao.FORA_DE_ESCOPO
-                and decisao.escopo.motivo_inelegibilidade is not None
-            ):
-                return p
         raise HTTPException(
             status_code=503,
             detail=f"índice RAG indisponível; rode `python -m epidemai.indexar`: {p.erro_indice}",
@@ -178,41 +225,15 @@ def perguntar(req: Requisicao, request: Request, p=Depends(exige_indice)) -> dic
     reg = _reg_base("perguntar", req)
     hist = [m.model_dump() for m in req.historico]
 
-    # Roteamento multimodal (Fatia 2): consultas analíticas e recusas de escopo analítico
-    if not req.imagens:
-        plano = request.state.plano_nlu
-        decisao = plano.decisao
-        if decisao.rota == RotaIntencao.DADOS or (
-            decisao.rota == RotaIntencao.FORA_DE_ESCOPO
-            and decisao.escopo.motivo_inelegibilidade is not None
-        ):
-            ok_analitico = False
-            try:
-                llm_cliente = getattr(p, "llm", None)
-                resultado = processar_requisicao_analitica(
-                    req.mensagem, historico=hist, cliente_llm=llm_cliente, plano=plano
-                )
-                resultado["latencia_total_s"] = round(time.perf_counter() - t0, 2)
-                reg.update(
-                    n_hits=len(resultado.get("fontes", [])),
-                    chars=len(resultado.get("resposta", "")),
-                    selo=resultado.get("selo"),
-                    guard_ok=bool(resultado.get("guard", {}).get("aprovado")),
-                    total_s=resultado["latencia_total_s"],
-                    concluiu=True,
-                )
-                telemetria.registrar(**reg)
-                ok_analitico = True
-                return resultado
-            except Exception as e:
-                log.exception("falha no processamento analitico")
-                raise HTTPException(status_code=502, detail=f"falha no processamento analítico: {e}") from e
-            finally:
-                if not ok_analitico:
-                    reg["erro"] = "analitico"
-                    reg["total_s"] = round(time.perf_counter() - t0, 2)
-                    reg["concluiu"] = False
-                    telemetria.registrar(**reg)
+    resultado = request.state.resposta_consulta
+    if resultado is not None:
+        resultado["latencia_total_s"] = round(time.perf_counter() - t0, 2)
+        reg.update(n_hits=len(resultado.get("fontes", [])),
+                   chars=len(resultado.get("resposta", "")), selo=resultado.get("selo"),
+                   guard_ok=bool((resultado.get("guard") or {}).get("aprovado")),
+                   total_s=resultado["latencia_total_s"], concluiu=True)
+        telemetria.registrar(**reg)
+        return resultado
 
     ok = False
     try:
@@ -315,20 +336,20 @@ async def perguntar_stream(req: Requisicao, request: Request, p=Depends(exige_in
     reg = _reg_base("perguntar-stream", req)
     concluiu = False
 
-    # Roteamento multimodal (Fatia 2): consultas analíticas e recusas de escopo analítico
-    if not req.imagens:
-        plano = request.state.plano_nlu
-        decisao = plano.decisao
-        if decisao.rota == RotaIntencao.DADOS or (
-            decisao.rota == RotaIntencao.FORA_DE_ESCOPO
-            and decisao.escopo.motivo_inelegibilidade is not None
-        ):
-            llm_cliente = getattr(p, "llm", None)
-            iterador = responder_analitico_stream(
-                req.mensagem, historico=hist, cliente_llm=llm_cliente, plano=plano
-            )
-        else:
-            iterador = p.responder_stream(req.mensagem, hist, midia=_midia(req))
+    resultado = request.state.resposta_consulta
+    if resultado is not None:
+        # A dependência já planejou/executou antes dos headers (pode aguardar
+        # o timeout HTTP do serviço). Aqui não há inferência nem I/O externo.
+        resultado["latencia_total_s"] = round(time.perf_counter() - t0, 2)
+
+        def eventos_consulta():
+            yield {"tipo": "inicio", "fontes": resultado.get("fontes", []),
+                   "n_hits": len(resultado.get("fontes", []))}
+            if resultado.get("resposta"):
+                yield {"tipo": "delta", "texto": resultado["resposta"]}
+            yield {**resultado, "tipo": "fim"}
+
+        iterador = eventos_consulta()
     else:
         iterador = p.responder_stream(req.mensagem, hist, midia=_midia(req))
 

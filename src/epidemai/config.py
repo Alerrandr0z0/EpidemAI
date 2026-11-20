@@ -66,6 +66,9 @@ def _obter_caminho_srag_db() -> Path:
 
 @dataclass(frozen=True)
 class Settings:
+    capacidades_path: Path | None = field(default_factory=lambda: (
+        Path(os.environ["EPIDEMAI_CAPACIDADES"])
+        if os.environ.get("EPIDEMAI_CAPACIDADES") else None))
     nlu_checkpoint: Path = field(default_factory=lambda: Path(os.environ.get(
         "EPIDEMAI_NLU_CHECKPOINT", "data/models/nlu-v6/melhor_fp16.pt")))
     nlu_base: str = field(default_factory=lambda: os.environ.get(

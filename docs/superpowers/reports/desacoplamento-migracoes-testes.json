@@ -1,0 +1,25 @@
+{
+  "baseline_commit": "62d16d540411cb8f1aa04aa6f5c55d40d7e0173d",
+  "reason": "Migrações revisadas do desacoplamento entre HTTP/RAG documental e o analítico experimental. Somente os três arquivos com remoções reais de def test_/assert no diff contra main são aprovados pelos bytes completos abaixo; qualquer edição futura exige nova revisão explícita.",
+  "user_authorization": "Usuário autorizou ajuste auditado do gate para reconhecer SÓ migrações revisadas de desacoplamento, preservando proteção demais e futuras. Não autoriza apagar gate, skip adicional, mudança de baseline ou allowlist cega.",
+  "entries": [
+    {
+      "path": "tests/test_api_analitico.py",
+      "original_sha256": "8558003cc735aec8de7ff3d56ea70a9702a446aebaa96426414bfc82d7d21297",
+      "approved_sha256": "4010356bf0a0eba93abee1cee95c85544d76201327935dbb3b2a5cac86c8a34f",
+      "reviewed_tradeoffs": "Asserts HTTP que exigiam cálculo SQL local, taxas globais, filtros herdados e cartão analítico foram substituídos por CLARIFICAR/SEM_RESPOSTA, ausência de resultado inventado, confirmação externa e barreiras zero SQL/HTTP não autorizado. Erro HTTP migra de 502 analítico para 503 sanitizado com telemetria preservada. Regressões standalone do analítico permanecem; execução confirmada e catálogo externo são cobertos em tests/test_api_consultas_externas.py."
+    },
+    {
+      "path": "tests/test_integracao_nlu.py",
+      "original_sha256": "35187ef748d32cfaf5db4c1e33d01e6dab9252dafbf46947b5c17862988586bd",
+      "approved_sha256": "e0ea2b6db15ef7d8064f537a68a1c60f2ee0f81e5f3b676074dab06f2f82daf1",
+      "reviewed_tradeoffs": "Fronteira HTTP substitui composição NLU interna por serviço de consultas externo: mantém uma chamada, recusa sem SQL/fallback e health independente. Único assert removido troca detail de inferência NLU indisponível para serviço de consultas indisponível. Evidência standalone informada pelo parent: 15 + 9 testes NLU intactos; não implica execução adicional nesta revisão do gate."
+    },
+    {
+      "path": "tests/test_pipeline.py",
+      "original_sha256": "5c9deb4a7b7275400fcbb0d1dc17476c212a8fee56f827a7b803c3ee16141df5",
+      "approved_sha256": "aa7d1e43145fd39cabc3abe17e61cacd2dd54578f0dd14e6efcb2bd4ac8c5390",
+      "reviewed_tradeoffs": "Asserts de expansão SRAG/default clínico foram migrados explicitamente para bibliotecas: follow-up curto copia último user integral limitado, perguntas autônomas/ambíguas ficam intactas, assistant/system não fornecem âncora, tópico é None e SRAG/Mossoró não são inventados. Guard, payloads, stream e timeout permanecem protegidos. Novo tests/test_pipeline_independente.py verifica em subprocesso ausência de imports do parser/SQL analítico. Focused anterior: 33 passes nos quatro arquivos solicitados."
+    }
+  ]
+}

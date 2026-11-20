@@ -40,45 +40,38 @@ from .guard import CitationGuard
 from .llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .recusa import eh_recusa
 from .retrieval import RetrievalTrace, Retriever, consulta_ancora
-from .padroes_consulta import (
-    _AGRAVOS_SRAG_NUCLEO as _AGRAVOS_SRAG_NUCLEO,
-    _OUTROS_AGRAVOS as _OUTROS_AGRAVOS,
-    _PADROES_CONCEITUAIS as _PADROES_CONCEITUAIS,
-    _TERMOS_SRAG as _TERMOS_SRAG,
-    _eh_pergunta_dependente as _eh_pergunta_dependente,
-    _normalizar_texto as _normalizar_texto,
-)
-from .estado_conversacional import extrair_topico_ativo
 
 log = logging.getLogger(__name__)
 
 
-# ---------- gated retrieval: ancoragem determinística ----------
-# Follow-up ("E quando coletar?") não tem âncora lexical: o BM25 e o denso
-# não veem "SRAG" em lugar nenhum e a busca cai em leptospirose/rubéola.
-# A correção não chama o LLM (custa 4-9 s em CPU): injeta o tópico ativo
-# do estado conversacional na string de busca. A pergunta do usuário
-# permanece intacta no prompt e no payload HTTP.
-
-
-_TERMOS_MANIFESTACAO_CLINICA = re.compile(
-    r"\b(sintomas?|sinais?|manifestac\w*|quadro clinico|faixas? etarias?|criancas?|bebes?|lactentes?|idosos?|gravidade|alerta|complicac\w*)\b"
-)
+# ---------- continuidade lexical genérica, sem inferência de domínio ----------
 
 
 def _ancorar_pergunta(pergunta: str, historico: list[dict] | None) -> str:
-    """Query para o motor híbrido; anexa o tópico ativo se a pergunta depende dele.
+    """Mantém a pergunta original; só expande continuidade curta explícita.
 
-    Para perguntas sobre manifestações clínicas sob SRAG, expande com o vocabulário
-    normativo de gravidade e complicações hospitalares do Ministério da Saúde,
-    evitando que a busca plana favoreça chunks de resfriado/SG comum.
+    Com até 12 palavras, início ``e `` ou os demonstrativos abaixo, anexa
+    literalmente o último texto de usuário se não vazio e de até 1000 caracteres.
+    Texto maior ou multimodal não é truncado nem substituído por turnos antigos:
+    nesses casos mantém a pergunta intacta. Nunca usa respostas do assistente,
+    infere tópicos ou acrescenta vocabulário de domínio. Não chama modelos.
+    O prompt e o campo ``pergunta`` do payload permanecem originais.
     """
-    if _eh_pergunta_dependente(pergunta, historico):
-        topico = extrair_topico_ativo(historico)
-        t = _normalizar_texto(pergunta)
-        if topico == "SRAG" and _TERMOS_MANIFESTACAO_CLINICA.search(t):
-            return f"{pergunta} SRAG influenza sinais de agravamento alerta complicacoes"
-        return f"{pergunta} {topico}"
+    if not historico or len(pergunta.split()) > 12:
+        return pergunta
+    texto = pergunta.strip().casefold()
+    if not (texto.startswith("e ") or re.search(
+        r"\b(isso|disso|nisso|isto|disto|nisto|esse|essa|esses|essas|"
+        r"desse|dessa|desses|dessas|este|esta|estes|estas|"
+        r"deste|desta|destes|destas)\b", texto
+    )):
+        return pergunta
+    for turno in reversed(historico):
+        if turno.get("role") == "user":
+            anterior = turno.get("content")
+            if isinstance(anterior, str) and anterior.strip() and len(anterior) <= 1000:
+                return f"{pergunta} {anterior}"
+            break
     return pergunta
 
 
@@ -171,15 +164,7 @@ class RagPipeline:
         return status
 
     def _identificar_topico_busca(self, pergunta: str, historico: list[dict] | None) -> str | None:
-        t = _normalizar_texto(pergunta)
-        for chave in _OUTROS_AGRAVOS:
-            if re.search(rf"\b{re.escape(chave)}\b", t):
-                return chave.title()
-        for chave in _AGRAVOS_SRAG_NUCLEO:
-            if re.search(rf"\b{re.escape(chave)}\b", t):
-                return "SRAG"
-        if historico:
-            return extrair_topico_ativo(historico)
+        """Não infere tópicos: o retrieval recebe somente evidência textual."""
         return None
 
     # ---------- recuperação ----------
@@ -374,12 +359,7 @@ class RagPipeline:
                                    "chunks": [h.como_dict() for h in hits]}}
             return
 
-        topico = self._identificar_topico_busca(pergunta, historico)
-        pergunta_prompt = (
-            f"[Tópico em foco: {topico}] {pergunta}"
-            if topico and _eh_pergunta_dependente(pergunta, historico)
-            else pergunta
-        )
+        pergunta_prompt = pergunta
         mensagens = montar_mensagens(pergunta_prompt, contexto, historico,
                                      self._instrucoes(pergunta),
                                      midia=midia,
@@ -441,12 +421,7 @@ class RagPipeline:
             # RN06 — ver `_payload_sem_resposta`.
             return _payload_sem_resposta(hits)
 
-        topico = self._identificar_topico_busca(pergunta, historico)
-        pergunta_prompt = (
-            f"[Tópico em foco: {topico}] {pergunta}"
-            if topico and _eh_pergunta_dependente(pergunta, historico)
-            else pergunta
-        )
+        pergunta_prompt = pergunta
         mensagens = montar_mensagens(pergunta_prompt, contexto, historico,
                                      self._instrucoes(pergunta),
                                      midia=midia,

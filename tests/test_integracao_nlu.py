@@ -43,16 +43,18 @@ def test_uma_predicao():
 @pytest.mark.parametrize("rota", ["/perguntar", "/perguntar-stream"])
 def test_http_uma_inferencia_recusa_zero_sql(monkeypatch, rota):
     from fastapi.testclient import TestClient
-    from epidemai import api, composicao_nlu, analitico
+    from epidemai import api, analitico
     chamadas = []
     texto = "Quantos casos em 2022?"
-    def predizer(pergunta, historico):
+    def responder(pergunta, historico, confirmacao=None):
         chamadas.append((pergunta, historico))
-        return resultado(texto, "clarificar")
-    monkeypatch.setattr(composicao_nlu, "obter_servico_nlu", lambda: SimpleNamespace(predizer=predizer))
-    monkeypatch.setattr(api, "pipeline", lambda: SimpleNamespace(indice_ok=False))
+        return {"selo": "SEM_RESPOSTA", "rota": "CLARIFICAR",
+                "resposta": "Esclareça o pedido.", "fontes": [], "guard": {"aprovado": True}}
+    monkeypatch.setattr(api, "obter_servico_consultas",
+                        lambda: SimpleNamespace(responder=responder))
     def proibido(*args, **kwargs):
         raise AssertionError("SQL proibido")
+    monkeypatch.setattr(api, "pipeline", proibido)
     monkeypatch.setattr(analitico, "_executar_spec", proibido)
     r = TestClient(api.criar_app()).post(rota, json={"mensagem": texto})
     assert r.status_code == 200
@@ -66,16 +68,16 @@ def test_http_uma_inferencia_recusa_zero_sql(monkeypatch, rota):
 
 def test_health_sem_modelo_e_falha_tecnica_503(monkeypatch):
     from fastapi.testclient import TestClient
-    from epidemai import api, composicao_nlu
+    from epidemai import api
     def indisponivel():
         raise RuntimeError("offline")
-    monkeypatch.setattr(composicao_nlu, "obter_servico_nlu", indisponivel)
+    monkeypatch.setattr(api, "obter_servico_consultas", indisponivel)
     cliente = TestClient(api.criar_app())
     assert cliente.get("/health").status_code == 200
     for rota in ("/perguntar", "/perguntar-stream"):
         r = cliente.post(rota, json={"mensagem": "Quantos casos em 2022?"})
         assert r.status_code == 503
-        assert r.json()["detail"] == "inferência NLU indisponível"
+        assert r.json()["detail"] == "serviço de consultas indisponível"
 
 
 def test_independente_e_dependente_parcial():

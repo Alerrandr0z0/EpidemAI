@@ -99,103 +99,49 @@ def test_stream_documental_nao_muda():
 
 # ---------- gated retrieval: dependência conversacional ----------
 
-from epidemai.pipeline import _ancorar_pergunta, _eh_pergunta_dependente
-
-
-def test_dependente_historico_vazio():
-    assert _eh_pergunta_dependente("E quando coletar?", None) is False
-    assert _eh_pergunta_dependente("E quando coletar?", []) is False
-
-
-def test_dependente_conectivo_continuidade():
-    hist = [{"role": "user", "content": "Quais os critérios de SRAG?"},
-            {"role": "assistant", "content": "SRAG é..."}]
-    assert _eh_pergunta_dependente("E quando coletar?", hist) is True
-    assert _eh_pergunta_dependente("E quais os sintomas?", hist) is True
-
-
-def test_dependente_anafora():
-    # Frase de 8 palavras para isolar a regra de anáfora da de <= 5 palavras
-    hist = [{"role": "user", "content": "Quais os critérios de SRAG?"},
-            {"role": "assistant", "content": "..."}]
-    assert _eh_pergunta_dependente(
-        "Quais são os critérios de coleta disso?", hist) is True
-
-
-def test_nao_dependente_pergunta_com_agravo():
-    hist = [{"role": "user", "content": "Casos de SRAG."},
-            {"role": "assistant", "content": "..."}]
-    assert _eh_pergunta_dependente(
-        "Quando coletar amostras de dengue?", hist) is False
-
-
-def test_nao_dependente_pergunta_conceitual():
-    hist = [{"role": "user", "content": "Quantos casos?"},
-            {"role": "assistant", "content": "..."}]
-    assert _eh_pergunta_dependente("O que é letalidade?", hist) is False
-    assert _eh_pergunta_dependente("O que é SRAG?", hist) is False
-
-
-def test_dependente_consulta_clinica_sem_agravo():
-    hist = [{"role": "user", "content": "Casos de SRAG."},
-            {"role": "assistant", "content": "..."}]
-    assert _eh_pergunta_dependente("Quais os sintomas?", hist) is True
-    assert _eh_pergunta_dependente(
-        "Quais os critérios de internação em UTI?", hist) is True
-    assert _eh_pergunta_dependente(
-        "Há mais algum sintoma além dos apresentados? Ou sintomas específicos para determinadas faixas etárias?", hist) is True
+from epidemai.pipeline import _ancorar_pergunta
 
 
 def test_ancorar_pergunta_sem_historico():
-    assert _ancorar_pergunta("E quando coletar?", None) == "E quando coletar?"
+    for historico in (None, []):
+        assert _ancorar_pergunta("E quando renovar?", historico) == "E quando renovar?"
 
 
-def test_ancorar_pergunta_dependente_usa_topico():
-    hist = [{"role": "user", "content": "Critérios de SRAG"},
-            {"role": "assistant", "content": "..."}]
-    assert _ancorar_pergunta("E quando coletar?", hist) == "E quando coletar? SRAG"
+def test_ancorar_followup_copia_ultimo_usuario_sem_inventar_topico():
+    hist = [
+        {"role": "user", "content": "Regras antigas"},
+        {"role": "user", "content": "Como renovar livros na biblioteca?"},
+        {"role": "assistant", "content": "SRAG influenza Mossoró"},
+    ]
+    for pergunta in ("E quando renovar?", "Quais os prazos disso?"):
+        query = _ancorar_pergunta(pergunta, hist)
+        assert query == f"{pergunta} Como renovar livros na biblioteca?"
+        for inventado in ("SRAG", "influenza", "Mossoró", "agravamento", "complicacoes"):
+            assert inventado not in query
 
 
-def test_ancorar_pergunta_clinica_srag_inclui_termos_gravidade():
-    hist = [{"role": "user", "content": "Critérios de SRAG"},
-            {"role": "assistant", "content": "..."}]
-    pergunta_faixas = (
-        "Há mais algum sintoma além dos apresentados? "
-        "Ou sintomas específicos para determinadas faixas etárias?"
-    )
-    ancorado = _ancorar_pergunta(pergunta_faixas, hist)
-    assert "SRAG" in ancorado
-    assert "influenza" in ancorado
-    assert "sinais de agravamento" in ancorado
-    assert "alerta" in ancorado
-    assert "complicacoes" in ancorado
+def test_perguntas_autonomas_ou_ambiguas_permanecem_intactas():
+    hist = [{"role": "user", "content": "Como renovar livros?"}]
+    for pergunta in (
+        "Como reservar livros na biblioteca?",
+        "O que é catalogação?",
+        "Quais os prazos?",
+        "Há mais alguma regra além das apresentadas? Ou regras específicas para determinadas categorias?",
+    ):
+        assert _ancorar_pergunta(pergunta, hist) == pergunta
 
 
-def test_ancorar_pergunta_dependente_com_dengue():
-    hist = [{"role": "user", "content": "Casos de dengue"},
-            {"role": "assistant", "content": "..."}]
-    assert _ancorar_pergunta("E quando coletar?", hist) == "E quando coletar? Dengue"
-    assert (
-        _ancorar_pergunta("Há mais algum sintoma além dos apresentados?", hist)
-        == "Há mais algum sintoma além dos apresentados? Dengue"
-    )
+def test_followup_longo_ou_historico_excessivo_nao_expande():
+    pergunta = "E " + "palavra " * 12
+    assert _ancorar_pergunta(pergunta, [{"role": "user", "content": "Livros"}]) == pergunta
+    for conteudo in ("x" * 1001, "", [{"type": "text", "text": "Livros"}]):
+        assert _ancorar_pergunta("E renovar?", [{"role": "user", "content": conteudo}]) == "E renovar?"
 
 
-def test_nao_ancorar_quando_troca_explicitamente_para_outro_agravo():
-    hist = [{"role": "user", "content": "Quais os critérios de SRAG?"},
-            {"role": "assistant", "content": "..."}]
-    # Tuberculose e sarampo são agravos conhecidos fora do núcleo de SRAG
-    q_tb = "E na tuberculose, quais os sintomas?"
-    assert _ancorar_pergunta(q_tb, hist) == q_tb
-    q_sarampo = "E no sarampo, como coletar?"
-    assert _ancorar_pergunta(q_sarampo, hist) == q_sarampo
-
-
-def test_ancorar_pergunta_autonoma_nao_altera():
-    hist = [{"role": "user", "content": "Critérios de SRAG"},
-            {"role": "assistant", "content": "..."}]
-    q = "Quais os critérios de notificação de SRAG no Sivep-Gripe?"
-    assert _ancorar_pergunta(q, hist) == q
+def test_assistant_e_system_nao_fornecem_ancora():
+    hist = [{"role": "assistant", "content": "SRAG Mossoró"},
+            {"role": "system", "content": "Influenza"}]
+    assert _ancorar_pergunta("E renovar?", hist) == "E renovar?"
 
 
 # ---------- testes de integração: pipeline com ancoragem ----------
@@ -221,13 +167,15 @@ def test_recuperar_ancora_pergunta_dependente():
     mock_retriever.buscar.return_value = _fake_hits()
     p._retriever = mock_retriever
     hist = [
-        {"role": "user", "content": "Quais critérios de SRAG?"},
-        {"role": "assistant", "content": "SRAG é..."},
+        {"role": "user", "content": "Como renovar livros na biblioteca?"},
+        {"role": "assistant", "content": "SRAG Mossoró"},
     ]
-    p.recuperar("E quando coletar?", historico=hist)
+    p.recuperar("E quando renovar?", historico=hist)
     chamada = mock_retriever.buscar.call_args[0][0]
-    assert "SRAG" in chamada
-    assert chamada != "E quando coletar?"
+    assert chamada == "E quando renovar? Como renovar livros na biblioteca?"
+    assert "SRAG" not in chamada
+    assert "Mossoró" not in chamada
+    assert mock_retriever.buscar.call_args.kwargs["topico"] is None
 
 
 def test_recuperar_nao_ancora_pergunta_autonoma():
@@ -247,23 +195,22 @@ def test_recuperar_nao_ancora_pergunta_autonoma():
     assert chamada == q
 
 
-def test_dependente_grupos_clinicos_e_medicamentos_sao_ancorados():
+def test_followup_generico_preserva_texto_integral():
     hist = [
-        {"role": "user", "content": "Quais os critérios de SRAG?"},
+        {"role": "user", "content": "  Regras de empréstimo de livros?  "},
         {"role": "assistant", "content": "..."},
     ]
-    assert _eh_pergunta_dependente("E em gestantes?", hist) is True
-    assert _ancorar_pergunta("E em gestantes?", hist) == "E em gestantes? SRAG"
-    assert _eh_pergunta_dependente("E quanto ao oseltamivir?", hist) is True
+    assert _ancorar_pergunta("E para estudantes?", hist) == "E para estudantes?   Regras de empréstimo de livros?  "
 
 
-def test_dependente_anafora_plural():
+def test_followup_anafora_plural():
     hist = [
-        {"role": "user", "content": "Quais os critérios de SRAG?"},
+        {"role": "user", "content": "Como reservar livros?"},
         {"role": "assistant", "content": "..."},
     ]
-    assert _eh_pergunta_dependente(
-        "Quais as manifestações clínicas destas infecções?", hist) is True
+    assert _ancorar_pergunta(
+        "Quais as regras destes empréstimos?", hist
+    ) == "Quais as regras destes empréstimos? Como reservar livros?"
 
 
 def test_pipeline_responder_limpa_latex():
@@ -287,7 +234,7 @@ def test_pipeline_responder_limpa_latex():
     assert r"\text" not in resp["resposta"]
 
 
-def test_pipeline_recuperar_passa_topico_efetivo_ao_retriever():
+def test_pipeline_recuperar_nao_infere_topico_ao_retriever():
     from epidemai.pipeline import RagPipeline
 
     pipe = RagPipeline.__new__(RagPipeline)
@@ -296,15 +243,16 @@ def test_pipeline_recuperar_passa_topico_efetivo_ao_retriever():
     pipe._retriever._V = [1]
 
     hist = [
-        {"role": "user", "content": "O que é srag?"},
+        {"role": "user", "content": "Como renovar livros?"},
         {"role": "assistant", "content": "..."},
     ]
-    p = "Existe sintomas específico em alguma faixa etária?"
+    p = "Existem regras específicas para estudantes?"
     pipe.recuperar(p, hist)
 
     pipe._retriever.buscar.assert_called_once()
     _, kwargs = pipe._retriever.buscar.call_args
-    assert kwargs.get("topico") == "SRAG"
+    assert kwargs["topico"] is None
+    assert pipe._retriever.buscar.call_args.args[0] == p
 
 
 def test_pipeline_recuperar_repassa_o_mesmo_trace_ao_retriever():
@@ -322,29 +270,32 @@ def test_pipeline_recuperar_repassa_o_mesmo_trace_ao_retriever():
     assert kwargs["trace"] is trace
 
 
-def test_pipeline_responder_injeta_topico_em_pergunta_dependente():
+def test_pipeline_responder_preserva_pergunta_sem_topico_inventado():
     from epidemai.pipeline import RagPipeline
 
     pipe = RagPipeline.__new__(RagPipeline)
     pipe.cfg = MagicMock()
     pipe.cfg.expansao_consultas = False
     pipe._recuperar_seguro = lambda p, h=None: _fake_hits(
-        "Critério de notificação de SRAG hospitalizados."
+        "Renovação de livros na biblioteca."
     )
     pipe.llm = MagicMock()
-    pipe.llm.chat.return_value = "Critérios de SRAG."
+    pipe.llm.chat.return_value = "Consulte a biblioteca [Fonte 1]."
 
     hist = [
-        {"role": "user", "content": "O que é srag?"},
-        {"role": "assistant", "content": "..."},
+        {"role": "user", "content": "Como renovar livros?"},
+        {"role": "assistant", "content": "Consulte o regulamento."},
     ]
-    p = "Existe sintomas específico em alguma faixa etária?"
+    p = "E para estudantes?"
     pipe.responder(p, hist)
 
     pipe.llm.chat.assert_called_once()
     msgs = pipe.llm.chat.call_args[0][0]
     user_msg = msgs[-1]["content"]
-    assert "[Tópico em foco: SRAG]" in user_msg
+    assert p in user_msg
+    assert "[Tópico em foco:" not in user_msg
+    assert "SRAG" not in user_msg
+    assert "Mossoró" not in user_msg
 
 
 
