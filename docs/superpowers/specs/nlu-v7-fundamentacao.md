@@ -45,6 +45,9 @@ descrito nas specs históricas não foi implementado como tal.
 `revisoes.json` contém 3.640 registros, todos declarados IA e leitura cega;
 561 registram desacordo. `revisoes_dev_extra.json` cobre 180 dos 300 casos:
 não alegar revisão integral dos 300 com base nesse arquivo.
+E0 confirmou 90 registros em cada metade de 150; faltam 60+60 registros.
+O arquivo externo não declara tipo de revisor ou leitura cega, diferentemente
+do arquivo de treino/dev. Não preencher essas declarações pelo nome do revisor.
 
 ### Treinamento
 
@@ -63,6 +66,12 @@ três execuções concluídas. Checkpoint avaliado:
 Há uma divergência a reconciliar: pacote Colab preservado com 54 candidatos de
 limiar, configuração atual/protocolo com 56. Não confundir hash congelado atual
 com prova de que toda a seleção ocorreu sob aqueles mesmos bytes.
+**Reconciliação E0:** os 54 candidatos estão no checkpoint e no log; a configuração
+atual acrescenta dois. Checkpoint registra `(0.45,0.6,0.45,0.1)`, mas
+resumo/protocolo usam `(0.5,0.5,0.5,0.05)`, ausente da grade original.
+O avaliador permite limiares externos, portanto isso não prova avaliação
+incorreta; origem e momento da seleção posterior continuam não demonstrados.
+[Evidências, hashes e limites](../reports/nlu-v7-e0-congelamento.md).
 
 ### Limites da avaliação
 

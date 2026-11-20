@@ -1,0 +1,107 @@
+{
+  "versao": "E0.1",
+  "estado": "congelado_para_implementacao_e1_e_construcao_e2",
+  "corpus_construido": false,
+  "treinamento_iniciado": false,
+  "contrato_proposto": "2.0.0",
+  "decisoes": ["executar", "clarificar", "fora_escopo", "nao_respondível", "documental"],
+  "encoder": {
+    "id": "Itau-Unibanco/NorBERTo-base",
+    "revision": "db73446f89c96044863ea05a39f680524b84bccb",
+    "ajuste": "encoder_e_cabecas_conjuntos",
+    "baseline_arquitetural": "v6_com_k5_sem_novo_refinamento_de_arestas",
+    "bloco_tokens": 384,
+    "orcamento_tokens": 4096,
+    "max_componentes": 4
+  },
+  "particoes_planejadas": {
+    "treino": {
+      "perguntas": 4000,
+      "representaveis": 3800,
+      "globais": 200,
+      "indice_por_decisao": 760,
+      "por_componentes_representaveis": {"1": 760, "2": 1140, "3": 1140, "4": 760},
+      "max_variantes_por_raiz": 4,
+      "min_raizes": 1000
+    },
+    "dev_interno": {"perguntas": 150, "representaveis": 125, "globais": 25, "indice_por_decisao": 25},
+    "dev_calibracao": {"perguntas": 150, "representaveis": 125, "globais": 25, "indice_por_decisao": 25},
+    "holdout_externo": {"perguntas": 150, "representaveis": 125, "globais": 25, "indice_por_decisao": 25},
+    "reserva_confirmatoria": {
+      "perguntas": 1000,
+      "representaveis": 1000,
+      "globais": 0,
+      "indice_por_decisao": 200,
+      "por_componentes_representaveis": {"1": 200, "2": 300, "3": 300, "4": 200},
+      "min_convergentes": 100,
+      "min_divergentes": 100,
+      "min_lineares_quatro_componentes": 50
+    }
+  },
+  "segregacao": {
+    "unidade": "raiz_semantica_incluindo_parafrases_contrastes_e_historico",
+    "eixos_novos_planejados": 40,
+    "min_raizes_entre_particoes": "sem_sobreposicao",
+    "avaliacao_max_perguntas_por_raiz": 1,
+    "reserva_custodiante": "contexto_isolado_sem_acesso_pelo_ajuste",
+    "reserva_v7_criada": false,
+    "reserva_historica_permitida_na_geracao": false
+  },
+  "treinamento": {
+    "sementes_pre_registradas": [42, 1337, 2026],
+    "primeira_execucao": 42,
+    "epocas_max": 15,
+    "batch_size_referencia": 16,
+    "lr_encoder": 0.00003,
+    "lr_cabecas": 0.00015,
+    "weight_decay": 0.01,
+    "warmup_fracao": 0.1,
+    "scheduler": "cosseno",
+    "clip_grad_norm": 1.0,
+    "minutos_max_por_run": 120,
+    "minutos_gpu_max_total": 360,
+    "repeticoes_automaticas_por_falha": 0,
+    "ambiente_alvo": "Python_3.12_GPU_isolado_a_validar_antes_de_E3",
+    "gasto_financeiro_automatico_autorizado": 0,
+    "provedor_gpu_autorizado": null,
+    "politica": "nao_iniciar_GPU_ou_servico_pago_sem_gate_de_orcamento_e_ambiente"
+  },
+  "selecao": {
+    "epoca": "dev_interno_somente",
+    "pesos_k5": "derivados_apenas_do_treino_apos_E2",
+    "limiares": "dev_calibracao_somente",
+    "holdout": "uma_verificacao_do_candidato_congelado_sem_ajuste",
+    "reserva": "avaliacao_final_por_custodiante_apos_congelamento",
+    "escolha_por_resultado_reservado": false
+  },
+  "politica_seletiva": {
+    "unidade": "pergunta_inteira",
+    "cobertura": "aceitos_pela_politica_sobre_todas_as_perguntas_incluindo_falhas",
+    "aceitacao_nao_significa_execucao": true,
+    "liberaveis_para_perda": ["executar", "documental"],
+    "perda_normativa": "desenho_experimental.md#perda-seletiva-estrita-v7",
+    "risco_estrito_max_pontual": 0.05,
+    "tau_candidatos": [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95],
+    "max_componentes_candidatos": [4, 3, 2, 1],
+    "desempate": ["maior_cobertura", "menor_risco_estrito", "maior_cadeia_exata", "maior_tau", "menor_max_componentes"],
+    "zero_aceitos": "risco_null_politica_inelegivel",
+    "nenhuma_politica_elegivel": "reprovado_sem_fallback_promovido",
+    "atendimento_parcial": false
+  },
+  "metas": {
+    "recall_indice_por_decisao_min": 0.8,
+    "spans_canonicos_f1_min": 0.85,
+    "arestas_canonicas_f1_min": 0.75,
+    "cobertura_seletiva_alvo": 0.75,
+    "cpu_aquecida_p50_ms_alvo": 80,
+    "cpu_aquecida_p95_ms_alvo": 150,
+    "garantia_de_risco_futuro": false
+  },
+  "revisao": {
+    "autoria": "ia_declarada",
+    "revisor": "contexto_independente_sem_anotacao_inicial",
+    "adjudicacao": "terceiro_contexto_em_desacordos",
+    "cobertura_registrada_min": 1.0,
+    "certificacao_clinica_humana": false
+  }
+}

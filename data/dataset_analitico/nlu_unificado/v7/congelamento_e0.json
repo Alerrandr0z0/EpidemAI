@@ -1,0 +1,32 @@
+{
+  "versao": "E0.1",
+  "tipo": "congelamento_metodologico_nao_manifesto_de_corpus",
+  "corpus_v7_criado": false,
+  "treinamento_v7_iniciado": false,
+  "arquivos": [
+    {
+      "caminho": "data/dataset_analitico/nlu_unificado/v7/guia_anotacao.md",
+      "sha256": "ad3f49e551ef7ab5ea135f65ab1276b4a3144bd4609ca13fc1b23c0c27d423f4"
+    },
+    {
+      "caminho": "data/dataset_analitico/nlu_unificado/v7/fontes.json",
+      "sha256": "709087f66f41d4403d1b3bdbf03cbd099ead17d8e7665f8d090816dd2fc84848"
+    },
+    {
+      "caminho": "data/dataset_analitico/nlu_unificado/v7/desenho_experimental.md",
+      "sha256": "3d99ddb82b6a9e2cc822d9c2cebd696865b330963c54ceb5e228833b543e7a64"
+    },
+    {
+      "caminho": "data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json",
+      "sha256": "d22d35f0544d4361e041249447c3d51caa5a79ad0b0213fc23d1257f3ed27877"
+    },
+    {
+      "caminho": "data/dataset_analitico/nlu_unificado/v7/casos_perda_seletiva.json",
+      "sha256": "b28e749b4b1c0c7e4c5ae4172cc516b4ebe93fcc6a9840afce75589a99891985"
+    },
+    {
+      "caminho": "docs/superpowers/reports/nlu-v7-e0-congelamento.md",
+      "sha256": "97a993da4478b3d108ce68e539cd6038f57f15f957c0d77f933d9b8f597c91ac"
+    }
+  ]
+}

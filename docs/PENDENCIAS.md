@@ -15,7 +15,11 @@
   contrato K5, corpus revisado/segregado, treino conjunto e avaliação congelada.
 - [Fundamentação e auditoria v6](superpowers/specs/nlu-v7-fundamentacao.md):
   fontes locais, déficits medidos, lacunas e pesquisa primária de 2022–2025.
-- Próxima etapa: E0, congelamento metodológico; v7 ainda não treinado.
+- [E0 concluída](superpowers/reports/nlu-v7-e0-congelamento.md):
+  fontes/guia/desenho congelados, perda e casos de conformidade registrados.
+  Grade 54+2 reconciliada; origem do limiar posterior v6 permanece não demonstrada.
+  Revisão externa registrada em 180/300; não alegar cobertura integral.
+- Próxima etapa: E1, contrato K5 com regressão K4; v7 ainda não treinado.
   Não ampliar o roteador temporário, implementar DAG runtime ou integrar PET-SAUDE.
   Cada etapa concluída/verificada terá seu commit.
 

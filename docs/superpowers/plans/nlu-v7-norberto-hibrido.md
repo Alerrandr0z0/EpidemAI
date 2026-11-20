@@ -2,8 +2,9 @@
 
 ## Estado e objetivo
 
-**Estado:** formalização concluída; contrato v7, corpus e treinamento ainda não
-implementados. Nenhuma métrica deste plano é resultado v7.
+**Estado:** E0 concluída, com limitações históricas declaradas; próxima etapa E1.
+Contrato v7, corpus e treinamento ainda não implementados.
+Nenhuma métrica deste plano é resultado v7.
 
 **Prioridade determinada pelo usuário:** treinar o NorBERTo para atacar o
 roteamento e a decomposição, não ampliar rotas temporárias descartáveis.
@@ -142,14 +143,21 @@ houver delegação. O orquestrador reconcilia os artefatos e faz o commit.
 
 ### E0 — Congelamento metodológico e reprodução v6
 
-- [ ] Inventariar fontes locais e regras de anotação, incluindo casos de fronteira.
-- [ ] Reconciliar a grade de 54 limiares do pacote Colab com os 56 da configuração
+- [x] Inventariar fontes locais e regras de anotação, incluindo casos de fronteira.
+- [x] Reconciliar a grade de 54 limiares do pacote Colab com os 56 da configuração
   v6 atual; registrar origem e momento da escolha, sem reescrever o passado.
-- [ ] Investigar a cobertura de revisão de `dev_extra`: 180 registros para 300 casos.
-- [ ] Fixar unidades, splits, metas, sementes, orçamento e ambiente de execução.
-- [ ] Definir a perda seletiva estrita v7: unidade de aceitação, evento de erro,
+- [x] Investigar a cobertura de revisão de `dev_extra`: 180 registros para 300 casos.
+- [x] Fixar unidades, splits, metas, sementes, orçamento e ambiente de execução.
+- [x] Definir a perda seletiva estrita v7: unidade de aceitação, evento de erro,
   numerador/denominador, omissões e abstenções. Não confundir índice com pergunta.
-- [ ] Registrar baseline v6, seu checkpoint e limites da comparação.
+- [x] Registrar baseline v6, seu checkpoint e limites da comparação.
+
+Fechamento: [evidências E0](../reports/nlu-v7-e0-congelamento.md).
+Regra, inventário, desenho e casos de conformidade estão em
+[`data/dataset_analitico/nlu_unificado/v7/`](../../../data/dataset_analitico/nlu_unificado/v7/).
+Grade 54+2 reconciliada; origem/cronologia da mudança de limiar não comprovadas.
+Revisão externa comprovada em 90/150+90/150, sem declaração de tipo/cegueira
+nesse arquivo. Orçamento é teto de parada; GPU/provedor ainda dependem do gate E3.
 
 **Artefatos:** `v7/guia_anotacao.md`, `v7/fontes.json`, desenho experimental e
 relatório de reconciliação em `docs/superpowers/reports/`.
@@ -310,7 +318,7 @@ dos suportes/erros críticos:
 | Spans canônicos F1 | ≥0,85 |
 | Arestas canônicas F1 | ≥0,75 |
 | Cadeia exata de quatro componentes | Comparação pareada em subconjunto analítico compatível; publicar documental/misto separadamente |
-| Cobertura seletiva | Alvo ≥75%, somente sob o critério de risco registrado |
+| Cobertura seletiva | Alvo ≥75% de interpretações aceitas, não execuções; sob risco registrado |
 | Erro estrutural indevido entre aceitos | Alvo ≤5% pelo critério estrito; publicar também operacional |
 | Inferência CPU, modelo aquecido | Alvo p50≤80 ms / p95≤150 ms em carga declarada |
 
@@ -373,7 +381,7 @@ aceitar mudanças futuras.
 
 ## 7. Regra de encerramento e próximo passo
 
-Próxima ação: **E0**, seguida por E1 e E2; o pacote e corpus validados liberam E3.
+Próxima ação: **E1**, seguida por E2; o pacote e corpus validados liberam E3.
 O sucesso inicial é um treino v7 auditável, mesmo que o resultado reprove promoção.
 Não declarar DAG executável, preservação de parâmetros ou remoção de confirmação
 apenas porque o modelo passou a reconhecer `documental`.

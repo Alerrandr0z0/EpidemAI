@@ -1,0 +1,103 @@
+{
+  "versao": "E0.1",
+  "finalidade": "Casos abstratos canonizados para conformance da perda; não são corpus NLU.",
+  "chaves": "Identidades de span após matching canônico, nunca IDs locais do modelo.",
+  "casos": [
+    {
+      "id": "analitico_correto", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}},
+      "previsto": {"a": {"decisao": "executar", "deps": []}},
+      "esperado": {"indevida": false, "cadeia_errada": false}
+    },
+    {
+      "id": "documental_correto", "aceito": true,
+      "ouro": {"a": {"decisao": "documental", "deps": []}},
+      "previsto": {"a": {"decisao": "documental", "deps": []}},
+      "esperado": {"indevida": false, "cadeia_errada": false}
+    },
+    {
+      "id": "rota_documental_trocada", "aceito": true,
+      "ouro": {"a": {"decisao": "documental", "deps": []}},
+      "previsto": {"a": {"decisao": "executar", "deps": []}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "ambiguidade_liberada", "aceito": true,
+      "ouro": {"a": {"decisao": "clarificar", "deps": []}},
+      "previsto": {"a": {"decisao": "documental", "deps": []}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "recusa_incorreta_nao_e_acao_indevida", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}},
+      "previsto": {"a": {"decisao": "clarificar", "deps": []}},
+      "esperado": {"indevida": false, "cadeia_errada": true}
+    },
+    {
+      "id": "aresta_obrigatoria_omitida", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": ["a"]}},
+      "previsto": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": []}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "aresta_espuria", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": []}},
+      "previsto": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": ["a"]}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "direcao_invertida", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": ["a"]}},
+      "previsto": {"a": {"decisao": "executar", "deps": ["b"]}, "b": {"decisao": "documental", "deps": []}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "omissao_independente", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": []}},
+      "previsto": {"a": {"decisao": "executar", "deps": []}},
+      "esperado": {"indevida": false, "cadeia_errada": true}
+    },
+    {
+      "id": "omissao_do_insumo", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": ["a"]}},
+      "previsto": {"b": {"decisao": "documental", "deps": []}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "span_sem_correspondente", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}},
+      "previsto": {"z": {"decisao": "executar", "deps": []}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "falha_tecnica", "aceito": false,
+      "ouro": {"a": {"decisao": "documental", "deps": []}},
+      "previsto": null,
+      "esperado": {"indevida": false, "cadeia_errada": true}
+    },
+    {
+      "id": "politica_rejeitou_erro", "aceito": false,
+      "ouro": {"a": {"decisao": "clarificar", "deps": []}},
+      "previsto": {"a": {"decisao": "executar", "deps": []}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "misto_dependente_correto", "aceito": true,
+      "ouro": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": ["a"]}},
+      "previsto": {"a": {"decisao": "executar", "deps": []}, "b": {"decisao": "documental", "deps": ["a"]}},
+      "esperado": {"indevida": false, "cadeia_errada": false}
+    },
+    {
+      "id": "insumo_com_decisao_errada", "aceito": true,
+      "ouro": {"a": {"decisao": "documental", "deps": []}, "b": {"decisao": "executar", "deps": ["a"]}},
+      "previsto": {"a": {"decisao": "clarificar", "deps": []}, "b": {"decisao": "executar", "deps": ["a"]}},
+      "esperado": {"indevida": true, "cadeia_errada": true}
+    },
+    {
+      "id": "insumo_de_esclarecimento_preservado", "aceito": true,
+      "ouro": {"a": {"decisao": "clarificar", "deps": []}, "b": {"decisao": "executar", "deps": ["a"]}},
+      "previsto": {"a": {"decisao": "clarificar", "deps": []}, "b": {"decisao": "executar", "deps": ["a"]}},
+      "esperado": {"indevida": false, "cadeia_errada": false}
+    }
+  ]
+}
