@@ -17,6 +17,11 @@ escopo afetado, 173 frontend, smoke desktop/mobile e 37 assertions na cadeia
 HTTP real com dados sintéticos. [Relatório de entrega](../reports/desacoplamento-entrega.md).
 Não implica cobertura analítica total ou validação com dados de produção.
 
+Etapa seguinte: [LLM real e fonte local configurada](../reports/desacoplamento-validacao-local-real.md)
+validaram a fábrica original e o fluxo REST/SSE em 53 verificações, incluindo
+zero observado e falha de transporte controlada. A proveniência do acervo local
+não foi comprovada; a homologação de produção continua separada.
+
 ### Revisão autorizada do fluxo
 
 1. O modelo propõe uma operação; isso não executa HTTP no provedor.
@@ -259,7 +264,7 @@ e sem caminho HTTP para SQL analítico local.
 |---|---|
 | 0 | Contrato SRAG registrado; operação pública de leitura, disponibilidade distinta de zero. Vinculação automática falhou e foi substituída pela confirmação autorizada. |
 | 1 | Fábrica NLU independente; parser/estado analítico fora do RAG e da API. Modelo/benchmark preservados, sem retreino. |
-| 2 | REST/SSE, confirmação assinada, transportes e qualidade testados; cadeia real proxy→EpidemAI→summary com fonte sintética. Sem smoke sobre dados produtivos. |
+| 2 | REST/SSE, confirmação assinada, transportes e qualidade testados; cadeia proxy→EpidemAI→summary com LLM real e fonte local configurada, sem mock. Sem homologação da origem dos dados ou deployment. |
 | 3 | Execução local e enriquecimento SQL retirados do caminho HTTP; perdas de cobertura declaradas. Módulos históricos continuam standalone, não como fallback. |
 | 4 | Provedor fictício de biblioteca usa o mesmo núcleo; formato de contagem PET comportado, mas JWT/delegação não integrados. Ainda há especializações documentais no repositório. |
 

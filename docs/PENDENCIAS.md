@@ -26,6 +26,10 @@
   no escopo afetado; SRAGFront **173 passed**, typecheck/build e smoke
   desktop/mobile. Etapas registradas em commits, sem implantação ou push.
   PET-SAUDE está fora do escopo atual e não será alterado.
+  Validação seguinte: [LLM real e fonte local configurada](superpowers/reports/desacoplamento-validacao-local-real.md),
+  **53 verificações**; REST/SSE iguais ao `/summary` para 2024 e zero em 1900.
+  Sem consulta antes da confirmação ou nova inferência ao confirmar.
+  A proveniência do acervo local não foi comprovada: não é homologação de produção.
 
 ### Fechamento da revisão arquitetural
 

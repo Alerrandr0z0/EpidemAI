@@ -3,6 +3,10 @@
 Estado: implementação e testes concluídos, com commits por etapa; sem implantação.
 Não é uma declaração de neutralidade completa de todo o repositório.
 
+**Etapa seguinte concluída:** [validação com LLM real e fonte local configurada](desacoplamento-validacao-local-real.md),
+com 53 verificações. Não confundir fonte local sem mock com dados de produção
+homologados. Os resultados abaixo preservam a primeira rodada de entrega.
+
 ## Decisões e comportamento
 
 - A prova real do modelo descartou restrições em 8/16 casos. O usuário
