@@ -1,11 +1,13 @@
 # EpidemAI
 
-Serviço de RAG para vigilância epidemiológica de SRAG em Mossoró.
+Serviço conversacional com RAG documental e consultas a provedores HTTP.
+O corpus atual cobre vigilância epidemiológica; as integrações não devem
+transferir bancos ou regras de negócio dos provedores para o EpidemAI.
 Recupera nos **Guias de Vigilância em Saúde do Ministério da Saúde**, monta
 contexto citável e responde com um **selo epistêmico atribuído pelo
 serviço, nunca pelo modelo**.
 
-**Trabalho em andamento:** [plano único de pendências — NLU, Kaggle e avaliação](docs/superpowers/plans/2026-11-10-plano-unico-nlu-kaggle-avaliacao.md). Resultados históricos ficam em `docs/superpowers/reports/`; não são planos paralelos de execução.
+**Trabalho em andamento:** [desacoplamento de serviços](docs/superpowers/plans/2026-11-19-desacoplamento-servicos.md); demais medições em [PENDENCIAS](docs/PENDENCIAS.md). Resultados históricos não são planos paralelos de execução.
 
 ## O que é
 
@@ -32,6 +34,7 @@ ter torch. Foi o que custou ~2 GB de dependências no backend.
 | `GET /health` | liveness. Não toca índice, modelo nem LLM — responde mesmo com dependência caída |
 | `GET /status` | `llm_disponivel`, `indice_carregado`, modelos em uso |
 | `POST /perguntar` | o pipeline completo |
+| `POST /perguntar-stream` | mesma decisão e resposta final, em eventos SSE |
 | `POST /buscar` | recuperação pura, sem LLM — para ver o ranking antes de gastar uma inferência |
 
 `/perguntar` devolve:
@@ -47,61 +50,40 @@ ter torch. Foi o que custou ~2 GB de dependências no backend.
 }
 ```
 
-O selo é `DOCUMENTAL` quando veio do corpus com citação, e
-`SEM_RESPOSTA` quando a recuperação não achou nada acima do limiar. Não
-existe "parece", e o modelo não participa dessa decisão.
+O selo documental é `DOCUMENTAL` ou `SEM_RESPOSTA`. Consultas externas só
+executam após confirmação explícita e usam `DADO_PARCIAL`, com as limitações
+de qualidade declaradas. Uma proposta ainda não é resultado: usa `SEM_RESPOSTA`
+e `rota=CONFIRMAR`. O servidor atribui os selos, não o modelo.
 
-### Interpretação analítica: NLU v6
+### Consultas externas: propor, confirmar, executar
 
-O fluxo analítico usa a NLU v6 para propor **tarefas, decisões e
-dependências**. Ela não prevê métricas e filtros: a parametrização
-determinística traduz apenas construções representáveis em `QuerySpec`;
-o executor, os cartões e os guards continuam responsáveis pelos resultados.
-Não há fallback silencioso para o Bi-Encoder anterior.
+O provedor mantém um catálogo declarativo; o deployment escolhe o arquivo
+por `EPIDEMAI_CAPACIDADES`, sem integração padrão SRAG/PET. O modelo propõe
+uma operação e argumentos, mas **não executa** a chamada.
 
-O runtime canônico está em `src/epidemai/nlu/`; treino e avaliação em
-`experiments/` importam esse mesmo código. O serviço carrega o modelo
-preguiçosamente, uma vez por configuração, e serializa a inferência com
-espera limitada. `/health` continua independente do modelo.
-O Bi-Encoder anterior ficou apenas em
-`experiments/dataset_analitico/semantica_legada.py` para caracterização;
-não entra no wheel.
+A resposta mostra fonte, restrições fixas e parâmetros. O usuário confirma
+esse escopo com `confirmacao_consulta`; o servidor executa o plano assinado,
+sem reinterpretar a confirmação ou reconstruir filtros do histórico.
+Expiração, reinício ou alteração do catálogo exigem nova proposta.
 
-Antes de iniciar o serviço, disponibilize o checkpoint **ajustado**, não
-apenas os pesos do NorBERTo original:
+O caminho HTTP não usa mais `QuerySpec`, resolvedor/SQL local ou enriquecimento
+oculto pelo `ClaimsGuard`. Falhas externas não escolhem o executor antigo.
+Sem catálogo, não há operações externas disponíveis; perguntas documentais
+continuam usando o RAG. O planejamento textual depende do LLM, mas uma
+confirmação válida não depende de nova inferência nem do índice documental.
 
-```bash
-export EPIDEMAI_NLU_CHECKPOINT=/caminho/para/melhor_fp16.pt
-make subir
-```
+Contrato, configuração, limites e exemplos: [integrações de consultas](docs/integracoes-consultas.md).
 
-O caminho padrão é `data/models/nlu-v6/melhor_fp16.pt`. O SHA-256 esperado é
-`c39f093c528a5d6090a9d68c87aba98fd84a1e0d9828d673b5675da15c5f8a98`.
-O carregamento verifica os bytes antes de desserializar com
-`weights_only=True`. Configuração e tokenizer do
-`Itau-Unibanco/NorBERTo-base`, revisão
-`db73446f89c96044863ea05a39f680524b84bccb`, precisam estar no cache local:
-o loader não baixa arquivos. No Docker, checkpoint e cache também precisam
-estar acessíveis por volumes; exportar um caminho do host não o monta no container.
+### NLU v6 e caracterização histórica
 
-O escore mínimo da política avaliada é `0,75`, com até quatro componentes;
-o escore não é probabilidade calibrada. Baixa confiança, restrições não
-interpretadas e operações dependentes ainda não implementadas pedem
-esclarecimento, sem execução da consulta correspondente. Componentes
-independentes podem produzir resposta parcial com as limitações explícitas.
-Essa integração conservadora pode recusar formulações antes aceitas.
-Falha técnica de carregamento/inferência retorna HTTP 503, não uma resposta RAG
-numérica substituta. REST e SSE compartilham o mesmo plano por requisição.
-
-No SSE analítico, a apuração determinística entrega `inicio` e os deltas dos
-cartões antes de chamar a síntese. A síntese só é enviada após o `ClaimsGuard`;
-o evento `fim` conserva a resposta, o selo e o guard da execução JSON.
-Fechar o gerador antes dessa fase evita iniciar a síntese. Essa ordem não
-estabelece uma garantia de latência: a consulta ao banco antecede `inicio`.
-
-A composição reutiliza análises lexicais e mesclas somente durante a
-requisição, com cópias isoladas. O modo normal e o elíptico têm chaves distintas;
-as verificações de escopo continuam sendo aplicadas a cada componente.
+O runtime canônico continua em `src/epidemai/nlu/`, usado também por treino e
+avaliação. `nlu.fabrica.obter_servico_nlu` permite instanciá-lo sem parser SRAG.
+Ele prevê componentes/decisões/dependências, não parâmetros executáveis, e não
+é usado como autoridade de capacidades no novo fluxo HTTP.
+O checkpoint, se usado em avaliações, segue configurável por
+`EPIDEMAI_NLU_CHECKPOINT`; seu carregamento offline verifica SHA-256 e usa
+`weights_only=True`. Os módulos analíticos antigos permanecem para
+caracterização standalone, não como alternativa de produção.
 
 ### Imports Python
 

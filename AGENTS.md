@@ -1,0 +1,44 @@
+# Agent guidance
+
+## Delivery boundaries
+
+- Commit each completed, verified stage separately; do not accumulate completed stages until the end. Keep unrelated working-tree changes out of those commits.
+- PET-SAUDE is outside the current scope. Do not modify that repository or implement its integration unless explicitly authorized.
+
+## Runtime and dependencies
+
+- Use Python 3.12 and `uv`; the checked-in `uv.lock` is authoritative. `make instalar` runs `uv sync --locked --all-extras`.
+- On Linux, `torch` and `torchvision` resolve from the explicit CPU-only PyTorch index. Do not casually replace this with the default CUDA wheels.
+- The Makefile exports `PYTHONPATH=src:experiments` and the `EPIDEMAI_*` data paths. Prefer Make targets or `uv run --locked --all-extras` so commands use the managed environment.
+
+## Layout and boundaries
+
+- Production code is only `src/epidemai/`; `experiments/` contains measurement/evaluation scripts and is intentionally excluded from the wheel. Tests are in `tests/`.
+- NLU runtime is canonical in `src/epidemai/nlu/`; training/evaluation import it. Do not recreate copies under `experiments/` or import experimental loaders from production.
+- NLU v6 predicts components/decisions/dependencies, not executable query parameters. `parametrizacao.py` must materialize exactly the slots it consumes; unknown restrictions and unsupported dependencies must clarify, never fall back to the historical Bi-Encoder.
+- HTTP analytical requests now use `consultas_externas`/`orquestracao_externa`: propose first, execute only the signed confirmed plan. Do not reconnect the historical SRAG SQL modules as a fallback. Their standalone tests are characterization, not the HTTP contract.
+- `EPIDEMAI_CAPACIDADES` selects a trusted provider-owned catalog; no neighboring-repo default. Show `recorte_publico` and arguments before confirmation; never persist its token or reinterpret confirmation through the LLM. See `docs/integracoes-consultas.md`.
+- The service is the HTTP/API owner: `epidemai.api` → retrieval/context → LLM client → citation guard. Consumers should use REST, not import this package from the neighboring SRAGBack repo.
+- The local stack is split across processes: LiteRT-LM on `:8081`, EpidemAI on `:8002`, and SRAGBack/SRAGFront in neighboring repositories on `:8001`/`:5174`. This repo intentionally has no SRAGBack target.
+- `data/epidemai.db`, embedding caches, Hugging Face model caches, and LiteRT-LM weights are runtime state, not wheel/image contents. Index changes go through `make indexar`, which builds, validates, benchmarks, and publishes atomically.
+
+## Verification
+
+- Fast local loop: `make test-fast`. It excludes `slow` and `integration`; `tests/conftest.py` uses a tiny SQLite corpus and deterministic vectors, so tests must not require a downloaded model, live LLM, or production index.
+- Full suite: `make test-all`; focused test: `uv run --locked --all-extras pytest tests/test_api.py -q` (replace the path or add `-k` as needed).
+- Match CI before a broad change, in this order: `make lint`, `make arquitetura`, `make format-check`, `make type-check`, `make test-fast`, `make audit`, then `uv build`. `make verificar-testes` checks that existing assertions were not weakened.
+- `make lint` is intentionally a narrow Ruff error/import check. `make format-check` currently covers the documented incremental file `tests/test_llm_tipagem_regressao.py`; do not expand either scope silently.
+- `make type-check` covers a deliberate list of contract/config modules with `mypy --follow-imports=skip --ignore-missing-imports`, not the whole tree.
+
+## Running the service
+
+- `make subir` starts LiteRT-LM and the API, waits for readiness, and warms the LLM engine; `make doctor` diagnoses the complete chain; `make parar` stops local processes. `make llm`/`make serve` are the focused alternatives.
+- `GET /health` is liveness-only and should remain independent of the index, models, and LLM. `/status` reports dependency state; `/buscar` exercises retrieval without inference; `/perguntar` runs the full pipeline.
+- The API and Docker services are intentionally bound to loopback on the host and have no authentication. Do not expose them publicly by changing the compose port bindings without adding an appropriate security design.
+- Docker uses `docker compose up -d` with separate `api` and `llm` targets. Keep model weights, the SQLite index, and Hugging Face cache mounted as volumes; the API uses one worker because the Retriever/pipeline hold process state.
+
+## Documentation and experiments
+
+- `docs/PENDENCIAS.md` is the live measurement/backlog record; `docs/archive/` is historical. Do not turn archived reports/specs into parallel plans.
+- Defaults in `src/epidemai/config.py` are measurement-backed. When changing retrieval/chunking/reranking defaults, update the relevant measurement record and focused tests rather than relying on intuition.
+- Evaluation and benchmark commands can reindex or run for minutes; use the corresponding `make avaliar*`, `make benchmark*`, or `make sweep` target explicitly and avoid mixing their generated data with the production index.

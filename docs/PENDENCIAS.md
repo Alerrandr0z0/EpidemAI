@@ -9,7 +9,29 @@
 
 ## Índice de decisões
 
+### Separação de responsabilidades — plano aceito
+
+- Plano aceito: [desacoplamento dos serviços](superpowers/plans/2026-11-19-desacoplamento-servicos.md).
+  Primeiro corte: uma consulta externa de leitura, sem SQL SRAG no EpidemAI.
+  Fluxo alterado com autorização: **propor → confirmar recorte → executar**.
+  [Contrato e evidências da primeira contagem](superpowers/reports/desacoplamento-etapa-0-contagem.md):
+  correção autorizada no SRAGBack distingue zero de falha de fonte/cache vencido;
+  validação local inicial: 487 testes não lentos passaram. Não implantado; vinculação
+  linguagem → argumentos falhou na prova real: oito consultas indevidas em 16
+  casos. Confirmação explícita substitui a execução automática, sem alegar que
+  o modelo passou a preservar restrições. REST/SSE e proxy usam o plano assinado;
+  o chat mostra fonte, restrições fixas e argumentos antes do clique.
+  [Configuração e limites](integracoes-consultas.md).
+  Verificação final: EpidemAI **1603 passed, 1 xfailed**; SRAGBack **142 passed**
+  no escopo afetado; SRAGFront **173 passed**, typecheck/build e smoke
+  desktop/mobile. Etapas registradas em commits, sem implantação ou push.
+  PET-SAUDE está fora do escopo atual e não será alterado.
+
 ### Fechamento da revisão arquitetural
+
+Os itens analíticos abaixo caracterizam a implementação histórica standalone.
+Após o desacoplamento, não descrevem o caminho HTTP de consultas externas:
+este não executa `QuerySpec`, SQL local ou síntese analítica com `ClaimsGuard`.
 
 - **Apuração/síntese:** o SSE analítico entrega `inicio` e os cartões antes
   da síntese. O JSON compõe as mesmas fases; o `fim` preserva resposta, selo

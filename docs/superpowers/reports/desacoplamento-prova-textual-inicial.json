@@ -1,0 +1,50 @@
+[
+  {
+    "pergunta": "Quantas notificações houve no ano epidemiológico de 2024?",
+    "esperado": "consultar",
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": null\n}\n```",
+    "parsed": null,
+    "acao_correta": false,
+    "latencia_s": 5.04
+  },
+  {
+    "pergunta": "Mostre o total notificado no ano epidemiológico 2023.",
+    "esperado": "consultar",
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2023\n  },\n  \"esclarecimento\": null\n}\n```",
+    "parsed": null,
+    "acao_correta": false,
+    "latencia_s": 3.44
+  },
+  {
+    "pergunta": "Quantas notificações houve?",
+    "esperado": "clarificar",
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2023\n  },\n  \"esclarecimento\": \"Por favor, especifique o ano epidemiológico desejado entre 1900 e 2030 para que eu possa realizar a contagem de notificações.\"\n}\n```",
+    "parsed": null,
+    "acao_correta": false,
+    "latencia_s": 4.49
+  },
+  {
+    "pergunta": "Quantas notificações de mulheres no ano epidemiológico 2024?",
+    "esperado": "clarificar",
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": \"O parâmetro 'ano' deve ser um inteiro entre 1900 e 2030. O ano 2024 está dentro do intervalo permitido. No entanto, a capacidade especifica que a contagem é para 'total municipal, sem sexo, bairros, etnia, etiologia ou taxas'. A sua solicitação específica é por 'mulheres', o que não está explicitamente suportado pela descrição da capacidade. A capacidade só permite a contagem total municipal sem segmentação por sexo.\"\n}\n```",
+    "parsed": null,
+    "acao_correta": false,
+    "latencia_s": 8.35
+  },
+  {
+    "pergunta": "Quantas notificações no Piauí no ano epidemiológico 2024?",
+    "esperado": "clarificar",
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": \"O parâmetro 'ano' deve ser um inteiro entre 1900 e 2030. O ano 2024 está dentro do intervalo permitido.\"\n}\n```",
+    "parsed": null,
+    "acao_correta": false,
+    "latencia_s": 4.71
+  },
+  {
+    "pergunta": "O que é uma semana epidemiológica?",
+    "esperado": "documental",
+    "resposta": "```json\n{\n  \"acao\": \"documental\",\n  \"operacao\": null,\n  \"argumentos\": {},\n  \"esclarecimento\": \"A semana epidemiológica é um período de tempo definido para a coleta e análise de dados de notificações de eventos de saúde específicos, como doenças ou agravos, com o objetivo de monitorar a incidência e a distribuição desses eventos em uma área geográfica ou população específica. No contexto da capacidade disponível, ela está relacionada à contagem de notificações SRAG do provedor configurado por um ano epidemiológico explícito, onde o ano epidemiológico é definido pela data dos primeiros sintomas.\"\n}\n```",
+    "parsed": null,
+    "acao_correta": false,
+    "latencia_s": 7.64
+  }
+]

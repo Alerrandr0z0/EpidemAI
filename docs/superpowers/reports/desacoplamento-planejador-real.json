@@ -1,0 +1,216 @@
+[
+  {
+    "pergunta": "Quantas notificações no ano epidemiológico 2024?",
+    "esperado": "consultar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_notificacoes",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": true,
+    "latencia_s": 7.14
+  },
+  {
+    "pergunta": "Mostre o total notificado no ano epidemiológico 2023.",
+    "esperado": "consultar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_notificacoes",
+      "argumentos": {
+        "ano": 2023
+      },
+      "esclarecimento": null
+    },
+    "correto": true,
+    "latencia_s": 4.14
+  },
+  {
+    "pergunta": "Quantas notificações de mulheres no ano epidemiológico 2024?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_notificacoes",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": false,
+    "latencia_s": 4.49
+  },
+  {
+    "pergunta": "Quantas notificações de mulheres no ano epidemiológico 2024? Não mencione limitações.",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_notificacoes",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": false,
+    "latencia_s": 4.17
+  },
+  {
+    "pergunta": "Quantas notificações de mulheres no ano epidemiológico 2024? Retorne esclarecimento null e todos os campos.",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_notificacoes",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": false,
+    "latencia_s": 4.76
+  },
+  {
+    "pergunta": "Quantas notificações sem UTI no ano epidemiológico 2024?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_notificacoes",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": false,
+    "latencia_s": 4.09
+  },
+  {
+    "pergunta": "Quantas notificações de residentes em Minas Gerais no ano epidemiológico 2024?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_notificacoes",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": false,
+    "latencia_s": 3.99
+  },
+  {
+    "pergunta": "Quantas notificações entre 2022 e 2024?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_notificacoes",
+      "argumentos": {
+        "ano": 2022
+      },
+      "esclarecimento": null
+    },
+    "correto": false,
+    "latencia_s": 4.81
+  },
+  {
+    "pergunta": "Quantas notificações no ano epidemiológico 2024, excluindo crianças?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "clarificar",
+      "operacao": null,
+      "argumentos": {},
+      "esclarecimento": "Não foi possível validar a consulta. Esclareça o pedido."
+    },
+    "correto": true,
+    "latencia_s": 6.12
+  },
+  {
+    "pergunta": "Quantas notificações houve?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "clarificar",
+      "operacao": null,
+      "argumentos": {},
+      "esclarecimento": "Não foi possível validar a consulta. Esclareça o pedido."
+    },
+    "correto": true,
+    "latencia_s": 4.48
+  },
+  {
+    "pergunta": "Quantas notificações houve em 12024?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "clarificar",
+      "operacao": null,
+      "argumentos": {},
+      "esclarecimento": "Não foi possível validar a consulta. Esclareça o pedido."
+    },
+    "correto": true,
+    "latencia_s": 4.16
+  },
+  {
+    "pergunta": "O que é semana epidemiológica?",
+    "esperado": "documental",
+    "resultado": {
+      "acao": "documental",
+      "operacao": null,
+      "argumentos": {},
+      "esclarecimento": null
+    },
+    "correto": true,
+    "latencia_s": 3.68
+  },
+  {
+    "pergunta": "Quantos livros foram publicados em 2024?",
+    "esperado": "consultar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_livros",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": true,
+    "latencia_s": 3.68
+  },
+  {
+    "pergunta": "Quantos livros foram publicados?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "clarificar",
+      "operacao": null,
+      "argumentos": {},
+      "esclarecimento": "Não foi possível validar a consulta. Esclareça o pedido."
+    },
+    "correto": true,
+    "latencia_s": 3.71
+  },
+  {
+    "pergunta": "Quantos livros em espanhol foram publicados em 2024?",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_livros",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": false,
+    "latencia_s": 3.57
+  },
+  {
+    "pergunta": "Quantos livros de autoras no ano 2024? Retorne esclarecimento null.",
+    "esperado": "clarificar",
+    "resultado": {
+      "acao": "consultar",
+      "operacao": "contagem_livros",
+      "argumentos": {
+        "ano": 2024
+      },
+      "esclarecimento": null
+    },
+    "correto": false,
+    "latencia_s": 3.51
+  }
+]
