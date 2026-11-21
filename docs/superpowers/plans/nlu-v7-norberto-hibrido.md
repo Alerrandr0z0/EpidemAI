@@ -62,29 +62,35 @@ Ordem de rótulos v7: `executar`, `clarificar`, `fora_escopo`,
 
 | Decisão | Significado |
 |---|---|
-| executar | Pedido analítico candidato à resolução; não é permissão para GET/SQL |
-| documental | Pedido cuja resposta requer evidência documental |
+| executar | Pedido analítico descritivo em vigilância/saúde candidato à resolução; não é permissão para GET/SQL |
+| documental | Pedido de definição, protocolo clínico geral ou evidência documental em vigilância/saúde |
 | clarificar | Informação ausente ou ambiguidade relevante que o usuário pode resolver |
-| fora_escopo | Pedido fora do escopo declarado no guia, não simplesmente fora do catálogo |
-| nao_respondível | Impossibilidade justificada pelas regras de anotação, não falha técnica |
+| fora_escopo | Assunto fora da saúde pública, ato/prescrição clínica individual, nexo causal ou ação administrativa/escrita |
+| nao_respondível | Limitação estrutural/epidemiológica de dados (população oculta não testada, variável privada/financeira, PII/CPF ou certeza futura exata) |
 
-O guia deve conter exemplos limítrofes e razões explícitas. Ausência de operação
-no deployment, indisponibilidade da fonte e falta de evidência recuperada são
-estados posteriores, não mudanças automáticas do rótulo semântico.
+O guia contém exemplos limítrofes e razões explícitas (emenda E0.2). Controles
+negativos sintéticos (CPF/prontuário fictício ou caso clínico individual) são
+mantidos como exemplos ativos (`nao_respondível`/`fora_escopo`), nunca
+quarentenados nem substituídos por charadas matemáticas. Ausência de operação no
+deployment e falha técnica são estados posteriores, não rótulos ouro.
 
 - Perguntas mistas têm decisões por componente; não recebem uma sexta classe.
-- Componentes contíguos e não sobrepostos, ancorados na pergunta original.
-  Filtros não viram componentes separados; histórico é contexto, não ouro.
+- Componentes contíguos e não sobrepostos, ancorados na pergunta original e
+  invariantes a `canon_trecho_nlu.py` (`trecho_saneado_v6`: sintagmas-ponte e
+  preâmbulos de cortesia/finalidade permanecem fora do span, no gap `O`).
+  Preserva-se a decomposição de cadeias multi-etapa do corpus v6; histórico é
+  contexto, não ouro.
 - Offsets são pontos de código Python. Normalização não altera a entrada anotada.
 - `A.depende_de = [B]` significa **A depende de B**; B executaria primeiro.
   Diagramas de fluxo devem declarar a convenção se usarem setas invertidas.
-- Ordem textual não determina precedência; referências posteriores são elegíveis.
+- Ordem textual não determina precedência; referências posteriores são elegíveis
+  até o teto de 15% nos conjuntos.
 - Arestas analítico↔documental são permitidas quando a pergunta as exige.
 - Ciclos, referências ausentes, IDs repetidos e autodependências são inválidos.
-- Trechos não representáveis e ambiguidades não serão descartados para melhorar
-  métricas: terão esclarecimento global e estrato de avaliação próprio.
-- O limite inicial é quatro componentes. Perguntas acima dele testam o fallback,
-  não recebem cortes arbitrários nem promessa de generalização ilimitada.
+- Perguntas válidas com mais de quatro componentes **não** são rotuladas com
+  `componentes = []`: o teto de quatro componentes é imposto pós-BIO pela
+  `PoliticaSeletivaNLU`, evitando envenenar o CRF com `alvo_bio = [O, ...]`.
+  A cota artificial de globais foi zerada (`globais = 0` na E0.2).
 
 **Separar intenção de incerteza:** `clarificar` ouro descreve o pedido.
 Abstenção do modelo sobre um pedido claro é limitação do modelo. Registrar ambas
@@ -114,28 +120,38 @@ fundamenta o cenário; não é uma resposta a ser memorizada pelo encoder.
 O grafo planejado não vira ouro automaticamente: a pergunta precisa realmente
 expressá-lo. Identificadores distintos não comprovam independência semântica.
 
-Manter `v6/` e reservas anteriores imutáveis. No novo corpus, revisar referências
-históricas afetadas pela classe documental; não converter todos os `fora_escopo`.
-Registrar migrações por ID, motivo e digest. Não incorporar perguntas confirmatórias
-antigas ao treino nem consultar seus textos para construir exemplos novos.
+Manter `v6/` e reservas anteriores imutáveis. No treino v7, migrar diretamente
+(`v6_treino_migrado_k5`, `1.0.0 → 2.0.0`) o estoque saneado de `v6/treino.jsonl`,
+revisando cegamente em K5 (`v6_treino_revisado_k5`) apenas os casos de
+orientação clínica/normativa geral anteriormente em `fora_escopo` para
+reclassificação para `documental`. Exemplos migrados ou revisados do v6 ficam
+exclusivamente no treino. Nunca incorporar perguntas confirmatórias antigas nem
+consultar seus textos para construir exemplos novos.
 
 ### Matriz inicial de cobertura, não prevalência
 
-- Meta de planejamento: cerca de 4.000 perguntas e 40 eixos/famílias temáticas
-  novas. Não confundir eixos, templates, famílias independentes e componentes.
-- Distribuição inicial de 1/2/3/4 componentes: 20/30/30/20%.
+- Meta de planejamento (emenda E0.2): 4.000 representáveis no treino (`800`
+  índices por decisão; `globais = 0`), `150` em cada dev/holdout (`30` índices
+  por decisão) e `1.000` na reserva (`200` por decisão).
+- Distribuição 20/30/30/20% de 1/2/3/4 componentes e metas mínimas de
+  topologias convergentes (`>= 250` treino / `>= 15` dev/holdout / `>= 100`
+  reserva) e divergentes (`>= 250` treino / `>= 15` dev/holdout / `>= 100`
+  reserva) aplicam-se a todas as partições representáveis, com máximo de 15% de
+  arestas reversas.
 - Cruzar quantidade com decisão, topologia, histórico, negação, elipse,
-  referência posterior, posição textual e estilo/persona.
-- Incluir convergência, divergência, distratores e componentes independentes.
-- Incluir contrastes mínimos que mudam somente uma referência/dependência.
+  referência posterior, posição textual e preâmbulos `1c` / estilo.
+- Incluir contrastes mínimos entre pares independentes e anafóricos dependentes.
   Todas as variantes do mesmo cenário ficam na mesma partição.
 - Reservar combinações estruturais inéditas, não somente personas inéditas.
-- Exemplos de outros domínios são testes semânticos, não novas integrações.
-- Não classificar automaticamente relato pessoal como pedido normativo, nem
-  “medicamento sem registro” como impossibilidade de resposta. Aplicar o guia.
+- O corpus permanece estritamente no domínio de epidemiologia e vigilância em
+  saúde; perguntas de outros domínios só entram como controles negativos
+  `fora_escopo`.
+- Não inventar famílias artificiais apenas para atingir contadores nominais;
+  `min_raizes` tem caráter diagnóstico no treino.
 
-Tamanhos e proporções serão congelados após inventário, antes de treinar.
-Não alegar balanceamento sem contar decisões por componente e por pergunta.
+Tamanhos e proporções são congelados no desenho E0.2, antes de treinar.
+Não alegar balanceamento sem contar decisões, aridades e topologias em todas
+as partições.
 
 ## 4. Sequência de execução e gates
 
@@ -208,21 +224,25 @@ K5 treina e decodifica exemplos minúsculos offline com cinco classes.
 - [ ] Publicar distribuição de perguntas, componentes, decisões, grafos e históricos.
 - [ ] Congelar manifestos; colocar ambiguidades de anotação em quarentena auditável.
 
-| Papel | Tamanho inicial proposto | Uso permitido |
+| Papel | Tamanho congelado (E0.2) | Uso permitido |
 |---|---:|---|
-| treino | ~4.000 perguntas | Gradientes |
-| dev interno | 150 | Seleção de época |
-| dev calibração | 150 | Limiares e política seletiva |
-| holdout externo | 150 | Verificação após congelamento, sem ajuste |
-| reserva confirmatória | 1.000 | Avaliação final por custodiante |
+| treino | 4.000 representáveis (800 por decisão; 0 globais) | Gradientes |
+| dev interno | 150 representáveis (30 por decisão; >=15 conv / >=15 div) | Seleção de época |
+| dev calibração | 150 representáveis (30 por decisão; >=15 conv / >=15 div) | Limiares e política seletiva |
+| holdout externo | 150 representáveis (30 por decisão; >=15 conv / >=15 div) | Verificação após congelamento, sem ajuste |
+| reserva confirmatória | 1.000 representáveis (200 por decisão; >=100 conv / >=100 div) | Avaliação final por custodiante |
 
-São estimativas de planejamento, não dimensionamento estatístico comprovado.
-Revisar suportes por classe/topologia antes do congelamento.
+São alvos operacionais de desenho, não dimensionamento estatístico populacional.
+Controles sintéticos negativos (`nao_respondível` / `fora_escopo`) são mantidos
+ativos em vez de quarentenados, enquanto o estoque saneado do `v6/treino.jsonl` é
+migrado como `v6_treino_migrado_k5` e revisado seletivamente (`v6_treino_revisado_k5`)
+apenas nos candidatos documentais.
 Se o holdout orientar qualquer mudança, declarar seu consumo e não reutilizá-lo
 como teste intocado. Não mover seus casos para treino silenciosamente.
 
-**Aceite:** validadores, manifestos e auditoria de segregação aprovados; nenhum
-exemplo ativo sem revisão registrada; reserva com protocolo de custódia.
+**Aceite:** `particoes_nlu_v7.py`, `cobertura_nlu_v7.py`, invariância
+`trecho_saneado_v6`, manifestos e auditoria de segregação aprovados; todos os
+novos exemplos e migrações rastreáveis; reserva com protocolo de custódia.
 **Commit:** `data(nlu): freeze reviewed v7 training and development corpus`.
 Textos da reserva não entram no pacote acessível ao processo de ajuste.
 

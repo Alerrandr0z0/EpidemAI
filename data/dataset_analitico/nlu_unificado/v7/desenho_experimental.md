@@ -1,6 +1,6 @@
-# Desenho experimental NLU v7 — E0.1
+# Desenho experimental NLU v7 — E0.2
 
-Especificação congelada antes da construção do corpus e do treino.
+Especificação congelada (emenda E0.2) antes da construção do corpus e do treino.
 Configuração legível por máquina: [desenho_experimental.json](desenho_experimental.json).
 O JSON e este documento são normativos em conjunto; divergência bloqueia E1/E2.
 
@@ -15,21 +15,30 @@ Planejamento congelado: 4.000 treino + 150 dev interno + 150 calibração +
 por este registro. Se a geração mostrar uma impossibilidade, revisar o desenho
 explicitamente antes do treino, não preencher lacunas com cópias.
 
-Treino: 3.800 representáveis (760 índices por decisão) e 200 globais.
-Distribuição 20/30/30/20% aplica-se às **3.800 representáveis**, não aos globais.
-Máximo quatro variantes por raiz e mínimo 1.000 raízes no treino.
+Treino: 4.000 representáveis (800 índices por decisão) e zero globais artificiais.
+Distribuição 20/30/30/20% aplica-se integralmente às **4.000 representáveis**
+(800/1.200/1.200/800), com suporte mínimo de 250 topologias convergentes e 250
+divergentes, máximo de 15% de arestas catafóricas/reversas e máximo de quatro
+variantes por raiz (referência diagnóstica `min_raizes = 1.000`, sem obrigar a
+fabricar famílias artificiais ou reconstruir raízes desconhecidas de exemplos
+migrados do `v6/treino.jsonl`).
 
-Cada dev/holdout: 125 representáveis (25 índices por classe) e 25 globais.
-Reservar desafios de generalização estrutural, não somente palavras/personas
-novas. Limiares não serão selecionados no holdout.
+Cada dev/holdout (`dev_interno`, `dev_calibracao`, `holdout_externo`):
+150 representáveis (30 índices por classe, 0 globais artificiais), seguindo a
+mesma distribuição 20/30/30/20% de 1/2/3/4 componentes (30/45/45/30), mínimo de
+15 casos convergentes e 15 divergentes e máximo de 15% de arestas reversas por
+partição. Reservar desafios de generalização estrutural, não somente
+palavras/personas novas. Limiares não serão selecionados no holdout.
 
 Reserva: 1.000 representáveis, 200 índices por decisão e uma pergunta por raiz.
-O primeiro span textual é índice. Casos globais sem componentes não têm
-componente-índice; são testados nos dev/holdout e nos testes de engenharia,
-**não fingem completar a quota de cinco classes da reserva**. A avaliação
-confirmatória principal, portanto, não certifica esse estrato global.
-Topologias convergentes e divergentes têm suporte mínimo de 100 casos cada;
-entre os 200 casos de quatro componentes, ao menos 50 são lineares.
+O primeiro span textual é índice. Perguntas válidas com cinco ou mais pedidos
+**não** são rotuladas com `componentes = []` nem ocupam cota global: seus spans
+permanecem anotados e o limite de quatro componentes executados é imposto após o
+BIO pela `PoliticaSeletivaNLU(max_componentes_aceitos=4)`. Casos verdadeiramente
+indecidíveis sem span podem ocorrer em testes de fallback de engenharia sem
+compor a reserva confirmatória nem contaminar o treino BIO.
+Topologias convergentes e divergentes na reserva têm suporte mínimo de 100 casos
+cada; entre os 200 casos de quatro componentes, ao menos 50 são lineares.
 As categorias seguem o guia, não o nome de uma seta no prompt gerador.
 
 A mesma raiz, seus contrastes, templates derivados e variantes de histórico
@@ -61,8 +70,9 @@ Publicar separadamente:
 6. acerto estrutural global, sem afirmar avaliação automática de seu texto.
 
 A meta de 75% refere-se a **cobertura de interpretações**, não a 75% de execução
-automática nem de perguntas respondidas sem esclarecimento.
-As 25 entradas globais em 150 limitam a cobertura máxima desse split a 83,33%.
+automática nem de perguntas respondidas sem esclarecimento. Com `globais = 0` na
+emenda E0.2, não há teto artificial de 83,33% impondo abstenção prévia nos splits
+de desenvolvimento ou holdout.
 
 ## Perda seletiva estrita v7
 

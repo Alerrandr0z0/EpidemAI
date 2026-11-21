@@ -221,9 +221,13 @@ retirar controles existentes sem avaliar preservação semântica.
 
 ## 5. Interpretações adotadas e rejeitadas
 
-**Adotadas no desenho:** treino conjunto, supervisão por componente, desafios
-estruturais, revisão cega rastreável e calibração separada. Ablações isolam
-qualidade dos escores, seleção do grafo e detecção de erro.
+**Adotadas no desenho (E0.2):** treino conjunto, supervisão por componente, desafios
+estruturais (incluindo aridades/topologias em todas as partições e preâmbulos `1c`
+saneados em `canon_trecho_nlu`), preservação de controles negativos sintéticos e
+do estoque saneado v6 via `v6_treino_migrado_k5`, revisão cega rastreável para
+novos lotes/documentais, eliminação de rótulo `componentes=[]` em entradas de 5+
+pedidos e calibração separada. Ablações isolam qualidade dos escores, seleção do
+grafo e detecção de erro.
 
 **Hipóteses experimentais:** decoder global, refinamento entre vetores de
 arestas e verificador independente. Não são condições para iniciar o baseline.

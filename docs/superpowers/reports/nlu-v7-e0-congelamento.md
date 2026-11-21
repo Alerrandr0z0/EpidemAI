@@ -145,10 +145,21 @@ declaração para preencher metadados ausentes de outro conjunto.
 Hashes são integridade, não autenticação da origem ou prova do momento de
 seleção. Não foram usados como atestado de revisão clínica.
 
-## 6. Desenho v7 congelado e verificações
+## 6. Desenho v7 congelado (emenda E0.2) e verificações
 
 - K5 preserva índices K4; `documental` acrescentado na posição 4.
-- 5.450 perguntas planejadas; globais separados das quotas de componente-índice.
+- 5.450 perguntas planejadas (4.000 treino + 150 dev interno + 150 dev calibração
+  + 150 holdout + 1.000 reserva), todas representáveis (`globais = 0`).
+- Cotas equilibradas: 800 índices por decisão no treino, 30 em cada dev/holdout
+  e 200 na reserva confirmatória; distribuição 20/30/30/20% de 1/2/3/4
+  componentes e metas explícitas de topologias convergentes/divergentes aplicadas
+  em todas as partições.
+- Ontologia epidemiológica restaurada (`fora_escopo` para fora de domínio, ato
+  clínico individual, nexo causal e escrita; `nao_respondível` para população
+  oculta/variável ausente/PII/certeza futura; proibição de charadas aritméticas
+  e migração direta `v6_treino_migrado_k5` do estoque saneado v6).
+- Invariância obrigatória com `canon_trecho_nlu.py` (`trecho_saneado_v6`,
+  incluindo preâmbulos `1c` e sintagmas-ponte no gap `O`).
 - Aceitação NLU distinta de atendimento e de execução.
 - Perda estrita trata documental/analítico, arestas extras/ausentes e insumos
   com decisão incorreta. A taxa histórica 35/452 não é comparação direta.

@@ -15,8 +15,12 @@
   contrato K5, corpus revisado/segregado, treino conjunto e avaliação congelada.
 - [Fundamentação e auditoria v6](superpowers/specs/nlu-v7-fundamentacao.md):
   fontes locais, déficits medidos, lacunas e pesquisa primária de 2022–2025.
-- [E0 concluída](superpowers/reports/nlu-v7-e0-congelamento.md):
-  fontes/guia/desenho congelados, perda e casos de conformidade registrados.
+- [E0 concluída (emenda E0.2)](superpowers/reports/nlu-v7-e0-congelamento.md):
+  fontes/guia/desenho congelados, perda e casos de conformidade registrados;
+  emenda E0.2 restaura ontologia epidemiológica (`fora_escopo` / `nao_respondível`),
+  zera globais artificiais (`800`/`30`/`200` por decisão), exige distribuição
+  20/30/30/20% e topologias em `dev_interno`/`dev_calibracao`/`holdout_externo`
+  e autoriza migração direta `v6_treino_migrado_k5` com invariância `canon_trecho_nlu`.
   Grade 54+2 reconciliada; origem do limiar posterior v6 permanece não demonstrada.
   Revisão externa registrada em 180/300; não alegar cobertura integral.
 - [E1 concluída](superpowers/reports/nlu-v7-e1-k5.md):
