@@ -27,6 +27,25 @@ from .treino_nlu import validar_pesos_perda
 
 PAPEIS = ("treino", "desenvolvimento", "confirmatorio")
 
+CAMPOS_CONFIG_OBRIGATORIOS = frozenset({
+    "modelo", "revisao", "epocas", "taxa", "acumulacao",
+    "limite", "orcamento_tokens", "semente", "candidatos_limiares",
+})
+CAMPOS_CONFIG_OPCIONAIS = frozenset({
+    "taxa_cabecas", "weight_decay", "jitter_spans", "pesos_perda",
+    "pesos_classes_bio", "pesos_classes_decisao",
+    "label_smoothing_decisao", "label_smoothing_dependencia",
+    "pos_weight_dependencia", "clip_grad_norm", "warmup_proporcao",
+    "decaimento_cosseno", "cabecas_v5", "cabecas_v6", "usar_crf",
+    "decodificacao_dag", "decodificacao_global_dag",
+    "modo_confianca_seletiva", "absorver_spans_ponte",
+    "fallback_por_componente", "p_spans_previstos",
+    "epoca_inicio_spans_previstos", "paciencia_epocas",
+    "encoder_dropout", "tamanho_lote", "amp",
+    "versao_contrato", "classes_decisao",
+    "calibracao_seletiva", "revisao_tokenizer",
+})
+
 
 def _texto(valor) -> bool:
     return isinstance(valor, str) and bool(valor.strip())
@@ -105,12 +124,15 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
         "cabecas_v6",
         "usar_crf",
         "decodificacao_dag",
+        "decodificacao_global_dag",
         "absorver_spans_ponte",
         "fallback_por_componente",
         "amp",
     ):
         if campo_bool in config and not isinstance(config[campo_bool], bool):
             raise ValueError(f"configuração inválida em {campo_bool}")
+    if "modo_confianca_seletiva" in config and config["modo_confianca_seletiva"] not in ("minimo", "margem_dag"):
+        raise ValueError("configuração inválida em modo_confianca_seletiva")
     for campo_int in ("epoca_inicio_spans_previstos", "paciencia_epocas"):
         if campo_int in config:
             valor = config[campo_int]

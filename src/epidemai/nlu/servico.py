@@ -145,10 +145,14 @@ class ServicoNLU:
                 anotacao, saidas, spans = inferir_preparado(
                     self._modelo, entrada, tokens, self._limiares,
                     **{k: bool(self._config.get(k, False)) for k in (
-                        "decodificacao_dag", "absorver_spans_ponte", "fallback_por_componente"
+                        "decodificacao_dag", "decodificacao_global_dag",
+                        "absorver_spans_ponte", "fallback_por_componente",
                     )},
                 )
-                confianca = float(calcular_confianca_saidas(saidas, spans)) if (
+                modo_conf = self._config.get("modo_confianca_seletiva", "minimo")
+                confianca = float(calcular_confianca_saidas(
+                    saidas, spans, limiares=self._limiares, modo_confianca=modo_conf,
+                )) if (
                     anotacao.esclarecimento is None and saidas is not None and spans
                 ) else 0.0
                 ajustada, seletiva = aplicar_politica_seletiva(

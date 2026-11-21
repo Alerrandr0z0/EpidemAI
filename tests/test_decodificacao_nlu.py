@@ -494,3 +494,78 @@ def test_pos_sanear_remove_preambulo_cortesia_e_justificativa_documental():
     ent = EntradaNLU(pergunta=pergunta, historico=[])
     saneados = _pos_sanear_trechos_v6(ent, [(0, len(pergunta), pergunta)])
     assert [t[2] for t in saneados] == ["conte os casos em 2024"]
+
+
+def test_dags_validos_enumeracao_exata_543():
+    from epidemai.nlu.decodificacao_nlu import _dags_validos
+
+    assert [len(_dags_validos(n)) for n in (1, 2, 3, 4)] == [1, 3, 25, 543]
+
+
+def test_decodificar_arestas_dag_global_recupera_convergente_e_4_nos():
+    from epidemai.nlu.decodificacao_nlu import MSG_DEPENDENCIA
+
+    pergunta = "alfa beta gama delta"
+    entrada = EntradaNLU(pergunta=pergunta, historico=[])
+    tokens = tokens_de(pergunta)
+    bio = logits_bio([1, 1, 1, 1])
+    dec = logits_decisoes([0, 0, 0, 0])
+    # Diamante/convergente 4 nós: c1->c0, c2->c0, c3->c1, c3->c2; par cíclico c0->c1 na faixa incerta (0.49).
+    p_forte = math.log(0.90 / 0.10)
+    p_baixo = math.log(0.05 / 0.95)
+    p_incerto = math.log(0.49 / 0.51)
+    dep = logits_dependencias([
+        [p_baixo, p_incerto, p_baixo, p_baixo],
+        [p_forte, p_baixo, p_baixo, p_baixo],
+        [p_forte, p_baixo, p_baixo, p_baixo],
+        [p_baixo, p_forte, p_forte, p_baixo],
+    ])
+    pacote = saidas(bio, dec, dep)
+
+    guloso = decodificar(entrada, tokens, pacote, LIMIARES, decodificacao_dag=True)
+    assert guloso.componentes == []
+    assert guloso.esclarecimento == MSG_DEPENDENCIA
+
+    global_dag = decodificar(entrada, tokens, pacote, LIMIARES, decodificacao_global_dag=True)
+    assert global_dag.esclarecimento is None
+    assert [c.depende_de for c in global_dag.componentes] == [[], ["c0"], ["c0"], ["c1", "c2"]]
+
+    # Par acíclico factível (c2 -> c1) na faixa incerta continua sendo bloqueado.
+    dep_ambiguo = dep.clone()
+    dep_ambiguo[2, 1] = p_incerto
+    incerto = decodificar(entrada, tokens, saidas(bio, dec, dep_ambiguo), LIMIARES, decodificacao_global_dag=True)
+    assert incerto.componentes == []
+    assert incerto.esclarecimento == MSG_DEPENDENCIA
+
+
+def test_calcular_confianca_saidas_margem_dag_nao_deflaciona_por_par_ciclico():
+    from epidemai.nlu.decodificacao_nlu import calcular_confianca_saidas
+
+    tokens = tokens_de("alfa beta gama delta")
+    spans = [(0, 1), (1, 2), (2, 3), (3, 4)]
+    bio = logits_bio([1, 1, 1, 1])
+    dec = logits_decisoes([0, 0, 0, 0])
+    p_forte = math.log(0.90 / 0.10)
+    p_baixo = math.log(0.05 / 0.95)
+    p_incerto = math.log(0.49 / 0.51)
+    dep = logits_dependencias([
+        [p_baixo, p_incerto, p_baixo, p_baixo],
+        [p_forte, p_baixo, p_baixo, p_baixo],
+        [p_forte, p_baixo, p_baixo, p_baixo],
+        [p_baixo, p_forte, p_forte, p_baixo],
+    ])
+    pacote = saidas(bio, dec, dep)
+
+    conf_min = calcular_confianca_saidas(pacote, spans)
+    conf_dag = calcular_confianca_saidas(pacote, spans, limiares=LIMIARES, modo_confianca="margem_dag")
+    assert conf_min < 0.05
+    assert conf_dag >= 0.79
+
+    # Se a aresta incerta for uma transição acíclica factível (c2 -> c1), a confiança cai adequadamente.
+    dep_factivel = dep.clone()
+    dep_factivel[2, 1] = p_incerto
+    conf_factivel = calcular_confianca_saidas(
+        saidas(bio, dec, dep_factivel), spans, limiares=LIMIARES, modo_confianca="margem_dag",
+    )
+    assert conf_factivel < 0.05
+    assert tokens["excesso"] is False

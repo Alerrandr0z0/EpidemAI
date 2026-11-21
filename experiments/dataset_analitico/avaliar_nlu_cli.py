@@ -397,8 +397,10 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     limite = config_treino["limite"]
     orcamento_tokens = config_treino["orcamento_tokens"]
     decodificacao_dag = bool(config_treino.get("decodificacao_dag", False))
+    decodificacao_global_dag = bool(config_treino.get("decodificacao_global_dag", False))
     absorver_spans_ponte = bool(config_treino.get("absorver_spans_ponte", False))
     fallback_por_componente = bool(config_treino.get("fallback_por_componente", False))
+    modo_confianca = config_treino.get("modo_confianca_seletiva", "minimo")
 
     def _limiares_de_chamada(modelo_ou_limiares=None, limiares=None) -> LimiaresNLU:
         alvo_limiares = limiares if limiares is not None else modelo_ou_limiares
@@ -419,11 +421,12 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             tokens,
             limiares_validados,
             decodificacao_dag=decodificacao_dag,
+            decodificacao_global_dag=decodificacao_global_dag,
             absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
         )
         conf = (
-            float(calcular_confianca_saidas(saidas, spans))
+            float(calcular_confianca_saidas(saidas, spans, limiares=limiares_validados, modo_confianca=modo_confianca))
             if (anotacao.esclarecimento is None and saidas is not None and spans)
             else 0.0
         )
@@ -439,6 +442,7 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             orcamento_tokens=orcamento_tokens,
             limiares=limiares_validados,
             decodificacao_dag=decodificacao_dag,
+            decodificacao_global_dag=decodificacao_global_dag,
             absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
         )

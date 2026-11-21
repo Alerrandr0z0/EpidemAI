@@ -7,7 +7,14 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from .treinar_nlu_cli import _ler_manifesto, _papeis, preflight, validar_config
+from .treinar_nlu_cli import (
+    CAMPOS_CONFIG_OBRIGATORIOS,
+    CAMPOS_CONFIG_OPCIONAIS,
+    _ler_manifesto,
+    _papeis,
+    preflight,
+    validar_config,
+)
 
 _RUNTIME = (
     "__init__.py", "contrato_nlu_unificado.py", "canon_trecho_nlu.py", "grafos_nlu.py",
@@ -21,38 +28,8 @@ _CODIGO = (
 )
 _MODELO = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
            "vocab.txt", "spm.model", "model.safetensors", "pytorch_model.bin")
-_CONFIG = {"modelo", "revisao", "epocas", "taxa", "acumulacao", "limite", "orcamento_tokens",
-           "semente", "candidatos_limiares"}
-_CONFIG_OPCIONAL = {
-    "taxa_cabecas",
-    "weight_decay",
-    "jitter_spans",
-    "pesos_perda",
-    "pesos_classes_bio",
-    "pesos_classes_decisao",
-    "label_smoothing_decisao",
-    "label_smoothing_dependencia",
-    "pos_weight_dependencia",
-    "clip_grad_norm",
-    "warmup_proporcao",
-    "decaimento_cosseno",
-    "cabecas_v5",
-    "cabecas_v6",
-    "usar_crf",
-    "decodificacao_dag",
-    "absorver_spans_ponte",
-    "fallback_por_componente",
-    "p_spans_previstos",
-    "epoca_inicio_spans_previstos",
-    "paciencia_epocas",
-    "encoder_dropout",
-    "tamanho_lote",
-    "amp",
-    "versao_contrato",
-    "classes_decisao",
-    "calibracao_seletiva",
-    "revisao_tokenizer",
-}
+_CONFIG = CAMPOS_CONFIG_OBRIGATORIOS
+_CONFIG_OPCIONAL = CAMPOS_CONFIG_OPCIONAIS
 
 
 def _sha(dados: bytes) -> str:

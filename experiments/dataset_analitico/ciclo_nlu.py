@@ -81,6 +81,7 @@ def _avaliar_item_desenvolvimento(
     *,
     pesos_perda: dict[str, float] | None,
     decodificacao_dag: bool,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
@@ -92,6 +93,7 @@ def _avaliar_item_desenvolvimento(
         exemplo["tokens"],
         limiares,
         decodificacao_dag=decodificacao_dag,
+        decodificacao_global_dag=decodificacao_global_dag,
         absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
         codificado=codificado,
@@ -140,6 +142,7 @@ def _avaliar_desenvolvimento_impl(
     *,
     pesos_perda: dict[str, float] | None = None,
     decodificacao_dag: bool = False,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     codificados: list[tuple[torch.Tensor, torch.Tensor] | None] | None = None,
@@ -156,6 +159,7 @@ def _avaliar_desenvolvimento_impl(
             limiares,
             pesos_perda=pesos_perda,
             decodificacao_dag=decodificacao_dag,
+            decodificacao_global_dag=decodificacao_global_dag,
             absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
             codificado=cod,
@@ -181,6 +185,7 @@ def avaliar_desenvolvimento(
     *,
     pesos_perda: dict[str, float] | None = None,
     decodificacao_dag: bool = False,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
 ) -> dict:
@@ -197,6 +202,7 @@ def avaliar_desenvolvimento(
         limiares,
         pesos_perda=pesos_perda,
         decodificacao_dag=decodificacao_dag,
+        decodificacao_global_dag=decodificacao_global_dag,
         absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
     )
@@ -623,7 +629,7 @@ def _inicializar_ajuste(
     kwargs_dev: dict = {}
     if config.get("pesos_perda") is not None:
         kwargs_dev["pesos_perda"] = config["pesos_perda"]
-    for flag in ("decodificacao_dag", "absorver_spans_ponte", "fallback_por_componente"):
+    for flag in ("decodificacao_dag", "decodificacao_global_dag", "absorver_spans_ponte", "fallback_por_componente"):
         if bool(config.get(flag, False)):
             kwargs_dev[flag] = True
 
@@ -750,6 +756,7 @@ def ajustar_nlu(
     if versao == "2.0.0":
         from .avaliacao_nlu_unificado import calibrar_politica_seletiva
         ouro_cal, previsoes_cal, confiancas_cal = [], [], []
+        modo_conf = config.get("modo_confianca_seletiva", "minimo")
         modelo.eval()
         with torch.no_grad():
             for exemplo in dev_calibracao:
@@ -759,7 +766,11 @@ def ajustar_nlu(
                 )
                 ouro_cal.append(exemplo["ouro"])
                 previsoes_cal.append(previsto)
-                confiancas_cal.append(calcular_confianca_saidas(saidas, spans_cal) if saidas is not None else 0.0)
+                confiancas_cal.append(
+                    calcular_confianca_saidas(saidas, spans_cal, limiares=limiares, modo_confianca=modo_conf)
+                    if saidas is not None
+                    else 0.0
+                )
         seletiva = calibrar_politica_seletiva(
             ouro_cal, previsoes_cal, confiancas_cal, **config.get("calibracao_seletiva", {}))
         if not seletiva["criterios_atendidos"] or seletiva["politica_selecionada"] is None:

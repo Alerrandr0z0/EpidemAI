@@ -333,3 +333,26 @@ def test_pacote_e_ponte_k5_com_dev_calibracao_e_opcoes(tmp_path):
     assert processo.returncode == 0, processo.stderr
     assert '"preflight": true' in processo.stdout
     assert '"manifesto_dev_calibracao"' in processo.stdout
+
+
+def test_pacote_compartilha_schema_com_cli_e_aceita_opcoes_dag_global(tmp_path):
+    from experiments.dataset_analitico import pacote_kaggle_nlu, treinar_nlu_cli
+
+    assert pacote_kaggle_nlu._CONFIG is treinar_nlu_cli.CAMPOS_CONFIG_OBRIGATORIOS
+    assert pacote_kaggle_nlu._CONFIG_OPCIONAL is treinar_nlu_cli.CAMPOS_CONFIG_OPCIONAIS
+
+    args, kwargs = preparar_pacote_fixture(tmp_path)
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    config.update({"decodificacao_global_dag": True, "modo_confianca_seletiva": "margem_dag"})
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+    resultado = preparar_pacote_nlu(args.base, **kwargs)
+    pacote_cfg = json.loads((kwargs["destino"] / "config_treino.json").read_text(encoding="utf-8"))
+    assert pacote_cfg["decodificacao_global_dag"] is True
+    assert pacote_cfg["modo_confianca_seletiva"] == "margem_dag"
+    assert "config_treino.json" in resultado["arquivos"]
+
+    config["modo_confianca_seletiva"] = "modo_desconhecido"
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+    kwargs["destino"] = tmp_path / "pacote_modo_invalido"
+    with pytest.raises(ValueError, match="modo_confianca_seletiva"):
+        preparar_pacote_nlu(args.base, **kwargs)
