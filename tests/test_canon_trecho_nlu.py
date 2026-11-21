@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from epidemai.nlu.canon_trecho_nlu import (
+    _sanear_regra_preambulo,
     chave_canonica,
     normalizar_trecho,
     trecho_canonico,
+    trecho_saneado_v6,
 )
 from epidemai.nlu.contrato_nlu_unificado import (
     AnotacaoNLU,
@@ -67,3 +69,26 @@ def test_validar_lote_nlu_rejeita_trecho_nao_canonico() -> None:
     }]
     res = validar_lote_nlu([anot], revisoes, catalogo)
     assert any(e["id"] == "t-1" and e["motivo"] == "trecho_nao_canonico" for e in res["erros"])
+
+
+def test_sanear_regra_preambulo_e_trecho_saneado_v6() -> None:
+    pergunta = "Olá, por gentileza, quantos casos em 2024?"
+    entrada = EntradaNLU(pergunta=pergunta, historico=[])
+    bruto = Trecho(fonte="pergunta", inicio=0, fim=len(pergunta) - 1, texto=pergunta[:-1])
+    saneado = _sanear_regra_preambulo(entrada, bruto, prev_fim=0)
+    assert saneado.texto == "quantos casos em 2024"
+    assert not trecho_saneado_v6(entrada, bruto, prev_fim=0)
+    assert trecho_saneado_v6(entrada, saneado, prev_fim=0)
+
+    # Não remove preâmbulo se o trecho não começa no início ou já há trecho anterior
+    assert _sanear_regra_preambulo(entrada, bruto, prev_fim=5) == bruto
+    so_saudacao = EntradaNLU(pergunta="Olá!", historico=[])
+    t_ola = Trecho(fonte="pergunta", inicio=0, fim=3, texto="Olá")
+    assert _sanear_regra_preambulo(so_saudacao, t_ola, prev_fim=0) == t_ola
+
+    # Ponte não saneada também falha trecho_saneado_v6
+    p_ponte = EntradaNLU(pergunta="Casos em SP e com base nisso, calcule a media", historico=[])
+    i_p = p_ponte.pergunta.index("com base nisso")
+    t_ponte = Trecho(fonte="pergunta", inicio=i_p, fim=len(p_ponte.pergunta), texto=p_ponte.pergunta[i_p:])
+    assert trecho_canonico(p_ponte, t_ponte)
+    assert not trecho_saneado_v6(p_ponte, t_ponte, prev_fim=12)

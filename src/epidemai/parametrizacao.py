@@ -77,205 +77,218 @@ def _normalizar(texto: str) -> str:
     return " ".join(re.sub(r"[?!,.;:()]", " ", texto).split())
 
 
-def parametrizar_span(texto: str, *, permitir_elipse: bool = False) -> ParametrosLexicais:
-    """Analisa uma cabeça e uma sequência de cláusulas completas conhecidas."""
-    t = _normalizar(texto)
-    p = ParametrosLexicais()
-    pos = 0
-    vistos: set[str] = set()
+_DOMINIOS_NAO_SUPORTADOS = {
+    "vacina": r"vacin\w*|imuniz\w*",
+    "comorbidade": r"diabet\w*|hipertens\w*|cardiopat\w*|comorbidad\w*|gestant\w*|obes\w*",
+    "outro_agravo": r"dengue|zika|chikungunya",
+    "raca_etnia": r"raca|etnia|cor",
+    "ocupacao": r"ocupacao|profissao|medicos?|enfermeir[oa]s?",
+    "unidade_micro": r"ubs|cep|posto de saude|unidade basica",
+}
 
-    def reconhecer(padrao: str, campo: str, valor: Any = None):
-        nonlocal pos
-        m = re.match(rf"(?:{padrao})(?= |$)", t[pos:])
+
+@dataclass
+class _EstadoSpan:
+    t: str
+    p: ParametrosLexicais = field(default_factory=ParametrosLexicais)
+    pos: int = 0
+    vistos: set[str] = field(default_factory=set)
+
+    def reconhecer(self, padrao: str, campo: str, valor: Any = None):
+        m = re.match(rf"(?:{padrao})(?= |$)", self.t[self.pos:])
         if not m:
             return None
-        fim = pos + m.end()
-        p.consumidos.append(Reconhecimento(campo, valor, pos, fim))
-        pos = fim + (fim < len(t))
+        fim = self.pos + m.end()
+        self.p.consumidos.append(Reconhecimento(campo, valor, self.pos, fim))
+        self.pos = fim + (fim < len(self.t))
         return m
 
-    def unico(campo: str) -> bool:
-        if campo in vistos:
-            p.erro = "restricao_ambigua"
+    def unico(self, campo: str) -> bool:
+        if campo in self.vistos:
+            self.p.erro = "restricao_ambigua"
             return False
-        vistos.add(campo)
+        self.vistos.add(campo)
         return True
 
-    def dimensao(dim: DimensaoID) -> None:
-        if p.dimensoes:
-            p.erro = "multiplas_dimensoes_nao_implementadas"
-        else:
-            p.dimensoes = [dim]
-            p.ordenacao = Ordenacao(campo="ano_epi" if dim == DimensaoID.ANO_EPI else "valor",
-                                    direcao="asc" if dim == DimensaoID.ANO_EPI else "desc")
+    def definir_dimensao(self, dim: DimensaoID) -> None:
+        if self.p.dimensoes:
+            self.p.erro = "multiplas_dimensoes_nao_implementadas"
+            return
+        self.p.dimensoes = [dim]
+        self.p.ordenacao = Ordenacao(
+            campo="ano_epi" if dim == DimensaoID.ANO_EPI else "valor",
+            direcao="asc" if dim == DimensaoID.ANO_EPI else "desc",
+        )
 
-    # Domínios são diagnósticos, não mecanismo de aceitação da gramática.
-    for dominio, padrao in {
-        "vacina": r"vacin\w*|imuniz\w*",
-        "comorbidade": r"diabet\w*|hipertens\w*|cardiopat\w*|comorbidad\w*|gestant\w*|obes\w*",
-        "outro_agravo": r"dengue|zika|chikungunya",
-        "raca_etnia": r"raca|etnia|cor",
-        "ocupacao": r"ocupacao|profissao|medicos?|enfermeir[oa]s?",
-        "unidade_micro": r"ubs|cep|posto de saude|unidade basica",
-    }.items():
-        if re.search(rf"\b(?:{padrao})\b", t):
-            p.dominios_nao_suportados.append(dominio)
-    if p.dominios_nao_suportados:
-        p.erro = "criterios_nao_atendidos"
-        return p
 
-    reconhecer(r"e|tambem me diga", "cabeca")
-    reconhecer(r"me mostra|quero saber", "cabeca_pedido")
-    if (m := reconhecer(r"em (202[0-6])(?= quantos| quantas)", "ano_anteposto")):
+def _consumir_cabeca_span(estado: _EstadoSpan, permitir_elipse: bool) -> None:
+    p = estado.p
+    estado.reconhecer(r"e|tambem me diga", "cabeca")
+    estado.reconhecer(r"me mostra|quero saber", "cabeca_pedido")
+    if (m := estado.reconhecer(r"em (202[0-6])(?= quantos| quantas)", "ano_anteposto")):
         p.filtros.anos_epi = [int(m.group(1))]
-        vistos.add("tempo")
-    reconhecer(r"quantos|quantas|qtos|qnts|qual(?: e| foi)?(?: o| a)?|quais(?: sao)?(?: os| as)?|mostre", "cabeca")
-    reconhecer(r"o total de|total de|numero total de|numero de", "cabeca_contagem")
-    agente = reconhecer(r"(principal )?agentes? etiologicos?", "dimensao", DimensaoID.CLASSI_FIN)
+        estado.vistos.add("tempo")
+    estado.reconhecer(r"quantos|quantas|qtos|qnts|qual(?: e| foi)?(?: o| a)?|quais(?: sao)?(?: os| as)?|mostre", "cabeca")
+    estado.reconhecer(r"o total de|total de|numero total de|numero de", "cabeca_contagem")
+    agente = estado.reconhecer(r"(principal )?agentes? etiologicos?", "dimensao", DimensaoID.CLASSI_FIN)
     if agente:
         p.metrica = MetricaID.CASOS_NOTIFICADOS
-        dimensao(DimensaoID.CLASSI_FIN)
+        estado.definir_dimensao(DimensaoID.CLASSI_FIN)
         p.limite = 1 if agente.group(1) else None
-    ranking = reconhecer(r"(?:os )?(\d{1,2}) bairros com mais|top (\d{1,2}) bairros(?: com mais)?", "ranking")
+    ranking = estado.reconhecer(r"(?:os )?(\d{1,2}) bairros com mais|top (\d{1,2}) bairros(?: com mais)?", "ranking")
     if ranking:
         p.limite = int(next(g for g in ranking.groups() if g is not None))
-        dimensao(DimensaoID.BAIRRO)
-    elif reconhecer(r"ranking de bairros(?: com mais)?", "ranking", 5):
+        estado.definir_dimensao(DimensaoID.BAIRRO)
+    elif estado.reconhecer(r"ranking de bairros(?: com mais)?", "ranking", 5):
         p.limite = 5
-        dimensao(DimensaoID.BAIRRO)
+        estado.definir_dimensao(DimensaoID.BAIRRO)
 
-    if permitir_elipse and reconhecer(r"(?:em )?todos os anos(?: nao ha nenhum caso)?", "limpar_tempo"):
+    if permitir_elipse and estado.reconhecer(r"(?:em )?todos os anos(?: nao ha nenhum caso)?", "limpar_tempo"):
         p.limpar_tempo = True
+        return
+    m = estado.reconhecer(r"distribuicao anual de|serie anual de|serie historica de", "dimensao", DimensaoID.ANO_EPI)
+    if m:
+        estado.definir_dimensao(DimensaoID.ANO_EPI)
     else:
-        m = reconhecer(r"distribuicao anual de|serie anual de|serie historica de", "dimensao", DimensaoID.ANO_EPI)
-        if m:
-            dimensao(DimensaoID.ANO_EPI)
-        else:
-            reconhecer(r"distribuicao(?: de)?", "cabeca_distribuicao")
-        for padrao, metrica in _METRICAS:
-            if reconhecer(padrao, "metrica", metrica):
-                p.metrica = metrica
-                break
+        estado.reconhecer(r"distribuicao(?: de)?", "cabeca_distribuicao")
+    for padrao, metrica in _METRICAS:
+        if estado.reconhecer(padrao, "metrica", metrica):
+            p.metrica = metrica
+            break
 
+
+def _consumir_modificadores_evento(estado: _EstadoSpan) -> None:
+    p = estado.p
     # Os modificadores de evento pertencem à cabeça, não são fillers móveis.
     if p.metrica == MetricaID.CASOS_NOTIFICADOS:
-        reconhecer(r"de srag", "agravo", "SRAG")
-        m = reconhecer(r"de (covid|influenza|gripe)", "etiologia")
+        estado.reconhecer(r"de srag", "agravo", "SRAG")
+        m = estado.reconhecer(r"de (covid|influenza|gripe)", "etiologia")
         if m:
             p.filtros.classi_fin = [5 if m.group(1) == "covid" else 1]
-            vistos.add("etiologia")
-        if reconhecer(r"foram confirmados", "metrica", MetricaID.CASOS_CONFIRMADOS):
+            estado.vistos.add("etiologia")
+        if estado.reconhecer(r"foram confirmados", "metrica", MetricaID.CASOS_CONFIRMADOS):
             p.metrica = MetricaID.CASOS_CONFIRMADOS
         else:
-            reconhecer(r"foram notificados|notificados", "evento_notificacao")
+            estado.reconhecer(r"foram notificados|notificados", "evento_notificacao")
     if p.metrica:
-        reconhecer(r"ocorreram|houve|tivemos", "evento")
+        estado.reconhecer(r"ocorreram|houve|tivemos", "evento")
 
-    while pos < len(t) and p.erro is None:
-        inicio = pos
-        # Agravo, território e etiologia: cláusulas completas, uma ocorrência.
-        if reconhecer(r"(?:de|por|com) srag", "agravo", "SRAG"):
-            if not unico("agravo"):
-                break
-        elif p.metrica in {
-            MetricaID.CASOS_NOTIFICADOS, MetricaID.CASOS_CONFIRMADOS, MetricaID.OBITOS_TOTAIS,
-        } and reconhecer(r"foram registrados|registrados", "evento_registro"):
-            if not unico("evento_registro"):
-                break
-        elif p.metrica and reconhecer(r"tivemos", "evento"):
-            if not unico("evento"):
-                break
-        elif reconhecer(r"em mossoro|no municipio de mossoro", "territorio", "Mossoró"):
-            if not unico("territorio"):
-                break
-        elif (m := reconhecer(r"(?:de|da|por) (covid|influenza|gripe)", "etiologia")):
-            if not unico("etiologia"):
-                break
+
+def _consumir_clausula_evento_tempo(estado: _EstadoSpan) -> bool:
+    p = estado.p
+    if estado.reconhecer(r"(?:de|por|com) srag", "agravo", "SRAG"):
+        estado.unico("agravo")
+        return True
+    if p.metrica in {
+        MetricaID.CASOS_NOTIFICADOS, MetricaID.CASOS_CONFIRMADOS, MetricaID.OBITOS_TOTAIS,
+    } and estado.reconhecer(r"foram registrados|registrados", "evento_registro"):
+        estado.unico("evento_registro")
+        return True
+    if p.metrica and estado.reconhecer(r"tivemos", "evento"):
+        estado.unico("evento")
+        return True
+    if estado.reconhecer(r"em mossoro|no municipio de mossoro", "territorio", "Mossoró"):
+        estado.unico("territorio")
+        return True
+    if (m := estado.reconhecer(r"(?:de|da|por) (covid|influenza|gripe)", "etiologia")):
+        if estado.unico("etiologia"):
             p.filtros.classi_fin = [5 if m.group(1) == "covid" else 1]
-        elif (m := reconhecer(r"(?:no |em )?(?:primeiro|1|1o) semestre de (202[0-6])", "periodo")):
-            if not unico("tempo"):
-                break
+        return True
+    if (m := estado.reconhecer(r"(?:no |em )?(?:primeiro|1|1o) semestre de (202[0-6])", "periodo")):
+        if estado.unico("tempo"):
             ano = int(m.group(1))
             p.filtros.periodo = Periodo(de=dt.date(ano, 1, 1), ate=dt.date(ano, 6, 30), base="sintomas")
-        elif (m := reconhecer(r"(?:em|no ano de|de) (202[0-6])", "ano")):
-            if not unico("tempo"):
-                break
+        return True
+    if (m := estado.reconhecer(r"(?:em|no ano de|de) (202[0-6])", "ano")):
+        if estado.unico("tempo"):
             p.filtros.anos_epi = [int(m.group(1))]
-        elif (m := reconhecer(r"(?:entre a |na |de )?faixa(?: etaria)? (\d{1,3}) (?:a|e|ate) (\d{1,3})(?: anos)?|entre (\d{1,3}) e (\d{1,3}) anos|de (\d{1,3}) a (\d{1,3}) anos", "idade_intervalo")):
-            if not unico("idade"):
-                break
+        return True
+    return False
+
+
+def _consumir_clausula_demografica(estado: _EstadoSpan) -> bool:
+    p = estado.p
+    if (m := estado.reconhecer(
+        r"(?:entre a |na |de )?faixa(?: etaria)? (\d{1,3}) (?:a|e|ate) (\d{1,3})(?: anos)?|entre (\d{1,3}) e (\d{1,3}) anos|de (\d{1,3}) a (\d{1,3}) anos",
+        "idade_intervalo",
+    )):
+        if estado.unico("idade"):
             valores = [int(g) for g in m.groups() if g is not None]
             if not 0 <= valores[0] <= valores[1] <= 120:
                 p.erro = "idade_invalida"
-                break
-            p.filtros.idade_min, p.filtros.idade_max = valores
-        elif reconhecer(r"(?:em |entre )?(?:criancas )?menores? de 2 anos|bebes|lactentes", "faixa", "menor_2"):
-            if not unico("idade"):
-                break
+            else:
+                p.filtros.idade_min, p.filtros.idade_max = valores
+        return True
+    if estado.reconhecer(r"(?:em |entre )?(?:criancas )?menores? de 2 anos|bebes|lactentes", "faixa", "menor_2"):
+        if estado.unico("idade"):
             p.filtros.faixa_etaria = "menor_2"
-        elif reconhecer(r"idosos|idosas|60 anos ou mais", "faixa", "idoso_60_mais"):
-            if not unico("idade"):
-                break
+        return True
+    if estado.reconhecer(r"idosos|idosas|60 anos ou mais", "faixa", "idoso_60_mais"):
+        if estado.unico("idade"):
             p.filtros.faixa_etaria = "idoso_60_mais"
-        elif (m := reconhecer(r"(?:com|de|idade de) (\d{1,3}) anos", "idade_exata")):
-            if not unico("idade"):
-                break
+        return True
+    if (m := estado.reconhecer(r"(?:com|de|idade de) (\d{1,3}) anos", "idade_exata")):
+        if estado.unico("idade"):
             idade = int(m.group(1))
             if idade > 120:
                 p.erro = "idade_invalida"
-                break
-            p.filtros.idade_anos = idade
-        elif (m := reconhecer(r"(?:(?:de|dos|das|entre|em) )?(homem|homens|mulher|mulheres|masculino|feminino)", "sexo")):
-            if not unico("sexo"):
-                break
+            else:
+                p.filtros.idade_anos = idade
+        return True
+    if (m := estado.reconhecer(r"(?:(?:de|dos|das|entre|em) )?(homem|homens|mulher|mulheres|masculino|feminino)", "sexo")):
+        if estado.unico("sexo"):
             p.filtros.sexo = "M" if m.group(1) in ("homem", "homens", "masculino") else "F"
-        elif (m := reconhecer(r"por (sexo|genero|bairro|bairros|ano|zona)", "dimensao")):
-            dimensao(_DIMENSOES[m.group(1)])
-        elif reconhecer(r"entre zona urbana e zona rural", "dimensao", DimensaoID.ZONA):
-            dimensao(DimensaoID.ZONA)
-        elif reconhecer(r"por agente etiologico|por classificacao final", "dimensao", DimensaoID.CLASSI_FIN):
-            dimensao(DimensaoID.CLASSI_FIN)
-        elif p.metrica == MetricaID.LETALIDADE_ENCERRADOS and reconhecer(
-            r"entre (?:os )?casos encerrados", "denominador", "encerrados"
-        ):
-            if not unico("denominador"):
-                break
-        elif p.metrica == MetricaID.LETALIDADE_ENCERRADOS and (m := reconhecer(
-            r"(?:entre (?:os )?(?:pacientes |casos )?(?:com srag )?|em )(internados em uti|uti|hospitalizados|internados|ventilacao)",
-            "gravidade",
-        )):
-            if not unico("gravidade"):
-                break
+        return True
+    return False
+
+
+def _consumir_clausula_dimensao_ou_bairro(estado: _EstadoSpan) -> bool:
+    p = estado.p
+    if (m := estado.reconhecer(r"por (sexo|genero|bairro|bairros|ano|zona)", "dimensao")):
+        estado.definir_dimensao(_DIMENSOES[m.group(1)])
+        return True
+    if estado.reconhecer(r"entre zona urbana e zona rural", "dimensao", DimensaoID.ZONA):
+        estado.definir_dimensao(DimensaoID.ZONA)
+        return True
+    if estado.reconhecer(r"por agente etiologico|por classificacao final", "dimensao", DimensaoID.CLASSI_FIN):
+        estado.definir_dimensao(DimensaoID.CLASSI_FIN)
+        return True
+    if p.metrica == MetricaID.LETALIDADE_ENCERRADOS and estado.reconhecer(
+        r"entre (?:os )?casos encerrados", "denominador", "encerrados"
+    ):
+        estado.unico("denominador")
+        return True
+    if p.metrica == MetricaID.LETALIDADE_ENCERRADOS and (m := estado.reconhecer(
+        r"(?:entre (?:os )?(?:pacientes |casos )?(?:com srag )?|em )(internados em uti|uti|hospitalizados|internados|ventilacao)",
+        "gravidade",
+    )):
+        if estado.unico("gravidade"):
             p.filtros.gravidade = ["uti" if "uti" in m.group(1) else
                                    "ventilacao" if m.group(1) == "ventilacao" else "internacao"]
-        elif p.metrica and reconhecer(r"ao todo$|no total$", "fecho_total"):
-            pass
-        else:
-            for bairro in _BAIRROS:
-                if reconhecer(rf"(?:no |na |em )?(?:bairro )?{re.escape(normalizar_texto(bairro))}", "bairro", bairro):
-                    if unico("bairro"):
-                        p.filtros.bairros = [SUB_BAIRRO_TO_BAIRRO_MAP.get(bairro, bairro)]
-                    break
-            if pos == inicio:
-                p.erro = "termos_nao_resolvidos"
-        # Dimensão isolada é uma contagem explicitamente solicitada.
-        if p.metrica is None and p.dimensoes:
-            p.metrica = MetricaID.CASOS_NOTIFICADOS
+        return True
+    if p.metrica and estado.reconhecer(r"ao todo$|no total$", "fecho_total"):
+        return True
+    for bairro in _BAIRROS:
+        if estado.reconhecer(rf"(?:no |na |em )?(?:bairro )?{re.escape(normalizar_texto(bairro))}", "bairro", bairro):
+            if estado.unico("bairro"):
+                p.filtros.bairros = [SUB_BAIRRO_TO_BAIRRO_MAP.get(bairro, bairro)]
+            return True
+    return False
 
-    if pos < len(t):
-        p.sobras = [t[pos:]]
-    if p.dimensoes == [DimensaoID.ANO_EPI] and not (p.filtros.anos_epi or p.filtros.periodo):
-        p.erro = p.erro or "periodo_obrigatorio"
-    if p.metrica is None and not permitir_elipse:
-        p.erro = p.erro or "metrica_obrigatoria"
-    if not t or (permitir_elipse and p.metrica is None and not p.consumidos):
-        p.erro = p.erro or "consulta_invalida"
-    if permitir_elipse and not (
-        p.metrica or p.dimensoes or p.limpar_tempo
-        or any(r.campo in {"idade_intervalo", "idade_exata", "faixa", "sexo",
-                          "bairro", "ano", "periodo", "etiologia"} for r in p.consumidos)
-    ):
-        p.erro = p.erro or "consulta_invalida"
+
+_CAMPOS_ELIPSE_VALIDOS = frozenset({
+    "idade_intervalo", "idade_exata", "faixa", "sexo",
+    "bairro", "ano", "periodo", "etiologia",
+})
+
+
+def _tem_conteudo_elipse_valido(p: ParametrosLexicais) -> bool:
+    if p.metrica or p.dimensoes or p.limpar_tempo:
+        return True
+    return any(r.campo in _CAMPOS_ELIPSE_VALIDOS for r in p.consumidos)
+
+
+def _atualizar_valores_consumidos(p: ParametrosLexicais) -> None:
     valores = {
         "sexo": p.filtros.sexo, "bairro": p.filtros.bairros,
         "ano": p.filtros.anos_epi, "ano_anteposto": p.filtros.anos_epi,
@@ -289,7 +302,55 @@ def parametrizar_span(texto: str, *, permitir_elipse: bool = False) -> Parametro
         replace(r, valor=valores[r.campo]) if r.campo in valores else r
         for r in p.consumidos
     ]
+
+
+def _finalizar_parametros_span(estado: _EstadoSpan, permitir_elipse: bool) -> ParametrosLexicais:
+    p = estado.p
+    if estado.pos < len(estado.t):
+        p.sobras = [estado.t[estado.pos:]]
+    if p.dimensoes == [DimensaoID.ANO_EPI] and not (p.filtros.anos_epi or p.filtros.periodo):
+        p.erro = p.erro or "periodo_obrigatorio"
+    if p.metrica is None and not permitir_elipse:
+        p.erro = p.erro or "metrica_obrigatoria"
+    if not estado.t or (permitir_elipse and p.metrica is None and not p.consumidos):
+        p.erro = p.erro or "consulta_invalida"
+    if permitir_elipse and not _tem_conteudo_elipse_valido(p):
+        p.erro = p.erro or "consulta_invalida"
+    _atualizar_valores_consumidos(p)
     return p
+
+
+def parametrizar_span(texto: str, *, permitir_elipse: bool = False) -> ParametrosLexicais:
+    """Analisa uma cabeça e uma sequência de cláusulas completas conhecidas."""
+    t = _normalizar(texto)
+    estado = _EstadoSpan(t=t)
+    p = estado.p
+
+    # Domínios são diagnósticos, não mecanismo de aceitação da gramática.
+    for dominio, padrao in _DOMINIOS_NAO_SUPORTADOS.items():
+        if re.search(rf"\b(?:{padrao})\b", t):
+            p.dominios_nao_suportados.append(dominio)
+    if p.dominios_nao_suportados:
+        p.erro = "criterios_nao_atendidos"
+        return p
+
+    _consumir_cabeca_span(estado, permitir_elipse)
+    if not p.limpar_tempo:
+        _consumir_modificadores_evento(estado)
+
+    while estado.pos < len(t) and p.erro is None:
+        if not (
+            _consumir_clausula_evento_tempo(estado)
+            or _consumir_clausula_demografica(estado)
+            or _consumir_clausula_dimensao_ou_bairro(estado)
+        ):
+            p.erro = "termos_nao_resolvidos"
+            break
+        # Dimensão isolada é uma contagem explicitamente solicitada.
+        if p.erro is None and p.metrica is None and p.dimensoes:
+            p.metrica = MetricaID.CASOS_NOTIFICADOS
+
+    return _finalizar_parametros_span(estado, permitir_elipse)
 
 
 def identificar_metrica(texto: str) -> MetricaID | None:

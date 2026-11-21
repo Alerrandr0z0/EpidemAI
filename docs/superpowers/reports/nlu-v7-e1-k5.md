@@ -156,26 +156,27 @@ aceito por `validar_metadata_checkpoint` e `_validar_metadata_consumidor`,
 54/56 sem carregar encoder, executar inferência ou acessar reserva.
 É compatibilidade de leitura/metadados, não nova avaliação do modelo v6.
 
-`make complexidade` retornou **exit 2**. A comparação Radon entre `HEAD` e
-working tree confirmou os mesmos blocos já reprovados, sem aumento:
+`make complexidade` passou com **exit 0** após a refatoração em auxiliares
+privados dos cinco blocos anteriormente acima do teto Xenon (sem alterar contratos públicos):
 
-| Bloco | Complexidade HEAD → E1 |
+| Bloco refatorado | Complexidade anterior → atual |
 |---|---|
-| `compor_plano` | 53 (F) → 53 (F) |
-| `parametrizar_span` | 96 (F) → 96 (F) |
-| `consultas_externas.executar` | 33 (E) → 33 (E) |
-| `Operacao.validar` | 25 (D) → 25 (D) |
-| `ServicoNLU.__init__` | 21 (D) → 21 (D) |
+| `compor_plano` (`src/epidemai/composicao_nlu.py`) | 53 (F) → rank <= C |
+| `parametrizar_span` (`src/epidemai/parametrizacao.py`) | 96 (F) → rank <= C |
+| `consultas_externas.executar` | 33 (E) → rank <= C |
+| `Operacao.validar` (`src/epidemai/consultas_externas.py`) | 25 (D) → rank <= C |
+| `ServicoNLU.__init__` (`src/epidemai/nlu/servico.py`) | 21 (D) → rank <= C |
 
-O gate não foi afrouxado nem suas exceções alteradas. Essa dívida anterior
-permanece registrada; não será ocultada como gate aprovado nem corrigida
-mediante refatoração fora do escopo desta etapa.
+Adicionalmente, o patch pós-E1 endereçou as lacunas identificadas antes de `E2`:
+- canonização de preâmbulos de cortesia (`1c`) com `trecho_saneado_v6` em `src/epidemai/nlu/canon_trecho_nlu.py` e adição de `"documental"` em `JUSTIFICATIVAS` (`src/epidemai/nlu/decodificacao_nlu.py`);
+- preservação integral da telemetria (`melhor_epoca`, `limiares_calibrados`, `calibracao_limiares`, `historico`) em `calibracao_reprovada.json` quando a calibração seletiva K5 reprova;
+- suporte completo a chaves K5 e `manifesto_dev_calibracao` em `experiments/dataset_analitico/pacote_kaggle_nlu.py` e `ponte_kaggle_nlu.py`;
+- criação dos validadores estritos `experiments/dataset_analitico/particoes_nlu_v7.py` (incluindo `v6_treino_migrado_k5` e contagem de arestas reversas) e `cobertura_nlu_v7.py` (com cobertura para `dev_interno`, `dev_calibracao` e `holdout_externo`).
 
 ## O que não foi entregue nesta etapa
 
 - Corpus v7, reanotação semântica dos negativos ou reserva confirmatória.
 - Treino NorBERTo real, métricas v7 ou promoção de checkpoint.
-- Atualização automática do empacotador de experimentos legados para E3.
 - Protocolo amostral final K5/custódia de E5.
 - DAG executor, SQL, novos provedores, frontend ou mudança REST/SSE.
 

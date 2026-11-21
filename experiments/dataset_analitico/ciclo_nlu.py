@@ -763,7 +763,16 @@ def ajustar_nlu(
         seletiva = calibrar_politica_seletiva(
             ouro_cal, previsoes_cal, confiancas_cal, **config.get("calibracao_seletiva", {}))
         if not seletiva["criterios_atendidos"] or seletiva["politica_selecionada"] is None:
-            _escrever_json_atomico(seletiva, saida / "calibracao_reprovada.json")
+            _escrever_json_atomico(
+                {
+                    **seletiva,
+                    "melhor_epoca": melhor["epoca"],
+                    "limiares_calibrados": limiares.model_dump(),
+                    "calibracao_limiares": avaliacoes,
+                    "historico": historico,
+                },
+                saida / "calibracao_reprovada.json",
+            )
             raise ValueError("calibração seletiva K5 sem política elegível; checkpoint não promovido")
         melhor["politica_seletiva"] = seletiva["politica_selecionada"]
         melhor["calibracao_seletiva"] = seletiva

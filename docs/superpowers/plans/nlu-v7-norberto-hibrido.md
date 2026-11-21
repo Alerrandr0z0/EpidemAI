@@ -198,8 +198,10 @@ não resolvidas, mas não substituídas por declarações de reprodução exata.
 - [x] Provar import da NLU sem SQL/RAG e sem loaders experimentais.
 
 Fechamento: [implementação e evidências E1](../reports/nlu-v7-e1-k5.md).
-Suíte completa: 1.739 passed e 1 xfailed preexistente; audit/build aprovados.
-`make complexidade` continua reprovado nos mesmos blocos do HEAD, sem aumento.
+Suíte completa (após patch pós-E1): `make test-fast` com 1.747 passed, 3 deselected e
+1 xfailed preexistente; `make audit` e `uv build` aprovados.
+`make complexidade` passa com **exit 0** (rank <= C em todos os blocos) e os validadores
+estritos `particoes_nlu_v7.py` / `cobertura_nlu_v7.py` e empacotamento K5 foram integrados.
 O primeiro conjunto de avaliação teve RED retrospectivo; correções posteriores
 têm RED/GREEN cronológico. Nenhum treino real ou migração HTTP foi feito.
 

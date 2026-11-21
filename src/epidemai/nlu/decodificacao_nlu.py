@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from .canon_trecho_nlu import (
     _sanear_regra_ponte,
+    _sanear_regra_preambulo,
     _sanear_regra_verbo,
     normalizar_trecho,
     trecho_canonico,
@@ -44,6 +45,7 @@ JUSTIFICATIVAS = {
     "clarificar": "Há lacuna que o usuário pode resolver antes de prosseguir.",
     "fora_escopo": "O pedido está fora do escopo de tarefa.",
     "nao_respondível": "A informação exigida está estruturalmente indisponível na fonte permitida.",
+    "documental": "Interpretação documental; resposta sujeita à recuperação e verificação em fontes normativas.",
 }
 
 
@@ -479,6 +481,8 @@ def _pos_sanear_trechos_v6(
         saneado = _sanear_regra_verbo(entrada, tr, prev_fim)
         if saneado == tr:
             saneado = _sanear_regra_ponte(entrada, tr)
+        if saneado == tr and prev_fim == 0:
+            saneado = _sanear_regra_preambulo(entrada, tr, prev_fim)
         if saneado == tr and unico and ini > 0 and entrada.pergunta[:ini].strip().lower() == "para":
             cand = normalizar_trecho(
                 entrada, Trecho(fonte="pergunta", inicio=0, fim=fim, texto=entrada.pergunta[:fim])

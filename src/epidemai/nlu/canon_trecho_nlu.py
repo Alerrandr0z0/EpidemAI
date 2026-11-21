@@ -118,6 +118,12 @@ def _sanear_regra_verbo(entrada: EntradaNLU, trecho: Trecho, prev_fim: int) -> T
     return trecho
 
 
+_REGEX_PREAMBULO_V6 = re.compile(
+    r"^(?:(?:ol[áa]|bom dia|boa tarde|boa noite)[,!]?\s+|(?:por gentileza|por favor)[,]?\s+)+",
+    re.IGNORECASE,
+)
+
+
 def _sanear_regra_ponte(entrada: EntradaNLU, trecho: Trecho) -> Trecho:
     """Remove sintagma-ponte curto seguido de vírgula no início do trecho."""
     match = _REGEX_PONTE_COMA_V6.match(trecho.texto)
@@ -125,3 +131,24 @@ def _sanear_regra_ponte(entrada: EntradaNLU, trecho: Trecho) -> Trecho:
         return trecho
     candidato = _construir_trecho_valido(entrada, trecho.inicio + match.end(), trecho.fim)
     return candidato if candidato is not None else trecho
+
+
+def _sanear_regra_preambulo(entrada: EntradaNLU, trecho: Trecho, prev_fim: int = 0) -> Trecho:
+    """Remove saudação ou expressão de cortesia inicial quando o trecho inicia na origem."""
+    if prev_fim != 0 or trecho.inicio != 0 or trecho.fonte != "pergunta":
+        return trecho
+    match = _REGEX_PREAMBULO_V6.match(trecho.texto)
+    if not match:
+        return trecho
+    candidato = _construir_trecho_valido(entrada, trecho.inicio + match.end(), trecho.fim)
+    return candidato if candidato is not None else trecho
+
+
+def trecho_saneado_v6(entrada: EntradaNLU, trecho: Trecho, prev_fim: int = 0) -> bool:
+    """Retorna True se o trecho for canônico e invariante às regras de ponte, verbo e preâmbulo."""
+    return (
+        trecho_canonico(entrada, trecho)
+        and _sanear_regra_ponte(entrada, trecho) == trecho
+        and _sanear_regra_verbo(entrada, trecho, prev_fim) == trecho
+        and _sanear_regra_preambulo(entrada, trecho, prev_fim) == trecho
+    )

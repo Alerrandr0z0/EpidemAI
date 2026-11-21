@@ -1,4 +1,5 @@
 """Ciclo K5 offline: seleção interna não consome o dev de calibração."""
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -163,6 +164,11 @@ def test_cli_tiny_offline_selecao_calibracao_e_checkpoint(tmp_path, monkeypatch,
         assert "politica_seletiva" not in checkpoint
         assert "origem_limiares" not in checkpoint
         assert (tmp_path / "saida" / "calibracao_reprovada.json").exists()
+        reprovada = json.loads((tmp_path / "saida" / "calibracao_reprovada.json").read_text(encoding="utf-8"))
+        assert reprovada["melhor_epoca"] == 1
+        assert "limiares_calibrados" in reprovada
+        assert isinstance(reprovada["calibracao_limiares"], list) and len(reprovada["calibracao_limiares"]) == 1
+        assert isinstance(reprovada["historico"], list) and len(reprovada["historico"]) == 1
         return
     relatorio = treinar_nlu_cli._treinar(resumo, carregador=lambda c: (object(), encoder))
     assert vistos == ["desenvolvimento", "dev_calibracao"]

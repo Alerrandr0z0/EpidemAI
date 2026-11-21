@@ -484,3 +484,13 @@ def test_pos_decodificacao_v6_autos_preambulo_bordas_e_reducao_transitiva():
     trechos_letal = [(0, 10, "busque A"), (12, 22, "apure obitos"), (24, 45, "calcule a letalidade")]
     probs_rec = torch.tensor([[0.0, 0.0, 0.0], [0.95, 0.0, 0.0], [0.35, 0.95, 0.0]])
     assert _refinar_arestas_transitivas_v6(trechos_letal, [(1, 0), (2, 1)], probs_rec) == [(1, 0), (2, 0), (2, 1)]
+
+
+def test_pos_sanear_remove_preambulo_cortesia_e_justificativa_documental():
+    from epidemai.nlu.decodificacao_nlu import JUSTIFICATIVAS, _pos_sanear_trechos_v6
+
+    assert "documental" in JUSTIFICATIVAS and JUSTIFICATIVAS["documental"].strip()
+    pergunta = "Por favor, conte os casos em 2024"
+    ent = EntradaNLU(pergunta=pergunta, historico=[])
+    saneados = _pos_sanear_trechos_v6(ent, [(0, len(pergunta), pergunta)])
+    assert [t[2] for t in saneados] == ["conte os casos em 2024"]

@@ -25,8 +25,9 @@
   Revisão externa registrada em 180/300; não alegar cobertura integral.
 - [E1 concluída](superpowers/reports/nlu-v7-e1-k5.md):
   contrato K5 `2.0.0`, treino/decoder/loss e avaliação versionados; K4 preservado.
-  Suíte completa 1.739 passed + 1 xfailed anterior; audit/build aprovados.
-  Complexidade continua com reprovações anteriores, sem aumento.
+  Após patch pós-E1: `make test-fast` 1.747 passed + 1 xfailed; audit/build aprovados;
+  `make complexidade` passa (`exit 0`, rank <= C); validadores `particoes_nlu_v7.py` e
+  `cobertura_nlu_v7.py` integrados para E2.
 - Próxima etapa: E2, revisão cega K5 do corpus; v7 ainda não treinado.
   Não ampliar o roteador temporário, implementar DAG runtime ou integrar PET-SAUDE.
   Cada etapa concluída/verificada terá seu commit.

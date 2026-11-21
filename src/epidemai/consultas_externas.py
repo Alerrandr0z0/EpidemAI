@@ -65,6 +65,42 @@ class Parametro(Fechado):
             raise ValueError("enum")
 
 
+def _validar_qualidade_operacao(campos_qualidade: dict[str, str], campo_resultado: str) -> None:
+    campos = list(campos_qualidade.values())
+    if (
+        set(campos_qualidade) - {"corte", "completude", "avisos"}
+        or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", c) for c in campos)
+        or len(campos) != len(set(campos))
+        or campo_resultado in campos
+    ):
+        raise ValueError("mapeamento de qualidade inválido")
+
+
+def _validar_url_operacao(raw_url: str) -> None:
+    url = urlsplit(raw_url)
+    if (
+        url.scheme not in ("http", "https") or not url.hostname
+        or url.username is not None or url.password is not None
+        or "?" in raw_url or "#" in raw_url
+        or any(c.isspace() or ord(c) < 32 for c in raw_url)
+    ):
+        raise ValueError("URL inválida")
+    try:
+        url.port
+    except ValueError:
+        raise ValueError("porta inválida") from None
+
+
+def _validar_identificadores_operacao(
+    op_id: str, campo_resultado: str, parametros: dict, fixos: dict[str, str],
+) -> None:
+    if not op_id or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", campo_resultado):
+        raise ValueError("identificador inválido")
+    nomes = [p.nome_http for p in parametros.values()]
+    if any(not k for k in parametros) or len(nomes) != len(set(nomes)) or set(nomes) & fixos.keys():
+        raise ValueError("colisão de parâmetros")
+
+
 class Operacao(Fechado):
     id: str
     descricao: str
@@ -82,28 +118,9 @@ class Operacao(Fechado):
     def validar(self):
         if not self.recorte_publico.strip() or len(self.recorte_publico) > 4000:
             raise ValueError("recorte público obrigatório e limitado")
-        campos = list(self.campos_qualidade.values())
-        if (set(self.campos_qualidade) - {"corte", "completude", "avisos"}
-                or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", c) for c in campos)
-                or len(campos) != len(set(campos))
-                or self.campo_resultado in campos):
-            raise ValueError("mapeamento de qualidade inválido")
-        url = urlsplit(self.url)
-        if (url.scheme not in ("http", "https") or not url.hostname
-                or url.username is not None or url.password is not None
-                or "?" in self.url or "#" in self.url
-                or any(c.isspace() or ord(c) < 32 for c in self.url)):
-            raise ValueError("URL inválida")
-        try:
-            url.port
-        except ValueError:
-            raise ValueError("porta inválida") from None
-        if not self.id or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", self.campo_resultado):
-            raise ValueError("identificador inválido")
-        nomes = [p.nome_http for p in self.parametros.values()]
-        if (any(not k for k in self.parametros) or len(nomes) != len(set(nomes))
-                or set(nomes) & self.fixos.keys()):
-            raise ValueError("colisão de parâmetros")
+        _validar_qualidade_operacao(self.campos_qualidade, self.campo_resultado)
+        _validar_url_operacao(self.url)
+        _validar_identificadores_operacao(self.id, self.campo_resultado, self.parametros, self.fixos)
         return self
 
     def validar_argumentos(self, argumentos):
@@ -206,7 +223,7 @@ class ConsultaExternaIndisponivel(Exception):
         super().__init__(self.codigo)
 
 
-def executar(operacao: Operacao, argumentos, *, client: httpx.Client | None = None) -> dict:
+def _montar_params_http(operacao: Operacao, argumentos) -> dict[str, str]:
     try:
         operacao.validar_argumentos(argumentos)
     except (ValueError, TypeError, OverflowError):
@@ -216,50 +233,69 @@ def executar(operacao: Operacao, argumentos, *, client: httpx.Client | None = No
         params[operacao.parametros[nome].nome_http] = (
             str(valor).lower() if type(valor) is bool else str(valor)
         )
+    return params
+
+
+def _ler_json_resposta(resposta: httpx.Response):
+    if resposta.status_code in (401, 403):
+        raise ConsultaExternaIndisponivel("denied")
+    if resposta.status_code not in (200, 503):
+        raise ConsultaExternaIndisponivel("unavailable")
+    corpo = bytearray()
+    for parte in resposta.iter_bytes(chunk_size=8192):
+        corpo.extend(parte)
+        if len(corpo) > 128 * 1024:
+            raise ConsultaExternaIndisponivel("contract_invalid")
+    try:
+        dados = json.loads(corpo)
+    except (ValueError, UnicodeError):
+        raise ConsultaExternaIndisponivel("contract_invalid") from None
+    if resposta.status_code == 503:
+        detalhe = dados.get("detail") if isinstance(dados, dict) else None
+        codigo = detalhe.get("code") if isinstance(detalhe, dict) else None
+        raise ConsultaExternaIndisponivel(
+            codigo if isinstance(codigo, str) and codigo in CODIGOS else "unavailable"
+        )
+    return dados
+
+
+def _item_qualidade_valido(nome: str, item) -> bool:
+    if item is None:
+        return True
+    if nome == "corte":
+        return type(item) is str and len(item) <= 2000
+    if nome == "completude":
+        return type(item) is bool or (type(item) is str and len(item) <= 2000)
+    if nome == "avisos":
+        return type(item) is list and len(item) <= 20 and all(type(v) is str and len(v) <= 2000 for v in item)
+    return False
+
+
+def _extrair_payload_sucesso(operacao: Operacao, dados) -> tuple[int, dict]:
+    valor = dados.get(operacao.campo_resultado) if isinstance(dados, dict) else None
+    if type(valor) is not int or valor < 0:
+        raise ConsultaExternaIndisponivel("contract_invalid")
+    qualidade = {}
+    for nome, campo in operacao.campos_qualidade.items():
+        if campo not in dados:
+            continue
+        item = dados[campo]
+        if not _item_qualidade_valido(nome, item):
+            raise ConsultaExternaIndisponivel("contract_invalid")
+        qualidade[nome] = item
+    return valor, qualidade
+
+
+def executar(operacao: Operacao, argumentos, *, client: httpx.Client | None = None) -> dict:
+    params = _montar_params_http(operacao, argumentos)
     if client is None:
         with httpx.Client() as proprio:
             return executar(operacao, argumentos, client=proprio)
     try:
         with client.stream("GET", operacao.url, params=params,
                            timeout=10.0, follow_redirects=False) as resposta:
-            if resposta.status_code in (401, 403):
-                raise ConsultaExternaIndisponivel("denied")
-            if resposta.status_code not in (200, 503):
-                raise ConsultaExternaIndisponivel("unavailable")
-            corpo = bytearray()
-            for parte in resposta.iter_bytes(chunk_size=8192):
-                corpo.extend(parte)
-                if len(corpo) > 128 * 1024:
-                    raise ConsultaExternaIndisponivel("contract_invalid")
-            try:
-                dados = json.loads(corpo)
-            except (ValueError, UnicodeError):
-                raise ConsultaExternaIndisponivel("contract_invalid") from None
-            if resposta.status_code == 503:
-                detalhe = dados.get("detail") if isinstance(dados, dict) else None
-                codigo = detalhe.get("code") if isinstance(detalhe, dict) else None
-                raise ConsultaExternaIndisponivel(
-                    codigo if isinstance(codigo, str) and codigo in CODIGOS else "unavailable"
-                )
-            valor = dados.get(operacao.campo_resultado) if isinstance(dados, dict) else None
-            if type(valor) is not int or valor < 0:
-                raise ConsultaExternaIndisponivel("contract_invalid")
-            qualidade = {}
-            for nome, campo in operacao.campos_qualidade.items():
-                if campo not in dados:
-                    continue
-                item = dados[campo]
-                valido = item is None
-                if nome == "corte":
-                    valido |= type(item) is str and len(item) <= 2000
-                elif nome == "completude":
-                    valido |= type(item) is bool or (type(item) is str and len(item) <= 2000)
-                elif nome == "avisos":
-                    valido |= (type(item) is list and len(item) <= 20
-                               and all(type(v) is str and len(v) <= 2000 for v in item))
-                if not valido:
-                    raise ConsultaExternaIndisponivel("contract_invalid")
-                qualidade[nome] = item
+            dados = _ler_json_resposta(resposta)
+            valor, qualidade = _extrair_payload_sucesso(operacao, dados)
     except httpx.TimeoutException:
         raise ConsultaExternaIndisponivel("timeout") from None
     except httpx.HTTPError:

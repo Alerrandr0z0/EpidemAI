@@ -77,6 +77,23 @@ class ResultadoNLU:
     seletiva: dict
 
 
+def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> None:
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout deve ser positivo e finito")
+    if len(revisao) != 40 or any(c not in "0123456789abcdef" for c in revisao):
+        raise ValueError("revisão deve ser um commit fixo")
+    for chave in ("limite", "orcamento_tokens"):
+        if type(config.get(chave)) is not int or config[chave] <= 0:
+            raise ValueError(f"{chave} deve ser inteiro positivo")
+
+
+def _detectar_flags_arquitetura(config: dict, estado: dict) -> tuple[bool, bool, bool]:
+    v6 = bool(config.get("cabecas_v6", False)) or "emb_sem_gap" in estado
+    v5 = bool(config.get("cabecas_v5", False)) or v6 or any(k.startswith("contexto_spans.") for k in estado)
+    crf = bool(config["usar_crf"]) if "usar_crf" in config else any(k.startswith("crf_bio.") for k in estado)
+    return v5, v6, crf
+
+
 class ServicoNLU:
     def __init__(
         self, *, checkpoint: Path, base: str | Path, revisao: str,
@@ -85,13 +102,7 @@ class ServicoNLU:
         limiares: LimiaresNLU | None = None,
         politica: PoliticaSeletivaNLU | None = None,
     ):
-        if not math.isfinite(timeout) or timeout <= 0:
-            raise ValueError("timeout deve ser positivo e finito")
-        if len(revisao) != 40 or any(c not in "0123456789abcdef" for c in revisao):
-            raise ValueError("revisão deve ser um commit fixo")
-        for chave in ("limite", "orcamento_tokens"):
-            if type(config.get(chave)) is not int or config[chave] <= 0:
-                raise ValueError(f"{chave} deve ser inteiro positivo")
+        _validar_parametros_servico(timeout, revisao, config)
         pesos = carregar_pesos_verificados(checkpoint, sha256_checkpoint)
         versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
         from transformers import AutoConfig, AutoModel, AutoTokenizer
@@ -105,9 +116,7 @@ class ServicoNLU:
         if not getattr(self._tokenizer, "is_fast", False):
             raise ValueError("tokenizer fast com offsets é obrigatório")
         estado = pesos["modelo"]
-        v6 = bool(config.get("cabecas_v6", False)) or "emb_sem_gap" in estado
-        v5 = bool(config.get("cabecas_v5", False)) or v6 or any(k.startswith("contexto_spans.") for k in estado)
-        crf = bool(config["usar_crf"]) if "usar_crf" in config else any(k.startswith("crf_bio.") for k in estado)
+        v5, v6, crf = _detectar_flags_arquitetura(config, estado)
         self._modelo = ModeloNLU(
             encoder, dimensao=encoder.config.hidden_size,
             cabecas_v5=v5, cabecas_v6=v6, usar_crf=crf,
