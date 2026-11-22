@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from dataset_analitico.alinhador_spans_v7 import (
+    MotivoRejeicaoAlinhador,
+    SpecComponenteBlueprint,
+    alinhar_marcadores_inline,
+)
 from dataset_analitico.filtro_qualidade_v7 import (
     avaliar_round_trip_nivel2,
     filtrar_nivel1_deterministico_e_local,
@@ -435,3 +440,37 @@ def test_correcoes_dag_heranca_reversa_uniformidade_e_round_trip() -> None:
     assert "nexo causal" in prompt_rt.lower()
     assert "catafórica" in prompt_rt.lower()
     assert "depende_de" in prompt_rt
+
+
+def test_prompt_realizacao_explicita_fronteiras_saneadas_v6() -> None:
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"])[:2]
+
+    prompt = montar_prompt_lote_realizacao(bps)
+    assert "FRONTEIRAS SANEADAS" in prompt
+    assert "FORA" in prompt
+    assert "DENTRO" in prompt
+    assert "a partir" in prompt
+
+    specs = [
+        SpecComponenteBlueprint(id="c0", decisao="executar", depende_de=()),
+        SpecComponenteBlueprint(id="c1", decisao="executar", depende_de=("c0",)),
+    ]
+    res_ok = alinhar_marcadores_inline(
+        item_id="v7_fronteira_fora",
+        familia_id="fam_fronteira",
+        pergunta_marcada="[[c0|taxa de dengue no Recife nas SE 27 a 39 de 2022]] e, a partir desse levantamento, [[c1|qual a distribuição por faixa etária desses casos]]?",
+        especificacoes=specs,
+    )
+    assert res_ok.aprovado is True
+
+    res_rej = alinhar_marcadores_inline(
+        item_id="v7_fronteira_dentro",
+        familia_id="fam_fronteira",
+        pergunta_marcada="[[c0|taxa de dengue no Recife nas SE 27 a 39 de 2022]] e [[c1|a partir desse levantamento, qual a distribuição por faixa etária desses casos]]?",
+        especificacoes=specs,
+    )
+    assert res_rej.aprovado is False
+    assert res_rej.motivo_rejeicao == MotivoRejeicaoAlinhador.FRONTEIRA_NAO_SANEADA
