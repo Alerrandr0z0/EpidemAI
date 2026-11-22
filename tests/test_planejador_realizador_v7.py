@@ -367,3 +367,71 @@ def test_blindagem_lotes_pos_llm_pares_e_cache_atomico(tmp_path: Path) -> None:
 
     acum = acumular_telemetria_estilo([res["telemetria_estilo"], r_bad_ev["telemetria_estilo"]], n_min_alerta=100)
     assert acum["alerta_vies_sobrevivencia"] is False
+
+
+def test_correcoes_dag_heranca_reversa_uniformidade_e_round_trip() -> None:
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_treino = resolver_plano_testemunha_papel("treino", desenho.particoes_planejadas["treino"], desenho)
+    bps = gerar_blueprints_de_plano(
+        papel="treino",
+        plano_papel=plano_treino,
+        ancoras_manuais=por_papel["treino"],
+        taxa_arestas_reversas=0.25,
+        seed=20261122,
+    )
+
+    multi = [bp for bp in bps if bp.aridade >= 2]
+    assert multi
+    iguais_idx_ult = 0
+    verificou_reversa_heranca = False
+    for bp in bps:
+        nos_pais = {dep for c in bp.componentes for dep in c.depende_de}
+        por_id = {c.id: c for c in bp.componentes}
+        ordenados = sorted(bp.componentes, key=lambda c: c.ordem_discurso)
+        if bp.aridade >= 2 and ordenados[-1].decisao == ordenados[0].decisao:
+            iguais_idx_ult += 1
+
+        for c in bp.componentes:
+            conectado = bool(c.depende_de) or (c.id in nos_pais)
+            if conectado and c.decisao == "fora_escopo":
+                assert c.slots.get("motivo_fora_escopo") != "assunto_fora_saude_publica"
+            if conectado and c.decisao == "documental":
+                assert "agravo" in c.slots
+            if c.depende_de and c.decisao == "clarificar":
+                slots_pais = {
+                    k
+                    for dep in c.depende_de
+                    for k in ("agravo", "local", "periodo")
+                    if por_id[dep].slots.get(k) is not None
+                }
+                if len(slots_pais) < 3 or bp.densidade_slots != "minima":
+                    assert c.slots.get("slot_ausente_ou_ambiguo") not in slots_pais
+
+        if bp.eh_ordem_reversa:
+            ord0 = ordenados[0]
+            assert ord0.depende_de
+            pai = por_id[ord0.depende_de[0]]
+            if "agravo" in pai.slots and "agravo" in ord0.slots:
+                assert ord0.slots["agravo"] == pai.slots["agravo"]
+                verificou_reversa_heranca = True
+            if "periodo" in pai.slots and "periodo" in ord0.slots:
+                assert ord0.slots["periodo"] == pai.slots["periodo"]
+
+    assert verificou_reversa_heranca
+    assert (iguais_idx_ult / len(multi)) < 0.32
+
+    prompt_rt = montar_prompt_round_trip(
+        [
+            {
+                "anotacao": {
+                    "id": "v7_rt_check",
+                    "entrada": {"historico": [], "pergunta": "Teste"},
+                    "componentes": [{"id": "c0", "trecho": {"texto": "Teste"}}],
+                },
+            },
+        ],
+    )
+    assert "nexo causal" in prompt_rt.lower()
+    assert "catafórica" in prompt_rt.lower()
+    assert "depende_de" in prompt_rt

@@ -345,3 +345,42 @@ def test_auditoria_vazamento_wilson_mascara_probe_e_descontaminacao() -> None:
     assert div["top5_trigramas_iniciais_pct"] > 0.2
     assert div["comprimento_palavras"]["p10"] <= div["comprimento_palavras"]["p50"] <= div["comprimento_palavras"]["p90"]
     assert div["nn_cosseno_medio"] == 0.0
+
+
+def test_shortcut_probe_avalia_ultimo_comp_apenas_multi_componente() -> None:
+    decs = list(DECISOES_K5)
+    limpos: list[AnotacaoNLU] = []
+    vies_multi: list[AnotacaoNLU] = []
+    # 60 itens: 10 de aridade 1 + 50 de aridade 2 (c_last 100% ortogonal a c0 vs c_last vazado em multi)
+    for idx in range(60):
+        dec_idx = decs[idx % 5]
+        if idx < 10:
+            txt_c0 = f"unario_tautologico_{dec_idx} item {idx}"
+            anot = _fazer_anotacao(f"sp_ok_{idx}", f"f_ok_{idx}", txt_c0, decisao=dec_idx, num_comps=1)
+            limpos.append(anot)
+            vies_multi.append(anot)
+        else:
+            dec_last_ok = decs[(idx // 5) % 5]
+            seg0 = f"inicio epidemiologia {idx}"
+            seg1_ok = f"desfecho independente grupo_{dec_last_ok} bloco"
+            seg1_bias = f"fechamento exclusivo marcador_{dec_idx}_vazado bloco"
+            comps_ok = [
+                ComponenteNLU(id="c0", trecho=Trecho(fonte="pergunta", inicio=0, fim=len(seg0), texto=seg0), decisao=dec_idx, depende_de=[]),
+                ComponenteNLU(id="c1", trecho=Trecho(fonte="pergunta", inicio=len(seg0) + 3, fim=len(seg0) + 3 + len(seg1_ok), texto=seg1_ok), decisao=dec_last_ok, depende_de=["c0"]),
+            ]
+            comps_bias = [
+                ComponenteNLU(id="c0", trecho=Trecho(fonte="pergunta", inicio=0, fim=len(seg0), texto=seg0), decisao=dec_idx, depende_de=[]),
+                ComponenteNLU(id="c1", trecho=Trecho(fonte="pergunta", inicio=len(seg0) + 3, fim=len(seg0) + 3 + len(seg1_bias), texto=seg1_bias), decisao=dec_idx, depende_de=["c0"]),
+            ]
+            limpos.append(AnotacaoNLU(versao="2.0.0", id=f"sp_ok_{idx}", familia_id=f"f_ok_{idx}", entrada=EntradaNLU(pergunta=f"{seg0} e {seg1_ok}", historico=[]), componentes=comps_ok, esclarecimento=None))
+            vies_multi.append(AnotacaoNLU(versao="2.0.0", id=f"sp_b_{idx}", familia_id=f"f_b_{idx}", entrada=EntradaNLU(pergunta=f"{seg0} e {seg1_bias}", historico=[]), componentes=comps_bias, esclarecimento=None))
+
+    res_limpo = executar_shortcut_probe(limpos, decisao_chance=0.2, margem=0.12)
+    assert res_limpo["n_itens"] == 60
+    assert res_limpo["n_itens_multi_ultimo_comp"] == 50
+    assert res_limpo["acuracia_hipotese_ultimo_comp"] <= 0.30
+
+    res_bias = executar_shortcut_probe(vies_multi, decisao_chance=0.2, margem=0.08)
+    assert res_bias["n_itens_multi_ultimo_comp"] == 50
+    assert res_bias["aprovado"] is False
+    assert res_bias["acuracia_hipotese_ultimo_comp"] >= 0.80

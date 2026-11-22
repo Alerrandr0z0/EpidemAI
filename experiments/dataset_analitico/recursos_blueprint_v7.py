@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import random
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -349,7 +350,7 @@ PERIODOS_DISJUNTOS_POR_PAPEL: dict[str, tuple[str, ...]] = {
 }
 
 _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE: dict[str, tuple[str, ...]] = {
-    "minima": ("agravo", "metrica"),
+    "minima": ("agravo", "metrica", "periodo"),
     "media": ("agravo", "metrica", "local", "periodo"),
     "eliptica_historico": ("agravo", "metrica", "local", "periodo"),
     "completa": ("agravo", "metrica", "local", "periodo", "subgrupo"),
@@ -810,20 +811,47 @@ def categorias_ood_para_papel(papel: str, decisao: str) -> tuple[CategoriaOOD, .
     return cats
 
 
+def _buscar_ancora_por_filtro(
+    ancoras_manuais: list[AncoraDocumental],
+    cursor_manual: int,
+    predicado: Callable[[AncoraDocumental], bool],
+) -> tuple[AncoraDocumental, int] | None:
+    n = len(ancoras_manuais)
+    for passo in range(n):
+        pos = (cursor_manual + passo) % n
+        cand = ancoras_manuais[pos]
+        if predicado(cand):
+            return cand, pos + 1
+    return None
+
+
 def _selecionar_ancora_compativel(
     ancoras_manuais: list[AncoraDocumental],
     cursor_manual: int,
     agravo_forcado: str | None,
+    *,
+    exigir_agravo_vinculado: bool = False,
+    ancoras_excluidas: set[str] | None = None,
 ) -> tuple[AncoraDocumental, int]:
     if not ancoras_manuais:
         raise ValueError("decisão 'documental' exige lista não vazia de âncoras documentais")
+    excl = ancoras_excluidas or set()
+    predicados: list[Callable[[AncoraDocumental], bool]] = []
     if agravo_forcado is not None:
-        n = len(ancoras_manuais)
-        for passo in range(n):
-            pos = (cursor_manual + passo) % n
-            cand = ancoras_manuais[pos]
-            if agravo_forcado in cand.agravos_compativeis:
-                return cand, pos + 1
+        if excl:
+            predicados.append(lambda c, ag=agravo_forcado: ag in c.agravos_compativeis and c.ancora_id not in excl)
+        predicados.append(lambda c, ag=agravo_forcado: ag in c.agravos_compativeis)
+    elif exigir_agravo_vinculado:
+        if excl:
+            predicados.append(lambda c: bool(c.agravos_compativeis) and c.ancora_id not in excl)
+        predicados.append(lambda c: bool(c.agravos_compativeis))
+    elif excl:
+        predicados.append(lambda c: c.ancora_id not in excl)
+
+    for pred in predicados:
+        achado = _buscar_ancora_por_filtro(ancoras_manuais, cursor_manual, pred)
+        if achado is not None:
+            return achado
     ancora = ancoras_manuais[cursor_manual % len(ancoras_manuais)]
     return ancora, cursor_manual + 1
 
@@ -850,8 +878,16 @@ def _preencher_slots_documental(
     agravo_forcado: str | None,
     densidade: str,
     rng: random.Random,
+    exigir_agravo_vinculado: bool = False,
+    ancoras_excluidas: set[str] | None = None,
 ) -> tuple[dict[str, Any], int]:
-    ancora, novo_cursor = _selecionar_ancora_compativel(ancoras_manuais, cursor_manual, agravo_forcado)
+    ancora, novo_cursor = _selecionar_ancora_compativel(
+        ancoras_manuais,
+        cursor_manual,
+        agravo_forcado,
+        exigir_agravo_vinculado=exigir_agravo_vinculado,
+        ancoras_excluidas=ancoras_excluidas,
+    )
     agravo_sel: str | None = None
     if agravo_forcado is not None and agravo_forcado in ancora.agravos_compativeis:
         agravo_sel = agravo_forcado
@@ -907,12 +943,12 @@ def _preencher_slots_executar(
         "densidade_slots": densidade,
         "agravo": perfil.nome,
         "metrica": rng.choice(perfil.metricas_compativeis),
+        "periodo": per,
         "cenario_canonico_id": f"exec|{perfil.nome}|{loc.uf}",
     }
     if densidade in {"media", "completa", "eliptica_historico"}:
         slots["local"] = loc.nome
         slots["uf_local"] = loc.uf
-        slots["periodo"] = per
     if densidade == "completa":
         slots["subgrupo"] = rng.choice(perfil.subgrupos_compativeis)
     return slots
@@ -926,9 +962,14 @@ def _preencher_slots_clarificar(
     rng: random.Random,
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
+    slots_bloqueados_clarificar: set[str] | None = None,
 ) -> dict[str, Any]:
     slots_exec = _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE[densidade]
     motivos_elig = [m for m in MOTIVOS_CLARIFICAR if m[1] in slots_exec]
+    if slots_bloqueados_clarificar:
+        filtrados = [m for m in motivos_elig if m[1] not in slots_bloqueados_clarificar]
+        if filtrados:
+            motivos_elig = filtrados
     codigo, slot_ausente, desc = rng.choice(motivos_elig)
     loc = _resolver_local_papel(papel, local_forcado, rng)
     periodos_papel = PERIODOS_DISJUNTOS_POR_PAPEL[papel]
@@ -966,8 +1007,14 @@ def _preencher_slots_ood(
     ano_referencia: int,
     rng: random.Random,
     local_forcado: str | None = None,
+    exigir_agravo_ood: bool = False,
 ) -> dict[str, Any]:
-    cat = rng.choice(categorias_ood_para_papel(papel, decisao))
+    cats = categorias_ood_para_papel(papel, decisao)
+    if exigir_agravo_ood:
+        cats_ag = tuple(c for c in cats if c.requer_agravo)
+        if cats_ag:
+            cats = cats_ag
+    cat = rng.choice(cats)
     chave_motivo = "motivo_impossivel" if decisao == "nao_respondível" else "motivo_fora_escopo"
     slots: dict[str, Any] = {
         "decisao": decisao,
@@ -1084,6 +1131,9 @@ def sortear_combinacao_slots(
     agravo_forcado: str | None = None,
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
+    no_conectado_dag: bool = False,
+    slots_bloqueados_clarificar: set[str] | None = None,
+    ancoras_excluidas: set[str] | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Gera e valida combinação semanticamente coerente de slots conforme contratos K5 / ADR-007."""
     _validar_parametros_basicos(papel, decisao, densidade)
@@ -1094,6 +1144,8 @@ def sortear_combinacao_slots(
             agravo_forcado=agravo_forcado,
             densidade=densidade,
             rng=rng,
+            exigir_agravo_vinculado=no_conectado_dag,
+            ancoras_excluidas=ancoras_excluidas,
         )
     else:
         perfil = AGRAVOS_POR_NOME[agravo_forcado] if agravo_forcado in AGRAVOS_POR_NOME else rng.choice(PERFIS_AGRAVOS)
@@ -1115,6 +1167,7 @@ def sortear_combinacao_slots(
                 rng=rng,
                 local_forcado=local_forcado,
                 periodo_forcado=periodo_forcado,
+                slots_bloqueados_clarificar=slots_bloqueados_clarificar,
             )
         else:
             slots = _preencher_slots_ood(
@@ -1125,6 +1178,7 @@ def sortear_combinacao_slots(
                 ano_referencia=ano_referencia,
                 rng=rng,
                 local_forcado=local_forcado,
+                exigir_agravo_ood=no_conectado_dag,
             )
 
     ValidadoresRecursos.validar_slots_semantica(slots, papel=papel, ano_referencia=ano_referencia)

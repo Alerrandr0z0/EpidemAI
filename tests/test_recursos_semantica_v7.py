@@ -355,3 +355,74 @@ def test_carregar_fonte_descarrega_antes_de_cabecalho(tmp_path: Path) -> None:
     bad_fontes.write_text(json.dumps({"fontes": []}), encoding="utf-8")
     with pytest.raises(ValueError, match="vazio"):
         carregar_paragrafos_acervo_2024(bad_fontes, tmp_path)
+
+
+def test_slots_minima_conectividade_bloqueio_clarificar_e_exclusao_ancoras() -> None:
+    anc_sem_agravo = _ancora_fake(idx=101, agravos=(), familia="gvs_v2_2024|geral", papel_destino="dev_interno")
+    anc_com_agravo_a = _ancora_fake(idx=102, agravos=("dengue",), familia="gvs_v2_2024|dengue_a", papel_destino="dev_interno")
+    anc_com_agravo_b = _ancora_fake(idx=103, agravos=("sarampo",), familia="gvs_v1_2024|sarampo_b", papel_destino="dev_interno")
+    ancoras = [anc_sem_agravo, anc_com_agravo_a, anc_com_agravo_b]
+
+    # (a) executar/minima sempre inclui periodo
+    slots_min, _ = sortear_combinacao_slots(
+        papel="dev_interno",
+        decisao="executar",
+        densidade="minima",
+        rng=random.Random(11),
+        ancoras_manuais=ancoras,
+        cursor_manual=0,
+    )
+    assert slots_min.get("periodo") in PERIODOS_DISJUNTOS_POR_PAPEL["dev_interno"]
+    assert "local" not in slots_min
+
+    # (b) no_conectado_dag impede assunto_fora_saude_publica e exige agravos_compativeis em documental
+    for seed in range(25):
+        slots_fe, _ = sortear_combinacao_slots(
+            papel="dev_interno",
+            decisao="fora_escopo",
+            densidade="media",
+            rng=random.Random(seed),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+            no_conectado_dag=True,
+        )
+        assert slots_fe["motivo_fora_escopo"] != "assunto_fora_saude_publica"
+        assert "agravo" in slots_fe
+
+    slots_doc, _ = sortear_combinacao_slots(
+        papel="dev_interno",
+        decisao="documental",
+        densidade="media",
+        rng=random.Random(5),
+        ancoras_manuais=ancoras,
+        cursor_manual=0,
+        no_conectado_dag=True,
+    )
+    assert slots_doc["ancora_manual"]["idx_paragrafo"] != 101
+    assert "agravo" in slots_doc
+
+    # (c) slots_bloqueados_clarificar impede omitir atributos ja herdados
+    for seed in range(20):
+        slots_cl, _ = sortear_combinacao_slots(
+            papel="dev_interno",
+            decisao="clarificar",
+            densidade="media",
+            rng=random.Random(seed),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+            slots_bloqueados_clarificar={"agravo", "local", "periodo"},
+        )
+        assert slots_cl["slot_ausente_ou_ambiguo"] == "metrica"
+
+    # (d) ancoras_excluidas evita repetir a mesma ancora quando ha alternativa
+    slots_excl, _ = sortear_combinacao_slots(
+        papel="dev_interno",
+        decisao="documental",
+        densidade="media",
+        rng=random.Random(3),
+        ancoras_manuais=ancoras,
+        cursor_manual=0,
+        no_conectado_dag=True,
+        ancoras_excluidas={anc_com_agravo_a.ancora_id},
+    )
+    assert slots_excl["ancora_manual"]["ancora_id"] == anc_com_agravo_b.ancora_id

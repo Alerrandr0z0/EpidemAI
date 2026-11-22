@@ -161,6 +161,22 @@ def _calcular_cramers_origem(
     return calcular_cramers_v(matriz)
 
 
+def _avaliar_hipotese_ultimo_comp(
+    amostra: list[AnotacaoNLU],
+    ordenados: list[list[Any]],
+) -> tuple[float, int]:
+    pares_multi = [(a, comps) for a, comps in zip(amostra, ordenados, strict=True) if len(comps) >= 2]
+    if len(pares_multi) < 4:
+        return 0.0, len(pares_multi)
+    y_m = np.asarray([cs[0].decisao for _, cs in pares_multi])
+    grupos_m = np.asarray([a.familia_id for a, _ in pares_multi])
+    classes, contagens = np.unique(y_m, return_counts=True)
+    if len(classes) < 2 or int(contagens.min()) < 2 or len(np.unique(grupos_m)) < 2:
+        return 0.0, len(pares_multi)
+    textos_m = [cs[-1].trecho.texto for _, cs in pares_multi]
+    return _avaliar_probe_cv(textos_m, y_m, grupos_m, usar_tfidf=True), len(pares_multi)
+
+
 def executar_shortcut_probe(
     anotacoes: list[AnotacaoNLU],
     *,
@@ -170,7 +186,7 @@ def executar_shortcut_probe(
     cramers_v_max: float = 0.15,
     incluir_origem: bool = False,
 ) -> dict[str, Any]:
-    """Executa Shortcut Probe agrupado por ``familia_id`` para superfície, último componente e origem."""
+    """Executa Shortcut Probe agrupado por ``familia_id`` para superfície, último componente (multi) e origem."""
     amostra = [a for a in anotacoes if a.componentes and a.esclarecimento is None]
     if not amostra:
         raise ValueError("Shortcut Probe exige itens representáveis com componentes")
@@ -181,10 +197,8 @@ def executar_shortcut_probe(
     grupos = np.asarray([a.familia_id for a in amostra])
 
     x_sup = np.asarray([_extrair_features_superficie(a) for a in amostra], dtype=float)
-    textos_ultimo = [comps[-1].trecho.texto for comps in ordenados]
-
     acuracia_superficie = _avaliar_probe_cv(x_sup, y, grupos, usar_tfidf=False)
-    acuracia_ultimo_comp = _avaliar_probe_cv(textos_ultimo, y, grupos, usar_tfidf=True)
+    acuracia_ultimo_comp, n_multi = _avaliar_hipotese_ultimo_comp(amostra, ordenados)
     teto = decisao_chance + margem
 
     cramers_origem = _calcular_cramers_origem(amostra, y_dec, proveniencias) if incluir_origem else 0.0
@@ -198,6 +212,7 @@ def executar_shortcut_probe(
 
     return {
         "n_itens": len(amostra),
+        "n_itens_multi_ultimo_comp": n_multi,
         "n_familias": len(set(grupos)),
         "teto_acuracia": teto,
         "cramers_v_max": cramers_v_max,

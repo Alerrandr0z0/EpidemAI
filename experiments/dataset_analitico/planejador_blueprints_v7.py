@@ -174,11 +174,8 @@ class _ReservaParMinimo:
     decisoes_filhos: tuple[str, ...]
 
 
-def _escolher_decisao_filho(decisao_pai: str, rng: random.Random) -> str:
-    if rng.random() < 0.45:
-        return decisao_pai
-    outras = [d for d in DECISOES_K5 if d != decisao_pai]
-    return rng.choice(outras)
+def _escolher_decisao_filho(_decisao_pai: str, rng: random.Random) -> str:
+    return rng.choice(DECISOES_K5)
 
 
 def _resolver_estilo_e_conectivo(
@@ -212,6 +209,23 @@ def _resolver_estilo_e_conectivo(
     return estilo, densidade, tem_preambulo, eh_reversa, ("neutro" if eh_neutro else "explicito"), conectivo
 
 
+def _herdar_de_pais(
+    deps_comp: list[str],
+    comps: list[BlueprintComponenteV7],
+) -> tuple[str | None, str | None, str | None, set[str]]:
+    agr: str | None = None
+    loc: str | None = None
+    per: str | None = None
+    for dep in deps_comp:
+        pai_idx = int(dep[1:])
+        slots_pai = comps[pai_idx].slots
+        agr = agr or slots_pai.get("agravo")
+        loc = loc or slots_pai.get("local")
+        per = per or slots_pai.get("periodo")
+    herdados = {k for k, v in (("agravo", agr), ("local", loc), ("periodo", per)) if v is not None}
+    return agr, loc, per, herdados
+
+
 def _resolver_heranca_slots(
     idx_comp: int,
     *,
@@ -222,19 +236,19 @@ def _resolver_heranca_slots(
     agravo_forcado: str | None,
     local_forcado: str | None,
     periodo_forcado: str | None,
-) -> tuple[str | None, str | None, str | None]:
+) -> tuple[str | None, str | None, str | None, set[str]]:
     if par_reserva is not None:
-        return par_reserva.agravo, par_reserva.local, par_reserva.periodo
+        herdados = {"agravo", "local", "periodo"} if deps_lista[idx_comp] else set()
+        return par_reserva.agravo, par_reserva.local, par_reserva.periodo, herdados
+    if deps_lista[idx_comp]:
+        agr, loc, per, herdados = _herdar_de_pais(deps_lista[idx_comp], comps)
+        return agr or agravo_forcado, loc or local_forcado, per or periodo_forcado, herdados
     if ordens[idx_comp] == 0:
-        return agravo_forcado, local_forcado, periodo_forcado
+        return agravo_forcado, local_forcado, periodo_forcado, set()
     eh_pai_reverso = any(f"c{idx_comp}" in deps_lista[k] and ordens[k] == 0 for k in range(len(deps_lista)))
     if eh_pai_reverso:
-        return agravo_forcado, local_forcado, periodo_forcado
-    if deps_lista[idx_comp]:
-        pai_idx = int(deps_lista[idx_comp][0][1:])
-        slots_pai = comps[pai_idx].slots
-        return slots_pai.get("agravo"), slots_pai.get("local"), slots_pai.get("periodo")
-    return None, None, None
+        return agravo_forcado, local_forcado, periodo_forcado, set()
+    return None, None, None, set()
 
 
 def _montar_blueprint_unico(
@@ -279,9 +293,12 @@ def _montar_blueprint_unico(
     )
     ordens = _aplicar_ordem_discurso(aridade, deps_lista, eh_rev)
 
+    nos_pais = {dep for deps in deps_lista for dep in deps}
+    ancoras_usadas: set[str] = set()
     comps: list[BlueprintComponenteV7] = []
     pos_filho_par = 0
     for i in range(aridade):
+        cid = f"c{i}"
         eh_indice_discurso = ordens[i] == 0
         if eh_indice_discurso:
             dec_comp = decisao_idx
@@ -291,7 +308,7 @@ def _montar_blueprint_unico(
         else:
             dec_comp = _escolher_decisao_filho(decisao_idx, rng)
 
-        agr_i, loc_i, per_i = _resolver_heranca_slots(
+        agr_i, loc_i, per_i, slots_herdados = _resolver_heranca_slots(
             i,
             ordens=ordens,
             deps_lista=deps_lista,
@@ -301,6 +318,10 @@ def _montar_blueprint_unico(
             local_forcado=local_forcado,
             periodo_forcado=periodo_forcado,
         )
+        no_conectado = bool(deps_lista[i]) or (cid in nos_pais)
+        bloqueados_clar = set(slots_herdados)
+        if cid in nos_pais:
+            bloqueados_clar.add("agravo")
         slots, cursor_manual = sortear_combinacao_slots(
             papel=papel,
             decisao=dec_comp,
@@ -312,10 +333,15 @@ def _montar_blueprint_unico(
             agravo_forcado=agr_i,
             local_forcado=loc_i,
             periodo_forcado=per_i,
+            no_conectado_dag=no_conectado,
+            slots_bloqueados_clarificar=bloqueados_clar or None,
+            ancoras_excluidas=ancoras_usadas or None,
         )
+        if "ancora_manual" in slots:
+            ancoras_usadas.add(str(slots["ancora_manual"]["ancora_id"]))
         comps.append(
             BlueprintComponenteV7(
-                id=f"c{i}",
+                id=cid,
                 decisao=dec_comp,
                 depende_de=deps_lista[i],
                 ordem_discurso=ordens[i],
