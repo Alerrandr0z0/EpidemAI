@@ -1,160 +1,224 @@
 {
+  "commit_pipeline": "ce66fb3",
+  "n_blocos_acervo": 8047,
   "n_blueprints": 80,
-  "n_aprovados_alinhamento": 79,
-  "n_aprovados_tier1": 70,
-  "n_quarentena_tier1": 9,
-  "quarentena_detalhes": [
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00020",
-      "motivo": "doc_sem_sustentacao_manual"
+  "n_finais_dev_cal_limiares": 76,
+  "telemetria_primeira_passagem": {
+    "total_blueprints": 80,
+    "aprovados_primeira_passagem": 80,
+    "rejeitados_primeira_passagem": 0,
+    "taxa_rejeicao_primeira_passagem": 0.0,
+    "wilson95_rejeicao": [
+      0.0,
+      0.0458181295355271
+    ],
+    "telemetria_estilo": {
+      "totais": {
+        "telegrafico_chat": 20,
+        "coloquial_tecnico": 20,
+        "formal_institucional": 20,
+        "indireto_eliptico_historico": 20
+      },
+      "rejeicoes": {
+        "telegrafico_chat": 0,
+        "coloquial_tecnico": 0,
+        "formal_institucional": 0,
+        "indireto_eliptico_historico": 0
+      },
+      "taxas_rejeicao": {
+        "telegrafico_chat": 0.0,
+        "coloquial_tecnico": 0.0,
+        "formal_institucional": 0.0,
+        "indireto_eliptico_historico": 0.0
+      },
+      "taxas_suavizadas": {
+        "telegrafico_chat": 0.023809523809523808,
+        "coloquial_tecnico": 0.023809523809523808,
+        "formal_institucional": 0.023809523809523808,
+        "indireto_eliptico_historico": 0.023809523809523808
+      },
+      "razao_max_min_estilo": 1.0,
+      "n_min_observado_por_estilo": 20,
+      "alerta_vies_sobrevivencia": false,
+      "ausentes": [],
+      "duplicados": [],
+      "desconhecidos": [],
+      "motivos_por_estilo": {}
     },
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00027",
-      "motivo": "doc_sem_sustentacao_manual"
-    },
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00034",
-      "motivo": "doc_sem_sustentacao_manual"
-    },
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00039",
-      "motivo": "doc_sem_sustentacao_manual"
-    },
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00041",
-      "motivo": "doc_sem_sustentacao_manual"
-    },
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00060",
-      "motivo": "doc_sem_sustentacao_manual"
-    },
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00064",
-      "motivo": "doc_sem_sustentacao_manual"
-    },
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00067",
-      "motivo": "doc_sem_sustentacao_manual"
-    },
-    {
-      "blueprint_id": "bp_dev_cal_limiares_00069",
-      "motivo": "doc_sem_sustentacao_manual"
-    }
-  ],
-  "telemetria_estilo": {
-    "totais": {
-      "telegrafico_chat": 20,
-      "coloquial_tecnico": 20,
-      "formal_institucional": 20,
-      "indireto_eliptico_historico": 20
-    },
-    "rejeicoes": {
-      "telegrafico_chat": 1
-    },
-    "taxas_rejeicao": {
-      "telegrafico_chat": 0.05,
-      "coloquial_tecnico": 0.0,
-      "formal_institucional": 0.0,
-      "indireto_eliptico_historico": 0.0
-    },
-    "razao_max_min_estilo": 1.0,
-    "alerta_vies_sobrevivencia": false,
-    "motivos_por_estilo": {
-      "telegrafico_chat": {
-        "FRONTEIRA_NAO_SANEADA": 1
+    "rejeitados": []
+  },
+  "telemetria_pos_reparo": null,
+  "tier1": {
+    "n_entrada": 80,
+    "n_aprovados_tier1": 76,
+    "n_quarentena_tier1": 4,
+    "com_doc_total": 36,
+    "com_doc_quar": 4,
+    "taxa_doc_quar": 0.1111111111111111,
+    "cache_spec_hash_validado": 76,
+    "prompt_rt_1_itens": 38,
+    "prompt_rt_1_bytes": 33014,
+    "prompt_rt_2_itens": 38,
+    "prompt_rt_2_bytes": 41713,
+    "peak_rss_mb": 1820.25390625,
+    "quarentena_detalhes": [
+      {
+        "blueprint_id": "bpaux_dev_cal_limiares_00031",
+        "motivo": "doc_veto_ato:ato_quantitativo_analitico",
+        "pergunta": "Qual foi o total absoluto de notificações por aqui na região de abril a junho de 2023, e aproveitando esse levantamento regional, verifique quais precauções padrão e por aerossol com máscara cirúrgica valem para os suspeitos ou confirmados atendidos nos serviços de saúde, e voltando àquela primeira dúvida das notificações locais, confira se o isolamento hospitalar é recomendado sem indicação médica de internação e até quantos dias após o exantema vai o isolamento por aerossol nos internados?"
+      },
+      {
+        "blueprint_id": "bpaux_dev_cal_limiares_00038",
+        "motivo": "doc_sem_sustentacao_manual",
+        "pergunta": "Requisita-se a apuração dos rendimentos domiciliares líquidos dos pacientes notificados para malária, além disso, sobre esse grupo acometido por malária, informe quais perfis populacionais, como gestantes, crianças menores de 5 anos e idosos, apresentam risco elevado de doença grave segundo o manual. Obtenha-se o laudo de exames laboratoriais feitos na rede privada por pacientes com malária."
+      },
+      {
+        "blueprint_id": "bpaux_dev_cal_limiares_00044",
+        "motivo": "doc_sem_sustentacao_manual",
+        "pergunta": "Dimensão adequada do manguito infantil nos sinais de agravamento na criança e prazo máximo para encerramento oportuno de caso de LT após notificação; também como andou a rubéola em Fortaleza nas SE 27–39 de 2022 e critérios clínicos e cardíacos que definem SIM-P grave."
+      },
+      {
+        "blueprint_id": "bpaux_dev_cal_limiares_00079",
+        "motivo": "doc_veto_ato:ato_quantitativo_analitico",
+        "pergunta": "Recupere a orientação técnica sobre a transmissão direta por gotículas desse vírus e o eventual contágio pelo ar acima de 1 metro e, sobre esse mesmo agravo, calcule a taxa de letalidade hospitalar por lá de abril a junho de 2023."
       }
+    ]
+  },
+  "tier2_round_trip": {
+    "avaliados_round_trip": 76,
+    "concordancia_decisao": 1.0,
+    "concordancia_arestas": 1.0,
+    "rejeitados_round_trip": 0,
+    "motivos": {},
+    "taxa_desacordo_decisao": 0.0,
+    "wilson95_desacordo_decisao": [
+      0.0,
+      0.048113585065137326
+    ],
+    "aviso_desacordo_baixo": true,
+    "quarentena_detalhes": []
+  },
+  "auditoria_invariantes": {
+    "n_validos": 76,
+    "erros_contrato": 0,
+    "erros_nfc": 0,
+    "erros_trecho_saneado": 0,
+    "vazamentos_locais_outros_papeis": 0,
+    "vazamentos_periodos_outros_papeis": 0,
+    "violacoes_decisao_indice_ou_reversa": 0,
+    "reversas_validas": 2,
+    "truncamentos_norberto": 0,
+    "distribuicao_decisao_indice": {
+      "clarificar": 15,
+      "documental": 14,
+      "executar": 16,
+      "fora_escopo": 16,
+      "nao_respondível": 15
+    },
+    "distribuicao_aridade": {
+      "1": 10,
+      "2": 19,
+      "3": 23,
+      "4": 24
+    },
+    "distribuicao_estilo": {
+      "coloquial_tecnico": 20,
+      "formal_institucional": 19,
+      "indireto_eliptico_historico": 18,
+      "telegrafico_chat": 19
     }
   },
   "calibracao_cosseno_intra": {
-    "p50": 0.6130315801290291,
-    "p90": 0.685889455523346,
-    "p95": 0.7038248389666747,
-    "max": 0.7316938183602897,
+    "p50": 0.6215234797729283,
+    "p90": 0.6974705524191175,
+    "p95": 0.7076941817714367,
+    "max": 0.7305922914644312,
     "acima_086": 0,
     "limiar_adotado": 0.86
   },
   "calibracao_esqueletos": {
-    "unicos": 70,
+    "unicos": 76,
     "max_k_observado": 1,
     "top_5_esqueletos": [
       [
-        "mediana de dias sintomas-coleta hanseníase em <faixa> e puérperas, interior de <loc>, <data> a <num> de <ano>.",
+        "leptospirose distribuição por faixa etária <data> a <num> de <ano>",
         1
       ],
       [
-        "<agravo> pulmonar: comparar grupos principais conforme desfecho padrão?",
+        "qual foi a <metrica> em rt-pcr para coqueluche entre <faixa> e puérperas por aqui na região de abril a junho de <ano>?",
         1
       ],
       [
-        "alguém sabe o placar do clássico paulista de ontem à noite?",
+        "requer-se a exclusão definitiva das <metrica> de coqueluche da base do sistema e a elaboração da minuta de portaria institucional.",
         1
       ],
       [
-        "projeção exata de <metrica> por <agravo> no país para todo <ano>?",
+        "conseguimos cruzar esses <metrica> com os rendimentos mensais da família e os laudos feitos em clínica privada?",
         1
       ],
       [
-        "norma do guia sobre irreversibilidade da pair e reabilitação auditiva?",
+        "diferença no guia entre fenda palatina q35, labial q36 e q37?",
         1
       ]
     ],
     "teto_adotado": 20
   },
   "shortcut_probe": {
-    "n_itens": 70,
-    "n_familias": 70,
+    "n_itens": 76,
+    "n_itens_multi_ultimo_comp": 66,
+    "n_familias": 76,
     "teto_acuracia": 0.28,
     "cramers_v_max": 0.15,
-    "acuracia_superficie": 0.12857142857142856,
-    "acuracia_hipotese_ultimo_comp": 0.07142857142857142,
+    "acuracia_superficie": 0.14473684210526316,
+    "acuracia_hipotese_ultimo_comp": 0.19696969696969696,
     "cramers_v_origem": 0.0,
     "violacoes": [],
     "aprovado": true
   },
   "diversidade": {
-    "n": 70,
-    "distinct_2": 0.6603465184700883,
-    "distinct_3": 0.8297089327534293,
+    "n": 76,
+    "distinct_2": 0.6028190284419834,
+    "distinct_3": 0.7841929689504747,
     "trajetoria_distinct_2": {
-      "primeiros_30": 0.7680865449628127,
-      "ultimos_100": 0.6603465184700883,
-      "razao_ultimos_sobre_primeiros": 0.8597293140997012
+      "primeiros_30": 0.705439330543933,
+      "ultimos_100": 0.6028190284419834,
+      "razao_ultimos_sobre_primeiros": 0.8545299394877464
     },
     "top5_trigramas_iniciais": [
       {
-        "trigrama": "mediana de dias",
-        "contagem": 1,
-        "proporcao": 0.014285714285714285
+        "trigrama": "como o guia",
+        "contagem": 2,
+        "proporcao": 0.02631578947368421
       },
       {
-        "trigrama": "tuberculose pulmonar comparar",
-        "contagem": 1,
-        "proporcao": 0.014285714285714285
+        "trigrama": "distribuição por faixa",
+        "contagem": 2,
+        "proporcao": 0.02631578947368421
       },
       {
-        "trigrama": "alguém sabe o",
+        "trigrama": "leptospirose distribuição por",
         "contagem": 1,
-        "proporcao": 0.014285714285714285
+        "proporcao": 0.013157894736842105
       },
       {
-        "trigrama": "projeção exata de",
+        "trigrama": "qual foi a",
         "contagem": 1,
-        "proporcao": 0.014285714285714285
+        "proporcao": 0.013157894736842105
       },
       {
-        "trigrama": "norma do guia",
+        "trigrama": "requer se a",
         "contagem": 1,
-        "proporcao": 0.014285714285714285
+        "proporcao": 0.013157894736842105
       }
     ],
-    "top5_trigramas_iniciais_pct": 0.07142857142857142,
+    "top5_trigramas_iniciais_pct": 0.09210526315789473,
     "comprimento_palavras": {
-      "p10": 12.0,
-      "p50": 35.5,
-      "p90": 88.30000000000001,
-      "media": 44.7
+      "p10": 21.0,
+      "p50": 54.0,
+      "p90": 88.5,
+      "media": 53.276315789473685
     },
-    "nn_cosseno_medio": 0.5978049437300275
+    "nn_cosseno_medio": 0.6184413997075859
   },
-  "pico_rss_mb": 1956.94140625
+  "pico_rss_mb": 982.1171875
 }
