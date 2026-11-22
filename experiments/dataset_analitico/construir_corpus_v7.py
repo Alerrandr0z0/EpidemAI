@@ -298,6 +298,37 @@ def _montar_reversa(
     )
 
 
+def _plano_convergente(
+    dec_indice: str, aridade: int, con: dict[str, Any], seed_local: int,
+) -> tuple[list[list[int]], list[str], list[str]]:
+    deps_mat = [[], [], [0, 1]] if aridade == 3 else [[], [], [], [0, 1, 2]]
+    if dec_indice in {"clarificar", "fora_escopo", "nao_respondível", "documental"}:
+        decs = [dec_indice] + (["executar"] * (aridade - 1))
+        fim_con = con["conv_fin_doc"] if dec_indice == "documental" else con["conv_fin_exec"]
+    else:
+        decs = [dec_indice] + (["executar"] * (aridade - 2)) + ["documental"]
+        fim_con = con["conv_fin_doc"]
+    cons = [con["conv"][(seed_local + i) % len(con["conv"])] for i in range(aridade - 2)] + [
+        fim_con[seed_local % len(fim_con)]
+    ]
+    return deps_mat, decs, cons
+
+
+def _plano_divergente(
+    dec_indice: str, aridade: int, con: dict[str, Any], seed_local: int,
+) -> tuple[list[list[int]], list[str], list[str]]:
+    deps_mat = [[], [0], [0]] if aridade == 3 else [[], [0], [0], [0]]
+    if dec_indice == "documental":
+        decs = ["documental"] + (["executar"] * (aridade - 1))
+    elif dec_indice == "executar":
+        decs = ["executar"] + ["executar" if i % 2 == 1 else "documental" for i in range(1, aridade)]
+    else:
+        decs = [dec_indice] + [dec_indice if i == aridade - 1 else "executar" for i in range(1, aridade)]
+    pool_d = con["div_for" if dec_indice in {"fora_escopo", "nao_respondível"} else "div_pad"]
+    cons = [pool_d[(seed_local + i) % len(pool_d)] for i in range(aridade - 1)]
+    return deps_mat, decs, cons
+
+
 def _plano_topologia_dirigida(
     dec_indice: str,
     aridade: int,
@@ -307,46 +338,19 @@ def _plano_topologia_dirigida(
 ) -> tuple[list[list[int]], list[str], list[str]]:
     con = reg["conectivos"]
     if aridade == 2:
-        deps_mat = [[], [0]]
-        decs = [dec_indice, "executar" if dec_indice == "documental" else ("documental" if dec_indice == "executar" else dec_indice)]
-        cons = [con["seq2"][seed_local % len(con["seq2"])]]
-        return deps_mat, decs, cons
-
+        dec1 = "executar" if dec_indice == "documental" else ("documental" if dec_indice == "executar" else dec_indice)
+        return [[], [0]], [dec_indice, dec1], [con["seq2"][seed_local % len(con["seq2"])]]
     if topo == "convergente":
-        deps_mat = [[], [], [0, 1]] if aridade == 3 else [[], [], [], [0, 1, 2]]
-        if dec_indice in {"clarificar", "fora_escopo", "nao_respondível", "documental"}:
-            decs = [dec_indice] + (["executar"] * (aridade - 1))
-            fim_con = con["conv_fin_doc"] if dec_indice == "documental" else con["conv_fin_exec"]
-        else:
-            decs = [dec_indice] + (["executar"] * (aridade - 2)) + ["documental"]
-            fim_con = con["conv_fin_doc"]
-        cons = [con["conv"][(seed_local + i) % len(con["conv"])] for i in range(aridade - 2)] + [fim_con[seed_local % len(fim_con)]]
-        return deps_mat, decs, cons
-
+        return _plano_convergente(dec_indice, aridade, con, seed_local)
     if topo == "divergente":
-        deps_mat = [[], [0], [0]] if aridade == 3 else [[], [0], [0], [0]]
-        if dec_indice == "documental":
-            decs = ["documental"] + (["executar"] * (aridade - 1))
-        elif dec_indice == "executar":
-            decs = ["executar"] + ["executar" if i % 2 == 1 else "documental" for i in range(1, aridade)]
-        else:
-            decs = [dec_indice] + [dec_indice if i == aridade - 1 else "executar" for i in range(1, aridade)]
-        chave = "div_for" if dec_indice in {"fora_escopo", "nao_respondível"} else "div_pad"
-        pool_d = con[chave]
-        cons = [pool_d[(seed_local + i) % len(pool_d)] for i in range(aridade - 1)]
-        return deps_mat, decs, cons
-
+        return _plano_divergente(dec_indice, aridade, con, seed_local)
     if topo == "misto" and aridade == 4:
-        deps_mat = [[], [0], [0], [1, 2]]
         c3_dec = "documental" if dec_indice == "executar" else ("clarificar" if dec_indice == "clarificar" else "executar")
-        decs = [dec_indice, "executar", "executar", c3_dec]
-        return deps_mat, decs, list(con["misto"])
-
+        return [[], [0], [0], [1, 2]], [dec_indice, "executar", "executar", c3_dec], list(con["misto"])
     deps_mat = [[], [0], [1]] if aridade == 3 else [[], [0], [1], [2]]
     decs = [dec_indice] + [("documental" if (dec_indice == "executar" and i == 1) else "executar") for i in range(1, aridade)]
     pool_l = con["lin"]
-    cons = [pool_l[(seed_local + i) % len(pool_l)] for i in range(aridade - 1)]
-    return deps_mat, decs, cons
+    return deps_mat, decs, [pool_l[(seed_local + i) % len(pool_l)] for i in range(aridade - 1)]
 
 
 def _construir_cenario_coerente(
@@ -581,7 +585,11 @@ def construir_corpus_v7_e2b(
 
     raw_v6 = Path(v6_treino_path).read_bytes()
     sha_v6 = hashlib.sha256(raw_v6).hexdigest()
-    anots_v6 = [AnotacaoNLU.model_validate_json(l) for l in raw_v6.decode("utf-8").splitlines() if l.strip()]
+    anots_v6 = [
+        AnotacaoNLU.model_validate_json(l)
+        for l in raw_v6.decode("utf-8").replace("\r\n", "\n").split("\n")
+        if l.strip()
+    ]
     res_mig = selecionar_estoque_v6_submodular(
         anots_v6, revisoes_fronteira, sha256_legado=sha_v6, conflitos_nao_revisados=conflitos_abertos,
     )

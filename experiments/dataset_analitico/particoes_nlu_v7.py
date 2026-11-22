@@ -106,7 +106,7 @@ def carregar_dados_estruturados(
     if sufixo == ".json":
         return json.loads(conteudo)
     if sufixo == ".jsonl":
-        return [json.loads(linha) for linha in conteudo.splitlines() if linha.strip()]
+        return [json.loads(linha) for linha in conteudo.replace("\r\n", "\n").split("\n") if linha.strip()]
     if sufixo in {".yaml", ".yml"}:
         return yaml.safe_load(conteudo)
     raise ValueError(f"extensão não suportada para leitura estrita: {caminho.suffix}")
@@ -335,6 +335,79 @@ def _chave_superficial(anotacao: AnotacaoNLU) -> tuple[str, tuple[str, ...]]:
     return _norm_texto(anotacao.entrada.pergunta), hist
 
 
+def _acumular_item_papel_v7(
+    item: Any,
+    papel: str,
+    *,
+    proveniencias: dict[str, dict],
+    ids_vistos: set[str],
+    chaves_superficiais: set[tuple[str, tuple[str, ...]]],
+    raizes_papel: set[str],
+    templates_papel: set[str],
+    familias_papel: set[str],
+    perguntas_papel: set[str],
+    topologias: dict[str, int],
+    origens: Counter[str],
+    fams_por_topologia: dict[str, set[str]],
+    decisoes_exemplo: dict[str, int],
+    decisoes_comp: dict[str, int],
+    por_componentes: Counter[str],
+    celulas_3d: Counter[str],
+    fams_por_decisao: dict[str, set[str]],
+    fams_por_aridade: dict[str, set[str]],
+    preambulo_x_decisao: dict[str, dict[str, int]],
+    historico_x_decisao: dict[str, dict[str, int]],
+    origem_dado_x_decisao: dict[str, dict[str, int]],
+    contadores: dict[str, int],
+    permitir_duplicatas_superficiais: bool,
+) -> None:
+    anotacao = item if isinstance(item, AnotacaoNLU) else AnotacaoNLU.model_validate(item)
+    if anotacao.id in ids_vistos:
+        raise ValueError(f"ID duplicado entre ou dentro das partições: {anotacao.id}")
+    ids_vistos.add(anotacao.id)
+    if anotacao.id not in proveniencias:
+        raise ValueError(f"proveniência ausente para {anotacao.id}")
+    chave_sup = _chave_superficial(anotacao)
+    if not permitir_duplicatas_superficiais and chave_sup in chaves_superficiais:
+        raise ValueError(f"entrada superficial duplicada na partição {papel}: {anotacao.id}")
+    chaves_superficiais.add(chave_sup)
+
+    prov = proveniencias[anotacao.id]
+    origem, raiz_id, template_id = _validar_proveniencia_item(papel, anotacao, prov)
+    origens[origem] += 1
+    if raiz_id is not None:
+        raizes_papel.add(raiz_id)
+    else:
+        contadores["legado_sem_raiz"] += 1
+    if template_id is not None:
+        templates_papel.add(template_id)
+
+    familias_papel.add(anotacao.familia_id)
+    perguntas_papel.add(_norm_texto(anotacao.entrada.pergunta))
+    dec_idx, topo, tot_e, rev_e, decs_c = _validar_anotacao_k5(anotacao)
+    topologias[topo] += 1
+    fams_por_topologia[topo].add(anotacao.familia_id)
+    contadores["arestas_total"] += tot_e
+    contadores["arestas_reversas"] += rev_e
+
+    if not anotacao.componentes or anotacao.esclarecimento is not None:
+        contadores["globais"] += 1
+        return
+    contadores["representaveis"] += 1
+    assert dec_idx is not None
+    ar_str = str(len(anotacao.componentes))
+    decisoes_exemplo[dec_idx] += 1
+    por_componentes[ar_str] += 1
+    celulas_3d[f"{dec_idx}|{ar_str}|{topo}"] += 1
+    fams_por_decisao[dec_idx].add(anotacao.familia_id)
+    fams_por_aridade[ar_str].add(anotacao.familia_id)
+    preambulo_x_decisao[dec_idx]["com" if _tem_preambulo(anotacao) else "sem"] += 1
+    historico_x_decisao[dec_idx]["com" if anotacao.entrada.historico else "sem"] += 1
+    origem_dado_x_decisao[str(prov.get("origem_dado", origem))][dec_idx] += 1
+    for dc in decs_c:
+        decisoes_comp[dc] += 1
+
+
 def _processar_papel_v7(
     papel: str,
     lote: list[Any],
@@ -360,58 +433,40 @@ def _processar_papel_v7(
     preambulo_x_decisao: dict[str, dict[str, int]] = defaultdict(lambda: {"sem": 0, "com": 0})
     historico_x_decisao: dict[str, dict[str, int]] = defaultdict(lambda: {"sem": 0, "com": 0})
     origem_dado_x_decisao: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    globais = representaveis = arestas_total = arestas_reversas = legado_sem_raiz = 0
+    contadores = {"globais": 0, "representaveis": 0, "arestas_total": 0, "arestas_reversas": 0, "legado_sem_raiz": 0}
 
     for item in lote:
-        anotacao = item if isinstance(item, AnotacaoNLU) else AnotacaoNLU.model_validate(item)
-        if anotacao.id in ids_vistos:
-            raise ValueError(f"ID duplicado entre ou dentro das partições: {anotacao.id}")
-        ids_vistos.add(anotacao.id)
-        if anotacao.id not in proveniencias:
-            raise ValueError(f"proveniência ausente para {anotacao.id}")
-        chave_sup = _chave_superficial(anotacao)
-        if not permitir_duplicatas_superficiais and chave_sup in chaves_superficiais:
-            raise ValueError(f"entrada superficial duplicada na partição {papel}: {anotacao.id}")
-        chaves_superficiais.add(chave_sup)
+        _acumular_item_papel_v7(
+            item,
+            papel,
+            proveniencias=proveniencias,
+            ids_vistos=ids_vistos,
+            chaves_superficiais=chaves_superficiais,
+            raizes_papel=raizes_papel,
+            templates_papel=templates_papel,
+            familias_papel=familias_papel,
+            perguntas_papel=perguntas_papel,
+            topologias=topologias,
+            origens=origens,
+            fams_por_topologia=fams_por_topologia,
+            decisoes_exemplo=decisoes_exemplo,
+            decisoes_comp=decisoes_comp,
+            por_componentes=por_componentes,
+            celulas_3d=celulas_3d,
+            fams_por_decisao=fams_por_decisao,
+            fams_por_aridade=fams_por_aridade,
+            preambulo_x_decisao=preambulo_x_decisao,
+            historico_x_decisao=historico_x_decisao,
+            origem_dado_x_decisao=origem_dado_x_decisao,
+            contadores=contadores,
+            permitir_duplicatas_superficiais=permitir_duplicatas_superficiais,
+        )
 
-        prov = proveniencias[anotacao.id]
-        origem, raiz_id, template_id = _validar_proveniencia_item(papel, anotacao, prov)
-        origens[origem] += 1
-        if raiz_id is not None:
-            raizes_papel.add(raiz_id)
-        else:
-            legado_sem_raiz += 1
-        if template_id is not None:
-            templates_papel.add(template_id)
-
-        familias_papel.add(anotacao.familia_id)
-        perguntas_papel.add(_norm_texto(anotacao.entrada.pergunta))
-        dec_idx, topo, tot_e, rev_e, decs_c = _validar_anotacao_k5(anotacao)
-        topologias[topo] += 1
-        fams_por_topologia[topo].add(anotacao.familia_id)
-        arestas_total += tot_e
-        arestas_reversas += rev_e
-
-        if not anotacao.componentes or anotacao.esclarecimento is not None:
-            globais += 1
-        else:
-            representaveis += 1
-            assert dec_idx is not None
-            ar_str = str(len(anotacao.componentes))
-            decisoes_exemplo[dec_idx] += 1
-            por_componentes[ar_str] += 1
-            celulas_3d[f"{dec_idx}|{ar_str}|{topo}"] += 1
-            fams_por_decisao[dec_idx].add(anotacao.familia_id)
-            fams_por_aridade[ar_str].add(anotacao.familia_id)
-            chave_pre = "com" if _tem_preambulo(anotacao) else "sem"
-            chave_hist = "com" if anotacao.entrada.historico else "sem"
-            preambulo_x_decisao[dec_idx][chave_pre] += 1
-            historico_x_decisao[dec_idx][chave_hist] += 1
-            origem_dado = str(prov.get("origem_dado", origem))
-            origem_dado_x_decisao[origem_dado][dec_idx] += 1
-            for dc in decs_c:
-                decisoes_comp[dc] += 1
-
+    globais = contadores["globais"]
+    representaveis = contadores["representaveis"]
+    arestas_total = contadores["arestas_total"]
+    arestas_reversas = contadores["arestas_reversas"]
+    legado_sem_raiz = contadores["legado_sem_raiz"]
     proporcao_reversas = (arestas_reversas / arestas_total) if arestas_total else 0.0
     comp_ord = dict(sorted(por_componentes.items(), key=lambda par: int(par[0])))
     dist = {
@@ -535,7 +590,7 @@ def _carregar_anotacoes_manifesto(
             raise ValueError(f"SHA-256 dos dados divergente em {papel}: {arq.get('caminho')}")
         lote = [
             AnotacaoNLU.model_validate_json(linha)
-            for linha in conteudo.decode("utf-8").splitlines()
+            for linha in conteudo.decode("utf-8").replace("\r\n", "\n").split("\n")
             if linha.strip()
         ]
         ids_esp = arq.get("ids")

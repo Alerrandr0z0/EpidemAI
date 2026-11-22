@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import random
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -23,17 +26,21 @@ from dataset_analitico.recursos_blueprint_v7 import (
     LOCALIDADES_CATALOGO,
     PAPEIS_OFICIAIS_RECURSOS,
     PERIODOS_DISJUNTOS_POR_PAPEL,
+    TIPOS_AMBIGUIDADE_CLARIFICAR,
+    UFS_DISJUNTAS_POR_PAPEL,
     AncoraDocumental,
     ValidadoresRecursos,
     _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE,
     auditar_particionamento_manuais,
     categorias_ood_para_papel,
+    combinacao_executar_compativel,
     obter_motivos_ood,
     particionar_paragrafos_manuais_por_papel,
     sortear_combinacao_slots,
     sortear_local_estratificado,
 )
 from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+from dataset_analitico.tempo_canonico_v7 import ENVELOPES_TEMPORAIS_POR_PAPEL, validar_datas_texto_envelope
 
 
 def _ancora_fake(
@@ -278,6 +285,7 @@ def test_semantica_slots() -> None:
             {
                 "decisao": "clarificar",
                 "densidade_slots": "media",
+                "tipo_ambiguidade": "ausencia_slot",
                 "motivo_ambiguo": "agravo_omitido",
                 "slot_ausente_ou_ambiguo": "agravo",
                 "agravo": "dengue",
@@ -374,7 +382,11 @@ def test_slots_minima_conectividade_bloqueio_clarificar_e_exclusao_ancoras() -> 
         ancoras_manuais=ancoras,
         cursor_manual=0,
     )
-    assert slots_min.get("periodo") in PERIODOS_DISJUNTOS_POR_PAPEL["dev_interno"]
+    assert isinstance(slots_min.get("periodo"), str) and slots_min["periodo"].strip()
+    env_dev = ENVELOPES_TEMPORAIS_POR_PAPEL["dev_interno"]
+    assert slots_min["data_referencia"] == env_dev.data_referencia.isoformat()
+    assert env_dev.inicio.isoformat() <= slots_min["periodo_canonico"]["inicio"] <= slots_min["periodo_canonico"]["fim"] <= env_dev.fim.isoformat()
+    assert validar_datas_texto_envelope(f"Casos em {slots_min['periodo']}", "dev_interno") is None
     assert "local" not in slots_min
 
     # (b) no_conectado_dag impede assunto_fora_saude_publica e exige agravos_compativeis em documental
@@ -482,3 +494,88 @@ def test_catalogo_ibge_estratificado_sem_hardcode() -> None:
     assert s1 == s2
     assert "granularidade_local" in s1
     assert s1["granularidade_local"] in {"estado", "municipio", "bairro", "bairro_municipio"}
+
+
+def test_regiao_norte_matriz_clamber_ood_e_zero_io_import() -> None:
+    assert "PA" in UFS_DISJUNTAS_POR_PAPEL["treino"]
+    nomes_treino = {loc.nome for loc in LOCALIDADES_CATALOGO["treino"]}
+    assert "Belém/PA" in nomes_treino
+    assert "Abaetetuba" in nomes_treino
+
+    # Matriz de compatibilidade: bloqueia UTIxUTI, taxa em bairro e taxa em subgrupo sem denominador
+    ok_uti, mot_uti = combinacao_executar_compativel(
+        "SRAG", "proporção de internações em UTI", subgrupo="casos hospitalizados em leito de UTI",
+    )
+    assert not ok_uti and "redundância" in str(mot_uti)
+    ok_b, mot_b = combinacao_executar_compativel(
+        "dengue", "incidência acumulada", granularidade_local="bairro_municipio",
+    )
+    assert not ok_b and "denominador" in str(mot_b)
+    ok_sub, mot_sub = combinacao_executar_compativel(
+        "COVID-19", "taxa de mortalidade por 100 mil habitantes", subgrupo="profissionais de saúde",
+    )
+    assert not ok_sub and "denominador" in str(mot_sub)
+
+    # CLAMBER + unicidade cross-density + OOD near/far
+    ancoras = [_ancora_fake(papel_destino="treino")]
+    tipos_obs: set[str] = set()
+    conjuntos_exec = {frozenset(v) for v in _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE.values()}
+    for idx in range(120):
+        dens = DENSIDADES_SLOTS[idx % len(DENSIDADES_SLOTS)]
+        slots, _ = sortear_combinacao_slots(
+            papel="treino",
+            decisao="clarificar",
+            densidade=dens,
+            rng=random.Random(500 + idx),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+        )
+        tipos_obs.add(slots["tipo_ambiguidade"])
+        preenchidos = frozenset(k for k in ("agravo", "metrica", "local", "periodo", "subgrupo") if k in slots)
+        if slots["tipo_ambiguidade"] == "ausencia_slot":
+            assert preenchidos not in conjuntos_exec
+            assert "n_interpretacoes" not in slots
+        else:
+            assert int(slots["n_interpretacoes"]) >= 2
+            assert len(slots["leituras_possiveis"]) >= 2
+    assert tipos_obs == set(TIPOS_AMBIGUIDADE_CLARIFICAR)
+
+    with pytest.raises(ValueError, match="slot defaultável"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {
+                "decisao": "clarificar",
+                "densidade_slots": "media",
+                "tipo_ambiguidade": "ausencia_slot",
+                "motivo_ambiguo": "localidade_ambigua",
+                "slot_ausente_ou_ambiguo": "local",
+                "agravo": "dengue",
+                "metrica": "número de óbitos confirmados",
+                "periodo": "SE 01 a 05 de 2022",
+            },
+            papel="treino",
+        )
+
+    for dec in ("nao_respondível", "fora_escopo"):
+        for papel in ("treino", "holdout_externo", "reserva_confirmatoria"):
+            dists = {c.distancia_ood for c in categorias_ood_para_papel(papel, dec)}
+            assert dists == {"near", "far"}
+
+    # Zero leitura de disco do catalogo IBGE no import dos modulos v7
+    codigo = (
+        "import sys; opens=[]\n"
+        "sys.addaudithook(lambda e,a: opens.append(str(a[0])) if e=='open' else None)\n"
+        "import dataset_analitico.tempo_canonico_v7\n"
+        "import dataset_analitico.recursos_blueprint_v7\n"
+        "import dataset_analitico.planejador_blueprints_v7\n"
+        "import dataset_analitico.realizador_llm_v7\n"
+        "import dataset_analitico.filtro_qualidade_v7\n"
+        "assert not any('catalogo_localidades_ibge.json' in p for p in opens), opens\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", codigo],
+        env={**os.environ, "PYTHONPATH": "src:experiments"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout

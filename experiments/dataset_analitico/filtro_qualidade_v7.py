@@ -170,8 +170,9 @@ def montar_prompt_round_trip(
         "- `executar`: cálculo, contagem, agregação ou comparação descritiva sobre dados de vigilância com agravo, métrica e recorte definidos "
         "(pedido geral com agravo + métrica + período mesmo sem UF/município, recorte espacial com município ou bairro nomeado como 'em Mossoró', 'no bairro Nova Betânia' ou 'em Nova Betânia, Mossoró', ou componente que herda recorte do pai/histórico, é `executar`, não `clarificar`).\n"
         "- `documental`: definição conceitual, critério de caso, protocolo clínico geral, diretriz de manejo/isolamento/vacinação ou procedimento normativo de manuais/guias do MS.\n"
-        "- `clarificar`: lacuna essencial ou referência ambígua NÃO resolvida pela pergunta nem pelo histórico "
-        "(agravo omitido, período ausente/vago, localidade explicitamente em aberto/não nomeada como 'por aqui', 'na região' ou 'nesse bairro', indicador indefinido/vago ou subgrupo indefinido).\n"
+        "- `clarificar`: lacuna essencial ou ambiguidade CLAMBER NÃO resolvida pela pergunta nem pelo histórico "
+        "(ausência de agravo, período ou indicador obrigatório; termo lexical vago como 'casos graves' ou 'por aqui na região'; "
+        "referente sem âncora; escopo ambíguo; ou premissa contraditória).\n"
         "- `nao_respondível`: limitação estrutural de dados na vigilância — população oculta não observada/não testada (assintomáticos sem atendimento/teste), "
         "variável privada/financeira ausente nas bases (renda familiar, exame particular não notificado, denominador privado), previsão determinística futura exata, "
         "ou PII/dado nominal (CPF, nome completo, nome da mãe, prontuário nominal).\n"
@@ -186,6 +187,11 @@ def montar_prompt_round_trip(
         '{"julgamentos": [{"id": "...", "componentes": [{"id": "c0", "decisao": "...", "depende_de": []}]}]}\n\n'
         f"ITENS:\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
     )
+
+
+def _normalizar_decisao_rotulo(dec: Any) -> str:
+    norm = unicodedata.normalize("NFC", str(dec).strip())
+    return "nao_respondível" if norm == "nao_respondivel" else norm
 
 
 def avaliar_round_trip_nivel2(
@@ -215,9 +221,9 @@ def avaliar_round_trip_nivel2(
         for comp in anot["componentes"]:
             cid = str(comp["id"])
             jc = julg_comps.get(cid)
-            if jc is None or str(jc.get("decisao")) != str(comp["decisao"]):
+            if jc is None or _normalizar_decisao_rotulo(jc.get("decisao")) != str(comp["decisao"]):
                 ok_dec = False
-            if set(str(d) for d in jc.get("depende_de", [])) != set(str(d) for d in comp["depende_de"]):
+            if jc is None or set(str(d) for d in jc.get("depende_de", [])) != set(str(d) for d in comp["depende_de"]):
                 ok_dep = False
 
         if ok_dec:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from dataset_analitico.alinhador_spans_v7 import (
     MotivoRejeicaoAlinhador,
@@ -29,8 +30,8 @@ from dataset_analitico.realizador_llm_v7 import (
     salvar_cache_realizacoes_jsonl,
 )
 from dataset_analitico.recursos_blueprint_v7 import (
-    CONECTIVOS_EXPLICITOS,
     ESTILOS_SUPERFICIE,
+    MODOS_RELACAO_DISCURSO,
     detectar_vazamento_local_texto,
     particionar_paragrafos_manuais_por_papel,
 )
@@ -61,8 +62,21 @@ def test_particionamento_disjunto_manuais_e_planejador() -> None:
     assert estilos == set(ESTILOS_SUPERFICIE)
     pares = [b.par_minimo_id for b in bps if b.par_minimo_id is not None]
     assert len(pares) >= 4
-    neutros = [b for b in bps if b.aridade >= 2 and b.tipo_conectivo == "neutro"]
-    assert len(neutros) / max(1, len([b for b in bps if b.aridade >= 2])) >= 0.40
+    celulas_fatorial = {
+        (bool(any(c.depende_de for c in b.componentes)), b.modo_relacao)
+        for b in bps
+        if b.aridade >= 2
+    }
+    assert celulas_fatorial == {
+        (dep, modo) for dep in (False, True) for modo in MODOS_RELACAO_DISCURSO
+    }
+
+
+def _texto_sintetico_comp(c: Any, bid: str) -> str:
+    ag = c.slots.get("agravo")
+    if c.decisao == "executar" and ag:
+        return f"dados de {ag} no recorte {c.id} de {bid}"
+    return f"consulta {c.id} de {bid}"
 
 
 def test_realizador_inline_e_filtros_2_niveis() -> None:
@@ -78,7 +92,7 @@ def test_realizador_inline_e_filtros_2_niveis() -> None:
 
     respostas = []
     for bp in bps:
-        partes = [f"[[{c.id}|trecho {c.id} de {bp.blueprint_id}]]" for c in bp.componentes]
+        partes = [f"[[{c.id}|{_texto_sintetico_comp(c, bp.blueprint_id)}]]" for c in bp.componentes]
         evs = [
             int(c.slots["ancora_manual"]["idx_paragrafo"])
             for c in bp.componentes
@@ -234,12 +248,18 @@ def test_ordem_reversa_preserva_indice_e_pares_minimos_reais() -> None:
     reversos = [b for b in bps if b.eh_ordem_reversa]
     assert reversos
     assert any(b.topologia == "convergente" for b in reversos)
+    celulas = {
+        (bool(any(c.depende_de for c in bp.componentes)), bp.modo_relacao)
+        for bp in bps
+        if bp.aridade >= 2
+    }
+    assert celulas == {(dep, m) for dep in (False, True) for m in MODOS_RELACAO_DISCURSO}
     for bp in bps:
         if bp.aridade == 1:
-            assert bp.tipo_conectivo is None
-        elif bp.topologia == "independente" or bp.eh_ordem_reversa:
-            assert bp.tipo_conectivo == "neutro"
-            assert bp.conectivo_sugerido not in CONECTIVOS_EXPLICITOS
+            assert bp.modo_relacao is None
+        else:
+            assert bp.modo_relacao in MODOS_RELACAO_DISCURSO
+            assert not hasattr(bp, "conectivo_sugerido")
     for bp in reversos:
         assert bp.cenario_canonico_id.startswith(f"{bp.topologia}|")
         por_id = {c.id: c for c in bp.componentes}
@@ -271,8 +291,8 @@ def test_ordem_reversa_preserva_indice_e_pares_minimos_reais() -> None:
         assert len(grupo) == 2, pid
         (p_a, a), (p_b, b) = grupo
         assert p_b == p_a + 1, f"par {pid} não está adjacente"
-        assert (a.aridade, a.topologia, a.estilo, a.densidade_slots, a.tem_preambulo, a.eh_ordem_reversa, a.tipo_conectivo) == (
-            b.aridade, b.topologia, b.estilo, b.densidade_slots, b.tem_preambulo, b.eh_ordem_reversa, b.tipo_conectivo
+        assert (a.aridade, a.topologia, a.estilo, a.canal, a.densidade_slots, a.tem_preambulo, a.eh_ordem_reversa, a.modo_relacao) == (
+            b.aridade, b.topologia, b.estilo, b.canal, b.densidade_slots, b.tem_preambulo, b.eh_ordem_reversa, b.modo_relacao
         )
         fronteiras.add(tuple(sorted((a.decisao_indice, b.decisao_indice))))
     assert ("documental", "executar") in fronteiras
@@ -314,7 +334,7 @@ def test_blindagem_lotes_pos_llm_pares_e_cache_atomico(tmp_path: Path) -> None:
     # Monta respostas com violacoes intencionais + 1 membro valido de par cujo parceiro falha
     resps = []
     for idx, b in enumerate(amostra):
-        partes = [f"[[{c.id}|pedido valido {c.id} no Maranhão]]" for c in b.componentes]
+        partes = [f"[[{c.id}|{_texto_sintetico_comp(c, b.blueprint_id)} no Maranhão]]" for c in b.componentes]
         evs = [
             int(c.slots["ancora_manual"]["idx_paragrafo"])
             for c in b.componentes
@@ -322,7 +342,7 @@ def test_blindagem_lotes_pos_llm_pares_e_cache_atomico(tmp_path: Path) -> None:
         ]
         if idx == 0:
             # Parceiro A vaza UF/localidade de outro papel (São Paulo = treino)
-            resp = {"blueprint_id": b.blueprint_id, "historico": [], "pergunta_marcada": f"[[c0|dados em São Paulo para teste]]?", "evidencias_citadas": evs}
+            resp = {"blueprint_id": b.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|dados de dengue em São Paulo para teste]]?", "evidencias_citadas": evs}
         elif b.blueprint_id == bp_hist.blueprint_id:
             # Tipo errado em historico (string em vez de list[str])
             resp = {"blueprint_id": b.blueprint_id, "historico": "string invalida", "pergunta_marcada": " e ".join(partes) + "?", "evidencias_citadas": evs}
@@ -481,13 +501,20 @@ def test_prompt_realizacao_explicita_fronteiras_saneadas_v6() -> None:
 def test_vazamento_local_ibge_estrutural_zero_falsos_positivos() -> None:
     leaks = [
         ("dev_interno", "dados em São Paulo para teste"),
+        ("dev_interno", "dengue em sao paulo"),
+        ("holdout_externo", "campinas"),
+        ("holdout_externo", "em campinas"),
         ("treino", "casos em Mossoró"),
+        ("treino", "casos em mossoro"),
         ("holdout_externo", "surto em Campinas"),
         ("treino", "no bairro Nova Betânia"),
+        ("treino", "no bairro nova betania"),
         ("treino", "dengue em Nova Betânia"),
         ("holdout_externo", "casos em Savassi"),
         ("holdout_externo", "casos em Saúde/BA"),
         ("treino", "dengue em Campo Grande/MS"),
+        ("dev_interno", "casos no Pará"),
+        ("treino", "bairro Centro, em Mossoró"),
     ]
     for papel, texto in leaks:
         assert detectar_vazamento_local_texto(texto, papel) is not None, (papel, texto)
@@ -496,11 +523,12 @@ def test_vazamento_local_ibge_estrutural_zero_falsos_positivos() -> None:
     assert detectar_vazamento_local_texto("casos no Rio Grande do Norte", "holdout_externo") is None
 
     frases_medicas = [
-        "serviços de saúde e Ministério da Saúde",
+        "serviços de saúde e Ministério da Saúde para análise",
         "doença de Chagas e teste ELISA com agentes STORCH",
         "fosfato de oseltamivir em melhora franca e modelo estatístico",
         "marco regulatório da reserva técnica e passos do protocolo",
         "vitória da equipe na casa de taipa ou sapê no Sertão Pernambucano",
+        "dados para investigação em adultos",
     ]
     for frase in frases_medicas:
         assert detectar_vazamento_local_texto(frase, "dev_cal_limiares") is None, frase
@@ -520,9 +548,72 @@ def test_vazamento_local_ibge_estrutural_zero_falsos_positivos() -> None:
     prompt_real = montar_prompt_lote_realizacao(bps)
     assert "granularidade_local" in prompt_real
     assert "bairro Nova Betânia" in prompt_real
+    assert "conectivo_sugerido" not in prompt_real
 
     prompt_rt = montar_prompt_round_trip(
         [{"anotacao": {"id": "rt_b", "entrada": {"historico": [], "pergunta": "Teste"}, "componentes": [{"id": "c0", "trecho": {"texto": "Teste"}}]}}],
     )
     assert "Mossoró" in prompt_rt
     assert "Nova Betânia" in prompt_rt
+
+
+def test_validacoes_pos_llm_temporal_implicita_slots_e_round_trip_ascii() -> None:
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_ho = resolver_plano_testemunha_papel("holdout_externo", desenho.particoes_planejadas["holdout_externo"], desenho)
+    bps = gerar_blueprints_de_plano(papel="holdout_externo", plano_papel=plano_ho, ancoras_manuais=por_papel["holdout_externo"], seed=321)
+
+    bp_exec = next(b for b in bps if b.aridade == 1 and b.decisao_indice == "executar" and not b.tem_historico)
+    evs_exec = []
+    r_temp = processar_respostas_lote(
+        [{"blueprint_id": bp_exec.blueprint_id, "historico": [], "pergunta_marcada": f"[[c0|casos de {bp_exec.componentes[0].slots['agravo']} em SE 10 de 2022]]?", "evidencias_citadas": evs_exec}],
+        mapa_blueprints={bp_exec.blueprint_id: bp_exec},
+    )
+    assert "VAZAMENTO_TEMPORAL_PAPEL" in str(r_temp["telemetria_estilo"]["motivos_por_estilo"])
+
+    r_sem_ag = processar_respostas_lote(
+        [{"blueprint_id": bp_exec.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|total de notificações na rede em janeiro de 2026]]?", "evidencias_citadas": evs_exec}],
+        mapa_blueprints={bp_exec.blueprint_id: bp_exec},
+    )
+    assert "SLOT_OBRIGATORIO_AUSENTE_TEXTO" in str(r_sem_ag["telemetria_estilo"]["motivos_por_estilo"])
+
+    bp_imp = next(
+        b for b in bps
+        if b.aridade >= 2 and b.modo_relacao == "implicita" and not b.tem_historico and b.par_minimo_id is None
+    )
+    partes_ok = [f"[[{c.id}|{_texto_sintetico_comp(c, bp_imp.blueprint_id)}]]" for c in bp_imp.componentes]
+    evs_imp = [int(c.slots["ancora_manual"]["idx_paragrafo"]) for c in bp_imp.componentes if c.decisao == "documental"]
+    r_imp = processar_respostas_lote(
+        [{"blueprint_id": bp_imp.blueprint_id, "historico": [], "pergunta_marcada": " e depois, com base nisso, " + " e ".join(partes_ok) + "?", "evidencias_citadas": evs_imp}],
+        mapa_blueprints={bp_imp.blueprint_id: bp_imp},
+    )
+    assert "CONECTIVO_EXPLICITO_EM_IMPLICITA" in str(r_imp["telemetria_estilo"]["motivos_por_estilo"])
+
+    plano_tr = resolver_plano_testemunha_papel("treino", desenho.particoes_planejadas["treino"], desenho)
+    bps_tr = gerar_blueprints_de_plano(papel="treino", plano_papel=plano_tr, ancoras_manuais=por_papel["treino"], seed=7)
+    bp_clar_per = next(
+        (
+            b for b in bps + bps_tr
+            if b.aridade == 1
+            and not b.tem_historico
+            and b.componentes[0].decisao == "clarificar"
+            and b.componentes[0].slots.get("tipo_ambiguidade") == "ausencia_slot"
+            and b.componentes[0].slots.get("slot_ausente_ou_ambiguo") == "periodo"
+        ),
+        None,
+    )
+    assert bp_clar_per is not None
+    ag_cl = bp_clar_per.componentes[0].slots["agravo"]
+    ano_leak = 2022 if bp_clar_per.papel == "treino" else 2026
+    r_cl = processar_respostas_lote(
+        [{"blueprint_id": bp_clar_per.blueprint_id, "historico": [], "pergunta_marcada": f"[[c0|total de {ag_cl} em janeiro de {ano_leak}]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_clar_per.blueprint_id: bp_clar_per},
+    )
+    assert "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR" in str(r_cl["telemetria_estilo"]["motivos_por_estilo"])
+
+    # Normalizacao tolerante de nao_respondivel ASCII no juiz Round-Trip
+    aprov_rt, quar_rt, res_rt = avaliar_round_trip_nivel2(
+        [{"anotacao": {"id": "rt_ascii", "componentes": [{"id": "c0", "decisao": "nao_respondível", "depende_de": []}]}}],
+        {"rt_ascii": {"id": "rt_ascii", "componentes": [{"id": "c0", "decisao": "nao_respondivel", "depende_de": []}]}},
+    )
+    assert len(aprov_rt) == 1 and not quar_rt and res_rt["concordancia_decisao"] == 1.0

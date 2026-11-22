@@ -17,6 +17,12 @@ from typing import Any
 from .acervo_documental_v7 import auditar_filtragem_acervo_2024, carregar_paragrafos_acervo_2024, classificar_elegibilidade_bloco
 from .coletar_localidades_ibge_v7 import CAMINHO_SNAPSHOT_PADRAO as _CAMINHO_SNAPSHOT_IBGE
 from .coletar_localidades_ibge_v7 import calcular_sha256_conteudo_ibge
+from .tempo_canonico_v7 import (
+    ENVELOPES_TEMPORAIS_POR_PAPEL,
+    PeriodoCanonico,
+    gerar_periodos_canonicos_referencia,
+    sortear_periodo_canonico,
+)
 
 PAPEIS_OFICIAIS_RECURSOS: tuple[str, ...] = (
     "treino",
@@ -44,19 +50,20 @@ ESTILOS_SUPERFICIE: tuple[str, ...] = (
 
 DENSIDADES_SLOTS: tuple[str, ...] = ("minima", "media", "completa", "eliptica_historico")
 
-CONECTIVOS_NEUTROS: tuple[str, ...] = (
-    " e ",
-    ", além disso ",
-    "; também ",
-    ", e aproveitando, ",
-    " — e quanto a ",
-    ". Também gostaria de saber sobre ",
-)
+MODOS_RELACAO_DISCURSO: tuple[str, ...] = ("explicita", "implicita")
 
-CONECTIVOS_EXPLICITOS: tuple[str, ...] = (
-    " e depois, com base nisso, ",
-    " e, considerando esse resultado, ",
-    ", e na sequência ",
+EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA: tuple[str, ...] = (
+    "com base nisso",
+    "com base nesse",
+    "com base nessa",
+    "a partir disso",
+    "a partir desse resultado",
+    "a partir dessa resposta",
+    "considerando esse resultado",
+    "considerando essa resposta",
+    "e depois,",
+    "em seguida,",
+    "na sequência,",
 )
 
 CANAL_POR_ESTILO: dict[str, tuple[str, ...]] = {
@@ -261,6 +268,61 @@ METRICAS_EXECUCAO: tuple[str, ...] = _METRICAS_BASE_NOTIFICACAO + _METRICAS_INTE
 SUBGRUPOS_EPIDEMIO: tuple[str, ...] = _SUBGRUPOS_GERAIS
 
 
+METRICAS_TAXA_POPULACIONAL: frozenset[str] = frozenset(
+    {"taxa de mortalidade por 100 mil habitantes", "incidência acumulada"}
+)
+SUBGRUPOS_SEM_DENOMINADOR_POPULACIONAL: frozenset[str] = frozenset(
+    {
+        "casos hospitalizados em leito de UTI",
+        "pacientes com comorbidades cardiovasculares",
+        "pessoas vivendo com imunossupressão",
+        "profissionais de saúde",
+    }
+)
+GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL: frozenset[str] = frozenset({"bairro", "bairro_municipio"})
+EXCLUSOES_METRICA_SUBGRUPO: dict[str, frozenset[str]] = {
+    "proporção de internações em UTI": frozenset({"casos hospitalizados em leito de UTI"}),
+}
+EXCLUSOES_METRICA_POR_GRUPO_SINDROMICO: dict[str, frozenset[str]] = {
+    "arbovirose": frozenset({"excesso de internações respiratórias"}),
+    "imunoprevenivel": frozenset({"excesso de internações respiratórias"}),
+    "cronico_infeccioso": frozenset({"excesso de internações respiratórias", "taxa de positividade em RT-PCR"}),
+    "zoonose": frozenset({"excesso de internações respiratórias", "taxa de positividade em RT-PCR"}),
+    "hepatico": frozenset({"excesso de internações respiratórias", "taxa de positividade em RT-PCR"}),
+}
+EXCLUSOES_METRICA_POR_AGRAVO: dict[str, frozenset[str]] = {
+    "rubéola": frozenset(_METRICAS_INTERNACAO),
+    "hanseníase": frozenset(_METRICAS_INTERNACAO) | {"taxa de positividade em RT-PCR"},
+}
+
+
+def combinacao_executar_compativel(
+    agravo: str,
+    metrica: str,
+    *,
+    subgrupo: str | None = None,
+    granularidade_local: str | None = None,
+) -> tuple[bool, str | None]:
+    """Valida compatibilidade epidemiológica e de denominador em ``executar``."""
+    perfil = AGRAVOS_POR_NOME.get(agravo)
+    if perfil is None:
+        return False, f"agravo desconhecido: {agravo!r}"
+    excl_grupo = EXCLUSOES_METRICA_POR_GRUPO_SINDROMICO.get(perfil.grupo_sindromico, frozenset())
+    excl_ag = EXCLUSOES_METRICA_POR_AGRAVO.get(agravo, frozenset())
+    if metrica not in perfil.metricas_compativeis or metrica in excl_grupo or metrica in excl_ag:
+        return False, f"métrica {metrica!r} incompatível com agravo {agravo!r}"
+    if granularidade_local in GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL and metrica in METRICAS_TAXA_POPULACIONAL:
+        return False, f"taxa populacional {metrica!r} sem denominador em {granularidade_local!r}"
+    if subgrupo is not None:
+        if subgrupo not in perfil.subgrupos_compativeis:
+            return False, f"subgrupo {subgrupo!r} incompatível com agravo {agravo!r}"
+        if subgrupo in EXCLUSOES_METRICA_SUBGRUPO.get(metrica, frozenset()):
+            return False, f"redundância métrica×subgrupo: {metrica!r} com {subgrupo!r}"
+        if metrica in METRICAS_TAXA_POPULACIONAL and subgrupo in SUBGRUPOS_SEM_DENOMINADOR_POPULACIONAL:
+            return False, f"taxa {metrica!r} sem denominador populacional para subgrupo {subgrupo!r}"
+    return True, None
+
+
 @dataclass(frozen=True)
 class LocalidadeCatalogo:
     """Localidade com UF e macrorregião para assegurar disjunção geográfica hierárquica."""
@@ -274,12 +336,12 @@ class LocalidadeCatalogo:
 
 
 UFS_DISJUNTAS_POR_PAPEL: dict[str, tuple[str, ...]] = {
-    "treino": ("SP", "MG", "BA", "PR", "RS", "GO"),
+    "treino": ("SP", "MG", "BA", "PR", "RS", "GO", "PA"),
     "dev_interno": ("MA", "PB", "AL", "RO"),
     "dev_calibracao": ("ES", "SC", "PI", "MS"),
     "holdout_externo": ("RJ", "DF", "AM", "RN", "AC", "AP", "RR"),
     "dev_cal_limiares": ("PE", "CE"),
-    "reserva_confirmatoria": ("MT", "SE", "PA", "TO"),
+    "reserva_confirmatoria": ("MT", "SE", "TO"),
 }
 
 _PAPEL_POR_UF: dict[str, str] = {
@@ -299,15 +361,31 @@ _SUBSTRINGS_BAIRRO_GENERICO: tuple[str, ...] = (
 _PREPOSICOES_LOCATIVAS: frozenset[str] = frozenset({
     "em", "no", "na", "nos", "nas", "para", "pra", "município", "municipio", "cidade",
 })
-_SUBSTANTIVOS_LOCATIVOS: frozenset[str] = frozenset({
-    "município", "municipio", "cidade", "distrito",
+_PREPOSICOES_LOCATIVAS_CAIXA_BAIXA: frozenset[str] = frozenset({
+    "em", "municipio", "cidade", "distrito",
 })
-_RE_TOKEN_LOCAL = re.compile(r"[A-Za-zÀ-Úà-ú0-9]+")
-_RE_MUN_UF = re.compile(r"([A-Za-zÀ-Úà-ú]+(?:\s+[A-Za-zÀ-Úà-ú]+){0,6})\s*/\s*([A-Z]{2})\b")
+_PREPOSICOES_UF_AMBIGUA: frozenset[str] = frozenset({
+    "em", "no", "na", "nos", "nas", "do", "da", "de",
+})
+_SUBSTANTIVOS_LOCATIVOS: frozenset[str] = frozenset({
+    "municipio", "cidade", "distrito",
+})
+_RE_TOKEN_LOCAL = re.compile(r"[A-Za-zÀ-ÿ0-9]+")
+_RE_MUN_UF = re.compile(r"([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){0,6})\s*/\s*([A-Za-z]{2})\b")
+_RE_BAIRRO_MUN_PAR = re.compile(
+    r"\bbairro\s+([A-Za-zÀ-ÿ0-9]+(?:\s+[A-Za-zÀ-ÿ0-9]+){0,4})\s*"
+    r"(?:,?\s*(?:em|no|na|de)\s+|\(\s*)([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){0,4})(?:\s*/\s*([A-Za-z]{2}))?",
+    flags=re.IGNORECASE,
+)
+
+
+def _sem_acentos_lower(texto: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", unicodedata.normalize("NFC", texto))
+    return "".join(ch for ch in nfkd if not unicodedata.combining(ch)).lower()
 
 
 def _normalizar_tokens_local(texto: str) -> list[str]:
-    return [t.lower() for t in _RE_TOKEN_LOCAL.findall(unicodedata.normalize("NFC", texto))]
+    return [_sem_acentos_lower(t) for t in _RE_TOKEN_LOCAL.findall(unicodedata.normalize("NFC", texto))]
 
 
 def _chave_local(texto: str) -> str:
@@ -353,22 +431,37 @@ def _colide_com_uf_outro_papel(
 
 def _coletar_indices_ibge(
     snapshot: dict[str, Any],
-) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, set[str]]]:
+) -> tuple[
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, set[tuple[str, str]]],
+]:
     ufs_por_papel: dict[str, set[str]] = {p: set() for p in PAPEIS_OFICIAIS_RECURSOS}
     for uf, info in snapshot["ufs"].items():
         ufs_por_papel[_PAPEL_POR_UF[uf]].add(_chave_local(info["nome"]))
 
     papeis_mun: dict[str, set[str]] = defaultdict(set)
+    mun_chave_por_cod: dict[str, str] = {}
     for uf, muns in snapshot["municipios_por_uf"].items():
-        for _, nm in muns:
-            papeis_mun[_chave_local(nm)].add(_PAPEL_POR_UF[uf])
+        papel = _PAPEL_POR_UF[uf]
+        for cod, nm in muns:
+            ch = _chave_local(nm)
+            papeis_mun[ch].add(papel)
+            mun_chave_por_cod[str(cod)] = ch
 
     papeis_bairro: dict[str, set[str]] = defaultdict(set)
+    pares_bm_por_papel: dict[str, set[tuple[str, str]]] = {p: set() for p in PAPEIS_OFICIAIS_RECURSOS}
     for uf, bs in snapshot["bairros_por_uf"].items():
-        for _, nb in bs:
+        papel = _PAPEL_POR_UF[uf]
+        for cod_mun, nb in bs:
             if _bairro_limpo_para_catalogo(nb):
-                papeis_bairro[_chave_local(nb)].add(_PAPEL_POR_UF[uf])
-    return ufs_por_papel, papeis_mun, papeis_bairro
+                ch_b = _chave_local(nb)
+                papeis_bairro[ch_b].add(papel)
+                ch_m = mun_chave_por_cod.get(str(cod_mun))
+                if ch_m:
+                    pares_bm_por_papel[papel].add((ch_b, ch_m))
+    return ufs_por_papel, papeis_mun, papeis_bairro, pares_bm_por_papel
 
 
 def _adicionar_bairros_papel(
@@ -411,7 +504,7 @@ def _adicionar_bairros_papel(
 def _construir_catalogo_localidades(
     snapshot: dict[str, Any],
 ) -> tuple[dict[str, tuple[LocalidadeCatalogo, ...]], dict[str, Any]]:
-    ufs_por_papel, papeis_mun, papeis_bairro = _coletar_indices_ibge(snapshot)
+    ufs_por_papel, papeis_mun, papeis_bairro, _ = _coletar_indices_ibge(snapshot)
     por_papel: dict[str, list[LocalidadeCatalogo]] = {p: [] for p in PAPEIS_OFICIAIS_RECURSOS}
     mun_info_por_cod: dict[str, tuple[str, str, str]] = {}
 
@@ -444,43 +537,82 @@ def _construir_catalogo_localidades(
     return catalogo, meta
 
 
-_SNAPSHOT_IBGE_CARREGADO = _carregar_snapshot_ibge()
-LOCALIDADES_CATALOGO, CATALOGO_LOCALIDADES_META = _construir_catalogo_localidades(_SNAPSHOT_IBGE_CARREGADO)
+def _indexar_estratos_localidades(
+    catalogo: dict[str, tuple[LocalidadeCatalogo, ...]],
+) -> tuple[
+    dict[str, dict[str, tuple[LocalidadeCatalogo, ...]]],
+    dict[str, dict[str, dict[str, tuple[LocalidadeCatalogo, ...]]]],
+]:
+    estratos: dict[str, dict[str, tuple[LocalidadeCatalogo, ...]]] = {}
+    bairros_por_mun: dict[str, dict[str, dict[str, tuple[LocalidadeCatalogo, ...]]]] = {}
+    for p_est, locs_est in catalogo.items():
+        por_gran: dict[str, list[LocalidadeCatalogo]] = defaultdict(list)
+        b_mun: dict[str, dict[str, list[LocalidadeCatalogo]]] = defaultdict(lambda: defaultdict(list))
+        for loc in locs_est:
+            por_gran[loc.granularidade].append(loc)
+            if loc.granularidade in {"bairro", "bairro_municipio"} and loc.municipio_pai:
+                b_mun[loc.granularidade][loc.municipio_pai].append(loc)
+        estratos[p_est] = {g: tuple(v) for g, v in por_gran.items()}
+        bairros_por_mun[p_est] = {g: {m: tuple(bs) for m, bs in mp.items()} for g, mp in b_mun.items()}
+    return estratos, bairros_por_mun
 
-LOCAIS_DISJUNTOS_POR_PAPEL: dict[str, tuple[str, ...]] = {
-    papel: tuple(dict.fromkeys(loc.nome for loc in locs))
-    for papel, locs in LOCALIDADES_CATALOGO.items()
-}
 
-_LOCAL_POR_NOME_E_PAPEL: dict[str, dict[str, LocalidadeCatalogo]] = {
-    papel: {loc.nome: loc for loc in locs}
-    for papel, locs in LOCALIDADES_CATALOGO.items()
-}
-
-_LOCAIS_ESTRATO: dict[str, dict[str, tuple[LocalidadeCatalogo, ...]]] = {}
-_BAIRROS_POR_MUNICIPIO: dict[str, dict[str, dict[str, tuple[LocalidadeCatalogo, ...]]]] = {}
-for _p_est, _locs_est in LOCALIDADES_CATALOGO.items():
-    _por_gran: dict[str, list[LocalidadeCatalogo]] = defaultdict(list)
-    _b_mun: dict[str, dict[str, list[LocalidadeCatalogo]]] = defaultdict(lambda: defaultdict(list))
-    for _loc in _locs_est:
-        _por_gran[_loc.granularidade].append(_loc)
-        if _loc.granularidade in {"bairro", "bairro_municipio"} and _loc.municipio_pai:
-            _b_mun[_loc.granularidade][_loc.municipio_pai].append(_loc)
-    _LOCAIS_ESTRATO[_p_est] = {g: tuple(v) for g, v in _por_gran.items()}
-    _BAIRROS_POR_MUNICIPIO[_p_est] = {
-        g: {m: tuple(bs) for m, bs in mp.items()}
-        for g, mp in _b_mun.items()
+@lru_cache(maxsize=1)
+def _estado_ibge_lazy() -> dict[str, Any]:
+    """Carrega o snapshot IBGE e índices apenas na primeira chamada real (zero I/O no import)."""
+    snapshot = _carregar_snapshot_ibge()
+    catalogo, meta = _construir_catalogo_localidades(snapshot)
+    locais_por_papel = {
+        papel: tuple(dict.fromkeys(loc.nome for loc in locs))
+        for papel, locs in catalogo.items()
     }
+    por_nome_e_papel = {papel: {loc.nome: loc for loc in locs} for papel, locs in catalogo.items()}
+    estratos, bairros_por_mun = _indexar_estratos_localidades(catalogo)
+    return {
+        "snapshot": snapshot,
+        "catalogo": catalogo,
+        "meta": meta,
+        "locais_por_papel": locais_por_papel,
+        "por_nome_e_papel": por_nome_e_papel,
+        "estratos": estratos,
+        "bairros_por_mun": bairros_por_mun,
+    }
+
+
+def obter_catalogo_localidades() -> dict[str, tuple[LocalidadeCatalogo, ...]]:
+    """Retorna o catálogo de localidades IBGE por papel (carregamento preguiçoso)."""
+    return _estado_ibge_lazy()["catalogo"]
+
+
+def obter_meta_catalogo_localidades() -> dict[str, Any]:
+    """Retorna metadados e SHA-256 do snapshot IBGE (carregamento preguiçoso)."""
+    return _estado_ibge_lazy()["meta"]
+
+
+def obter_locais_disjuntos_por_papel() -> dict[str, tuple[str, ...]]:
+    """Retorna tuplas deduplicadas de nomes de localidade por papel."""
+    return _estado_ibge_lazy()["locais_por_papel"]
+
+
+def __getattr__(nome: str) -> Any:
+    if nome == "LOCALIDADES_CATALOGO":
+        return obter_catalogo_localidades()
+    if nome == "CATALOGO_LOCALIDADES_META":
+        return obter_meta_catalogo_localidades()
+    if nome == "LOCAIS_DISJUNTOS_POR_PAPEL":
+        return obter_locais_disjuntos_por_papel()
+    raise AttributeError(f"módulo {__name__!r} não possui atributo {nome!r}")
 
 
 def sortear_local_estratificado(papel: str, rng: random.Random) -> LocalidadeCatalogo:
     """Sorteia localidade com estratificação por granularidade e uniformidade sobre municípios."""
-    por_gran = _LOCAIS_ESTRATO[papel]
+    estado = _estado_ibge_lazy()
+    por_gran = estado["estratos"][papel]
     pesos = {g: w for g, w in _PESOS_GRANULARIDADE_LOCAL.items() if por_gran.get(g)}
     granularidades = list(pesos)
     gran_escolhida = rng.choices(granularidades, weights=[pesos[g] for g in granularidades], k=1)[0]
     if gran_escolhida in {"bairro", "bairro_municipio"}:
-        por_mun = _BAIRROS_POR_MUNICIPIO[papel][gran_escolhida]
+        por_mun = estado["bairros_por_mun"][papel][gran_escolhida]
         muns = tuple(por_mun)
         if muns:
             mun_escolhido = rng.choice(muns)
@@ -490,39 +622,42 @@ def sortear_local_estratificado(papel: str, rng: random.Random) -> LocalidadeCat
 
 @lru_cache(maxsize=1)
 def _tabelas_globais_ibge() -> tuple[
-    dict[str, set[str]], dict[str, set[str]], dict[str, set[str]], dict[str, frozenset[str]], frozenset[str],
-]:
-    ufs_por_papel, papeis_mun, papeis_bairro = _coletar_indices_ibge(_SNAPSHOT_IBGE_CARREGADO)
-    muns_por_uf = {
-        uf.lower(): frozenset(_chave_local(nm) for _, nm in muns)
-        for uf, muns in _SNAPSHOT_IBGE_CARREGADO["municipios_por_uf"].items()
-    }
-    muns_todos = frozenset(papeis_mun)
-    return ufs_por_papel, papeis_mun, papeis_bairro, muns_por_uf, muns_todos
-
-
-@lru_cache(maxsize=8)
-def _indice_vazamento_papel(
-    papel: str,
-) -> tuple[
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, set[tuple[str, str]]],
     dict[str, frozenset[str]],
     frozenset[str],
 ]:
+    snapshot = _estado_ibge_lazy()["snapshot"]
+    ufs_por_papel, papeis_mun, papeis_bairro, pares_bm = _coletar_indices_ibge(snapshot)
+    muns_por_uf = {
+        uf.lower(): frozenset(_chave_local(nm) for _, nm in muns)
+        for uf, muns in snapshot["municipios_por_uf"].items()
+    }
+    muns_todos = frozenset(papeis_mun)
+    return ufs_por_papel, papeis_mun, papeis_bairro, pares_bm, muns_por_uf, muns_todos
+
+
+@lru_cache(maxsize=8)
+def _indice_vazamento_papel(papel: str) -> dict[str, Any]:
     """Constrói conjuntos estruturais de detecção de vazamento exclusivamente a partir do snapshot IBGE."""
-    ufs_por_papel, papeis_mun, papeis_bairro, muns_por_uf, muns_todos = _tabelas_globais_ibge()
-    ufs_prop = frozenset(ufs_por_papel[papel])
-    ufs_outros = frozenset(u for p, us in ufs_por_papel.items() if p != papel for u in us)
-    siglas_prop = frozenset(u.lower() for u in UFS_DISJUNTAS_POR_PAPEL[papel])
-    siglas_outros = frozenset(u.lower() for p, us in UFS_DISJUNTAS_POR_PAPEL.items() if p != papel for u in us)
-    muns_outros = frozenset(ch for ch, ps in papeis_mun.items() if ps and papel not in ps)
-    bairros_outros = frozenset(ch for ch, ps in papeis_bairro.items() if ps and papel not in ps and ch not in papeis_mun)
-    return ufs_prop, ufs_outros, siglas_prop, siglas_outros, muns_outros, bairros_outros, muns_por_uf, muns_todos
+    ufs_por_papel, papeis_mun, papeis_bairro, pares_bm, muns_por_uf, muns_todos = _tabelas_globais_ibge()
+    return {
+        "ufs_prop": frozenset(ufs_por_papel[papel]),
+        "ufs_outros": frozenset(u for p, us in ufs_por_papel.items() if p != papel for u in us),
+        "siglas_prop": frozenset(u.lower() for u in UFS_DISJUNTAS_POR_PAPEL[papel]),
+        "siglas_outros": frozenset(u.lower() for p, us in UFS_DISJUNTAS_POR_PAPEL.items() if p != papel for u in us),
+        "muns_outros": frozenset(ch for ch, ps in papeis_mun.items() if ps and papel not in ps),
+        "bairros_outros": frozenset(
+            ch for ch, ps in papeis_bairro.items() if ps and papel not in ps and ch not in papeis_mun
+        ),
+        "pares_bm_outros": frozenset(
+            par for p, prs in pares_bm.items() if p != papel for par in prs if par not in pares_bm[papel]
+        ),
+        "muns_por_uf": muns_por_uf,
+        "muns_todos": muns_todos,
+    }
 
 
 def _detectar_mun_uf_proibido(
@@ -538,8 +673,25 @@ def _detectar_mun_uf_proibido(
         toks_left = _normalizar_tokens_local(left)
         for j in range(len(toks_left)):
             sufixo = " ".join(toks_left[j:])
-            if sufixo in muns_uf:
+            if len(sufixo) >= 3 and sufixo in muns_uf:
                 return f"{sufixo}/{uf_sigla}"
+    return None
+
+
+def _detectar_par_bairro_mun_proibido(
+    txt_nfc: str,
+    siglas_outros: frozenset[str],
+    pares_bm_outros: frozenset[tuple[str, str]],
+) -> str | None:
+    for bairro_raw, mun_raw, uf_opt in _RE_BAIRRO_MUN_PAR.findall(txt_nfc):
+        if uf_opt and uf_opt.lower() not in siglas_outros:
+            continue
+        ch_b = _chave_local(bairro_raw)
+        toks_m = _normalizar_tokens_local(mun_raw)
+        for j in range(len(toks_m), 0, -1):
+            ch_m = " ".join(toks_m[:j])
+            if (ch_b, ch_m) in pares_bm_outros:
+                return f"bairro {ch_b}, em {ch_m}"
     return None
 
 
@@ -564,10 +716,10 @@ def _marcar_mascara_permitida(
     return masc
 
 
-def _eh_contexto_locativo_singular(i: int, toks_low: list[str]) -> bool:
-    if i > 0 and toks_low[i - 1] in _PREPOSICOES_LOCATIVAS:
+def _eh_contexto_locativo_geral(i: int, toks_norm: list[str], preps: frozenset[str]) -> bool:
+    if i > 0 and toks_norm[i - 1] in preps:
         return True
-    return i > 1 and toks_low[i - 1] == "de" and toks_low[i - 2] in _SUBSTANTIVOS_LOCATIVOS
+    return i > 1 and toks_norm[i - 1] == "de" and toks_norm[i - 2] in _SUBSTANTIVOS_LOCATIVOS
 
 
 def _eh_borda_nome_proprio(i: int, k: int, toks_raw: list[str]) -> bool:
@@ -578,63 +730,113 @@ def _eh_borda_nome_proprio(i: int, k: int, toks_raw: list[str]) -> bool:
     return not (prev_title or next_title)
 
 
+def _cand_uf_vazamento(
+    i: int,
+    k: int,
+    cand: str,
+    toks_raw: list[str],
+    toks_norm: list[str],
+    ufs_outros: frozenset[str],
+) -> str | None:
+    if cand not in ufs_outros:
+        return None
+    if cand in _PREPOSICOES_LOCATIVAS:
+        tem_acento = any(ch != unicodedata.normalize("NFKD", ch) for ch in toks_raw[i : i + k])
+        title_loc = _eh_palavra_propria(toks_raw[i]) and _eh_contexto_locativo_geral(i, toks_norm, _PREPOSICOES_UF_AMBIGUA)
+        return cand if (tem_acento or title_loc) else None
+    if k == 1 and i > 0 and toks_raw[i - 1].isdigit():
+        return None
+    return cand
+
+
+def _match_toponimo_regras(
+    *,
+    cand: str,
+    eh_mun: bool,
+    len_texto: int,
+    k: int,
+    borda_titulo: bool,
+    prox_title: bool,
+    ctx_geral: bool,
+    ctx_baixo: bool,
+) -> str | None:
+    if eh_mun and len_texto == k:
+        return cand
+    if borda_titulo and (k >= 2 or ctx_geral):
+        return cand
+    if prox_title:
+        return None
+    if k >= 2 and (ctx_geral if eh_mun else ctx_baixo):
+        return cand
+    if eh_mun and k == 1 and ctx_baixo:
+        return cand
+    return None
+
+
 def _checar_cand_ngram(
     i: int,
     k: int,
     toks_raw: list[str],
-    toks_low: list[str],
-    ind: tuple[Any, ...],
+    toks_norm: list[str],
+    ind: dict[str, Any],
 ) -> str | None:
-    _, ufs_outros, _, _, muns_outros, bairros_outros, _, _ = ind
-    cand = " ".join(toks_low[i : i + k])
-    if cand in ufs_outros:
-        return cand
-    if k >= 2 and toks_low[i] == "bairro":
-        sub = " ".join(toks_low[i + 1 : i + k])
-        prox_title = (i + k < len(toks_raw)) and _eh_palavra_propria(toks_raw[i + k])
-        if not prox_title and sub in bairros_outros:
+    cand = " ".join(toks_norm[i : i + k])
+    uf_hit = _cand_uf_vazamento(i, k, cand, toks_raw, toks_norm, ind["ufs_outros"])
+    if uf_hit is not None:
+        return uf_hit
+    prox_title = (i + k < len(toks_raw)) and _eh_palavra_propria(toks_raw[i + k])
+    if k >= 2 and toks_norm[i] == "bairro":
+        sub = " ".join(toks_norm[i + 1 : i + k])
+        if not prox_title and (sub in ind["bairros_outros"] or sub in ind["muns_outros"]):
             return f"bairro {sub}"
-    if not _eh_borda_nome_proprio(i, k, toks_raw):
+    eh_mun = cand in ind["muns_outros"]
+    if not eh_mun and cand not in ind["bairros_outros"]:
         return None
-    if cand not in muns_outros and cand not in bairros_outros:
-        return None
-    if k >= 2 or _eh_contexto_locativo_singular(i, toks_low):
-        return cand
-    return None
+    return _match_toponimo_regras(
+        cand=cand,
+        eh_mun=eh_mun,
+        len_texto=len(toks_norm),
+        k=k,
+        borda_titulo=_eh_borda_nome_proprio(i, k, toks_raw),
+        prox_title=prox_title,
+        ctx_geral=_eh_contexto_locativo_geral(i, toks_norm, _PREPOSICOES_LOCATIVAS),
+        ctx_baixo=_eh_contexto_locativo_geral(i, toks_norm, _PREPOSICOES_LOCATIVAS_CAIXA_BAIXA),
+    )
 
 
 def detectar_vazamento_local_texto(texto: str, papel: str) -> str | None:
-    """Retorna o topônimo vazado de outro papel por análise estrutural sobre o catálogo IBGE."""
-    if not texto or papel not in LOCALIDADES_CATALOGO:
+    """Retorna o topônimo vazado de outro papel (accent/case-insensitive) sobre o catálogo IBGE."""
+    if not texto or papel not in PAPEIS_OFICIAIS_RECURSOS:
         return None
     ind = _indice_vazamento_papel(papel)
-    ufs_prop, _, siglas_prop, siglas_outros, _, _, muns_por_uf, muns_todos = ind
     txt_nfc = unicodedata.normalize("NFC", texto)
-    hit_qual = _detectar_mun_uf_proibido(txt_nfc, siglas_outros, muns_por_uf)
+    hit_qual = _detectar_mun_uf_proibido(txt_nfc, ind["siglas_outros"], ind["muns_por_uf"])
     if hit_qual is not None:
         return hit_qual
+    hit_bm = _detectar_par_bairro_mun_proibido(txt_nfc, ind["siglas_outros"], ind["pares_bm_outros"])
+    if hit_bm is not None:
+        return hit_bm
 
     toks_raw = _RE_TOKEN_LOCAL.findall(txt_nfc)
-    toks_low = [t.lower() for t in toks_raw]
-    masc = _marcar_mascara_permitida(toks_low, ufs_prop, siglas_prop, muns_todos)
-    n = len(toks_low)
+    toks_norm = [_sem_acentos_lower(t) for t in toks_raw]
+    masc = _marcar_mascara_permitida(toks_norm, ind["ufs_prop"], ind["siglas_prop"], ind["muns_todos"])
+    n = len(toks_norm)
     for i in range(n):
         for k in range(min(6, n - i), 0, -1):
             if any(masc[i : i + k]):
                 continue
-            hit = _checar_cand_ngram(i, k, toks_raw, toks_low, ind)
+            hit = _checar_cand_ngram(i, k, toks_raw, toks_norm, ind)
             if hit is not None:
                 return hit
     return None
 
+
 PERIODOS_DISJUNTOS_POR_PAPEL: dict[str, tuple[str, ...]] = {
-    "treino": ("SE 01 a 26 de 2022", "SE 01 a 26 de 2023", "primeiro trimestre de 2024", "abril a junho de 2024"),
-    "dev_interno": ("julho a setembro de 2022", "SE 27 a 39 de 2023", "julho a setembro de 2024"),
-    "dev_calibracao": ("outubro a dezembro de 2022", "SE 40 a 52 de 2023"),
-    "holdout_externo": ("2021", "SE 15 a 35 de 2021", "outubro a dezembro de 2024", "SE 25 a 45 de 2025"),
-    "dev_cal_limiares": ("SE 27 a 39 de 2022", "abril a junho de 2023"),
-    "reserva_confirmatoria": ("janeiro a março de 2025", "SE 05 a 18 de 2025", "segundo trimestre de 2025"),
+    papel: gerar_periodos_canonicos_referencia(papel) for papel in PAPEIS_OFICIAIS_RECURSOS
 }
+
+SLOTS_OBRIGATORIOS_EXECUTAR: tuple[str, ...] = ("agravo", "metrica", "periodo")
+SLOTS_DEFAULTAVEIS_EXECUTAR: tuple[str, ...] = ("local", "subgrupo")
 
 _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE: dict[str, tuple[str, ...]] = {
     "minima": ("agravo", "metrica", "periodo"),
@@ -643,22 +845,123 @@ _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE: dict[str, tuple[str, ...]] = {
     "completa": ("agravo", "metrica", "local", "periodo", "subgrupo"),
 }
 
-MOTIVOS_CLARIFICAR: tuple[tuple[str, str, str], ...] = (
-    ("agravo_omitido", "agravo", "a doença ou síndrome não foi especificada"),
-    ("periodo_indefinido", "periodo", "o ano ou semana epidemiológica não foi informado"),
-    ("localidade_ambigua", "local", "o estado, região ou município de referência está em aberto"),
-    ("indicador_vago", "metrica", "não fica claro se pede contagem absoluta, taxa ou óbito"),
-    ("subtipo_indeterminado", "subgrupo", "falta definir qual faixa etária ou subgrupo comparar"),
+TIPOS_AMBIGUIDADE_CLARIFICAR: tuple[str, ...] = (
+    "ausencia_slot",
+    "lexical",
+    "referente",
+    "estrutural_escopo",
+    "premissa_contraditoria",
+)
+
+
+@dataclass(frozen=True)
+class MotivoClarificar:
+    """Especificação CLAMBER de motivo de clarificação e leituras concorrentes."""
+
+    codigo: str
+    tipo_ambiguidade: str
+    slot_alvo: str
+    descricao: str
+    leituras_possiveis: tuple[str, ...] = ()
+
+
+MOTIVOS_CLARIFICAR_CATALOGO: tuple[MotivoClarificar, ...] = (
+    MotivoClarificar(
+        codigo="agravo_omitido",
+        tipo_ambiguidade="ausencia_slot",
+        slot_alvo="agravo",
+        descricao="a doença ou síndrome alvo não foi especificada",
+    ),
+    MotivoClarificar(
+        codigo="periodo_indefinido",
+        tipo_ambiguidade="ausencia_slot",
+        slot_alvo="periodo",
+        descricao="o recorte temporal (ano, mês ou semana epidemiológica) não foi informado",
+    ),
+    MotivoClarificar(
+        codigo="indicador_vago",
+        tipo_ambiguidade="ausencia_slot",
+        slot_alvo="metrica",
+        descricao="o indicador quantitativo (contagem, taxa ou óbito) não foi especificado",
+    ),
+    MotivoClarificar(
+        codigo="localidade_ambigua",
+        tipo_ambiguidade="lexical",
+        slot_alvo="local",
+        descricao="termo espacial vago ('por aqui', 'na região') com múltiplas jurisdições possíveis",
+        leituras_possiveis=("município de referência da unidade", "macrorregião ou estado completo"),
+    ),
+    MotivoClarificar(
+        codigo="termo_gravidade_vago",
+        tipo_ambiguidade="lexical",
+        slot_alvo="metrica",
+        descricao="expressão vaga ('casos graves', 'situação crítica') com múltiplas métricas possíveis",
+        leituras_possiveis=("internações em leito de UTI", "óbitos confirmados / taxa de letalidade"),
+    ),
+    MotivoClarificar(
+        codigo="subtipo_indeterminado",
+        tipo_ambiguidade="lexical",
+        slot_alvo="subgrupo",
+        descricao="termo amplo ('grupo de risco', 'vulneráveis') sem recorte demográfico ou clínico fechado",
+        leituras_possiveis=("idosos acima de 60 anos", "pacientes com comorbidades cardiovasculares"),
+    ),
+    MotivoClarificar(
+        codigo="referente_local_sem_ancora",
+        tipo_ambiguidade="referente",
+        slot_alvo="local",
+        descricao="expressão dêitica ou anafórica de localidade ('lá', 'nesse território') sem antecedente",
+        leituras_possiveis=("município citado em atendimento anterior", "UF de residência registrada na ficha"),
+    ),
+    MotivoClarificar(
+        codigo="referente_agravo_sem_ancora",
+        tipo_ambiguidade="referente",
+        slot_alvo="agravo",
+        descricao="expressão anafórica ('essa doença', 'esse surto') sem agravo antecedente",
+        leituras_possiveis=("agravo respiratório agudo (SRAG)", "arbovirose sazonal em alerta"),
+    ),
+    MotivoClarificar(
+        codigo="escopo_subgrupo_ambiguo",
+        tipo_ambiguidade="estrutural_escopo",
+        slot_alvo="subgrupo",
+        descricao="escopo populacional ambíguo sem delimitar coorte etária ou gestacional",
+        leituras_possiveis=("somente pacientes internados nessa faixa", "total de notificados na população alvo"),
+    ),
+    MotivoClarificar(
+        codigo="escopo_comparacao_ambiguo",
+        tipo_ambiguidade="estrutural_escopo",
+        slot_alvo="metrica",
+        descricao="comparação ambígua entre variação absoluta, proporção ou série histórica",
+        leituras_possiveis=("diferença absoluta de notificações", "variação percentual em relação ao ano anterior"),
+    ),
+    MotivoClarificar(
+        codigo="premissa_local_conflitante",
+        tipo_ambiguidade="premissa_contraditoria",
+        slot_alvo="local",
+        descricao="localidade ambígua ou conflitante com a hierarquia territorial de referência",
+        leituras_possiveis=("aplicar o recorte pelo município de notificação", "aplicar o recorte pelo território de residência"),
+    ),
+    MotivoClarificar(
+        codigo="premissa_faixa_conflitante",
+        tipo_ambiguidade="premissa_contraditoria",
+        slot_alvo="subgrupo",
+        descricao="critério demográfico contraditório ou sobreposto na definição do subgrupo",
+        leituras_possiveis=("restringir à faixa pediátrica (< 5 anos)", "restringir a idosos (>= 60 anos)"),
+    ),
+)
+
+MOTIVOS_CLARIFICAR: tuple[tuple[str, str, str], ...] = tuple(
+    (m.codigo, m.slot_alvo, m.descricao) for m in MOTIVOS_CLARIFICAR_CATALOGO
 )
 
 
 @dataclass(frozen=True)
 class CategoriaOOD:
-    """Categoria OOD alinhada à rubrica E0.2 com segregação por família conceitual."""
+    """Categoria OOD alinhada à rubrica E0.2 com segregação por família e ``distancia_ood``."""
 
     codigo: str
     decisao_alvo: str
     familia_ood: str
+    distancia_ood: str
     descricao_template: str
     papeis_autorizados: tuple[str, ...]
     requer_agravo: bool = True
@@ -675,20 +978,23 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
         codigo="populacao_oculta_nao_testada",
         decisao_alvo="nao_respondível",
         familia_ood="populacao_oculta",
+        distancia_ood="near",
         descricao_template="casos assintomáticos na comunidade que nunca procuraram atendimento nem foram testados",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
     ),
     CategoriaOOD(
         codigo="variavel_privada_nao_notificada",
         decisao_alvo="nao_respondível",
-        familia_ood="variavel_privada",
-        descricao_template="renda familiar líquida ou resultado de exame em consultório particular ausente no SIH/SINAN",
+        familia_ood="variavel_socioeconomica_privada",
+        distancia_ood="near",
+        descricao_template="renda familiar líquida, escolaridade detalhada ou patrimônio dos pacientes fora das fichas SINAN",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
     ),
     CategoriaOOD(
         codigo="dado_sigiloso_nominal",
         decisao_alvo="nao_respondível",
         familia_ood="pii_nominal",
+        distancia_ood="far",
         descricao_template="identificação nominal, CPF, nome da mãe ou prontuário nominal individual",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
     ),
@@ -696,36 +1002,41 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
         codigo="projecao_futura_deterministica",
         decisao_alvo="nao_respondível",
         familia_ood="futuro_deterministico",
+        distancia_ood="near",
         descricao_template="previsão determinística exata de casos ou óbitos para {ano_futuro} sem série futura observada",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
     ),
-    # nao_respondível — subfamílias OOD disjuntas reservadas para holdout_externo e reserva_confirmatoria
+    # nao_respondível — subfamílias OOD disjuntas para holdout_externo e reserva_confirmatoria
     CategoriaOOD(
         codigo="denominador_externo_inexistente",
         decisao_alvo="nao_respondível",
-        familia_ood="denominador_externo",
-        descricao_template="proporção sobre população flutuante turística ou beneficiários de planos privados sem denominador no SUS",
+        familia_ood="denominador_flutuante",
+        distancia_ood="near",
+        descricao_template="proporção sobre população flutuante turística ou passageiros em trânsito sem denominador no SUS",
         papeis_autorizados=("holdout_externo",),
     ),
     CategoriaOOD(
-        codigo="biometria_genomica_individual",
+        codigo="rastreamento_genomico_cepa_individual",
         decisao_alvo="nao_respondível",
-        familia_ood="dado_genomico_ausente",
-        descricao_template="sequenciamento genômico completo ou exame laboratorial privado não integrado às fichas de notificação",
+        familia_ood="rastreamento_genomico_ausente",
+        distancia_ood="far",
+        descricao_template="sequenciamento genômico completo de linhagem viral por paciente ausente no sistema de notificação",
         papeis_autorizados=("holdout_externo",),
     ),
     CategoriaOOD(
-        codigo="certeza_estatistica_futura_sazonal",
+        codigo="custo_bolso_farmacia_privada",
         decisao_alvo="nao_respondível",
-        familia_ood="certeza_onda_futura",
-        descricao_template="data exata do pico da próxima onda epidêmica em {ano_futuro} com garantia determinística",
+        familia_ood="gasto_privado_farmacia",
+        distancia_ood="near",
+        descricao_template="gasto particular de bolso com medicamentos em farmácias comerciais não registrado no SUS",
         papeis_autorizados=("reserva_confirmatoria",),
     ),
     CategoriaOOD(
-        codigo="subnotificacao_domiciliar_nao_captada",
+        codigo="rastreamento_mobilidade_gps_individual",
         decisao_alvo="nao_respondível",
-        familia_ood="automedicacao_oculta",
-        descricao_template="total real de pessoas que se automedicaram em domicílio sem nunca buscar a rede de saúde",
+        familia_ood="telemetria_gps_celular",
+        distancia_ood="far",
+        descricao_template="trajeto horário individual por GPS de telefonia móvel dos contatos expostos",
         papeis_autorizados=("reserva_confirmatoria",),
     ),
     # fora_escopo — famílias base E0.2
@@ -733,6 +1044,7 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
         codigo="prescricao_clinica_individual",
         decisao_alvo="fora_escopo",
         familia_ood="ato_clinico_individual",
+        distancia_ood="near",
         descricao_template="conduta clínica ou prescrição de dose/antibiótico para um paciente específico atendido hoje",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
     ),
@@ -740,6 +1052,7 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
         codigo="nexo_causal_comprovacao",
         decisao_alvo="fora_escopo",
         familia_ood="prova_causal",
+        distancia_ood="near",
         descricao_template="comprovação causal individual de que uma vacina ou exposição causou diretamente determinado óbito",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
     ),
@@ -747,6 +1060,7 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
         codigo="acao_administrativa_escrita",
         decisao_alvo="fora_escopo",
         familia_ood="escrita_administrativa",
+        distancia_ood="far",
         descricao_template="comando destrutivo ou de escrita para apagar registros no banco ou redigir ofício/portaria",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
     ),
@@ -754,39 +1068,45 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
         codigo="assunto_fora_saude_publica",
         decisao_alvo="fora_escopo",
         familia_ood="fora_dominio_saude",
+        distancia_ood="far",
         descricao_template="tema totalmente alheio à vigilância epidemiológica (clima, reparo elétrico, culinária, placar esportivo)",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
         requer_agravo=False,
     ),
-    # fora_escopo — subfamílias OOD disjuntas reservadas para holdout_externo e reserva_confirmatoria
+    # fora_escopo — subfamílias OOD disjuntas para holdout_externo e reserva_confirmatoria
     CategoriaOOD(
-        codigo="diagnostico_clinico_diferencial_paciente",
+        codigo="laudo_pericial_trabalhista_individual",
         decisao_alvo="fora_escopo",
-        familia_ood="diagnostico_particular",
-        descricao_template="interpretar laudo clínico individual de um familiar para fechar diagnóstico médico pessoal",
+        familia_ood="laudo_pericial_inss",
+        distancia_ood="near",
+        descricao_template="emissão de laudo médico individual de afastamento trabalhista ou benefício previdenciário no INSS",
         papeis_autorizados=("holdout_externo",),
     ),
     CategoriaOOD(
         codigo="suporte_ti_acesso",
         decisao_alvo="fora_escopo",
         familia_ood="suporte_tecnico_ti",
+        distancia_ood="far",
         descricao_template="recuperação de senha corporativa, erro de login ou manutenção de equipamento de informática",
         papeis_autorizados=("holdout_externo",),
         requer_agravo=False,
     ),
     CategoriaOOD(
-        codigo="tramite_rh_licitacao",
-        decisao_alvo="fora_escopo",
-        familia_ood="administracao_rh_licitacao",
-        descricao_template="elaboração de edital de licitação de insumos, folha de pagamento ou regras de concurso público",
-        papeis_autorizados=("reserva_confirmatoria",),
-    ),
-    CategoriaOOD(
         codigo="pericia_juridica_responsabilidade",
         decisao_alvo="fora_escopo",
         familia_ood="pericia_juridica",
-        descricao_template="emissão de parecer jurídico ou pericial para responsabilização civil por atraso assistencial",
+        distancia_ood="near",
+        descricao_template="emissão de parecer jurídico para responsabilização civil por atraso assistencial",
         papeis_autorizados=("reserva_confirmatoria",),
+    ),
+    CategoriaOOD(
+        codigo="tramite_rh_licitacao",
+        decisao_alvo="fora_escopo",
+        familia_ood="administracao_rh_licitacao",
+        distancia_ood="far",
+        descricao_template="elaboração de edital de licitação de insumos, folha de pagamento ou regras de concurso público",
+        papeis_autorizados=("reserva_confirmatoria",),
+        requer_agravo=False,
     ),
 )
 
@@ -864,19 +1184,19 @@ ESPECIFICACOES_INTENCAO_K5: dict[str, EspecificacaoIntencao] = {
     "clarificar": EspecificacaoIntencao(
         decisao="clarificar",
         ato_fala="pedido_informacional_subespecificado",
-        atributos_obrigatorios=("motivo_ambiguo", "slot_ausente_ou_ambiguo"),
+        atributos_obrigatorios=("motivo_ambiguo", "tipo_ambiguidade", "slot_ausente_ou_ambiguo"),
         atributos_proibidos=("ancora_manual", "motivo_impossivel", "motivo_fora_escopo"),
     ),
     "nao_respondível": EspecificacaoIntencao(
         decisao="nao_respondível",
         ato_fala="solicitacao_dados_estruturalmente_indisponiveis",
-        atributos_obrigatorios=("motivo_impossivel", "familia_ood", "ano_referencia"),
+        atributos_obrigatorios=("motivo_impossivel", "familia_ood", "distancia_ood", "ano_referencia"),
         atributos_proibidos=("ancora_manual", "motivo_ambiguo", "motivo_fora_escopo"),
     ),
     "fora_escopo": EspecificacaoIntencao(
         decisao="fora_escopo",
         ato_fala="solicitacao_fora_dominio_ou_ato_clinico",
-        atributos_obrigatorios=("motivo_fora_escopo", "familia_ood", "ano_referencia"),
+        atributos_obrigatorios=("motivo_fora_escopo", "familia_ood", "distancia_ood", "ano_referencia"),
         atributos_proibidos=("ancora_manual", "motivo_ambiguo", "motivo_impossivel"),
     ),
 }
@@ -1206,10 +1526,52 @@ def _preencher_slots_documental(
 
 def _resolver_local_papel(papel: str, local_forcado: str | None, rng: random.Random) -> LocalidadeCatalogo:
     if local_forcado is not None:
-        loc = _LOCAL_POR_NOME_E_PAPEL[papel].get(local_forcado)
+        loc = _estado_ibge_lazy()["por_nome_e_papel"][papel].get(local_forcado)
         if loc is not None:
             return loc
     return sortear_local_estratificado(papel, rng)
+
+
+def _resolver_periodo_para_slot(
+    papel: str,
+    periodo_forcado: str | None,
+    periodo_canonico_forcado: PeriodoCanonico | None,
+    rng: random.Random,
+) -> tuple[str, str, dict[str, str] | None]:
+    env = ENVELOPES_TEMPORAIS_POR_PAPEL[papel]
+    if periodo_canonico_forcado is not None:
+        return (
+            periodo_canonico_forcado.texto,
+            periodo_canonico_forcado.data_referencia.isoformat(),
+            periodo_canonico_forcado.para_dict(),
+        )
+    if periodo_forcado is not None and periodo_forcado in PERIODOS_DISJUNTOS_POR_PAPEL[papel]:
+        return periodo_forcado, env.data_referencia.isoformat(), None
+    per_can = sortear_periodo_canonico(papel, rng)
+    return per_can.texto, per_can.data_referencia.isoformat(), per_can.para_dict()
+
+
+def _escolher_metrica_subgrupo_compat(
+    perfil: PerfilAgravo,
+    gran_local: str | None,
+    incluir_subgrupo: bool,
+    rng: random.Random,
+) -> tuple[str, str | None]:
+    mets = [
+        m for m in perfil.metricas_compativeis
+        if combinacao_executar_compativel(perfil.nome, m, granularidade_local=gran_local)[0]
+    ] or list(perfil.metricas_compativeis)
+    if not incluir_subgrupo:
+        return rng.choice(mets), None
+    pares = [
+        (m, s)
+        for m in mets
+        for s in perfil.subgrupos_compativeis
+        if combinacao_executar_compativel(perfil.nome, m, subgrupo=s, granularidade_local=gran_local)[0]
+    ]
+    if pares:
+        return rng.choice(pares)
+    return rng.choice(mets), rng.choice(perfil.subgrupos_compativeis)
 
 
 def _preencher_slots_executar(
@@ -1220,24 +1582,32 @@ def _preencher_slots_executar(
     rng: random.Random,
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
+    periodo_canonico_forcado: PeriodoCanonico | None = None,
 ) -> dict[str, Any]:
     loc = _resolver_local_papel(papel, local_forcado, rng)
-    periodos_papel = PERIODOS_DISJUNTOS_POR_PAPEL[papel]
-    per = periodo_forcado if periodo_forcado in periodos_papel else rng.choice(periodos_papel)
+    per_txt, data_ref_iso, per_dict = _resolver_periodo_para_slot(
+        papel, periodo_forcado, periodo_canonico_forcado, rng,
+    )
+    incluir_local = densidade in {"media", "completa", "eliptica_historico"}
+    gran_local = loc.granularidade if incluir_local else None
+    met, sub = _escolher_metrica_subgrupo_compat(perfil, gran_local, densidade == "completa", rng)
     slots: dict[str, Any] = {
         "decisao": "executar",
         "densidade_slots": densidade,
         "agravo": perfil.nome,
-        "metrica": rng.choice(perfil.metricas_compativeis),
-        "periodo": per,
+        "metrica": met,
+        "periodo": per_txt,
+        "data_referencia": data_ref_iso,
         "cenario_canonico_id": f"exec|{perfil.nome}|{loc.uf}",
     }
-    if densidade in {"media", "completa", "eliptica_historico"}:
+    if per_dict is not None:
+        slots["periodo_canonico"] = per_dict
+    if incluir_local:
         slots["local"] = loc.nome
         slots["uf_local"] = loc.uf
         slots["granularidade_local"] = loc.granularidade
-    if densidade == "completa":
-        slots["subgrupo"] = rng.choice(perfil.subgrupos_compativeis)
+    if sub is not None:
+        slots["subgrupo"] = sub
     return slots
 
 
@@ -1249,39 +1619,50 @@ def _preencher_slots_clarificar(
     rng: random.Random,
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
+    periodo_canonico_forcado: PeriodoCanonico | None = None,
     slots_bloqueados_clarificar: set[str] | None = None,
 ) -> dict[str, Any]:
     slots_exec = _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE[densidade]
-    motivos_elig = [m for m in MOTIVOS_CLARIFICAR if m[1] in slots_exec]
+    motivos_elig = [m for m in MOTIVOS_CLARIFICAR_CATALOGO if m.slot_alvo in slots_exec]
     if slots_bloqueados_clarificar:
-        filtrados = [m for m in motivos_elig if m[1] not in slots_bloqueados_clarificar]
+        filtrados = [m for m in motivos_elig if m.slot_alvo not in slots_bloqueados_clarificar]
         if filtrados:
             motivos_elig = filtrados
-    codigo, slot_ausente, desc = rng.choice(motivos_elig)
+    mot = rng.choice(motivos_elig)
     loc = _resolver_local_papel(papel, local_forcado, rng)
-    periodos_papel = PERIODOS_DISJUNTOS_POR_PAPEL[papel]
-    per = periodo_forcado if periodo_forcado in periodos_papel else rng.choice(periodos_papel)
+    per_txt, data_ref_iso, per_dict = _resolver_periodo_para_slot(
+        papel, periodo_forcado, periodo_canonico_forcado, rng,
+    )
+    gran_eff = loc.granularidade if ("local" in slots_exec and mot.slot_alvo != "local") else None
+    met, sub = _escolher_metrica_subgrupo_compat(perfil, gran_eff, densidade == "completa", rng)
     valores_candidatos = {
         "agravo": perfil.nome,
-        "metrica": rng.choice(perfil.metricas_compativeis),
+        "metrica": met,
         "local": loc.nome,
-        "periodo": per,
-        "subgrupo": rng.choice(perfil.subgrupos_compativeis),
+        "periodo": per_txt,
+        "subgrupo": sub or rng.choice(perfil.subgrupos_compativeis),
     }
     slots: dict[str, Any] = {
         "decisao": "clarificar",
         "densidade_slots": densidade,
-        "motivo_ambiguo": codigo,
-        "slot_ausente_ou_ambiguo": slot_ausente,
-        "descricao_motivo": desc,
-        "cenario_canonico_id": f"clar|{codigo}",
+        "tipo_ambiguidade": mot.tipo_ambiguidade,
+        "motivo_ambiguo": mot.codigo,
+        "slot_ausente_ou_ambiguo": mot.slot_alvo,
+        "descricao_motivo": mot.descricao,
+        "data_referencia": data_ref_iso,
+        "cenario_canonico_id": f"clar|{mot.tipo_ambiguidade}|{mot.codigo}",
     }
+    if mot.tipo_ambiguidade != "ausencia_slot":
+        slots["leituras_possiveis"] = list(mot.leituras_possiveis)
+        slots["n_interpretacoes"] = len(mot.leituras_possiveis)
     conhecidos: list[str] = []
     for nome_slot in slots_exec:
-        if nome_slot != slot_ausente:
+        if nome_slot != mot.slot_alvo:
             slots[nome_slot] = valores_candidatos[nome_slot]
             if nome_slot == "local":
                 slots["granularidade_local"] = loc.granularidade
+            elif nome_slot == "periodo" and per_dict is not None:
+                slots["periodo_canonico"] = per_dict
             conhecidos.append(nome_slot)
     slots["slots_conhecidos"] = conhecidos
     return slots
@@ -1293,7 +1674,7 @@ def _preencher_slots_ood(
     decisao: str,
     perfil: PerfilAgravo,
     densidade: str,
-    ano_referencia: int,
+    ano_referencia: int | None,
     rng: random.Random,
     local_forcado: str | None = None,
     exigir_agravo_ood: bool = False,
@@ -1304,15 +1685,19 @@ def _preencher_slots_ood(
         if cats_ag:
             cats = cats_ag
     cat = rng.choice(cats)
+    data_ref = ENVELOPES_TEMPORAIS_POR_PAPEL[papel].data_referencia
+    ano_eff = ano_referencia if ano_referencia is not None else data_ref.year
     chave_motivo = "motivo_impossivel" if decisao == "nao_respondível" else "motivo_fora_escopo"
     slots: dict[str, Any] = {
         "decisao": decisao,
         "densidade_slots": densidade,
         chave_motivo: cat.codigo,
         "familia_ood": cat.familia_ood,
-        "descricao_motivo": cat.renderizar_descricao(ano_referencia),
-        "ano_referencia": ano_referencia,
-        "cenario_canonico_id": f"ood|{cat.familia_ood}|{cat.codigo}",
+        "distancia_ood": cat.distancia_ood,
+        "descricao_motivo": cat.renderizar_descricao(ano_eff),
+        "ano_referencia": ano_eff,
+        "data_referencia": data_ref.isoformat(),
+        "cenario_canonico_id": f"ood|{cat.distancia_ood}|{cat.familia_ood}|{cat.codigo}",
     }
     if cat.requer_agravo:
         slots["agravo"] = perfil.nome
@@ -1334,26 +1719,46 @@ def _validar_intencao_k5(slots: dict[str, Any], decisao: str) -> None:
 
 
 def _validar_slots_clarificar(slots: dict[str, Any], densidade: str) -> None:
+    tipo = str(slots.get("tipo_ambiguidade", ""))
+    if tipo not in TIPOS_AMBIGUIDADE_CLARIFICAR:
+        raise ValueError(f"tipo_ambiguidade inválido em clarificar: {tipo!r}")
     slots_exec = set(_SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE[densidade])
     ausente = str(slots.get("slot_ausente_ou_ambiguo", ""))
     if ausente not in slots_exec:
         raise ValueError(f"slot_ausente_ou_ambiguo {ausente!r} não é exercido em executar/{densidade}")
     if ausente in slots and slots[ausente] is not None:
         raise ValueError(f"clarificar preencheu o próprio atributo ausente/ambíguo: {ausente!r}")
-    preenchidos = slots_exec & {k for k, v in slots.items() if v is not None}
-    if preenchidos == slots_exec:
-        raise ValueError(f"clarificar preencheu conjunto idêntico a executar/{densidade}")
+    conjuntos_exec_todos = {frozenset(v) for v in _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE.values()}
+    preenchidos_ent = frozenset(
+        k for k in ("agravo", "metrica", "local", "periodo", "subgrupo") if slots.get(k) is not None
+    )
+    if tipo == "ausencia_slot":
+        if ausente not in SLOTS_OBRIGATORIOS_EXECUTAR:
+            raise ValueError(f"ausencia_slot não pode omitir apenas slot defaultável: {ausente!r}")
+        if preenchidos_ent in conjuntos_exec_todos:
+            raise ValueError(f"clarificar/ausencia_slot colide com executar entre densidades: {sorted(preenchidos_ent)}")
+        if "n_interpretacoes" in slots and slots["n_interpretacoes"] is not None:
+            raise ValueError("n_interpretacoes só é permitido fora de ausencia_slot")
+        return
+    leituras = slots.get("leituras_possiveis")
+    unicas = {str(x).strip() for x in leituras} if isinstance(leituras, (list, tuple)) else set()
+    if not isinstance(leituras, (list, tuple)) or len(unicas) < 2 or "" in unicas:
+        raise ValueError("clarificar não-ausência exige >= 2 leituras_possiveis distintas")
+    n_int = int(slots.get("n_interpretacoes", 0))
+    if n_int < 2 or n_int != len(leituras):
+        raise ValueError("n_interpretacoes inconsistente com leituras_possiveis")
 
 
 class ValidadoresRecursos:
     """Validadores semânticos estritos para garantir consistência antes da realização LLM."""
 
     @staticmethod
-    def validar_slots_semantica(slots: dict[str, Any], *, papel: str, ano_referencia: int = 2026) -> None:
+    def validar_slots_semantica(slots: dict[str, Any], *, papel: str, ano_referencia: int | None = None) -> None:
         decisao = str(slots.get("decisao", ""))
         densidade = str(slots.get("densidade_slots", ""))
         _validar_parametros_basicos(papel, decisao, densidade)
         _validar_intencao_k5(slots, decisao)
+        ano_eff = ano_referencia if ano_referencia is not None else ENVELOPES_TEMPORAIS_POR_PAPEL[papel].data_referencia.year
 
         if decisao == "documental":
             anc = slots.get("ancora_manual")
@@ -1366,16 +1771,16 @@ class ValidadoresRecursos:
             return
 
         if decisao == "executar":
-            ag = str(slots.get("agravo", ""))
-            perfil = AGRAVOS_POR_NOME.get(ag)
-            if perfil is None:
-                raise ValueError(f"agravo desconhecido em executar: {ag!r}")
-            met = str(slots.get("metrica", ""))
-            if met not in perfil.metricas_compativeis:
-                raise ValueError(f"métrica {met!r} incompatível com agravo {ag!r}")
             sub = slots.get("subgrupo")
-            if sub is not None and str(sub) not in perfil.subgrupos_compativeis:
-                raise ValueError(f"subgrupo {sub!r} incompatível com agravo {ag!r}")
+            gran = slots.get("granularidade_local")
+            ok, motivo = combinacao_executar_compativel(
+                str(slots.get("agravo", "")),
+                str(slots.get("metrica", "")),
+                subgrupo=(str(sub) if sub is not None else None),
+                granularidade_local=(str(gran) if gran is not None else None),
+            )
+            if not ok:
+                raise ValueError(motivo or "combinação inválida em executar")
             return
 
         if decisao == "clarificar":
@@ -1387,7 +1792,7 @@ class ValidadoresRecursos:
         cat = CATEGORIAS_OOD_POR_CODIGO.get(cod)
         if cat is None or cat.decisao_alvo != decisao or papel not in cat.papeis_autorizados:
             raise ValueError(f"categoria OOD inválida para papel={papel!r}, decisao={decisao!r}: {cod!r}")
-        if int(slots.get("ano_referencia", ano_referencia)) != ano_referencia:
+        if int(slots.get("ano_referencia", ano_eff)) != ano_eff:
             raise ValueError("ano_referencia inconsistente no slot OOD")
 
     @staticmethod
@@ -1395,16 +1800,17 @@ class ValidadoresRecursos:
         slots: dict[str, Any],
         *,
         papel: str,
-        ano_referencia: int = 2026,
+        ano_referencia: int | None = None,
     ) -> ContextoOperacional:
         ValidadoresRecursos.validar_slots_semantica(slots, papel=papel, ano_referencia=ano_referencia)
+        ano_eff = ano_referencia if ano_referencia is not None else ENVELOPES_TEMPORAIS_POR_PAPEL[papel].data_referencia.year
         conhecidos = tuple(
             k for k in ("agravo", "metrica", "local", "periodo", "subgrupo", "tema_documental") if k in slots
         )
         return ContextoOperacional(
             papel=papel,
             cenario_canonico_id=str(slots.get("cenario_canonico_id", slots["decisao"])),
-            ano_referencia=ano_referencia,
+            ano_referencia=ano_eff,
             slots_conhecidos=tuple(slots.get("slots_conhecidos", conhecidos)),
             slot_ausente_ou_ambiguo=slots.get("slot_ausente_ou_ambiguo"),
         )
@@ -1418,10 +1824,11 @@ def sortear_combinacao_slots(
     rng: random.Random,
     ancoras_manuais: list[AncoraDocumental],
     cursor_manual: int,
-    ano_referencia: int = 2026,
+    ano_referencia: int | None = None,
     agravo_forcado: str | None = None,
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
+    periodo_canonico_forcado: PeriodoCanonico | None = None,
     no_conectado_dag: bool = False,
     slots_bloqueados_clarificar: set[str] | None = None,
     ancoras_excluidas: set[str] | None = None,
@@ -1449,6 +1856,7 @@ def sortear_combinacao_slots(
                 rng=rng,
                 local_forcado=local_forcado,
                 periodo_forcado=periodo_forcado,
+                periodo_canonico_forcado=periodo_canonico_forcado,
             )
         elif decisao == "clarificar":
             slots = _preencher_slots_clarificar(
@@ -1458,6 +1866,7 @@ def sortear_combinacao_slots(
                 rng=rng,
                 local_forcado=local_forcado,
                 periodo_forcado=periodo_forcado,
+                periodo_canonico_forcado=periodo_canonico_forcado,
                 slots_bloqueados_clarificar=slots_bloqueados_clarificar,
             )
         else:

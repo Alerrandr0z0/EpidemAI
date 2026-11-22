@@ -40,7 +40,7 @@ def extrair_componentes_v6(caminho_v6: Path) -> tuple[list[AnotacaoNLU], list[di
     """Lê anotações v6 K4 e explode seus componentes mantendo metadados de família."""
     anotacoes: list[AnotacaoNLU] = []
     componentes: list[dict[str, Any]] = []
-    for linha in Path(caminho_v6).read_text(encoding="utf-8").splitlines():
+    for linha in Path(caminho_v6).read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"):
         if not linha.strip():
             continue
         anot = AnotacaoNLU.model_validate_json(linha)
@@ -229,7 +229,7 @@ def _ingerir_logs_subagentes_e2a(
             log_p = log_p.with_name("transcript.jsonl")
         if not log_p.is_file():
             continue
-        for linha in log_p.read_text(encoding="utf-8").splitlines():
+        for linha in log_p.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"):
             if not linha.strip():
                 continue
             step = json.loads(linha)
@@ -264,7 +264,7 @@ def consolidar_cache_revisoes_cegas(
             reg["fontes"].append(fonte)
 
     if cache_saida.is_file():
-        for linha in cache_saida.read_text(encoding="utf-8").splitlines():
+        for linha in cache_saida.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"):
             if linha.strip():
                 item = json.loads(linha)
                 registros[item["chave"]] = item

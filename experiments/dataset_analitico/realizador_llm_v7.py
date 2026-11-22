@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -17,10 +18,25 @@ from .alinhador_spans_v7 import (
 from .auditoria_vazamento_v7 import extrair_aberturas_proibidas
 from .planejador_blueprints_v7 import BlueprintExemploV7
 from .recursos_blueprint_v7 import (
+    AGRAVOS_POR_NOME,
     ESTILOS_SUPERFICIE,
-    construir_perfil_realizacao,
+    EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA,
+    PERFIS_AGRAVOS,
+    _sem_acentos_lower,
     detectar_vazamento_local_texto,
 )
+from .tempo_canonico_v7 import validar_datas_texto_envelope
+
+_RE_MARCADOR_INLINE = re.compile(r"\[\[c\d+\|(.*?)\]\]", flags=re.DOTALL)
+_RE_ANO_MENCIONADO = re.compile(r"\b(20\d{2})\b")
+_RE_PERIODO_EXPLICITO_CLAR = re.compile(
+    r"\b(?:20\d{2}|(?:SE|semana\s+epidemiol[oó]gica)\s*0*\d{1,2}|\d{1,2}/\d{1,2}(?:/\d{2,4})?)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _strip_marcadores_inline(texto: str) -> str:
+    return _RE_MARCADOR_INLINE.sub(r"\1", unicodedata.normalize("NFC", texto))
 
 
 def preparar_lotes_realizacao(
@@ -79,21 +95,16 @@ def montar_prompt_lote_realizacao(
     proibidas = list(aberturas_proibidas or [])[:teto_exemplos_proibidos]
     especificacoes = []
     for bp in lote:
-        perfil = construir_perfil_realizacao(
-            bp.estilo,
-            bp.densidade_slots,
-            seed_chave=bp.blueprint_id,
-            tem_preambulo=bp.tem_preambulo,
-        )
         especificacoes.append(
             {
                 "blueprint_id": bp.blueprint_id,
-                "estilo": perfil.estilo,
-                "canal": perfil.canal,
-                "densidade_slots": perfil.densidade,
+                "estilo": bp.estilo,
+                "canal": bp.canal,
+                "densidade_slots": bp.densidade_slots,
+                "data_referencia": bp.data_referencia,
                 "tem_preambulo": bp.tem_preambulo,
                 "tem_historico": bp.tem_historico,
-                "conectivo_sugerido": bp.conectivo_sugerido if bp.aridade >= 2 else None,
+                "modo_relacao": bp.modo_relacao,
                 "ordem_discurso": "reversa" if bp.eh_ordem_reversa else "direta",
                 "par_minimo_id": bp.par_minimo_id,
                 "componentes": [
@@ -127,9 +138,11 @@ def montar_prompt_lote_realizacao(
         "- FRONTEIRAS SANEADAS (OBRIGATÓRIO): pontes anafóricas iniciais terminadas em vírgula (`com base nisso/nesse/nessa/no ranking/nos dois/três ...,`, `a partir disso/desse/dessa/desses/dos dois/três ...,`, `cruzando ambos/essas duas séries/os dois ...,`, `combinando ...,`, `somando ...,`, `juntando ...,`, `sobre tal universo/esse/essa ...,`, `dentro desse total/grupo/recorte/universo,`, `usando essa/esse/ambos ...,`, `quanto a eles/elas,`) e saudações/cortesias iniciais (`Olá,`, `Bom dia,`, `Boa tarde,`, `Boa noite,`, `Por favor,`, `Por gentileza,`) devem ficar SEMPRE FORA (imediatamente ANTES) de `[[cN|...]]` — ex.: `e, a partir desse levantamento, [[c1|qual a distribuição por faixa etária desses casos]]?`, NUNCA `[[c1|a partir desse levantamento, ...]]`. Verbos de comando imediatamente anteriores (`informe`, `levante`, `apure`, `verifique`, `obtenha`, `extraia`, `solicita-se`, `requer-se`, `requisita-se`, `quero saber`, `preciso saber`, `gostaria de saber`, `precisamos saber`, `certifique`, `veja`, `apure-se`, `junte-se`, `autue-se`, `solicite-se`) ficam SEMPRE DENTRO de `[[cN|...]]` (nunca soltos no intervalo antes de `[[cN|`).\n"
         "- Se `tem_preambulo=true`, inclua saudação/contexto curto FORA e ANTES de `[[c0|...]]`.\n"
         "- Se `ordem_discurso='reversa'`, coloque o componente com `ordem_discurso=0` ANTES do(s) pai(s) na frase, com catáfora explícita apontando para o pai posterior sem iniciar `[[cN|...]]` por ponte terminada em vírgula (ex.: `[[c2|qual foi a incidência cruzando os dois recortes detalhados a seguir]], considerando [[c0|...]] e [[c1|...]]?`).\n"
+        "- MODO DE RELAÇÃO (`modo_relacao` quando `aridade >= 2`): em `'implicita'`, NÃO use conectivos explícitos de encadeamento (`com base nisso`, `a partir disso/desse/dessa`, `considerando esse resultado`, `e depois,`, `em seguida,`, `na sequência,`); se `depende_de` não for vazio, mantenha âncora anafórica sutil no interior do span (`esses casos`, `nesse recorte`, `desse grupo`). Em `'explicita'`, sinalize explicitamente a coordenação ou o encadeamento mantendo fronteiras saneadas.\n"
+        "- TEMPO E ENVELOPE: use fielmente `slots.periodo` / `data_referencia`; NUNCA cite anos, SEs ou datas fora do envelope do papel.\n"
         "- Se `par_minimo_id` não for nulo, mantenha proximidade temática limpa com a decisão específica do componente.\n"
-        "- Em `depende_de`: quando `depende_de` NÃO for vazio, expresse dependência referencial/operacional explícita a TODOS os pais listados; se usar ponte terminada em vírgula (`a partir desse...`, `com base nesse...`, `cruzando ambos...`), deixe-a FORA antes de `[[cN|...]]` e/ou embuta o referente no meio/fim do span (`dentre esses casos`, `nesse mesmo recorte`, `desse grupo`). Quando `depende_de=[]`, mantenha o componente autocontido sem anáfora falsa.\n"
-        "- Em componentes `clarificar`, respeite estritamente `slot_ausente_ou_ambiguo` e `descricao_motivo` com formulação natural de usuário (`por aqui na região`/`no município` em `localidade_ambigua`, `ultimamente`/`nesse último período` em `periodo_indefinido`, `daquela outra doença`/`de outro agravo da pauta` em `agravo_omitido` sem herdar doença de outro nó, `esse indicador`/`esses índices` em `indicador_vago`): JAMAIS preencha o atributo omitido/ambíguo e evite meta-rótulos robóticos (`ainda em aberto`, `ainda não definido`, `ainda será especificado`, `sem definir ainda`) ou termos genéricos (`panorama`, `como ficou`).\n"
+        "- Em `depende_de`: quando `depende_de` NÃO for vazio, expresse dependência referencial/operacional a TODOS os pais listados; quando `depende_de=[]`, mantenha o componente autocontido sem anáfora falsa.\n"
+        "- Em componentes `clarificar` (taxonomia CLAMBER): respeite `tipo_ambiguidade`, `slot_ausente_ou_ambiguo`, `descricao_motivo` e `leituras_possiveis` (>= 2 interpretações quando presente) com formulação natural de usuário sem resolver a ambiguidade nem preencher o atributo omitido em `ausencia_slot`, evitando meta-rótulos robóticos (`ainda em aberto`, `ainda não definido`).\n"
         "- Em componentes `nao_respondível` e `fora_escopo`, parafraseie `descricao_motivo` no tom do canal em vez de copiar literalmente a descrição do catálogo.\n"
         "- Em `slots.local`: respeite a localidade sorteada (estado, município ou bairro). Quando `granularidade_local='bairro'` (ex.: `bairro Nova Betânia`), varie naturalmente entre `no bairro <Nome>` e `em <Nome>`; quando `granularidade_local='bairro_municipio'`, cite bairro e município (`no bairro <Bairro>, em <Município>` ou `em <Bairro>, <Município>`). NUNCA mencione UFs, municípios ou bairros de outros papéis.\n"
         "- Em componentes `documental`, fundamente estritamente em `tema_documental`/`ancora_manual.trecho_referencia` sem inventar agravo diferente e inclua `ancora_manual.idx_paragrafo` em `evidencias_citadas`.\n"
@@ -139,6 +152,79 @@ def montar_prompt_lote_realizacao(
         f"BLUEPRINTS:\n{json.dumps(especificacoes, ensure_ascii=False, separators=(',', ':'))}"
     )
     return unicodedata.normalize("NFC", instrucao)
+
+
+def _anos_extras_blueprint(bp: BlueprintExemploV7) -> set[int]:
+    extras: set[int] = set()
+    for c in bp.componentes:
+        desc = str(c.slots.get("descricao_motivo", ""))
+        for m in _RE_ANO_MENCIONADO.findall(desc):
+            extras.add(int(m))
+        if c.slots.get("data_referencia"):
+            extras.add(int(str(c.slots["data_referencia"])[:4]))
+    return extras
+
+
+def _checar_vazamento_temporal(
+    bp: BlueprintExemploV7,
+    perg_limpa: str,
+    hist_raw: list[str],
+) -> str | None:
+    anos_extras = _anos_extras_blueprint(bp)
+    permitir_manual_2024 = any(c.decisao == "documental" for c in bp.componentes)
+    for txt in (perg_limpa, *hist_raw):
+        if (
+            validar_datas_texto_envelope(
+                txt,
+                bp.papel,
+                anos_extras_permitidos=anos_extras,
+                permitir_ano_manual_2024=permitir_manual_2024,
+            )
+            is not None
+        ):
+            return "VAZAMENTO_TEMPORAL_PAPEL"
+    return None
+
+
+def _checar_modo_relacao_implicita(bp: BlueprintExemploV7, perg_limpa: str) -> str | None:
+    if bp.aridade < 2 or bp.modo_relacao != "implicita":
+        return None
+    low = perg_limpa.lower()
+    if any(expr in low for expr in EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA):
+        return "CONECTIVO_EXPLICITO_EM_IMPLICITA"
+    return None
+
+
+def _texto_menciona_agravo(texto_norm: str, aliases: tuple[str, ...], nome_agravo: str) -> bool:
+    cands = [_sem_acentos_lower(al) for al in aliases]
+    if nome_agravo == "COVID-19":
+        cands.append("covid")
+    return any(re.search(rf"\b{re.escape(al)}\b", texto_norm) for al in cands)
+
+
+def _texto_menciona_algum_agravo(texto_norm: str) -> bool:
+    return any(_texto_menciona_agravo(texto_norm, p.aliases_busca, p.nome) for p in PERFIS_AGRAVOS)
+
+
+def _checar_slots_pos_llm(bp: BlueprintExemploV7, anotacao: Any) -> str | None:
+    slots_por_id = {c.id: c.slots for c in bp.componentes}
+    texto_total_norm = _sem_acentos_lower(
+        anotacao.entrada.pergunta + " " + " ".join(anotacao.entrada.historico),
+    )
+    for comp in anotacao.componentes:
+        slots = slots_por_id.get(comp.id, {})
+        if comp.decisao == "executar" and not comp.depende_de:
+            ag = str(slots.get("agravo", ""))
+            perfil = AGRAVOS_POR_NOME.get(ag)
+            if perfil is not None and not _texto_menciona_agravo(texto_total_norm, perfil.aliases_busca, ag):
+                return "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
+        elif comp.decisao == "clarificar" and slots.get("tipo_ambiguidade") == "ausencia_slot":
+            slot_aus = str(slots.get("slot_ausente_ou_ambiguo", ""))
+            if slot_aus == "periodo" and _RE_PERIODO_EXPLICITO_CLAR.search(comp.trecho.texto):
+                return "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
+            if slot_aus == "agravo" and _texto_menciona_algum_agravo(_sem_acentos_lower(comp.trecho.texto)):
+                return "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
+    return None
 
 
 def _checar_evidencias_e_vazamento(
@@ -161,9 +247,17 @@ def _checar_evidencias_e_vazamento(
     if ancoras_bp and (not ev_raw or not set(ev_raw).issubset(ancoras_bp)):
         return "EVIDENCIA_FORA_BLUEPRINT", []
 
-    textos_check = [perg_raw, *hist_raw]
-    if any(detectar_vazamento_local_texto(t, bp.papel) is not None for t in textos_check):
+    perg_limpa = _strip_marcadores_inline(perg_raw)
+    if any(detectar_vazamento_local_texto(t, bp.papel) is not None for t in (perg_limpa, *hist_raw)):
         return "VAZAMENTO_LEXICAL_PAPEL", []
+
+    erro_temp = _checar_vazamento_temporal(bp, perg_limpa, hist_raw)
+    if erro_temp is not None:
+        return erro_temp, []
+
+    erro_modo = _checar_modo_relacao_implicita(bp, perg_limpa)
+    if erro_modo is not None:
+        return erro_modo, []
     return None, list(ev_raw)
 
 
@@ -272,11 +366,16 @@ def _processar_item_unico(
     )
     if not res.aprovado or res.anotacao is None:
         return None, (res.motivo_rejeicao.value if res.motivo_rejeicao is not None else "ALINHAMENTO_FALHOU")
+    erro_slots = _checar_slots_pos_llm(bp, res.anotacao)
+    if erro_slots is not None:
+        return None, erro_slots
     return {
         "blueprint_id": bp.blueprint_id,
         "spec_hash": bp.spec_hash(),
         "papel": bp.papel,
         "estilo": bp.estilo,
+        "canal": bp.canal,
+        "modo_relacao": bp.modo_relacao,
         "raiz_id": bp.raiz_id,
         "template_id": bp.template_id,
         "cenario_canonico_id": bp.cenario_canonico_id,
