@@ -1,0 +1,347 @@
+"""Testes da Fase 0 do ADR-007 (contrato experimental, MILP, partições NFC/DAG, cobertura e descontaminação)."""
+
+from __future__ import annotations
+
+import json
+import os
+import unicodedata
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from dataset_analitico.auditoria_vazamento_v7 import (
+    calcular_ic_wilson_95,
+    calcular_metricas_diversidade_v7,
+    descontaminar_particoes_v7,
+    executar_shortcut_probe,
+    extrair_aberturas_proibidas,
+    mascarar_esqueleto_sintatico,
+)
+from dataset_analitico.cobertura_nlu_v7 import validar_cobertura_v7
+from dataset_analitico.particoes_nlu_v7 import (
+    PAPEIS_V7,
+    validar_corpus_v7,
+    validar_particoes_v7,
+)
+from dataset_analitico.schema_desenho_v7 import (
+    DECISOES_K5,
+    DesenhoExperimentalV7,
+    carregar_e_validar_desenho,
+    derivar_tabela_viabilidade_3d,
+    resolver_plano_testemunha_papel,
+    verificar_plano_testemunha_papel,
+)
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
+
+
+def _fazer_anotacao(
+    item_id: str,
+    familia_id: str,
+    pergunta: str,
+    decisao: str = "executar",
+    *,
+    num_comps: int = 1,
+    deps_custom: list[list[str]] | None = None,
+    historico: list[str] | None = None,
+    preambulo: str = "",
+) -> AnotacaoNLU:
+    prefixo = preambulo if preambulo else ""
+    segmentos = [f"{pergunta} parte {i}" for i in range(num_comps)]
+    corpo = " e ".join(segmentos)
+    texto_completo = unicodedata.normalize("NFC", f"{prefixo}{corpo}")
+    comps: list[ComponenteNLU] = []
+    pos = len(unicodedata.normalize("NFC", prefixo))
+    for i, seg in enumerate(segmentos):
+        seg_nfc = unicodedata.normalize("NFC", seg)
+        deps = deps_custom[i] if deps_custom is not None else ([] if i == 0 else [f"c{i - 1}"])
+        comps.append(
+            ComponenteNLU(
+                id=f"c{i}",
+                trecho=Trecho(fonte="pergunta", inicio=pos, fim=pos + len(seg_nfc), texto=seg_nfc),
+                decisao=decisao,
+                depende_de=deps,
+            ),
+        )
+        pos += len(seg_nfc) + 3
+    return AnotacaoNLU(
+        versao="2.0.0",
+        id=item_id,
+        familia_id=familia_id,
+        entrada=EntradaNLU(pergunta=texto_completo, historico=[unicodedata.normalize("NFC", h) for h in (historico or [])]),
+        componentes=comps,
+        esclarecimento=None,
+    )
+
+
+def _prov_nativa(item_id: str, familia_id: str, raiz_id: str, template_id: str, origem_dado: str = "v7_sintese_manual") -> dict:
+    return {
+        "id": item_id,
+        "familia_id": familia_id,
+        "origem": "sintetico_v7",
+        "raiz_id": raiz_id,
+        "template_id": template_id,
+        "origem_dado": origem_dado,
+        "metodo_validacao": "nli_cruzado_local",
+        "revisao_humana": False,
+        "evidencia_revisao": {"autor": "gerador_a", "revisor": "juiz_local_bc"},
+    }
+
+
+def _corpus_base_minimo() -> tuple[dict[str, list[AnotacaoNLU]], dict[str, dict]]:
+    anots: dict[str, list[AnotacaoNLU]] = {p: [] for p in PAPEIS_V7}
+    provs: dict[str, dict] = {}
+    for p in PAPEIS_V7:
+        for i, dec in enumerate(DECISOES_K5):
+            iid = f"{p}_{i}"
+            fid = f"fam_{p}_{i}"
+            anot = _fazer_anotacao(iid, fid, f"Pergunta {p} {i}", decisao=dec, num_comps=(i % 3) + 1)
+            anots[p].append(anot)
+            provs[iid] = _prov_nativa(iid, fid, f"raiz_{p}_{i}", f"tpl_{p}_{i % 2}")
+    return anots, provs
+
+
+def test_schema_desenho_e_milp_3d_estoque_zero_e_restrito() -> None:
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    tabela = derivar_tabela_viabilidade_3d()
+    assert tabela == {
+        1: ("unico",),
+        2: ("independente", "linear"),
+        3: ("independente", "linear", "convergente", "divergente", "misto"),
+        4: ("independente", "linear", "convergente", "divergente", "misto"),
+    }
+
+    with pytest.raises(Exception):
+        DesenhoExperimentalV7.model_validate({**desenho.model_dump(), "campo_desconhecido": 123})
+
+    for nome, spec in desenho.particoes_planejadas.items():
+        plano = resolver_plano_testemunha_papel(nome, spec, desenho, estoque_v6_por_celula={})
+        verificar_plano_testemunha_papel(plano, spec, estoque_v6_por_celula={}, permite_legado=False)
+
+    estoque_parcial = {("executar", 1, "unico"): 60, ("clarificar", 2, "linear"): 40}
+    plano_treino = resolver_plano_testemunha_papel(
+        "treino", desenho.particoes_planejadas["treino"], desenho, estoque_v6_por_celula=estoque_parcial,
+    )
+    verificar_plano_testemunha_papel(plano_treino, desenho.particoes_planejadas["treino"], estoque_v6_por_celula=estoque_parcial)
+    cel_exec_1 = next(a for a in plano_treino["alocacoes"] if a["decisao"] == "executar" and a["aridade"] == 1)
+    assert 1 <= cel_exec_1["v6_legado"] <= 60
+    assert cel_exec_1["v7_sintese"] >= 1
+
+    plano_invalido = {
+        **plano_treino,
+        "alocacoes": [*plano_treino["alocacoes"], {"decisao": "executar", "aridade": 2, "topologia": "misto", "v6_legado": 0, "v7_sintese": 1, "total": 1}],
+    }
+    with pytest.raises(ValueError, match="celula impossivel"):
+        verificar_plano_testemunha_papel(
+            plano_invalido,
+            desenho.particoes_planejadas["treino"],
+            estoque_v6_por_celula=estoque_parcial,
+        )
+
+
+def test_particoes_rejeita_nfd_ciclo_dep_ausente_duplicata_e_hardlink(tmp_path: Path) -> None:
+    anots, provs = _corpus_base_minimo()
+    rel = validar_corpus_v7(anots, proveniencias=provs)
+    assert "executar|1|unico" in rel["distribuicoes"]["treino"]["celulas_3d"]
+
+    # NFD (decomposed accent) rejected
+    anots_nfd, provs_nfd = _corpus_base_minimo()
+    texto_nfd = unicodedata.normalize("NFD", "Óbitos por SRAG em São Paulo")
+    anots_nfd["treino"][0] = AnotacaoNLU(
+        versao="2.0.0",
+        id="treino_0",
+        familia_id="fam_treino_0",
+        entrada=EntradaNLU(pergunta=texto_nfd, historico=[]),
+        componentes=[ComponenteNLU(id="c0", trecho=Trecho(fonte="pergunta", inicio=0, fim=len(texto_nfd), texto=texto_nfd), decisao="executar", depende_de=[])],
+        esclarecimento=None,
+    )
+    with pytest.raises(ValueError, match="Unicode NFC"):
+        validar_corpus_v7(anots_nfd, proveniencias=provs_nfd)
+
+    # DAG cycle rejected before pos[dep] (constructed bypassing Pydantic to test particoes validator)
+    anots_ciclo, provs_ciclo = _corpus_base_minimo()
+    base_c = _fazer_anotacao("treino_1", "fam_treino_1", "C", decisao="clarificar", num_comps=2, deps_custom=[[], ["c0"]])
+    comps_ciclo = [
+        ComponenteNLU.model_construct(**{**base_c.componentes[0].model_dump(), "trecho": base_c.componentes[0].trecho, "depende_de": ["c1"]}),
+        base_c.componentes[1],
+    ]
+    anots_ciclo["treino"][1] = AnotacaoNLU.model_construct(
+        versao="2.0.0", id="treino_1", familia_id="fam_treino_1",
+        entrada=base_c.entrada, componentes=comps_ciclo, esclarecimento=None,
+    )
+    with pytest.raises(ValueError, match="ciclo"):
+        validar_corpus_v7(anots_ciclo, proveniencias=provs_ciclo)
+
+    # Missing dep ID rejected
+    anots_dep, provs_dep = _corpus_base_minimo()
+    comps_dep = [
+        base_c.componentes[0],
+        ComponenteNLU.model_construct(**{**base_c.componentes[1].model_dump(), "trecho": base_c.componentes[1].trecho, "depende_de": ["c99"]}),
+    ]
+    anots_dep["treino"][1] = AnotacaoNLU.model_construct(
+        versao="2.0.0", id="treino_1", familia_id="fam_treino_1",
+        entrada=base_c.entrada, componentes=comps_dep, esclarecimento=None,
+    )
+    with pytest.raises(ValueError, match="dependência inválida"):
+        validar_corpus_v7(anots_dep, proveniencias=provs_dep)
+
+    # Superficial intra-partition duplicate rejected
+    anots_dup, provs_dup = _corpus_base_minimo()
+    dup = _fazer_anotacao("treino_extra", "fam_treino_extra", "P", decisao="executar", num_comps=1)
+    anots_dup["treino"][0] = _fazer_anotacao("treino_0", "fam_treino_0", "P", decisao="executar", num_comps=1)
+    anots_dup["treino"].append(AnotacaoNLU.model_validate({**dup.model_dump(), "entrada": anots_dup["treino"][0].entrada.model_dump(), "componentes": anots_dup["treino"][0].componentes}))
+    provs_dup["treino_extra"] = _prov_nativa("treino_extra", "fam_treino_extra", "raiz_extra", "tpl_extra")
+    with pytest.raises(ValueError, match="entrada superficial duplicada"):
+        validar_corpus_v7(anots_dup, proveniencias=provs_dup)
+
+    # Orthogonal provenance invalid value rejected
+    anots_prov, provs_bad = _corpus_base_minimo()
+    provs_bad["treino_0"]["origem_dado"] = "origem_inventada"
+    with pytest.raises(ValueError, match="origem_dado"):
+        validar_corpus_v7(anots_prov, proveniencias=provs_bad)
+
+    # Hardlink rejected unless permitir_hardlinks=True
+    arq_orig = tmp_path / "treino.jsonl"
+    arq_orig.write_text(anots["treino"][0].model_dump_json() + "\n", encoding="utf-8")
+    arq_link = tmp_path / "treino_hardlink.jsonl"
+    os.link(arq_orig, arq_link)
+    manifestos = {}
+    for p in PAPEIS_V7:
+        caminho_jsonl = arq_link if p == "treino" else (tmp_path / f"{p}.jsonl")
+        if p != "treino":
+            caminho_jsonl.write_text(anots[p][0].model_dump_json() + "\n", encoding="utf-8")
+        sha_jsonl = __import__("hashlib").sha256(caminho_jsonl.read_bytes()).hexdigest()
+        man_path = tmp_path / f"man_{p}.json"
+        man_path.write_text(
+            json.dumps(
+                {
+                    "arquivos": [
+                        {
+                            "papel": p,
+                            "caminho": caminho_jsonl.name,
+                            "sha256": sha_jsonl,
+                            "ids": [anots[p][0].id],
+                            "familias": [anots[p][0].familia_id],
+                        },
+                    ],
+                },
+            ),
+            encoding="utf-8",
+        )
+        manifestos[p] = man_path
+    provs_sub = {anots[p][0].id: provs[anots[p][0].id] for p in PAPEIS_V7}
+    with pytest.raises(ValueError, match="não regular"):
+        validar_particoes_v7(tmp_path, manifestos=manifestos, proveniencias=provs_sub)
+
+
+def test_cobertura_valida_pisos_avisos_e_cramers_v() -> None:
+    anots, provs = _corpus_base_minimo()
+    rel = validar_corpus_v7(anots, proveniencias=provs)
+    desenho_ok = {
+        "versao": "2.0.0",
+        "particoes_planejadas": {p: {"total": 5, "representaveis": 5, "globais": 0} for p in PAPEIS_V7},
+        "pisos_familias_reportaveis": {p: {"por_decisao": 1, "por_aridade": 1} for p in PAPEIS_V7},
+        "politica_superficie": {"cramers_v_max": 0.15},
+    }
+    resumo = validar_cobertura_v7(rel, desenho_ok)
+    assert resumo["atende_criterios"] is True
+    assert any("aviso_amostra_pequena" in a for a in resumo["avisos_amostra_pequena"])
+
+    # Force high Cramér's V on preambulo (only decision 0 uses preambulo; add multiple distinct items)
+    anots_bias: dict[str, list[AnotacaoNLU]] = {p: [] for p in PAPEIS_V7}
+    provs_bias: dict[str, dict] = {}
+    for p in PAPEIS_V7:
+        for k in range(10):
+            dec = "executar" if k < 5 else "documental"
+            pre = "Por favor, " if dec == "executar" else ""
+            iid = f"{p}_b_{k}"
+            fid = f"fam_{p}_b_{k}"
+            anots_bias[p].append(_fazer_anotacao(iid, fid, f"Q {p} {k}", decisao=dec, num_comps=1, preambulo=pre))
+            provs_bias[iid] = _prov_nativa(iid, fid, f"r_{p}_{k}", f"t_{p}_{k}", origem_dado=("v6_legado" if dec == "executar" else "v7_sintese_manual"))
+    rel_bias = validar_corpus_v7(anots_bias, proveniencias=provs_bias)
+    with pytest.raises(ValueError, match="cramers_v"):
+        validar_cobertura_v7(rel_bias, {"versao": "2.0.0", "particoes_planejadas": {p: {"total": 10} for p in PAPEIS_V7}, "politica_superficie": {"cramers_v_max": 0.15}})
+
+
+def test_auditoria_vazamento_wilson_mascara_probe_e_descontaminacao() -> None:
+    inf, sup = calcular_ic_wilson_95(4, 100)
+    assert 0.01 < inf < 0.04 < sup < 0.11
+    with pytest.raises(ValueError):
+        calcular_ic_wilson_95(0, 0)
+
+    esq1 = mascarar_esqueleto_sintatico("Quantos óbitos por SRAG em SP em 2024 entre idosos?")
+    esq2 = mascarar_esqueleto_sintatico("Quantos óbitos por COVID-19 em RJ em 2023 entre idosos?")
+    assert esq1 == esq2
+
+    # Shortcut Probe catches obvious surface + hypothesis leak vs clean balanced set
+    viesados = []
+    for k in range(20):
+        dec = "executar" if k < 10 else "clarificar"
+        prefixo = "Olá tudo bem com você hoje amigo, " if dec == "executar" else ""
+        viesados.append(_fazer_anotacao(f"s_{k}", f"fs_{k}", "Q", decisao=dec, num_comps=1, preambulo=prefixo))
+    res_bias = executar_shortcut_probe(viesados, decisao_chance=0.5, margem=0.1)
+    assert res_bias["aprovado"] is False
+
+    # Clean orthogonal embedder test for decontamination + blind holdout reporting + 2-pass cap
+    anots, _ = _corpus_base_minimo()
+    segredo_holdout = "TEXTO SECRETO HOLDOUT EXCLUSIVO SRAG 2024"
+    anots["holdout_externo"][0] = _fazer_anotacao("h_segredo", "fh_s", segredo_holdout, decisao="executar")
+    # Inject identical question into treino so cosine == 1.0 against holdout[0]
+    anots["treino"][0] = _fazer_anotacao("tr_vaza", "ftr_v", segredo_holdout, decisao="executar")
+    reserva = [_fazer_anotacao("res_0", "fres_0", "Reserva limpa inédita", decisao="executar")]
+
+    slot_map: dict[str, int] = {}
+
+    def _embed_stub(textos: list[str]) -> np.ndarray:
+        vecs = np.zeros((len(textos), 64), dtype=float)
+        for idx, t in enumerate(textos):
+            if "SECRETO HOLDOUT" in t:
+                vecs[idx, 0] = 1.0
+            else:
+                if t not in slot_map:
+                    slot_map[t] = len(slot_map) + 1
+                vecs[idx, slot_map[t]] = 1.0
+        return vecs
+
+    res_desc = descontaminar_particoes_v7(
+        anots,
+        reserva_por_papel={"treino": reserva},
+        limiar_cosseno=0.90,
+        teto_esqueleto_k=20,
+        max_passagens=2,
+        embed_fn=_embed_stub,
+    )
+    assert res_desc["aprovado"] is True
+    assert res_desc["historico_passagens"][0]["vazamentos_holdout_externo_cego"] == 1
+    assert "res_0" in [a.id for a in res_desc["anotacoes_por_papel"]["treino"]]
+    # Ensure holdout_externo IDs or texts are NOT exposed in audit payload
+    serializado = json.dumps(
+        {k: v for k, v in res_desc.items() if k != "anotacoes_por_papel"},
+        ensure_ascii=False,
+    )
+    assert "h_segredo" not in serializado
+    assert "tr_vaza" not in serializado
+
+    # Exhausting max_passagens=2 with empty reserve leaves deficit -> aprovado is False
+    res_fail = descontaminar_particoes_v7(anots, reserva_por_papel={"treino": []}, limiar_cosseno=0.90, max_passagens=2, embed_fn=_embed_stub)
+    assert res_fail["aprovado"] is False
+    assert res_fail["passagens_executadas"] <= 2
+
+    # Rolling forbidden openings & diversity metrics
+    textos_rep = ["Qual o total de casos em 2024?"] * 5 + [
+        "Defina caso suspeito de sarampo.",
+        "srag uti sp 24 me vê?",
+        "Onde consulto protocolo de bloqueio vacinal em Campinas hoje?",
+    ]
+    aberturas = extrair_aberturas_proibidas(textos_rep, teto_proporcao=0.10, min_ocorrencias=2)
+    assert "qual o total" in aberturas
+
+    def _embed_div(lista: list[str]) -> np.ndarray:
+        return np.eye(len(lista), dtype=float)
+
+    div = calcular_metricas_diversidade_v7(textos_rep, embed_fn=_embed_div)
+    assert div["n"] == len(textos_rep)
+    assert div["distinct_2"] > 0.0
+    assert div["top5_trigramas_iniciais_pct"] > 0.2
+    assert div["comprimento_palavras"]["p10"] <= div["comprimento_palavras"]["p50"] <= div["comprimento_palavras"]["p90"]
+    assert div["nn_cosseno_medio"] == 0.0

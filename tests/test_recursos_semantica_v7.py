@@ -1,0 +1,253 @@
+"""Testes dos contratos semânticos, disjunção por família e validadores de Blueprint v7."""
+
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+
+import pytest
+
+from dataset_analitico.acervo_documental_v7 import carregar_paragrafos_acervo_2024
+from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_de_plano
+from dataset_analitico.recursos_blueprint_v7 import (
+    AGRAVOS_POR_NOME,
+    AncoraDocumental,
+    DECISOES_VALIDAS_K5,
+    DENSIDADES_SLOTS,
+    LOCALIDADES_CATALOGO,
+    PAPEIS_OFICIAIS_RECURSOS,
+    ValidadoresRecursos,
+    auditar_particionamento_manuais,
+    categorias_ood_para_papel,
+    particionar_paragrafos_manuais_por_papel,
+    sortear_combinacao_slots,
+)
+from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+
+
+def _ancora_fake(
+    *,
+    idx: int = 1,
+    agravos: tuple[str, ...] = ("dengue",),
+    familia: str = "gvs_v2_2024|dengue",
+) -> AncoraDocumental:
+    return AncoraDocumental(
+        ancora_id=f"anc_fake_{idx}",
+        idx_paragrafo=idx,
+        fonte_id="gvs_v2_2024",
+        sha256_fonte="a" * 64,
+        secao="DENGUE",
+        secao_canonica="dengue",
+        familia_documental=familia,
+        agravos_compativeis=agravos,
+        tema_documental="DENGUE",
+        linha_inicio=10,
+        texto="Caso suspeito de dengue é todo indivíduo com febre entre dois e sete dias.",
+    )
+
+
+def test_papeis_conformes_adr() -> None:
+    desenho = json.loads(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json").read_text())
+    papeis_desenho = set(desenho["particoes_planejadas"].keys()) | {"dev_cal_limiares"}
+    assert set(PAPEIS_OFICIAIS_RECURSOS) == papeis_desenho
+    assert set(LOCALIDADES_CATALOGO.keys()) == set(PAPEIS_OFICIAIS_RECURSOS)
+
+    # Garante disjunção hierárquica de UFs entre todos os papéis
+    ufs_por_papel = {
+        papel: {loc.uf for loc in locs}
+        for papel, locs in LOCALIDADES_CATALOGO.items()
+    }
+    papeis = list(ufs_por_papel)
+    for i, pa in enumerate(papeis):
+        for pb in papeis[i + 1 :]:
+            assert not (ufs_por_papel[pa] & ufs_por_papel[pb]), f"UF compartilhada entre {pa} e {pb}"
+
+
+def test_documental_exige_ancora_compativel() -> None:
+    with pytest.raises(ValueError, match="documental"):
+        sortear_combinacao_slots(
+            papel="treino",
+            decisao="documental",
+            densidade="media",
+            rng=random.Random(1),
+            ancoras_manuais=[],
+            cursor_manual=0,
+        )
+
+    ancoras = [
+        _ancora_fake(idx=10, agravos=("dengue",), familia="gvs_v2_2024|dengue"),
+        _ancora_fake(idx=20, agravos=("tuberculose pulmonar",), familia="gvs_v1_2024|tb"),
+    ]
+    slots, _ = sortear_combinacao_slots(
+        papel="treino",
+        decisao="documental",
+        densidade="media",
+        rng=random.Random(7),
+        ancoras_manuais=ancoras,
+        cursor_manual=0,
+        agravo_forcado="tuberculose pulmonar",
+    )
+    assert slots["agravo"] == "tuberculose pulmonar"
+    assert slots["ancora_manual"]["idx_paragrafo"] == 20
+
+
+def test_clarificar_preserva_ambiguidade() -> None:
+    ancoras = [_ancora_fake()]
+    observados: set[str] = set()
+    for i in range(60):
+        densidade = DENSIDADES_SLOTS[i % len(DENSIDADES_SLOTS)]
+        slots, _ = sortear_combinacao_slots(
+            papel="dev_interno",
+            decisao="clarificar",
+            densidade=densidade,
+            rng=random.Random(100 + i),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+        )
+        ausente = slots["slot_ausente_ou_ambiguo"]
+        observados.add(ausente)
+        assert ausente not in slots
+    assert {"agravo", "periodo", "local", "metrica", "subgrupo"}.issubset(observados)
+
+
+def test_decisao_e_densidade_invalidas() -> None:
+    ancoras = [_ancora_fake()]
+    with pytest.raises(ValueError, match="decisão K5 inválida"):
+        sortear_combinacao_slots(
+            papel="treino",
+            decisao="desconhecida",
+            densidade="media",
+            rng=random.Random(1),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+        )
+    with pytest.raises(ValueError, match="densidade de slots inválida"):
+        sortear_combinacao_slots(
+            papel="treino",
+            decisao="executar",
+            densidade="super_pesada",
+            rng=random.Random(1),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+        )
+    with pytest.raises(ValueError, match="papel desconhecido"):
+        sortear_combinacao_slots(
+            papel="dev_cal_ablacao",
+            decisao="executar",
+            densidade="media",
+            rng=random.Random(1),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+        )
+
+
+def test_ood_disjunto_por_familia() -> None:
+    for dec in ("nao_respondível", "fora_escopo"):
+        fams_treino = {c.familia_ood for c in categorias_ood_para_papel("treino", dec)}
+        fams_holdout = {c.familia_ood for c in categorias_ood_para_papel("holdout_externo", dec)}
+        fams_reserva = {c.familia_ood for c in categorias_ood_para_papel("reserva_confirmatoria", dec)}
+        assert not (fams_treino & fams_holdout), f"Família OOD {dec} vazou treino<->holdout"
+        assert not (fams_treino & fams_reserva), f"Família OOD {dec} vazou treino<->reserva"
+        assert not (fams_holdout & fams_reserva), f"Família OOD {dec} vazou holdout<->reserva"
+
+
+def test_ancoras_sem_vazamento() -> None:
+    brutos = carregar_paragrafos_acervo_2024(Path("data/dataset_analitico/nlu_unificado/v7/fontes.json"), Path("."))
+    assert len(brutos) == 8141
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    vistos_ids: set[str] = set()
+    vistos_fams: set[str] = set()
+    for papel, lista in por_papel.items():
+        for a in lista:
+            assert a.ancora_id not in vistos_ids, f"ancora_id duplicado em {papel}"
+            assert a.familia_documental not in vistos_fams, f"familia_documental vazou em {papel}: {a.familia_documental}"
+        vistos_ids.update(a.ancora_id for a in lista)
+        vistos_fams.update(a.familia_documental for a in lista)
+
+
+def test_amostragem_reprodutivel() -> None:
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    plano = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bp1 = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano, ancoras_manuais=por_papel["dev_interno"], seed=99)
+    bp2 = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano, ancoras_manuais=por_papel["dev_interno"], seed=99)
+    assert [b.para_dict() for b in bp1] == [b.para_dict() for b in bp2]
+
+
+def test_cobertura_recursos() -> None:
+    aud = auditar_particionamento_manuais()
+    assert aud["sobreposicoes_familia_entre_papeis"] == 0
+    assert aud["por_papel"]["treino"]["blocos"] >= 800
+    assert aud["por_papel"]["dev_interno"]["blocos"] >= 30
+    assert aud["por_papel"]["dev_calibracao"]["blocos"] >= 30
+    assert aud["por_papel"]["holdout_externo"]["blocos"] >= 30
+    assert aud["por_papel"]["reserva_confirmatoria"]["blocos"] >= 200
+    for dec in ("nao_respondível", "fora_escopo"):
+        for papel in PAPEIS_OFICIAIS_RECURSOS:
+            assert len(categorias_ood_para_papel(papel, dec)) >= 2
+
+
+def test_ano_referencia_dinamico() -> None:
+    ancoras = [_ancora_fake()]
+    cats_fut = [
+        cod for cod in ("projecao_futura_deterministica", "certeza_estatistica_futura_sazonal")
+    ]
+    achou = False
+    for idx in range(40):
+        slots, _ = sortear_combinacao_slots(
+            papel="treino",
+            decisao="nao_respondível",
+            densidade="media",
+            rng=random.Random(idx),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+            ano_referencia=2031,
+        )
+        if slots["motivo_impossivel"] in cats_fut:
+            assert "2033" in slots["descricao_motivo"]
+            assert "2026" not in slots["descricao_motivo"]
+            assert slots["ano_referencia"] == 2031
+            achou = True
+            break
+    assert achou
+
+
+def test_semantica_slots() -> None:
+    assert "excesso de internações respiratórias" not in AGRAVOS_POR_NOME["chikungunya"].metricas_compativeis
+    assert "taxa de positividade em RT-PCR" not in AGRAVOS_POR_NOME["hanseníase"].metricas_compativeis
+
+    ancoras = [_ancora_fake(agravos=("dengue",))]
+    for dec in DECISOES_VALIDAS_K5:
+        for i in range(15):
+            slots, _ = sortear_combinacao_slots(
+                papel="dev_calibracao",
+                decisao=dec,
+                densidade=DENSIDADES_SLOTS[i % len(DENSIDADES_SLOTS)],
+                rng=random.Random(300 + i),
+                ancoras_manuais=ancoras,
+                cursor_manual=i,
+            )
+            ValidadoresRecursos.validar_slots_semantica(slots, papel="dev_calibracao")
+
+    with pytest.raises(ValueError, match="incompatível"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {
+                "decisao": "executar",
+                "densidade_slots": "media",
+                "agravo": "chikungunya",
+                "metrica": "excesso de internações respiratórias",
+            },
+            papel="treino",
+        )
+    with pytest.raises(ValueError, match="preencheu o próprio atributo"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {
+                "decisao": "clarificar",
+                "densidade_slots": "media",
+                "motivo_ambiguo": "agravo_omitido",
+                "slot_ausente_ou_ambiguo": "agravo",
+                "agravo": "dengue",
+            },
+            papel="treino",
+        )

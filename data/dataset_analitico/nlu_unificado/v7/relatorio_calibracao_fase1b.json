@@ -1,0 +1,160 @@
+{
+  "n_blueprints": 80,
+  "n_aprovados_alinhamento": 79,
+  "n_aprovados_tier1": 70,
+  "n_quarentena_tier1": 9,
+  "quarentena_detalhes": [
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00020",
+      "motivo": "doc_sem_sustentacao_manual"
+    },
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00027",
+      "motivo": "doc_sem_sustentacao_manual"
+    },
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00034",
+      "motivo": "doc_sem_sustentacao_manual"
+    },
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00039",
+      "motivo": "doc_sem_sustentacao_manual"
+    },
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00041",
+      "motivo": "doc_sem_sustentacao_manual"
+    },
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00060",
+      "motivo": "doc_sem_sustentacao_manual"
+    },
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00064",
+      "motivo": "doc_sem_sustentacao_manual"
+    },
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00067",
+      "motivo": "doc_sem_sustentacao_manual"
+    },
+    {
+      "blueprint_id": "bp_dev_cal_limiares_00069",
+      "motivo": "doc_sem_sustentacao_manual"
+    }
+  ],
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 20,
+      "coloquial_tecnico": 20,
+      "formal_institucional": 20,
+      "indireto_eliptico_historico": 20
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 1
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 0.05,
+      "coloquial_tecnico": 0.0,
+      "formal_institucional": 0.0,
+      "indireto_eliptico_historico": 0.0
+    },
+    "razao_max_min_estilo": 1.0,
+    "alerta_vies_sobrevivencia": false,
+    "motivos_por_estilo": {
+      "telegrafico_chat": {
+        "FRONTEIRA_NAO_SANEADA": 1
+      }
+    }
+  },
+  "calibracao_cosseno_intra": {
+    "p50": 0.6130315801290291,
+    "p90": 0.685889455523346,
+    "p95": 0.7038248389666747,
+    "max": 0.7316938183602897,
+    "acima_086": 0,
+    "limiar_adotado": 0.86
+  },
+  "calibracao_esqueletos": {
+    "unicos": 70,
+    "max_k_observado": 1,
+    "top_5_esqueletos": [
+      [
+        "mediana de dias sintomas-coleta hanseníase em <faixa> e puérperas, interior de <loc>, <data> a <num> de <ano>.",
+        1
+      ],
+      [
+        "<agravo> pulmonar: comparar grupos principais conforme desfecho padrão?",
+        1
+      ],
+      [
+        "alguém sabe o placar do clássico paulista de ontem à noite?",
+        1
+      ],
+      [
+        "projeção exata de <metrica> por <agravo> no país para todo <ano>?",
+        1
+      ],
+      [
+        "norma do guia sobre irreversibilidade da pair e reabilitação auditiva?",
+        1
+      ]
+    ],
+    "teto_adotado": 20
+  },
+  "shortcut_probe": {
+    "n_itens": 70,
+    "n_familias": 70,
+    "teto_acuracia": 0.28,
+    "cramers_v_max": 0.15,
+    "acuracia_superficie": 0.12857142857142856,
+    "acuracia_hipotese_ultimo_comp": 0.07142857142857142,
+    "cramers_v_origem": 0.0,
+    "violacoes": [],
+    "aprovado": true
+  },
+  "diversidade": {
+    "n": 70,
+    "distinct_2": 0.6603465184700883,
+    "distinct_3": 0.8297089327534293,
+    "trajetoria_distinct_2": {
+      "primeiros_30": 0.7680865449628127,
+      "ultimos_100": 0.6603465184700883,
+      "razao_ultimos_sobre_primeiros": 0.8597293140997012
+    },
+    "top5_trigramas_iniciais": [
+      {
+        "trigrama": "mediana de dias",
+        "contagem": 1,
+        "proporcao": 0.014285714285714285
+      },
+      {
+        "trigrama": "tuberculose pulmonar comparar",
+        "contagem": 1,
+        "proporcao": 0.014285714285714285
+      },
+      {
+        "trigrama": "alguém sabe o",
+        "contagem": 1,
+        "proporcao": 0.014285714285714285
+      },
+      {
+        "trigrama": "projeção exata de",
+        "contagem": 1,
+        "proporcao": 0.014285714285714285
+      },
+      {
+        "trigrama": "norma do guia",
+        "contagem": 1,
+        "proporcao": 0.014285714285714285
+      }
+    ],
+    "top5_trigramas_iniciais_pct": 0.07142857142857142,
+    "comprimento_palavras": {
+      "p10": 12.0,
+      "p50": 35.5,
+      "p90": 88.30000000000001,
+      "media": 44.7
+    },
+    "nn_cosseno_medio": 0.5978049437300275
+  },
+  "pico_rss_mb": 1956.94140625
+}

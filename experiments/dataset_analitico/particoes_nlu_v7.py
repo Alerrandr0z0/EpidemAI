@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections import Counter
+import unicodedata
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,7 @@ import yaml
 
 from epidemai.nlu.canon_trecho_nlu import trecho_canonico, trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao
-from epidemai.nlu.grafos_nlu import TOPOLOGIAS, classificar_topologia_componentes
+from epidemai.nlu.grafos_nlu import TOPOLOGIAS, classificar_topologia_componentes, ordenar_dependencias
 
 PAPEIS_V7 = ("treino", "dev_interno", "dev_calibracao", "holdout_externo")
 PAPEIS = PAPEIS_V7
@@ -21,6 +22,7 @@ DECISOES_K5 = decisoes_para_versao("2.0.0")
 ORIGEM_LEGADO_K5 = "v6_treino_revisado_k5"
 ORIGEM_LEGADO_MIGRADO_K5 = "v6_treino_migrado_k5"
 ORIGENS_LEGADO_K5 = frozenset({ORIGEM_LEGADO_K5, ORIGEM_LEGADO_MIGRADO_K5})
+ORIGENS_DADO_V7 = frozenset({"v6_legado", "v7_sintese_manual", "v7_par_minimo", "v7_sintese_negativa", "v7_sintese"})
 
 _PAPEIS_ACEITOS_MANIFESTO = {
     "treino": {"treino"},
@@ -40,11 +42,16 @@ def _validar_sha256(valor: Any, *, contexto: str = "sha256") -> str:
     return valor
 
 
-def _ler_bytes_regular(caminho: Path, *, raiz: Path | None = None) -> bytes:
+def _ler_bytes_regular(
+    caminho: Path,
+    *,
+    raiz: Path | None = None,
+    permitir_hardlinks: bool = False,
+) -> bytes:
     caminho = Path(caminho)
     if caminho.is_symlink():
         raise ValueError(f"symlink não permitido: {caminho}")
-    if not caminho.is_file() or caminho.stat().st_nlink != 1:
+    if not caminho.is_file() or (not permitir_hardlinks and caminho.stat().st_nlink != 1):
         raise ValueError(f"arquivo ausente ou não regular: {caminho}")
     if raiz is not None:
         raiz_ref = Path(raiz)
@@ -60,7 +67,12 @@ def _ler_bytes_regular(caminho: Path, *, raiz: Path | None = None) -> bytes:
     return caminho.read_bytes()
 
 
-def _caminho_seguro_relativo(base: Path, caminho_rel: Any) -> Path:
+def _caminho_seguro_relativo(
+    base: Path,
+    caminho_rel: Any,
+    *,
+    permitir_hardlinks: bool = False,
+) -> Path:
     if not _texto(caminho_rel):
         raise ValueError("caminho relativo inválido ou vazio")
     relativo = Path(caminho_rel)
@@ -76,15 +88,20 @@ def _caminho_seguro_relativo(base: Path, caminho_rel: Any) -> Path:
     alvo_res = alvo.resolve()
     if alvo_res != base_res and base_res not in alvo_res.parents:
         raise ValueError(f"caminho resolve fora da base: {caminho_rel}")
-    if not alvo.is_file() or alvo.stat().st_nlink != 1:
+    if not alvo.is_file() or (not permitir_hardlinks and alvo.stat().st_nlink != 1):
         raise ValueError(f"arquivo ausente ou não regular: {caminho_rel}")
     return alvo
 
 
-def carregar_dados_estruturados(caminho: Path, *, raiz: Path | None = None) -> Any:
+def carregar_dados_estruturados(
+    caminho: Path,
+    *,
+    raiz: Path | None = None,
+    permitir_hardlinks: bool = False,
+) -> Any:
     """Lê JSON, JSONL ou YAML de arquivo regular estrito sem seguir symlinks."""
     caminho = Path(caminho)
-    conteudo = _ler_bytes_regular(caminho, raiz=raiz).decode("utf-8")
+    conteudo = _ler_bytes_regular(caminho, raiz=raiz, permitir_hardlinks=permitir_hardlinks).decode("utf-8")
     sufixo = caminho.suffix.lower()
     if sufixo == ".json":
         return json.loads(conteudo)
@@ -99,9 +116,10 @@ def _carregar_proveniencias_brutas(
     proveniencias: Path | dict[str, Path] | dict[str, dict],
     *,
     raiz: Path | None = None,
+    permitir_hardlinks: bool = False,
 ) -> dict[str, dict]:
     if isinstance(proveniencias, Path):
-        bruto = carregar_dados_estruturados(proveniencias, raiz=raiz)
+        bruto = carregar_dados_estruturados(proveniencias, raiz=raiz, permitir_hardlinks=permitir_hardlinks)
         return _normalizar_mapa_proveniencias(bruto)
     if isinstance(proveniencias, dict) and set(proveniencias) <= set(PAPEIS_V7) and all(
         isinstance(v, (Path, str)) for v in proveniencias.values()
@@ -110,7 +128,9 @@ def _carregar_proveniencias_brutas(
         for papel, origem in proveniencias.items():
             if isinstance(origem, str):
                 raise ValueError(f"proveniência para {papel} deve usar Path explícito, não str livre")
-            mapa = _normalizar_mapa_proveniencias(carregar_dados_estruturados(origem, raiz=raiz))
+            mapa = _normalizar_mapa_proveniencias(
+                carregar_dados_estruturados(origem, raiz=raiz, permitir_hardlinks=permitir_hardlinks),
+            )
             for id_, reg in mapa.items():
                 if id_ in combinado:
                     raise ValueError(f"ID duplicado em proveniências: {id_}")
@@ -167,6 +187,17 @@ def _validar_evidencia_revisao(evidencia: Any) -> None:
         raise ValueError("revisor deve ser distinto do autor em evidencia_revisao")
 
 
+def _validar_campos_ortogonais_proveniencia(anotacao_id: str, prov: dict) -> None:
+    if "origem_dado" in prov:
+        origem_dado = prov["origem_dado"]
+        if not _texto(origem_dado) or origem_dado not in ORIGENS_DADO_V7:
+            raise ValueError(f"origem_dado inválida em {anotacao_id}: {origem_dado!r}")
+    if "metodo_validacao" in prov and not _texto(prov["metodo_validacao"]):
+        raise ValueError(f"metodo_validacao inválido em {anotacao_id}")
+    if "revisao_humana" in prov and not isinstance(prov["revisao_humana"], bool):
+        raise ValueError(f"revisao_humana deve ser booleano em {anotacao_id}")
+
+
 def _validar_proveniencia_item(papel: str, anotacao: AnotacaoNLU, prov: dict) -> tuple[str, str | None, str | None]:
     if not isinstance(prov, dict):
         raise ValueError(f"proveniência inválida para {anotacao.id}")
@@ -177,6 +208,7 @@ def _validar_proveniencia_item(papel: str, anotacao: AnotacaoNLU, prov: dict) ->
     origem = prov.get("origem")
     if not _texto(origem):
         raise ValueError(f"origem ausente na proveniência de {anotacao.id}")
+    _validar_campos_ortogonais_proveniencia(anotacao.id, prov)
 
     raiz_id = prov.get("raiz_id")
     template_id = prov.get("template_id")
@@ -199,12 +231,81 @@ def _validar_proveniencia_item(papel: str, anotacao: AnotacaoNLU, prov: dict) ->
 
 
 def _norm_texto(texto: str) -> str:
-    return " ".join(texto.split()).casefold()
+    return " ".join(unicodedata.normalize("NFC", texto).split()).casefold()
+
+
+def _extrair_texto_historico(turno: Any) -> str:
+    if isinstance(turno, str):
+        return turno
+    return str(getattr(turno, "pergunta", ""))
+
+
+def _texto_fonte_anotacao(anotacao: AnotacaoNLU, fonte: str) -> str:
+    if fonte == "pergunta":
+        return anotacao.entrada.pergunta
+    if fonte.startswith("historico:"):
+        idx = int(fonte.split(":", 1)[1])
+        if 0 <= idx < len(anotacao.entrada.historico):
+            return _extrair_texto_historico(anotacao.entrada.historico[idx])
+    raise ValueError(f"fonte inválida {fonte!r} em {anotacao.id}")
+
+
+def _ordem_fonte(fonte: str) -> tuple[int, int]:
+    if fonte.startswith("historico:"):
+        return 0, int(fonte.split(":", 1)[1])
+    return 1, 0
+
+
+def _checar_nfc_e_limites(anotacao: AnotacaoNLU) -> None:
+    if not unicodedata.is_normalized("NFC", anotacao.entrada.pergunta):
+        raise ValueError(f"pergunta fora de normalização Unicode NFC em {anotacao.id}")
+    for turno in anotacao.entrada.historico:
+        txt_h = _extrair_texto_historico(turno)
+        if txt_h and not unicodedata.is_normalized("NFC", txt_h):
+            raise ValueError(f"historico fora de normalização Unicode NFC em {anotacao.id}")
+    for comp in anotacao.componentes:
+        if not unicodedata.is_normalized("NFC", comp.trecho.texto):
+            raise ValueError(f"trecho fora de normalização Unicode NFC em {anotacao.id}/{comp.id}")
+        alvo_txt = _texto_fonte_anotacao(anotacao, comp.trecho.fonte)
+        if comp.trecho.inicio < 0 or comp.trecho.fim > len(alvo_txt) or comp.trecho.inicio >= comp.trecho.fim:
+            raise ValueError(f"offsets em Unicode code points inválidos em {anotacao.id}/{comp.id}")
+
+
+def _validar_dependencias_e_contar_reversas(anotacao: AnotacaoNLU) -> tuple[int, int]:
+    ids_comp = {comp.id for comp in anotacao.componentes}
+    grafo = {comp.id: list(comp.depende_de) for comp in anotacao.componentes}
+    for comp in anotacao.componentes:
+        for dep in comp.depende_de:
+            if dep == comp.id or dep not in ids_comp:
+                raise ValueError(f"dependência inválida {dep!r} em {anotacao.id}/{comp.id}")
+    ordenar_dependencias(grafo)
+    ordem_discurso = sorted(
+        anotacao.componentes,
+        key=lambda c: (*_ordem_fonte(c.trecho.fonte), c.trecho.inicio, c.trecho.fim),
+    )
+    pos = {comp.id: idx for idx, comp in enumerate(ordem_discurso)}
+    arestas_total = 0
+    arestas_reversas = 0
+    for comp in ordem_discurso:
+        for dep in comp.depende_de:
+            arestas_total += 1
+            if pos[dep] > pos[comp.id]:
+                arestas_reversas += 1
+    return arestas_total, arestas_reversas
+
+
+def _tem_preambulo(anotacao: AnotacaoNLU) -> bool:
+    comps_perg = [c for c in anotacao.componentes if c.trecho.fonte == "pergunta"]
+    if not comps_perg:
+        return False
+    primeiro = min(c.trecho.inicio for c in comps_perg)
+    return bool(anotacao.entrada.pergunta[:primeiro].strip())
 
 
 def _validar_anotacao_k5(anotacao: AnotacaoNLU) -> tuple[str | None, str, int, int, list[str]]:
     if anotacao.versao != "2.0.0":
         raise ValueError(f"versão K5 '2.0.0' exigida em {anotacao.id}, obtida {anotacao.versao!r}")
+    _checar_nfc_e_limites(anotacao)
 
     ordenados = sorted(
         anotacao.componentes,
@@ -221,19 +322,7 @@ def _validar_anotacao_k5(anotacao: AnotacaoNLU) -> tuple[str | None, str, int, i
             raise ValueError(f"trecho não saneado em {anotacao.id}/{comp.id}: {comp.trecho.texto!r}")
         prev_fim_por_fonte[comp.trecho.fonte] = comp.trecho.fim
 
-    ordem_discurso = sorted(
-        anotacao.componentes,
-        key=lambda c: (0 if c.trecho.fonte == "historico" else 1, c.trecho.inicio, c.trecho.fim),
-    )
-    pos = {comp.id: idx for idx, comp in enumerate(ordem_discurso)}
-    arestas_total = 0
-    arestas_reversas = 0
-    for comp in ordem_discurso:
-        for dep in comp.depende_de:
-            arestas_total += 1
-            if pos[dep] > pos[comp.id]:
-                arestas_reversas += 1
-
+    arestas_total, arestas_reversas = _validar_dependencias_e_contar_reversas(anotacao)
     topo = classificar_topologia_componentes(anotacao.componentes, esclarecimento=anotacao.esclarecimento)
     decisao_indice: str | None = None
     if ordenados and anotacao.esclarecimento is None:
@@ -241,10 +330,129 @@ def _validar_anotacao_k5(anotacao: AnotacaoNLU) -> tuple[str | None, str, int, i
     return decisao_indice, topo, arestas_total, arestas_reversas, [c.decisao for c in ordenados]
 
 
+def _chave_superficial(anotacao: AnotacaoNLU) -> tuple[str, tuple[str, ...]]:
+    hist = tuple(_norm_texto(_extrair_texto_historico(t)) for t in anotacao.entrada.historico)
+    return _norm_texto(anotacao.entrada.pergunta), hist
+
+
+def _processar_papel_v7(
+    papel: str,
+    lote: list[Any],
+    *,
+    proveniencias: dict[str, dict],
+    ids_vistos: set[str],
+    familias_papel: set[str],
+    raizes_papel: set[str],
+    perguntas_papel: set[str],
+    permitir_duplicatas_superficiais: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    decisoes_exemplo = dict.fromkeys(DECISOES_K5, 0)
+    decisoes_comp = dict.fromkeys(DECISOES_K5, 0)
+    topologias = dict.fromkeys(TOPOLOGIAS, 0)
+    por_componentes: Counter[str] = Counter()
+    celulas_3d: Counter[str] = Counter()
+    origens: Counter[str] = Counter()
+    templates_papel: set[str] = set()
+    chaves_superficiais: set[tuple[str, tuple[str, ...]]] = set()
+    fams_por_decisao: dict[str, set[str]] = defaultdict(set)
+    fams_por_aridade: dict[str, set[str]] = defaultdict(set)
+    fams_por_topologia: dict[str, set[str]] = defaultdict(set)
+    preambulo_x_decisao: dict[str, dict[str, int]] = defaultdict(lambda: {"sem": 0, "com": 0})
+    historico_x_decisao: dict[str, dict[str, int]] = defaultdict(lambda: {"sem": 0, "com": 0})
+    origem_dado_x_decisao: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    globais = representaveis = arestas_total = arestas_reversas = legado_sem_raiz = 0
+
+    for item in lote:
+        anotacao = item if isinstance(item, AnotacaoNLU) else AnotacaoNLU.model_validate(item)
+        if anotacao.id in ids_vistos:
+            raise ValueError(f"ID duplicado entre ou dentro das partições: {anotacao.id}")
+        ids_vistos.add(anotacao.id)
+        if anotacao.id not in proveniencias:
+            raise ValueError(f"proveniência ausente para {anotacao.id}")
+        chave_sup = _chave_superficial(anotacao)
+        if not permitir_duplicatas_superficiais and chave_sup in chaves_superficiais:
+            raise ValueError(f"entrada superficial duplicada na partição {papel}: {anotacao.id}")
+        chaves_superficiais.add(chave_sup)
+
+        prov = proveniencias[anotacao.id]
+        origem, raiz_id, template_id = _validar_proveniencia_item(papel, anotacao, prov)
+        origens[origem] += 1
+        if raiz_id is not None:
+            raizes_papel.add(raiz_id)
+        else:
+            legado_sem_raiz += 1
+        if template_id is not None:
+            templates_papel.add(template_id)
+
+        familias_papel.add(anotacao.familia_id)
+        perguntas_papel.add(_norm_texto(anotacao.entrada.pergunta))
+        dec_idx, topo, tot_e, rev_e, decs_c = _validar_anotacao_k5(anotacao)
+        topologias[topo] += 1
+        fams_por_topologia[topo].add(anotacao.familia_id)
+        arestas_total += tot_e
+        arestas_reversas += rev_e
+
+        if not anotacao.componentes or anotacao.esclarecimento is not None:
+            globais += 1
+        else:
+            representaveis += 1
+            assert dec_idx is not None
+            ar_str = str(len(anotacao.componentes))
+            decisoes_exemplo[dec_idx] += 1
+            por_componentes[ar_str] += 1
+            celulas_3d[f"{dec_idx}|{ar_str}|{topo}"] += 1
+            fams_por_decisao[dec_idx].add(anotacao.familia_id)
+            fams_por_aridade[ar_str].add(anotacao.familia_id)
+            chave_pre = "com" if _tem_preambulo(anotacao) else "sem"
+            chave_hist = "com" if anotacao.entrada.historico else "sem"
+            preambulo_x_decisao[dec_idx][chave_pre] += 1
+            historico_x_decisao[dec_idx][chave_hist] += 1
+            origem_dado = str(prov.get("origem_dado", origem))
+            origem_dado_x_decisao[origem_dado][dec_idx] += 1
+            for dc in decs_c:
+                decisoes_comp[dc] += 1
+
+    proporcao_reversas = (arestas_reversas / arestas_total) if arestas_total else 0.0
+    comp_ord = dict(sorted(por_componentes.items(), key=lambda par: int(par[0])))
+    dist = {
+        "total": len(lote),
+        "representaveis": representaveis,
+        "globais": globais,
+        "decisoes": decisoes_exemplo,
+        "decisoes_componentes": decisoes_comp,
+        "por_componentes": comp_ord,
+        "por_componentes_representaveis": comp_ord,
+        "topologias": topologias,
+        "celulas_3d": dict(sorted(celulas_3d.items())),
+        "familias_por_decisao": {d: len(fams_por_decisao.get(d, set())) for d in DECISOES_K5},
+        "familias_por_aridade": {k: len(v) for k, v in sorted(fams_por_aridade.items(), key=lambda par: int(par[0]))},
+        "familias_por_topologia": {t: len(fams_por_topologia.get(t, set())) for t in TOPOLOGIAS},
+        "contingencias": {
+            "preambulo_x_decisao": {d: dict(preambulo_x_decisao[d]) for d in DECISOES_K5},
+            "historico_x_decisao": {d: dict(historico_x_decisao[d]) for d in DECISOES_K5},
+            "origem_dado_x_decisao": {o: dict(cont) for o, cont in sorted(origem_dado_x_decisao.items())},
+        },
+        "arestas_total": arestas_total,
+        "arestas_reversas": arestas_reversas,
+        "proporcao_arestas_reversas": proporcao_reversas,
+        "familias": len(familias_papel),
+        "raizes": len(raizes_papel),
+        "templates": len(templates_papel),
+    }
+    det_prov = {
+        "origens": dict(origens),
+        "raizes_unicas": sorted(raizes_papel),
+        "templates_unicos": sorted(templates_papel),
+        "legado_sem_raiz": legado_sem_raiz,
+    }
+    return dist, det_prov
+
+
 def validar_corpus_v7(
     anotacoes_por_papel: dict[str, list[AnotacaoNLU]],
     *,
     proveniencias: dict[str, dict],
+    permitir_duplicatas_superficiais: bool = False,
 ) -> dict[str, Any]:
     """Valida invariantes K5, segregação estrita, bordas saneadas e proveniência."""
     if set(anotacoes_por_papel) != set(PAPEIS_V7):
@@ -260,77 +468,18 @@ def validar_corpus_v7(
     detalhes_proveniencia: dict[str, dict[str, Any]] = {}
 
     for papel in PAPEIS_V7:
-        lote = anotacoes_por_papel[papel]
-        decisoes_exemplo = dict.fromkeys(DECISOES_K5, 0)
-        decisoes_comp = dict.fromkeys(DECISOES_K5, 0)
-        topologias = dict.fromkeys(TOPOLOGIAS, 0)
-        por_componentes: Counter[str] = Counter()
-        origens: Counter[str] = Counter()
-        templates_papel: set[str] = set()
-        globais = 0
-        representaveis = 0
-        arestas_total = 0
-        arestas_reversas = 0
-        legado_sem_raiz = 0
-
-        for item in lote:
-            anotacao = item if isinstance(item, AnotacaoNLU) else AnotacaoNLU.model_validate(item)
-            if anotacao.id in ids_vistos:
-                raise ValueError(f"ID duplicado entre ou dentro das partições: {anotacao.id}")
-            ids_vistos.add(anotacao.id)
-            if anotacao.id not in proveniencias:
-                raise ValueError(f"proveniência ausente para {anotacao.id}")
-
-            origem, raiz_id, template_id = _validar_proveniencia_item(papel, anotacao, proveniencias[anotacao.id])
-            origens[origem] += 1
-            if raiz_id is not None:
-                raizes_por_papel[papel].add(raiz_id)
-            else:
-                legado_sem_raiz += 1
-            if template_id is not None:
-                templates_papel.add(template_id)
-
-            familias_por_papel[papel].add(anotacao.familia_id)
-            perguntas_por_papel[papel].add(_norm_texto(anotacao.entrada.pergunta))
-
-            dec_idx, topo, tot_e, rev_e, decs_c = _validar_anotacao_k5(anotacao)
-            topologias[topo] += 1
-            arestas_total += tot_e
-            arestas_reversas += rev_e
-
-            if not anotacao.componentes or anotacao.esclarecimento is not None:
-                globais += 1
-            else:
-                representaveis += 1
-                assert dec_idx is not None
-                decisoes_exemplo[dec_idx] += 1
-                por_componentes[str(len(anotacao.componentes))] += 1
-                for dc in decs_c:
-                    decisoes_comp[dc] += 1
-
-        proporcao_reversas = (arestas_reversas / arestas_total) if arestas_total else 0.0
-        distribuicoes[papel] = {
-            "total": len(lote),
-            "representaveis": representaveis,
-            "globais": globais,
-            "decisoes": decisoes_exemplo,
-            "decisoes_componentes": decisoes_comp,
-            "por_componentes": dict(sorted(por_componentes.items(), key=lambda par: int(par[0]))),
-            "por_componentes_representaveis": dict(sorted(por_componentes.items(), key=lambda par: int(par[0]))),
-            "topologias": topologias,
-            "arestas_total": arestas_total,
-            "arestas_reversas": arestas_reversas,
-            "proporcao_arestas_reversas": proporcao_reversas,
-            "familias": len(familias_por_papel[papel]),
-            "raizes": len(raizes_por_papel[papel]),
-            "templates": len(templates_papel),
-        }
-        detalhes_proveniencia[papel] = {
-            "origens": dict(origens),
-            "raizes_unicas": sorted(raizes_por_papel[papel]),
-            "templates_unicos": sorted(templates_papel),
-            "legado_sem_raiz": legado_sem_raiz,
-        }
+        dist, det_prov = _processar_papel_v7(
+            papel,
+            anotacoes_por_papel[papel],
+            proveniencias=proveniencias,
+            ids_vistos=ids_vistos,
+            familias_papel=familias_por_papel[papel],
+            raizes_papel=raizes_por_papel[papel],
+            perguntas_papel=perguntas_por_papel[papel],
+            permitir_duplicatas_superficiais=permitir_duplicatas_superficiais,
+        )
+        distribuicoes[papel] = dist
+        detalhes_proveniencia[papel] = det_prov
 
     from itertools import combinations
 
@@ -357,15 +506,17 @@ def _carregar_anotacoes_manifesto(
     base: Path,
     papel: str,
     entrada_manifesto: Path | tuple[Path, str],
+    *,
+    permitir_hardlinks: bool = False,
 ) -> list[AnotacaoNLU]:
     if isinstance(entrada_manifesto, tuple):
         caminho_man, sha_esp = entrada_manifesto
-        bytes_man = _ler_bytes_regular(caminho_man)
+        bytes_man = _ler_bytes_regular(caminho_man, permitir_hardlinks=permitir_hardlinks)
         if hashlib.sha256(bytes_man).hexdigest() != _validar_sha256(sha_esp, contexto="sha256_manifesto"):
             raise ValueError(f"SHA-256 do manifesto divergente em {papel}")
         manifesto = json.loads(bytes_man.decode("utf-8"))
     else:
-        manifesto = carregar_dados_estruturados(entrada_manifesto)
+        manifesto = carregar_dados_estruturados(entrada_manifesto, permitir_hardlinks=permitir_hardlinks)
 
     if not isinstance(manifesto, dict) or not isinstance(manifesto.get("arquivos"), list) or not manifesto["arquivos"]:
         raise ValueError(f"manifesto inválido em {papel}")
@@ -377,8 +528,8 @@ def _carregar_anotacoes_manifesto(
         papel_arq = arq.get("papel")
         if papel_arq not in _PAPEIS_ACEITOS_MANIFESTO[papel]:
             raise ValueError(f"papel incompatível no manifesto de {papel}: {papel_arq!r}")
-        caminho_dados = _caminho_seguro_relativo(base, arq.get("caminho"))
-        conteudo = _ler_bytes_regular(caminho_dados, raiz=base)
+        caminho_dados = _caminho_seguro_relativo(base, arq.get("caminho"), permitir_hardlinks=permitir_hardlinks)
+        conteudo = _ler_bytes_regular(caminho_dados, raiz=base, permitir_hardlinks=permitir_hardlinks)
         sha_arq = _validar_sha256(arq.get("sha256"), contexto="sha256_dados")
         if hashlib.sha256(conteudo).hexdigest() != sha_arq:
             raise ValueError(f"SHA-256 dos dados divergente em {papel}: {arq.get('caminho')}")
@@ -406,14 +557,15 @@ def validar_particoes_v7(
     *,
     manifestos: dict[str, Path | tuple[Path, str]],
     proveniencias: Path | dict[str, Path] | dict[str, dict],
+    permitir_hardlinks: bool = False,
 ) -> dict[str, Any]:
     """Carrega manifestos com checagem estrita de arquivos/SHA-256 e valida as partições v7."""
     base = Path(base)
     if set(manifestos) != set(PAPEIS_V7):
         raise ValueError(f"manifestos exigidos para {PAPEIS_V7}, obtidos {tuple(manifestos)}")
     anotacoes_por_papel = {
-        papel: _carregar_anotacoes_manifesto(base, papel, manifestos[papel])
+        papel: _carregar_anotacoes_manifesto(base, papel, manifestos[papel], permitir_hardlinks=permitir_hardlinks)
         for papel in PAPEIS_V7
     }
-    mapa_prov = _carregar_proveniencias_brutas(proveniencias, raiz=base)
+    mapa_prov = _carregar_proveniencias_brutas(proveniencias, raiz=base, permitir_hardlinks=permitir_hardlinks)
     return validar_corpus_v7(anotacoes_por_papel, proveniencias=mapa_prov)

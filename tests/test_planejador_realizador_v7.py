@@ -1,0 +1,180 @@
+"""Testes unitários de blueprints enxutos, realização inline e filtragem em 2 níveis (ADR-007)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from dataset_analitico.filtro_qualidade_v7 import (
+    avaliar_round_trip_nivel2,
+    filtrar_nivel1_deterministico_e_local,
+    montar_prompt_round_trip,
+)
+from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_de_plano
+from dataset_analitico.realizador_llm_v7 import (
+    montar_prompt_lote_realizacao,
+    preparar_lotes_realizacao,
+    processar_respostas_lote,
+)
+from dataset_analitico.recursos_blueprint_v7 import ESTILOS_SUPERFICIE, particionar_paragrafos_manuais_por_papel
+from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+
+
+def test_particionamento_disjunto_manuais_e_planejador() -> None:
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    vistos: set[int] = set()
+    for papel, lista in por_papel.items():
+        ids = {a.idx_paragrafo for a in lista}
+        assert len(ids) == len(lista)
+        assert not (vistos & ids), f"sobreposição de manual em {papel}"
+        vistos.update(ids)
+        assert len(lista) >= 20
+
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"])
+    assert len(bps) == 150
+    estilos = {b.estilo for b in bps}
+    assert estilos == set(ESTILOS_SUPERFICIE)
+    pares = [b.par_minimo_id for b in bps if b.par_minimo_id is not None]
+    assert len(pares) >= 4
+    neutros = [b for b in bps if b.aridade >= 2 and b.tipo_conectivo == "neutro"]
+    assert len(neutros) / max(1, len([b for b in bps if b.aridade >= 2])) >= 0.40
+
+
+def test_realizador_inline_e_filtros_2_niveis() -> None:
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"])[:4]
+
+    lotes = preparar_lotes_realizacao(bps, tamanho_lote=2)
+    assert len(lotes) == 2
+    prompt = montar_prompt_lote_realizacao(lotes[0], aberturas_proibidas=["qual o total"])
+    assert "qual o total" in prompt
+
+    respostas = []
+    for bp in bps:
+        partes = [f"[[{c.id}|trecho {c.id} de {bp.blueprint_id}]]" for c in bp.componentes]
+        respostas.append(
+            {
+                "blueprint_id": bp.blueprint_id,
+                "historico": ["Contexto anterior sobre vigilância em Recife."] if bp.tem_historico else [],
+                "pergunta_marcada": (" e ".join(partes)) + "?",
+                "evidencias_citadas": [bp.componentes[0].slots["ancora_manual"]["idx_paragrafo"]] if bp.componentes[0].decisao == "documental" and "ancora_manual" in bp.componentes[0].slots else [],
+            },
+        )
+
+    mapa = {bp.blueprint_id: bp for bp in bps}
+    res_proc = processar_respostas_lote(respostas, mapa_blueprints=mapa)
+    assert len(res_proc["aprovados"]) == 4
+
+    # Replace any documental component in a copy so Nivel 1 without local CE tests non-doc cleanly
+    regs_exec = [r for r in res_proc["aprovados"] if all(c["decisao"] != "documental" for c in r["anotacao"]["componentes"])]
+    aprov_n1, quar_n1 = filtrar_nivel1_deterministico_e_local(regs_exec)
+    assert len(aprov_n1) == len(regs_exec)
+    assert quar_n1 == []
+
+    prompt_rt = montar_prompt_round_trip(aprov_n1)
+    assert "ITENS:" in prompt_rt
+    if aprov_n1:
+        aid0 = aprov_n1[0]["anotacao"]["id"]
+        julg = {
+            aid0: {
+                "id": aid0,
+                "componentes": [{"id": c["id"], "decisao": "fora_escopo", "depende_de": []} for c in aprov_n1[0]["anotacao"]["componentes"]],
+            },
+        }
+        aprov_n2, quar_n2, res_rt = avaliar_round_trip_nivel2(aprov_n1, julg)
+        if aprov_n1[0]["anotacao"]["componentes"][0]["decisao"] != "fora_escopo":
+            assert len(quar_n2) == 1
+            assert res_rt["rejeitados_round_trip"] == 1
+
+
+def test_construir_corpus_adr007_v7_com_stub_embed(tmp_path: Path) -> None:
+    import numpy as np
+    from dataset_analitico.construir_corpus_v7 import construir_corpus_adr007_v7
+    from dataset_analitico.particoes_nlu_v7 import PAPEIS_V7
+    from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
+
+    decs = ["executar", "clarificar", "fora_escopo", "nao_respondível", "documental"]
+    anots: dict[str, list[AnotacaoNLU]] = {p: [] for p in PAPEIS_V7}
+    provs: dict[str, dict] = {}
+    for p in PAPEIS_V7:
+        for i in range(10):
+            dec = decs[i % 5]
+            txt = f"Clausula {p} {i} sobre {dec}"
+            pre = "Por favor, " if (i // 5 == 0) else ""
+            perg = f"{pre}{txt}?"
+            aid = f"adr_{p}_{i}"
+            fid = f"fam_adr_{p}_{i}"
+            anots[p].append(
+                AnotacaoNLU(
+                    versao="2.0.0",
+                    id=aid,
+                    familia_id=fid,
+                    entrada=EntradaNLU(pergunta=perg, historico=["Turno previo"] if (i // 5 == 1) else []),
+                    componentes=[
+                        ComponenteNLU(
+                            id="c0",
+                            trecho=Trecho(fonte="pergunta", inicio=len(pre), fim=len(pre) + len(txt), texto=txt),
+                            decisao=dec,
+                            depende_de=[],
+                        ),
+                    ],
+                    esclarecimento=None,
+                ),
+            )
+            provs[aid] = {
+                "id": aid,
+                "familia_id": fid,
+                "origem": "sintetico_v7",
+                "raiz_id": f"rz_{p}_{i}",
+                "template_id": f"tpl_{p}_{i}",
+                "origem_dado": "v7_sintese_manual",
+                "metodo_validacao": "nli_cruzado_local",
+                "revisao_humana": False,
+                "evidencia_revisao": {"autor": "gerador", "revisor": "juiz_local"},
+            }
+
+    desenho_min = tmp_path / "desenho_min.json"
+    desenho_min.write_text(
+        Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json").read_text(encoding="utf-8")
+        .replace('"perguntas": 4000', '"perguntas": 10')
+        .replace('"representaveis": 4000', '"representaveis": 10')
+        .replace('"indice_por_decisao": 800', '"indice_por_decisao": 2')
+        .replace('"por_componentes_representaveis": {"1": 800, "2": 1200, "3": 1200, "4": 800}', '"por_componentes_representaveis": {"1": 10}')
+        .replace('"min_convergentes": 250', '"min_convergentes": 0')
+        .replace('"min_divergentes": 250', '"min_divergentes": 0')
+        .replace('"perguntas": 150', '"perguntas": 10')
+        .replace('"representaveis": 150', '"representaveis": 10')
+        .replace('"indice_por_decisao": 30', '"indice_por_decisao": 2')
+        .replace('"por_componentes_representaveis": {"1": 30, "2": 45, "3": 45, "4": 30}', '"por_componentes_representaveis": {"1": 10}')
+        .replace('"min_convergentes": 15', '"min_convergentes": 0')
+        .replace('"min_divergentes": 15', '"min_divergentes": 0')
+        .replace('"por_decisao": 30, "por_aridade": 30, "por_topologia_principal": 30', '"por_decisao": 1, "por_aridade": 1')
+        .replace('"por_decisao": 24, "por_aridade": 20', '"por_decisao": 1, "por_aridade": 1'),
+        encoding="utf-8",
+    )
+
+    slots: dict[str, int] = {}
+
+    def _emb(textos: list[str]) -> np.ndarray:
+        mat = np.zeros((len(textos), 64), dtype=float)
+        for j, t in enumerate(textos):
+            if t not in slots:
+                slots[t] = len(slots)
+            mat[j, slots[t] % 64] = 1.0
+        return mat
+
+    res = construir_corpus_adr007_v7(
+        tmp_path / "out_v7",
+        anotacoes_por_papel=anots,
+        proveniencias_por_id=provs,
+        desenho_path=desenho_min,
+        validar_tokenizador=False,
+        embed_fn=_emb,
+    )
+    assert res["cobertura"]["atende_criterios"] is True
+    assert (tmp_path / "out_v7" / "auditoria_vazamento_v7.json").is_file()
+    assert (tmp_path / "out_v7" / "proveniencia_v7.jsonl").is_file()
+    assert (tmp_path / "out_v7" / "manifesto_holdout_externo_v7.json").is_file()
