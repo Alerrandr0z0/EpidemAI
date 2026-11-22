@@ -83,6 +83,23 @@ def _verificar_documentais_nivel1(
     }
 
 
+def _propagar_quarentena_pares_minimos(
+    registros: list[dict[str, Any]],
+    erros_det: dict[int, str],
+) -> None:
+    pares_quarentena = {
+        str(registros[i]["par_minimo_id"])
+        for i in erros_det
+        if registros[i].get("par_minimo_id") is not None
+    }
+    if not pares_quarentena:
+        return
+    for idx_reg, reg in enumerate(registros):
+        pid = reg.get("par_minimo_id")
+        if pid is not None and str(pid) in pares_quarentena and idx_reg not in erros_det:
+            erros_det[idx_reg] = "par_minimo_incompleto"
+
+
 def filtrar_nivel1_deterministico_e_local(
     registros: list[dict[str, Any]],
     *,
@@ -119,6 +136,7 @@ def filtrar_nivel1_deterministico_e_local(
             if (i_reg, i_comp) not in doc_aprovados and i_reg not in erros_det:
                 erros_det[i_reg] = "doc_sem_sustentacao_manual"
 
+    _propagar_quarentena_pares_minimos(registros, erros_det)
     aprovados = [reg for idx_reg, reg in enumerate(registros) if idx_reg not in erros_det]
     quarentena = [
         {**reg, "motivo_quarentena": erros_det[idx_reg]}

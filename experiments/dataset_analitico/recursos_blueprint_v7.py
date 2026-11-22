@@ -278,8 +278,6 @@ LOCALIDADES_CATALOGO: dict[str, tuple[LocalidadeCatalogo, ...]] = {
         LocalidadeCatalogo("Porto Alegre", "RS", "Sul", "municipio"),
         LocalidadeCatalogo("Goiás", "GO", "Centro-Oeste", "estado"),
         LocalidadeCatalogo("Goiânia", "GO", "Centro-Oeste", "municipio"),
-        LocalidadeCatalogo("Região Sudeste", "MACRO_SE", "Sudeste", "macrorregiao"),
-        LocalidadeCatalogo("Região Nordeste", "MACRO_NE", "Nordeste", "macrorregiao"),
     ),
     "dev_interno": (
         LocalidadeCatalogo("Maranhão", "MA", "Nordeste", "estado"),
@@ -301,7 +299,6 @@ LOCALIDADES_CATALOGO: dict[str, tuple[LocalidadeCatalogo, ...]] = {
         LocalidadeCatalogo("Teresina", "PI", "Nordeste", "municipio"),
         LocalidadeCatalogo("Mato Grosso do Sul", "MS", "Centro-Oeste", "estado"),
         LocalidadeCatalogo("Campo Grande", "MS", "Centro-Oeste", "municipio"),
-        LocalidadeCatalogo("Região Centro-Oeste", "MACRO_CO", "Centro-Oeste", "macrorregiao"),
     ),
     "holdout_externo": (
         LocalidadeCatalogo("Rio de Janeiro", "RJ", "Sudeste", "estado"),
@@ -316,8 +313,6 @@ LOCALIDADES_CATALOGO: dict[str, tuple[LocalidadeCatalogo, ...]] = {
         LocalidadeCatalogo("Acre", "AC", "Norte", "estado"),
         LocalidadeCatalogo("Amapá", "AP", "Norte", "estado"),
         LocalidadeCatalogo("Roraima", "RR", "Norte", "estado"),
-        LocalidadeCatalogo("Região Norte", "MACRO_NO", "Norte", "macrorregiao"),
-        LocalidadeCatalogo("Região Sul", "MACRO_SU", "Sul", "macrorregiao"),
     ),
     "dev_cal_limiares": (
         LocalidadeCatalogo("Pernambuco", "PE", "Nordeste", "estado"),
@@ -345,12 +340,19 @@ LOCAIS_DISJUNTOS_POR_PAPEL: dict[str, tuple[str, ...]] = {
 }
 
 PERIODOS_DISJUNTOS_POR_PAPEL: dict[str, tuple[str, ...]] = {
-    "treino": ("2022", "2023", "2024", "primeiro trimestre de 2024", "SE 01 a 26 de 2023", "últimos 12 meses"),
-    "dev_interno": ("segundo semestre de 2023", "SE 10 a 20 de 2024", "janeiro a junho de 2022"),
-    "dev_calibracao": ("inverno de 2023", "SE 30 a 45 de 2024", "abril a agosto de 2022"),
-    "holdout_externo": ("2021", "2025", "SE 15 a 35 de 2021", "outubro a dezembro de 2024"),
-    "dev_cal_limiares": ("março a maio de 2023", "SE 40 a 52 de 2022"),
-    "reserva_confirmatoria": ("junho a setembro de 2023", "SE 05 a 18 de 2025", "segundo trimestre de 2022"),
+    "treino": ("SE 01 a 26 de 2022", "SE 01 a 26 de 2023", "primeiro trimestre de 2024", "abril a junho de 2024"),
+    "dev_interno": ("julho a setembro de 2022", "SE 27 a 39 de 2023", "julho a setembro de 2024"),
+    "dev_calibracao": ("outubro a dezembro de 2022", "SE 40 a 52 de 2023"),
+    "holdout_externo": ("2021", "SE 15 a 35 de 2021", "outubro a dezembro de 2024", "SE 25 a 45 de 2025"),
+    "dev_cal_limiares": ("SE 27 a 39 de 2022", "abril a junho de 2023"),
+    "reserva_confirmatoria": ("janeiro a março de 2025", "SE 05 a 18 de 2025", "segundo trimestre de 2025"),
+}
+
+_SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE: dict[str, tuple[str, ...]] = {
+    "minima": ("agravo", "metrica"),
+    "media": ("agravo", "metrica", "local", "periodo"),
+    "eliptica_historico": ("agravo", "metrica", "local", "periodo"),
+    "completa": ("agravo", "metrica", "local", "periodo", "subgrupo"),
 }
 
 MOTIVOS_CLARIFICAR: tuple[tuple[str, str, str], ...] = (
@@ -542,6 +544,7 @@ class AncoraDocumental:
     tema_documental: str
     linha_inicio: int
     texto: str
+    papel_destino: str = ""
 
 
 AncoraManualDisjunta = AncoraDocumental
@@ -659,25 +662,59 @@ def _identificar_agravos_compativeis(secao: str, capitulo: str, texto: str) -> t
     return tuple(casados_txt)
 
 
-def _balde_disjunto(
-    chave_familia: str,
-    papeis: tuple[str, ...],
-    pesos_papeis: dict[str, int] | None = None,
-) -> str:
-    pesos = pesos_papeis or PESOS_PARTICIONAMENTO_PADRAO
-    digest = hashlib.blake2b(chave_familia.encode("utf-8"), digest_size=8).digest()
-    val = int.from_bytes(digest, "big")
-    ativos = [(p, int(pesos.get(p, 10))) for p in papeis]
-    soma = sum(w for _, w in ativos)
-    if soma <= 0:
-        raise ValueError("soma de pesos de particionamento deve ser positiva")
-    alvo = val % soma
-    acum = 0
-    for p, w in ativos:
-        acum += w
-        if alvo < acum:
-            return p
-    return ativos[-1][0]
+def _hash_texto_normalizado(texto: str) -> str:
+    sem_pont = re.sub(r"[^\w\s]", "", texto.lower())
+    colapsado = re.sub(r"\s+", " ", sem_pont).strip()
+    return hashlib.sha256(colapsado.encode("utf-8")).hexdigest()[:16]
+
+
+def _agrupar_blocos_por_familia(
+    brutos: list[dict[str, Any]],
+    *,
+    min_chars: int,
+) -> dict[str, list[tuple[int, dict[str, Any]]]]:
+    vistos_conteudo: set[str] = set()
+    por_familia: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    for idx, b in enumerate(brutos):
+        txt = str(b["texto"]).strip()
+        ok, _ = classificar_elegibilidade_bloco(txt, min_chars=min_chars)
+        if not ok:
+            continue
+        aid = str(b["ancora_id"])
+        txt_hash = _hash_texto_normalizado(txt)
+        if aid in vistos_conteudo or txt_hash in vistos_conteudo:
+            continue
+        vistos_conteudo.add(aid)
+        vistos_conteudo.add(txt_hash)
+        fam_doc = str(b.get("familia_documental") or f"{b['fonte_id']}|{idx}")
+        por_familia.setdefault(fam_doc, []).append((idx, b))
+    return por_familia
+
+
+def _construir_ancora_de_bloco(
+    idx: int,
+    b: dict[str, Any],
+    *,
+    papel_destino: str,
+) -> AncoraDocumental:
+    txt = str(b["texto"]).strip()
+    secao = str(b.get("secao") or b["fonte_id"])
+    capitulo = str(b.get("capitulo") or secao)
+    fam_doc = str(b.get("familia_documental") or f"{b['fonte_id']}|{idx}")
+    return AncoraDocumental(
+        ancora_id=str(b["ancora_id"]),
+        idx_paragrafo=idx,
+        fonte_id=str(b["fonte_id"]),
+        sha256_fonte=str(b["sha256_fonte"]),
+        secao=secao,
+        secao_canonica=str(b["secao_canonica"]),
+        familia_documental=fam_doc,
+        agravos_compativeis=_identificar_agravos_compativeis(secao, capitulo, txt),
+        tema_documental=secao,
+        linha_inicio=int(b["linha_inicio"]),
+        texto=txt,
+        papel_destino=papel_destino,
+    )
 
 
 def particionar_paragrafos_manuais_por_papel(
@@ -689,46 +726,39 @@ def particionar_paragrafos_manuais_por_papel(
     min_chars: int = 120,
     seed: int = 20261121,
 ) -> dict[str, list[AncoraDocumental]]:
-    """Particiona blocos dos 4 manuais 2024 por ``familia_documental`` sem vazamento entre papéis."""
+    """Particiona blocos dos 4 manuais 2024 por ``familia_documental`` com alocação estratificada proporcional."""
     for p in papeis:
         if p not in PAPEIS_OFICIAIS_RECURSOS:
             raise ValueError(f"papel inválido para particionamento documental: {p!r}")
 
+    pesos = pesos_papeis or PESOS_PARTICIONAMENTO_PADRAO
+    soma_pesos = sum(int(pesos.get(p, 10)) for p in papeis)
+    if soma_pesos <= 0:
+        raise ValueError("soma de pesos de particionamento deve ser positiva")
+
     brutos = carregar_paragrafos_acervo_2024(fontes_json, raiz)
+    por_familia = _agrupar_blocos_por_familia(brutos, min_chars=min_chars)
+    familias_ord = sorted(
+        por_familia,
+        key=lambda f: hashlib.blake2b(f"{seed}|{f}".encode("utf-8"), digest_size=8).digest(),
+    )
+
     por_papel: dict[str, list[AncoraDocumental]] = {p: [] for p in papeis}
-    rng = random.Random(seed)
-    vistos_conteudo: set[str] = set()
-
-    for idx, b in enumerate(brutos):
-        txt = str(b["texto"]).strip()
-        ok, _ = classificar_elegibilidade_bloco(txt, min_chars=min_chars)
-        if not ok:
-            continue
-        aid = str(b["ancora_id"])
-        txt_hash = hashlib.sha256(txt.encode("utf-8")).hexdigest()[:16]
-        if aid in vistos_conteudo or txt_hash in vistos_conteudo:
-            continue
-        vistos_conteudo.add(aid)
-        vistos_conteudo.add(txt_hash)
-        secao = str(b.get("secao") or b["fonte_id"])
-        capitulo = str(b.get("capitulo") or secao)
-        fam_doc = str(b.get("familia_documental") or f"{b['fonte_id']}|{idx}")
-        ancora = AncoraDocumental(
-            ancora_id=str(b["ancora_id"]),
-            idx_paragrafo=idx,
-            fonte_id=str(b["fonte_id"]),
-            sha256_fonte=str(b["sha256_fonte"]),
-            secao=secao,
-            secao_canonica=str(b["secao_canonica"]),
-            familia_documental=fam_doc,
-            agravos_compativeis=_identificar_agravos_compativeis(secao, capitulo, txt),
-            tema_documental=secao,
-            linha_inicio=int(b["linha_inicio"]),
-            texto=txt,
+    contagens: dict[str, int] = {p: 0 for p in papeis}
+    total_alocado = 0
+    for fam in familias_ord:
+        itens_fam = por_familia[fam]
+        proj = max(1, total_alocado + len(itens_fam))
+        dest = max(
+            papeis,
+            key=lambda p: ((int(pesos.get(p, 10)) / soma_pesos) * proj) - contagens[p],
         )
-        dest = _balde_disjunto(fam_doc, papeis, pesos_papeis=pesos_papeis)
-        por_papel[dest].append(ancora)
+        for idx, b in itens_fam:
+            por_papel[dest].append(_construir_ancora_de_bloco(idx, b, papel_destino=dest))
+        contagens[dest] += len(itens_fam)
+        total_alocado += len(itens_fam)
 
+    rng = random.Random(seed)
     for lista in por_papel.values():
         rng.shuffle(lista)
     return por_papel
@@ -838,6 +868,7 @@ def _preencher_slots_documental(
             "sha256_fonte": ancora.sha256_fonte,
             "secao": ancora.secao,
             "familia_documental": ancora.familia_documental,
+            "papel_destino": ancora.papel_destino,
             "linha_inicio": ancora.linha_inicio,
             "trecho_referencia": _truncar_trecho_referencia(ancora.texto, max_chars=1200),
         },
@@ -896,10 +927,19 @@ def _preencher_slots_clarificar(
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
 ) -> dict[str, Any]:
-    codigo, slot_ausente, desc = rng.choice(MOTIVOS_CLARIFICAR)
+    slots_exec = _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE[densidade]
+    motivos_elig = [m for m in MOTIVOS_CLARIFICAR if m[1] in slots_exec]
+    codigo, slot_ausente, desc = rng.choice(motivos_elig)
     loc = _resolver_local_papel(papel, local_forcado, rng)
     periodos_papel = PERIODOS_DISJUNTOS_POR_PAPEL[papel]
     per = periodo_forcado if periodo_forcado in periodos_papel else rng.choice(periodos_papel)
+    valores_candidatos = {
+        "agravo": perfil.nome,
+        "metrica": rng.choice(perfil.metricas_compativeis),
+        "local": loc.nome,
+        "periodo": per,
+        "subgrupo": rng.choice(perfil.subgrupos_compativeis),
+    }
     slots: dict[str, Any] = {
         "decisao": "clarificar",
         "densidade_slots": densidade,
@@ -909,18 +949,10 @@ def _preencher_slots_clarificar(
         "cenario_canonico_id": f"clar|{codigo}",
     }
     conhecidos: list[str] = []
-    if slot_ausente != "agravo":
-        slots["agravo"] = perfil.nome
-        conhecidos.append("agravo")
-    if slot_ausente != "metrica":
-        slots["metrica"] = rng.choice(perfil.metricas_compativeis)
-        conhecidos.append("metrica")
-    if slot_ausente != "local" and densidade != "minima":
-        slots["local"] = loc.nome
-        conhecidos.append("local")
-    if slot_ausente != "periodo" and densidade in {"media", "completa"}:
-        slots["periodo"] = per
-        conhecidos.append("periodo")
+    for nome_slot in slots_exec:
+        if nome_slot != slot_ausente:
+            slots[nome_slot] = valores_candidatos[nome_slot]
+            conhecidos.append(nome_slot)
     slots["slots_conhecidos"] = conhecidos
     return slots
 
@@ -963,6 +995,18 @@ def _validar_intencao_k5(slots: dict[str, Any], decisao: str) -> None:
             raise ValueError(f"atributo proibido para {decisao}: {atr!r}")
 
 
+def _validar_slots_clarificar(slots: dict[str, Any], densidade: str) -> None:
+    slots_exec = set(_SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE[densidade])
+    ausente = str(slots.get("slot_ausente_ou_ambiguo", ""))
+    if ausente not in slots_exec:
+        raise ValueError(f"slot_ausente_ou_ambiguo {ausente!r} não é exercido em executar/{densidade}")
+    if ausente in slots and slots[ausente] is not None:
+        raise ValueError(f"clarificar preencheu o próprio atributo ausente/ambíguo: {ausente!r}")
+    preenchidos = slots_exec & {k for k, v in slots.items() if v is not None}
+    if preenchidos == slots_exec:
+        raise ValueError(f"clarificar preencheu conjunto idêntico a executar/{densidade}")
+
+
 class ValidadoresRecursos:
     """Validadores semânticos estritos para garantir consistência antes da realização LLM."""
 
@@ -977,6 +1021,10 @@ class ValidadoresRecursos:
             anc = slots.get("ancora_manual")
             if not isinstance(anc, dict) or not anc.get("ancora_id"):
                 raise ValueError("blueprint documental sem âncora documental tipada")
+            if anc.get("papel_destino") != papel:
+                raise ValueError(
+                    f"âncora documental alocada em {anc.get('papel_destino')!r} usada em {papel!r}",
+                )
             return
 
         if decisao == "executar":
@@ -993,9 +1041,7 @@ class ValidadoresRecursos:
             return
 
         if decisao == "clarificar":
-            ausente = str(slots.get("slot_ausente_ou_ambiguo", ""))
-            if ausente and ausente in slots:
-                raise ValueError(f"clarificar preencheu o próprio atributo ausente/ambíguo: {ausente!r}")
+            _validar_slots_clarificar(slots, densidade)
             return
 
         chave_mot = "motivo_impossivel" if decisao == "nao_respondível" else "motivo_fora_escopo"

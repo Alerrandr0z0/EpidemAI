@@ -1,7 +1,10 @@
-"""Planejador determinístico de Blueprints enxutos, pares mínimos e cotas MILP (ADR-007 v1.1.6)."""
+"""Planejador determinístico de Blueprints enxutos, pares mínimos reais e cotas MILP (ADR-007 v1.1.6)."""
 
 from __future__ import annotations
 
+import copy
+import hashlib
+import json
 import random
 from dataclasses import dataclass, field
 from typing import Any
@@ -107,7 +110,7 @@ class BlueprintExemploV7:
     densidade_slots: str
     tem_preambulo: bool
     tem_historico: bool
-    tipo_conectivo: str
+    tipo_conectivo: str | None
     conectivo_sugerido: str
     eh_ordem_reversa: bool
     par_minimo_id: str | None
@@ -138,22 +141,100 @@ class BlueprintExemploV7:
                 {
                     "id": c.id,
                     "decisao": c.decisao,
-                    "depende_de": c.depende_de,
+                    "depende_de": list(c.depende_de),
                     "ordem_discurso": c.ordem_discurso,
                     "tem_anafora": c.tem_anafora,
-                    "slots": c.slots,
+                    "slots": copy.deepcopy(c.slots),
                 }
                 for c in self.componentes
             ],
         }
 
+    def spec_hash(self) -> str:
+        """Retorna SHA-256 canônico da especificação completa para versionamento de cache."""
+        canon = json.dumps(self.para_dict(), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class _ReservaParMinimo:
+    par_id: str
+    familia_id: str
+    aridade: int
+    topologia: str
+    estilo: str
+    densidade: str
+    tem_preambulo: bool
+    eh_reversa: bool
+    tipo_conectivo: str | None
+    conectivo_sugerido: str
+    agravo: str
+    local: str
+    periodo: str
+    decisoes_filhos: tuple[str, ...]
+
 
 def _escolher_decisao_filho(decisao_pai: str, rng: random.Random) -> str:
-    # Matriz de transicao aberta: ~45% mesma decisao, ~55% transicoes variadas entre todas as 5 classes
     if rng.random() < 0.45:
         return decisao_pai
     outras = [d for d in DECISOES_K5 if d != decisao_pai]
     return rng.choice(outras)
+
+
+def _resolver_estilo_e_conectivo(
+    *,
+    aridade: int,
+    topologia: str,
+    deps_lista: list[list[str]],
+    estilo: str,
+    tem_preambulo: bool,
+    par_reserva: _ReservaParMinimo | None,
+    taxa_arestas_reversas: float,
+    proporcao_conectivos_neutros: float,
+    rng: random.Random,
+) -> tuple[str, str, bool, bool, str | None, str]:
+    if par_reserva is not None:
+        return (
+            par_reserva.estilo,
+            par_reserva.densidade,
+            par_reserva.tem_preambulo,
+            par_reserva.eh_reversa,
+            par_reserva.tipo_conectivo,
+            par_reserva.conectivo_sugerido,
+        )
+    densidade = "eliptica_historico" if estilo == "indireto_eliptico_historico" else rng.choice(DENSIDADES_SLOTS[:3])
+    eh_reversa = bool(aridade >= 2 and any(deps_lista) and rng.random() < taxa_arestas_reversas)
+    if aridade == 1:
+        return estilo, densidade, tem_preambulo, False, None, ""
+    forca_neutro = (topologia == "independente") or eh_reversa
+    eh_neutro = True if forca_neutro else (rng.random() < proporcao_conectivos_neutros)
+    conectivo = rng.choice(CONECTIVOS_NEUTROS) if eh_neutro else rng.choice(CONECTIVOS_EXPLICITOS)
+    return estilo, densidade, tem_preambulo, eh_reversa, ("neutro" if eh_neutro else "explicito"), conectivo
+
+
+def _resolver_heranca_slots(
+    idx_comp: int,
+    *,
+    ordens: list[int],
+    deps_lista: list[list[str]],
+    comps: list[BlueprintComponenteV7],
+    par_reserva: _ReservaParMinimo | None,
+    agravo_forcado: str | None,
+    local_forcado: str | None,
+    periodo_forcado: str | None,
+) -> tuple[str | None, str | None, str | None]:
+    if par_reserva is not None:
+        return par_reserva.agravo, par_reserva.local, par_reserva.periodo
+    if ordens[idx_comp] == 0:
+        return agravo_forcado, local_forcado, periodo_forcado
+    eh_pai_reverso = any(f"c{idx_comp}" in deps_lista[k] and ordens[k] == 0 for k in range(len(deps_lista)))
+    if eh_pai_reverso:
+        return agravo_forcado, local_forcado, periodo_forcado
+    if deps_lista[idx_comp]:
+        pai_idx = int(deps_lista[idx_comp][0][1:])
+        slots_pai = comps[pai_idx].slots
+        return slots_pai.get("agravo"), slots_pai.get("local"), slots_pai.get("periodo")
+    return None, None, None
 
 
 def _montar_blueprint_unico(
@@ -175,27 +256,51 @@ def _montar_blueprint_unico(
     agravo_forcado: str | None = None,
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
+    par_reserva: _ReservaParMinimo | None = None,
+    prefixo_id: str = "bp",
+    prefixo_raiz: str = "raiz",
     taxa_arestas_reversas: float = 0.08,
     proporcao_conectivos_neutros: float = 0.65,
 ) -> tuple[BlueprintExemploV7, int]:
     deps_lista = construir_arestas_padrao_dag(aridade, topologia)
-    densidade = "eliptica_historico" if estilo == "indireto_eliptico_historico" else rng.choice(DENSIDADES_SLOTS[:3])
-    perfil_real = construir_perfil_realizacao(
-        estilo,
-        densidade,
-        seed_chave=f"{papel}|{seq_idx}",
+    est, densidade, tem_pre, eh_rev, tipo_con, conectivo = _resolver_estilo_e_conectivo(
+        aridade=aridade,
+        topologia=topologia,
+        deps_lista=deps_lista,
+        estilo=estilo,
         tem_preambulo=tem_preambulo,
+        par_reserva=par_reserva,
+        taxa_arestas_reversas=taxa_arestas_reversas,
+        proporcao_conectivos_neutros=proporcao_conectivos_neutros,
+        rng=rng,
     )
-    eh_reversa = bool(aridade >= 2 and any(deps_lista) and rng.random() < taxa_arestas_reversas)
-    ordens = _aplicar_ordem_discurso(aridade, deps_lista, eh_reversa)
-
-    eh_neutro = rng.random() < proporcao_conectivos_neutros
-    conectivo = rng.choice(CONECTIVOS_NEUTROS) if eh_neutro else rng.choice(CONECTIVOS_EXPLICITOS)
+    perfil_real = construir_perfil_realizacao(
+        est, densidade, seed_chave=f"{prefixo_id}|{papel}|{seq_idx}", tem_preambulo=tem_pre,
+    )
+    ordens = _aplicar_ordem_discurso(aridade, deps_lista, eh_rev)
 
     comps: list[BlueprintComponenteV7] = []
+    pos_filho_par = 0
     for i in range(aridade):
         eh_indice_discurso = ordens[i] == 0
-        dec_comp = decisao_idx if eh_indice_discurso else _escolher_decisao_filho(decisao_idx, rng)
+        if eh_indice_discurso:
+            dec_comp = decisao_idx
+        elif par_reserva is not None and pos_filho_par < len(par_reserva.decisoes_filhos):
+            dec_comp = par_reserva.decisoes_filhos[pos_filho_par]
+            pos_filho_par += 1
+        else:
+            dec_comp = _escolher_decisao_filho(decisao_idx, rng)
+
+        agr_i, loc_i, per_i = _resolver_heranca_slots(
+            i,
+            ordens=ordens,
+            deps_lista=deps_lista,
+            comps=comps,
+            par_reserva=par_reserva,
+            agravo_forcado=agravo_forcado,
+            local_forcado=local_forcado,
+            periodo_forcado=periodo_forcado,
+        )
         slots, cursor_manual = sortear_combinacao_slots(
             papel=papel,
             decisao=dec_comp,
@@ -204,9 +309,9 @@ def _montar_blueprint_unico(
             ancoras_manuais=ancoras_manuais,
             cursor_manual=cursor_manual,
             ano_referencia=ano_referencia,
-            agravo_forcado=(agravo_forcado if eh_indice_discurso else None),
-            local_forcado=(local_forcado if eh_indice_discurso else None),
-            periodo_forcado=(periodo_forcado if eh_indice_discurso else None),
+            agravo_forcado=agr_i,
+            local_forcado=loc_i,
+            periodo_forcado=per_i,
         )
         comps.append(
             BlueprintComponenteV7(
@@ -225,11 +330,11 @@ def _montar_blueprint_unico(
     )
     return (
         BlueprintExemploV7(
-            blueprint_id=f"bp_{papel}_{seq_idx:05d}",
+            blueprint_id=f"{prefixo_id}_{papel}_{seq_idx:05d}",
             papel=papel,
             familia_id=familia_id,
-            raiz_id=f"raiz_{papel}_{seq_idx:05d}",
-            template_id=f"tpl_{papel}_{topologia}_{estilo}_{seq_idx % 12:02d}",
+            raiz_id=f"{prefixo_raiz}_{papel}_{seq_idx:05d}",
+            template_id=f"tpl_{papel}_{topologia}_{est}_{seq_idx % 12:02d}",
             cenario_canonico_id=cenario_id,
             decisao_indice=decisao_idx,
             aridade=aridade,
@@ -238,26 +343,15 @@ def _montar_blueprint_unico(
             densidade_slots=perfil_real.densidade,
             tem_preambulo=perfil_real.tem_preambulo,
             tem_historico=perfil_real.tem_historico,
-            tipo_conectivo="neutro" if eh_neutro else "explicito",
+            tipo_conectivo=tipo_con,
             conectivo_sugerido=conectivo,
-            eh_ordem_reversa=eh_reversa,
+            eh_ordem_reversa=eh_rev,
             par_minimo_id=par_minimo_id,
             origem_dado=origem_dado,
             componentes=comps,
         ),
         cursor_manual,
     )
-
-
-@dataclass(frozen=True)
-class _ReservaParMinimo:
-    par_id: str
-    familia_id: str
-    agravo: str
-    estilo: str
-    tem_preambulo: bool
-    local: str
-    periodo: str
 
 
 def _chaves_estruturais_ordenadas(tarefas: list[tuple[str, int, str]]) -> list[tuple[int, str]]:
@@ -268,15 +362,63 @@ def _chaves_estruturais_ordenadas(tarefas: list[tuple[str, int, str]]) -> list[t
     return ordenadas + restantes
 
 
+def _construir_reserva_par(
+    *,
+    contador: int,
+    papel: str,
+    ar: int,
+    top: str,
+    dec_a: str,
+    dec_b: str,
+    agravos_doc_disp: list[str],
+    taxa_arestas_reversas: float,
+    proporcao_conectivos_neutros: float,
+    rng: random.Random,
+) -> _ReservaParMinimo:
+    deps = construir_arestas_padrao_dag(ar, top)
+    est = ESTILOS_SUPERFICIE[contador % len(ESTILOS_SUPERFICIE)]
+    dens = "eliptica_historico" if est == "indireto_eliptico_historico" else rng.choice(DENSIDADES_SLOTS[:3])
+    eh_rev = bool(ar >= 2 and any(deps) and rng.random() < taxa_arestas_reversas)
+    if ar == 1:
+        tipo_con: str | None = None
+        conectivo = ""
+    else:
+        forca_neutro = (top == "independente") or eh_rev
+        eh_neutro = True if forca_neutro else (rng.random() < proporcao_conectivos_neutros)
+        tipo_con = "neutro" if eh_neutro else "explicito"
+        conectivo = rng.choice(CONECTIVOS_NEUTROS) if eh_neutro else rng.choice(CONECTIVOS_EXPLICITOS)
+
+    agravos_pool = agravos_doc_disp if "documental" in (dec_a, dec_b) else AGRAVOS_CATALOGO
+    filhos = tuple(_escolher_decisao_filho(dec_a, rng) for _ in range(max(0, ar - 1)))
+    return _ReservaParMinimo(
+        par_id=f"pm_{papel}_{contador:04d}",
+        familia_id=f"fam_pm_{papel}_{contador:04d}",
+        aridade=ar,
+        topologia=top,
+        estilo=est,
+        densidade=dens,
+        tem_preambulo=(contador % 7 == 0) and (est != "telegrafico_chat"),
+        eh_reversa=eh_rev,
+        tipo_conectivo=tipo_con,
+        conectivo_sugerido=conectivo,
+        agravo=agravos_pool[contador % len(agravos_pool)],
+        local=rng.choice(LOCAIS_DISJUNTOS_POR_PAPEL[papel]),
+        periodo=rng.choice(PERIODOS_DISJUNTOS_POR_PAPEL[papel]),
+        decisoes_filhos=filhos,
+    )
+
+
 def _planejar_pares_minimos_cruzados(
     tarefas: list[tuple[str, int, str]],
     *,
     papel: str,
     taxa_pares_minimos: float,
     ancoras_manuais: list[AncoraDocumental],
+    taxa_arestas_reversas: float,
+    proporcao_conectivos_neutros: float,
     rng: random.Random,
-) -> dict[int, _ReservaParMinimo]:
-    """Reserva pares mínimos reais dentro da mesma célula ``(aridade, topologia)`` nas 3 fronteiras."""
+) -> tuple[dict[int, _ReservaParMinimo], list[tuple[int, int]]]:
+    """Reserva pares mínimos completos na mesma ``(aridade, topologia)`` nas 3 fronteiras críticas."""
     por_celula: dict[tuple[str, int, str], list[int]] = {}
     for idx, chave in enumerate(tarefas):
         por_celula.setdefault(chave, []).append(idx)
@@ -289,6 +431,7 @@ def _planejar_pares_minimos_cruzados(
     teto_por_fronteira = max(1, (n_pares_total + 2) // len(_FRONTEIRAS_PARES_MINIMOS))
 
     reservados: dict[int, _ReservaParMinimo] = {}
+    pares_indices: list[tuple[int, int]] = []
     contador = 0
     for dec_a, dec_b in _FRONTEIRAS_PARES_MINIMOS:
         criados_f = 0
@@ -298,24 +441,26 @@ def _planejar_pares_minimos_cruzados(
             for idx_a, idx_b in zip(lista_a, lista_b, strict=False):
                 if criados_f >= teto_por_fronteira:
                     break
-                estilo_par = ESTILOS_SUPERFICIE[contador % len(ESTILOS_SUPERFICIE)]
-                agravos_pool = agravos_doc_disp if "documental" in (dec_a, dec_b) else AGRAVOS_CATALOGO
-                info = _ReservaParMinimo(
-                    par_id=f"pm_{papel}_{contador:04d}",
-                    familia_id=f"fam_pm_{papel}_{contador:04d}",
-                    agravo=agravos_pool[contador % len(agravos_pool)],
-                    estilo=estilo_par,
-                    tem_preambulo=(contador % 7 == 0) and (estilo_par != "telegrafico_chat"),
-                    local=rng.choice(LOCAIS_DISJUNTOS_POR_PAPEL[papel]),
-                    periodo=rng.choice(PERIODOS_DISJUNTOS_POR_PAPEL[papel]),
+                info = _construir_reserva_par(
+                    contador=contador,
+                    papel=papel,
+                    ar=ar,
+                    top=top,
+                    dec_a=dec_a,
+                    dec_b=dec_b,
+                    agravos_doc_disp=agravos_doc_disp,
+                    taxa_arestas_reversas=taxa_arestas_reversas,
+                    proporcao_conectivos_neutros=proporcao_conectivos_neutros,
+                    rng=rng,
                 )
                 reservados[idx_a] = info
                 reservados[idx_b] = info
+                pares_indices.append((idx_a, idx_b))
                 contador += 1
                 criados_f += 1
             if criados_f >= teto_por_fronteira:
                 break
-    return reservados
+    return reservados, pares_indices
 
 
 def gerar_blueprints_de_plano(
@@ -329,7 +474,7 @@ def gerar_blueprints_de_plano(
     ano_referencia: int = 2026,
     seed: int = 20261121,
 ) -> list[BlueprintExemploV7]:
-    """Materializa blueprints de síntese a partir do plano testemunha MILP, balanceando estilo/superfície."""
+    """Materializa blueprints de síntese a partir do plano testemunha MILP, mantendo pares adjacentes."""
     rng = random.Random(f"{seed}|{papel}")
     tarefas: list[tuple[str, int, str]] = []
     for aloc in plano_papel["alocacoes"]:
@@ -339,36 +484,41 @@ def gerar_blueprints_de_plano(
 
     rng.shuffle(tarefas)
     cursor_manual = 0
-    blueprints: list[BlueprintExemploV7] = []
     contador_estilo_dec: dict[str, int] = {d: 0 for d in DECISOES_K5}
-    pares_reservados = _planejar_pares_minimos_cruzados(
+    pares_reservados, pares_lista = _planejar_pares_minimos_cruzados(
         tarefas,
         papel=papel,
         taxa_pares_minimos=taxa_pares_minimos,
         ancoras_manuais=ancoras_manuais,
+        taxa_arestas_reversas=taxa_arestas_reversas,
+        proporcao_conectivos_neutros=proporcao_conectivos_neutros,
         rng=rng,
     )
 
-    for idx, (dec, aridade, topo) in enumerate(tarefas):
-        par_info = pares_reservados.get(idx)
+    ordem_emissao: list[int] = [i for a, b in pares_lista for i in (a, b)]
+    ordem_emissao.extend(i for i in range(len(tarefas)) if i not in pares_reservados)
+
+    blueprints: list[BlueprintExemploV7] = []
+    for seq_idx, idx_tarefa in enumerate(ordem_emissao):
+        dec, aridade, topo = tarefas[idx_tarefa]
+        par_info = pares_reservados.get(idx_tarefa)
         if par_info is not None:
             estilo = par_info.estilo
             tem_preambulo = par_info.tem_preambulo
             par_id, fam_id = par_info.par_id, par_info.familia_id
-            agravo_f, local_f, periodo_f = par_info.agravo, par_info.local, par_info.periodo
             origem_dado = "v7_par_minimo"
         else:
             ordem_est = contador_estilo_dec[dec]
             contador_estilo_dec[dec] += 1
             estilo = ESTILOS_SUPERFICIE[ordem_est % len(ESTILOS_SUPERFICIE)]
             tem_preambulo = (ordem_est % 7 == 0) and (estilo != "telegrafico_chat")
-            par_id, agravo_f, local_f, periodo_f = None, None, None, None
-            fam_id = f"fam_{papel}_{idx:05d}"
+            par_id = None
+            fam_id = f"fam_{papel}_{seq_idx:05d}"
             origem_dado = "v7_sintese_manual"
 
         bp, cursor_manual = _montar_blueprint_unico(
             papel=papel,
-            seq_idx=idx,
+            seq_idx=seq_idx,
             decisao_idx=dec,
             aridade=aridade,
             topologia=topo,
@@ -381,9 +531,7 @@ def gerar_blueprints_de_plano(
             ancoras_manuais=ancoras_manuais,
             cursor_manual=cursor_manual,
             ano_referencia=ano_referencia,
-            agravo_forcado=agravo_f,
-            local_forcado=local_f,
-            periodo_forcado=periodo_f,
+            par_reserva=par_info,
             taxa_arestas_reversas=taxa_arestas_reversas,
             proporcao_conectivos_neutros=proporcao_conectivos_neutros,
         )
@@ -397,6 +545,7 @@ def _tarefas_auxiliares(
     quantidade: int,
     plano_papel: dict[str, Any] | None,
     fator_escala: float,
+    rng: random.Random,
 ) -> list[tuple[str, int, str]]:
     if plano_papel is not None:
         tarefas: list[tuple[str, int, str]] = []
@@ -407,16 +556,21 @@ def _tarefas_auxiliares(
             n_esc = max(1, int(round(qtd * fator_escala)))
             for _ in range(n_esc):
                 tarefas.append((str(aloc["decisao"]), int(aloc["aridade"]), str(aloc["topologia"])))
+        rng.shuffle(tarefas)
         return tarefas[:quantidade] if quantidade > 0 else tarefas
 
     viabilidade = derivar_tabela_viabilidade_3d()
     combos = [(ar, top) for ar, topos in sorted(viabilidade.items()) for top in topos]
     saida: list[tuple[str, int, str]] = []
-    for idx in range(quantidade):
+    n_base = max(quantidade, len(DECISOES_K5) * len(combos))
+    for idx in range(n_base):
         dec = DECISOES_K5[idx % len(DECISOES_K5)]
         ar, top = combos[(idx // len(DECISOES_K5)) % len(combos)]
         saida.append((dec, ar, top))
-    return saida
+    if quantidade >= len(DECISOES_K5) * len(combos):
+        return saida[:quantidade]
+    rng.shuffle(saida)
+    return saida[:quantidade]
 
 
 def gerar_blueprints_auxiliares(
@@ -431,10 +585,11 @@ def gerar_blueprints_auxiliares(
     ano_referencia: int = 2026,
     seed: int = 20261121,
 ) -> list[BlueprintExemploV7]:
-    """Gera blueprints auxiliares espelhando o plano MILP (reserva) ou todas as células 3D viáveis."""
+    """Gera blueprints auxiliares com IDs isolados (``bpaux_``), embaralhando antes de truncar."""
     rng = random.Random(f"{seed}|aux|{papel}")
-    tarefas = _tarefas_auxiliares(quantidade=quantidade, plano_papel=plano_papel, fator_escala=fator_escala)
-    rng.shuffle(tarefas)
+    tarefas = _tarefas_auxiliares(
+        quantidade=quantidade, plano_papel=plano_papel, fator_escala=fator_escala, rng=rng,
+    )
     cursor_manual = 0
     saida: list[BlueprintExemploV7] = []
     for idx, (dec, aridade, topo) in enumerate(tarefas):
@@ -449,12 +604,14 @@ def gerar_blueprints_auxiliares(
             estilo=estilo,
             tem_preambulo=tem_preambulo,
             par_minimo_id=None,
-            familia_id=f"fam_{papel}_aux_{idx:05d}",
-            origem_dado="v7_sintese_manual",
+            familia_id=f"fam_aux_{papel}_{idx:05d}",
+            origem_dado="v7_auxiliar",
             rng=rng,
             ancoras_manuais=ancoras_manuais,
             cursor_manual=cursor_manual,
             ano_referencia=ano_referencia,
+            prefixo_id="bpaux",
+            prefixo_raiz="raiz_aux",
             taxa_arestas_reversas=taxa_arestas_reversas,
             proporcao_conectivos_neutros=proporcao_conectivos_neutros,
         )

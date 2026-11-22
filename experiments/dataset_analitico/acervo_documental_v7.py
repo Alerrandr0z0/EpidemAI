@@ -82,9 +82,15 @@ _RE_MARCADOR_NORMATIVO = re.compile(
 )
 
 _RE_BIBLIOGRAFIA = re.compile(
-    r"(?:\b(?:dispon[ií]vel em:|acesso em:|http[s]?://|isbn|vol\.|v\.\s*\d+|cap\.\s*\d+|p\.\s*\d+|\(\s*org\.\s*\))|"
-    r"^[A-ZÀ-Ú]{2,}[,\.]\s+[A-ZÀ-Ú]|\b(?:elsevier|bras[ií]lia:\s*minist[eé]rio)\b)",
+    r"(?:\b(?:dispon[ií]vel em:|acesso em:|http[s]?://|isbn|vol\.|v\.\s*\d+|cap\.\s*\d+|p\.\s*\d+)|"
+    r"(?:^|\s)\(\s*org\.\s*\)|"
+    r"(?-i:^[A-ZÀ-Ú]{2,}[,\.]\s+[A-ZÀ-Ú])|"
+    r"\b(?:elsevier|bras[ií]lia:\s*minist[eé]rio)\b)",
     flags=re.IGNORECASE,
+)
+
+FONTES_MARKDOWN_OBRIGATORIAS_2024 = frozenset(
+    {"gvs_v1_2024", "gvs_v2_2024", "gvs_v3_2024", "guia_vigilancia_integrada_2024"}
 )
 
 
@@ -209,7 +215,7 @@ def _carregar_fonte_unica(fonte: dict[str, Any], raiz: Path) -> list[dict[str, A
     if sha_real != md_info["sha256"]:
         raise ValueError(f"SHA-256 divergente no manual: {md_info['path']}")
 
-    linhas = raw.decode("utf-8").splitlines()
+    linhas = raw.decode("utf-8").replace("\r\n", "\n").split("\n")
     blocos: list[dict[str, Any]] = []
     buf: list[str] = []
     inicio_linha = 1
@@ -260,20 +266,58 @@ def _carregar_fonte_unica(fonte: dict[str, Any], raiz: Path) -> list[dict[str, A
     return blocos
 
 
-def carregar_paragrafos_acervo_2024(fontes_json: Path, raiz: Path) -> list[dict[str, Any]]:
+def _validar_fontes_oficiais_manifesto(
+    manifesto: dict[str, Any],
+    paragrafos: list[dict[str, Any]],
+) -> None:
+    fontes = manifesto.get("fontes", [])
+    if not isinstance(fontes, list) or not fontes:
+        raise ValueError("manifesto de fontes vazio ou inválido")
+    presentes = {
+        str(f.get("fonte_id"))
+        for f in fontes
+        if isinstance(f, dict) and isinstance(f.get("markdown"), dict)
+    }
+    faltantes = sorted(FONTES_MARKDOWN_OBRIGATORIAS_2024 - presentes)
+    if faltantes:
+        raise ValueError(f"fontes Markdown obrigatórias ausentes em fontes.json: {faltantes}")
+    if not paragrafos:
+        raise ValueError("nenhum bloco informativo extraído do acervo 2024")
+
+
+def carregar_paragrafos_acervo_2024(
+    fontes_json: Path,
+    raiz: Path,
+    *,
+    exigir_fontes_oficiais: bool = True,
+) -> list[dict[str, Any]]:
     """Valida SHA-256 dos 4 manuais 2024 em ``fontes.json`` e extrai blocos com seção/família estável."""
     fontes_json, raiz = Path(fontes_json), Path(raiz)
     manifesto = json.loads(fontes_json.read_text(encoding="utf-8"))
     paragrafos: list[dict[str, Any]] = []
     for fonte in manifesto.get("fontes", []):
         paragrafos.extend(_carregar_fonte_unica(fonte, raiz))
+    if exigir_fontes_oficiais:
+        _validar_fontes_oficiais_manifesto(manifesto, paragrafos)
     return paragrafos
 
 
 def classificar_elegibilidade_bloco(texto: str, *, min_chars: int = 120) -> tuple[bool, str | None]:
     """Avalia elegibilidade do bloco preservando definições normativas curtas (80..119 chars)."""
     norm = unicodedata.normalize("NFC", texto).strip()
-    if norm.endswith(":") or norm.lower().startswith(("tabela ", "quadro ", "figura ", "fonte:", "ministério da saúde", "equipe ", "grupo técnico")):
+    if norm.endswith(":") or norm.lower().startswith(
+        (
+            "tabela ",
+            "quadro ",
+            "figura ",
+            "fonte:",
+            "ministério da saúde",
+            "equipe ",
+            "grupo técnico",
+            "elaboração, ",
+            "brasil. ministério da saúde",
+        ),
+    ):
         return False, "cabecalho_ou_legenda"
     if _RE_BIBLIOGRAFIA.search(norm) or "\\ \\" in norm or "endereço para" in norm.lower() or "-----" in norm:
         return False, "bibliografia_ou_formulario"

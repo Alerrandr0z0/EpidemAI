@@ -9,7 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from dataset_analitico.acervo_documental_v7 import _carregar_fonte_unica, carregar_paragrafos_acervo_2024
+from dataset_analitico.acervo_documental_v7 import (
+    _carregar_fonte_unica,
+    carregar_paragrafos_acervo_2024,
+    classificar_elegibilidade_bloco,
+)
 from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_de_plano
 from dataset_analitico.recursos_blueprint_v7 import (
     AGRAVOS_POR_NOME,
@@ -18,7 +22,9 @@ from dataset_analitico.recursos_blueprint_v7 import (
     DENSIDADES_SLOTS,
     LOCALIDADES_CATALOGO,
     PAPEIS_OFICIAIS_RECURSOS,
+    PERIODOS_DISJUNTOS_POR_PAPEL,
     ValidadoresRecursos,
+    _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE,
     auditar_particionamento_manuais,
     categorias_ood_para_papel,
     obter_motivos_ood,
@@ -33,6 +39,7 @@ def _ancora_fake(
     idx: int = 1,
     agravos: tuple[str, ...] = ("dengue",),
     familia: str = "gvs_v2_2024|dengue",
+    papel_destino: str = "treino",
 ) -> AncoraDocumental:
     return AncoraDocumental(
         ancora_id=f"anc_fake_{idx}",
@@ -46,6 +53,7 @@ def _ancora_fake(
         tema_documental="DENGUE",
         linha_inicio=10,
         texto="Caso suspeito de dengue é todo indivíduo com febre entre dois e sete dias.",
+        papel_destino=papel_destino,
     )
 
 
@@ -54,16 +62,22 @@ def test_papeis_conformes_adr() -> None:
     papeis_desenho = set(desenho["particoes_planejadas"].keys()) | {"dev_cal_limiares"}
     assert set(PAPEIS_OFICIAIS_RECURSOS) == papeis_desenho
     assert set(LOCALIDADES_CATALOGO.keys()) == set(PAPEIS_OFICIAIS_RECURSOS)
+    assert set(PERIODOS_DISJUNTOS_POR_PAPEL.keys()) == set(PAPEIS_OFICIAIS_RECURSOS)
 
-    # Garante disjunção hierárquica de UFs entre todos os papéis
-    ufs_por_papel = {
-        papel: {loc.uf for loc in locs}
-        for papel, locs in LOCALIDADES_CATALOGO.items()
-    }
+    # Sem macrorregiões e com disjunção estrita de UFs, localidades e períodos entre os 6 papéis
+    ufs_por_papel = {papel: {loc.uf for loc in locs} for papel, locs in LOCALIDADES_CATALOGO.items()}
+    locs_por_papel = {papel: {loc.nome for loc in locs} for papel, locs in LOCALIDADES_CATALOGO.items()}
+    pers_por_papel = {papel: set(pers) for papel, pers in PERIODOS_DISJUNTOS_POR_PAPEL.items()}
+    for papel, locs in LOCALIDADES_CATALOGO.items():
+        assert all(loc.granularidade != "macrorregiao" for loc in locs), papel
+        assert not any("últimos" in p.lower() for p in pers_por_papel[papel]), papel
+
     papeis = list(ufs_por_papel)
     for i, pa in enumerate(papeis):
         for pb in papeis[i + 1 :]:
             assert not (ufs_por_papel[pa] & ufs_por_papel[pb]), f"UF compartilhada entre {pa} e {pb}"
+            assert not (locs_por_papel[pa] & locs_por_papel[pb]), f"Localidade compartilhada entre {pa} e {pb}"
+            assert not (pers_por_papel[pa] & pers_por_papel[pb]), f"Período compartilhado entre {pa} e {pb}"
 
 
 def test_documental_exige_ancora_compativel() -> None:
@@ -95,7 +109,7 @@ def test_documental_exige_ancora_compativel() -> None:
 
 
 def test_clarificar_preserva_ambiguidade() -> None:
-    ancoras = [_ancora_fake()]
+    ancoras = [_ancora_fake(papel_destino="dev_interno")]
     observados: set[str] = set()
     for i in range(60):
         densidade = DENSIDADES_SLOTS[i % len(DENSIDADES_SLOTS)]
@@ -110,6 +124,8 @@ def test_clarificar_preserva_ambiguidade() -> None:
         ausente = slots["slot_ausente_ou_ambiguo"]
         observados.add(ausente)
         assert ausente not in slots
+        exec_set = set(_SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE[densidade])
+        assert (exec_set & set(slots)) < exec_set
     assert {"agravo", "periodo", "local", "metrica", "subgrupo"}.issubset(observados)
 
 
@@ -164,6 +180,7 @@ def test_ancoras_sem_vazamento() -> None:
     vistos_fams: set[str] = set()
     for papel, lista in por_papel.items():
         for a in lista:
+            assert a.papel_destino == papel
             assert a.ancora_id not in vistos_ids, f"ancora_id duplicado em {papel}"
             assert a.familia_documental not in vistos_fams, f"familia_documental vazou em {papel}: {a.familia_documental}"
         vistos_ids.update(a.ancora_id for a in lista)
@@ -221,7 +238,7 @@ def test_semantica_slots() -> None:
     assert "excesso de internações respiratórias" not in AGRAVOS_POR_NOME["chikungunya"].metricas_compativeis
     assert "taxa de positividade em RT-PCR" not in AGRAVOS_POR_NOME["hanseníase"].metricas_compativeis
 
-    ancoras = [_ancora_fake(agravos=("dengue",))]
+    ancoras = [_ancora_fake(agravos=("dengue",), papel_destino="dev_calibracao")]
     for dec in DECISOES_VALIDAS_K5:
         for i in range(15):
             slots, _ = sortear_combinacao_slots(
@@ -234,6 +251,16 @@ def test_semantica_slots() -> None:
             )
             ValidadoresRecursos.validar_slots_semantica(slots, papel="dev_calibracao")
 
+    with pytest.raises(ValueError, match="alocada"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {
+                "decisao": "documental",
+                "densidade_slots": "media",
+                "tema_documental": "DENGUE",
+                "ancora_manual": {"ancora_id": "anc_1", "papel_destino": "treino"},
+            },
+            papel="holdout_externo",
+        )
     with pytest.raises(ValueError, match="incompatível"):
         ValidadoresRecursos.validar_slots_semantica(
             {
@@ -274,6 +301,7 @@ def test_trecho_referencia_e_contratos_ativos() -> None:
         tema_documental="DENGUE",
         linha_inicio=10,
         texto=texto_longo,
+        papel_destino="treino",
     )
     slots, _ = sortear_combinacao_slots(
         papel="treino",
@@ -296,7 +324,7 @@ def test_carregar_fonte_descarrega_antes_de_cabecalho(tmp_path: Path) -> None:
     md_path = tmp_path / "manual.md"
     conteudo = (
         "## SECAO ANTIGA\n"
-        "Primeiro parágrafo suficientemente longo sobre vigilância de dengue e critérios laboratoriais iniciais.\n"
+        "Primeiro parágrafo com quebra PDF\x0cno meio e texto suficientemente longo sobre vigilância de dengue.\n"
         "## SECAO NOVA\n"
         "Segundo parágrafo igualmente longo sobre manejo clínico da chikungunya e sinais de alarme.\n"
     )
@@ -308,6 +336,22 @@ def test_carregar_fonte_descarrega_antes_de_cabecalho(tmp_path: Path) -> None:
     )
     assert len(blocos) == 2
     assert blocos[0]["secao"] == "SECAO ANTIGA"
+    assert blocos[0]["linha_inicio"] == 2
+    assert blocos[1]["linha_inicio"] == 4
     assert "SECAO NOVA" not in blocos[0]["texto"]
     assert blocos[1]["secao"] == "SECAO NOVA"
     assert "SECAO NOVA" not in blocos[1]["texto"]
+
+    ok_assim, _ = classificar_elegibilidade_bloco(
+        "Assim, todos os municípios devem notificar os casos suspeitos ao SINAN em até vinte e quatro horas seguindo integralmente o protocolo clínico oficial."
+    )
+    assert ok_assim is True
+    ok_bib, mot_bib = classificar_elegibilidade_bloco(
+        "SILVA, J. Manual de vigilância epidemiológica aplicada em saúde pública no Brasil. Brasília, 2022, v. 2, p. 45-60."
+    )
+    assert ok_bib is False and mot_bib == "bibliografia_ou_formulario"
+
+    bad_fontes = tmp_path / "fontes_incompletas.json"
+    bad_fontes.write_text(json.dumps({"fontes": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="vazio"):
+        carregar_paragrafos_acervo_2024(bad_fontes, tmp_path)

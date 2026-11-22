@@ -1,8 +1,10 @@
-"""Gerenciador em lote de realização inline, aberturas proibidas e telemetria por estilo (ADR-007 v1.1.6)."""
+"""Gerenciador em lote de realização inline, validação pós-LLM e cache versionado (ADR-007 v1.1.6)."""
 
 from __future__ import annotations
 
 import json
+import os
+import re
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -15,7 +17,33 @@ from .alinhador_spans_v7 import (
 )
 from .auditoria_vazamento_v7 import extrair_aberturas_proibidas
 from .planejador_blueprints_v7 import BlueprintExemploV7
-from .recursos_blueprint_v7 import construir_perfil_realizacao
+from .recursos_blueprint_v7 import (
+    ESTILOS_SUPERFICIE,
+    LOCAIS_DISJUNTOS_POR_PAPEL,
+    construir_perfil_realizacao,
+)
+
+
+def _padroes_locais_outros_papeis() -> dict[str, tuple[re.Pattern[str], ...]]:
+    mapa: dict[str, tuple[re.Pattern[str], ...]] = {}
+    for papel, locais in LOCAIS_DISJUNTOS_POR_PAPEL.items():
+        proprios = set(locais)
+        outros = sorted(
+            {
+                loc
+                for p_outro, locs_outro in LOCAIS_DISJUNTOS_POR_PAPEL.items()
+                if p_outro != papel
+                for loc in locs_outro
+                if loc not in proprios
+            },
+            key=len,
+            reverse=True,
+        )
+        mapa[papel] = tuple(re.compile(rf"\b{re.escape(loc)}\b", flags=re.IGNORECASE) for loc in outros)
+    return mapa
+
+
+_RE_LOCAIS_PROIBIDOS_POR_PAPEL = _padroes_locais_outros_papeis()
 
 
 def preparar_lotes_realizacao(
@@ -24,10 +52,40 @@ def preparar_lotes_realizacao(
     tamanho_lote: int = 20,
     ja_realizados_ids: set[str] | None = None,
 ) -> list[list[BlueprintExemploV7]]:
-    """Agrupa blueprints pendentes em lotes pequenos anti-429 com contraste intra-lote."""
+    """Agrupa blueprints de um único papel em lotes anti-429 sem separar pares mínimos."""
     vistos = ja_realizados_ids or set()
     pendentes = [bp for bp in blueprints if bp.blueprint_id not in vistos]
-    return [pendentes[i : i + tamanho_lote] for i in range(0, len(pendentes), tamanho_lote)]
+    if not pendentes:
+        return []
+    papeis_presentes = {bp.papel for bp in pendentes}
+    if len(papeis_presentes) > 1:
+        raise ValueError(f"lote misturando papéis distintos é proibido: {sorted(papeis_presentes)}")
+
+    lotes: list[list[BlueprintExemploV7]] = []
+    lote_atual: list[BlueprintExemploV7] = []
+    idx = 0
+    total = len(pendentes)
+    while idx < total:
+        bp = pendentes[idx]
+        if (
+            bp.par_minimo_id is not None
+            and idx + 1 < total
+            and pendentes[idx + 1].par_minimo_id == bp.par_minimo_id
+        ):
+            if lote_atual and len(lote_atual) + 2 > tamanho_lote:
+                lotes.append(lote_atual)
+                lote_atual = []
+            lote_atual.extend((bp, pendentes[idx + 1]))
+            idx += 2
+        else:
+            if lote_atual and len(lote_atual) >= tamanho_lote:
+                lotes.append(lote_atual)
+                lote_atual = []
+            lote_atual.append(bp)
+            idx += 1
+    if lote_atual:
+        lotes.append(lote_atual)
+    return lotes
 
 
 def montar_prompt_lote_realizacao(
@@ -37,6 +95,10 @@ def montar_prompt_lote_realizacao(
     teto_exemplos_proibidos: int = 20,
 ) -> str:
     """Constroi prompt em lote que força diversidade estilística, comprimentos variados e [[cN|...]] em NFC."""
+    if not lote:
+        raise ValueError("lote vazio para montagem de prompt")
+    if len({bp.papel for bp in lote}) > 1:
+        raise ValueError("lote contém múltiplos papéis distintos")
     proibidas = list(aberturas_proibidas or [])[:teto_exemplos_proibidos]
     especificacoes = []
     for bp in lote:
@@ -98,91 +160,252 @@ def montar_prompt_lote_realizacao(
     return unicodedata.normalize("NFC", instrucao)
 
 
+def _checar_evidencias_e_vazamento(
+    resp: dict[str, Any],
+    bp: BlueprintExemploV7,
+    perg_raw: str,
+    hist_raw: list[str],
+) -> tuple[str | None, list[int]]:
+    ev_raw = resp.get("evidencias_citadas", [])
+    if not isinstance(ev_raw, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in ev_raw):
+        return "EVIDENCIAS_TIPO_INVALIDO", []
+
+    ancoras_bp = {
+        int(c.slots["ancora_manual"]["idx_paragrafo"])
+        for c in bp.componentes
+        if c.decisao == "documental"
+        and isinstance(c.slots.get("ancora_manual"), dict)
+        and "idx_paragrafo" in c.slots["ancora_manual"]
+    }
+    if ancoras_bp and (not ev_raw or not set(ev_raw).issubset(ancoras_bp)):
+        return "EVIDENCIA_FORA_BLUEPRINT", []
+
+    padroes = _RE_LOCAIS_PROIBIDOS_POR_PAPEL.get(bp.papel, ())
+    textos_check = [perg_raw, *hist_raw]
+    for pat in padroes:
+        if any(pat.search(t) for t in textos_check):
+            return "VAZAMENTO_LEXICAL_PAPEL", []
+    return None, list(ev_raw)
+
+
+def _validar_estrutura_resposta_llm(
+    resp: Any,
+    bp: BlueprintExemploV7,
+) -> tuple[str | None, list[str], list[int]]:
+    if not isinstance(resp, dict):
+        return "TIPO_RESPOSTA_INVALIDO", [], []
+    perg_raw = resp.get("pergunta_marcada")
+    if not isinstance(perg_raw, str):
+        return "PERGUNTA_TIPO_INVALIDO", [], []
+
+    hist_raw = resp.get("historico", [])
+    if not isinstance(hist_raw, list) or not all(isinstance(h, str) and bool(h.strip()) for h in hist_raw):
+        return "HISTORICO_TIPO_INVALIDO", [], []
+    if bool(hist_raw) != bp.tem_historico:
+        return "HISTORICO_INCOERENTE", [], []
+
+    erro_ev, ev_cit = _checar_evidencias_e_vazamento(resp, bp, perg_raw, hist_raw)
+    if erro_ev is not None:
+        return erro_ev, [], []
+    return None, [unicodedata.normalize("NFC", h) for h in hist_raw], ev_cit
+
+
+def _montar_telemetria_estilo(
+    totais: Counter[str],
+    rejeicoes: Counter[str],
+    motivos: dict[str, Counter[str]],
+    *,
+    ausentes: list[str],
+    duplicados: list[str],
+    desconhecidos: list[str],
+    n_min_alerta: int = 30,
+) -> dict[str, Any]:
+    estilos_ativos = [est for est in ESTILOS_SUPERFICIE if totais.get(est, 0) > 0]
+    taxas_brutas = {est: rejeicoes.get(est, 0) / totais[est] for est in estilos_ativos}
+    taxas_suaves = {est: (rejeicoes.get(est, 0) + 0.5) / (totais[est] + 1.0) for est in estilos_ativos}
+    razao = (max(taxas_suaves.values()) / min(taxas_suaves.values())) if len(taxas_suaves) >= 2 else 1.0
+    n_min_obs = min((totais[est] for est in estilos_ativos), default=0)
+    return {
+        "totais": {est: totais[est] for est in estilos_ativos},
+        "rejeicoes": {est: rejeicoes.get(est, 0) for est in estilos_ativos},
+        "taxas_rejeicao": taxas_brutas,
+        "taxas_suavizadas": taxas_suaves,
+        "razao_max_min_estilo": razao,
+        "n_min_observado_por_estilo": n_min_obs,
+        "alerta_vies_sobrevivencia": bool(n_min_obs >= n_min_alerta and razao > 3.0),
+        "ausentes": ausentes,
+        "duplicados": duplicados,
+        "desconhecidos": desconhecidos,
+        "motivos_por_estilo": {k: dict(v) for k, v in motivos.items()},
+    }
+
+
+def acumular_telemetria_estilo(
+    telemetrias: list[dict[str, Any]],
+    *,
+    n_min_alerta: int = 30,
+) -> dict[str, Any]:
+    """Consolida contagens de telemetria entre múltiplos lotes antes de acionar alerta."""
+    totais: Counter[str] = Counter()
+    rejeicoes: Counter[str] = Counter()
+    motivos: dict[str, Counter[str]] = defaultdict(Counter)
+    ausentes: list[str] = []
+    duplicados: list[str] = []
+    desconhecidos: list[str] = []
+    for tel in telemetrias:
+        totais.update(tel.get("totais", {}))
+        rejeicoes.update(tel.get("rejeicoes", {}))
+        for est, cnt in tel.get("motivos_por_estilo", {}).items():
+            motivos[est].update(cnt)
+        ausentes.extend(tel.get("ausentes", []))
+        duplicados.extend(tel.get("duplicados", []))
+        desconhecidos.extend(tel.get("desconhecidos", []))
+    return _montar_telemetria_estilo(
+        totais,
+        rejeicoes,
+        motivos,
+        ausentes=ausentes,
+        duplicados=duplicados,
+        desconhecidos=desconhecidos,
+        n_min_alerta=n_min_alerta,
+    )
+
+
+def _processar_item_unico(
+    resp: Any,
+    bp: BlueprintExemploV7,
+) -> tuple[dict[str, Any] | None, str | None]:
+    erro_pre, hist_norm, ev_cit = _validar_estrutura_resposta_llm(resp, bp)
+    if erro_pre is not None:
+        return None, erro_pre
+    specs = [
+        SpecComponenteBlueprint(id=c.id, decisao=c.decisao, depende_de=tuple(c.depende_de))
+        for c in bp.componentes
+    ]
+    res: ResultadoAlinhamentoV7 = alinhar_marcadores_inline(
+        item_id=f"v7_{bp.blueprint_id}",
+        familia_id=bp.familia_id,
+        pergunta_marcada=unicodedata.normalize("NFC", str(resp["pergunta_marcada"])),
+        especificacoes=specs,
+        historico_marcado=hist_norm,
+        esclarecimento=resp.get("esclarecimento"),
+        exigir_nfc_entrada=False,
+    )
+    if not res.aprovado or res.anotacao is None:
+        return None, (res.motivo_rejeicao.value if res.motivo_rejeicao is not None else "ALINHAMENTO_FALHOU")
+    return {
+        "blueprint_id": bp.blueprint_id,
+        "spec_hash": bp.spec_hash(),
+        "papel": bp.papel,
+        "estilo": bp.estilo,
+        "raiz_id": bp.raiz_id,
+        "template_id": bp.template_id,
+        "cenario_canonico_id": bp.cenario_canonico_id,
+        "origem_dado": bp.origem_dado,
+        "par_minimo_id": bp.par_minimo_id,
+        "evidencias_citadas": ev_cit,
+        "anotacao": res.anotacao.model_dump(mode="json"),
+    }, None
+
+
 def processar_respostas_lote(
     respostas: list[dict[str, Any]],
     *,
     mapa_blueprints: dict[str, BlueprintExemploV7],
 ) -> dict[str, Any]:
-    """Alinha respostas inline via ``alinhar_marcadores_inline`` e audita rejeição por estilo."""
-    aprovados: list[dict[str, Any]] = []
-    rejeicoes_por_estilo: Counter[str] = Counter()
-    totais_por_estilo: Counter[str] = Counter()
-    motivos_por_estilo: dict[str, Counter[str]] = defaultdict(Counter)
+    """Valida respostas inline, descarta pares mínimos incompletos e consolida telemetria."""
+    totais: Counter[str] = Counter(bp.estilo for bp in mapa_blueprints.values())
+    rejeicoes: Counter[str] = Counter()
+    motivos: dict[str, Counter[str]] = defaultdict(Counter)
+    vistos: set[str] = set()
+    duplicados: list[str] = []
+    desconhecidos: list[str] = []
+    aprovados_parciais: list[dict[str, Any]] = []
 
     for resp in respostas:
-        bid = str(resp.get("blueprint_id", ""))
+        bid = str(resp.get("blueprint_id", "")) if isinstance(resp, dict) else ""
         bp = mapa_blueprints.get(bid)
         if bp is None:
+            desconhecidos.append(bid)
             continue
-        totais_por_estilo[bp.estilo] += 1
-        specs = [
-            SpecComponenteBlueprint(id=c.id, decisao=c.decisao, depende_de=tuple(c.depende_de))
-            for c in bp.componentes
-        ]
-        res: ResultadoAlinhamentoV7 = alinhar_marcadores_inline(
-            item_id=f"v7_{bp.blueprint_id}",
-            familia_id=bp.familia_id,
-            pergunta_marcada=unicodedata.normalize("NFC", str(resp.get("pergunta_marcada", ""))),
-            especificacoes=specs,
-            historico_marcado=[unicodedata.normalize("NFC", str(h)) for h in (resp.get("historico") or [])],
-            esclarecimento=resp.get("esclarecimento"),
-            exigir_nfc_entrada=False,
-        )
-        if not res.aprovado or res.anotacao is None:
-            rejeicoes_por_estilo[bp.estilo] += 1
-            if res.motivo_rejeicao is not None:
-                motivos_por_estilo[bp.estilo][res.motivo_rejeicao.value] += 1
+        if bid in vistos:
+            duplicados.append(bid)
             continue
+        vistos.add(bid)
+        reg, motivo = _processar_item_unico(resp, bp)
+        if reg is None:
+            rejeicoes[bp.estilo] += 1
+            motivos[bp.estilo][motivo or "ERRO"] += 1
+        else:
+            aprovados_parciais.append(reg)
 
-        ev_cit = [int(x) for x in (resp.get("evidencias_citadas") or [])]
-        aprovados.append(
-            {
-                "blueprint_id": bp.blueprint_id,
-                "papel": bp.papel,
-                "estilo": bp.estilo,
-                "raiz_id": bp.raiz_id,
-                "template_id": bp.template_id,
-                "cenario_canonico_id": bp.cenario_canonico_id,
-                "origem_dado": bp.origem_dado,
-                "par_minimo_id": bp.par_minimo_id,
-                "evidencias_citadas": ev_cit,
-                "anotacao": res.anotacao.model_dump(mode="json"),
-            },
-        )
+    ausentes = sorted(set(mapa_blueprints) - vistos)
+    for bid_aus in ausentes:
+        est = mapa_blueprints[bid_aus].estilo
+        rejeicoes[est] += 1
+        motivos[est]["RESPOSTA_AUSENTE"] += 1
 
-    taxas_estilo = {
-        est: (rejeicoes_por_estilo[est] / totais_por_estilo[est]) if totais_por_estilo[est] > 0 else 0.0
-        for est in totais_por_estilo
-    }
-    pos_taxas = [t for t in taxas_estilo.values() if t > 0]
-    razao_estilo = (max(pos_taxas) / min(pos_taxas)) if len(pos_taxas) >= 2 else 1.0
+    contagem_pares = Counter(r["par_minimo_id"] for r in aprovados_parciais if r["par_minimo_id"] is not None)
+    aprovados: list[dict[str, Any]] = []
+    for r in aprovados_parciais:
+        pid = r["par_minimo_id"]
+        if pid is not None and contagem_pares[pid] < 2:
+            rejeicoes[r["estilo"]] += 1
+            motivos[r["estilo"]]["PAR_MINIMO_INCOMPLETO"] += 1
+            continue
+        aprovados.append(r)
+
     aberturas = extrair_aberturas_proibidas([a["anotacao"]["entrada"]["pergunta"] for a in aprovados])
-
+    telemetria = _montar_telemetria_estilo(
+        totais,
+        rejeicoes,
+        motivos,
+        ausentes=ausentes,
+        duplicados=duplicados,
+        desconhecidos=desconhecidos,
+    )
     return {
         "aprovados": aprovados,
-        "telemetria_estilo": {
-            "totais": dict(totais_por_estilo),
-            "rejeicoes": dict(rejeicoes_por_estilo),
-            "taxas_rejeicao": taxas_estilo,
-            "razao_max_min_estilo": razao_estilo,
-            "alerta_vies_sobrevivencia": razao_estilo > 3.0,
-            "motivos_por_estilo": {k: dict(v) for k, v in motivos_por_estilo.items()},
-        },
+        "telemetria_estilo": telemetria,
         "aberturas_proibidas_sugeridas": aberturas,
     }
 
 
 def salvar_cache_realizacoes_jsonl(caminho: Path, registros: list[dict[str, Any]]) -> None:
-    """Persiste aprovações incrementalmente em cache JSONL deduplicado por ``blueprint_id``."""
+    """Persiste aprovações atomicamente via arquivo temporário em cache JSONL deduplicado."""
     existentes: dict[str, dict[str, Any]] = {}
     if caminho.is_file():
-        for linha in caminho.read_text(encoding="utf-8").splitlines():
-            if linha.strip():
-                obj = json.loads(linha)
-                existentes[str(obj["blueprint_id"])] = obj
+        with caminho.open("r", encoding="utf-8") as fh:
+            for linha in fh:
+                if linha.strip():
+                    obj = json.loads(linha)
+                    existentes[str(obj["blueprint_id"])] = obj
     for reg in registros:
         existentes[str(reg["blueprint_id"])] = reg
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    with caminho.open("w", encoding="utf-8") as fh:
+    tmp_path = caminho.with_name(f"{caminho.name}.tmp")
+    with tmp_path.open("w", encoding="utf-8") as fh:
         for bid in sorted(existentes):
             fh.write(json.dumps(existentes[bid], ensure_ascii=False) + "\n")
+    os.replace(tmp_path, caminho)
+
+
+def carregar_cache_realizacoes_jsonl(
+    caminho: Path,
+    *,
+    mapa_blueprints: dict[str, BlueprintExemploV7],
+) -> dict[str, dict[str, Any]]:
+    """Carrega do cache JSONL apenas realizações cujo ``spec_hash`` coincide com o blueprint atual."""
+    if not caminho.is_file():
+        return {}
+    validos: dict[str, dict[str, Any]] = {}
+    with caminho.open("r", encoding="utf-8") as fh:
+        for linha in fh:
+            if not linha.strip():
+                continue
+            obj = json.loads(linha)
+            bid = str(obj.get("blueprint_id", ""))
+            bp = mapa_blueprints.get(bid)
+            if bp is not None and obj.get("spec_hash") == bp.spec_hash():
+                validos[bid] = obj
+    return validos

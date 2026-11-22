@@ -9,14 +9,31 @@ from dataset_analitico.filtro_qualidade_v7 import (
     filtrar_nivel1_deterministico_e_local,
     montar_prompt_round_trip,
 )
-from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_auxiliares, gerar_blueprints_de_plano
+from dataset_analitico.planejador_blueprints_v7 import (
+    construir_arestas_padrao_dag,
+    gerar_blueprints_auxiliares,
+    gerar_blueprints_de_plano,
+)
 from dataset_analitico.realizador_llm_v7 import (
+    acumular_telemetria_estilo,
+    carregar_cache_realizacoes_jsonl,
     montar_prompt_lote_realizacao,
     preparar_lotes_realizacao,
     processar_respostas_lote,
+    salvar_cache_realizacoes_jsonl,
 )
-from dataset_analitico.recursos_blueprint_v7 import ESTILOS_SUPERFICIE, particionar_paragrafos_manuais_por_papel
-from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+from dataset_analitico.recursos_blueprint_v7 import (
+    CONECTIVOS_EXPLICITOS,
+    ESTILOS_SUPERFICIE,
+    particionar_paragrafos_manuais_por_papel,
+)
+from dataset_analitico.schema_desenho_v7 import (
+    carregar_e_validar_desenho,
+    derivar_tabela_viabilidade_3d,
+    resolver_plano_testemunha_papel,
+)
+from epidemai.nlu.contrato_nlu_unificado import ComponenteNLU, Trecho
+from epidemai.nlu.grafos_nlu import classificar_topologia_componentes
 
 
 def test_particionamento_disjunto_manuais_e_planejador() -> None:
@@ -55,12 +72,17 @@ def test_realizador_inline_e_filtros_2_niveis() -> None:
     respostas = []
     for bp in bps:
         partes = [f"[[{c.id}|trecho {c.id} de {bp.blueprint_id}]]" for c in bp.componentes]
+        evs = [
+            int(c.slots["ancora_manual"]["idx_paragrafo"])
+            for c in bp.componentes
+            if c.decisao == "documental" and "ancora_manual" in c.slots
+        ]
         respostas.append(
             {
                 "blueprint_id": bp.blueprint_id,
-                "historico": ["Contexto anterior sobre vigilância em Recife."] if bp.tem_historico else [],
+                "historico": ["Contexto anterior sobre vigilância em São Luís."] if bp.tem_historico else [],
                 "pergunta_marcada": (" e ".join(partes)) + "?",
-                "evidencias_citadas": [bp.componentes[0].slots["ancora_manual"]["idx_paragrafo"]] if bp.componentes[0].decisao == "documental" and "ancora_manual" in bp.componentes[0].slots else [],
+                "evidencias_citadas": evs,
             },
         )
 
@@ -191,9 +213,26 @@ def test_ordem_reversa_preserva_indice_e_pares_minimos_reais() -> None:
         taxa_arestas_reversas=0.35,
         seed=777,
     )
+
+    # Invariante 4: todas as 13 celulas (a, t) batem com classificar_topologia_componentes
+    for ar, topos in derivar_tabela_viabilidade_3d().items():
+        for top in topos:
+            deps = construir_arestas_padrao_dag(ar, top)
+            comps = [
+                ComponenteNLU(id=f"c{i}", trecho=Trecho(fonte="pergunta", inicio=i, fim=i + 1, texto="x"), decisao="executar", depende_de=deps[i])
+                for i in range(ar)
+            ]
+            assert classificar_topologia_componentes(comps) == top
+
     reversos = [b for b in bps if b.eh_ordem_reversa]
     assert reversos
     assert any(b.topologia == "convergente" for b in reversos)
+    for bp in bps:
+        if bp.aridade == 1:
+            assert bp.tipo_conectivo is None
+        elif bp.topologia == "independente" or bp.eh_ordem_reversa:
+            assert bp.tipo_conectivo == "neutro"
+            assert bp.conectivo_sugerido not in CONECTIVOS_EXPLICITOS
     for bp in reversos:
         assert bp.cenario_canonico_id.startswith(f"{bp.topologia}|")
         por_id = {c.id: c for c in bp.componentes}
@@ -207,26 +246,124 @@ def test_ordem_reversa_preserva_indice_e_pares_minimos_reais() -> None:
         )
         assert tem_reversa_real, f"falsa aresta reversa em {bp.blueprint_id} ({bp.topologia})"
 
+    # Invariante 3: pares minimos estritamente adjacentes, no mesmo lote e identicos em superficie/estrutura
+    lotes = preparar_lotes_realizacao(bps[:40], tamanho_lote=15)
+    mapa_lote_par: dict[str, int] = {}
+    for l_idx, lote in enumerate(lotes):
+        for b in lote:
+            if b.par_minimo_id is not None:
+                mapa_lote_par.setdefault(b.par_minimo_id, l_idx)
+                assert mapa_lote_par[b.par_minimo_id] == l_idx
     por_par: dict[str, list] = {}
-    for bp in bps:
+    for pos, bp in enumerate(bps):
         if bp.par_minimo_id is not None:
-            por_par.setdefault(bp.par_minimo_id, []).append(bp)
+            por_par.setdefault(bp.par_minimo_id, []).append((pos, bp))
     assert por_par
     fronteiras = set()
     for pid, grupo in por_par.items():
         assert len(grupo) == 2, pid
-        a, b = grupo
-        assert (a.aridade, a.topologia, a.estilo, a.tem_preambulo) == (b.aridade, b.topologia, b.estilo, b.tem_preambulo)
+        (p_a, a), (p_b, b) = grupo
+        assert p_b == p_a + 1, f"par {pid} não está adjacente"
+        assert (a.aridade, a.topologia, a.estilo, a.densidade_slots, a.tem_preambulo, a.eh_ordem_reversa, a.tipo_conectivo) == (
+            b.aridade, b.topologia, b.estilo, b.densidade_slots, b.tem_preambulo, b.eh_ordem_reversa, b.tipo_conectivo
+        )
         fronteiras.add(tuple(sorted((a.decisao_indice, b.decisao_indice))))
     assert ("documental", "executar") in fronteiras
     assert ("clarificar", "executar") in fronteiras
     assert ("fora_escopo", "nao_respondível") in fronteiras
 
+    # Invariante 1: zero colisao entre principais e auxiliares
     aux_esc = gerar_blueprints_auxiliares(
         papel="treino", quantidade=0, ancoras_manuais=por_papel["treino"], plano_papel=plano_treino, fator_escala=0.05,
     )
     assert {(b.aridade, b.topologia) for b in aux_esc} >= {(3, "convergente"), (4, "linear")}
+    uniao = bps + aux_esc
+    assert len({b.blueprint_id for b in uniao}) == len(uniao)
+    assert len({b.raiz_id for b in uniao}) == len(uniao)
     aux_todos = gerar_blueprints_auxiliares(
         papel="dev_cal_limiares", quantidade=70, ancoras_manuais=por_papel["dev_cal_limiares"],
     )
     assert len({(b.aridade, b.topologia) for b in aux_todos}) == 13
+
+
+def test_blindagem_lotes_pos_llm_pares_e_cache_atomico(tmp_path: Path) -> None:
+    import pytest
+
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    plano_ho = resolver_plano_testemunha_papel("holdout_externo", desenho.particoes_planejadas["holdout_externo"], desenho)
+    bps_dev = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"])
+    bps_ho = gerar_blueprints_de_plano(papel="holdout_externo", plano_papel=plano_ho, ancoras_manuais=por_papel["holdout_externo"])
+
+    with pytest.raises(ValueError, match="papéis distintos"):
+        preparar_lotes_realizacao([bps_dev[0], bps_ho[0]], tamanho_lote=10)
+
+    # Seleciona os 4 primeiros (2 pares minimos inteiros) + 1 com historico
+    bp_hist = next(b for b in bps_dev[4:] if b.tem_historico)
+    amostra = bps_dev[:4] + [bp_hist]
+    mapa = {b.blueprint_id: b for b in amostra}
+
+    # Monta respostas com violacoes intencionais + 1 membro valido de par cujo parceiro falha
+    resps = []
+    for idx, b in enumerate(amostra):
+        partes = [f"[[{c.id}|pedido valido {c.id} no Maranhão]]" for c in b.componentes]
+        evs = [
+            int(c.slots["ancora_manual"]["idx_paragrafo"])
+            for c in b.componentes
+            if c.decisao == "documental" and "ancora_manual" in c.slots
+        ]
+        if idx == 0:
+            # Parceiro A vaza UF/localidade de outro papel (São Paulo = treino)
+            resp = {"blueprint_id": b.blueprint_id, "historico": [], "pergunta_marcada": f"[[c0|dados em São Paulo para teste]]?", "evidencias_citadas": evs}
+        elif b.blueprint_id == bp_hist.blueprint_id:
+            # Tipo errado em historico (string em vez de list[str])
+            resp = {"blueprint_id": b.blueprint_id, "historico": "string invalida", "pergunta_marcada": " e ".join(partes) + "?", "evidencias_citadas": evs}
+        else:
+            resp = {
+                "blueprint_id": b.blueprint_id,
+                "historico": ["Contexto em São Luís."] if b.tem_historico else [],
+                "pergunta_marcada": (" e ".join(partes)) + "?",
+                "evidencias_citadas": evs,
+            }
+        resps.append(resp)
+
+    res = processar_respostas_lote(resps, mapa_blueprints=mapa)
+    aprov_ids = {r["blueprint_id"] for r in res["aprovados"]}
+    # Par 0 (idx 0 e idx 1) descartado atomicamente porque idx 0 vazou São Paulo
+    assert amostra[0].blueprint_id not in aprov_ids
+    assert amostra[1].blueprint_id not in aprov_ids
+    assert bp_hist.blueprint_id not in aprov_ids
+    assert "VAZAMENTO_LEXICAL_PAPEL" in str(res["telemetria_estilo"]["motivos_por_estilo"])
+    assert "HISTORICO_TIPO_INVALIDO" in str(res["telemetria_estilo"]["motivos_por_estilo"])
+    assert "PAR_MINIMO_INCOMPLETO" in str(res["telemetria_estilo"]["motivos_por_estilo"])
+
+    # Testa evidencias_citadas com bool ou fora do blueprint em item documental
+    bp_doc = next(b for b in bps_dev if any(c.decisao == "documental" for c in b.componentes))
+    r_bad_ev = processar_respostas_lote(
+        [
+            {
+                "blueprint_id": bp_doc.blueprint_id,
+                "historico": ["Ctx"] if bp_doc.tem_historico else [],
+                "pergunta_marcada": (" e ".join(f"[[{c.id}|consulta protocolo {c.id}]]" for c in bp_doc.componentes)) + "?",
+                "evidencias_citadas": [True],
+            },
+        ],
+        mapa_blueprints={bp_doc.blueprint_id: bp_doc},
+    )
+    assert r_bad_ev["aprovados"] == []
+    assert "EVIDENCIAS_TIPO_INVALIDO" in r_bad_ev["telemetria_estilo"]["motivos_por_estilo"][bp_doc.estilo]
+
+    # Cache atomico com spec_hash
+    cache_p = tmp_path / "cache.jsonl"
+    if res["aprovados"]:
+        salvar_cache_realizacoes_jsonl(cache_p, res["aprovados"])
+        carregado = carregar_cache_realizacoes_jsonl(cache_p, mapa_blueprints=mapa)
+        assert set(carregado) == aprov_ids
+        # Altera especificacao de um aprovado -> spec_hash invalida entrada obsoleta
+        bid_ok = next(iter(aprov_ids))
+        mapa[bid_ok].componentes[0].slots["agravo"] = "malária_mutada"
+        assert bid_ok not in carregar_cache_realizacoes_jsonl(cache_p, mapa_blueprints=mapa)
+
+    acum = acumular_telemetria_estilo([res["telemetria_estilo"], r_bad_ev["telemetria_estilo"]], n_min_alerta=100)
+    assert acum["alerta_vies_sobrevivencia"] is False
