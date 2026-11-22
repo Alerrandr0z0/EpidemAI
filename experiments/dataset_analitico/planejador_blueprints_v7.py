@@ -16,11 +16,11 @@ from .recursos_blueprint_v7 import (
     CONECTIVOS_NEUTROS,
     DENSIDADES_SLOTS,
     ESTILOS_SUPERFICIE,
-    LOCAIS_DISJUNTOS_POR_PAPEL,
     PERIODOS_DISJUNTOS_POR_PAPEL,
     AncoraDocumental,
     construir_perfil_realizacao,
     sortear_combinacao_slots,
+    sortear_local_estratificado,
 )
 from .schema_desenho_v7 import derivar_tabela_viabilidade_3d
 
@@ -428,7 +428,7 @@ def _construir_reserva_par(
         tipo_conectivo=tipo_con,
         conectivo_sugerido=conectivo,
         agravo=agravos_pool[contador % len(agravos_pool)],
-        local=rng.choice(LOCAIS_DISJUNTOS_POR_PAPEL[papel]),
+        local=sortear_local_estratificado(papel, rng).nome,
         periodo=rng.choice(PERIODOS_DISJUNTOS_POR_PAPEL[papel]),
         decisoes_filhos=filhos,
     )

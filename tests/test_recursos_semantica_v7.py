@@ -17,12 +17,13 @@ from dataset_analitico.acervo_documental_v7 import (
 from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_de_plano
 from dataset_analitico.recursos_blueprint_v7 import (
     AGRAVOS_POR_NOME,
-    AncoraDocumental,
+    CATALOGO_LOCALIDADES_META,
     DECISOES_VALIDAS_K5,
     DENSIDADES_SLOTS,
     LOCALIDADES_CATALOGO,
     PAPEIS_OFICIAIS_RECURSOS,
     PERIODOS_DISJUNTOS_POR_PAPEL,
+    AncoraDocumental,
     ValidadoresRecursos,
     _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE,
     auditar_particionamento_manuais,
@@ -30,6 +31,7 @@ from dataset_analitico.recursos_blueprint_v7 import (
     obter_motivos_ood,
     particionar_paragrafos_manuais_por_papel,
     sortear_combinacao_slots,
+    sortear_local_estratificado,
 )
 from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
 
@@ -426,3 +428,57 @@ def test_slots_minima_conectividade_bloqueio_clarificar_e_exclusao_ancoras() -> 
         ancoras_excluidas={anc_com_agravo_a.ancora_id},
     )
     assert slots_excl["ancora_manual"]["ancora_id"] == anc_com_agravo_b.ancora_id
+
+
+def test_catalogo_ibge_estratificado_sem_hardcode() -> None:
+    assert CATALOGO_LOCALIDADES_META["total_ufs"] == 27
+    assert CATALOGO_LOCALIDADES_META["total_municipios"] >= 5570
+    assert CATALOGO_LOCALIDADES_META["total_bairros"] >= 17000
+    assert CATALOGO_LOCALIDADES_META["sha256_conteudo"]
+
+    nomes_holdout = {loc.nome for loc in LOCALIDADES_CATALOGO["holdout_externo"]}
+    nomes_treino = {loc.nome for loc in LOCALIDADES_CATALOGO["treino"]}
+    assert "Mossoró" in nomes_holdout
+    assert "bairro Nova Betânia, em Mossoró" in nomes_holdout
+    assert "Mossoró" not in nomes_treino
+    assert "bairro Nova Betânia, em Mossoró" not in nomes_treino
+
+    bairros_holdout = [loc for loc in LOCALIDADES_CATALOGO["holdout_externo"] if loc.granularidade == "bairro"]
+    bairros_treino = [loc for loc in LOCALIDADES_CATALOGO["treino"] if loc.granularidade == "bairro"]
+    assert len(bairros_holdout) >= 300
+    assert len(bairros_treino) >= 500
+
+    for papel in ("treino", "holdout_externo"):
+        rng = random.Random(20261122)
+        amostras = [sortear_local_estratificado(papel, rng) for _ in range(1000)]
+        cont: dict[str, int] = {}
+        muns_dist: set[str] = set()
+        for a in amostras:
+            cont[a.granularidade] = cont.get(a.granularidade, 0) + 1
+            if a.granularidade in {"municipio", "bairro", "bairro_municipio"}:
+                muns_dist.add(a.municipio_pai or a.nome)
+        for gran in ("estado", "bairro", "bairro_municipio"):
+            assert cont.get(gran, 0) >= 100
+        assert cont.get("municipio", 0) >= 350
+        if papel == "treino":
+            assert len(muns_dist) >= 150
+
+    s1, _ = sortear_combinacao_slots(
+        papel="holdout_externo",
+        decisao="executar",
+        densidade="media",
+        rng=random.Random(99),
+        ancoras_manuais=[],
+        cursor_manual=0,
+    )
+    s2, _ = sortear_combinacao_slots(
+        papel="holdout_externo",
+        decisao="executar",
+        densidade="media",
+        rng=random.Random(99),
+        ancoras_manuais=[],
+        cursor_manual=0,
+    )
+    assert s1 == s2
+    assert "granularidade_local" in s1
+    assert s1["granularidade_local"] in {"estado", "municipio", "bairro", "bairro_municipio"}

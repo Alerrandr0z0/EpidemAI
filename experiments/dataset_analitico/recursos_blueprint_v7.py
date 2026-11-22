@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import random
 import re
+import unicodedata
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from .acervo_documental_v7 import auditar_filtragem_acervo_2024, carregar_paragrafos_acervo_2024, classificar_elegibilidade_bloco
+from .coletar_localidades_ibge_v7 import CAMINHO_SNAPSHOT_PADRAO as _CAMINHO_SNAPSHOT_IBGE
+from .coletar_localidades_ibge_v7 import calcular_sha256_conteudo_ibge
 
 PAPEIS_OFICIAIS_RECURSOS: tuple[str, ...] = (
     "treino",
@@ -263,82 +269,363 @@ class LocalidadeCatalogo:
     uf: str
     macrorregiao: str
     granularidade: str
+    municipio_pai: str | None = None
+    codigo_ibge: str | None = None
 
 
-LOCALIDADES_CATALOGO: dict[str, tuple[LocalidadeCatalogo, ...]] = {
-    "treino": (
-        LocalidadeCatalogo("São Paulo", "SP", "Sudeste", "estado"),
-        LocalidadeCatalogo("Campinas", "SP", "Sudeste", "municipio"),
-        LocalidadeCatalogo("Minas Gerais", "MG", "Sudeste", "estado"),
-        LocalidadeCatalogo("Belo Horizonte", "MG", "Sudeste", "municipio"),
-        LocalidadeCatalogo("Bahia", "BA", "Nordeste", "estado"),
-        LocalidadeCatalogo("Salvador", "BA", "Nordeste", "municipio"),
-        LocalidadeCatalogo("Paraná", "PR", "Sul", "estado"),
-        LocalidadeCatalogo("Curitiba", "PR", "Sul", "municipio"),
-        LocalidadeCatalogo("Rio Grande do Sul", "RS", "Sul", "estado"),
-        LocalidadeCatalogo("Porto Alegre", "RS", "Sul", "municipio"),
-        LocalidadeCatalogo("Goiás", "GO", "Centro-Oeste", "estado"),
-        LocalidadeCatalogo("Goiânia", "GO", "Centro-Oeste", "municipio"),
-    ),
-    "dev_interno": (
-        LocalidadeCatalogo("Maranhão", "MA", "Nordeste", "estado"),
-        LocalidadeCatalogo("São Luís", "MA", "Nordeste", "municipio"),
-        LocalidadeCatalogo("Paraíba", "PB", "Nordeste", "estado"),
-        LocalidadeCatalogo("João Pessoa", "PB", "Nordeste", "municipio"),
-        LocalidadeCatalogo("Alagoas", "AL", "Nordeste", "estado"),
-        LocalidadeCatalogo("Maceió", "AL", "Nordeste", "municipio"),
-        LocalidadeCatalogo("Rondônia", "RO", "Norte", "estado"),
-        LocalidadeCatalogo("Porto Velho", "RO", "Norte", "municipio"),
-    ),
-    "dev_calibracao": (
-        LocalidadeCatalogo("Espírito Santo", "ES", "Sudeste", "estado"),
-        LocalidadeCatalogo("Vitória", "ES", "Sudeste", "municipio"),
-        LocalidadeCatalogo("Santa Catarina", "SC", "Sul", "estado"),
-        LocalidadeCatalogo("Florianópolis", "SC", "Sul", "municipio"),
-        LocalidadeCatalogo("Vale do Itajaí", "SC", "Sul", "regiao_saude"),
-        LocalidadeCatalogo("Piauí", "PI", "Nordeste", "estado"),
-        LocalidadeCatalogo("Teresina", "PI", "Nordeste", "municipio"),
-        LocalidadeCatalogo("Mato Grosso do Sul", "MS", "Centro-Oeste", "estado"),
-        LocalidadeCatalogo("Campo Grande", "MS", "Centro-Oeste", "municipio"),
-    ),
-    "holdout_externo": (
-        LocalidadeCatalogo("Rio de Janeiro", "RJ", "Sudeste", "estado"),
-        LocalidadeCatalogo("Norte Fluminense", "RJ", "Sudeste", "regiao_saude"),
-        LocalidadeCatalogo("Distrito Federal", "DF", "Centro-Oeste", "estado"),
-        LocalidadeCatalogo("Brasília", "DF", "Centro-Oeste", "municipio"),
-        LocalidadeCatalogo("Amazonas", "AM", "Norte", "estado"),
-        LocalidadeCatalogo("Manaus", "AM", "Norte", "municipio"),
-        LocalidadeCatalogo("Alto Solimões", "AM", "Norte", "regiao_saude"),
-        LocalidadeCatalogo("Rio Grande do Norte", "RN", "Nordeste", "estado"),
-        LocalidadeCatalogo("Natal", "RN", "Nordeste", "municipio"),
-        LocalidadeCatalogo("Acre", "AC", "Norte", "estado"),
-        LocalidadeCatalogo("Amapá", "AP", "Norte", "estado"),
-        LocalidadeCatalogo("Roraima", "RR", "Norte", "estado"),
-    ),
-    "dev_cal_limiares": (
-        LocalidadeCatalogo("Pernambuco", "PE", "Nordeste", "estado"),
-        LocalidadeCatalogo("Recife", "PE", "Nordeste", "municipio"),
-        LocalidadeCatalogo("Região Metropolitana do Recife", "PE", "Nordeste", "regiao_saude"),
-        LocalidadeCatalogo("Sertão Pernambucano", "PE", "Nordeste", "regiao_saude"),
-        LocalidadeCatalogo("Ceará", "CE", "Nordeste", "estado"),
-        LocalidadeCatalogo("Fortaleza", "CE", "Nordeste", "municipio"),
-    ),
-    "reserva_confirmatoria": (
-        LocalidadeCatalogo("Mato Grosso", "MT", "Centro-Oeste", "estado"),
-        LocalidadeCatalogo("Cuiabá", "MT", "Centro-Oeste", "municipio"),
-        LocalidadeCatalogo("Sergipe", "SE", "Nordeste", "estado"),
-        LocalidadeCatalogo("Aracaju", "SE", "Nordeste", "municipio"),
-        LocalidadeCatalogo("Pará", "PA", "Norte", "estado"),
-        LocalidadeCatalogo("Belém", "PA", "Norte", "municipio"),
-        LocalidadeCatalogo("Tocantins", "TO", "Norte", "estado"),
-        LocalidadeCatalogo("Palmas", "TO", "Norte", "municipio"),
-    ),
+UFS_DISJUNTAS_POR_PAPEL: dict[str, tuple[str, ...]] = {
+    "treino": ("SP", "MG", "BA", "PR", "RS", "GO"),
+    "dev_interno": ("MA", "PB", "AL", "RO"),
+    "dev_calibracao": ("ES", "SC", "PI", "MS"),
+    "holdout_externo": ("RJ", "DF", "AM", "RN", "AC", "AP", "RR"),
+    "dev_cal_limiares": ("PE", "CE"),
+    "reserva_confirmatoria": ("MT", "SE", "PA", "TO"),
 }
+
+_PAPEL_POR_UF: dict[str, str] = {
+    uf: papel for papel, ufs in UFS_DISJUNTAS_POR_PAPEL.items() for uf in ufs
+}
+
+_PESOS_GRANULARIDADE_LOCAL: dict[str, float] = {
+    "estado": 0.20,
+    "municipio": 0.45,
+    "bairro": 0.15,
+    "bairro_municipio": 0.20,
+}
+
+_SUBSTRINGS_BAIRRO_GENERICO: tuple[str, ...] = (
+    "sem especific", "nao informad", "não informad", "zona rural", "área rural", "area rural",
+)
+_PREPOSICOES_LOCATIVAS: frozenset[str] = frozenset({
+    "em", "no", "na", "nos", "nas", "para", "pra", "município", "municipio", "cidade",
+})
+_SUBSTANTIVOS_LOCATIVOS: frozenset[str] = frozenset({
+    "município", "municipio", "cidade", "distrito",
+})
+_RE_TOKEN_LOCAL = re.compile(r"[A-Za-zÀ-Úà-ú0-9]+")
+_RE_MUN_UF = re.compile(r"([A-Za-zÀ-Úà-ú]+(?:\s+[A-Za-zÀ-Úà-ú]+){0,6})\s*/\s*([A-Z]{2})\b")
+
+
+def _normalizar_tokens_local(texto: str) -> list[str]:
+    return [t.lower() for t in _RE_TOKEN_LOCAL.findall(unicodedata.normalize("NFC", texto))]
+
+
+def _chave_local(texto: str) -> str:
+    return " ".join(_normalizar_tokens_local(texto))
+
+
+def _eh_palavra_propria(palavra: str) -> bool:
+    return len(palavra) >= 2 and palavra[0].isupper() and any(c.islower() for c in palavra[1:])
+
+
+def _carregar_snapshot_ibge(caminho: Path = _CAMINHO_SNAPSHOT_IBGE) -> dict[str, Any]:
+    if not caminho.exists():
+        raise FileNotFoundError(
+            f"Snapshot IBGE obrigatório ausente em {caminho}; execute coletar_localidades_ibge_v7.py",
+        )
+    dados = json.loads(caminho.read_text(encoding="utf-8"))
+    esperado = calcular_sha256_conteudo_ibge(
+        dados["ufs"], dados["municipios_por_uf"], dados["bairros_por_uf"],
+    )
+    if dados.get("sha256_conteudo") != esperado:
+        raise ValueError(f"sha256 inválido em {caminho}")
+    return dados
+
+
+def _bairro_limpo_para_catalogo(nome_bairro: str) -> bool:
+    limpo = nome_bairro.strip()
+    if len(limpo) < 3 or any(ch in limpo for ch in "()/"):
+        return False
+    low = limpo.lower()
+    return not (limpo.isdigit() or any(sub in low for sub in _SUBSTRINGS_BAIRRO_GENERICO))
+
+
+def _colide_com_uf_outro_papel(
+    chave: str,
+    papel: str,
+    ufs_por_papel: dict[str, set[str]],
+) -> bool:
+    return any(
+        p_outro != papel and any(chave == u or f" {chave} " in f" {u} " for u in chaves_uf)
+        for p_outro, chaves_uf in ufs_por_papel.items()
+    )
+
+
+def _coletar_indices_ibge(
+    snapshot: dict[str, Any],
+) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, set[str]]]:
+    ufs_por_papel: dict[str, set[str]] = {p: set() for p in PAPEIS_OFICIAIS_RECURSOS}
+    for uf, info in snapshot["ufs"].items():
+        ufs_por_papel[_PAPEL_POR_UF[uf]].add(_chave_local(info["nome"]))
+
+    papeis_mun: dict[str, set[str]] = defaultdict(set)
+    for uf, muns in snapshot["municipios_por_uf"].items():
+        for _, nm in muns:
+            papeis_mun[_chave_local(nm)].add(_PAPEL_POR_UF[uf])
+
+    papeis_bairro: dict[str, set[str]] = defaultdict(set)
+    for uf, bs in snapshot["bairros_por_uf"].items():
+        for _, nb in bs:
+            if _bairro_limpo_para_catalogo(nb):
+                papeis_bairro[_chave_local(nb)].add(_PAPEL_POR_UF[uf])
+    return ufs_por_papel, papeis_mun, papeis_bairro
+
+
+def _adicionar_bairros_papel(
+    por_papel: dict[str, list[LocalidadeCatalogo]],
+    snapshot: dict[str, Any],
+    mun_info_por_cod: dict[str, tuple[str, str, str]],
+    ufs_por_papel: dict[str, set[str]],
+    papeis_mun: dict[str, set[str]],
+    papeis_bairro: dict[str, set[str]],
+) -> None:
+    for uf in sorted(snapshot["bairros_por_uf"]):
+        papel = _PAPEL_POR_UF[uf]
+        for cod_mun, nome_b_raw in snapshot["bairros_por_uf"][uf]:
+            nome_b = nome_b_raw.strip()
+            if not _bairro_limpo_para_catalogo(nome_b) or cod_mun not in mun_info_por_cod:
+                continue
+            mun_canon, _, macro = mun_info_por_cod[cod_mun]
+            ch_b = _chave_local(nome_b)
+            elegivel_isolado = (
+                len(nome_b) >= 4
+                and len(papeis_bairro.get(ch_b, set())) == 1
+                and ch_b not in papeis_mun
+                and not _colide_com_uf_outro_papel(ch_b, papel, ufs_por_papel)
+            )
+            if elegivel_isolado:
+                por_papel[papel].append(
+                    LocalidadeCatalogo(
+                        f"bairro {nome_b}", uf, macro, "bairro",
+                        municipio_pai=mun_canon, codigo_ibge=cod_mun,
+                    ),
+                )
+            por_papel[papel].append(
+                LocalidadeCatalogo(
+                    f"bairro {nome_b}, em {mun_canon}", uf, macro, "bairro_municipio",
+                    municipio_pai=mun_canon, codigo_ibge=cod_mun,
+                ),
+            )
+
+
+def _construir_catalogo_localidades(
+    snapshot: dict[str, Any],
+) -> tuple[dict[str, tuple[LocalidadeCatalogo, ...]], dict[str, Any]]:
+    ufs_por_papel, papeis_mun, papeis_bairro = _coletar_indices_ibge(snapshot)
+    por_papel: dict[str, list[LocalidadeCatalogo]] = {p: [] for p in PAPEIS_OFICIAIS_RECURSOS}
+    mun_info_por_cod: dict[str, tuple[str, str, str]] = {}
+
+    for uf in sorted(snapshot["ufs"]):
+        info = snapshot["ufs"][uf]
+        papel = _PAPEL_POR_UF[uf]
+        macro = info["macrorregiao"]
+        por_papel[papel].append(LocalidadeCatalogo(info["nome"], uf, macro, "estado"))
+        for cod_mun, nome_mun in snapshot["municipios_por_uf"].get(uf, []):
+            ch_m = _chave_local(nome_mun)
+            qualificar = len(papeis_mun.get(ch_m, set())) > 1 or _colide_com_uf_outro_papel(ch_m, papel, ufs_por_papel)
+            mun_canon = f"{nome_mun}/{uf}" if qualificar else nome_mun
+            mun_info_por_cod[cod_mun] = (mun_canon, uf, macro)
+            por_papel[papel].append(
+                LocalidadeCatalogo(mun_canon, uf, macro, "municipio", codigo_ibge=cod_mun),
+            )
+
+    _adicionar_bairros_papel(
+        por_papel, snapshot, mun_info_por_cod, ufs_por_papel, papeis_mun, papeis_bairro,
+    )
+    catalogo = {p: tuple(locs) for p, locs in por_papel.items()}
+    meta = {
+        "origem": snapshot["origem"],
+        "versao": snapshot["versao"],
+        "sha256_conteudo": snapshot["sha256_conteudo"],
+        "total_ufs": snapshot["total_ufs"],
+        "total_municipios": snapshot["total_municipios"],
+        "total_bairros": snapshot["total_bairros"],
+    }
+    return catalogo, meta
+
+
+_SNAPSHOT_IBGE_CARREGADO = _carregar_snapshot_ibge()
+LOCALIDADES_CATALOGO, CATALOGO_LOCALIDADES_META = _construir_catalogo_localidades(_SNAPSHOT_IBGE_CARREGADO)
 
 LOCAIS_DISJUNTOS_POR_PAPEL: dict[str, tuple[str, ...]] = {
-    papel: tuple(loc.nome for loc in locs)
+    papel: tuple(dict.fromkeys(loc.nome for loc in locs))
     for papel, locs in LOCALIDADES_CATALOGO.items()
 }
+
+_LOCAL_POR_NOME_E_PAPEL: dict[str, dict[str, LocalidadeCatalogo]] = {
+    papel: {loc.nome: loc for loc in locs}
+    for papel, locs in LOCALIDADES_CATALOGO.items()
+}
+
+_LOCAIS_ESTRATO: dict[str, dict[str, tuple[LocalidadeCatalogo, ...]]] = {}
+_BAIRROS_POR_MUNICIPIO: dict[str, dict[str, dict[str, tuple[LocalidadeCatalogo, ...]]]] = {}
+for _p_est, _locs_est in LOCALIDADES_CATALOGO.items():
+    _por_gran: dict[str, list[LocalidadeCatalogo]] = defaultdict(list)
+    _b_mun: dict[str, dict[str, list[LocalidadeCatalogo]]] = defaultdict(lambda: defaultdict(list))
+    for _loc in _locs_est:
+        _por_gran[_loc.granularidade].append(_loc)
+        if _loc.granularidade in {"bairro", "bairro_municipio"} and _loc.municipio_pai:
+            _b_mun[_loc.granularidade][_loc.municipio_pai].append(_loc)
+    _LOCAIS_ESTRATO[_p_est] = {g: tuple(v) for g, v in _por_gran.items()}
+    _BAIRROS_POR_MUNICIPIO[_p_est] = {
+        g: {m: tuple(bs) for m, bs in mp.items()}
+        for g, mp in _b_mun.items()
+    }
+
+
+def sortear_local_estratificado(papel: str, rng: random.Random) -> LocalidadeCatalogo:
+    """Sorteia localidade com estratificação por granularidade e uniformidade sobre municípios."""
+    por_gran = _LOCAIS_ESTRATO[papel]
+    pesos = {g: w for g, w in _PESOS_GRANULARIDADE_LOCAL.items() if por_gran.get(g)}
+    granularidades = list(pesos)
+    gran_escolhida = rng.choices(granularidades, weights=[pesos[g] for g in granularidades], k=1)[0]
+    if gran_escolhida in {"bairro", "bairro_municipio"}:
+        por_mun = _BAIRROS_POR_MUNICIPIO[papel][gran_escolhida]
+        muns = tuple(por_mun)
+        if muns:
+            mun_escolhido = rng.choice(muns)
+            return rng.choice(por_mun[mun_escolhido])
+    return rng.choice(por_gran[gran_escolhida])
+
+
+@lru_cache(maxsize=1)
+def _tabelas_globais_ibge() -> tuple[
+    dict[str, set[str]], dict[str, set[str]], dict[str, set[str]], dict[str, frozenset[str]], frozenset[str],
+]:
+    ufs_por_papel, papeis_mun, papeis_bairro = _coletar_indices_ibge(_SNAPSHOT_IBGE_CARREGADO)
+    muns_por_uf = {
+        uf.lower(): frozenset(_chave_local(nm) for _, nm in muns)
+        for uf, muns in _SNAPSHOT_IBGE_CARREGADO["municipios_por_uf"].items()
+    }
+    muns_todos = frozenset(papeis_mun)
+    return ufs_por_papel, papeis_mun, papeis_bairro, muns_por_uf, muns_todos
+
+
+@lru_cache(maxsize=8)
+def _indice_vazamento_papel(
+    papel: str,
+) -> tuple[
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    dict[str, frozenset[str]],
+    frozenset[str],
+]:
+    """Constrói conjuntos estruturais de detecção de vazamento exclusivamente a partir do snapshot IBGE."""
+    ufs_por_papel, papeis_mun, papeis_bairro, muns_por_uf, muns_todos = _tabelas_globais_ibge()
+    ufs_prop = frozenset(ufs_por_papel[papel])
+    ufs_outros = frozenset(u for p, us in ufs_por_papel.items() if p != papel for u in us)
+    siglas_prop = frozenset(u.lower() for u in UFS_DISJUNTAS_POR_PAPEL[papel])
+    siglas_outros = frozenset(u.lower() for p, us in UFS_DISJUNTAS_POR_PAPEL.items() if p != papel for u in us)
+    muns_outros = frozenset(ch for ch, ps in papeis_mun.items() if ps and papel not in ps)
+    bairros_outros = frozenset(ch for ch, ps in papeis_bairro.items() if ps and papel not in ps and ch not in papeis_mun)
+    return ufs_prop, ufs_outros, siglas_prop, siglas_outros, muns_outros, bairros_outros, muns_por_uf, muns_todos
+
+
+def _detectar_mun_uf_proibido(
+    txt_nfc: str,
+    siglas_outros: frozenset[str],
+    muns_por_uf: dict[str, frozenset[str]],
+) -> str | None:
+    for left, uf_sigla in _RE_MUN_UF.findall(txt_nfc):
+        uf_low = uf_sigla.lower()
+        if uf_low not in siglas_outros:
+            continue
+        muns_uf = muns_por_uf.get(uf_low, frozenset())
+        toks_left = _normalizar_tokens_local(left)
+        for j in range(len(toks_left)):
+            sufixo = " ".join(toks_left[j:])
+            if sufixo in muns_uf:
+                return f"{sufixo}/{uf_sigla}"
+    return None
+
+
+def _marcar_mascara_permitida(
+    tokens: list[str],
+    ufs_prop: frozenset[str],
+    siglas_prop: frozenset[str],
+    muns_todos: frozenset[str],
+) -> list[bool]:
+    n = len(tokens)
+    masc = [False] * n
+    for i in range(n):
+        for k in range(min(6, n - i), 0, -1):
+            sub = " ".join(tokens[i : i + k])
+            mun_qualificado = (
+                k >= 2 and tokens[i + k - 1] in siglas_prop and " ".join(tokens[i : i + k - 1]) in muns_todos
+            )
+            if sub in ufs_prop or mun_qualificado:
+                for pos in range(i, i + k):
+                    masc[pos] = True
+                break
+    return masc
+
+
+def _eh_contexto_locativo_singular(i: int, toks_low: list[str]) -> bool:
+    if i > 0 and toks_low[i - 1] in _PREPOSICOES_LOCATIVAS:
+        return True
+    return i > 1 and toks_low[i - 1] == "de" and toks_low[i - 2] in _SUBSTANTIVOS_LOCATIVOS
+
+
+def _eh_borda_nome_proprio(i: int, k: int, toks_raw: list[str]) -> bool:
+    if not (_eh_palavra_propria(toks_raw[i]) and _eh_palavra_propria(toks_raw[i + k - 1])):
+        return False
+    prev_title = i > 0 and _eh_palavra_propria(toks_raw[i - 1])
+    next_title = (i + k < len(toks_raw)) and _eh_palavra_propria(toks_raw[i + k])
+    return not (prev_title or next_title)
+
+
+def _checar_cand_ngram(
+    i: int,
+    k: int,
+    toks_raw: list[str],
+    toks_low: list[str],
+    ind: tuple[Any, ...],
+) -> str | None:
+    _, ufs_outros, _, _, muns_outros, bairros_outros, _, _ = ind
+    cand = " ".join(toks_low[i : i + k])
+    if cand in ufs_outros:
+        return cand
+    if k >= 2 and toks_low[i] == "bairro":
+        sub = " ".join(toks_low[i + 1 : i + k])
+        prox_title = (i + k < len(toks_raw)) and _eh_palavra_propria(toks_raw[i + k])
+        if not prox_title and sub in bairros_outros:
+            return f"bairro {sub}"
+    if not _eh_borda_nome_proprio(i, k, toks_raw):
+        return None
+    if cand not in muns_outros and cand not in bairros_outros:
+        return None
+    if k >= 2 or _eh_contexto_locativo_singular(i, toks_low):
+        return cand
+    return None
+
+
+def detectar_vazamento_local_texto(texto: str, papel: str) -> str | None:
+    """Retorna o topônimo vazado de outro papel por análise estrutural sobre o catálogo IBGE."""
+    if not texto or papel not in LOCALIDADES_CATALOGO:
+        return None
+    ind = _indice_vazamento_papel(papel)
+    ufs_prop, _, siglas_prop, siglas_outros, _, _, muns_por_uf, muns_todos = ind
+    txt_nfc = unicodedata.normalize("NFC", texto)
+    hit_qual = _detectar_mun_uf_proibido(txt_nfc, siglas_outros, muns_por_uf)
+    if hit_qual is not None:
+        return hit_qual
+
+    toks_raw = _RE_TOKEN_LOCAL.findall(txt_nfc)
+    toks_low = [t.lower() for t in toks_raw]
+    masc = _marcar_mascara_permitida(toks_low, ufs_prop, siglas_prop, muns_todos)
+    n = len(toks_low)
+    for i in range(n):
+        for k in range(min(6, n - i), 0, -1):
+            if any(masc[i : i + k]):
+                continue
+            hit = _checar_cand_ngram(i, k, toks_raw, toks_low, ind)
+            if hit is not None:
+                return hit
+    return None
 
 PERIODOS_DISJUNTOS_POR_PAPEL: dict[str, tuple[str, ...]] = {
     "treino": ("SE 01 a 26 de 2022", "SE 01 a 26 de 2023", "primeiro trimestre de 2024", "abril a junho de 2024"),
@@ -918,12 +1205,11 @@ def _preencher_slots_documental(
 
 
 def _resolver_local_papel(papel: str, local_forcado: str | None, rng: random.Random) -> LocalidadeCatalogo:
-    catalogo = LOCALIDADES_CATALOGO[papel]
     if local_forcado is not None:
-        for loc in catalogo:
-            if loc.nome == local_forcado:
-                return loc
-    return rng.choice(catalogo)
+        loc = _LOCAL_POR_NOME_E_PAPEL[papel].get(local_forcado)
+        if loc is not None:
+            return loc
+    return sortear_local_estratificado(papel, rng)
 
 
 def _preencher_slots_executar(
@@ -949,6 +1235,7 @@ def _preencher_slots_executar(
     if densidade in {"media", "completa", "eliptica_historico"}:
         slots["local"] = loc.nome
         slots["uf_local"] = loc.uf
+        slots["granularidade_local"] = loc.granularidade
     if densidade == "completa":
         slots["subgrupo"] = rng.choice(perfil.subgrupos_compativeis)
     return slots
@@ -993,6 +1280,8 @@ def _preencher_slots_clarificar(
     for nome_slot in slots_exec:
         if nome_slot != slot_ausente:
             slots[nome_slot] = valores_candidatos[nome_slot]
+            if nome_slot == "local":
+                slots["granularidade_local"] = loc.granularidade
             conhecidos.append(nome_slot)
     slots["slots_conhecidos"] = conhecidos
     return slots
@@ -1028,7 +1317,9 @@ def _preencher_slots_ood(
     if cat.requer_agravo:
         slots["agravo"] = perfil.nome
     if decisao == "nao_respondível" and densidade == "completa":
-        slots["local"] = _resolver_local_papel(papel, local_forcado, rng).nome
+        loc = _resolver_local_papel(papel, local_forcado, rng)
+        slots["local"] = loc.nome
+        slots["granularidade_local"] = loc.granularidade
     return slots
 
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -19,31 +18,9 @@ from .auditoria_vazamento_v7 import extrair_aberturas_proibidas
 from .planejador_blueprints_v7 import BlueprintExemploV7
 from .recursos_blueprint_v7 import (
     ESTILOS_SUPERFICIE,
-    LOCAIS_DISJUNTOS_POR_PAPEL,
     construir_perfil_realizacao,
+    detectar_vazamento_local_texto,
 )
-
-
-def _padroes_locais_outros_papeis() -> dict[str, tuple[re.Pattern[str], ...]]:
-    mapa: dict[str, tuple[re.Pattern[str], ...]] = {}
-    for papel, locais in LOCAIS_DISJUNTOS_POR_PAPEL.items():
-        proprios = set(locais)
-        outros = sorted(
-            {
-                loc
-                for p_outro, locs_outro in LOCAIS_DISJUNTOS_POR_PAPEL.items()
-                if p_outro != papel
-                for loc in locs_outro
-                if loc not in proprios
-            },
-            key=len,
-            reverse=True,
-        )
-        mapa[papel] = tuple(re.compile(rf"\b{re.escape(loc)}\b", flags=re.IGNORECASE) for loc in outros)
-    return mapa
-
-
-_RE_LOCAIS_PROIBIDOS_POR_PAPEL = _padroes_locais_outros_papeis()
 
 
 def preparar_lotes_realizacao(
@@ -154,6 +131,7 @@ def montar_prompt_lote_realizacao(
         "- Em `depende_de`: quando `depende_de` NÃO for vazio, expresse dependência referencial/operacional explícita a TODOS os pais listados; se usar ponte terminada em vírgula (`a partir desse...`, `com base nesse...`, `cruzando ambos...`), deixe-a FORA antes de `[[cN|...]]` e/ou embuta o referente no meio/fim do span (`dentre esses casos`, `nesse mesmo recorte`, `desse grupo`). Quando `depende_de=[]`, mantenha o componente autocontido sem anáfora falsa.\n"
         "- Em componentes `clarificar`, respeite estritamente `slot_ausente_ou_ambiguo` e `descricao_motivo` com formulação natural de usuário (`por aqui na região`/`no município` em `localidade_ambigua`, `ultimamente`/`nesse último período` em `periodo_indefinido`, `daquela outra doença`/`de outro agravo da pauta` em `agravo_omitido` sem herdar doença de outro nó, `esse indicador`/`esses índices` em `indicador_vago`): JAMAIS preencha o atributo omitido/ambíguo e evite meta-rótulos robóticos (`ainda em aberto`, `ainda não definido`, `ainda será especificado`, `sem definir ainda`) ou termos genéricos (`panorama`, `como ficou`).\n"
         "- Em componentes `nao_respondível` e `fora_escopo`, parafraseie `descricao_motivo` no tom do canal em vez de copiar literalmente a descrição do catálogo.\n"
+        "- Em `slots.local`: respeite a localidade sorteada (estado, município ou bairro). Quando `granularidade_local='bairro'` (ex.: `bairro Nova Betânia`), varie naturalmente entre `no bairro <Nome>` e `em <Nome>`; quando `granularidade_local='bairro_municipio'`, cite bairro e município (`no bairro <Bairro>, em <Município>` ou `em <Bairro>, <Município>`). NUNCA mencione UFs, municípios ou bairros de outros papéis.\n"
         "- Em componentes `documental`, fundamente estritamente em `tema_documental`/`ancora_manual.trecho_referencia` sem inventar agravo diferente e inclua `ancora_manual.idx_paragrafo` em `evidencias_citadas`.\n"
         f"{bloco_proib}\n"
         "Responda SOMENTE com JSON válido no formato:\n"
@@ -183,11 +161,9 @@ def _checar_evidencias_e_vazamento(
     if ancoras_bp and (not ev_raw or not set(ev_raw).issubset(ancoras_bp)):
         return "EVIDENCIA_FORA_BLUEPRINT", []
 
-    padroes = _RE_LOCAIS_PROIBIDOS_POR_PAPEL.get(bp.papel, ())
     textos_check = [perg_raw, *hist_raw]
-    for pat in padroes:
-        if any(pat.search(t) for t in textos_check):
-            return "VAZAMENTO_LEXICAL_PAPEL", []
+    if any(detectar_vazamento_local_texto(t, bp.papel) is not None for t in textos_check):
+        return "VAZAMENTO_LEXICAL_PAPEL", []
     return None, list(ev_raw)
 
 

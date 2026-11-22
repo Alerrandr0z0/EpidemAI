@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from dataset_analitico.alinhador_spans_v7 import (
@@ -30,6 +31,7 @@ from dataset_analitico.realizador_llm_v7 import (
 from dataset_analitico.recursos_blueprint_v7 import (
     CONECTIVOS_EXPLICITOS,
     ESTILOS_SUPERFICIE,
+    detectar_vazamento_local_texto,
     particionar_paragrafos_manuais_por_papel,
 )
 from dataset_analitico.schema_desenho_v7 import (
@@ -474,3 +476,53 @@ def test_prompt_realizacao_explicita_fronteiras_saneadas_v6() -> None:
     )
     assert res_rej.aprovado is False
     assert res_rej.motivo_rejeicao == MotivoRejeicaoAlinhador.FRONTEIRA_NAO_SANEADA
+
+
+def test_vazamento_local_ibge_estrutural_zero_falsos_positivos() -> None:
+    leaks = [
+        ("dev_interno", "dados em São Paulo para teste"),
+        ("treino", "casos em Mossoró"),
+        ("holdout_externo", "surto em Campinas"),
+        ("treino", "no bairro Nova Betânia"),
+        ("treino", "dengue em Nova Betânia"),
+        ("holdout_externo", "casos em Savassi"),
+        ("holdout_externo", "casos em Saúde/BA"),
+        ("treino", "dengue em Campo Grande/MS"),
+    ]
+    for papel, texto in leaks:
+        assert detectar_vazamento_local_texto(texto, papel) is not None, (papel, texto)
+
+    assert detectar_vazamento_local_texto("casos em Paraná/RN", "holdout_externo") is None
+    assert detectar_vazamento_local_texto("casos no Rio Grande do Norte", "holdout_externo") is None
+
+    frases_medicas = [
+        "serviços de saúde e Ministério da Saúde",
+        "doença de Chagas e teste ELISA com agentes STORCH",
+        "fosfato de oseltamivir em melhora franca e modelo estatístico",
+        "marco regulatório da reserva técnica e passos do protocolo",
+        "vitória da equipe na casa de taipa ou sapê no Sertão Pernambucano",
+    ]
+    for frase in frases_medicas:
+        assert detectar_vazamento_local_texto(frase, "dev_cal_limiares") is None, frase
+
+    lim_path = Path("data/dataset_analitico/nlu_unificado/v7/dev_cal_limiares.jsonl")
+    for linha in lim_path.read_text(encoding="utf-8").splitlines():
+        if not linha.strip():
+            continue
+        reg = json.loads(linha)
+        for texto in [reg["entrada"]["pergunta"], *reg["entrada"]["historico"]]:
+            assert detectar_vazamento_local_texto(texto, "dev_cal_limiares") is None, reg["id"]
+
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"])[:2]
+    prompt_real = montar_prompt_lote_realizacao(bps)
+    assert "granularidade_local" in prompt_real
+    assert "bairro Nova Betânia" in prompt_real
+
+    prompt_rt = montar_prompt_round_trip(
+        [{"anotacao": {"id": "rt_b", "entrada": {"historico": [], "pergunta": "Teste"}, "componentes": [{"id": "c0", "trecho": {"texto": "Teste"}}]}}],
+    )
+    assert "Mossoró" in prompt_rt
+    assert "Nova Betânia" in prompt_rt
