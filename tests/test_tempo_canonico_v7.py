@@ -93,3 +93,28 @@ def test_renderizador_multiformato_e_validador_pos_llm() -> None:
     assert validar_datas_texto_envelope("Notificações em 25/12/2020", "dev_cal_limiares") is not None
     assert validar_datas_texto_envelope("Notificações em 2023", "treino") is not None
     assert validar_datas_texto_envelope("Série de 2025", "reserva_confirmatoria") is not None
+
+
+def test_regexes_barra_e_falsos_positivos_temporais() -> None:
+    from dataset_analitico.tempo_canonico_v7 import (
+        _RE_FAIXA_MESES,
+        _RE_MES_ISOLADO,
+        _RE_TRIM_SEM,
+    )
+
+    # Suporte a "/" antes do ano em mês isolado, faixa de meses e trimestres/semestres
+    assert bool(_RE_MES_ISOLADO.search("notificações em maio/2024"))
+    assert bool(_RE_MES_ISOLADO.search("maio / 2024"))
+    assert bool(_RE_FAIXA_MESES.search("série de abril a junho/2023"))
+    assert bool(_RE_FAIXA_MESES.search("abril a junho / 2023"))
+    assert bool(_RE_TRIM_SEM.search("dados do 1º trimestre/2025"))
+    assert bool(_RE_TRIM_SEM.search("1º trimestre / 2025"))
+    assert bool(_RE_TRIM_SEM.search("2º semestre/2024"))
+
+    # Validação sob envelopes disjuntos
+    assert validar_datas_texto_envelope("Casos de dengue em maio/2024", "dev_calibracao") is None
+    assert validar_datas_texto_envelope("Casos de dengue em maio/2024", "dev_interno") is not None
+    assert validar_datas_texto_envelope("Casos de chikungunya de abril a junho/2022", "treino") is None
+    assert validar_datas_texto_envelope("Casos de chikungunya de abril a junho/2022", "dev_calibracao") is not None
+    assert validar_datas_texto_envelope("Notificações no 2º trimestre/2025", "reserva_confirmatoria") is None
+    assert validar_datas_texto_envelope("Notificações no 2º trimestre/2025", "treino") is not None

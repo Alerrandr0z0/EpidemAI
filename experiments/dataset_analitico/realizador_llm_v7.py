@@ -155,7 +155,7 @@ def montar_prompt_lote_realizacao(
         "- Se `tem_preambulo=true`, inclua saudação/contexto curto FORA e ANTES de `[[c0|...]]`.\n"
         "- Se `ordem_discurso='reversa'`, coloque o componente com `ordem_discurso=0` ANTES do(s) pai(s) na frase, com catáfora explícita apontando para o pai posterior sem iniciar `[[cN|...]]` por ponte terminada em vírgula (ex.: `[[c2|qual foi a incidência cruzando os dois recortes detalhados a seguir]], considerando [[c0|...]] e [[c1|...]]?`).\n"
         "- MODO DE RELAÇÃO (`modo_relacao` quando `aridade >= 2`): em `'implicita'`, NÃO use conectivos explícitos de encadeamento (`com base nisso`, `a partir disso/desse/dessa`, `considerando esse resultado`, `e depois,`, `em seguida,`, `na sequência,`); se `depende_de` não for vazio, mantenha âncora anafórica sutil no interior do span (`esses casos`, `nesse recorte`, `desse grupo`). Em `'explicita'`, sinalize explicitamente a coordenação ou o encadeamento mantendo fronteiras saneadas.\n"
-        "- TEMPO E ENVELOPE: use fielmente `slots.periodo` (e `data_referencia` somente quando o formato for relativo); NUNCA cite anos, SEs ou datas fora do envelope do papel.\n"
+        "- TEMPO E ENVELOPE: use fielmente `slots.periodo` (e `data_referencia` somente quando o formato for relativo); NUNCA cite anos, SEs ou datas fora do envelope do papel. Ao usar `série semanal comparada ao ano anterior`, mantenha a expressão relativa \"ao ano anterior\" sem escrever explicitamente o número do ano anterior.\n"
         "- Em componentes `executar` sem `depende_de`, mencione explicitamente `slots.agravo` (ou seu alias conhecido) na pergunta ou no `historico`.\n"
         "- Se `par_minimo_id` não for nulo, mantenha proximidade temática limpa com a decisão específica do componente.\n"
         "- Em `depende_de`: quando `depende_de` NÃO for vazio, expresse dependência referencial/operacional a TODOS os pais listados; quando `depende_de=[]`, mantenha o componente autocontido sem anáfora falsa.\n"
@@ -205,17 +205,20 @@ def _checar_vazamento_temporal(
 def _checar_modo_relacao_implicita(bp: BlueprintExemploV7, perg_limpa: str) -> str | None:
     if bp.aridade < 2 or bp.modo_relacao != "implicita":
         return None
-    low = perg_limpa.lower()
-    if any(expr in low for expr in EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA):
+    low = _sem_acentos_lower(perg_limpa)
+    if any(_sem_acentos_lower(expr) in low for expr in EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA):
         return "CONECTIVO_EXPLICITO_EM_IMPLICITA"
     return None
 
 
 def _texto_menciona_agravo(texto_norm: str, aliases: tuple[str, ...], nome_agravo: str) -> bool:
+    t_low = _sem_acentos_lower(texto_norm)
     cands = [_sem_acentos_lower(al) for al in aliases]
     if nome_agravo == "COVID-19":
         cands.append("covid")
-    return any(re.search(rf"\b{re.escape(al)}\b", texto_norm) for al in cands)
+    elif nome_agravo == "tuberculose pulmonar":
+        cands.append("tb")
+    return any(re.search(rf"\b{re.escape(al)}\b", t_low) for al in cands)
 
 
 def _texto_menciona_algum_agravo(texto_norm: str) -> bool:

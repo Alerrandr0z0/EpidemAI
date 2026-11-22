@@ -175,15 +175,15 @@ _RE_DD_MM_AAAA = re.compile(r"\b(\d{1,2})/(\d{1,2})/(20\d{2})\b")
 _RE_ISO_DATA = re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b")
 _RE_TRIM_SEM = re.compile(
     r"\b(1[ºo]?|2[ºo]?|3[ºo]?|4[ºo]?|primeiro|segundo|terceiro|quarto)\s+"
-    r"(trimestre|semestre)\s+(?:de\s+)?(20\d{2})\b",
+    r"(trimestre|semestre)(?:\s+(?:de\s+)?|\s*/\s*)(20\d{2})\b",
     flags=re.IGNORECASE,
 )
 _RE_FAIXA_MESES = re.compile(
-    rf"\b({_PADRAO_MES})\s+(?:a|e|at[eé])\s+({_PADRAO_MES})\s+(?:de\s+)?(20\d{{2}})\b",
+    rf"\b({_PADRAO_MES})\s+(?:a|e|at[eé])\s+({_PADRAO_MES})(?:\s+(?:de\s+)?|\s*/\s*)(20\d{{2}})\b",
     flags=re.IGNORECASE,
 )
 _RE_MES_ISOLADO = re.compile(
-    rf"\b({_PADRAO_MES})\s+(?:de\s+)?(20\d{{2}})\b",
+    rf"\b({_PADRAO_MES})(?:\s+(?:de\s+)?|\s*/\s*)(20\d{{2}})\b",
     flags=re.IGNORECASE,
 )
 _RE_ANO_SOLTO = re.compile(r"\b(20\d{2})\b")

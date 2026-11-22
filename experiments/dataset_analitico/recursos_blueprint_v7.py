@@ -196,12 +196,19 @@ SUBGRUPOS_CATALOGO: tuple[SubgrupoCatalogo, ...] = (
         bloqueia_metricas=_BLOQUEIO_PCR,
     ),
     # --- Camada C: Bloco Arboviroses (SINAN Online) ---
-    SubgrupoCatalogo("pacientes com doença hematológica", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
-    SubgrupoCatalogo("pacientes com hepatopatia", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
-    SubgrupoCatalogo("pacientes com hipertensão arterial", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
-    SubgrupoCatalogo("pacientes com doença ácido-péptica", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
-    SubgrupoCatalogo("pacientes com doença autoimune", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
-    SubgrupoCatalogo("casos que evoluíram com hospitalização", "hospitalizacao_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com doença hematológica", "comorbidade", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com hepatopatia", "comorbidade", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com hipertensão arterial", "comorbidade", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com doença ácido-péptica", "comorbidade", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com doença autoimune", "comorbidade", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo(
+        "casos que evoluíram com hospitalização",
+        "hospitalizacao_arbovirose",
+        "C_arbovirose",
+        False,
+        _AGRAVOS_DENGUE_CHIK,
+        bloqueia_metricas=frozenset({"taxa de letalidade hospitalar"}),
+    ),
     SubgrupoCatalogo(
         "profissionais de saúde",
         "ocupacao",
@@ -221,18 +228,18 @@ SUBGRUPOS_CATALOGO: tuple[SubgrupoCatalogo, ...] = (
     SubgrupoCatalogo("membros de povos e comunidades tradicionais", "comunidade_tradicional", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
     SubgrupoCatalogo("casos nosocomiais (infecção hospitalar)", "nosocomial", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
     SubgrupoCatalogo("puérperas até 45 dias pós-parto", "puerperio", "D_sivep", False, _AGRAVOS_RESPIRATORIO - {"vírus sincicial respiratório (VSR)"}),
-    SubgrupoCatalogo("pacientes com comorbidades cardiovasculares", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pacientes com doença hematológica crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pessoas com síndrome de Down", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pacientes com doença hepática crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pacientes com asma", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pacientes com diabetes mellitus", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO | _AGRAVOS_DENGUE_CHIK),
-    SubgrupoCatalogo("pacientes com doença neurológica crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pacientes com pneumopatia crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pessoas vivendo com imunossupressão", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pacientes com doença renal crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO | _AGRAVOS_DENGUE_CHIK),
-    SubgrupoCatalogo("pacientes com obesidade", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
-    SubgrupoCatalogo("pacientes tabagistas", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO - {"vírus sincicial respiratório (VSR)"}),
+    SubgrupoCatalogo("pacientes com comorbidades cardiovasculares", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com doença hematológica crônica", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pessoas com síndrome de Down", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com doença hepática crônica", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com asma", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com diabetes mellitus", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO | _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com doença neurológica crônica", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com pneumopatia crônica", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pessoas vivendo com imunossupressão", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com doença renal crônica", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO | _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com obesidade", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes tabagistas", "comorbidade", "D_sivep", False, _AGRAVOS_RESPIRATORIO - {"vírus sincicial respiratório (VSR)"}),
     SubgrupoCatalogo("casos hospitalizados em leito de UTI", "gravidade_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO, bloqueia_metricas=_BLOQUEIO_UTI),
     SubgrupoCatalogo("pacientes em suporte ventilatório invasivo", "gravidade_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO, bloqueia_metricas=_BLOQUEIO_UTI),
     SubgrupoCatalogo("pacientes em suporte ventilatório não invasivo", "gravidade_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO, bloqueia_metricas=_BLOQUEIO_UTI),
@@ -421,6 +428,9 @@ EXCLUSOES_METRICA_SUBGRUPO: dict[str, frozenset[str]] = {
     ),
     "taxa de positividade em RT-PCR": frozenset(
         sg.texto for sg in SUBGRUPOS_CATALOGO if "taxa de positividade em RT-PCR" in sg.bloqueia_metricas
+    ),
+    "taxa de letalidade hospitalar": frozenset(
+        sg.texto for sg in SUBGRUPOS_CATALOGO if "taxa de letalidade hospitalar" in sg.bloqueia_metricas
     ),
     "distribuição por faixa etária": frozenset(
         sg.texto for sg in SUBGRUPOS_CATALOGO if sg.faixa_etaria_estreita
@@ -1229,7 +1239,8 @@ class CategoriaOOD:
     requer_agravo: bool = True
 
     def renderizar_descricao(self, ano_referencia: int) -> str:
-        return self.descricao_template.format(ano_futuro=ano_referencia + 2, ano_referencia=ano_referencia)
+        ano_futuro = max(ano_referencia, 2026) + 2
+        return self.descricao_template.format(ano_futuro=ano_futuro, ano_referencia=ano_referencia)
 
 
 _PAPEIS_BASE_TREINO_DEV = ("treino", "dev_interno", "dev_calibracao", "dev_cal_limiares")
@@ -1249,7 +1260,7 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
         decisao_alvo="nao_respondível",
         familia_ood="variavel_socioeconomica_privada",
         distancia_ood="near",
-        descricao_template="renda familiar líquida, escolaridade detalhada ou patrimônio dos pacientes fora das fichas SINAN",
+        descricao_template="renda familiar líquida, dados bancários ou patrimônio dos pacientes fora das fichas SINAN",
         papeis_autorizados=_PAPEIS_BASE_TREINO_DEV,
     ),
     CategoriaOOD(
@@ -1278,11 +1289,11 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
         papeis_autorizados=("holdout_externo",),
     ),
     CategoriaOOD(
-        codigo="rastreamento_genomico_cepa_individual",
+        codigo="biomarcadores_prontuario_ct_ausente",
         decisao_alvo="nao_respondível",
-        familia_ood="rastreamento_genomico_ausente",
+        familia_ood="biomarcador_quantitativo_prontuario",
         distancia_ood="far",
-        descricao_template="sequenciamento genômico completo de linhagem viral por paciente ausente no sistema de notificação",
+        descricao_template="valor quantitativo de ciclo Ct, carga viral exata em cópias/mL ou troponina/D-dímero seriados de prontuário ausentes nas fichas",
         papeis_autorizados=("holdout_externo",),
     ),
     CategoriaOOD(
@@ -1834,8 +1845,14 @@ def _sortear_subgrupo_dois_estagios(
     if not por_dim:
         return None
     dims = sorted(por_dim)
-    dim_escolhida = rng.choice(dims)
-    return rng.choice(por_dim[dim_escolhida]).texto
+    estado_rng = rng.getstate()[1][0]
+    semente_local = hashlib.blake2b(
+        f"{agravo}|{metrica}|{gran_local or ''}|{estado_rng}".encode("utf-8"),
+        digest_size=8,
+    ).digest()
+    rng_local = random.Random(int.from_bytes(semente_local, "big"))
+    dim_escolhida = rng_local.choice(dims)
+    return rng_local.choice(por_dim[dim_escolhida]).texto
 
 
 def _escolher_metrica_subgrupo_compat(

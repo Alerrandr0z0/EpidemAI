@@ -681,3 +681,57 @@ def test_validacoes_pos_llm_temporal_implicita_slots_e_round_trip_ascii() -> Non
         mapa_blueprints={bp_lim_ood.blueprint_id: bp_lim_ood},
     )
     assert "VAZAMENTO_TEMPORAL_PAPEL" in str(r_lim_jan["telemetria_estilo"]["motivos_por_estilo"])
+
+
+def test_revisoes_prompt_implicita_e_alias_tb() -> None:
+    from dataset_analitico.planejador_blueprints_v7 import BlueprintExemploV7
+    from dataset_analitico.realizador_llm_v7 import (
+        _checar_modo_relacao_implicita,
+        _texto_menciona_agravo,
+        montar_prompt_lote_realizacao,
+    )
+    from dataset_analitico.recursos_blueprint_v7 import AGRAVOS_POR_NOME
+
+    # 1. Instrução no prompt sobre série semanal comparada ao ano anterior
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"])[:2]
+    prompt = montar_prompt_lote_realizacao(bps)
+    assert 'Ao usar `série semanal comparada ao ano anterior`, mantenha a expressão relativa "ao ano anterior" sem escrever explicitamente o número do ano anterior.' in prompt
+
+    # 2. Normalização de acentos em _checar_modo_relacao_implicita
+    bp_imp = BlueprintExemploV7(
+        blueprint_id="bp_teste_imp",
+        raiz_id="r1",
+        cenario_canonico_id="c1",
+        aridade=2,
+        topologia="linear",
+        modo_relacao="implicita",
+        papel="treino",
+        estilo="coloquial_tecnico",
+        canal="pergunta_direta",
+        densidade_slots="media",
+        eh_ordem_reversa=False,
+        tem_preambulo=False,
+        tem_historico=False,
+        decisao_indice="executar",
+        componentes=(),
+        familia_id="fam1",
+        template_id="tpl1",
+        data_referencia=None,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+    )
+    assert _checar_modo_relacao_implicita(bp_imp, "Na sequência, veja os casos") == "CONECTIVO_EXPLICITO_EM_IMPLICITA"
+    assert _checar_modo_relacao_implicita(bp_imp, "Na sequencia, veja os casos") == "CONECTIVO_EXPLICITO_EM_IMPLICITA"
+    assert _checar_modo_relacao_implicita(bp_imp, "Em seguida, compare os dados") == "CONECTIVO_EXPLICITO_EM_IMPLICITA"
+    assert _checar_modo_relacao_implicita(bp_imp, "A partir desse resultado, confira") == "CONECTIVO_EXPLICITO_EM_IMPLICITA"
+    assert _checar_modo_relacao_implicita(bp_imp, "qual a incidência nesses casos?") is None
+
+    # 3. Aceitar 'tb' para 'tuberculose pulmonar'
+    ag_tb = AGRAVOS_POR_NOME["tuberculose pulmonar"]
+    assert _texto_menciona_agravo("casos de tb no recife", ag_tb.aliases_busca, ag_tb.nome)
+    assert _texto_menciona_agravo("notificações de TB em 2021", ag_tb.aliases_busca, ag_tb.nome)
+    assert _texto_menciona_agravo("pacientes com tuberculose", ag_tb.aliases_busca, ag_tb.nome)
+    assert not _texto_menciona_agravo("taxa de tba no município", ag_tb.aliases_busca, ag_tb.nome)

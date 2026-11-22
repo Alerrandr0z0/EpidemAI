@@ -710,3 +710,94 @@ def test_subgrupos_quatro_camadas_schemas_e_mascara_lexical() -> None:
     assert detectar_vazamento_local_texto("notificações no bairro São José, em Brejo da Madre de Deus", "dev_cal_limiares", locais_permitidos=("bairro São José, em Brejo da Madre de Deus",)) is None
     assert detectar_vazamento_local_texto("casos em Juazeiro", "dev_cal_limiares") is not None
     assert detectar_vazamento_local_texto("no bairro São José, em Campinas", "dev_cal_limiares") is not None
+
+
+def test_revisoes_finais_ood_subgrupos_e_rng_isolado() -> None:
+    from dataset_analitico.recursos_blueprint_v7 import (
+        CATEGORIAS_OOD_CATALOGO,
+        EXCLUSOES_METRICA_SUBGRUPO,
+        SUBGRUPOS_CATALOGO,
+        _sortear_subgrupo_dois_estagios,
+        combinacao_executar_compativel,
+    )
+
+    # 1. Ajustes no catálogo OOD
+    cats_por_cod = {c.codigo: c for c in CATEGORIAS_OOD_CATALOGO}
+    assert "rastreamento_genomico_cepa_individual" not in cats_por_cod
+    assert "biomarcadores_prontuario_ct_ausente" in cats_por_cod
+    ct_ood = cats_por_cod["biomarcadores_prontuario_ct_ausente"]
+    assert ct_ood.decisao_alvo == "nao_respondível"
+    assert ct_ood.familia_ood == "biomarcador_quantitativo_prontuario"
+    assert "holdout_externo" in ct_ood.papeis_autorizados
+    assert "ciclo Ct" in ct_ood.descricao_template
+
+    priv = cats_por_cod["variavel_privada_nao_notificada"]
+    assert "escolaridade detalhada" not in priv.descricao_template
+    assert "dados bancários" in priv.descricao_template
+
+    # 2. Renderização de ano_futuro: max(ano_referencia, 2026) + 2
+    cat_fut = cats_por_cod["projecao_futura_deterministica"]
+    assert "2028" in cat_fut.renderizar_descricao(2023)
+    assert "2025" not in cat_fut.renderizar_descricao(2023)
+    assert "2028" in cat_fut.renderizar_descricao(2024)
+    assert "2026" not in cat_fut.renderizar_descricao(2024)
+    assert "2028" in cat_fut.renderizar_descricao(2026)
+    assert "2031" in cat_fut.renderizar_descricao(2029)
+
+    # 3. Dimensão unificada "comorbidade" nas camadas C e D
+    comorbs_arbo = [
+        "pacientes com doença hematológica",
+        "pacientes com hepatopatia",
+        "pacientes com hipertensão arterial",
+        "pacientes com doença ácido-péptica",
+        "pacientes com doença autoimune",
+    ]
+    for c_txt in comorbs_arbo:
+        sg = next(s for s in SUBGRUPOS_CATALOGO if s.texto == c_txt)
+        assert sg.dimensao == "comorbidade", f"{c_txt} deve ter dimensao='comorbidade'"
+        assert sg.camada == "C_arbovirose"
+
+    comorbs_sivep = [
+        "pacientes com comorbidades cardiovasculares",
+        "pacientes com doença hematológica crônica",
+        "pessoas com síndrome de Down",
+        "pacientes com doença hepática crônica",
+        "pacientes com asma",
+        "pacientes com diabetes mellitus",
+        "pacientes com doença neurológica crônica",
+        "pacientes com pneumopatia crônica",
+        "pessoas vivendo com imunossupressão",
+        "pacientes com doença renal crônica",
+        "pacientes com obesidade",
+        "pacientes tabagistas",
+    ]
+    for s_txt in comorbs_sivep:
+        sg = next(s for s in SUBGRUPOS_CATALOGO if s.texto == s_txt)
+        assert sg.dimensao == "comorbidade", f"{s_txt} deve ter dimensao='comorbidade'"
+        assert sg.camada == "D_sivep"
+
+    # 4. Bloqueio de taxa de letalidade hospitalar em hospitalização
+    assert not combinacao_executar_compativel(
+        "dengue",
+        "taxa de letalidade hospitalar",
+        subgrupo="casos que evoluíram com hospitalização",
+    )[0]
+    assert not combinacao_executar_compativel(
+        "chikungunya",
+        "taxa de letalidade hospitalar",
+        subgrupo="casos que evoluíram com hospitalização",
+    )[0]
+    assert "casos que evoluíram com hospitalização" in EXCLUSOES_METRICA_SUBGRUPO["taxa de letalidade hospitalar"]
+
+    # 5. Isolamento do RNG em _sortear_subgrupo_dois_estagios: zero consumo do RNG global
+    rng_teste = random.Random(42)
+    estado_antes = rng_teste.getstate()
+    sub_1 = _sortear_subgrupo_dois_estagios("dengue", "taxa de positividade em RT-PCR", "municipio", rng_teste)
+    estado_depois = rng_teste.getstate()
+    assert estado_antes == estado_depois, "RNG global não deve ser avançado por _sortear_subgrupo_dois_estagios"
+    assert sub_1 is not None
+
+    # Determinismo
+    rng_rep = random.Random(42)
+    sub_2 = _sortear_subgrupo_dois_estagios("dengue", "taxa de positividade em RT-PCR", "municipio", rng_rep)
+    assert sub_1 == sub_2
