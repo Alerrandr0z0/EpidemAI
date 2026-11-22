@@ -83,3 +83,13 @@ def test_renderizador_multiformato_e_validador_pos_llm() -> None:
         )
         is None
     )
+
+    # Ano solto exclusivo do envelope passa, mas mês/SE/data fora da janela no mesmo ano continua bloqueado
+    assert validar_datas_texto_envelope("Óbitos assintomáticos de SRAG em 2020", "dev_cal_limiares") is None
+    assert validar_datas_texto_envelope("Notificações de dengue em 2021", "treino") is None
+    assert validar_datas_texto_envelope("Boletim de dengue em 2026", "holdout_externo") is None
+    assert validar_datas_texto_envelope("Casos de SRAG em janeiro de 2020", "dev_cal_limiares") is not None
+    assert validar_datas_texto_envelope("Casos na SE 01 de 2020", "dev_cal_limiares") is not None
+    assert validar_datas_texto_envelope("Notificações em 25/12/2020", "dev_cal_limiares") is not None
+    assert validar_datas_texto_envelope("Notificações em 2023", "treino") is not None
+    assert validar_datas_texto_envelope("Série de 2025", "reserva_confirmatoria") is not None

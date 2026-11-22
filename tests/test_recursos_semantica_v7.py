@@ -26,6 +26,8 @@ from dataset_analitico.recursos_blueprint_v7 import (
     LOCALIDADES_CATALOGO,
     PAPEIS_OFICIAIS_RECURSOS,
     PERIODOS_DISJUNTOS_POR_PAPEL,
+    SUBGRUPOS_CATALOGO,
+    SUBGRUPOS_POR_TEXTO,
     TIPOS_AMBIGUIDADE_CLARIFICAR,
     UFS_DISJUNTAS_POR_PAPEL,
     AncoraDocumental,
@@ -34,6 +36,7 @@ from dataset_analitico.recursos_blueprint_v7 import (
     auditar_particionamento_manuais,
     categorias_ood_para_papel,
     combinacao_executar_compativel,
+    detectar_vazamento_local_texto,
     obter_motivos_ood,
     particionar_paragrafos_manuais_por_papel,
     sortear_combinacao_slots,
@@ -600,3 +603,110 @@ def test_regiao_norte_matriz_clamber_ood_e_zero_io_import() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
+
+
+def test_subgrupos_quatro_camadas_schemas_e_mascara_lexical() -> None:
+    assert len(SUBGRUPOS_POR_TEXTO) == len(SUBGRUPOS_CATALOGO)
+    camadas = {sg.camada for sg in SUBGRUPOS_CATALOGO}
+    assert camadas == {"A_comum", "B_sinan", "C_arbovirose", "D_sivep"}
+
+    # Schema: TPAUTOCTO e DOENCA_TRA fora de respiratorio; PUERPERA/POV_CT/UTI/SUPORT_VEN so em respiratorio
+    for resp_ag in ("SRAG", "influenza A", "COVID-19", "vírus sincicial respiratório (VSR)"):
+        subs = set(AGRAVOS_POR_NOME[resp_ag].subgrupos_compativeis)
+        assert "casos autóctones do município" not in subs
+        assert "casos relacionados ao trabalho" not in subs
+        assert "membros de povos e comunidades tradicionais" in subs
+        assert "casos hospitalizados em leito de UTI" in subs
+        assert combinacao_executar_compativel(resp_ag, "proporção de internações em UTI")[0]
+
+    for sinan_ag in ("dengue", "chikungunya", "Zika", "hanseníase", "malária", "tuberculose pulmonar"):
+        subs = set(AGRAVOS_POR_NOME[sinan_ag].subgrupos_compativeis)
+        assert "casos autóctones do município" in subs
+        assert "casos relacionados ao trabalho" in subs
+        assert "membros de povos e comunidades tradicionais" not in subs
+        assert "puérperas até 45 dias pós-parto" not in subs
+        assert "casos hospitalizados em leito de UTI" not in subs
+        assert "pacientes em suporte ventilatório invasivo" not in subs
+        assert not combinacao_executar_compativel(sinan_ag, "proporção de internações em UTI")[0]
+
+    # CS_ZONA fora de dengue/chik/Zika e 7 comorbidades + hospitaliz em dengue/chik (fora de Zika)
+    for arbo in ("dengue", "chikungunya", "Zika"):
+        subs = set(AGRAVOS_POR_NOME[arbo].subgrupos_compativeis)
+        assert "residentes em zona urbana" not in subs
+        assert "profissionais de saúde" in subs
+    assert "residentes em zona urbana" in AGRAVOS_POR_NOME["SRAG"].subgrupos_compativeis
+    assert "residentes em zona urbana" in AGRAVOS_POR_NOME["leptospirose"].subgrupos_compativeis
+
+    for comorb in (
+        "pacientes com diabetes mellitus",
+        "pacientes com doença hematológica",
+        "pacientes com hepatopatia",
+        "pacientes com doença renal crônica",
+        "pacientes com hipertensão arterial",
+        "pacientes com doença ácido-péptica",
+        "pacientes com doença autoimune",
+        "casos que evoluíram com hospitalização",
+    ):
+        assert comorb in AGRAVOS_POR_NOME["dengue"].subgrupos_compativeis
+        assert comorb in AGRAVOS_POR_NOME["chikungunya"].subgrupos_compativeis
+        assert comorb not in AGRAVOS_POR_NOME["Zika"].subgrupos_compativeis
+
+    assert not combinacao_executar_compativel("Zika", "taxa de letalidade hospitalar")[0]
+    assert not combinacao_executar_compativel("Zika", "taxa de positividade em RT-PCR")[0]
+    assert "casos de dengue com sorotipo DENV-1" in AGRAVOS_POR_NOME["dengue"].subgrupos_compativeis
+    assert "casos de dengue com sorotipo DENV-1" not in AGRAVOS_POR_NOME["chikungunya"].subgrupos_compativeis
+    assert "casos de chikungunya na fase crônica" in AGRAVOS_POR_NOME["chikungunya"].subgrupos_compativeis
+    assert "casos de chikungunya na fase crônica" not in AGRAVOS_POR_NOME["dengue"].subgrupos_compativeis
+
+    # Malária sem clínico-epidemiológico; TB/hanseníase sem critério; VSR restrito
+    assert "casos confirmados por critério laboratorial" in AGRAVOS_POR_NOME["malária"].subgrupos_compativeis
+    assert "casos confirmados por critério clínico-epidemiológico" not in AGRAVOS_POR_NOME["malária"].subgrupos_compativeis
+    assert "casos confirmados por critério laboratorial" not in AGRAVOS_POR_NOME["tuberculose pulmonar"].subgrupos_compativeis
+    assert "casos confirmados por critério laboratorial" not in AGRAVOS_POR_NOME["hanseníase"].subgrupos_compativeis
+    subs_vsr = set(AGRAVOS_POR_NOME["vírus sincicial respiratório (VSR)"].subgrupos_compativeis)
+    for proibido_vsr in ("gestantes", "pessoas com ensino superior", "puérperas até 45 dias pós-parto", "pacientes tabagistas", "profissionais de saúde"):
+        assert proibido_vsr not in subs_vsr
+
+    # Tautologias, faixas etarias estreitas e denominadores
+    for estreita in (
+        "menores de 1 ano",
+        "crianças de 1 a 4 anos",
+        "crianças menores de 5 anos",
+        "crianças de 5 a 11 anos",
+        "adolescentes de 12 a 17 anos",
+        "idosos com 80 anos ou mais",
+    ):
+        assert not combinacao_executar_compativel("SRAG", "distribuição por faixa etária", subgrupo=estreita)[0]
+    assert combinacao_executar_compativel("SRAG", "distribuição por faixa etária", subgrupo="adultos de 18 a 59 anos")[0]
+    assert combinacao_executar_compativel("SRAG", "distribuição por faixa etária", subgrupo="idosos acima de 60 anos")[0]
+    assert not combinacao_executar_compativel("SRAG", "proporção de internações em UTI", subgrupo="pacientes em suporte ventilatório invasivo")[0]
+    assert not combinacao_executar_compativel("dengue", "taxa de positividade em RT-PCR", subgrupo="casos de dengue com sorotipo DENV-2")[0]
+    assert not combinacao_executar_compativel("dengue", "taxa de positividade em RT-PCR", subgrupo="casos confirmados por critério laboratorial")[0]
+    assert combinacao_executar_compativel("SRAG", "incidência acumulada", subgrupo="residentes em zona urbana")[0]
+    assert not combinacao_executar_compativel("SRAG", "incidência acumulada", subgrupo="residentes em zona periurbana")[0]
+
+    # Amostragem 2-estagios nao deixa comorbidades engolirem dimensoes demograficas em SRAG
+    ancoras = [_ancora_fake(papel_destino="treino")]
+    dims_demo = {"sexo", "faixa_etaria", "raca_cor", "escolaridade", "gestacao", "zona"}
+    n_demo = 0
+    for idx in range(200):
+        sl, _ = sortear_combinacao_slots(
+            papel="treino",
+            decisao="executar",
+            densidade="completa",
+            rng=random.Random(900 + idx),
+            ancoras_manuais=ancoras,
+            cursor_manual=0,
+            agravo_forcado="SRAG",
+        )
+        if SUBGRUPOS_POR_TEXTO[sl["subgrupo"]].dimensao in dims_demo:
+            n_demo += 1
+    assert n_demo >= 60, f"Amostragem 2-estagios insuficiente para demografia: {n_demo}/200"
+
+    # Falsos positivos do piloto resolvidos por mascaramento de localidades validas do papel/blueprint
+    assert detectar_vazamento_local_texto("no bairro Lagoa do Tigre Sul nas últimas 4 semanas", "dev_cal_limiares", locais_permitidos=("bairro Lagoa do Tigre Sul",)) is None
+    assert detectar_vazamento_local_texto("em Alto da Esperança no 3º trimestre", "dev_cal_limiares", locais_permitidos=("bairro Alto da Esperança",)) is None
+    assert detectar_vazamento_local_texto("evolução semanal em Juazeiro do Norte", "dev_cal_limiares") is None
+    assert detectar_vazamento_local_texto("notificações no bairro São José, em Brejo da Madre de Deus", "dev_cal_limiares", locais_permitidos=("bairro São José, em Brejo da Madre de Deus",)) is None
+    assert detectar_vazamento_local_texto("casos em Juazeiro", "dev_cal_limiares") is not None
+    assert detectar_vazamento_local_texto("no bairro São José, em Campinas", "dev_cal_limiares") is not None

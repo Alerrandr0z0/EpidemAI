@@ -483,9 +483,11 @@ def _checar_anos_isolados(
             continue
         if permitir_manual_2024 and ano == 2024 and _RE_CTX_MANUAL_2024.search(texto[max(0, m.start() - 32) : m.start()]):
             continue
-        ini_ano, fim_ano = date(ano, 1, 1), date(ano, 12, 31)
-        if ini_ano < env.inicio or fim_ano > env.fim:
-            return f"ano isolado fora ou cruzando fronteira de {env.papel}: {ano}"
+        if not (env.inicio.year <= ano <= env.fim.year):
+            return f"ano isolado fora do envelope de {env.papel}: {ano}"
+        for outro in ENVELOPES_TEMPORAIS_POR_PAPEL.values():
+            if outro.papel != env.papel and outro.inicio.year <= ano <= outro.fim.year:
+                return f"ano isolado cruza fronteira com {outro.papel} em {env.papel}: {ano}"
     return None
 
 

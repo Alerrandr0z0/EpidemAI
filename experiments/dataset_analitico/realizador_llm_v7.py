@@ -82,7 +82,7 @@ def preparar_lotes_realizacao(
 
 
 def _preparar_slots_prompt(slots: dict[str, Any], *, incluir_dct: bool) -> dict[str, Any]:
-    copia = {k: v for k, v in slots.items() if k != "cenario_canonico_id"}
+    copia = {k: v for k, v in slots.items() if k not in {"cenario_canonico_id", "ano_referencia"}}
     if not incluir_dct:
         copia.pop("data_referencia", None)
         if isinstance(copia.get("periodo_canonico"), dict):
@@ -263,8 +263,16 @@ def _checar_evidencias_e_vazamento(
     if ancoras_bp and (not ev_raw or not set(ev_raw).issubset(ancoras_bp)):
         return "EVIDENCIA_FORA_BLUEPRINT", []
 
+    locais_bp = tuple(
+        str(c.slots["local"])
+        for c in bp.componentes
+        if isinstance(c.slots.get("local"), str) and str(c.slots["local"]).strip()
+    )
     perg_limpa = _strip_marcadores_inline(perg_raw)
-    if any(detectar_vazamento_local_texto(t, bp.papel) is not None for t in (perg_limpa, *hist_raw)):
+    if any(
+        detectar_vazamento_local_texto(t, bp.papel, locais_permitidos=locais_bp) is not None
+        for t in (perg_limpa, *hist_raw)
+    ):
         return "VAZAMENTO_LEXICAL_PAPEL", []
 
     erro_temp = _checar_vazamento_temporal(bp, perg_limpa, hist_raw)

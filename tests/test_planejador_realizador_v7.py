@@ -662,5 +662,22 @@ def test_validacoes_pos_llm_temporal_implicita_slots_e_round_trip_ascii() -> Non
     prompt_abs = montar_prompt_lote_realizacao([bp_abs])
     prompt_rel = montar_prompt_lote_realizacao([bp_rel])
     assert "cenario_canonico_id" not in prompt_abs
+    assert '"ano_referencia"' not in prompt_abs
+    assert '"ano_referencia"' not in prompt_rel
     assert '"data_referencia"' not in prompt_abs
     assert '"data_referencia"' in prompt_rel
+
+    # Ano solto 2020 passa em dev_cal_limiares, enquanto janeiro de 2020 continua bloqueado
+    plano_lim = {"alocacoes": [{"decisao": "nao_respondível", "aridade": 1, "topologia": "unico", "v7_sintese": 6}]}
+    bps_lim = gerar_blueprints_de_plano(papel="dev_cal_limiares", plano_papel=plano_lim, ancoras_manuais=por_papel["dev_cal_limiares"], seed=321)
+    bp_lim_ood = next(b for b in bps_lim if not b.tem_historico)
+    r_lim_2020 = processar_respostas_lote(
+        [{"blueprint_id": bp_lim_ood.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|Quantos moradores sem sintomas e sem teste tiveram dengue em 2020]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_lim_ood.blueprint_id: bp_lim_ood},
+    )
+    assert len(r_lim_2020["aprovados"]) == 1
+    r_lim_jan = processar_respostas_lote(
+        [{"blueprint_id": bp_lim_ood.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|Quantos moradores sem sintomas tiveram dengue em janeiro de 2020]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_lim_ood.blueprint_id: bp_lim_ood},
+    )
+    assert "VAZAMENTO_TEMPORAL_PAPEL" in str(r_lim_jan["telemetria_estilo"]["motivos_por_estilo"])

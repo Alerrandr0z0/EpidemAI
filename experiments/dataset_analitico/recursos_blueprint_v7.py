@@ -8,7 +8,7 @@ import random
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -93,10 +93,170 @@ _METRICAS_BASE_NOTIFICACAO: tuple[str, ...] = (
     "percentual de encerramento oportuno em 60 dias",
 )
 
-_METRICAS_INTERNACAO: tuple[str, ...] = (
+_METRICAS_INTERNACAO_HOSPITALAR: tuple[str, ...] = (
     "taxa de letalidade hospitalar",
+)
+
+_METRICAS_UTI: tuple[str, ...] = (
     "proporção de internações em UTI",
 )
+
+_METRICAS_INTERNACAO: tuple[str, ...] = _METRICAS_INTERNACAO_HOSPITALAR + _METRICAS_UTI
+
+
+@dataclass(frozen=True)
+class SubgrupoCatalogo:
+    """Subgrupo estratificável ancorado nos dicionários SIVEP-Gripe e SINAN-NET/Online."""
+
+    texto: str
+    dimensao: str
+    camada: str
+    tem_denominador_populacional: bool
+    escopo_agravos: frozenset[str]
+    faixa_etaria_estreita: bool = False
+    bloqueia_metricas: frozenset[str] = frozenset()
+
+
+_AGRAVOS_RESPIRATORIO: frozenset[str] = frozenset(
+    {"SRAG", "influenza A", "COVID-19", "vírus sincicial respiratório (VSR)"}
+)
+_AGRAVOS_SINAN: frozenset[str] = frozenset(
+    {
+        "dengue",
+        "chikungunya",
+        "Zika",
+        "febre amarela",
+        "sarampo",
+        "rubéola",
+        "meningite meningocócica",
+        "tuberculose pulmonar",
+        "hanseníase",
+        "leptospirose",
+        "malária",
+        "coqueluche",
+        "hepatite A",
+        "hepatite B",
+    }
+)
+_AGRAVOS_TODOS: frozenset[str] = _AGRAVOS_RESPIRATORIO | _AGRAVOS_SINAN
+_AGRAVOS_SEM_VSR: frozenset[str] = _AGRAVOS_TODOS - {"vírus sincicial respiratório (VSR)"}
+_AGRAVOS_ARBOVIROSE_ONLINE: frozenset[str] = frozenset({"dengue", "chikungunya", "Zika"})
+_AGRAVOS_DENGUE_CHIK: frozenset[str] = frozenset({"dengue", "chikungunya"})
+_AGRAVOS_ZONA: frozenset[str] = _AGRAVOS_TODOS - _AGRAVOS_ARBOVIROSE_ONLINE
+
+_BLOQUEIO_PCR: frozenset[str] = frozenset({"taxa de positividade em RT-PCR"})
+_BLOQUEIO_UTI: frozenset[str] = frozenset({"proporção de internações em UTI"})
+
+SUBGRUPOS_CATALOGO: tuple[SubgrupoCatalogo, ...] = (
+    # --- Camada A: Núcleo Comum (SINAN + SIVEP-Gripe) ---
+    SubgrupoCatalogo("pessoas do sexo masculino", "sexo", "A_comum", True, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("pessoas do sexo feminino", "sexo", "A_comum", True, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("menores de 1 ano", "faixa_etaria", "A_comum", True, _AGRAVOS_TODOS, faixa_etaria_estreita=True),
+    SubgrupoCatalogo("crianças de 1 a 4 anos", "faixa_etaria", "A_comum", True, _AGRAVOS_TODOS, faixa_etaria_estreita=True),
+    SubgrupoCatalogo("crianças menores de 5 anos", "faixa_etaria", "A_comum", True, _AGRAVOS_TODOS, faixa_etaria_estreita=True),
+    SubgrupoCatalogo("crianças de 5 a 11 anos", "faixa_etaria", "A_comum", True, _AGRAVOS_TODOS, faixa_etaria_estreita=True),
+    SubgrupoCatalogo("adolescentes de 12 a 17 anos", "faixa_etaria", "A_comum", True, _AGRAVOS_TODOS, faixa_etaria_estreita=True),
+    SubgrupoCatalogo("adultos de 18 a 59 anos", "faixa_etaria", "A_comum", True, _AGRAVOS_TODOS, faixa_etaria_estreita=False),
+    SubgrupoCatalogo("idosos acima de 60 anos", "faixa_etaria", "A_comum", True, _AGRAVOS_TODOS, faixa_etaria_estreita=False),
+    SubgrupoCatalogo("idosos com 80 anos ou mais", "faixa_etaria", "A_comum", True, _AGRAVOS_TODOS, faixa_etaria_estreita=True),
+    SubgrupoCatalogo("população branca", "raca_cor", "A_comum", True, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("população preta", "raca_cor", "A_comum", True, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("população parda", "raca_cor", "A_comum", True, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("população amarela", "raca_cor", "A_comum", True, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("população indígena", "raca_cor", "A_comum", True, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("pessoas sem escolaridade", "escolaridade", "A_comum", False, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("pessoas com ensino fundamental", "escolaridade", "A_comum", False, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("pessoas com ensino médio", "escolaridade", "A_comum", False, _AGRAVOS_TODOS),
+    SubgrupoCatalogo("pessoas com ensino superior", "escolaridade", "A_comum", False, _AGRAVOS_SEM_VSR),
+    SubgrupoCatalogo("gestantes", "gestacao", "A_comum", False, _AGRAVOS_SEM_VSR),
+    SubgrupoCatalogo("gestantes no 1º trimestre", "gestacao", "A_comum", False, _AGRAVOS_SEM_VSR),
+    SubgrupoCatalogo("gestantes no 2º trimestre", "gestacao", "A_comum", False, _AGRAVOS_SEM_VSR),
+    SubgrupoCatalogo("gestantes no 3º trimestre", "gestacao", "A_comum", False, _AGRAVOS_SEM_VSR),
+    SubgrupoCatalogo("residentes em zona urbana", "zona", "A_comum", True, _AGRAVOS_ZONA),
+    SubgrupoCatalogo("residentes em zona rural", "zona", "A_comum", True, _AGRAVOS_ZONA),
+    SubgrupoCatalogo("residentes em zona periurbana", "zona", "A_comum", False, _AGRAVOS_ZONA),
+    # --- Camada B: Bloco SINAN (Não-Respiratório) ---
+    SubgrupoCatalogo("casos autóctones do município", "autoctonia", "B_sinan", False, _AGRAVOS_SINAN),
+    SubgrupoCatalogo("casos importados (não autóctones)", "autoctonia", "B_sinan", False, _AGRAVOS_SINAN),
+    SubgrupoCatalogo("casos relacionados ao trabalho", "trabalho", "B_sinan", False, _AGRAVOS_SINAN),
+    SubgrupoCatalogo(
+        "casos confirmados por critério laboratorial",
+        "criterio",
+        "B_sinan",
+        False,
+        _AGRAVOS_SINAN - {"tuberculose pulmonar", "hanseníase"},
+        bloqueia_metricas=_BLOQUEIO_PCR,
+    ),
+    SubgrupoCatalogo(
+        "casos confirmados por critério clínico-epidemiológico",
+        "criterio",
+        "B_sinan",
+        False,
+        _AGRAVOS_SINAN - {"tuberculose pulmonar", "hanseníase", "malária"},
+        bloqueia_metricas=_BLOQUEIO_PCR,
+    ),
+    # --- Camada C: Bloco Arboviroses (SINAN Online) ---
+    SubgrupoCatalogo("pacientes com doença hematológica", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com hepatopatia", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com hipertensão arterial", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com doença ácido-péptica", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com doença autoimune", "comorbidade_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("casos que evoluíram com hospitalização", "hospitalizacao_arbovirose", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo(
+        "profissionais de saúde",
+        "ocupacao",
+        "C_arbovirose",
+        False,
+        _AGRAVOS_ARBOVIROSE_ONLINE | (_AGRAVOS_RESPIRATORIO - {"vírus sincicial respiratório (VSR)"}),
+    ),
+    SubgrupoCatalogo("casos de dengue com sorotipo DENV-1", "clinica_dengue", "C_arbovirose", False, frozenset({"dengue"}), bloqueia_metricas=_BLOQUEIO_PCR),
+    SubgrupoCatalogo("casos de dengue com sorotipo DENV-2", "clinica_dengue", "C_arbovirose", False, frozenset({"dengue"}), bloqueia_metricas=_BLOQUEIO_PCR),
+    SubgrupoCatalogo("casos de dengue com sorotipo DENV-3", "clinica_dengue", "C_arbovirose", False, frozenset({"dengue"}), bloqueia_metricas=_BLOQUEIO_PCR),
+    SubgrupoCatalogo("casos de dengue com sorotipo DENV-4", "clinica_dengue", "C_arbovirose", False, frozenset({"dengue"}), bloqueia_metricas=_BLOQUEIO_PCR),
+    SubgrupoCatalogo("casos de dengue com sinais de alarme", "clinica_dengue", "C_arbovirose", False, frozenset({"dengue"})),
+    SubgrupoCatalogo("casos de dengue grave", "clinica_dengue", "C_arbovirose", False, frozenset({"dengue"})),
+    SubgrupoCatalogo("casos de chikungunya na fase aguda", "fase_chikungunya", "C_arbovirose", False, frozenset({"chikungunya"})),
+    SubgrupoCatalogo("casos de chikungunya na fase crônica", "fase_chikungunya", "C_arbovirose", False, frozenset({"chikungunya"})),
+    # --- Camada D: Bloco SIVEP-Gripe (respiratorio) ---
+    SubgrupoCatalogo("membros de povos e comunidades tradicionais", "comunidade_tradicional", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("casos nosocomiais (infecção hospitalar)", "nosocomial", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("puérperas até 45 dias pós-parto", "puerperio", "D_sivep", False, _AGRAVOS_RESPIRATORIO - {"vírus sincicial respiratório (VSR)"}),
+    SubgrupoCatalogo("pacientes com comorbidades cardiovasculares", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com doença hematológica crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pessoas com síndrome de Down", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com doença hepática crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com asma", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com diabetes mellitus", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO | _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com doença neurológica crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com pneumopatia crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pessoas vivendo com imunossupressão", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes com doença renal crônica", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO | _AGRAVOS_DENGUE_CHIK),
+    SubgrupoCatalogo("pacientes com obesidade", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes tabagistas", "fator_risco_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO - {"vírus sincicial respiratório (VSR)"}),
+    SubgrupoCatalogo("casos hospitalizados em leito de UTI", "gravidade_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO, bloqueia_metricas=_BLOQUEIO_UTI),
+    SubgrupoCatalogo("pacientes em suporte ventilatório invasivo", "gravidade_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO, bloqueia_metricas=_BLOQUEIO_UTI),
+    SubgrupoCatalogo("pacientes em suporte ventilatório não invasivo", "gravidade_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO, bloqueia_metricas=_BLOQUEIO_UTI),
+    SubgrupoCatalogo("casos vinculados a surto de síndrome gripal", "surto_codetec_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("casos com co-detecção viral", "surto_codetec_sivep", "D_sivep", False, _AGRAVOS_RESPIRATORIO),
+    SubgrupoCatalogo("pacientes vacinados contra influenza na última campanha", "bloco_influenza", "D_sivep", False, frozenset({"SRAG", "influenza A"})),
+    SubgrupoCatalogo("pacientes tratados com antiviral para gripe", "bloco_influenza", "D_sivep", False, frozenset({"SRAG", "influenza A"})),
+    SubgrupoCatalogo("trabalhadores com contato direto com aves ou suínos", "bloco_influenza", "D_sivep", False, frozenset({"SRAG", "influenza A"})),
+    SubgrupoCatalogo("casos de influenza A subtipo H1N1pdm09", "bloco_influenza", "D_sivep", False, frozenset({"SRAG", "influenza A"}), bloqueia_metricas=_BLOQUEIO_PCR),
+    SubgrupoCatalogo("casos de influenza A subtipo H3N2", "bloco_influenza", "D_sivep", False, frozenset({"SRAG", "influenza A"}), bloqueia_metricas=_BLOQUEIO_PCR),
+    SubgrupoCatalogo("pacientes vacinados contra COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
+    SubgrupoCatalogo("pacientes com dose de reforço bivalente contra COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
+    SubgrupoCatalogo("pacientes tratados com antiviral para COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
+    SubgrupoCatalogo("casos de variante Ômicron de SARS-CoV-2", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"}), bloqueia_metricas=_BLOQUEIO_PCR),
+    SubgrupoCatalogo("casos de possível reinfecção por COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
+)
+
+SUBGRUPOS_POR_TEXTO: dict[str, SubgrupoCatalogo] = {sg.texto: sg for sg in SUBGRUPOS_CATALOGO}
+if len(SUBGRUPOS_POR_TEXTO) != len(SUBGRUPOS_CATALOGO):
+    raise ValueError("SUBGRUPOS_CATALOGO contém textos duplicados")
+
+
+def _subgrupos_para_agravo(agravo: str) -> tuple[str, ...]:
+    return tuple(sg.texto for sg in SUBGRUPOS_CATALOGO if agravo in sg.escopo_agravos)
 
 
 @dataclass(frozen=True)
@@ -110,152 +270,132 @@ class PerfilAgravo:
     subgrupos_compativeis: tuple[str, ...]
 
 
-_SUBGRUPOS_GERAIS: tuple[str, ...] = (
-    "idosos acima de 60 anos",
-    "crianças menores de 5 anos",
-    "gestantes e puérperas",
-    "pacientes com comorbidades cardiovasculares",
-    "pessoas vivendo com imunossupressão",
-    "casos hospitalizados em leito de UTI",
-    "população indígena",
-    "profissionais de saúde",
-)
-
-_SUBGRUPOS_CRONICO_AMBULATORIAL: tuple[str, ...] = (
-    "idosos acima de 60 anos",
-    "gestantes e puérperas",
-    "pessoas vivendo com imunossupressão",
-    "população indígena",
-    "profissionais de saúde",
-)
-
-
 PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
     PerfilAgravo(
         nome="SRAG",
         grupo_sindromico="respiratorio",
         aliases_busca=("srag", "síndrome respiratória aguda grave"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        subgrupos_compativeis=_subgrupos_para_agravo("SRAG"),
     ),
     PerfilAgravo(
         nome="influenza A",
         grupo_sindromico="respiratorio",
         aliases_busca=("influenza", "gripe"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        subgrupos_compativeis=_subgrupos_para_agravo("influenza A"),
     ),
     PerfilAgravo(
         nome="COVID-19",
         grupo_sindromico="respiratorio",
         aliases_busca=("covid-19", "sars-cov-2", "coronavírus"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        subgrupos_compativeis=_subgrupos_para_agravo("COVID-19"),
     ),
     PerfilAgravo(
         nome="vírus sincicial respiratório (VSR)",
         grupo_sindromico="respiratorio",
         aliases_busca=("vírus sincicial respiratório", "vsr"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
-        subgrupos_compativeis=("crianças menores de 5 anos", "idosos acima de 60 anos", "pacientes com comorbidades cardiovasculares", "casos hospitalizados em leito de UTI", "população indígena"),
+        subgrupos_compativeis=_subgrupos_para_agravo("vírus sincicial respiratório (VSR)"),
     ),
     PerfilAgravo(
         nome="dengue",
         grupo_sindromico="arbovirose",
         aliases_busca=("dengue",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR",),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        subgrupos_compativeis=_subgrupos_para_agravo("dengue"),
     ),
     PerfilAgravo(
         nome="chikungunya",
         grupo_sindromico="arbovirose",
         aliases_busca=("chikungunya",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR",),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        subgrupos_compativeis=_subgrupos_para_agravo("chikungunya"),
     ),
     PerfilAgravo(
         nome="Zika",
         grupo_sindromico="arbovirose",
         aliases_busca=("zika",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR",),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
+        subgrupos_compativeis=_subgrupos_para_agravo("Zika"),
     ),
     PerfilAgravo(
         nome="febre amarela",
         grupo_sindromico="arbovirose",
         aliases_busca=("febre amarela",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR",),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        subgrupos_compativeis=_subgrupos_para_agravo("febre amarela"),
     ),
     PerfilAgravo(
         nome="sarampo",
         grupo_sindromico="imunoprevenivel",
         aliases_busca=("sarampo",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR",),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        subgrupos_compativeis=_subgrupos_para_agravo("sarampo"),
     ),
     PerfilAgravo(
         nome="rubéola",
         grupo_sindromico="imunoprevenivel",
         aliases_busca=("rubéola", "rubeola"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + ("taxa de positividade em RT-PCR",),
-        subgrupos_compativeis=("crianças menores de 5 anos", "gestantes e puérperas", "população indígena", "profissionais de saúde"),
+        subgrupos_compativeis=_subgrupos_para_agravo("rubéola"),
     ),
     PerfilAgravo(
         nome="meningite meningocócica",
         grupo_sindromico="imunoprevenivel",
         aliases_busca=("meningite", "meningocócica", "meningococo"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR",),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        subgrupos_compativeis=_subgrupos_para_agravo("meningite meningocócica"),
     ),
     PerfilAgravo(
         nome="tuberculose pulmonar",
         grupo_sindromico="cronico_infeccioso",
         aliases_busca=("tuberculose",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO,
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        subgrupos_compativeis=_subgrupos_para_agravo("tuberculose pulmonar"),
     ),
     PerfilAgravo(
         nome="hanseníase",
         grupo_sindromico="cronico_infeccioso",
         aliases_busca=("hanseníase", "hanseniase"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
-        subgrupos_compativeis=_SUBGRUPOS_CRONICO_AMBULATORIAL,
+        subgrupos_compativeis=_subgrupos_para_agravo("hanseníase"),
     ),
     PerfilAgravo(
         nome="leptospirose",
         grupo_sindromico="zoonose",
         aliases_busca=("leptospirose",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO,
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        subgrupos_compativeis=_subgrupos_para_agravo("leptospirose"),
     ),
     PerfilAgravo(
         nome="malária",
         grupo_sindromico="zoonose",
         aliases_busca=("malária", "malaria"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO,
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        subgrupos_compativeis=_subgrupos_para_agravo("malária"),
     ),
     PerfilAgravo(
         nome="coqueluche",
         grupo_sindromico="imunoprevenivel",
         aliases_busca=("coqueluche", "pertussis"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR",),
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        subgrupos_compativeis=_subgrupos_para_agravo("coqueluche"),
     ),
     PerfilAgravo(
         nome="hepatite A",
         grupo_sindromico="hepatico",
         aliases_busca=("hepatite a", "hepatites virais"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO,
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        subgrupos_compativeis=_subgrupos_para_agravo("hepatite A"),
     ),
     PerfilAgravo(
         nome="hepatite B",
         grupo_sindromico="hepatico",
         aliases_busca=("hepatite b", "hepatites virais"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO,
-        subgrupos_compativeis=_SUBGRUPOS_GERAIS,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        subgrupos_compativeis=_subgrupos_para_agravo("hepatite B"),
     ),
 )
 
@@ -265,35 +405,62 @@ METRICAS_EXECUCAO: tuple[str, ...] = _METRICAS_BASE_NOTIFICACAO + _METRICAS_INTE
     "taxa de positividade em RT-PCR",
     "excesso de internações respiratórias",
 )
-SUBGRUPOS_EPIDEMIO: tuple[str, ...] = _SUBGRUPOS_GERAIS
+SUBGRUPOS_EPIDEMIO: tuple[str, ...] = tuple(sg.texto for sg in SUBGRUPOS_CATALOGO)
 
 
 METRICAS_TAXA_POPULACIONAL: frozenset[str] = frozenset(
     {"taxa de mortalidade por 100 mil habitantes", "incidência acumulada"}
 )
 SUBGRUPOS_SEM_DENOMINADOR_POPULACIONAL: frozenset[str] = frozenset(
-    {
-        "casos hospitalizados em leito de UTI",
-        "pacientes com comorbidades cardiovasculares",
-        "pessoas vivendo com imunossupressão",
-        "profissionais de saúde",
-    }
+    sg.texto for sg in SUBGRUPOS_CATALOGO if not sg.tem_denominador_populacional
 )
 GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL: frozenset[str] = frozenset({"bairro", "bairro_municipio"})
 EXCLUSOES_METRICA_SUBGRUPO: dict[str, frozenset[str]] = {
-    "proporção de internações em UTI": frozenset({"casos hospitalizados em leito de UTI"}),
+    "proporção de internações em UTI": frozenset(
+        sg.texto for sg in SUBGRUPOS_CATALOGO if "proporção de internações em UTI" in sg.bloqueia_metricas
+    ),
+    "taxa de positividade em RT-PCR": frozenset(
+        sg.texto for sg in SUBGRUPOS_CATALOGO if "taxa de positividade em RT-PCR" in sg.bloqueia_metricas
+    ),
+    "distribuição por faixa etária": frozenset(
+        sg.texto for sg in SUBGRUPOS_CATALOGO if sg.faixa_etaria_estreita
+    ),
 }
 EXCLUSOES_METRICA_POR_GRUPO_SINDROMICO: dict[str, frozenset[str]] = {
-    "arbovirose": frozenset({"excesso de internações respiratórias"}),
-    "imunoprevenivel": frozenset({"excesso de internações respiratórias"}),
-    "cronico_infeccioso": frozenset({"excesso de internações respiratórias", "taxa de positividade em RT-PCR"}),
-    "zoonose": frozenset({"excesso de internações respiratórias", "taxa de positividade em RT-PCR"}),
-    "hepatico": frozenset({"excesso de internações respiratórias", "taxa de positividade em RT-PCR"}),
+    "arbovirose": frozenset({"excesso de internações respiratórias", "proporção de internações em UTI"}),
+    "imunoprevenivel": frozenset({"excesso de internações respiratórias", "proporção de internações em UTI"}),
+    "cronico_infeccioso": frozenset(
+        {"excesso de internações respiratórias", "proporção de internações em UTI", "taxa de positividade em RT-PCR"}
+    ),
+    "zoonose": frozenset(
+        {"excesso de internações respiratórias", "proporção de internações em UTI", "taxa de positividade em RT-PCR"}
+    ),
+    "hepatico": frozenset(
+        {"excesso de internações respiratórias", "proporção de internações em UTI", "taxa de positividade em RT-PCR"}
+    ),
 }
 EXCLUSOES_METRICA_POR_AGRAVO: dict[str, frozenset[str]] = {
     "rubéola": frozenset(_METRICAS_INTERNACAO),
     "hanseníase": frozenset(_METRICAS_INTERNACAO) | {"taxa de positividade em RT-PCR"},
+    "Zika": frozenset(_METRICAS_INTERNACAO) | {"taxa de positividade em RT-PCR"},
 }
+
+
+def _validar_subgrupo_compat(
+    perfil: PerfilAgravo,
+    metrica: str,
+    subgrupo: str,
+) -> tuple[bool, str | None]:
+    sg = SUBGRUPOS_POR_TEXTO.get(subgrupo)
+    if subgrupo not in perfil.subgrupos_compativeis or sg is None:
+        return False, f"subgrupo {subgrupo!r} incompatível com agravo {perfil.nome!r}"
+    if metrica in sg.bloqueia_metricas or subgrupo in EXCLUSOES_METRICA_SUBGRUPO.get(metrica, frozenset()):
+        return False, f"redundância métrica×subgrupo: {metrica!r} com {subgrupo!r}"
+    if metrica == "distribuição por faixa etária" and sg.faixa_etaria_estreita:
+        return False, f"redundância distribuição etária×faixa estreita: {subgrupo!r}"
+    if metrica in METRICAS_TAXA_POPULACIONAL and not sg.tem_denominador_populacional:
+        return False, f"taxa {metrica!r} sem denominador populacional para subgrupo {subgrupo!r}"
+    return True, None
 
 
 def combinacao_executar_compativel(
@@ -314,12 +481,7 @@ def combinacao_executar_compativel(
     if granularidade_local in GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL and metrica in METRICAS_TAXA_POPULACIONAL:
         return False, f"taxa populacional {metrica!r} sem denominador em {granularidade_local!r}"
     if subgrupo is not None:
-        if subgrupo not in perfil.subgrupos_compativeis:
-            return False, f"subgrupo {subgrupo!r} incompatível com agravo {agravo!r}"
-        if subgrupo in EXCLUSOES_METRICA_SUBGRUPO.get(metrica, frozenset()):
-            return False, f"redundância métrica×subgrupo: {metrica!r} com {subgrupo!r}"
-        if metrica in METRICAS_TAXA_POPULACIONAL and subgrupo in SUBGRUPOS_SEM_DENOMINADOR_POPULACIONAL:
-            return False, f"taxa {metrica!r} sem denominador populacional para subgrupo {subgrupo!r}"
+        return _validar_subgrupo_compat(perfil, metrica, subgrupo)
     return True, None
 
 
@@ -639,22 +801,37 @@ def _tabelas_globais_ibge() -> tuple[
     return ufs_por_papel, papeis_mun, papeis_bairro, pares_bm, muns_por_uf, muns_todos
 
 
+def _chaves_exclusivas(mapa: dict[str, set[str]], excluir_papel: str, bloqueados: frozenset[str] = frozenset()) -> frozenset[str]:
+    return frozenset(ch for ch, ps in mapa.items() if ps and excluir_papel not in ps and ch not in bloqueados)
+
+
+def _chaves_do_papel(mapa: dict[str, set[str]], papel: str, bloqueados: frozenset[str] = frozenset()) -> frozenset[str]:
+    return frozenset(ch for ch, ps in mapa.items() if papel in ps and ch not in bloqueados)
+
+
 @lru_cache(maxsize=8)
 def _indice_vazamento_papel(papel: str) -> dict[str, Any]:
     """Constrói conjuntos estruturais de detecção de vazamento exclusivamente a partir do snapshot IBGE."""
     ufs_por_papel, papeis_mun, papeis_bairro, pares_bm, muns_por_uf, muns_todos = _tabelas_globais_ibge()
+    ufs_prop = frozenset(ufs_por_papel[papel])
+    ufs_outros = frozenset(u for p, us in ufs_por_papel.items() if p != papel for u in us)
+    siglas_outros = frozenset(u.lower() for p, us in UFS_DISJUNTAS_POR_PAPEL.items() if p != papel for u in us)
+    muns_outros = _chaves_exclusivas(papeis_mun, papel)
+    bairros_prop = _chaves_do_papel(papeis_bairro, papel)
+    pares_prop = frozenset(pares_bm[papel])
+    pares_outros = frozenset(par for p, prs in pares_bm.items() if p != papel for par in prs) - pares_prop
     return {
-        "ufs_prop": frozenset(ufs_por_papel[papel]),
-        "ufs_outros": frozenset(u for p, us in ufs_por_papel.items() if p != papel for u in us),
+        "ufs_prop": ufs_prop,
+        "ufs_outros": ufs_outros,
         "siglas_prop": frozenset(u.lower() for u in UFS_DISJUNTAS_POR_PAPEL[papel]),
-        "siglas_outros": frozenset(u.lower() for p, us in UFS_DISJUNTAS_POR_PAPEL.items() if p != papel for u in us),
-        "muns_outros": frozenset(ch for ch, ps in papeis_mun.items() if ps and papel not in ps),
-        "bairros_outros": frozenset(
-            ch for ch, ps in papeis_bairro.items() if ps and papel not in ps and ch not in papeis_mun
-        ),
-        "pares_bm_outros": frozenset(
-            par for p, prs in pares_bm.items() if p != papel for par in prs if par not in pares_bm[papel]
-        ),
+        "siglas_outros": siglas_outros,
+        "muns_outros": muns_outros,
+        "muns_prop_seguros": _chaves_do_papel(papeis_mun, papel, ufs_outros),
+        "bairros_prop": bairros_prop,
+        "bairros_prop_seguros": _chaves_do_papel(papeis_bairro, papel, ufs_outros | muns_outros),
+        "bairros_outros": _chaves_exclusivas(papeis_bairro, papel, frozenset(papeis_mun)),
+        "pares_bm_prop": pares_prop,
+        "pares_bm_outros": pares_outros,
         "muns_por_uf": muns_por_uf,
         "muns_todos": muns_todos,
     }
@@ -695,24 +872,103 @@ def _detectar_par_bairro_mun_proibido(
     return None
 
 
+def _normalizar_locais_permitidos(
+    locais_permitidos: Iterable[str] | None,
+    ufs_outros: frozenset[str],
+) -> frozenset[str]:
+    if not locais_permitidos:
+        return frozenset()
+    frases: set[str] = set()
+    for loc in locais_permitidos:
+        if not isinstance(loc, str) or not loc.strip():
+            continue
+        ch = _chave_local(loc)
+        if ch and ch not in ufs_outros:
+            frases.add(ch)
+        if ", em " in loc:
+            b_parte, m_parte = loc.split(", em ", 1)
+            ch_b = _chave_local(b_parte)
+            ch_m = _chave_local(m_parte)
+            ch_b_sem = ch_b[7:].strip() if ch_b.startswith("bairro ") else ch_b
+            for cand in (f"{ch_b} {ch_m}", f"{ch_b_sem} em {ch_m}", f"{ch_b_sem} {ch_m}"):
+                if cand.strip() and cand not in ufs_outros:
+                    frases.add(cand)
+        elif ch.startswith("bairro "):
+            sem = ch[7:].strip()
+            if len(sem) >= 3 and sem not in ufs_outros:
+                frases.add(sem)
+    return frozenset(frases)
+
+
+def _prox_eh_continuacao_nome_proprio(
+    i: int,
+    k: int,
+    toks_raw: list[str],
+    tokens: list[str],
+) -> bool:
+    pos = i + k
+    if pos >= len(toks_raw):
+        return False
+    if _eh_palavra_propria(toks_raw[pos]):
+        return True
+    return (
+        tokens[pos] in {"de", "da", "do", "dos", "das", "d"}
+        and pos + 1 < len(toks_raw)
+        and _eh_palavra_propria(toks_raw[pos + 1])
+    )
+
+
+def _span_eh_par_bm_valido(
+    i: int,
+    k: int,
+    tokens: list[str],
+    pares_bm_prop: frozenset[tuple[str, str]],
+) -> bool:
+    if k < 3 or tokens[i] != "bairro":
+        return False
+    for split_idx in range(i + 2, i + k):
+        b_ch = " ".join(tokens[i + 1 : split_idx])
+        m_start = split_idx + 1 if tokens[split_idx] in {"em", "de"} else split_idx
+        if m_start < i + k and (b_ch, " ".join(tokens[m_start : i + k])) in pares_bm_prop:
+            return True
+    return False
+
+
+def _span_eh_local_valido(
+    i: int,
+    k: int,
+    tokens: list[str],
+    toks_raw: list[str],
+    ind: dict[str, Any],
+    frases_permitidas: frozenset[str],
+) -> bool:
+    sub = " ".join(tokens[i : i + k])
+    if sub in frases_permitidas or sub in ind["ufs_prop"]:
+        return True
+    if k >= 2 and tokens[i + k - 1] in ind["siglas_prop"] and " ".join(tokens[i : i + k - 1]) in ind["muns_todos"]:
+        return True
+    if _prox_eh_continuacao_nome_proprio(i, k, toks_raw, tokens):
+        return False
+    if _span_eh_par_bm_valido(i, k, tokens, ind["pares_bm_prop"]):
+        return True
+    if k >= 2 and (sub in ind["muns_prop_seguros"] or sub in ind["bairros_prop_seguros"]):
+        return True
+    return k >= 3 and tokens[i] == "bairro" and " ".join(tokens[i + 1 : i + k]) in ind["bairros_prop_seguros"]
+
+
 def _marcar_mascara_permitida(
     tokens: list[str],
-    ufs_prop: frozenset[str],
-    siglas_prop: frozenset[str],
-    muns_todos: frozenset[str],
+    toks_raw: list[str],
+    ind: dict[str, Any],
+    frases_permitidas: frozenset[str],
 ) -> list[bool]:
     n = len(tokens)
     masc = [False] * n
-    for i in range(n):
-        for k in range(min(6, n - i), 0, -1):
-            sub = " ".join(tokens[i : i + k])
-            mun_qualificado = (
-                k >= 2 and tokens[i + k - 1] in siglas_prop and " ".join(tokens[i : i + k - 1]) in muns_todos
-            )
-            if sub in ufs_prop or mun_qualificado:
+    for k in range(min(10, n), 0, -1):
+        for i in range(n - k + 1):
+            if _span_eh_local_valido(i, k, tokens, toks_raw, ind, frases_permitidas):
                 for pos in range(i, i + k):
                     masc[pos] = True
-                break
     return masc
 
 
@@ -804,7 +1060,12 @@ def _checar_cand_ngram(
     )
 
 
-def detectar_vazamento_local_texto(texto: str, papel: str) -> str | None:
+def detectar_vazamento_local_texto(
+    texto: str,
+    papel: str,
+    *,
+    locais_permitidos: Iterable[str] | None = None,
+) -> str | None:
     """Retorna o topônimo vazado de outro papel (accent/case-insensitive) sobre o catálogo IBGE."""
     if not texto or papel not in PAPEIS_OFICIAIS_RECURSOS:
         return None
@@ -819,7 +1080,8 @@ def detectar_vazamento_local_texto(texto: str, papel: str) -> str | None:
 
     toks_raw = _RE_TOKEN_LOCAL.findall(txt_nfc)
     toks_norm = [_sem_acentos_lower(t) for t in toks_raw]
-    masc = _marcar_mascara_permitida(toks_norm, ind["ufs_prop"], ind["siglas_prop"], ind["muns_todos"])
+    frases = _normalizar_locais_permitidos(locais_permitidos, ind["ufs_outros"])
+    masc = _marcar_mascara_permitida(toks_norm, toks_raw, ind, frases)
     n = len(toks_norm)
     for i in range(n):
         for k in range(min(6, n - i), 0, -1):
@@ -1551,6 +1813,31 @@ def _resolver_periodo_para_slot(
     return per_can.texto, per_can.data_referencia.isoformat(), per_can.para_dict()
 
 
+def _sortear_subgrupo_dois_estagios(
+    agravo: str,
+    metrica: str,
+    gran_local: str | None,
+    rng: random.Random,
+) -> str | None:
+    por_dim: dict[str, list[SubgrupoCatalogo]] = defaultdict(list)
+    for sg in SUBGRUPOS_CATALOGO:
+        if agravo not in sg.escopo_agravos:
+            continue
+        ok, _ = combinacao_executar_compativel(
+            agravo,
+            metrica,
+            subgrupo=sg.texto,
+            granularidade_local=gran_local,
+        )
+        if ok:
+            por_dim[sg.dimensao].append(sg)
+    if not por_dim:
+        return None
+    dims = sorted(por_dim)
+    dim_escolhida = rng.choice(dims)
+    return rng.choice(por_dim[dim_escolhida]).texto
+
+
 def _escolher_metrica_subgrupo_compat(
     perfil: PerfilAgravo,
     gran_local: str | None,
@@ -1567,15 +1854,19 @@ def _escolher_metrica_subgrupo_compat(
         mets = [metrica_forcada]
     if not incluir_subgrupo:
         return rng.choice(mets), None
-    pares = [
-        (m, s)
+    mets_com_sub = [
+        m
         for m in mets
-        for s in perfil.subgrupos_compativeis
-        if combinacao_executar_compativel(perfil.nome, m, subgrupo=s, granularidade_local=gran_local)[0]
+        if any(
+            combinacao_executar_compativel(
+                perfil.nome, m, subgrupo=s, granularidade_local=gran_local,
+            )[0]
+            for s in perfil.subgrupos_compativeis
+        )
     ]
-    if pares:
-        return rng.choice(pares)
-    return rng.choice(mets), rng.choice(perfil.subgrupos_compativeis)
+    met = rng.choice(mets_com_sub or mets)
+    sub = _sortear_subgrupo_dois_estagios(perfil.nome, met, gran_local, rng)
+    return met, (sub if sub is not None else rng.choice(perfil.subgrupos_compativeis))
 
 
 def _preencher_slots_executar(
