@@ -617,3 +617,50 @@ def test_validacoes_pos_llm_temporal_implicita_slots_e_round_trip_ascii() -> Non
         {"rt_ascii": {"id": "rt_ascii", "componentes": [{"id": "c0", "decisao": "nao_respondivel", "depende_de": []}]}},
     )
     assert len(aprov_rt) == 1 and not quar_rt and res_rt["concordancia_decisao"] == 1.0
+
+    # Ajuste #4: dev_interno rejeita ano solto 2024 mesmo com data_referencia 2024-03-23
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps_dev = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"], seed=123)
+    bp_dev_exec = next(b for b in bps_dev if b.aridade == 1 and b.decisao_indice == "executar" and not b.tem_historico)
+    r_dev_2024 = processar_respostas_lote(
+        [{"blueprint_id": bp_dev_exec.blueprint_id, "historico": [], "pergunta_marcada": f"[[c0|total de {bp_dev_exec.componentes[0].slots['agravo']} em 2024]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_dev_exec.blueprint_id: bp_dev_exec},
+    )
+    assert "VAZAMENTO_TEMPORAL_PAPEL" in str(r_dev_2024["telemetria_estilo"]["motivos_por_estilo"])
+
+    # Pares minimos preservam c1..ck de fundo identicos e mesma metrica no no contrastado quando ambos usam metrica
+    pares_tr: dict[str, list[Any]] = {}
+    for b in bps_tr:
+        if b.par_minimo_id:
+            pares_tr.setdefault(b.par_minimo_id, []).append(b)
+    for grupo in pares_tr.values():
+        a, b = grupo
+        fundo_a = [c.slots for c in a.componentes if c.ordem_discurso != 0]
+        fundo_b = [c.slots for c in b.componentes if c.ordem_discurso != 0]
+        assert fundo_a == fundo_b
+        ca = next(c for c in a.componentes if c.ordem_discurso == 0)
+        cb = next(c for c in b.componentes if c.ordem_discurso == 0)
+        if "metrica" in ca.slots and "metrica" in cb.slots:
+            assert ca.slots["metrica"] == cb.slots["metrica"]
+
+    # Sem duplicacao OOD desnecessaria intra-exemplo em sintese manual (nao-par)
+    for b in bps_tr:
+        if b.par_minimo_id is None and b.aridade >= 2:
+            for dec_ood, chave in (("nao_respondível", "motivo_impossivel"), ("fora_escopo", "motivo_fora_escopo")):
+                cods = [c.slots[chave] for c in b.componentes if c.decisao == dec_ood]
+                assert len(set(cods)) >= min(len(cods), 3)
+
+    # Prompt oculta cenario_canonico_id e so inclui data_referencia quando ha formato relativo
+    bp_abs = next(
+        b for b in bps_tr
+        if all(c.slots.get("periodo_canonico", {}).get("formato") != "relativo" for c in b.componentes)
+    )
+    bp_rel = next(
+        b for b in bps_tr
+        if any(c.slots.get("periodo_canonico", {}).get("formato") == "relativo" for c in b.componentes)
+    )
+    prompt_abs = montar_prompt_lote_realizacao([bp_abs])
+    prompt_rel = montar_prompt_lote_realizacao([bp_rel])
+    assert "cenario_canonico_id" not in prompt_abs
+    assert '"data_referencia"' not in prompt_abs
+    assert '"data_referencia"' in prompt_rel

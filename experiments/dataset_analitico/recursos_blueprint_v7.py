@@ -1556,11 +1556,15 @@ def _escolher_metrica_subgrupo_compat(
     gran_local: str | None,
     incluir_subgrupo: bool,
     rng: random.Random,
+    *,
+    metrica_forcada: str | None = None,
 ) -> tuple[str, str | None]:
     mets = [
         m for m in perfil.metricas_compativeis
         if combinacao_executar_compativel(perfil.nome, m, granularidade_local=gran_local)[0]
     ] or list(perfil.metricas_compativeis)
+    if metrica_forcada is not None and metrica_forcada in mets:
+        mets = [metrica_forcada]
     if not incluir_subgrupo:
         return rng.choice(mets), None
     pares = [
@@ -1583,6 +1587,7 @@ def _preencher_slots_executar(
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
     periodo_canonico_forcado: PeriodoCanonico | None = None,
+    metrica_forcada: str | None = None,
 ) -> dict[str, Any]:
     loc = _resolver_local_papel(papel, local_forcado, rng)
     per_txt, data_ref_iso, per_dict = _resolver_periodo_para_slot(
@@ -1590,7 +1595,10 @@ def _preencher_slots_executar(
     )
     incluir_local = densidade in {"media", "completa", "eliptica_historico"}
     gran_local = loc.granularidade if incluir_local else None
-    met, sub = _escolher_metrica_subgrupo_compat(perfil, gran_local, densidade == "completa", rng)
+    met, sub = _escolher_metrica_subgrupo_compat(
+        perfil, gran_local, densidade == "completa", rng, metrica_forcada=metrica_forcada,
+    )
+    cenario_loc = loc.uf if incluir_local else "nacional"
     slots: dict[str, Any] = {
         "decisao": "executar",
         "densidade_slots": densidade,
@@ -1598,7 +1606,7 @@ def _preencher_slots_executar(
         "metrica": met,
         "periodo": per_txt,
         "data_referencia": data_ref_iso,
-        "cenario_canonico_id": f"exec|{perfil.nome}|{loc.uf}",
+        "cenario_canonico_id": f"exec|{perfil.nome}|{cenario_loc}",
     }
     if per_dict is not None:
         slots["periodo_canonico"] = per_dict
@@ -1620,6 +1628,7 @@ def _preencher_slots_clarificar(
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
     periodo_canonico_forcado: PeriodoCanonico | None = None,
+    metrica_forcada: str | None = None,
     slots_bloqueados_clarificar: set[str] | None = None,
 ) -> dict[str, Any]:
     slots_exec = _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE[densidade]
@@ -1634,7 +1643,9 @@ def _preencher_slots_clarificar(
         papel, periodo_forcado, periodo_canonico_forcado, rng,
     )
     gran_eff = loc.granularidade if ("local" in slots_exec and mot.slot_alvo != "local") else None
-    met, sub = _escolher_metrica_subgrupo_compat(perfil, gran_eff, densidade == "completa", rng)
+    met, sub = _escolher_metrica_subgrupo_compat(
+        perfil, gran_eff, densidade == "completa", rng, metrica_forcada=metrica_forcada,
+    )
     valores_candidatos = {
         "agravo": perfil.nome,
         "metrica": met,
@@ -1678,12 +1689,17 @@ def _preencher_slots_ood(
     rng: random.Random,
     local_forcado: str | None = None,
     exigir_agravo_ood: bool = False,
+    motivos_ood_excluidos: set[str] | None = None,
 ) -> dict[str, Any]:
     cats = categorias_ood_para_papel(papel, decisao)
     if exigir_agravo_ood:
         cats_ag = tuple(c for c in cats if c.requer_agravo)
         if cats_ag:
             cats = cats_ag
+    if motivos_ood_excluidos:
+        cats_livres = tuple(c for c in cats if c.codigo not in motivos_ood_excluidos)
+        if cats_livres:
+            cats = cats_livres
     cat = rng.choice(cats)
     data_ref = ENVELOPES_TEMPORAIS_POR_PAPEL[papel].data_referencia
     ano_eff = ano_referencia if ano_referencia is not None else data_ref.year
@@ -1829,9 +1845,11 @@ def sortear_combinacao_slots(
     local_forcado: str | None = None,
     periodo_forcado: str | None = None,
     periodo_canonico_forcado: PeriodoCanonico | None = None,
+    metrica_forcada: str | None = None,
     no_conectado_dag: bool = False,
     slots_bloqueados_clarificar: set[str] | None = None,
     ancoras_excluidas: set[str] | None = None,
+    motivos_ood_excluidos: set[str] | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Gera e valida combinação semanticamente coerente de slots conforme contratos K5 / ADR-007."""
     _validar_parametros_basicos(papel, decisao, densidade)
@@ -1857,6 +1875,7 @@ def sortear_combinacao_slots(
                 local_forcado=local_forcado,
                 periodo_forcado=periodo_forcado,
                 periodo_canonico_forcado=periodo_canonico_forcado,
+                metrica_forcada=metrica_forcada,
             )
         elif decisao == "clarificar":
             slots = _preencher_slots_clarificar(
@@ -1867,6 +1886,7 @@ def sortear_combinacao_slots(
                 local_forcado=local_forcado,
                 periodo_forcado=periodo_forcado,
                 periodo_canonico_forcado=periodo_canonico_forcado,
+                metrica_forcada=metrica_forcada,
                 slots_bloqueados_clarificar=slots_bloqueados_clarificar,
             )
         else:
@@ -1879,6 +1899,7 @@ def sortear_combinacao_slots(
                 rng=rng,
                 local_forcado=local_forcado,
                 exigir_agravo_ood=no_conectado_dag,
+                motivos_ood_excluidos=motivos_ood_excluidos,
             )
 
     ValidadoresRecursos.validar_slots_semantica(slots, papel=papel, ano_referencia=ano_referencia)

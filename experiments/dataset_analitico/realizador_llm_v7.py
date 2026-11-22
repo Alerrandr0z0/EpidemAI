@@ -81,6 +81,17 @@ def preparar_lotes_realizacao(
     return lotes
 
 
+def _preparar_slots_prompt(slots: dict[str, Any], *, incluir_dct: bool) -> dict[str, Any]:
+    copia = {k: v for k, v in slots.items() if k != "cenario_canonico_id"}
+    if not incluir_dct:
+        copia.pop("data_referencia", None)
+        if isinstance(copia.get("periodo_canonico"), dict):
+            copia["periodo_canonico"] = {
+                k: v for k, v in copia["periodo_canonico"].items() if k != "data_referencia"
+            }
+    return copia
+
+
 def montar_prompt_lote_realizacao(
     lote: list[BlueprintExemploV7],
     *,
@@ -95,31 +106,36 @@ def montar_prompt_lote_realizacao(
     proibidas = list(aberturas_proibidas or [])[:teto_exemplos_proibidos]
     especificacoes = []
     for bp in lote:
-        especificacoes.append(
-            {
-                "blueprint_id": bp.blueprint_id,
-                "estilo": bp.estilo,
-                "canal": bp.canal,
-                "densidade_slots": bp.densidade_slots,
-                "data_referencia": bp.data_referencia,
-                "tem_preambulo": bp.tem_preambulo,
-                "tem_historico": bp.tem_historico,
-                "modo_relacao": bp.modo_relacao,
-                "ordem_discurso": "reversa" if bp.eh_ordem_reversa else "direta",
-                "par_minimo_id": bp.par_minimo_id,
-                "componentes": [
-                    {
-                        "id": c.id,
-                        "decisao": c.decisao,
-                        "depende_de": c.depende_de,
-                        "ordem_discurso": c.ordem_discurso,
-                        "tem_anafora": c.tem_anafora,
-                        "slots": c.slots,
-                    }
-                    for c in bp.componentes
-                ],
-            },
+        usa_relativo = any(
+            isinstance(c.slots.get("periodo_canonico"), dict)
+            and c.slots["periodo_canonico"].get("formato") == "relativo"
+            for c in bp.componentes
         )
+        item_spec: dict[str, Any] = {
+            "blueprint_id": bp.blueprint_id,
+            "estilo": bp.estilo,
+            "canal": bp.canal,
+            "densidade_slots": bp.densidade_slots,
+            "tem_preambulo": bp.tem_preambulo,
+            "tem_historico": bp.tem_historico,
+            "modo_relacao": bp.modo_relacao,
+            "ordem_discurso": "reversa" if bp.eh_ordem_reversa else "direta",
+            "par_minimo_id": bp.par_minimo_id,
+            "componentes": [
+                {
+                    "id": c.id,
+                    "decisao": c.decisao,
+                    "depende_de": c.depende_de,
+                    "ordem_discurso": c.ordem_discurso,
+                    "tem_anafora": c.tem_anafora,
+                    "slots": _preparar_slots_prompt(c.slots, incluir_dct=usa_relativo),
+                }
+                for c in bp.componentes
+            ],
+        }
+        if usa_relativo:
+            item_spec["data_referencia"] = bp.data_referencia
+        especificacoes.append(item_spec)
 
     bloco_proib = (
         f"\nEXPRESSÕES INICIAIS PROIBIDAS NESTE LOTE (NÃO inicie nenhuma frase com elas): {json.dumps(proibidas, ensure_ascii=False)}\n"
@@ -135,11 +151,12 @@ def montar_prompt_lote_realizacao(
         "- indireto_eliptico_historico: preencha `historico` (1 turno curto de contexto) e deixe `pergunta_marcada` elíptica.\n"
         "- REGRAS DE MARCADORES: todos os componentes ficam em `pergunta_marcada` como `[[c0|texto]]`, `[[c1|texto]]`, etc.\n"
         "- Pontuação final (como `?`, `.`, `,`) SEMPRE fora de `]]`, ex.: `[[c0|taxa de SRAG em SP]]?`.\n"
-        "- FRONTEIRAS SANEADAS (OBRIGATÓRIO): pontes anafóricas iniciais terminadas em vírgula (`com base nisso/nesse/nessa/no ranking/nos dois/três ...,`, `a partir disso/desse/dessa/desses/dos dois/três ...,`, `cruzando ambos/essas duas séries/os dois ...,`, `combinando ...,`, `somando ...,`, `juntando ...,`, `sobre tal universo/esse/essa ...,`, `dentro desse total/grupo/recorte/universo,`, `usando essa/esse/ambos ...,`, `quanto a eles/elas,`) e saudações/cortesias iniciais (`Olá,`, `Bom dia,`, `Boa tarde,`, `Boa noite,`, `Por favor,`, `Por gentileza,`) devem ficar SEMPRE FORA (imediatamente ANTES) de `[[cN|...]]` — ex.: `e, a partir desse levantamento, [[c1|qual a distribuição por faixa etária desses casos]]?`, NUNCA `[[c1|a partir desse levantamento, ...]]`. Verbos de comando imediatamente anteriores (`informe`, `levante`, `apure`, `verifique`, `obtenha`, `extraia`, `solicita-se`, `requer-se`, `requisita-se`, `quero saber`, `preciso saber`, `gostaria de saber`, `precisamos saber`, `certifique`, `veja`, `apure-se`, `junte-se`, `autue-se`, `solicite-se`) ficam SEMPRE DENTRO de `[[cN|...]]` (nunca soltos no intervalo antes de `[[cN|`).\n"
+        "- FRONTEIRAS SANEADAS (OBRIGATÓRIO): pontes anafóricas iniciais terminadas em vírgula (`com base nisso/nesse/nessa/no ranking/nos dois/três ...,`, `a partir disso/desse/dessa/desses/dos dois/três ...,`, `cruzando ambos/essas duas séries/os dois ...,`, `combinando ...,`, `somando ...,`, `juntando ...,`, `sobre tal universo/esse/essa ...,`, `dentro desse total/grupo/recorte/universo,`, `usando essa/esse/ambos ...,`, `quanto a eles/elas,`) e saudações/cortesias iniciais (`Olá,`, `Bom dia,`, `Boa tarde,`, `Boa noite,`, `Por favor,`, `Por gentileza,`) devem ficar SEMPRE FORA (imediatamente ANTES) de `[[cN|...]]` — ex. (quando `modo_relacao='explicita'`): `e, a partir desse levantamento, [[c1|qual a distribuição por faixa etária desses casos]]?`, NUNCA `[[c1|a partir desse levantamento, ...]]`. Verbos de comando imediatamente anteriores (`informe`, `levante`, `apure`, `verifique`, `obtenha`, `extraia`, `solicita-se`, `requer-se`, `requisita-se`, `quero saber`, `preciso saber`, `gostaria de saber`, `precisamos saber`, `certifique`, `veja`, `apure-se`, `junte-se`, `autue-se`, `solicite-se`) ficam SEMPRE DENTRO de `[[cN|...]]` (nunca soltos no intervalo antes de `[[cN|`).\n"
         "- Se `tem_preambulo=true`, inclua saudação/contexto curto FORA e ANTES de `[[c0|...]]`.\n"
         "- Se `ordem_discurso='reversa'`, coloque o componente com `ordem_discurso=0` ANTES do(s) pai(s) na frase, com catáfora explícita apontando para o pai posterior sem iniciar `[[cN|...]]` por ponte terminada em vírgula (ex.: `[[c2|qual foi a incidência cruzando os dois recortes detalhados a seguir]], considerando [[c0|...]] e [[c1|...]]?`).\n"
         "- MODO DE RELAÇÃO (`modo_relacao` quando `aridade >= 2`): em `'implicita'`, NÃO use conectivos explícitos de encadeamento (`com base nisso`, `a partir disso/desse/dessa`, `considerando esse resultado`, `e depois,`, `em seguida,`, `na sequência,`); se `depende_de` não for vazio, mantenha âncora anafórica sutil no interior do span (`esses casos`, `nesse recorte`, `desse grupo`). Em `'explicita'`, sinalize explicitamente a coordenação ou o encadeamento mantendo fronteiras saneadas.\n"
-        "- TEMPO E ENVELOPE: use fielmente `slots.periodo` / `data_referencia`; NUNCA cite anos, SEs ou datas fora do envelope do papel.\n"
+        "- TEMPO E ENVELOPE: use fielmente `slots.periodo` (e `data_referencia` somente quando o formato for relativo); NUNCA cite anos, SEs ou datas fora do envelope do papel.\n"
+        "- Em componentes `executar` sem `depende_de`, mencione explicitamente `slots.agravo` (ou seu alias conhecido) na pergunta ou no `historico`.\n"
         "- Se `par_minimo_id` não for nulo, mantenha proximidade temática limpa com a decisão específica do componente.\n"
         "- Em `depende_de`: quando `depende_de` NÃO for vazio, expresse dependência referencial/operacional a TODOS os pais listados; quando `depende_de=[]`, mantenha o componente autocontido sem anáfora falsa.\n"
         "- Em componentes `clarificar` (taxonomia CLAMBER): respeite `tipo_ambiguidade`, `slot_ausente_ou_ambiguo`, `descricao_motivo` e `leituras_possiveis` (>= 2 interpretações quando presente) com formulação natural de usuário sem resolver a ambiguidade nem preencher o atributo omitido em `ausencia_slot`, evitando meta-rótulos robóticos (`ainda em aberto`, `ainda não definido`).\n"
@@ -157,11 +174,10 @@ def montar_prompt_lote_realizacao(
 def _anos_extras_blueprint(bp: BlueprintExemploV7) -> set[int]:
     extras: set[int] = set()
     for c in bp.componentes:
-        desc = str(c.slots.get("descricao_motivo", ""))
-        for m in _RE_ANO_MENCIONADO.findall(desc):
-            extras.add(int(m))
-        if c.slots.get("data_referencia"):
-            extras.add(int(str(c.slots["data_referencia"])[:4]))
+        if c.decisao in {"nao_respondível", "fora_escopo"}:
+            desc = str(c.slots.get("descricao_motivo", ""))
+            for m in _RE_ANO_MENCIONADO.findall(desc):
+                extras.add(int(m))
     return extras
 
 

@@ -13,10 +13,12 @@ from typing import Any
 from .particoes_nlu_v7 import DECISOES_K5
 from .recursos_blueprint_v7 import (
     AGRAVOS_CATALOGO,
+    AGRAVOS_POR_NOME,
     DENSIDADES_SLOTS,
     ESTILOS_SUPERFICIE,
     MODOS_RELACAO_DISCURSO,
     AncoraDocumental,
+    combinacao_executar_compativel,
     construir_perfil_realizacao,
     sortear_combinacao_slots,
     sortear_local_estratificado,
@@ -189,9 +191,12 @@ class _ReservaParMinimo:
     eh_reversa: bool
     modo_relacao: str | None
     agravo: str
+    metrica: str
     local: str
     periodo_canonico: PeriodoCanonico
     decisoes_filhos: tuple[str, ...]
+    seed_filhos: str
+    cursor_manual_filhos: int
 
 
 def _escolher_decisao_filho(_decisao_pai: str, rng: random.Random) -> str:
@@ -316,6 +321,81 @@ def _resolver_heranca_slots(
     return None, None, None, None, set()
 
 
+def _materializar_componente_blueprint(
+    i: int,
+    *,
+    papel: str,
+    dec_comp: str,
+    densidade: str,
+    ordens: list[int],
+    deps_lista: list[list[str]],
+    nos_pais: set[str],
+    comps: list[BlueprintComponenteV7],
+    par_reserva: _ReservaParMinimo | None,
+    rng: random.Random,
+    ancoras_manuais: list[AncoraDocumental],
+    cursor_manual: int,
+    ano_referencia: int | None,
+    agravo_forcado: str | None,
+    local_forcado: str | None,
+    periodo_forcado: str | None,
+    periodo_canonico_forcado: PeriodoCanonico | None,
+    ancoras_usadas: set[str],
+    motivos_ood_usados: set[str],
+) -> tuple[BlueprintComponenteV7, int]:
+    cid = f"c{i}"
+    agr_i, loc_i, per_i, per_can_i, slots_herdados = _resolver_heranca_slots(
+        i,
+        ordens=ordens,
+        deps_lista=deps_lista,
+        comps=comps,
+        par_reserva=par_reserva,
+        agravo_forcado=agravo_forcado,
+        local_forcado=local_forcado,
+        periodo_forcado=periodo_forcado,
+        periodo_canonico_forcado=periodo_canonico_forcado,
+    )
+    bloqueados_clar = set(slots_herdados)
+    if cid in nos_pais:
+        bloqueados_clar.add("agravo")
+    eh_indice = ordens[i] == 0
+    fixar_fundo = par_reserva is not None and not eh_indice
+    rng_comp = random.Random(f"{par_reserva.seed_filhos}|{cid}") if (par_reserva and fixar_fundo) else rng
+    cur_comp = (par_reserva.cursor_manual_filhos + i) if (par_reserva and fixar_fundo) else cursor_manual
+    slots, novo_cursor = sortear_combinacao_slots(
+        papel=papel,
+        decisao=dec_comp,
+        densidade=densidade,
+        rng=rng_comp,
+        ancoras_manuais=ancoras_manuais,
+        cursor_manual=cur_comp,
+        ano_referencia=ano_referencia,
+        agravo_forcado=agr_i,
+        local_forcado=loc_i,
+        periodo_forcado=per_i,
+        periodo_canonico_forcado=per_can_i,
+        metrica_forcada=par_reserva.metrica if (par_reserva and eh_indice) else None,
+        no_conectado_dag=bool(deps_lista[i]) or (cid in nos_pais),
+        slots_bloqueados_clarificar=bloqueados_clar or None,
+        ancoras_excluidas=ancoras_usadas or None,
+        motivos_ood_excluidos=(motivos_ood_usados or None) if par_reserva is None else None,
+    )
+    if "ancora_manual" in slots:
+        ancoras_usadas.add(str(slots["ancora_manual"]["ancora_id"]))
+    cod_ood = slots.get("motivo_impossivel") or slots.get("motivo_fora_escopo")
+    if cod_ood:
+        motivos_ood_usados.add(str(cod_ood))
+    comp = BlueprintComponenteV7(
+        id=cid,
+        decisao=dec_comp,
+        depende_de=deps_lista[i],
+        ordem_discurso=ordens[i],
+        tem_anafora=bool(deps_lista[i]),
+        slots=slots,
+    )
+    return comp, (cursor_manual if fixar_fundo else novo_cursor)
+
+
 def _montar_blueprint_unico(
     *,
     papel: str,
@@ -361,12 +441,11 @@ def _montar_blueprint_unico(
 
     nos_pais = {dep for deps in deps_lista for dep in deps}
     ancoras_usadas: set[str] = set()
+    motivos_ood_usados: set[str] = set()
     comps: list[BlueprintComponenteV7] = []
     pos_filho_par = 0
     for i in range(aridade):
-        cid = f"c{i}"
-        eh_indice_discurso = ordens[i] == 0
-        if eh_indice_discurso:
+        if ordens[i] == 0:
             dec_comp = decisao_idx
         elif par_reserva is not None and pos_filho_par < len(par_reserva.decisoes_filhos):
             dec_comp = par_reserva.decisoes_filhos[pos_filho_par]
@@ -374,49 +453,28 @@ def _montar_blueprint_unico(
         else:
             dec_comp = _escolher_decisao_filho(decisao_idx, rng)
 
-        agr_i, loc_i, per_i, per_can_i, slots_herdados = _resolver_heranca_slots(
+        comp, cursor_manual = _materializar_componente_blueprint(
             i,
+            papel=papel,
+            dec_comp=dec_comp,
+            densidade=densidade,
             ordens=ordens,
             deps_lista=deps_lista,
+            nos_pais=nos_pais,
             comps=comps,
             par_reserva=par_reserva,
-            agravo_forcado=agravo_forcado,
-            local_forcado=local_forcado,
-            periodo_forcado=periodo_forcado,
-            periodo_canonico_forcado=periodo_canonico_forcado,
-        )
-        no_conectado = bool(deps_lista[i]) or (cid in nos_pais)
-        bloqueados_clar = set(slots_herdados)
-        if cid in nos_pais:
-            bloqueados_clar.add("agravo")
-        slots, cursor_manual = sortear_combinacao_slots(
-            papel=papel,
-            decisao=dec_comp,
-            densidade=densidade,
             rng=rng,
             ancoras_manuais=ancoras_manuais,
             cursor_manual=cursor_manual,
             ano_referencia=ano_referencia,
-            agravo_forcado=agr_i,
-            local_forcado=loc_i,
-            periodo_forcado=per_i,
-            periodo_canonico_forcado=per_can_i,
-            no_conectado_dag=no_conectado,
-            slots_bloqueados_clarificar=bloqueados_clar or None,
-            ancoras_excluidas=ancoras_usadas or None,
+            agravo_forcado=agravo_forcado,
+            local_forcado=local_forcado,
+            periodo_forcado=periodo_forcado,
+            periodo_canonico_forcado=periodo_canonico_forcado,
+            ancoras_usadas=ancoras_usadas,
+            motivos_ood_usados=motivos_ood_usados,
         )
-        if "ancora_manual" in slots:
-            ancoras_usadas.add(str(slots["ancora_manual"]["ancora_id"]))
-        comps.append(
-            BlueprintComponenteV7(
-                id=cid,
-                decisao=dec_comp,
-                depende_de=deps_lista[i],
-                ordem_discurso=ordens[i],
-                tem_anafora=bool(deps_lista[i]),
-                slots=slots,
-            ),
-        )
+        comps.append(comp)
 
     ordenados = sorted(comps, key=lambda c: c.ordem_discurso)
     cenario_id = f"{topologia}|" + "+".join(
@@ -480,6 +538,15 @@ def _construir_reserva_par(
     modo_rel = None if ar == 1 else MODOS_RELACAO_DISCURSO[contador % len(MODOS_RELACAO_DISCURSO)]
 
     agravos_pool = agravos_doc_disp if "documental" in (dec_a, dec_b) else AGRAVOS_CATALOGO
+    agravo_par = agravos_pool[contador % len(agravos_pool)]
+    loc_obj = sortear_local_estratificado(papel, rng)
+    gran_ef = loc_obj.granularidade if dens != "minima" else None
+    perfil_ag = AGRAVOS_POR_NOME[agravo_par]
+    mets_compat = [
+        m for m in perfil_ag.metricas_compativeis
+        if combinacao_executar_compativel(agravo_par, m, granularidade_local=gran_ef)[0]
+    ] or list(perfil_ag.metricas_compativeis)
+    metrica_par = rng.choice(mets_compat)
     filhos = tuple(_escolher_decisao_filho(dec_a, rng) for _ in range(max(0, ar - 1)))
     return _ReservaParMinimo(
         par_id=f"pm_{papel}_{contador:04d}",
@@ -492,10 +559,13 @@ def _construir_reserva_par(
         tem_preambulo=tem_pre,
         eh_reversa=eh_rev,
         modo_relacao=modo_rel,
-        agravo=agravos_pool[contador % len(agravos_pool)],
-        local=sortear_local_estratificado(papel, rng).nome,
+        agravo=agravo_par,
+        metrica=metrica_par,
+        local=loc_obj.nome,
         periodo_canonico=sortear_periodo_canonico(papel, rng),
         decisoes_filhos=filhos,
+        seed_filhos=f"pm_filhos|{papel}|{contador}",
+        cursor_manual_filhos=contador * 17,
     )
 
 

@@ -560,6 +560,27 @@ def test_regiao_norte_matriz_clamber_ood_e_zero_io_import() -> None:
             dists = {c.distancia_ood for c in categorias_ood_para_papel(papel, dec)}
             assert dists == {"near", "far"}
 
+    slots_exec_min, _ = sortear_combinacao_slots(
+        papel="treino",
+        decisao="executar",
+        densidade="minima",
+        rng=random.Random(42),
+        ancoras_manuais=ancoras,
+        cursor_manual=0,
+    )
+    assert slots_exec_min["cenario_canonico_id"].endswith("|nacional")
+
+    slots_ood_excl, _ = sortear_combinacao_slots(
+        papel="holdout_externo",
+        decisao="fora_escopo",
+        densidade="media",
+        rng=random.Random(7),
+        ancoras_manuais=ancoras,
+        cursor_manual=0,
+        motivos_ood_excluidos={"laudo_pericial_trabalhista_individual"},
+    )
+    assert slots_ood_excl["motivo_fora_escopo"] == "suporte_ti_acesso"
+
     # Zero leitura de disco do catalogo IBGE no import dos modulos v7
     codigo = (
         "import sys; opens=[]\n"
