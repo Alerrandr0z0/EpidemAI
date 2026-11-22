@@ -169,6 +169,32 @@ def _montar_bloco_acervo(
     }
 
 
+def _descarregar_buf_se_valido(
+    blocos: list[dict[str, Any]],
+    buf: list[str],
+    *,
+    fonte_id: str,
+    sha256_fonte: str,
+    inicio_linha: int,
+    fim_linha: int,
+    capitulo: str,
+    secao: str,
+) -> list[str]:
+    if buf and len(" ".join(buf)) >= 80:
+        blocos.append(
+            _montar_bloco_acervo(
+                fonte_id=fonte_id,
+                sha256_fonte=sha256_fonte,
+                bloco=buf,
+                inicio_linha=inicio_linha,
+                fim_linha=fim_linha,
+                capitulo=capitulo,
+                secao=secao,
+            ),
+        )
+    return []
+
+
 def _carregar_fonte_unica(fonte: dict[str, Any], raiz: Path) -> list[dict[str, Any]]:
     md_info = fonte.get("markdown")
     if not isinstance(md_info, dict):
@@ -187,43 +213,50 @@ def _carregar_fonte_unica(fonte: dict[str, Any], raiz: Path) -> list[dict[str, A
     blocos: list[dict[str, Any]] = []
     buf: list[str] = []
     inicio_linha = 1
-    capitulo_atual = str(fonte.get("titulo") or fonte["fonte_id"])
+    fonte_id = str(fonte["fonte_id"])
+    capitulo_atual = str(fonte.get("titulo") or fonte_id)
     secao_atual = capitulo_atual
 
     for idx, linha in enumerate(linhas, start=1):
         if linha.lstrip().startswith("#"):
+            buf = _descarregar_buf_se_valido(
+                blocos,
+                buf,
+                fonte_id=fonte_id,
+                sha256_fonte=sha_real,
+                inicio_linha=inicio_linha,
+                fim_linha=idx - 1,
+                capitulo=capitulo_atual,
+                secao=secao_atual,
+            )
             capitulo_atual, secao_atual = _registrar_cabecalho(linha, capitulo_atual, secao_atual)
+            continue
         limpa = re.sub(r"[#*_`|]+", " ", linha).strip()
         if limpa:
             if not buf:
                 inicio_linha = idx
             buf.append(limpa)
-        elif buf:
-            if len(" ".join(buf)) >= 80:
-                blocos.append(
-                    _montar_bloco_acervo(
-                        fonte_id=str(fonte["fonte_id"]),
-                        sha256_fonte=sha_real,
-                        bloco=buf,
-                        inicio_linha=inicio_linha,
-                        fim_linha=idx - 1,
-                        capitulo=capitulo_atual,
-                        secao=secao_atual,
-                    ),
-                )
-            buf = []
-    if buf and len(" ".join(buf)) >= 80:
-        blocos.append(
-            _montar_bloco_acervo(
-                fonte_id=str(fonte["fonte_id"]),
+        else:
+            buf = _descarregar_buf_se_valido(
+                blocos,
+                buf,
+                fonte_id=fonte_id,
                 sha256_fonte=sha_real,
-                bloco=buf,
                 inicio_linha=inicio_linha,
-                fim_linha=len(linhas),
+                fim_linha=idx - 1,
                 capitulo=capitulo_atual,
                 secao=secao_atual,
-            ),
-        )
+            )
+    _descarregar_buf_se_valido(
+        blocos,
+        buf,
+        fonte_id=fonte_id,
+        sha256_fonte=sha_real,
+        inicio_linha=inicio_linha,
+        fim_linha=len(linhas),
+        capitulo=capitulo_atual,
+        secao=secao_atual,
+    )
     return blocos
 
 

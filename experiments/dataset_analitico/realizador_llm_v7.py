@@ -15,7 +15,7 @@ from .alinhador_spans_v7 import (
 )
 from .auditoria_vazamento_v7 import extrair_aberturas_proibidas
 from .planejador_blueprints_v7 import BlueprintExemploV7
-from .recursos_blueprint_v7 import CANAL_POR_ESTILO
+from .recursos_blueprint_v7 import construir_perfil_realizacao
 
 
 def preparar_lotes_realizacao(
@@ -40,13 +40,18 @@ def montar_prompt_lote_realizacao(
     proibidas = list(aberturas_proibidas or [])[:teto_exemplos_proibidos]
     especificacoes = []
     for bp in lote:
-        canal = CANAL_POR_ESTILO[bp.estilo][hash(bp.blueprint_id) % len(CANAL_POR_ESTILO[bp.estilo])]
+        perfil = construir_perfil_realizacao(
+            bp.estilo,
+            bp.densidade_slots,
+            seed_chave=bp.blueprint_id,
+            tem_preambulo=bp.tem_preambulo,
+        )
         especificacoes.append(
             {
                 "blueprint_id": bp.blueprint_id,
-                "estilo": bp.estilo,
-                "canal": canal,
-                "densidade_slots": bp.densidade_slots,
+                "estilo": perfil.estilo,
+                "canal": perfil.canal,
+                "densidade_slots": perfil.densidade,
                 "tem_preambulo": bp.tem_preambulo,
                 "tem_historico": bp.tem_historico,
                 "conectivo_sugerido": bp.conectivo_sugerido if bp.aridade >= 2 else None,
@@ -137,6 +142,7 @@ def processar_respostas_lote(
                 "estilo": bp.estilo,
                 "raiz_id": bp.raiz_id,
                 "template_id": bp.template_id,
+                "cenario_canonico_id": bp.cenario_canonico_id,
                 "origem_dado": bp.origem_dado,
                 "par_minimo_id": bp.par_minimo_id,
                 "evidencias_citadas": ev_cit,

@@ -9,7 +9,7 @@ from dataset_analitico.filtro_qualidade_v7 import (
     filtrar_nivel1_deterministico_e_local,
     montar_prompt_round_trip,
 )
-from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_de_plano
+from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_auxiliares, gerar_blueprints_de_plano
 from dataset_analitico.realizador_llm_v7 import (
     montar_prompt_lote_realizacao,
     preparar_lotes_realizacao,
@@ -178,3 +178,55 @@ def test_construir_corpus_adr007_v7_com_stub_embed(tmp_path: Path) -> None:
     assert (tmp_path / "out_v7" / "auditoria_vazamento_v7.json").is_file()
     assert (tmp_path / "out_v7" / "proveniencia_v7.jsonl").is_file()
     assert (tmp_path / "out_v7" / "manifesto_holdout_externo_v7.json").is_file()
+
+
+def test_ordem_reversa_preserva_indice_e_pares_minimos_reais() -> None:
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_treino = resolver_plano_testemunha_papel("treino", desenho.particoes_planejadas["treino"], desenho)
+    bps = gerar_blueprints_de_plano(
+        papel="treino",
+        plano_papel=plano_treino,
+        ancoras_manuais=por_papel["treino"],
+        taxa_arestas_reversas=0.35,
+        seed=777,
+    )
+    reversos = [b for b in bps if b.eh_ordem_reversa]
+    assert reversos
+    assert any(b.topologia == "convergente" for b in reversos)
+    for bp in reversos:
+        assert bp.cenario_canonico_id.startswith(f"{bp.topologia}|")
+        por_id = {c.id: c for c in bp.componentes}
+        idx_zero = [c for c in bp.componentes if c.ordem_discurso == 0]
+        assert len(idx_zero) == 1
+        assert idx_zero[0].decisao == bp.decisao_indice
+        tem_reversa_real = any(
+            c.ordem_discurso < por_id[pai].ordem_discurso
+            for c in bp.componentes
+            for pai in c.depende_de
+        )
+        assert tem_reversa_real, f"falsa aresta reversa em {bp.blueprint_id} ({bp.topologia})"
+
+    por_par: dict[str, list] = {}
+    for bp in bps:
+        if bp.par_minimo_id is not None:
+            por_par.setdefault(bp.par_minimo_id, []).append(bp)
+    assert por_par
+    fronteiras = set()
+    for pid, grupo in por_par.items():
+        assert len(grupo) == 2, pid
+        a, b = grupo
+        assert (a.aridade, a.topologia, a.estilo, a.tem_preambulo) == (b.aridade, b.topologia, b.estilo, b.tem_preambulo)
+        fronteiras.add(tuple(sorted((a.decisao_indice, b.decisao_indice))))
+    assert ("documental", "executar") in fronteiras
+    assert ("clarificar", "executar") in fronteiras
+    assert ("fora_escopo", "nao_respondível") in fronteiras
+
+    aux_esc = gerar_blueprints_auxiliares(
+        papel="treino", quantidade=0, ancoras_manuais=por_papel["treino"], plano_papel=plano_treino, fator_escala=0.05,
+    )
+    assert {(b.aridade, b.topologia) for b in aux_esc} >= {(3, "convergente"), (4, "linear")}
+    aux_todos = gerar_blueprints_auxiliares(
+        papel="dev_cal_limiares", quantidade=70, ancoras_manuais=por_papel["dev_cal_limiares"],
+    )
+    assert len({(b.aridade, b.topologia) for b in aux_todos}) == 13

@@ -502,6 +502,8 @@ CATEGORIAS_OOD_CATALOGO: tuple[CategoriaOOD, ...] = (
 
 CATEGORIAS_OOD_POR_CODIGO: dict[str, CategoriaOOD] = {c.codigo: c for c in CATEGORIAS_OOD_CATALOGO}
 
+# Aliases legados de compatibilidade renderizados para ano_referencia=2026;
+# novos consumidores devem usar ``obter_motivos_ood(decisao, ano_referencia)``.
 MOTIVOS_NAO_RESPONDIVEL: tuple[tuple[str, str], ...] = tuple(
     (c.codigo, c.renderizar_descricao(2026))
     for c in CATEGORIAS_OOD_CATALOGO
@@ -512,6 +514,17 @@ MOTIVOS_FORA_ESCOPO: tuple[tuple[str, str], ...] = tuple(
     for c in CATEGORIAS_OOD_CATALOGO
     if c.decisao_alvo == "fora_escopo"
 )
+
+
+def obter_motivos_ood(decisao: str, ano_referencia: int = 2026) -> tuple[tuple[str, str], ...]:
+    """Renderiza motivos OOD parametrizados dinamicamente por ``ano_referencia``."""
+    if decisao not in {"nao_respondível", "fora_escopo"}:
+        raise ValueError(f"decisão OOD inválida: {decisao!r}")
+    return tuple(
+        (c.codigo, c.renderizar_descricao(ano_referencia))
+        for c in CATEGORIAS_OOD_CATALOGO
+        if c.decisao_alvo == decisao
+    )
 
 
 @dataclass(frozen=True)
@@ -536,10 +549,46 @@ AncoraManualDisjunta = AncoraDocumental
 
 @dataclass(frozen=True)
 class EspecificacaoIntencao:
+    """Contrato estrutural dos atributos obrigatórios e proibidos por decisão K5."""
+
     decisao: str
     ato_fala: str
     atributos_obrigatorios: tuple[str, ...]
     atributos_proibidos: tuple[str, ...]
+
+
+ESPECIFICACOES_INTENCAO_K5: dict[str, EspecificacaoIntencao] = {
+    "executar": EspecificacaoIntencao(
+        decisao="executar",
+        ato_fala="consulta_quantitativa_descritiva",
+        atributos_obrigatorios=("agravo", "metrica"),
+        atributos_proibidos=("ancora_manual", "motivo_ambiguo", "motivo_impossivel", "motivo_fora_escopo"),
+    ),
+    "documental": EspecificacaoIntencao(
+        decisao="documental",
+        ato_fala="consulta_conceitual_ou_normativa",
+        atributos_obrigatorios=("ancora_manual", "tema_documental"),
+        atributos_proibidos=("metrica", "motivo_ambiguo", "motivo_impossivel", "motivo_fora_escopo"),
+    ),
+    "clarificar": EspecificacaoIntencao(
+        decisao="clarificar",
+        ato_fala="pedido_informacional_subespecificado",
+        atributos_obrigatorios=("motivo_ambiguo", "slot_ausente_ou_ambiguo"),
+        atributos_proibidos=("ancora_manual", "motivo_impossivel", "motivo_fora_escopo"),
+    ),
+    "nao_respondível": EspecificacaoIntencao(
+        decisao="nao_respondível",
+        ato_fala="solicitacao_dados_estruturalmente_indisponiveis",
+        atributos_obrigatorios=("motivo_impossivel", "familia_ood", "ano_referencia"),
+        atributos_proibidos=("ancora_manual", "motivo_ambiguo", "motivo_fora_escopo"),
+    ),
+    "fora_escopo": EspecificacaoIntencao(
+        decisao="fora_escopo",
+        ato_fala="solicitacao_fora_dominio_ou_ato_clinico",
+        atributos_obrigatorios=("motivo_fora_escopo", "familia_ood", "ano_referencia"),
+        atributos_proibidos=("ancora_manual", "motivo_ambiguo", "motivo_impossivel"),
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -558,6 +607,29 @@ class PerfilRealizacao:
     densidade: str
     tem_preambulo: bool
     tem_historico: bool
+
+
+def construir_perfil_realizacao(
+    estilo: str,
+    densidade: str,
+    *,
+    seed_chave: str,
+    tem_preambulo: bool,
+) -> PerfilRealizacao:
+    """Constroi perfil tipado de realização linguística a partir de estilo e densidade validados."""
+    if estilo not in ESTILOS_SUPERFICIE:
+        raise ValueError(f"estilo de superfície inválido: {estilo!r}")
+    if densidade not in DENSIDADES_SLOTS:
+        raise ValueError(f"densidade de slots inválida: {densidade!r}")
+    canais = CANAL_POR_ESTILO[estilo]
+    idx = int.from_bytes(hashlib.blake2b(seed_chave.encode("utf-8"), digest_size=4).digest(), "big") % len(canais)
+    return PerfilRealizacao(
+        estilo=estilo,
+        canal=canais[idx],
+        densidade=densidade,
+        tem_preambulo=tem_preambulo,
+        tem_historico=(estilo == "indireto_eliptico_historico"),
+    )
 
 
 def _validar_parametros_basicos(papel: str, decisao: str, densidade: str) -> None:
@@ -726,6 +798,21 @@ def _selecionar_ancora_compativel(
     return ancora, cursor_manual + 1
 
 
+def _truncar_trecho_referencia(texto: str, max_chars: int = 1200) -> str:
+    limpo = " ".join(texto.split())
+    if len(limpo) <= max_chars:
+        return limpo
+    recorte = limpo[:max_chars]
+    for sep in (". ", "; ", ": "):
+        pos = recorte.rfind(sep)
+        if pos >= max_chars // 2:
+            return recorte[: pos + 1].strip()
+    esp = recorte.rfind(" ")
+    if esp >= max_chars // 2:
+        return recorte[:esp].strip()
+    return recorte.strip()
+
+
 def _preencher_slots_documental(
     *,
     ancoras_manuais: list[AncoraDocumental],
@@ -752,7 +839,7 @@ def _preencher_slots_documental(
             "secao": ancora.secao,
             "familia_documental": ancora.familia_documental,
             "linha_inicio": ancora.linha_inicio,
-            "trecho_referencia": ancora.texto[:320],
+            "trecho_referencia": _truncar_trecho_referencia(ancora.texto, max_chars=1200),
         },
         "tema_documental": ancora.tema_documental,
         "familia_documental": ancora.familia_documental,
@@ -763,15 +850,27 @@ def _preencher_slots_documental(
     return slots, novo_cursor
 
 
+def _resolver_local_papel(papel: str, local_forcado: str | None, rng: random.Random) -> LocalidadeCatalogo:
+    catalogo = LOCALIDADES_CATALOGO[papel]
+    if local_forcado is not None:
+        for loc in catalogo:
+            if loc.nome == local_forcado:
+                return loc
+    return rng.choice(catalogo)
+
+
 def _preencher_slots_executar(
     *,
     papel: str,
     perfil: PerfilAgravo,
     densidade: str,
     rng: random.Random,
+    local_forcado: str | None = None,
+    periodo_forcado: str | None = None,
 ) -> dict[str, Any]:
-    loc = rng.choice(LOCALIDADES_CATALOGO[papel])
-    per = rng.choice(PERIODOS_DISJUNTOS_POR_PAPEL[papel])
+    loc = _resolver_local_papel(papel, local_forcado, rng)
+    periodos_papel = PERIODOS_DISJUNTOS_POR_PAPEL[papel]
+    per = periodo_forcado if periodo_forcado in periodos_papel else rng.choice(periodos_papel)
     slots: dict[str, Any] = {
         "decisao": "executar",
         "densidade_slots": densidade,
@@ -794,10 +893,13 @@ def _preencher_slots_clarificar(
     perfil: PerfilAgravo,
     densidade: str,
     rng: random.Random,
+    local_forcado: str | None = None,
+    periodo_forcado: str | None = None,
 ) -> dict[str, Any]:
     codigo, slot_ausente, desc = rng.choice(MOTIVOS_CLARIFICAR)
-    loc = rng.choice(LOCALIDADES_CATALOGO[papel])
-    per = rng.choice(PERIODOS_DISJUNTOS_POR_PAPEL[papel])
+    loc = _resolver_local_papel(papel, local_forcado, rng)
+    periodos_papel = PERIODOS_DISJUNTOS_POR_PAPEL[papel]
+    per = periodo_forcado if periodo_forcado in periodos_papel else rng.choice(periodos_papel)
     slots: dict[str, Any] = {
         "decisao": "clarificar",
         "densidade_slots": densidade,
@@ -831,6 +933,7 @@ def _preencher_slots_ood(
     densidade: str,
     ano_referencia: int,
     rng: random.Random,
+    local_forcado: str | None = None,
 ) -> dict[str, Any]:
     cat = rng.choice(categorias_ood_para_papel(papel, decisao))
     chave_motivo = "motivo_impossivel" if decisao == "nao_respondível" else "motivo_fora_escopo"
@@ -846,8 +949,18 @@ def _preencher_slots_ood(
     if cat.requer_agravo:
         slots["agravo"] = perfil.nome
     if decisao == "nao_respondível" and densidade == "completa":
-        slots["local"] = rng.choice(LOCALIDADES_CATALOGO[papel]).nome
+        slots["local"] = _resolver_local_papel(papel, local_forcado, rng).nome
     return slots
+
+
+def _validar_intencao_k5(slots: dict[str, Any], decisao: str) -> None:
+    spec = ESPECIFICACOES_INTENCAO_K5[decisao]
+    for atr in spec.atributos_obrigatorios:
+        if atr not in slots or slots[atr] is None:
+            raise ValueError(f"atributo obrigatório ausente para {decisao}: {atr!r}")
+    for atr in spec.atributos_proibidos:
+        if atr in slots and slots[atr] is not None:
+            raise ValueError(f"atributo proibido para {decisao}: {atr!r}")
 
 
 class ValidadoresRecursos:
@@ -858,6 +971,7 @@ class ValidadoresRecursos:
         decisao = str(slots.get("decisao", ""))
         densidade = str(slots.get("densidade_slots", ""))
         _validar_parametros_basicos(papel, decisao, densidade)
+        _validar_intencao_k5(slots, decisao)
 
         if decisao == "documental":
             anc = slots.get("ancora_manual")
@@ -892,6 +1006,25 @@ class ValidadoresRecursos:
         if int(slots.get("ano_referencia", ano_referencia)) != ano_referencia:
             raise ValueError("ano_referencia inconsistente no slot OOD")
 
+    @staticmethod
+    def construir_contexto_operacional(
+        slots: dict[str, Any],
+        *,
+        papel: str,
+        ano_referencia: int = 2026,
+    ) -> ContextoOperacional:
+        ValidadoresRecursos.validar_slots_semantica(slots, papel=papel, ano_referencia=ano_referencia)
+        conhecidos = tuple(
+            k for k in ("agravo", "metrica", "local", "periodo", "subgrupo", "tema_documental") if k in slots
+        )
+        return ContextoOperacional(
+            papel=papel,
+            cenario_canonico_id=str(slots.get("cenario_canonico_id", slots["decisao"])),
+            ano_referencia=ano_referencia,
+            slots_conhecidos=tuple(slots.get("slots_conhecidos", conhecidos)),
+            slot_ausente_ou_ambiguo=slots.get("slot_ausente_ou_ambiguo"),
+        )
+
 
 def sortear_combinacao_slots(
     *,
@@ -903,6 +1036,8 @@ def sortear_combinacao_slots(
     cursor_manual: int,
     ano_referencia: int = 2026,
     agravo_forcado: str | None = None,
+    local_forcado: str | None = None,
+    periodo_forcado: str | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Gera e valida combinação semanticamente coerente de slots conforme contratos K5 / ADR-007."""
     _validar_parametros_basicos(papel, decisao, densidade)
@@ -918,9 +1053,23 @@ def sortear_combinacao_slots(
         perfil = AGRAVOS_POR_NOME[agravo_forcado] if agravo_forcado in AGRAVOS_POR_NOME else rng.choice(PERFIS_AGRAVOS)
         novo_cursor = cursor_manual
         if decisao == "executar":
-            slots = _preencher_slots_executar(papel=papel, perfil=perfil, densidade=densidade, rng=rng)
+            slots = _preencher_slots_executar(
+                papel=papel,
+                perfil=perfil,
+                densidade=densidade,
+                rng=rng,
+                local_forcado=local_forcado,
+                periodo_forcado=periodo_forcado,
+            )
         elif decisao == "clarificar":
-            slots = _preencher_slots_clarificar(papel=papel, perfil=perfil, densidade=densidade, rng=rng)
+            slots = _preencher_slots_clarificar(
+                papel=papel,
+                perfil=perfil,
+                densidade=densidade,
+                rng=rng,
+                local_forcado=local_forcado,
+                periodo_forcado=periodo_forcado,
+            )
         else:
             slots = _preencher_slots_ood(
                 papel=papel,
@@ -929,6 +1078,7 @@ def sortear_combinacao_slots(
                 densidade=densidade,
                 ano_referencia=ano_referencia,
                 rng=rng,
+                local_forcado=local_forcado,
             )
 
     ValidadoresRecursos.validar_slots_semantica(slots, papel=papel, ano_referencia=ano_referencia)

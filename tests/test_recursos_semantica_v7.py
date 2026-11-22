@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 from pathlib import Path
 
 import pytest
 
-from dataset_analitico.acervo_documental_v7 import carregar_paragrafos_acervo_2024
+from dataset_analitico.acervo_documental_v7 import _carregar_fonte_unica, carregar_paragrafos_acervo_2024
 from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_de_plano
 from dataset_analitico.recursos_blueprint_v7 import (
     AGRAVOS_POR_NOME,
@@ -20,6 +21,7 @@ from dataset_analitico.recursos_blueprint_v7 import (
     ValidadoresRecursos,
     auditar_particionamento_manuais,
     categorias_ood_para_papel,
+    obter_motivos_ood,
     particionar_paragrafos_manuais_por_papel,
     sortear_combinacao_slots,
 )
@@ -154,7 +156,9 @@ def test_ood_disjunto_por_familia() -> None:
 
 def test_ancoras_sem_vazamento() -> None:
     brutos = carregar_paragrafos_acervo_2024(Path("data/dataset_analitico/nlu_unificado/v7/fontes.json"), Path("."))
-    assert len(brutos) == 8141
+    assert len(brutos) == 8047
+    for b in brutos:
+        assert not str(b["texto"]).lstrip().startswith("#")
     por_papel = particionar_paragrafos_manuais_por_papel()
     vistos_ids: set[str] = set()
     vistos_fams: set[str] = set()
@@ -251,3 +255,59 @@ def test_semantica_slots() -> None:
             },
             papel="treino",
         )
+
+
+def test_trecho_referencia_e_contratos_ativos() -> None:
+    texto_longo = (
+        "Caso suspeito de dengue é todo indivíduo com febre entre dois e sete dias. "
+        + ("Critério adicional de alerta clínico e acompanhamento laboratorial obrigatório. " * 10)
+    )
+    anc = AncoraDocumental(
+        ancora_id="anc_longa",
+        idx_paragrafo=99,
+        fonte_id="gvs_v2_2024",
+        sha256_fonte="a" * 64,
+        secao="DENGUE",
+        secao_canonica="dengue",
+        familia_documental="gvs_v2_2024|dengue",
+        agravos_compativeis=("dengue",),
+        tema_documental="DENGUE",
+        linha_inicio=10,
+        texto=texto_longo,
+    )
+    slots, _ = sortear_combinacao_slots(
+        papel="treino",
+        decisao="documental",
+        densidade="media",
+        rng=random.Random(1),
+        ancoras_manuais=[anc],
+        cursor_manual=0,
+    )
+    trecho = slots["ancora_manual"]["trecho_referencia"]
+    assert 320 < len(trecho) <= 1200
+    assert trecho.endswith(".")
+    ctx = ValidadoresRecursos.construir_contexto_operacional(slots, papel="treino", ano_referencia=2028)
+    assert ctx.cenario_canonico_id == "doc|gvs_v2_2024|dengue"
+    ood_2030 = dict(obter_motivos_ood("nao_respondível", ano_referencia=2030))
+    assert "2032" in ood_2030["projecao_futura_deterministica"]
+
+
+def test_carregar_fonte_descarrega_antes_de_cabecalho(tmp_path: Path) -> None:
+    md_path = tmp_path / "manual.md"
+    conteudo = (
+        "## SECAO ANTIGA\n"
+        "Primeiro parágrafo suficientemente longo sobre vigilância de dengue e critérios laboratoriais iniciais.\n"
+        "## SECAO NOVA\n"
+        "Segundo parágrafo igualmente longo sobre manejo clínico da chikungunya e sinais de alarme.\n"
+    )
+    md_path.write_text(conteudo, encoding="utf-8")
+    sha = hashlib.sha256(md_path.read_bytes()).hexdigest()
+    blocos = _carregar_fonte_unica(
+        {"fonte_id": "teste", "titulo": "Teste", "markdown": {"path": "manual.md", "sha256": sha}},
+        tmp_path,
+    )
+    assert len(blocos) == 2
+    assert blocos[0]["secao"] == "SECAO ANTIGA"
+    assert "SECAO NOVA" not in blocos[0]["texto"]
+    assert blocos[1]["secao"] == "SECAO NOVA"
+    assert "SECAO NOVA" not in blocos[1]["texto"]
