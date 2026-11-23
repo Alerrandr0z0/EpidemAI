@@ -1209,8 +1209,11 @@ MOTIVOS_CLARIFICAR_CATALOGO: tuple[MotivoClarificar, ...] = (
         codigo="premissa_local_conflitante",
         tipo_ambiguidade="premissa_contraditoria",
         slot_alvo="local",
-        descricao="localidade ambígua ou conflitante com a hierarquia territorial de referência",
-        leituras_possiveis=("aplicar o recorte pelo município de notificação", "aplicar o recorte pelo território de residência"),
+        descricao="contradição na hierarquia territorial (município atribuído a outra UF do mesmo papel)",
+        leituras_possiveis=(
+            "considerar o município mencionado na sua UF real",
+            "considerar a outra UF citada na mesma solicitação",
+        ),
     ),
     MotivoClarificar(
         codigo="premissa_faixa_conflitante",
@@ -1998,8 +2001,13 @@ def _preencher_slots_ood(
     local_forcado: str | None = None,
     exigir_agravo_ood: bool = False,
     motivos_ood_excluidos: set[str] | None = None,
+    motivos_ood_proibidos: set[str] | None = None,
 ) -> dict[str, Any]:
     cats = categorias_ood_para_papel(papel, decisao)
+    if motivos_ood_proibidos:
+        cats_filtradas = tuple(c for c in cats if c.codigo not in motivos_ood_proibidos)
+        if cats_filtradas:
+            cats = cats_filtradas
     if exigir_agravo_ood:
         cats_ag = tuple(c for c in cats if c.requer_agravo)
         if cats_ag:
@@ -2158,6 +2166,7 @@ def sortear_combinacao_slots(
     slots_bloqueados_clarificar: set[str] | None = None,
     ancoras_excluidas: set[str] | None = None,
     motivos_ood_excluidos: set[str] | None = None,
+    motivos_ood_proibidos: set[str] | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Gera e valida combinação semanticamente coerente de slots conforme contratos K5 / ADR-007."""
     _validar_parametros_basicos(papel, decisao, densidade)
@@ -2208,6 +2217,7 @@ def sortear_combinacao_slots(
                 local_forcado=local_forcado,
                 exigir_agravo_ood=no_conectado_dag,
                 motivos_ood_excluidos=motivos_ood_excluidos,
+                motivos_ood_proibidos=motivos_ood_proibidos,
             )
 
     ValidadoresRecursos.validar_slots_semantica(slots, papel=papel, ano_referencia=ano_referencia)

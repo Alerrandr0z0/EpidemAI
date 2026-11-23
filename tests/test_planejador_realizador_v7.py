@@ -425,6 +425,10 @@ def test_correcoes_dag_heranca_reversa_uniformidade_e_round_trip() -> None:
             conectado = bool(c.depende_de) or (c.id in nos_pais)
             if conectado and c.decisao == "fora_escopo":
                 assert c.slots.get("motivo_fora_escopo") != "assunto_fora_saude_publica"
+            if (c.id in nos_pais) and c.decisao == "fora_escopo":
+                assert c.slots.get("motivo_fora_escopo") != "prescricao_clinica_individual"
+            if len(c.depende_de) >= 2 and c.ordem_discurso != 0:
+                assert c.decisao != "documental"
             if conectado and c.decisao == "documental":
                 assert "agravo" in c.slots
             if c.depende_de and c.decisao == "clarificar":

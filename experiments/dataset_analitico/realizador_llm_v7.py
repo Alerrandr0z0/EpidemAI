@@ -40,19 +40,20 @@ from .recursos_blueprint_v7 import (
     EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA,
     PERFIS_AGRAVOS,
     SUBGRUPOS_CATALOGO,
+    UFS_DISJUNTAS_POR_PAPEL,
     detectar_vazamento_local_texto,
 )
 from .tempo_canonico_v7 import validar_datas_texto_envelope
 
-DEFAULT_MODEL_ID = "google/gemini-2.5-pro"
+DEFAULT_MODEL_ID = "gemini-3.8-flash-high"
 
 INSTRUCOES_BASE_PROMPT_REALIZACAO = (
     "Você é um redator especializado em vigilância epidemiológica brasileira (SINAN, SIVEP-Gripe, MS 2024).\n"
     "Para CADA blueprint abaixo, escreva português natural e fiel ao canal/estilo pedido:\n"
-    "- telegrafico_chat: 6–12 palavras diretas por componente (a frase inteira pode ser maior quando há vários componentes), estilo WhatsApp de plantão ou barra de busca BI.\n"
+    "- telegrafico_chat / barra_busca_bi: 6–12 palavras diretas por componente (a frase inteira pode ser maior quando há vários componentes), estilo WhatsApp de plantão ou barra de busca BI; mantenha concisão extrema, parafraseie slots longos em versões curtas (ex.: 'VSR' em vez de 'vírus sincicial respiratório (VSR)'; 'notificações' ou 'casos' em vez de 'total absoluto de notificações'), sem pontes formais prolixas.\n"
     "- coloquial_tecnico: tom técnico informal de equipe de vigilância em campo.\n"
     "- formal_institucional: linguagem precisa de e-mail CIEVS / boletim SES.\n"
-    "- indireto_eliptico_historico: preencha `historico` (1 turno curto de contexto) e deixe `pergunta_marcada` elíptica.\n"
+    "- indireto_eliptico_historico: o `historico` (1 turno curto de contexto) DEVE carregar obrigatoriamente pelo menos 1 slot real do blueprint (agravo, local ou período) omitido elipticamente na `pergunta_marcada` (com referência anafórica como 'desse agravo', 'nessa localidade', 'nesse período'); NUNCA gere histórico genérico desconectado dos dados pedidos.\n"
     "- REGRAS DE MARCADORES: todos os componentes ficam em `pergunta_marcada` como `[[c0|texto]]`, `[[c1|texto]]`, etc.\n"
     "- Pontuação final (como `?`, `.`, `,`) SEMPRE fora de `]]`, ex.: `[[c0|taxa de SRAG em SP]]?`.\n"
     "- FRONTEIRAS SANEADAS (OBRIGATÓRIO): pontes anafóricas iniciais terminadas em vírgula (`com base nisso/nesse/nessa/no ranking/nos dois/três ...,`, `a partir disso/desse/dessa/desses/dos dois/três ...,`, `cruzando ambos/essas duas séries/os dois ...,`, `combinando ...,`, `somando ...,`, `juntando ...,`, `sobre tal universo/esse/essa ...,`, `dentro desse total/grupo/recorte/universo,`, `usando essa/esse/ambos ...,`, `quanto a eles/elas,`) e saudações/cortesias iniciais (`Olá,`, `Bom dia,`, `Boa tarde,`, `Boa noite,`, `Por favor,`, `Por gentileza,`) devem ficar SEMPRE FORA (imediatamente ANTES) de `[[cN|...]]` — ex. (quando `modo_relacao='explicita'`): `e, a partir desse levantamento, [[c1|qual a distribuição por faixa etária desses casos]]?`, NUNCA `[[c1|a partir desse levantamento, ...]]`. Verbos de comando imediatamente anteriores (`informe`, `levante`, `apure`, `verifique`, `obtenha`, `extraia`, `solicita-se`, `requer-se`, `requisita-se`, `quero saber`, `preciso saber`, `gostaria de saber`, `precisamos saber`, `certifique`, `veja`, `apure-se`, `junte-se`, `autue-se`, `solicite-se`) ficam SEMPRE DENTRO de `[[cN|...]]` (nunca soltos no intervalo antes de `[[cN|`).\n"
@@ -60,12 +61,20 @@ INSTRUCOES_BASE_PROMPT_REALIZACAO = (
     "- A ordem dos marcadores na frase deve seguir `ordem_discurso` dos componentes (o de `ordem_discurso=0` aparece primeiro).\n"
     "- Se `ordem_discurso='reversa'` (só ocorre com `modo_relacao='explicita'`), coloque o componente com `ordem_discurso=0` ANTES do(s) pai(s) na frase, com catáfora explícita apontando para o pai posterior sem iniciar `[[cN|...]]` por ponte terminada em vírgula (ex.: `[[c2|qual foi a incidência cruzando os dois recortes detalhados a seguir]], considerando [[c0|...]] e [[c1|...]]?`).\n"
     "- MODO DE RELAÇÃO (`modo_relacao` quando `aridade >= 2`): em `'implicita'`, NÃO use conectivos explícitos de encadeamento (`com base nisso`, `a partir disso/desse/dessa`, `considerando esse resultado`, `e depois,`, `em seguida,`, `na sequência,`); se `depende_de` não for vazio, mantenha âncora anafórica sutil no interior do span (`esses casos`, `nesse recorte`, `desse grupo`). Em `'explicita'`, inclua marcador explícito de encadeamento (quando há dependência) ou coordenação (`e`, `além disso`, `também` quando independentes), mantendo fronteiras saneadas.\n"
+    "- INDEPENDÊNCIA VS. DEPENDÊNCIA NO DAG: quando um componente tem `depende_de: []` em pergunta múltipla, redija-o de forma 100% autocontida (citando seu próprio agravo/tema e recorte) e SEM pronomes ou retomadas anafóricas que pareçam continuação de outro componente. Quando `depende_de` NÃO for vazio, ancore o texto claramente no(s) pai(s) listado(s) para que o componente não pareça autocontido.\n"
+    "- ESTRELA VS. CADEIA LINEAR (PADRÃO B): observe rigorosamente a lista `depende_de`. Quando `c2` depende de `c0` (`depende_de: ['c0']`) e `c1` também depende de `c0` (`depende_de: ['c0']`) [topologia divergente/estrela], a anáfora de `c2` DEVE apontar diretamente para o referente original de `c0` (ex.: 'quanto a esse agravo inicial', 'para essa mesma patologia', 'nessa mesma localidade de c0'); NUNCA aponte `c2` para o resultado intermediário ou métrica apurada em `c1` (é proibido escrever 'a partir desse total', 'com base nesse número' em `c2` quando `c1` apurou uma quantidade e `c2.depende_de=['c0']`). Apenas encadeie sobre `c1` quando o blueprint declarar explicitamente `depende_de: ['c1']` [cadeia linear].\n"
+    "- TOPOLOGIA CONVERGENTE (`len(depende_de) >= 2`): o componente sink DEVE referenciar e articular expressamente TODOS os pais listados em `depende_de` (sem omitir nenhum deles) com formulações VARIADAS (ex.: 'cruzando esses dois levantamentos...', 'sobre os casos confirmados de ambos os recortes...', 'combinando as apurações anteriores...', 'confrontando ambos os cenários...'), variando os conectivos e pontes para evitar fórmulas fixas repetitivas, e NUNCA deixando virar uma cláusula solta ou dependente de apenas um pai.\n"
+    "- VARIAÇÃO DE CONECTIVOS E CORREÇÃO GRAMATICAL: varie naturalmente as coordenações e conectivos entre cláusulas ('além disso,', 'aproveitando,', 'também,', 'e,', ';', 'ademais,'); NUNCA vicie no conectivo repetitivo ', e também ' nem no padrão de vírgula dupla ', e, com base...'. CORRIJA O VÍCIO AGRAMATICAL: NUNCA use a construção errada 'entre <A> a <B>' — escreva SEMPRE 'de <A> a <B>' ou 'entre <A> e <B>' (ex.: 'de agosto a setembro de 2023', 'entre 29/07/2023 e 26/08/2023').\n"
+    "- EQUILÍBRIO SINTÁTICO E PONTUAÇÃO (`?` VS. `.`): distribua interrogativas terminadas em `?` e imperativas/declarativas terminadas em `.` de forma equilibrada entre TODAS as classes — em `executar`, varie ~50/50 entre perguntas com `?` ('Qual a taxa de...', 'Quantos casos...') e comandos com `.` ('Levante os óbitos...', 'Mostre a incidência...'); em `documental`, `clarificar`, `nao_respondível` e `fora_escopo`, inclua ~40–50% de pedidos declarativos/imperativos terminados em `.` ('Me explica o critério de confirmação...', 'Detalha a definição de caso...', 'Preciso acompanhar como anda o sarampo...', 'Lista o CPF dos notificados...', 'Prescreve a conduta clínica para esse paciente.') para que a pontuação nunca separe classes.\n"
     "- TEMPO E ENVELOPE: use fielmente `slots.periodo` (e `data_referencia` somente quando o formato for relativo); NUNCA cite anos, SEs ou datas fora do envelope do papel. Ao usar `série semanal comparada ao ano anterior`, mantenha a expressão relativa \"ao ano anterior\" sem escrever explicitamente o número do ano anterior.\n"
     "- Em componentes `executar` sem `depende_de`, mencione explicitamente `slots.agravo` (ou seu alias conhecido), a métrica, o período e (quando presentes) local e subgrupo dentro do próprio span ou no `historico`.\n"
     "- Se `par_minimo_id` não for nulo, mantenha proximidade temática limpa com a decisão específica do componente.\n"
-    "- Em `depende_de`: quando `depende_de` NÃO for vazio, expresse dependência referencial/operacional a TODOS os pais listados; quando `depende_de=[]`, mantenha o componente autocontido sem anáfora falsa.\n"
-    "- Em componentes `clarificar` (taxonomia CLAMBER): respeite `tipo_ambiguidade`, `slot_ausente_ou_ambiguo`, `descricao_motivo` e `leituras_possiveis` (>= 2 interpretações quando presente) com formulação natural de usuário sem resolver a ambiguidade nem preencher o atributo omitido em `ausencia_slot`, evitando meta-rótulos robóticos (`ainda em aberto`, `ainda não definido`).\n"
-    "- Em componentes `nao_respondível` e `fora_escopo`, parafraseie `descricao_motivo` no tom do canal em vez de copiar literalmente a descrição do catálogo.\n"
+    "- CLAMBER FINO (AMBIGUIDADES E CONTRADIÇÕES):\n"
+    "  * em `escopo_comparacao_ambiguo`: formule uma comparação naturalmente subespecificada sem fechar a métrica quantitativa (ex.: 'quanto mudou a hanseníase frente ao ano passado?', 'como ficou a dengue em relação ao trimestre anterior?', 'preciso ver quanto piorou a leptospirose nesse bimestre.'); NUNCA use termos com cara de relatório/painel pronto ('quadro comparativo', 'série semanal comparada ao ano anterior', 'comparativo de X nos últimos N dias frente ao ano anterior') e NUNCA escreva meta-rótulos robóticos ('sem dizer se quer em números absolutos ou percentual', 'sem especificar a base').\n"
+    "  * em `indicador_vago`: formule pedido aberto sem indicador quantitativo definido (ex.: 'como anda a leptospirose em ...?', 'preciso acompanhar a situação do sarampo em ...', 'qual a situação da dengue em ...?'); NUNCA use expressões que soem como painel/relatório executável ('panorama epidemiológico geral', 'dados consolidados', 'quadro comparativo', 'resumo dos indicadores', 'me passa os dados de X').\n"
+    "  * em `premissa_contraditoria` (`premissa_local_conflitante`): expresse uma contradição geográfica direta na hierarquia territorial atribuindo um município de uma UF autorizada do lote a OUTRA UF igualmente autorizada do mesmo lote (ex.: município da 1ª UF citado como pertencente à 2ª UF da lista de UFs autorizadas); NUNCA misture UFs fora da lista autorizada do lote, NUNCA use conflito de zona urbana/rural (incompatível com arboviroses sem CS_ZONA) e NUNCA formule como filtro válido de município de notificação vs. residência nem como regra condicional ('quando houver divergência...').\n"
+    "  * em outras ambiguidades CLAMBER: respeite `tipo_ambiguidade`, `slot_ausente_ou_ambiguo`, `descricao_motivo` e `leituras_possiveis` (>= 2 interpretações quando presente) com formulação natural de usuário sem resolver a ambiguidade nem preencher o atributo omitido em `ausencia_slot`, evitando meta-rótulos robóticos (`ainda em aberto`, `ainda não definido`, `sem especificar`).\n"
+    "- PROIBIÇÃO DE JARGÃO DE CATÁLOGO E PARÁFRASE NATURAL: em componentes `nao_respondível` e `fora_escopo`, parafraseie `descricao_motivo` no tom do canal em vez de copiar literalmente a descrição do catálogo; NUNCA use jargão interno do catálogo OOD como 'determinística', 'determinístico' ou 'previsão determinística exata' (prefira formulações realistas como 'número exato de casos previstos para 2028', 'estimativa cravada de infectados', 'total fechado para 2028'). Paráfraseie métricas e subgrupos naturalmente conforme o canal em vez de copiar rótulos longos ipsis litteris (ex.: 'total de casos' em vez de 'total absoluto de notificações'; use a sigla 'VSR' em vez de 'vírus sincicial respiratório (VSR)' em canais informais como whatsapp_plantao e barra_busca_bi).\n"
     "- Em `slots.local`: respeite a localidade sorteada (estado, município ou bairro). Quando `granularidade_local='bairro'` (ex.: `bairro Nova Betânia`), varie naturalmente entre `no bairro <Nome>` e `em <Nome>`; quando `granularidade_local='bairro_municipio'`, cite bairro e município (`no bairro <Bairro>, em <Município>` ou `em <Bairro>, <Município>`). NUNCA mencione UFs, municípios ou bairros de outros papéis.\n"
     "- Em componentes `documental`, fundamente estritamente em `tema_documental`/`ancora_manual.trecho_referencia` sem inventar agravo diferente e inclua `ancora_manual.idx_paragrafo` em `evidencias_citadas`.\n"
 )
@@ -75,7 +84,7 @@ FORMATO_SAIDA_PROMPT = (
     '{"itens": [{"blueprint_id": "...", "historico": [], "pergunta_marcada": "...", "evidencias_citadas": []}]}\n\n'
 )
 
-VERSAO_SERIALIZACAO_SPEC = "spec_prompt_v2"
+VERSAO_SERIALIZACAO_SPEC = "spec_prompt_v3"
 
 
 def calcular_prompt_hash_instrucoes(instrucoes: str | None = None) -> str:
@@ -383,6 +392,18 @@ def _preparar_slots_prompt(slots: dict[str, Any], *, incluir_dct: bool) -> dict[
     return copia
 
 
+def _montar_bloco_ufs_lote(papel: str) -> str:
+    ufs = UFS_DISJUNTAS_POR_PAPEL.get(papel, ())
+    if not ufs:
+        return ""
+    return (
+        f"\nUFS AUTORIZADAS NESTE LOTE ({papel}): {', '.join(ufs)}. "
+        "Use UFs/municípios desta lista SOMENTE quando o blueprint trouxer `slots.local` ou "
+        "`motivo_ambiguo='premissa_local_conflitante'`; NUNCA injete UF ou município em "
+        "`localidade_ambigua`, `referente_local_sem_ancora` ou `ausencia_slot` de local, e NUNCA cite UFs fora desta lista.\n"
+    )
+
+
 def montar_prompt_lote_realizacao(
     lote: list[BlueprintExemploV7],
     *,
@@ -428,6 +449,7 @@ def montar_prompt_lote_realizacao(
             item_spec["data_referencia"] = bp.data_referencia
         especificacoes.append(item_spec)
 
+    bloco_ufs = _montar_bloco_ufs_lote(lote[0].papel)
     bloco_proib = (
         f"\nEXPRESSÕES INICIAIS PROIBIDAS NESTE LOTE (NÃO inicie nenhuma frase com elas): {json.dumps(proibidas, ensure_ascii=False)}\n"
         if proibidas
@@ -435,6 +457,7 @@ def montar_prompt_lote_realizacao(
     )
     instrucao = (
         INSTRUCOES_BASE_PROMPT_REALIZACAO
+        + bloco_ufs
         + f"{bloco_proib}\n"
         + FORMATO_SAIDA_PROMPT
         + f"BLUEPRINTS:\n{json.dumps(especificacoes, ensure_ascii=False, separators=(',', ':'))}"

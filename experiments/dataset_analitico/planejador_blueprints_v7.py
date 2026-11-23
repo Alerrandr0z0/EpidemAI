@@ -520,6 +520,9 @@ def _materializar_componente_blueprint(
     fixar_fundo = par_reserva is not None and not eh_indice
     rng_comp = random.Random(f"{par_reserva.seed_filhos}|{cid}") if (fixar_fundo and par_reserva is not None) else rng
     cur_comp = (par_reserva.cursor_manual_filhos + i) if (fixar_fundo and par_reserva is not None) else cursor_manual
+    proibidos_ood: set[str] = set()
+    if cid in nos_pais and dec_comp == "fora_escopo":
+        proibidos_ood.add("prescricao_clinica_individual")
     slots, novo_cursor = sortear_combinacao_slots(
         papel=papel,
         decisao=dec_comp,
@@ -537,6 +540,7 @@ def _materializar_componente_blueprint(
         slots_bloqueados_clarificar=bloqueados_clar or None,
         ancoras_excluidas=ancoras_usadas or None,
         motivos_ood_excluidos=motivos_ood_usados or None,
+        motivos_ood_proibidos=proibidos_ood or None,
     )
     if "ancora_manual" in slots:
         ancoras_usadas.add(str(slots["ancora_manual"]["ancora_id"]))
@@ -561,15 +565,19 @@ def _sequencia_materializacao(
     par_reserva: _ReservaParMinimo | None,
     rng: random.Random,
     permitir_documental: bool,
+    deps_lista: list[list[str]] | None = None,
 ) -> list[tuple[int, str]]:
     if par_reserva is None:
-        return [
-            (
-                i,
-                decisao_idx if ordens[i] == 0 else _escolher_decisao_filho(rng, permitir_documental=permitir_documental),
-            )
-            for i in range(aridade)
-        ]
+        resultado = []
+        for i in range(aridade):
+            if ordens[i] == 0:
+                resultado.append((i, decisao_idx))
+            else:
+                permitir_doc_i = permitir_documental and not (
+                    deps_lista is not None and len(deps_lista[i]) >= 2
+                )
+                resultado.append((i, _escolher_decisao_filho(rng, permitir_documental=permitir_doc_i)))
+        return resultado
     filhos_idx = [i for i in range(aridade) if ordens[i] != 0]
     if len(filhos_idx) != len(par_reserva.decisoes_filhos):
         raise ValueError("par reservado incompatível com a aridade do blueprint")
@@ -625,7 +633,9 @@ def _montar_blueprint_unico(
     motivos_ood_usados: set[str] = set()
     comps: list[BlueprintComponenteV7 | None] = [None] * aridade
 
-    seq = _sequencia_materializacao(aridade, ordens, decisao_idx, par_reserva, rng, bool(ancoras_manuais))
+    seq = _sequencia_materializacao(
+        aridade, ordens, decisao_idx, par_reserva, rng, bool(ancoras_manuais), deps_lista=deps_lista
+    )
     for i, dec_comp in seq:
         comp, cursor_manual = _materializar_componente_blueprint(
             i,
@@ -736,8 +746,14 @@ def _construir_reserva_par(
     loc_obj = sortear_local_estratificado(papel, rng)
     gran_ef = loc_obj.granularidade if dens != "minima" else None
     agravo_par, metrica_par = _escolher_agravo_metrica_par(agravos_pool, contador, gran_ef, rng)
+    ordens = _aplicar_ordem_discurso(ar, deps, eh_rev, rng=None)
+    filhos_idx = [i for i in range(ar) if ordens[i] != 0]
     filhos = tuple(
-        _escolher_decisao_filho(rng, permitir_documental=permitir_documental) for _ in range(max(0, ar - 1))
+        _escolher_decisao_filho(
+            rng,
+            permitir_documental=permitir_documental and len(deps[i]) < 2,
+        )
+        for i in filhos_idx
     )
     return _ReservaParMinimo(
         par_id=f"pm_{papel}_{contador:04d}",
