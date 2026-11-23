@@ -129,6 +129,7 @@ def _aplicar_ordem_discurso(
     deps_lista: list[list[str]],
     eh_reversa: bool,
     rng: random.Random | None = None,
+    proibir_filho_convergente: bool = False,
 ) -> list[int]:
     if not eh_reversa:
         return list(range(aridade))
@@ -136,6 +137,7 @@ def _aplicar_ordem_discurso(
         (int(dep[1:]), idx_filho)
         for idx_filho in range(aridade)
         for dep in deps_lista[idx_filho]
+        if not (proibir_filho_convergente and len(deps_lista[idx_filho]) >= 2)
     ]
     if not pares:
         raise ValueError("ordem reversa exige ao menos uma aresta de dependência")
@@ -359,9 +361,14 @@ def _sortear_reversa(
     modo_relacao: str | None,
     taxa: float,
     rng: random.Random,
+    *,
+    proibir: bool = False,
 ) -> bool:
     """Ordem reversa só em modo explícito (catáfora contradiz o modo implícito)."""
-    return bool(aridade >= 2 and dependente and modo_relacao == _MODO_EXPLICITO and rng.random() < taxa)
+    if proibir:
+        return False
+    taxa_efetiva = min(1.0, taxa * len(MODOS_RELACAO_DISCURSO))
+    return bool(aridade >= 2 and dependente and modo_relacao == _MODO_EXPLICITO and rng.random() < taxa_efetiva)
 
 
 def _resolver_superficie(
@@ -375,6 +382,7 @@ def _resolver_superficie(
     par_reserva: _ReservaParMinimo | None,
     taxa_arestas_reversas: float,
     rng: random.Random,
+    decisao_idx: str | None = None,
 ) -> tuple[str, str, str, bool, bool, bool, str | None]:
     if par_reserva is not None:
         return (
@@ -390,7 +398,15 @@ def _resolver_superficie(
     perfil_real = construir_perfil_realizacao(
         estilo, densidade, seed_chave=chave_perfil, tem_preambulo=tem_preambulo,
     )
-    eh_reversa = _sortear_reversa(aridade, any(deps_lista), modo_relacao, taxa_arestas_reversas, rng)
+    proibir_rev = (decisao_idx == "documental") and bool(deps_lista) and not any(0 < len(d) < 2 for d in deps_lista)
+    eh_reversa = _sortear_reversa(
+        aridade,
+        any(deps_lista),
+        modo_relacao,
+        taxa_arestas_reversas,
+        rng,
+        proibir=proibir_rev,
+    )
     return (
         perfil_real.estilo,
         perfil_real.canal,
@@ -571,6 +587,10 @@ def _sequencia_materializacao(
         resultado = []
         for i in range(aridade):
             if ordens[i] == 0:
+                if decisao_idx == "documental" and deps_lista is not None and len(deps_lista[i]) >= 2:
+                    raise ValueError(
+                        f"invariante violada: documental atribuído ao nó c{i} com len(depende_de)={len(deps_lista[i])} >= 2"
+                    )
                 resultado.append((i, decisao_idx))
             else:
                 permitir_doc_i = permitir_documental and not (
@@ -624,10 +644,17 @@ def _montar_blueprint_unico(
         par_reserva=par_reserva,
         taxa_arestas_reversas=taxa_arestas_reversas,
         rng=rng,
+        decisao_idx=decisao_idx,
     )
     if eh_rev and modo_rel != _MODO_EXPLICITO:
         raise ValueError(f"ordem reversa exige modo explícito (modo_relacao={modo_rel!r})")
-    ordens = _aplicar_ordem_discurso(aridade, deps_lista, eh_rev, rng=(None if par_reserva is not None else rng))
+    ordens = _aplicar_ordem_discurso(
+        aridade,
+        deps_lista,
+        eh_rev,
+        rng=(None if par_reserva is not None else rng),
+        proibir_filho_convergente=(decisao_idx == "documental"),
+    )
     nos_pais = {dep for deps in deps_lista for dep in deps}
     ancoras_usadas: set[str] = set()
     motivos_ood_usados: set[str] = set()
@@ -740,13 +767,14 @@ def _construir_reserva_par(
     perfil = construir_perfil_realizacao(
         est, dens, seed_chave=f"pm|{papel}|{contador}", tem_preambulo=tem_pre,
     )
-    eh_rev = _sortear_reversa(ar, any(deps), modo_relacao, taxa_arestas_reversas, rng)
     eh_doc = "documental" in (_sem_acentos(dec_a), _sem_acentos(dec_b))
+    proibir_rev = eh_doc and bool(deps) and not any(0 < len(d) < 2 for d in deps)
+    eh_rev = _sortear_reversa(ar, any(deps), modo_relacao, taxa_arestas_reversas, rng, proibir=proibir_rev)
     agravos_pool = agravos_doc_disp if eh_doc else list(AGRAVOS_CATALOGO)
     loc_obj = sortear_local_estratificado(papel, rng)
     gran_ef = loc_obj.granularidade if dens != "minima" else None
     agravo_par, metrica_par = _escolher_agravo_metrica_par(agravos_pool, contador, gran_ef, rng)
-    ordens = _aplicar_ordem_discurso(ar, deps, eh_rev, rng=None)
+    ordens = _aplicar_ordem_discurso(ar, deps, eh_rev, rng=None, proibir_filho_convergente=eh_doc)
     filhos_idx = [i for i in range(ar) if ordens[i] != 0]
     filhos = tuple(
         _escolher_decisao_filho(

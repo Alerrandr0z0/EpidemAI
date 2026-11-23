@@ -1059,3 +1059,98 @@ def test_filtro_round_trip_v2_arestas_pares_e_exportacao_atomica(tmp_path: Path)
     assert [ln["anotacao"]["id"] for ln in linhas] == ["v7_par_a", "v7_par_b"]
     assert list(tmp_path.glob("*.tmp")) == []
 
+
+def test_anacronismo_covid_reversa_dag_e_deduplicacao_evidencias() -> None:
+    from datetime import date
+    import random
+    import pytest
+    from dataset_analitico.planejador_blueprints_v7 import (
+        _sortear_reversa,
+    )
+    from dataset_analitico.realizador_llm_v7 import (
+        ConfigValidacaoRealizacao,
+        _checar_evidencias_blueprint,
+        _checar_executar,
+    )
+    from dataset_analitico.recursos_blueprint_v7 import (
+        ValidadoresRecursos,
+        combinacao_executar_compativel,
+    )
+
+    # 1. Anacronismo COVID bloqueado no sorteio e na validação estática
+    sg_vac = "pacientes vacinados contra COVID-19"
+    ok_2020, mot_2020 = combinacao_executar_compativel("COVID-19", "total absoluto de notificações", subgrupo=sg_vac, inicio_periodo=date(2020, 5, 1))
+    assert not ok_2020
+    assert "anacrônico" in str(mot_2020)
+
+    ok_2021, mot_2021 = combinacao_executar_compativel("COVID-19", "total absoluto de notificações", subgrupo=sg_vac, inicio_periodo=date(2021, 2, 1))
+    assert ok_2021
+    assert mot_2021 is None
+
+    with pytest.raises(ValueError, match="anacrônico"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {
+                "decisao": "executar",
+                "densidade_slots": "completa",
+                "agravo": "COVID-19",
+                "metrica": "total absoluto de notificações",
+                "subgrupo": sg_vac,
+                "local": "Recife",
+                "periodo": "maio de 2020",
+                "periodo_canonico": {"inicio": "2020-05-01", "fim": "2020-05-31"},
+            },
+            papel="dev_cal_limiares",
+        )
+
+    # 2. Deduplicação em evidências citadas
+    class _MockBP:
+        componentes = [
+            type("Comp", (), {"decisao": "documental", "slots": {"ancora_manual": {"idx_paragrafo": 7468}}})(),
+        ]
+    err_ev, ev_dedup = _checar_evidencias_blueprint([7468, 7468], _MockBP())  # type: ignore[arg-type]
+    assert err_ev is None
+    assert ev_dedup == [7468]
+
+    # 3. Trava de reversão em topologia convergente com documental
+    deps_conv = [[], [], ["c0", "c1"]]
+    proibir_conv = not any(0 < len(d) < 2 for d in deps_conv)
+    assert proibir_conv is True
+    # _sortear_reversa com proibir=True não sorteia reversa
+    assert _sortear_reversa(3, True, "explicita", 1.0, random.Random(42), proibir=True) is False
+
+    # 4. _checar_executar valida período/local no filho quando o pai não os fornece
+    class _CompPai:
+        id = "c0"
+        decisao = "documental"
+        slots = {"decisao": "documental", "agravo": "dengue"}
+
+    class _CompFilho:
+        id = "c1"
+        decisao = "executar"
+        depende_de = ["c0"]
+        slots = {
+            "decisao": "executar",
+            "agravo": "dengue",
+            "metrica": "número de óbitos confirmados",
+            "local": "Recife",
+            "periodo": "em 2023",
+        }
+        class trecho:
+            texto = "qual o número de óbitos confirmados de dengue em Recife?"
+
+    class _MockBPComplexo:
+        aridade = 2
+        tem_historico = False
+        componentes = [_CompPai(), _CompFilho()]
+
+    class _MockAnot:
+        class entrada:
+            historico = []
+            pergunta = ""
+
+    cfg = ConfigValidacaoRealizacao(slots_presenca_obrigatoria=("agravo", "metrica", "periodo", "local"))
+    # Filho sem menção temporal no texto é rejeitado mesmo tendo depende_de=['c0'] porque o pai não tem período
+    err_exec = _checar_executar(_MockBPComplexo(), _CompFilho(), _CompFilho.slots, cfg, _MockAnot())  # type: ignore[arg-type]
+    assert err_exec == "SLOT_PERIODO_AUSENTE_TEXTO"
+
+

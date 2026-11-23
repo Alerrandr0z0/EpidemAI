@@ -525,7 +525,7 @@ def _checar_evidencias_blueprint(ev_raw: Any, bp: BlueprintExemploV7) -> tuple[s
         return ("EVIDENCIAS_SEM_COMPONENTE_DOCUMENTAL", []) if ev_raw else (None, [])
     if set(ev_raw) != ancoras_bp:
         return "EVIDENCIA_FORA_BLUEPRINT", []
-    return None, list(ev_raw)
+    return None, list(dict.fromkeys(ev_raw))
 
 
 def _checar_evidencias_e_vazamento(
@@ -720,7 +720,20 @@ def _checar_executar(
     anotacao: Any,
 ) -> str | None:
     obrig = set(config.slots_presenca_obrigatoria)
-    verificar = ({"metrica"} if comp.depende_de else {"agravo", "metrica", "periodo", "local", "subgrupo"}) & obrig
+    mapa_bp_slots = {c.id: c.slots for c in bp.componentes}
+    slots_herdados: set[str] = set()
+    for dep in comp.depende_de:
+        pslots = mapa_bp_slots.get(dep, {})
+        if pslots.get("agravo"):
+            slots_herdados.add("agravo")
+        if pslots.get("local"):
+            slots_herdados.add("local")
+        if pslots.get("periodo") or pslots.get("periodo_canonico"):
+            slots_herdados.add("periodo")
+        if pslots.get("subgrupo"):
+            slots_herdados.add("subgrupo")
+    slots_candidatos = {"metrica"} | ({"agravo", "periodo", "local", "subgrupo"} - slots_herdados)
+    verificar = slots_candidatos & obrig
     raw, norm = _escopo_componente(bp, comp, anotacao)
 
     if "agravo" in verificar:

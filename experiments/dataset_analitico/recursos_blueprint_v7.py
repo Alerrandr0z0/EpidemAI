@@ -10,6 +10,7 @@ import unicodedata
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -115,6 +116,7 @@ class SubgrupoCatalogo:
     escopo_agravos: frozenset[str]
     faixa_etaria_estreita: bool = False
     bloqueia_metricas: frozenset[str] = frozenset()
+    inicio_vigencia: date | None = None
 
 
 _AGRAVOS_RESPIRATORIO: frozenset[str] = frozenset(
@@ -250,10 +252,39 @@ SUBGRUPOS_CATALOGO: tuple[SubgrupoCatalogo, ...] = (
     SubgrupoCatalogo("trabalhadores com contato direto com aves ou suínos", "bloco_influenza", "D_sivep", False, frozenset({"SRAG", "influenza A"})),
     SubgrupoCatalogo("casos de influenza A subtipo H1N1pdm09", "bloco_influenza", "D_sivep", False, frozenset({"SRAG", "influenza A"}), bloqueia_metricas=_BLOQUEIO_PCR),
     SubgrupoCatalogo("casos de influenza A subtipo H3N2", "bloco_influenza", "D_sivep", False, frozenset({"SRAG", "influenza A"}), bloqueia_metricas=_BLOQUEIO_PCR),
-    SubgrupoCatalogo("pacientes vacinados contra COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
-    SubgrupoCatalogo("pacientes com dose de reforço bivalente contra COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
-    SubgrupoCatalogo("pacientes tratados com antiviral para COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
-    SubgrupoCatalogo("casos de variante Ômicron de SARS-CoV-2", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"}), bloqueia_metricas=_BLOQUEIO_PCR),
+    SubgrupoCatalogo(
+        "pacientes vacinados contra COVID-19",
+        "bloco_covid",
+        "D_sivep",
+        False,
+        frozenset({"SRAG", "COVID-19"}),
+        inicio_vigencia=date(2021, 1, 17),
+    ),
+    SubgrupoCatalogo(
+        "pacientes com dose de reforço bivalente contra COVID-19",
+        "bloco_covid",
+        "D_sivep",
+        False,
+        frozenset({"SRAG", "COVID-19"}),
+        inicio_vigencia=date(2023, 2, 27),
+    ),
+    SubgrupoCatalogo(
+        "pacientes tratados com antiviral para COVID-19",
+        "bloco_covid",
+        "D_sivep",
+        False,
+        frozenset({"SRAG", "COVID-19"}),
+        inicio_vigencia=date(2022, 5, 4),
+    ),
+    SubgrupoCatalogo(
+        "casos de variante Ômicron de SARS-CoV-2",
+        "bloco_covid",
+        "D_sivep",
+        False,
+        frozenset({"SRAG", "COVID-19"}),
+        bloqueia_metricas=_BLOQUEIO_PCR,
+        inicio_vigencia=date(2021, 11, 26),
+    ),
     SubgrupoCatalogo("casos de possível reinfecção por COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
 )
 
@@ -460,10 +491,17 @@ def _validar_subgrupo_compat(
     perfil: PerfilAgravo,
     metrica: str,
     subgrupo: str,
+    *,
+    inicio_periodo: date | None = None,
 ) -> tuple[bool, str | None]:
     sg = SUBGRUPOS_POR_TEXTO.get(subgrupo)
     if subgrupo not in perfil.subgrupos_compativeis or sg is None:
         return False, f"subgrupo {subgrupo!r} incompatível com agravo {perfil.nome!r}"
+    if sg.inicio_vigencia is not None and inicio_periodo is not None and inicio_periodo < sg.inicio_vigencia:
+        return False, (
+            f"subgrupo {subgrupo!r} anacrônico para data de início {inicio_periodo.isoformat()} "
+            f"(início da vigência: {sg.inicio_vigencia.isoformat()})"
+        )
     if metrica in sg.bloqueia_metricas or subgrupo in EXCLUSOES_METRICA_SUBGRUPO.get(metrica, frozenset()):
         return False, f"redundância métrica×subgrupo: {metrica!r} com {subgrupo!r}"
     if metrica == "distribuição por faixa etária" and sg.faixa_etaria_estreita:
@@ -479,6 +517,7 @@ def combinacao_executar_compativel(
     *,
     subgrupo: str | None = None,
     granularidade_local: str | None = None,
+    inicio_periodo: date | None = None,
 ) -> tuple[bool, str | None]:
     """Valida compatibilidade epidemiológica e de denominador em ``executar``."""
     perfil = AGRAVOS_POR_NOME.get(agravo)
@@ -491,7 +530,7 @@ def combinacao_executar_compativel(
     if granularidade_local in GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL and metrica in METRICAS_TAXA_POPULACIONAL:
         return False, f"taxa populacional {metrica!r} sem denominador em {granularidade_local!r}"
     if subgrupo is not None:
-        return _validar_subgrupo_compat(perfil, metrica, subgrupo)
+        return _validar_subgrupo_compat(perfil, metrica, subgrupo, inicio_periodo=inicio_periodo)
     return True, None
 
 
@@ -1832,6 +1871,8 @@ def _sortear_subgrupo_dois_estagios(
     metrica: str,
     gran_local: str | None,
     rng: random.Random,
+    *,
+    inicio_periodo: date | None = None,
 ) -> str | None:
     por_dim: dict[str, list[SubgrupoCatalogo]] = defaultdict(list)
     for sg in SUBGRUPOS_CATALOGO:
@@ -1842,6 +1883,7 @@ def _sortear_subgrupo_dois_estagios(
             metrica,
             subgrupo=sg.texto,
             granularidade_local=gran_local,
+            inicio_periodo=inicio_periodo,
         )
         if ok:
             por_dim[sg.dimensao].append(sg)
@@ -1850,7 +1892,7 @@ def _sortear_subgrupo_dois_estagios(
     dims = sorted(por_dim)
     estado_rng = rng.getstate()[1][0]
     semente_local = hashlib.blake2b(
-        f"{agravo}|{metrica}|{gran_local or ''}|{estado_rng}".encode("utf-8"),
+        f"{agravo}|{metrica}|{gran_local or ''}|{inicio_periodo or ''}|{estado_rng}".encode("utf-8"),
         digest_size=8,
     ).digest()
     rng_local = random.Random(int.from_bytes(semente_local, "big"))
@@ -1865,10 +1907,13 @@ def _escolher_metrica_subgrupo_compat(
     rng: random.Random,
     *,
     metrica_forcada: str | None = None,
+    inicio_periodo: date | None = None,
 ) -> tuple[str, str | None]:
     mets = [
         m for m in perfil.metricas_compativeis
-        if combinacao_executar_compativel(perfil.nome, m, granularidade_local=gran_local)[0]
+        if combinacao_executar_compativel(
+            perfil.nome, m, granularidade_local=gran_local, inicio_periodo=inicio_periodo,
+        )[0]
     ] or list(perfil.metricas_compativeis)
     if metrica_forcada is not None and metrica_forcada in mets:
         mets = [metrica_forcada]
@@ -1879,14 +1924,22 @@ def _escolher_metrica_subgrupo_compat(
         for m in mets
         if any(
             combinacao_executar_compativel(
-                perfil.nome, m, subgrupo=s, granularidade_local=gran_local,
+                perfil.nome, m, subgrupo=s, granularidade_local=gran_local, inicio_periodo=inicio_periodo,
             )[0]
             for s in perfil.subgrupos_compativeis
         )
     ]
     met = rng.choice(mets_com_sub or mets)
-    sub = _sortear_subgrupo_dois_estagios(perfil.nome, met, gran_local, rng)
-    return met, (sub if sub is not None else rng.choice(perfil.subgrupos_compativeis))
+    sub = _sortear_subgrupo_dois_estagios(
+        perfil.nome, met, gran_local, rng, inicio_periodo=inicio_periodo,
+    )
+    cands_sub = [
+        s for s in perfil.subgrupos_compativeis
+        if combinacao_executar_compativel(
+            perfil.nome, met, subgrupo=s, granularidade_local=gran_local, inicio_periodo=inicio_periodo,
+        )[0]
+    ] or list(perfil.subgrupos_compativeis)
+    return met, (sub if sub is not None else rng.choice(cands_sub))
 
 
 def _preencher_slots_executar(
@@ -1906,8 +1959,21 @@ def _preencher_slots_executar(
     )
     incluir_local = densidade in {"media", "completa", "eliptica_historico"}
     gran_local = loc.granularidade if incluir_local else None
+    ini_data: date | None = None
+    if isinstance(per_dict, dict) and per_dict.get("inicio"):
+        try:
+            ini_data = date.fromisoformat(str(per_dict["inicio"]))
+        except (ValueError, TypeError):
+            pass
+    elif papel in ENVELOPES_TEMPORAIS_POR_PAPEL:
+        ini_data = ENVELOPES_TEMPORAIS_POR_PAPEL[papel].inicio
     met, sub = _escolher_metrica_subgrupo_compat(
-        perfil, gran_local, densidade == "completa", rng, metrica_forcada=metrica_forcada,
+        perfil,
+        gran_local,
+        densidade == "completa",
+        rng,
+        metrica_forcada=metrica_forcada,
+        inicio_periodo=ini_data,
     )
     cenario_loc = loc.uf if incluir_local else "nacional"
     slots: dict[str, Any] = {
@@ -1954,8 +2020,21 @@ def _preencher_slots_clarificar(
         papel, periodo_forcado, periodo_canonico_forcado, rng,
     )
     gran_eff = loc.granularidade if ("local" in slots_exec and mot.slot_alvo != "local") else None
+    ini_data_clar: date | None = None
+    if isinstance(per_dict, dict) and per_dict.get("inicio"):
+        try:
+            ini_data_clar = date.fromisoformat(str(per_dict["inicio"]))
+        except (ValueError, TypeError):
+            pass
+    elif papel in ENVELOPES_TEMPORAIS_POR_PAPEL:
+        ini_data_clar = ENVELOPES_TEMPORAIS_POR_PAPEL[papel].inicio
     met, sub = _escolher_metrica_subgrupo_compat(
-        perfil, gran_eff, densidade == "completa", rng, metrica_forcada=metrica_forcada,
+        perfil,
+        gran_eff,
+        densidade == "completa",
+        rng,
+        metrica_forcada=metrica_forcada,
+        inicio_periodo=ini_data_clar,
     )
     valores_candidatos = {
         "agravo": perfil.nome,
@@ -2105,11 +2184,21 @@ class ValidadoresRecursos:
         if decisao == "executar":
             sub = slots.get("subgrupo")
             gran = slots.get("granularidade_local")
+            ini_p = None
+            p_can = slots.get("periodo_canonico")
+            if isinstance(p_can, dict) and p_can.get("inicio"):
+                try:
+                    ini_p = date.fromisoformat(str(p_can["inicio"]))
+                except (ValueError, TypeError):
+                    pass
+            elif papel in ENVELOPES_TEMPORAIS_POR_PAPEL:
+                ini_p = ENVELOPES_TEMPORAIS_POR_PAPEL[papel].inicio
             ok, motivo = combinacao_executar_compativel(
                 str(slots.get("agravo", "")),
                 str(slots.get("metrica", "")),
                 subgrupo=(str(sub) if sub is not None else None),
                 granularidade_local=(str(gran) if gran is not None else None),
+                inicio_periodo=ini_p,
             )
             if not ok:
                 raise ValueError(motivo or "combinação inválida em executar")
