@@ -1328,3 +1328,39 @@ def test_blindagens_v119_par_arbovirose_metarotulo_agravo_e_periodo() -> None:
     assert len(r_se_ok["aprovados"]) == 1
 
 
+def test_periodo_numerico_mm_aaaa_com_espaco() -> None:
+    from types import SimpleNamespace
+    from dataset_analitico.realizador_llm_v7 import (
+        _checar_fidelidade_agravo_componente,
+        _normalizar_frase,
+        _periodo_compativel_com_slot,
+    )
+
+    p_mes = {"inicio": "2023-08-01", "fim": "2023-08-31", "formato": "mes_isolado", "texto": "agosto de 2023"}
+    for ok_txt in ("casos em 08/2023", "casos em 8/2023", "em (08/2023)", "casos em agosto/2023"):
+        assert _periodo_compativel_com_slot(p_mes, ok_txt, _normalizar_frase(ok_txt)) is True, ok_txt
+    for bad_txt in ("casos em 18/2023", "8 casos em 2023"):
+        assert _periodo_compativel_com_slot(p_mes, bad_txt, _normalizar_frase(bad_txt)) is False, bad_txt
+
+    p_dd = {"inicio": "2023-08-01", "fim": "2023-08-15", "formato": "dd_mm", "texto": "de 01/08/2023 a 15/08/2023"}
+    txt_dd_ok = "dengue de 1º a 15 de agosto de 2023"
+    txt_dd_sem_ano = "dengue de 1º a 15 de agosto"
+    assert _periodo_compativel_com_slot(p_dd, txt_dd_ok, _normalizar_frase(txt_dd_ok)) is True
+    assert _periodo_compativel_com_slot(p_dd, txt_dd_sem_ano, _normalizar_frase(txt_dd_sem_ano)) is False
+
+    comp_fora = SimpleNamespace(
+        decisao="fora_escopo",
+        trecho=SimpleNamespace(texto="qual a previsão do tempo para amanhã?"),
+    )
+    assert (
+        _checar_fidelidade_agravo_componente(
+            None,  # type: ignore[arg-type]
+            comp_fora,
+            {"decisao": "fora_escopo", "motivo_fora_escopo": "assunto_fora_saude_publica"},
+            set(),
+            None,
+        )
+        is None
+    )
+
+

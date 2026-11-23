@@ -793,7 +793,10 @@ def _mes_presente_no_texto(mes: int, raw: str, norm: str) -> bool:
     nome, abrev = _MESES_NOMES_NORM[mes - 1]
     if re.search(rf"\b(?:{nome}|{abrev})\b", norm):
         return True
-    return bool(re.search(rf"(?:^|[/-])0?{mes}(?:[/-]|\b)", raw))
+    return bool(
+        re.search(rf"(?:^|[\s(/-])0?{mes}[/-]", raw)
+        or re.search(rf"[/-]0?{mes}(?:[/-]|\b)", raw),
+    )
 
 
 def _checar_se_faixa_slot(p_txt_norm: str, norm: str) -> bool:
