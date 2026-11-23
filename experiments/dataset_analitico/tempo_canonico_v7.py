@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import lru_cache
@@ -190,7 +191,7 @@ _PADRAO_ORDINAL = r"1[º°o]?|2[º°o]?|3[º°o]?|4[º°o]?|primeiro|segundo|ter
 
 _RE_SE_PARSED = re.compile(
     r"\b(?:SE|semanas?\s+epidemiol[oó]gicas?)\s*0*(\d{1,2})"
-    r"(?:\s*(?:a|[-–]|at[eé]|e(?:\s+as?)?)\s*(?:(?:SE|semanas?\s+epidemiol[oó]gicas?)\s*)?0*(\d{1,2}))?"
+    r"(?:\s*(?:[aà]s?|[-–]|at[eé](?:\s+as?)?|e(?:\s+as?)?)\s*(?:(?:SE|semanas?\s+epidemiol[oó]gicas?)\s*)?0*(\d{1,2}))?"
     r"(?:\s*(?:de|/|do\s+ano\s+de)\s*|\s+)(20\d{2})\b",
     flags=re.IGNORECASE,
 )
@@ -730,3 +731,44 @@ def validar_datas_texto_envelope(
         if erro is not None:
             return erro
     return _checar_anos_isolados(txt, env, spans, anos_extras, permitir_ano_manual_2024)
+
+
+def _extrair_inicio_trim_sem(m: re.Match[str]) -> date | None:
+    idx1 = _ORDINAL_IDX[m.group(1).lower()]
+    eh_sem = m.group(3).lower().startswith("semestre")
+    if idx1 > (2 if eh_sem else 4):
+        return None
+    mes_ini = (idx1 - 1) * (6 if eh_sem else 3) + 1
+    return date(int(m.group(4)), mes_ini, 1)
+
+
+_EXTRATORES_INICIO_PERIODO: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], date | None]], ...] = (
+    (_RE_SE_PARSED, lambda m: Week(int(m.group(3)), int(m.group(1))).startdate()),
+    (_RE_DD_MM_AAAA, lambda m: date(int(m.group(3)), int(m.group(2)), int(m.group(1)))),
+    (_RE_ISO_DATA, lambda m: date(int(m.group(1)), int(m.group(2)), int(m.group(3)))),
+    (_RE_DATA_EXTENSO_CRUZADA, lambda m: date(int(m.group(5)), _MES_POR_NOME[m.group(2).lower()], int(m.group(1)))),
+    (_RE_DATA_EXTENSO_MES, lambda m: date(int(m.group(4)), _MES_POR_NOME[m.group(3).lower()], int(m.group(1)))),
+    (_RE_TRIM_SEM, _extrair_inicio_trim_sem),
+    (_RE_Q_TRIM, lambda m: date(int(m.group(3)), (int(m.group(1)) - 1) * 3 + 1, 1)),
+    (_RE_FAIXA_MESES, lambda m: date(int(m.group(3)), _MES_POR_NOME[m.group(1).lower()], 1)),
+    (_RE_MES_ISOLADO, lambda m: date(int(m.group(2)), _MES_POR_NOME[m.group(1).lower()], 1)),
+    (_RE_MM_AAAA, lambda m: date(int(m.group(2)), int(m.group(1)), 1)),
+    (_RE_ISO_YM, lambda m: date(int(m.group(1)), int(m.group(2)), 1)),
+    (_RE_ANO_SOLTO, lambda m: date(int(m.group(1)), 1, 1)),
+)
+
+
+def inferir_inicio_periodo_texto(texto: str) -> date | None:
+    """Infere a data de início aproximada a partir de uma expressão textual de período."""
+    if not texto or not texto.strip():
+        return None
+    txt = unicodedata.normalize("NFC", texto)
+    for regex, extrator in _EXTRATORES_INICIO_PERIODO:
+        for m in regex.finditer(txt):
+            try:
+                dt = extrator(m)
+            except (ValueError, KeyError):
+                continue
+            if dt is not None:
+                return dt
+    return None

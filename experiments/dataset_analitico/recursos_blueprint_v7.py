@@ -2,26 +2,31 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
-import random
-import re
-import unicodedata
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
+import hashlib
+import json
 from pathlib import Path
+import random
+import re
 from typing import Any
+import unicodedata
 
-from .acervo_documental_v7 import auditar_filtragem_acervo_2024, carregar_paragrafos_acervo_2024, classificar_elegibilidade_bloco
+from .acervo_documental_v7 import (
+    auditar_filtragem_acervo_2024,
+    carregar_paragrafos_acervo_2024,
+    classificar_elegibilidade_bloco,
+)
 from .coletar_localidades_ibge_v7 import CAMINHO_SNAPSHOT_PADRAO as _CAMINHO_SNAPSHOT_IBGE
 from .coletar_localidades_ibge_v7 import calcular_sha256_conteudo_ibge
 from .tempo_canonico_v7 import (
     ENVELOPES_TEMPORAIS_POR_PAPEL,
     PeriodoCanonico,
     gerar_periodos_canonicos_referencia,
+    inferir_inicio_periodo_texto,
     sortear_periodo_canonico,
 )
 
@@ -88,10 +93,13 @@ _METRICAS_BASE_NOTIFICACAO: tuple[str, ...] = (
     "número de óbitos confirmados",
     "taxa de mortalidade por 100 mil habitantes",
     "incidência acumulada",
-    "mediana de dias entre sintomas e coleta",
     "distribuição por faixa etária",
     "série semanal comparada ao ano anterior",
     "percentual de encerramento oportuno em 60 dias",
+)
+
+_METRICAS_COLETA_LAB: tuple[str, ...] = (
+    "mediana de dias entre sintomas e coleta",
 )
 
 _METRICAS_INTERNACAO_HOSPITALAR: tuple[str, ...] = (
@@ -120,7 +128,7 @@ class SubgrupoCatalogo:
 
 
 _AGRAVOS_RESPIRATORIO: frozenset[str] = frozenset(
-    {"SRAG", "influenza A", "COVID-19", "vírus sincicial respiratório (VSR)"}
+    {"SRAG", "influenza A", "COVID-19", "vírus sincicial respiratório (VSR)"},
 )
 _AGRAVOS_SINAN: frozenset[str] = frozenset(
     {
@@ -138,13 +146,16 @@ _AGRAVOS_SINAN: frozenset[str] = frozenset(
         "coqueluche",
         "hepatite A",
         "hepatite B",
-    }
+    },
 )
 _AGRAVOS_TODOS: frozenset[str] = _AGRAVOS_RESPIRATORIO | _AGRAVOS_SINAN
 _AGRAVOS_SEM_VSR: frozenset[str] = _AGRAVOS_TODOS - {"vírus sincicial respiratório (VSR)"}
 _AGRAVOS_ARBOVIROSE_ONLINE: frozenset[str] = frozenset({"dengue", "chikungunya", "Zika"})
 _AGRAVOS_DENGUE_CHIK: frozenset[str] = frozenset({"dengue", "chikungunya"})
 _AGRAVOS_ZONA: frozenset[str] = _AGRAVOS_TODOS - _AGRAVOS_ARBOVIROSE_ONLINE
+
+AGRAVOS_SEM_BAIRRO_EXPORT: frozenset[str] = _AGRAVOS_ARBOVIROSE_ONLINE
+GRANULARIDADES_BAIRRO: frozenset[str] = frozenset({"bairro", "bairro_municipio"})
 
 _BLOQUEIO_PCR: frozenset[str] = frozenset({"taxa de positividade em RT-PCR"})
 _BLOQUEIO_UTI: frozenset[str] = frozenset({"proporção de internações em UTI"})
@@ -177,26 +188,26 @@ SUBGRUPOS_CATALOGO: tuple[SubgrupoCatalogo, ...] = (
     SubgrupoCatalogo("residentes em zona urbana", "zona", "A_comum", True, _AGRAVOS_ZONA),
     SubgrupoCatalogo("residentes em zona rural", "zona", "A_comum", True, _AGRAVOS_ZONA),
     SubgrupoCatalogo("residentes em zona periurbana", "zona", "A_comum", False, _AGRAVOS_ZONA),
-    # --- Camada B: Bloco SINAN (Não-Respiratório) ---
-    SubgrupoCatalogo("casos autóctones do município", "autoctonia", "B_sinan", False, _AGRAVOS_SINAN),
-    SubgrupoCatalogo("casos importados (não autóctones)", "autoctonia", "B_sinan", False, _AGRAVOS_SINAN),
-    SubgrupoCatalogo("casos relacionados ao trabalho", "trabalho", "B_sinan", False, _AGRAVOS_SINAN),
     SubgrupoCatalogo(
         "casos confirmados por critério laboratorial",
         "criterio",
-        "B_sinan",
+        "A_comum",
         False,
-        _AGRAVOS_SINAN - {"tuberculose pulmonar", "hanseníase"},
+        _AGRAVOS_TODOS - {"tuberculose pulmonar", "hanseníase"},
         bloqueia_metricas=_BLOQUEIO_PCR,
     ),
     SubgrupoCatalogo(
         "casos confirmados por critério clínico-epidemiológico",
         "criterio",
-        "B_sinan",
+        "A_comum",
         False,
-        _AGRAVOS_SINAN - {"tuberculose pulmonar", "hanseníase", "malária"},
+        _AGRAVOS_TODOS - {"tuberculose pulmonar", "hanseníase", "malária"},
         bloqueia_metricas=_BLOQUEIO_PCR,
     ),
+    # --- Camada B: Bloco SINAN (Não-Respiratório) ---
+    SubgrupoCatalogo("casos autóctones do município", "autoctonia", "B_sinan", False, _AGRAVOS_SINAN),
+    SubgrupoCatalogo("casos importados (não autóctones)", "autoctonia", "B_sinan", False, _AGRAVOS_SINAN),
+    SubgrupoCatalogo("casos relacionados ao trabalho", "trabalho", "B_sinan", False, _AGRAVOS_SINAN),
     # --- Camada C: Bloco Arboviroses (SINAN Online) ---
     SubgrupoCatalogo("pacientes com doença hematológica", "comorbidade", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
     SubgrupoCatalogo("pacientes com hepatopatia", "comorbidade", "C_arbovirose", False, _AGRAVOS_DENGUE_CHIK),
@@ -285,7 +296,14 @@ SUBGRUPOS_CATALOGO: tuple[SubgrupoCatalogo, ...] = (
         bloqueia_metricas=_BLOQUEIO_PCR,
         inicio_vigencia=date(2021, 11, 26),
     ),
-    SubgrupoCatalogo("casos de possível reinfecção por COVID-19", "bloco_covid", "D_sivep", False, frozenset({"SRAG", "COVID-19"})),
+    SubgrupoCatalogo(
+        "casos de possível reinfecção por COVID-19",
+        "bloco_covid",
+        "D_sivep",
+        False,
+        frozenset({"SRAG", "COVID-19"}),
+        inicio_vigencia=date(2021, 1, 1),
+    ),
 )
 
 SUBGRUPOS_POR_TEXTO: dict[str, SubgrupoCatalogo] = {sg.texto: sg for sg in SUBGRUPOS_CATALOGO}
@@ -313,42 +331,42 @@ PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
         nome="SRAG",
         grupo_sindromico="respiratorio",
         aliases_busca=("srag", "síndrome respiratória aguda grave"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_COLETA_LAB + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
         subgrupos_compativeis=_subgrupos_para_agravo("SRAG"),
     ),
     PerfilAgravo(
         nome="influenza A",
         grupo_sindromico="respiratorio",
         aliases_busca=("influenza", "gripe"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_COLETA_LAB + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
         subgrupos_compativeis=_subgrupos_para_agravo("influenza A"),
     ),
     PerfilAgravo(
         nome="COVID-19",
         grupo_sindromico="respiratorio",
         aliases_busca=("covid-19", "sars-cov-2", "coronavírus"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_COLETA_LAB + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
         subgrupos_compativeis=_subgrupos_para_agravo("COVID-19"),
     ),
     PerfilAgravo(
         nome="vírus sincicial respiratório (VSR)",
         grupo_sindromico="respiratorio",
         aliases_busca=("vírus sincicial respiratório", "vsr"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_COLETA_LAB + _METRICAS_INTERNACAO + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias"),
         subgrupos_compativeis=_subgrupos_para_agravo("vírus sincicial respiratório (VSR)"),
     ),
     PerfilAgravo(
         nome="dengue",
         grupo_sindromico="arbovirose",
         aliases_busca=("dengue",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_COLETA_LAB + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
         subgrupos_compativeis=_subgrupos_para_agravo("dengue"),
     ),
     PerfilAgravo(
         nome="chikungunya",
         grupo_sindromico="arbovirose",
         aliases_busca=("chikungunya",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_COLETA_LAB + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
         subgrupos_compativeis=_subgrupos_para_agravo("chikungunya"),
     ),
     PerfilAgravo(
@@ -362,14 +380,14 @@ PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
         nome="febre amarela",
         grupo_sindromico="arbovirose",
         aliases_busca=("febre amarela",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + ("taxa de positividade em RT-PCR",),
         subgrupos_compativeis=_subgrupos_para_agravo("febre amarela"),
     ),
     PerfilAgravo(
         nome="sarampo",
         grupo_sindromico="imunoprevenivel",
         aliases_busca=("sarampo",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + ("taxa de positividade em RT-PCR",),
         subgrupos_compativeis=_subgrupos_para_agravo("sarampo"),
     ),
     PerfilAgravo(
@@ -383,14 +401,14 @@ PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
         nome="meningite meningocócica",
         grupo_sindromico="imunoprevenivel",
         aliases_busca=("meningite", "meningocócica", "meningococo"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + ("taxa de positividade em RT-PCR",),
         subgrupos_compativeis=_subgrupos_para_agravo("meningite meningocócica"),
     ),
     PerfilAgravo(
         nome="tuberculose pulmonar",
         grupo_sindromico="cronico_infeccioso",
         aliases_busca=("tuberculose",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
         subgrupos_compativeis=_subgrupos_para_agravo("tuberculose pulmonar"),
     ),
     PerfilAgravo(
@@ -404,55 +422,57 @@ PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
         nome="leptospirose",
         grupo_sindromico="zoonose",
         aliases_busca=("leptospirose",),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
         subgrupos_compativeis=_subgrupos_para_agravo("leptospirose"),
     ),
     PerfilAgravo(
         nome="malária",
         grupo_sindromico="zoonose",
         aliases_busca=("malária", "malaria"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
         subgrupos_compativeis=_subgrupos_para_agravo("malária"),
     ),
     PerfilAgravo(
         nome="coqueluche",
         grupo_sindromico="imunoprevenivel",
         aliases_busca=("coqueluche", "pertussis"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR + ("taxa de positividade em RT-PCR",),
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + ("taxa de positividade em RT-PCR",),
         subgrupos_compativeis=_subgrupos_para_agravo("coqueluche"),
     ),
     PerfilAgravo(
         nome="hepatite A",
         grupo_sindromico="hepatico",
         aliases_busca=("hepatite a", "hepatites virais"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
         subgrupos_compativeis=_subgrupos_para_agravo("hepatite A"),
     ),
     PerfilAgravo(
         nome="hepatite B",
         grupo_sindromico="hepatico",
         aliases_busca=("hepatite b", "hepatites virais"),
-        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO_HOSPITALAR,
+        metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
         subgrupos_compativeis=_subgrupos_para_agravo("hepatite B"),
     ),
 )
 
 AGRAVOS_POR_NOME: dict[str, PerfilAgravo] = {p.nome: p for p in PERFIS_AGRAVOS}
 AGRAVOS_CATALOGO: tuple[str, ...] = tuple(p.nome for p in PERFIS_AGRAVOS)
-METRICAS_EXECUCAO: tuple[str, ...] = _METRICAS_BASE_NOTIFICACAO + _METRICAS_INTERNACAO + (
-    "taxa de positividade em RT-PCR",
-    "excesso de internações respiratórias",
+METRICAS_EXECUCAO: tuple[str, ...] = (
+    _METRICAS_BASE_NOTIFICACAO
+    + _METRICAS_COLETA_LAB
+    + _METRICAS_INTERNACAO
+    + ("taxa de positividade em RT-PCR", "excesso de internações respiratórias")
 )
 SUBGRUPOS_EPIDEMIO: tuple[str, ...] = tuple(sg.texto for sg in SUBGRUPOS_CATALOGO)
 
 
 METRICAS_TAXA_POPULACIONAL: frozenset[str] = frozenset(
-    {"taxa de mortalidade por 100 mil habitantes", "incidência acumulada"}
+    {"taxa de mortalidade por 100 mil habitantes", "incidência acumulada"},
 )
 SUBGRUPOS_SEM_DENOMINADOR_POPULACIONAL: frozenset[str] = frozenset(
     sg.texto for sg in SUBGRUPOS_CATALOGO if not sg.tem_denominador_populacional
 )
-GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL: frozenset[str] = frozenset({"bairro", "bairro_municipio"})
+GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL: frozenset[str] = GRANULARIDADES_BAIRRO
 EXCLUSOES_METRICA_SUBGRUPO: dict[str, frozenset[str]] = {
     "proporção de internações em UTI": frozenset(
         sg.texto for sg in SUBGRUPOS_CATALOGO if "proporção de internações em UTI" in sg.bloqueia_metricas
@@ -467,24 +487,33 @@ EXCLUSOES_METRICA_SUBGRUPO: dict[str, frozenset[str]] = {
         sg.texto for sg in SUBGRUPOS_CATALOGO if sg.faixa_etaria_estreita
     ),
 }
+_EXCLUSOES_SINAN_BASE: frozenset[str] = (
+    frozenset(_METRICAS_INTERNACAO)
+    | frozenset(_METRICAS_COLETA_LAB)
+    | frozenset({"excesso de internações respiratórias"})
+)
 EXCLUSOES_METRICA_POR_GRUPO_SINDROMICO: dict[str, frozenset[str]] = {
     "arbovirose": frozenset({"excesso de internações respiratórias", "proporção de internações em UTI"}),
-    "imunoprevenivel": frozenset({"excesso de internações respiratórias", "proporção de internações em UTI"}),
-    "cronico_infeccioso": frozenset(
-        {"excesso de internações respiratórias", "proporção de internações em UTI", "taxa de positividade em RT-PCR"}
-    ),
-    "zoonose": frozenset(
-        {"excesso de internações respiratórias", "proporção de internações em UTI", "taxa de positividade em RT-PCR"}
-    ),
-    "hepatico": frozenset(
-        {"excesso de internações respiratórias", "proporção de internações em UTI", "taxa de positividade em RT-PCR"}
-    ),
+    "imunoprevenivel": _EXCLUSOES_SINAN_BASE,
+    "cronico_infeccioso": _EXCLUSOES_SINAN_BASE | frozenset({"taxa de positividade em RT-PCR"}),
+    "zoonose": _EXCLUSOES_SINAN_BASE | frozenset({"taxa de positividade em RT-PCR"}),
+    "hepatico": _EXCLUSOES_SINAN_BASE | frozenset({"taxa de positividade em RT-PCR"}),
 }
 EXCLUSOES_METRICA_POR_AGRAVO: dict[str, frozenset[str]] = {
-    "rubéola": frozenset(_METRICAS_INTERNACAO),
-    "hanseníase": frozenset(_METRICAS_INTERNACAO) | {"taxa de positividade em RT-PCR"},
-    "Zika": frozenset(_METRICAS_INTERNACAO) | {"taxa de positividade em RT-PCR"},
+    "rubéola": _EXCLUSOES_SINAN_BASE,
+    "hanseníase": _EXCLUSOES_SINAN_BASE | frozenset({"taxa de positividade em RT-PCR"}),
+    "Zika": _EXCLUSOES_SINAN_BASE | frozenset({"taxa de positividade em RT-PCR"}),
+    "febre amarela": _EXCLUSOES_SINAN_BASE,
 }
+
+
+def _validar_vigencia_subgrupo(sg: SubgrupoCatalogo, inicio_periodo: date | None) -> str | None:
+    if sg.inicio_vigencia is not None and inicio_periodo is not None and inicio_periodo < sg.inicio_vigencia:
+        return (
+            f"subgrupo {sg.texto!r} anacrônico para data de início {inicio_periodo.isoformat()} "
+            f"(início da vigência: {sg.inicio_vigencia.isoformat()})"
+        )
+    return None
 
 
 def _validar_subgrupo_compat(
@@ -497,11 +526,9 @@ def _validar_subgrupo_compat(
     sg = SUBGRUPOS_POR_TEXTO.get(subgrupo)
     if subgrupo not in perfil.subgrupos_compativeis or sg is None:
         return False, f"subgrupo {subgrupo!r} incompatível com agravo {perfil.nome!r}"
-    if sg.inicio_vigencia is not None and inicio_periodo is not None and inicio_periodo < sg.inicio_vigencia:
-        return False, (
-            f"subgrupo {subgrupo!r} anacrônico para data de início {inicio_periodo.isoformat()} "
-            f"(início da vigência: {sg.inicio_vigencia.isoformat()})"
-        )
+    erro_vig = _validar_vigencia_subgrupo(sg, inicio_periodo)
+    if erro_vig is not None:
+        return False, erro_vig
     if metrica in sg.bloqueia_metricas or subgrupo in EXCLUSOES_METRICA_SUBGRUPO.get(metrica, frozenset()):
         return False, f"redundância métrica×subgrupo: {metrica!r} com {subgrupo!r}"
     if metrica == "distribuição por faixa etária" and sg.faixa_etaria_estreita:
@@ -519,7 +546,7 @@ def combinacao_executar_compativel(
     granularidade_local: str | None = None,
     inicio_periodo: date | None = None,
 ) -> tuple[bool, str | None]:
-    """Valida compatibilidade epidemiológica e de denominador em ``executar``."""
+    """Valida compatibilidade epidemiológica, de schema e de denominador em ``executar``."""
     perfil = AGRAVOS_POR_NOME.get(agravo)
     if perfil is None:
         return False, f"agravo desconhecido: {agravo!r}"
@@ -529,6 +556,8 @@ def combinacao_executar_compativel(
         return False, f"métrica {metrica!r} incompatível com agravo {agravo!r}"
     if granularidade_local in GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL and metrica in METRICAS_TAXA_POPULACIONAL:
         return False, f"taxa populacional {metrica!r} sem denominador em {granularidade_local!r}"
+    if agravo in AGRAVOS_SEM_BAIRRO_EXPORT and granularidade_local in GRANULARIDADES_BAIRRO:
+        return False, f"granularidade {granularidade_local!r} indisponível no export de {agravo!r} (sem NM_BAIRRO)"
     if subgrupo is not None:
         return _validar_subgrupo_compat(perfil, metrica, subgrupo, inicio_periodo=inicio_periodo)
     return True, None
@@ -761,7 +790,7 @@ def _indexar_estratos_localidades(
         b_mun: dict[str, dict[str, list[LocalidadeCatalogo]]] = defaultdict(lambda: defaultdict(list))
         for loc in locs_est:
             por_gran[loc.granularidade].append(loc)
-            if loc.granularidade in {"bairro", "bairro_municipio"} and loc.municipio_pai:
+            if loc.granularidade in GRANULARIDADES_BAIRRO and loc.municipio_pai:
                 b_mun[loc.granularidade][loc.municipio_pai].append(loc)
         estratos[p_est] = {g: tuple(v) for g, v in por_gran.items()}
         bairros_por_mun[p_est] = {g: {m: tuple(bs) for m, bs in mp.items()} for g, mp in b_mun.items()}
@@ -815,14 +844,23 @@ def __getattr__(nome: str) -> Any:
     raise AttributeError(f"módulo {__name__!r} não possui atributo {nome!r}")
 
 
-def sortear_local_estratificado(papel: str, rng: random.Random) -> LocalidadeCatalogo:
+def sortear_local_estratificado(
+    papel: str,
+    rng: random.Random,
+    *,
+    permitir_bairro: bool = True,
+) -> LocalidadeCatalogo:
     """Sorteia localidade com estratificação por granularidade e uniformidade sobre municípios."""
     estado = _estado_ibge_lazy()
     por_gran = estado["estratos"][papel]
-    pesos = {g: w for g, w in _PESOS_GRANULARIDADE_LOCAL.items() if por_gran.get(g)}
+    pesos = {
+        g: w
+        for g, w in _PESOS_GRANULARIDADE_LOCAL.items()
+        if por_gran.get(g) and (permitir_bairro or g not in GRANULARIDADES_BAIRRO)
+    }
     granularidades = list(pesos)
     gran_escolhida = rng.choices(granularidades, weights=[pesos[g] for g in granularidades], k=1)[0]
-    if gran_escolhida in {"bairro", "bairro_municipio"}:
+    if gran_escolhida in GRANULARIDADES_BAIRRO:
         por_mun = estado["bairros_por_mun"][papel][gran_escolhida]
         muns = tuple(por_mun)
         if muns:
@@ -1567,6 +1605,30 @@ def _validar_parametros_basicos(papel: str, decisao: str, densidade: str) -> Non
         raise ValueError(f"densidade de slots inválida: {densidade!r}")
 
 
+def _extrair_inicio_periodo_slots(
+    per_dict: Any,
+    papel: str,
+    *,
+    periodo_texto: Any = None,
+) -> date | None:
+    """Extrai ``periodo_canonico.inicio`` (fail-loud se corrompido), texto de período ou ``env.fim``."""
+    if per_dict is not None:
+        if not isinstance(per_dict, dict):
+            raise ValueError(f"periodo_canonico deve ser dict, recebido {type(per_dict).__name__}")
+        ini_raw = per_dict.get("inicio")
+        if ini_raw is not None:
+            try:
+                return date.fromisoformat(str(ini_raw))
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"periodo_canonico.inicio inválido: {ini_raw!r}") from exc
+    if isinstance(periodo_texto, str) and periodo_texto.strip():
+        inferido = inferir_inicio_periodo_texto(periodo_texto)
+        if inferido is not None:
+            return inferido
+    env = ENVELOPES_TEMPORAIS_POR_PAPEL.get(papel)
+    return env.fim if env is not None else None
+
+
 def _identificar_agravos_compativeis(secao: str, capitulo: str, texto: str) -> tuple[str, ...]:
     cabecalho = f"{capitulo} {secao}".lower()
     casados_cab = [
@@ -1839,12 +1901,23 @@ def _preencher_slots_documental(
     return slots, novo_cursor
 
 
-def _resolver_local_papel(papel: str, local_forcado: str | None, rng: random.Random) -> LocalidadeCatalogo:
+def _resolver_local_papel(
+    papel: str,
+    local_forcado: str | None,
+    rng: random.Random,
+    *,
+    agravo: str | None = None,
+) -> LocalidadeCatalogo:
+    permitir_bairro = agravo not in AGRAVOS_SEM_BAIRRO_EXPORT
     if local_forcado is not None:
-        loc = _estado_ibge_lazy()["por_nome_e_papel"][papel].get(local_forcado)
+        por_nome = _estado_ibge_lazy()["por_nome_e_papel"][papel]
+        loc = por_nome.get(local_forcado)
         if loc is not None:
-            return loc
-    return sortear_local_estratificado(papel, rng)
+            if permitir_bairro or loc.granularidade not in GRANULARIDADES_BAIRRO:
+                return loc
+            if loc.municipio_pai and loc.municipio_pai in por_nome:
+                return por_nome[loc.municipio_pai]
+    return sortear_local_estratificado(papel, rng, permitir_bairro=permitir_bairro)
 
 
 def _resolver_periodo_para_slot(
@@ -1873,9 +1946,12 @@ def _sortear_subgrupo_dois_estagios(
     rng: random.Random,
     *,
     inicio_periodo: date | None = None,
+    apenas_camada_comum: bool = False,
 ) -> str | None:
     por_dim: dict[str, list[SubgrupoCatalogo]] = defaultdict(list)
     for sg in SUBGRUPOS_CATALOGO:
+        if apenas_camada_comum and sg.camada != "A_comum":
+            continue
         if agravo not in sg.escopo_agravos:
             continue
         ok, _ = combinacao_executar_compativel(
@@ -1908,13 +1984,16 @@ def _escolher_metrica_subgrupo_compat(
     *,
     metrica_forcada: str | None = None,
     inicio_periodo: date | None = None,
+    apenas_camada_comum: bool = False,
 ) -> tuple[str, str | None]:
     mets = [
         m for m in perfil.metricas_compativeis
         if combinacao_executar_compativel(
             perfil.nome, m, granularidade_local=gran_local, inicio_periodo=inicio_periodo,
         )[0]
-    ] or list(perfil.metricas_compativeis)
+    ]
+    if not mets:
+        raise ValueError(f"nenhuma métrica compatível para agravo={perfil.nome!r}, granularidade={gran_local!r}")
     if metrica_forcada is not None and metrica_forcada in mets:
         mets = [metrica_forcada]
     if not incluir_subgrupo:
@@ -1923,7 +2002,8 @@ def _escolher_metrica_subgrupo_compat(
         m
         for m in mets
         if any(
-            combinacao_executar_compativel(
+            (not apenas_camada_comum or SUBGRUPOS_POR_TEXTO[s].camada == "A_comum")
+            and combinacao_executar_compativel(
                 perfil.nome, m, subgrupo=s, granularidade_local=gran_local, inicio_periodo=inicio_periodo,
             )[0]
             for s in perfil.subgrupos_compativeis
@@ -1931,15 +2011,19 @@ def _escolher_metrica_subgrupo_compat(
     ]
     met = rng.choice(mets_com_sub or mets)
     sub = _sortear_subgrupo_dois_estagios(
-        perfil.nome, met, gran_local, rng, inicio_periodo=inicio_periodo,
+        perfil.nome,
+        met,
+        gran_local,
+        rng,
+        inicio_periodo=inicio_periodo,
+        apenas_camada_comum=apenas_camada_comum,
     )
-    cands_sub = [
-        s for s in perfil.subgrupos_compativeis
-        if combinacao_executar_compativel(
-            perfil.nome, met, subgrupo=s, granularidade_local=gran_local, inicio_periodo=inicio_periodo,
-        )[0]
-    ] or list(perfil.subgrupos_compativeis)
-    return met, (sub if sub is not None else rng.choice(cands_sub))
+    if sub is None:
+        raise ValueError(
+            f"nenhum subgrupo compatível para agravo={perfil.nome!r}, metrica={met!r}, "
+            f"granularidade={gran_local!r}, inicio_periodo={inicio_periodo}",
+        )
+    return met, sub
 
 
 def _preencher_slots_executar(
@@ -1953,20 +2037,13 @@ def _preencher_slots_executar(
     periodo_canonico_forcado: PeriodoCanonico | None = None,
     metrica_forcada: str | None = None,
 ) -> dict[str, Any]:
-    loc = _resolver_local_papel(papel, local_forcado, rng)
+    loc = _resolver_local_papel(papel, local_forcado, rng, agravo=perfil.nome)
     per_txt, data_ref_iso, per_dict = _resolver_periodo_para_slot(
         papel, periodo_forcado, periodo_canonico_forcado, rng,
     )
     incluir_local = densidade in {"media", "completa", "eliptica_historico"}
     gran_local = loc.granularidade if incluir_local else None
-    ini_data: date | None = None
-    if isinstance(per_dict, dict) and per_dict.get("inicio"):
-        try:
-            ini_data = date.fromisoformat(str(per_dict["inicio"]))
-        except (ValueError, TypeError):
-            pass
-    elif papel in ENVELOPES_TEMPORAIS_POR_PAPEL:
-        ini_data = ENVELOPES_TEMPORAIS_POR_PAPEL[papel].inicio
+    ini_data = _extrair_inicio_periodo_slots(per_dict, papel, periodo_texto=per_txt)
     met, sub = _escolher_metrica_subgrupo_compat(
         perfil,
         gran_local,
@@ -2015,33 +2092,30 @@ def _preencher_slots_clarificar(
         if filtrados:
             motivos_elig = filtrados
     mot = rng.choice(motivos_elig)
-    loc = _resolver_local_papel(papel, local_forcado, rng)
+    loc = _resolver_local_papel(papel, local_forcado, rng, agravo=perfil.nome)
     per_txt, data_ref_iso, per_dict = _resolver_periodo_para_slot(
         papel, periodo_forcado, periodo_canonico_forcado, rng,
     )
     gran_eff = loc.granularidade if ("local" in slots_exec and mot.slot_alvo != "local") else None
-    ini_data_clar: date | None = None
-    if isinstance(per_dict, dict) and per_dict.get("inicio"):
-        try:
-            ini_data_clar = date.fromisoformat(str(per_dict["inicio"]))
-        except (ValueError, TypeError):
-            pass
-    elif papel in ENVELOPES_TEMPORAIS_POR_PAPEL:
-        ini_data_clar = ENVELOPES_TEMPORAIS_POR_PAPEL[papel].inicio
+    per_vigencia = None if mot.slot_alvo == "periodo" else per_dict
+    per_texto_vig = None if mot.slot_alvo == "periodo" else per_txt
+    ini_data_clar = _extrair_inicio_periodo_slots(per_vigencia, papel, periodo_texto=per_texto_vig)
+    precisa_sub = densidade == "completa" and mot.slot_alvo != "subgrupo"
     met, sub = _escolher_metrica_subgrupo_compat(
         perfil,
         gran_eff,
-        densidade == "completa",
+        precisa_sub,
         rng,
         metrica_forcada=metrica_forcada,
         inicio_periodo=ini_data_clar,
+        apenas_camada_comum=(mot.slot_alvo == "agravo"),
     )
-    valores_candidatos = {
+    valores_candidatos: dict[str, Any] = {
         "agravo": perfil.nome,
         "metrica": met,
         "local": loc.nome,
         "periodo": per_txt,
-        "subgrupo": sub or rng.choice(perfil.subgrupos_compativeis),
+        "subgrupo": sub,
     }
     slots: dict[str, Any] = {
         "decisao": "clarificar",
@@ -2113,7 +2187,7 @@ def _preencher_slots_ood(
     if cat.requer_agravo:
         slots["agravo"] = perfil.nome
     if decisao == "nao_respondível" and densidade == "completa":
-        loc = _resolver_local_papel(papel, local_forcado, rng)
+        loc = _resolver_local_papel(papel, local_forcado, rng, agravo=(perfil.nome if cat.requer_agravo else None))
         slots["local"] = loc.nome
         slots["granularidade_local"] = loc.granularidade
     return slots
@@ -2129,7 +2203,82 @@ def _validar_intencao_k5(slots: dict[str, Any], decisao: str) -> None:
             raise ValueError(f"atributo proibido para {decisao}: {atr!r}")
 
 
-def _validar_slots_clarificar(slots: dict[str, Any], densidade: str) -> None:
+def _validar_slots_documental(slots: dict[str, Any], papel: str) -> None:
+    anc = slots.get("ancora_manual")
+    if not isinstance(anc, dict) or not anc.get("ancora_id"):
+        raise ValueError("blueprint documental sem âncora documental tipada")
+    if anc.get("papel_destino") != papel:
+        raise ValueError(
+            f"âncora documental alocada em {anc.get('papel_destino')!r} usada em {papel!r}",
+        )
+
+
+def _validar_slots_executar(slots: dict[str, Any], papel: str) -> None:
+    sub = slots.get("subgrupo")
+    gran = slots.get("granularidade_local")
+    ini_p = _extrair_inicio_periodo_slots(
+        slots.get("periodo_canonico"),
+        papel,
+        periodo_texto=slots.get("periodo"),
+    )
+    ok, motivo = combinacao_executar_compativel(
+        str(slots.get("agravo", "")),
+        str(slots.get("metrica", "")),
+        subgrupo=(str(sub) if sub is not None else None),
+        granularidade_local=(str(gran) if gran is not None else None),
+        inicio_periodo=ini_p,
+    )
+    if not ok:
+        raise ValueError(motivo or "combinação inválida em executar")
+
+
+def _validar_subgrupo_em_clarificar(slots: dict[str, Any], papel: str) -> None:
+    sub = slots.get("subgrupo")
+    if sub is None:
+        return
+    sub_str = str(sub)
+    sg = SUBGRUPOS_POR_TEXTO.get(sub_str)
+    if sg is None:
+        raise ValueError(f"subgrupo desconhecido em clarificar: {sub_str!r}")
+    if slots.get("slot_ausente_ou_ambiguo") == "agravo" and sg.camada != "A_comum":
+        raise ValueError(
+            f"subgrupo {sub_str!r} da camada {sg.camada!r} incompatível com agravo omitido/ambíguo em clarificar",
+        )
+    ini_p = _extrair_inicio_periodo_slots(
+        slots.get("periodo_canonico"),
+        papel,
+        periodo_texto=slots.get("periodo"),
+    )
+    erro_vig = _validar_vigencia_subgrupo(sg, ini_p)
+    if erro_vig is not None:
+        raise ValueError(erro_vig)
+    agravo = slots.get("agravo")
+    if agravo is not None and str(agravo) not in sg.escopo_agravos:
+        raise ValueError(f"subgrupo {sub_str!r} incompatível com agravo {agravo!r} em clarificar")
+    metrica = slots.get("metrica")
+    if metrica is not None:
+        met_str = str(metrica)
+        if met_str in sg.bloqueia_metricas or sub_str in EXCLUSOES_METRICA_SUBGRUPO.get(met_str, frozenset()):
+            raise ValueError(f"redundância métrica×subgrupo em clarificar: {met_str!r} com {sub_str!r}")
+        if met_str == "distribuição por faixa etária" and sg.faixa_etaria_estreita:
+            raise ValueError(f"redundância distribuição etária×faixa estreita em clarificar: {sub_str!r}")
+        if met_str in METRICAS_TAXA_POPULACIONAL and not sg.tem_denominador_populacional:
+            raise ValueError(f"taxa {met_str!r} sem denominador populacional para subgrupo {sub_str!r} em clarificar")
+
+
+def _validar_local_em_clarificar(slots: dict[str, Any]) -> None:
+    agravo = slots.get("agravo")
+    gran = slots.get("granularidade_local")
+    metrica = slots.get("metrica")
+    if gran in GRANULARIDADES_SEM_DENOMINADOR_POPULACIONAL and metrica in METRICAS_TAXA_POPULACIONAL:
+        raise ValueError(f"taxa populacional {metrica!r} sem denominador em {gran!r} em clarificar")
+    if agravo is not None and str(agravo) in AGRAVOS_SEM_BAIRRO_EXPORT and gran in GRANULARIDADES_BAIRRO:
+        raise ValueError(
+            f"granularidade {gran!r} indisponível no export de {agravo!r} em clarificar (sem NM_BAIRRO)",
+        )
+
+
+def _validar_slots_clarificar(slots: dict[str, Any], densidade: str, papel: str) -> None:
     tipo = str(slots.get("tipo_ambiguidade", ""))
     if tipo not in TIPOS_AMBIGUIDADE_CLARIFICAR:
         raise ValueError(f"tipo_ambiguidade inválido em clarificar: {tipo!r}")
@@ -2139,6 +2288,25 @@ def _validar_slots_clarificar(slots: dict[str, Any], densidade: str) -> None:
         raise ValueError(f"slot_ausente_ou_ambiguo {ausente!r} não é exercido em executar/{densidade}")
     if ausente in slots and slots[ausente] is not None:
         raise ValueError(f"clarificar preencheu o próprio atributo ausente/ambíguo: {ausente!r}")
+    _validar_subgrupo_em_clarificar(slots, papel)
+    _validar_local_em_clarificar(slots)
+    if slots.get("agravo") is not None and slots.get("metrica") is not None:
+        sub_c = slots.get("subgrupo")
+        gran_c = slots.get("granularidade_local")
+        ini_c = _extrair_inicio_periodo_slots(
+            slots.get("periodo_canonico"),
+            papel,
+            periodo_texto=slots.get("periodo"),
+        )
+        ok_c, mot_c = combinacao_executar_compativel(
+            str(slots["agravo"]),
+            str(slots["metrica"]),
+            subgrupo=(str(sub_c) if sub_c is not None else None),
+            granularidade_local=(str(gran_c) if gran_c is not None else None),
+            inicio_periodo=ini_c,
+        )
+        if not ok_c:
+            raise ValueError(mot_c or "combinação incompatível em clarificar")
     conjuntos_exec_todos = {frozenset(v) for v in _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE.values()}
     preenchidos_ent = frozenset(
         k for k in ("agravo", "metrica", "local", "periodo", "subgrupo") if slots.get(k) is not None
@@ -2160,6 +2328,16 @@ def _validar_slots_clarificar(slots: dict[str, Any], densidade: str) -> None:
         raise ValueError("n_interpretacoes inconsistente com leituras_possiveis")
 
 
+def _validar_slots_ood(slots: dict[str, Any], decisao: str, papel: str, ano_eff: int) -> None:
+    chave_mot = "motivo_impossivel" if decisao == "nao_respondível" else "motivo_fora_escopo"
+    cod = str(slots.get(chave_mot, ""))
+    cat = CATEGORIAS_OOD_POR_CODIGO.get(cod)
+    if cat is None or cat.decisao_alvo != decisao or papel not in cat.papeis_autorizados:
+        raise ValueError(f"categoria OOD inválida para papel={papel!r}, decisao={decisao!r}: {cod!r}")
+    if int(slots.get("ano_referencia", ano_eff)) != ano_eff:
+        raise ValueError("ano_referencia inconsistente no slot OOD")
+
+
 class ValidadoresRecursos:
     """Validadores semânticos estritos para garantir consistência antes da realização LLM."""
 
@@ -2172,49 +2350,13 @@ class ValidadoresRecursos:
         ano_eff = ano_referencia if ano_referencia is not None else ENVELOPES_TEMPORAIS_POR_PAPEL[papel].data_referencia.year
 
         if decisao == "documental":
-            anc = slots.get("ancora_manual")
-            if not isinstance(anc, dict) or not anc.get("ancora_id"):
-                raise ValueError("blueprint documental sem âncora documental tipada")
-            if anc.get("papel_destino") != papel:
-                raise ValueError(
-                    f"âncora documental alocada em {anc.get('papel_destino')!r} usada em {papel!r}",
-                )
-            return
-
-        if decisao == "executar":
-            sub = slots.get("subgrupo")
-            gran = slots.get("granularidade_local")
-            ini_p = None
-            p_can = slots.get("periodo_canonico")
-            if isinstance(p_can, dict) and p_can.get("inicio"):
-                try:
-                    ini_p = date.fromisoformat(str(p_can["inicio"]))
-                except (ValueError, TypeError):
-                    pass
-            elif papel in ENVELOPES_TEMPORAIS_POR_PAPEL:
-                ini_p = ENVELOPES_TEMPORAIS_POR_PAPEL[papel].inicio
-            ok, motivo = combinacao_executar_compativel(
-                str(slots.get("agravo", "")),
-                str(slots.get("metrica", "")),
-                subgrupo=(str(sub) if sub is not None else None),
-                granularidade_local=(str(gran) if gran is not None else None),
-                inicio_periodo=ini_p,
-            )
-            if not ok:
-                raise ValueError(motivo or "combinação inválida em executar")
-            return
-
-        if decisao == "clarificar":
-            _validar_slots_clarificar(slots, densidade)
-            return
-
-        chave_mot = "motivo_impossivel" if decisao == "nao_respondível" else "motivo_fora_escopo"
-        cod = str(slots.get(chave_mot, ""))
-        cat = CATEGORIAS_OOD_POR_CODIGO.get(cod)
-        if cat is None or cat.decisao_alvo != decisao or papel not in cat.papeis_autorizados:
-            raise ValueError(f"categoria OOD inválida para papel={papel!r}, decisao={decisao!r}: {cod!r}")
-        if int(slots.get("ano_referencia", ano_eff)) != ano_eff:
-            raise ValueError("ano_referencia inconsistente no slot OOD")
+            _validar_slots_documental(slots, papel)
+        elif decisao == "executar":
+            _validar_slots_executar(slots, papel)
+        elif decisao == "clarificar":
+            _validar_slots_clarificar(slots, densidade, papel)
+        else:
+            _validar_slots_ood(slots, decisao, papel, ano_eff)
 
     @staticmethod
     def construir_contexto_operacional(

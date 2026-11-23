@@ -17,6 +17,7 @@ from .particoes_nlu_v7 import DECISOES_K5
 from .recursos_blueprint_v7 import (
     AGRAVOS_CATALOGO,
     AGRAVOS_POR_NOME,
+    AGRAVOS_SEM_BAIRRO_EXPORT,
     DENSIDADES_SLOTS,
     ESTILOS_SUPERFICIE,
     MODOS_RELACAO_DISCURSO,
@@ -771,7 +772,8 @@ def _construir_reserva_par(
     proibir_rev = eh_doc and bool(deps) and not any(0 < len(d) < 2 for d in deps)
     eh_rev = _sortear_reversa(ar, any(deps), modo_relacao, taxa_arestas_reversas, rng, proibir=proibir_rev)
     agravos_pool = agravos_doc_disp if eh_doc else list(AGRAVOS_CATALOGO)
-    loc_obj = sortear_local_estratificado(papel, rng)
+    permitir_bairro_par = any(ag not in AGRAVOS_SEM_BAIRRO_EXPORT for ag in agravos_pool)
+    loc_obj = sortear_local_estratificado(papel, rng, permitir_bairro=permitir_bairro_par)
     gran_ef = loc_obj.granularidade if dens != "minima" else None
     agravo_par, metrica_par = _escolher_agravo_metrica_par(agravos_pool, contador, gran_ef, rng)
     ordens = _aplicar_ordem_discurso(ar, deps, eh_rev, rng=None, proibir_filho_convergente=eh_doc)

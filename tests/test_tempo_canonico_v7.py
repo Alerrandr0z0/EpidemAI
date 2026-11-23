@@ -249,3 +249,23 @@ def test_ponderacao_trimestre_semestre_e_envelope_curto() -> None:
     for papel in ENVELOPES_TEMPORAIS_POR_PAPEL:
         p = sortear_periodo_canonico(papel, random.Random(1), formato="trimestre_semestre")
         assert validar_datas_texto_envelope(p.texto, papel) is None
+
+
+def test_se_crase_e_inferir_inicio_periodo_texto() -> None:
+    from datetime import date
+    from dataset_analitico.tempo_canonico_v7 import inferir_inicio_periodo_texto
+
+    assert validar_datas_texto_envelope("Notificações das SE 05 às 08 de 2024 em RO", "dev_interno") is None
+    assert validar_datas_texto_envelope("Dados da SE 05 à SE 08 de 2024 em MA", "dev_interno") is None
+    assert validar_datas_texto_envelope("Notificações das SE 05 às 08 de 2022", "dev_interno") is not None
+
+    assert inferir_inicio_periodo_texto("entre as SE 05 e 08 de 2024") == date(2024, 1, 28)
+    assert inferir_inicio_periodo_texto("SE 02 a 05 de 2021") == date(2021, 1, 10)
+    assert inferir_inicio_periodo_texto("de 17/01/2024 a 15/02/2024") == date(2024, 1, 17)
+    assert inferir_inicio_periodo_texto("2º trimestre de 2023") == date(2023, 4, 1)
+    assert inferir_inicio_periodo_texto("2º semestre de 2022") == date(2022, 7, 1)
+    assert inferir_inicio_periodo_texto("março de 2022") == date(2022, 3, 1)
+    assert inferir_inicio_periodo_texto("agosto a novembro de 2023") == date(2023, 8, 1)
+    assert inferir_inicio_periodo_texto("ao longo de 2021") == date(2021, 1, 1)
+    assert inferir_inicio_periodo_texto("nos últimos 30 dias") is None
+    assert inferir_inicio_periodo_texto("") is None

@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import date
 import errno
 import hashlib
 import json
@@ -103,6 +104,9 @@ class ConfigValidacaoRealizacao:
     checar_modo_relacao_explicita: bool = False
     checar_anafora_implicita: bool = False
     checar_ordem_discurso: bool = False
+    checar_metarotulos_e_jargao: bool = False
+    checar_fidelidade_agravo_nao_executar: bool = False
+    checar_fidelidade_periodo: bool = False
     slots_presenca_obrigatoria: tuple[str, ...] = ("agravo",)
     slots_ausencia_clarificar: tuple[str, ...] = ("periodo", "agravo")
 
@@ -115,6 +119,9 @@ CONFIG_VALIDACAO_PILOTO = ConfigValidacaoRealizacao(
     checar_modo_relacao_explicita=True,
     checar_anafora_implicita=False,
     checar_ordem_discurso=True,
+    checar_metarotulos_e_jargao=True,
+    checar_fidelidade_agravo_nao_executar=True,
+    checar_fidelidade_periodo=True,
     slots_presenca_obrigatoria=("agravo", "metrica", "periodo", "local", "subgrupo"),
     slots_ausencia_clarificar=("periodo", "agravo", "local", "metrica", "subgrupo"),
 )
@@ -296,6 +303,38 @@ _RE_TEMPO_PRESENCA = re.compile(
     r"\b(?:20\d{2}|se \d{1,2}|semanas? epidemiologicas?|semanas?|meses|janeiro|fevereiro|marco|abril|maio|junho|julho|"
     r"agosto|setembro|outubro|novembro|dezembro|trimestre|semestre|bimestre|quadrimestre|ultim[oa]s?|passad[oa]s?|"
     r"ano anterior|anterior|corrente|atual|hoje|ontem)\b",
+)
+_RE_METAROTULO_OU_JARGAO_PROIBIDO = re.compile(
+    r"\b(?:sem recorte de periodo|sem recorte temporal|sem especificar(?: o| a)?|"
+    r"ainda em aberto|ainda nao definido|sem dizer se quer|"
+    r"previsao deterministica|deterministic[oa]s?)\b",
+)
+_AGRAVOS_RESPIRATORIOS_GRUPO: frozenset[str] = frozenset(
+    {"SRAG", "influenza A", "COVID-19", "vírus sincicial respiratório (VSR)"},
+)
+_MESES_NOMES_NORM: tuple[tuple[str, str], ...] = (
+    ("janeiro", "jan"),
+    ("fevereiro", "fev"),
+    ("marco", "mar"),
+    ("abril", "abr"),
+    ("maio", "mai"),
+    ("junho", "jun"),
+    ("julho", "jul"),
+    ("agosto", "ago"),
+    ("setembro", "set"),
+    ("outubro", "out"),
+    ("novembro", "nov"),
+    ("dezembro", "dez"),
+)
+_ORDINAIS_TEXTO: dict[int, tuple[str, ...]] = {
+    1: ("1", "1o", "primeiro", "q1"),
+    2: ("2", "2o", "segundo", "q2"),
+    3: ("3", "3o", "terceiro", "q3"),
+    4: ("4", "4o", "quarto", "q4"),
+}
+_RE_SE_NUMEROS = re.compile(
+    r"\b(?:se|semanas?\s+epidemiologicas?)\s*0*(\d{1,2})"
+    r"(?:\s*(?:a|e|ate|as?)\s*(?:(?:se|semanas?\s+epidemiologicas?)\s*)?0*(\d{1,2}))?\b",
 )
 
 
@@ -712,14 +751,29 @@ def _checar_pistas_em_norm(mapa: dict[str, tuple[str, ...]], valor: str, norm: s
     return pistas is None or any(re.search(p, norm) for p in pistas)
 
 
-def _checar_executar(
-    bp: BlueprintExemploV7,
-    comp: Any,
-    slots: dict[str, Any],
-    config: ConfigValidacaoRealizacao,
-    anotacao: Any,
-) -> str | None:
-    obrig = set(config.slots_presenca_obrigatoria)
+def _checar_metarotulos_e_jargao(anotacao: Any) -> str | None:
+    textos = [str(anotacao.entrada.pergunta), *(str(h) for h in anotacao.entrada.historico)]
+    for txt in textos:
+        if _RE_METAROTULO_OU_JARGAO_PROIBIDO.search(_normalizar_frase(txt)):
+            return "METAROTULO_OU_JARGAO_PROIBIDO"
+    return None
+
+
+def _checar_substituicao_agravo_span(span_txt: str, ag_esp: str) -> str | None:
+    perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
+    if perfil_esp is None or _texto_menciona_agravo(span_txt, perfil_esp.aliases_busca, ag_esp):
+        return None
+    for p in PERFIS_AGRAVOS:
+        if p.nome == ag_esp:
+            continue
+        if ag_esp in _AGRAVOS_RESPIRATORIOS_GRUPO and p.nome in _AGRAVOS_RESPIRATORIOS_GRUPO:
+            continue
+        if _texto_menciona_agravo(span_txt, p.aliases_busca, p.nome):
+            return "AGRAVO_DIVERGENTE_BLUEPRINT"
+    return None
+
+
+def _slots_herdados_componente(bp: BlueprintExemploV7, comp: Any) -> set[str]:
     mapa_bp_slots = {c.id: c.slots for c in bp.componentes}
     slots_herdados: set[str] = set()
     for dep in comp.depende_de:
@@ -732,6 +786,76 @@ def _checar_executar(
             slots_herdados.add("periodo")
         if pslots.get("subgrupo"):
             slots_herdados.add("subgrupo")
+    return slots_herdados
+
+
+def _mes_presente_no_texto(mes: int, raw: str, norm: str) -> bool:
+    nome, abrev = _MESES_NOMES_NORM[mes - 1]
+    if re.search(rf"\b(?:{nome}|{abrev})\b", norm):
+        return True
+    return bool(re.search(rf"(?:^|[/-])0?{mes}(?:[/-]|\b)", raw))
+
+
+def _checar_se_faixa_slot(p_txt_norm: str, norm: str) -> bool:
+    if not re.search(r"\b(?:se|semanas?)\b", norm):
+        return False
+    semanas = [int(g) for m in _RE_SE_NUMEROS.finditer(p_txt_norm) for g in m.groups() if g is not None]
+    return all(re.search(rf"\b0*{w}\b", norm) for w in semanas)
+
+
+def _checar_trim_sem_slot(p_txt_norm: str, norm: str) -> bool:
+    if "semestre" in p_txt_norm:
+        if not re.search(r"\bsemestres?\b", norm):
+            return False
+    elif not re.search(r"\b(?:trimestres?|tri|q[1-4])\b", norm):
+        return False
+    m_ord = re.search(r"\b([1-4])\b", p_txt_norm)
+    if not m_ord:
+        return True
+    ord_n = int(m_ord.group(1))
+    return any(re.search(rf"\b{tok}\b", norm) for tok in _ORDINAIS_TEXTO[ord_n])
+
+
+def _periodo_compativel_com_slot(p_can: dict[str, Any], raw: str, norm: str) -> bool:
+    fmt = str(p_can.get("formato", ""))
+    if fmt == "relativo":
+        return bool(_RE_PERIODO_RELATIVO_CLAR.search(norm) or re.search(r"\b(?:mes anterior|ano anterior|ultim[oa]s?|passad[oa])\b", norm))
+    try:
+        ini = date.fromisoformat(str(p_can["inicio"]))
+        fim = date.fromisoformat(str(p_can["fim"]))
+    except (KeyError, TypeError, ValueError):
+        return True
+    anos_aceitos = {str(ini.year), str(fim.year)}
+    if not any(re.search(rf"\b{a}\b", norm) for a in anos_aceitos):
+        return False
+    p_txt_norm = _normalizar_frase(str(p_can.get("texto", "")))
+    if fmt == "se_faixa":
+        return _checar_se_faixa_slot(p_txt_norm, norm)
+    if fmt == "trimestre_semestre":
+        return _checar_trim_sem_slot(p_txt_norm, norm)
+    if fmt == "mes_isolado":
+        return _mes_presente_no_texto(ini.month, raw, norm)
+    if fmt == "faixa_meses":
+        return _mes_presente_no_texto(ini.month, raw, norm) and _mes_presente_no_texto(fim.month, raw, norm)
+    if fmt == "dd_mm":
+        return bool(
+            re.search(rf"\b0*{ini.day}\b", norm)
+            and re.search(rf"\b0*{fim.day}\b", norm)
+            and _mes_presente_no_texto(ini.month, raw, norm)
+            and _mes_presente_no_texto(fim.month, raw, norm),
+        )
+    return True
+
+
+def _checar_executar(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    slots: dict[str, Any],
+    config: ConfigValidacaoRealizacao,
+    anotacao: Any,
+) -> str | None:
+    obrig = set(config.slots_presenca_obrigatoria)
+    slots_herdados = _slots_herdados_componente(bp, comp)
     slots_candidatos = {"metrica"} | ({"agravo", "periodo", "local", "subgrupo"} - slots_herdados)
     verificar = slots_candidatos & obrig
     raw, norm = _escopo_componente(bp, comp, anotacao)
@@ -745,6 +869,13 @@ def _checar_executar(
         return "SLOT_METRICA_AUSENTE_TEXTO"
     if "periodo" in verificar and (slots.get("periodo") or slots.get("periodo_canonico")) and not _tem_mencao_temporal(raw, norm):
         return "SLOT_PERIODO_AUSENTE_TEXTO"
+    if (
+        config.checar_fidelidade_periodo
+        and "periodo" not in slots_herdados
+        and isinstance(slots.get("periodo_canonico"), dict)
+        and not _periodo_compativel_com_slot(slots["periodo_canonico"], raw, norm)
+    ):
+        return "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
     if "local" in verificar and slots.get("local") and not _checar_local_presente(slots, norm):
         return "SLOT_LOCAL_AUSENTE_TEXTO"
     if "subgrupo" in verificar and slots.get("subgrupo") and not _checar_pistas_em_norm(_PISTAS_SUBGRUPO, str(slots["subgrupo"]), norm):
@@ -774,6 +905,27 @@ def _checar_clarificar_ausencia(
     return "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR" if (fn is not None and fn()) else None
 
 
+def _checar_fidelidade_agravo_componente(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    slots: dict[str, Any],
+    herdados: set[str],
+    anotacao: Any,
+) -> str | None:
+    if comp.decisao == "documental" or not slots.get("agravo"):
+        return None
+    ag_esp = str(slots["agravo"])
+    err_sub = _checar_substituicao_agravo_span(str(comp.trecho.texto), ag_esp)
+    if err_sub is not None:
+        return err_sub
+    if comp.decisao in {"clarificar", "nao_respondível", "fora_escopo"} and "agravo" not in herdados:
+        perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
+        raw, _ = _escopo_componente(bp, comp, anotacao)
+        if perfil_esp is not None and not _texto_menciona_agravo(raw, perfil_esp.aliases_busca, ag_esp):
+            return "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
+    return None
+
+
 def _checar_slots_pos_llm(
     bp: BlueprintExemploV7,
     anotacao: Any,
@@ -782,18 +934,29 @@ def _checar_slots_pos_llm(
     slots_por_id = {c.id: c.slots for c in bp.componentes}
     for comp in anotacao.componentes:
         slots = slots_por_id.get(comp.id, {})
+        herdados = _slots_herdados_componente(bp, comp)
+        if config.checar_fidelidade_agravo_nao_executar:
+            err_ag = _checar_fidelidade_agravo_componente(bp, comp, slots, herdados, anotacao)
+            if err_ag is not None:
+                return err_ag
         if comp.decisao == "executar" and config.checar_presenca_slots_executar:
             erro = _checar_executar(bp, comp, slots, config, anotacao)
             if erro is not None:
                 return erro
-        elif (
-            comp.decisao == "clarificar"
-            and config.checar_ausencia_slots_clarificar
-            and slots.get("tipo_ambiguidade") == "ausencia_slot"
-        ):
-            erro = _checar_clarificar_ausencia(bp, comp, slots, config, anotacao)
-            if erro is not None:
-                return erro
+        elif comp.decisao == "clarificar":
+            if config.checar_ausencia_slots_clarificar and slots.get("tipo_ambiguidade") == "ausencia_slot":
+                erro = _checar_clarificar_ausencia(bp, comp, slots, config, anotacao)
+                if erro is not None:
+                    return erro
+            if (
+                config.checar_fidelidade_periodo
+                and slots.get("slot_ausente_ou_ambiguo") != "periodo"
+                and "periodo" not in herdados
+                and isinstance(slots.get("periodo_canonico"), dict)
+            ):
+                raw_c, norm_c = _escopo_componente(bp, comp, anotacao)
+                if not _periodo_compativel_com_slot(slots["periodo_canonico"], raw_c, norm_c):
+                    return "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
     return None
 
 
@@ -802,6 +965,10 @@ def _checar_pos_alinhamento(bp: BlueprintExemploV7, anotacao: Any, config: Confi
         erro = _checar_ordem_discurso(bp, anotacao)
         if erro is not None:
             return erro
+    if config.checar_metarotulos_e_jargao:
+        erro_meta = _checar_metarotulos_e_jargao(anotacao)
+        if erro_meta is not None:
+            return erro_meta
     erro_modo = _checar_modo_relacao_estrutural(bp, anotacao, config)
     if erro_modo is not None:
         return erro_modo

@@ -1154,3 +1154,177 @@ def test_anacronismo_covid_reversa_dag_e_deduplicacao_evidencias() -> None:
     assert err_exec == "SLOT_PERIODO_AUSENTE_TEXTO"
 
 
+def test_blindagens_v119_par_arbovirose_metarotulo_agravo_e_periodo() -> None:
+    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.realizador_llm_v7 import CONFIG_VALIDACAO_PILOTO
+    from dataset_analitico.recursos_blueprint_v7 import AncoraDocumental
+
+    # 1. Par mínimo com pool exclusivamente de arbovirose não sorteia bairro nem levanta ValueError
+    anc_dengue = [
+        AncoraDocumental(
+            ancora_id=f"anc_d_{i}",
+            idx_paragrafo=900 + i,
+            fonte_id="gvs_v2_2024",
+            sha256_fonte="a" * 64,
+            secao="Dengue",
+            secao_canonica="dengue",
+            familia_documental=f"fam_d_{i}",
+            agravos_compativeis=("dengue",),
+            tema_documental="Dengue",
+            linha_inicio=10,
+            texto="Conduta técnica para investigação de óbitos por dengue.",
+            papel_destino="dev_interno",
+        )
+        for i in range(6)
+    ]
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps_dengue = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=anc_dengue, seed=77)
+    assert len(bps_dengue) == 150
+
+    def _bp_simples(
+        bid: str,
+        *,
+        decisao: str,
+        slots: dict[str, Any],
+        tem_historico: bool = False,
+        estilo: str = "coloquial_tecnico",
+    ) -> BlueprintExemploV7:
+        return BlueprintExemploV7(
+            blueprint_id=bid,
+            papel="dev_interno",
+            familia_id=f"fam_{bid}",
+            raiz_id=f"rz_{bid}",
+            template_id=f"tpl_{bid}",
+            cenario_canonico_id="cen_teste",
+            decisao_indice=decisao,
+            aridade=1,
+            topologia="unico",
+            estilo=estilo,
+            canal="chat_tecnico_vigilancia",
+            densidade_slots="media",
+            data_referencia="2024-03-23",
+            tem_preambulo=False,
+            tem_historico=tem_historico,
+            modo_relacao=None,
+            eh_ordem_reversa=False,
+            par_minimo_id=None,
+            origem_dado="v7_sintese_manual",
+            componentes=[
+                BlueprintComponenteV7(
+                    id="c0",
+                    decisao=decisao,
+                    depende_de=[],
+                    ordem_discurso=0,
+                    tem_anafora=False,
+                    slots=slots,
+                ),
+            ],
+        )
+
+    # 2. Bloqueio de meta-rótulos CLAMBER e jargão determinístico OOD
+    bp_clar = _bp_simples(
+        "bp_t_meta",
+        decisao="clarificar",
+        slots={
+            "decisao": "clarificar",
+            "tipo_ambiguidade": "ausencia_slot",
+            "motivo_ambiguo": "periodo_indefinido",
+            "slot_ausente_ou_ambiguo": "periodo",
+            "agravo": "dengue",
+            "metrica": "total absoluto de notificações",
+            "local": "Alagoas",
+        },
+    )
+    r_meta = processar_respostas_lote(
+        [{"blueprint_id": bp_clar.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|total de notificações de dengue em Alagoas sem recorte de período]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_clar.blueprint_id: bp_clar},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert "METAROTULO_OU_JARGAO_PROIBIDO" in r_meta["telemetria_estilo"]["motivos_por_estilo"][bp_clar.estilo]
+
+    bp_ood = _bp_simples(
+        "bp_t_jarg",
+        decisao="nao_respondível",
+        slots={
+            "decisao": "nao_respondível",
+            "agravo": "dengue",
+            "motivo_impossivel": "projecao_futura_deterministica",
+            "descricao_motivo": "previsão determinística exata de casos ou óbitos para 2028 sem série futura observada",
+        },
+    )
+    r_jarg = processar_respostas_lote(
+        [{"blueprint_id": bp_ood.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|Qual a previsão determinística de casos de dengue para 2028]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_ood.blueprint_id: bp_ood},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert "METAROTULO_OU_JARGAO_PROIBIDO" in r_jarg["telemetria_estilo"]["motivos_por_estilo"][bp_ood.estilo]
+
+    # 3. Bloqueio de substituição de agravo e liberação de elipse com histórico em não-executar
+    bp_fe = _bp_simples(
+        "bp_t_ag",
+        decisao="fora_escopo",
+        slots={"decisao": "fora_escopo", "agravo": "Zika", "motivo_fora_escopo": "nexo_causal_comprovacao"},
+        tem_historico=True,
+        estilo="indireto_eliptico_historico",
+    )
+    r_ag_div = processar_respostas_lote(
+        [{"blueprint_id": bp_fe.blueprint_id, "historico": ["Monitoramento de Zika no município."], "pergunta_marcada": "[[c0|Ateste se a tuberculose pulmonar causou diretamente o óbito]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_fe.blueprint_id: bp_fe},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert "AGRAVO_DIVERGENTE_BLUEPRINT" in r_ag_div["telemetria_estilo"]["motivos_por_estilo"][bp_fe.estilo]
+
+    r_ag_elip_ok = processar_respostas_lote(
+        [{"blueprint_id": bp_fe.blueprint_id, "historico": ["Monitoramento de Zika no município."], "pergunta_marcada": "[[c0|Ateste se esse agravo causou diretamente o óbito]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_fe.blueprint_id: bp_fe},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert len(r_ag_elip_ok["aprovados"]) == 1
+
+    # 4. Fidelidade temporal ao periodo_canonico (mes_isolado e se_faixa)
+    bp_mes = _bp_simples(
+        "bp_t_mes",
+        decisao="executar",
+        slots={
+            "decisao": "executar",
+            "agravo": "febre amarela",
+            "metrica": "número de óbitos confirmados",
+            "local": "Alagoas",
+            "periodo": "outubro de 2023",
+            "periodo_canonico": {"inicio": "2023-10-01", "fim": "2023-10-31", "formato": "mes_isolado", "texto": "outubro de 2023"},
+        },
+    )
+    r_mes_div = processar_respostas_lote(
+        [{"blueprint_id": bp_mes.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|Óbitos confirmados de febre amarela em Alagoas em fevereiro de 2024]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_mes.blueprint_id: bp_mes},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert "SLOT_PERIODO_DIVERGENTE_BLUEPRINT" in r_mes_div["telemetria_estilo"]["motivos_por_estilo"][bp_mes.estilo]
+
+    bp_se = _bp_simples(
+        "bp_t_se",
+        decisao="executar",
+        slots={
+            "decisao": "executar",
+            "agravo": "dengue",
+            "metrica": "número de óbitos confirmados",
+            "local": "Alagoas",
+            "periodo": "SE 38 a 39 de 2023",
+            "periodo_canonico": {"inicio": "2023-09-17", "fim": "2023-09-30", "formato": "se_faixa", "texto": "SE 38 a 39 de 2023"},
+        },
+    )
+    r_se_div = processar_respostas_lote(
+        [{"blueprint_id": bp_se.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|Óbitos confirmados de dengue em Alagoas no 4º trimestre de 2023]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_se.blueprint_id: bp_se},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert "SLOT_PERIODO_DIVERGENTE_BLUEPRINT" in r_se_div["telemetria_estilo"]["motivos_por_estilo"][bp_se.estilo]
+    r_se_ok = processar_respostas_lote(
+        [{"blueprint_id": bp_se.blueprint_id, "historico": [], "pergunta_marcada": "[[c0|Óbitos confirmados de dengue em Alagoas entre as SE 38 e 39 de 2023]]?", "evidencias_citadas": []}],
+        mapa_blueprints={bp_se.blueprint_id: bp_se},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert len(r_se_ok["aprovados"]) == 1
+
+

@@ -801,3 +801,137 @@ def test_revisoes_finais_ood_subgrupos_e_rng_isolado() -> None:
     rng_rep = random.Random(42)
     sub_2 = _sortear_subgrupo_dois_estagios("dengue", "taxa de positividade em RT-PCR", "municipio", rng_rep)
     assert sub_1 == sub_2
+
+
+def test_schema_export_bairro_clarificar_e_vigencia_periodo_texto() -> None:
+    from datetime import date
+    from dataset_analitico.recursos_blueprint_v7 import (
+        AGRAVOS_SEM_BAIRRO_EXPORT,
+        GRANULARIDADES_BAIRRO,
+        SUBGRUPOS_POR_TEXTO,
+    )
+
+    # 1. Arboviroses SINAN-Online bloqueadas em granularidade de bairro, preservando erro de denominador para taxas
+    for ag in ("dengue", "chikungunya", "Zika"):
+        assert ag in AGRAVOS_SEM_BAIRRO_EXPORT
+        for gran in GRANULARIDADES_BAIRRO:
+            ok_cnt, mot_cnt = combinacao_executar_compativel(
+                ag, "total absoluto de notificações", granularidade_local=gran,
+            )
+            assert not ok_cnt and "NM_BAIRRO" in str(mot_cnt)
+    ok_taxa_b, mot_taxa_b = combinacao_executar_compativel(
+        "dengue", "incidência acumulada", granularidade_local="bairro_municipio",
+    )
+    assert not ok_taxa_b and "denominador" in str(mot_taxa_b)
+
+    # 2. SINAN-NET sem mediana coleta/letalidade hospitalar; respiratorios + dengue/chik com ambas
+    for sinan_net in (
+        "hepatite A",
+        "hepatite B",
+        "sarampo",
+        "malária",
+        "tuberculose pulmonar",
+        "febre amarela",
+        "coqueluche",
+        "meningite meningocócica",
+        "leptospirose",
+    ):
+        mets = AGRAVOS_POR_NOME[sinan_net].metricas_compativeis
+        assert "mediana de dias entre sintomas e coleta" not in mets
+        assert "taxa de letalidade hospitalar" not in mets
+    for com_lab_hosp in ("SRAG", "influenza A", "COVID-19", "vírus sincicial respiratório (VSR)", "dengue", "chikungunya"):
+        mets = AGRAVOS_POR_NOME[com_lab_hosp].metricas_compativeis
+        assert "mediana de dias entre sintomas e coleta" in mets
+        assert "taxa de letalidade hospitalar" in mets
+
+    # 3. Vigência reinfecção COVID: bloqueada em 2020, liberada a partir de 2021
+    sg_reinf = "casos de possível reinfecção por COVID-19"
+    assert not combinacao_executar_compativel(
+        "COVID-19", "total absoluto de notificações", subgrupo=sg_reinf, inicio_periodo=date(2020, 12, 1),
+    )[0]
+    assert combinacao_executar_compativel(
+        "COVID-19", "total absoluto de notificações", subgrupo=sg_reinf, inicio_periodo=date(2021, 1, 10),
+    )[0]
+
+    # 4. Clarificar/completa nunca sorteia taxa populacional em bairro nem vaza agravo no subgrupo
+    for seed in range(300):
+        slots, _ = sortear_combinacao_slots(
+            papel="treino",
+            decisao="clarificar",
+            densidade="completa",
+            rng=random.Random(seed),
+            ancoras_manuais=[],
+            cursor_manual=0,
+        )
+        if slots.get("granularidade_local") in GRANULARIDADES_BAIRRO:
+            assert slots.get("metrica") not in {"incidência acumulada", "taxa de mortalidade por 100 mil habitantes"}
+        if slots.get("slot_ausente_ou_ambiguo") == "agravo" and slots.get("subgrupo"):
+            assert SUBGRUPOS_POR_TEXTO[slots["subgrupo"]].camada == "A_comum"
+
+    # 5. Validações estáticas de clarificar e fallback temporal por slots["periodo"]
+    with pytest.raises(ValueError, match="denominador"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {
+                "decisao": "clarificar",
+                "densidade_slots": "media",
+                "tipo_ambiguidade": "ausencia_slot",
+                "motivo_ambiguo": "agravo_omitido",
+                "slot_ausente_ou_ambiguo": "agravo",
+                "metrica": "incidência acumulada",
+                "local": "bairro Jardim Paulista",
+                "granularidade_local": "bairro",
+                "periodo": "março de 2022",
+            },
+            papel="treino",
+        )
+
+    with pytest.raises(ValueError, match="camada"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {
+                "decisao": "clarificar",
+                "densidade_slots": "completa",
+                "tipo_ambiguidade": "ausencia_slot",
+                "motivo_ambiguo": "agravo_omitido",
+                "slot_ausente_ou_ambiguo": "agravo",
+                "metrica": "total absoluto de notificações",
+                "local": "São Paulo",
+                "granularidade_local": "estado",
+                "periodo": "março de 2022",
+                "subgrupo": "casos de dengue com sinais de alarme",
+            },
+            papel="treino",
+        )
+
+    with pytest.raises(ValueError, match="anacrônico"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {
+                "decisao": "executar",
+                "densidade_slots": "completa",
+                "agravo": "COVID-19",
+                "metrica": "total absoluto de notificações",
+                "subgrupo": "pacientes com dose de reforço bivalente contra COVID-19",
+                "local": "São Paulo",
+                "periodo": "SE 02 a 05 de 2021",
+            },
+            papel="treino",
+        )
+
+    # Clarificar com slot_alvo='periodo': usa teto env.fim do papel
+    slots_clar_biv_ok = {
+        "decisao": "clarificar",
+        "densidade_slots": "completa",
+        "tipo_ambiguidade": "ausencia_slot",
+        "motivo_ambiguo": "periodo_indefinido",
+        "slot_ausente_ou_ambiguo": "periodo",
+        "agravo": "COVID-19",
+        "metrica": "total absoluto de notificações",
+        "local": "São Paulo",
+        "granularidade_local": "estado",
+        "subgrupo": "pacientes com dose de reforço bivalente contra COVID-19",
+    }
+    ValidadoresRecursos.validar_slots_semantica(slots_clar_biv_ok, papel="treino")
+    with pytest.raises(ValueError, match="anacrônico"):
+        ValidadoresRecursos.validar_slots_semantica(
+            {**slots_clar_biv_ok, "local": "Pernambuco"},
+            papel="dev_cal_limiares",
+        )
