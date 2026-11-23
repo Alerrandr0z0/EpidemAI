@@ -1364,3 +1364,161 @@ def test_periodo_numerico_mm_aaaa_com_espaco() -> None:
     )
 
 
+def test_catafora_agravo_ordem_reversa_e_protecao_troca() -> None:
+    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.realizador_llm_v7 import CONFIG_VALIDACAO_PILOTO, processar_respostas_lote
+
+    def _bp_catafora(*, eh_ordem_reversa: bool) -> BlueprintExemploV7:
+        return BlueprintExemploV7(
+            blueprint_id="bp_t_cat" if eh_ordem_reversa else "bp_t_dir",
+            papel="dev_interno",
+            familia_id="fam_t_cat",
+            raiz_id="rz_t_cat",
+            template_id="tpl_t_cat",
+            cenario_canonico_id="cen_t_cat",
+            decisao_indice="nao_respondível",
+            aridade=3,
+            topologia="convergente",
+            estilo="telegrafico_chat",
+            canal="whatsapp_plantao",
+            densidade_slots="media",
+            data_referencia="2024-03-23",
+            tem_preambulo=False,
+            tem_historico=False,
+            modo_relacao="explicita",
+            eh_ordem_reversa=eh_ordem_reversa,
+            par_minimo_id=None,
+            origem_dado="v7_sintese_manual",
+            componentes=[
+                BlueprintComponenteV7(
+                    id="c0",
+                    decisao="nao_respondível",
+                    depende_de=[],
+                    ordem_discurso=1 if eh_ordem_reversa else 0,
+                    tem_anafora=False,
+                    slots={
+                        "decisao": "nao_respondível",
+                        "motivo_impossivel": "populacao_oculta_nao_testada",
+                        "descricao_motivo": "casos assintomáticos não testados",
+                        "agravo": "sarampo",
+                    },
+                ),
+                BlueprintComponenteV7(
+                    id="c1",
+                    decisao="nao_respondível",
+                    depende_de=[],
+                    ordem_discurso=2 if eh_ordem_reversa else 1,
+                    tem_anafora=False,
+                    slots={
+                        "decisao": "nao_respondível",
+                        "motivo_impossivel": "projecao_futura_deterministica",
+                        "descricao_motivo": "estimativa exata de infectados para 2028",
+                        "agravo": "sarampo",
+                    },
+                ),
+                BlueprintComponenteV7(
+                    id="c2",
+                    decisao="executar",
+                    depende_de=["c0", "c1"],
+                    ordem_discurso=0 if eh_ordem_reversa else 2,
+                    tem_anafora=True,
+                    slots={
+                        "decisao": "executar",
+                        "agravo": "sarampo",
+                        "metrica": "número de óbitos confirmados",
+                        "periodo": "outubro de 2023",
+                        "periodo_canonico": {
+                            "inicio": "2023-10-01",
+                            "fim": "2023-10-31",
+                            "formato": "mes_isolado",
+                            "texto": "outubro de 2023",
+                        },
+                        "local": "bairro Vila Angélica, em Timon",
+                        "uf_local": "MA",
+                        "granularidade_local": "bairro_municipio",
+                    },
+                ),
+            ],
+        )
+
+    bp_rev = _bp_catafora(eh_ordem_reversa=True)
+
+    # 1. Ordem reversa válida: c2 (primeiro no discurso) explicita sarampo; c0 e c1 seguem por catáfora
+    r_ok = processar_respostas_lote(
+        [
+            {
+                "blueprint_id": bp_rev.blueprint_id,
+                "historico": [],
+                "pergunta_marcada": (
+                    "[[c2|óbitos confirmados por sarampo no bairro Vila Angélica em Timon em outubro de 2023]], "
+                    "considerando [[c0|infectados assintomáticos que não foram testados]] e "
+                    "[[c1|o número exato de casos previstos para 2028]]."
+                ),
+                "evidencias_citadas": [],
+            },
+        ],
+        mapa_blueprints={bp_rev.blueprint_id: bp_rev},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert len(r_ok["aprovados"]) == 1
+
+    # 2. Mesmo em ordem reversa, troca de agravo em c0 continua bloqueada
+    r_troca = processar_respostas_lote(
+        [
+            {
+                "blueprint_id": bp_rev.blueprint_id,
+                "historico": [],
+                "pergunta_marcada": (
+                    "[[c2|óbitos confirmados por sarampo no bairro Vila Angélica em Timon em outubro de 2023]], "
+                    "considerando [[c0|assintomáticos de dengue não testados]] e "
+                    "[[c1|o número exato de casos previstos para 2028]]."
+                ),
+                "evidencias_citadas": [],
+            },
+        ],
+        mapa_blueprints={bp_rev.blueprint_id: bp_rev},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert "AGRAVO_DIVERGENTE_BLUEPRINT" in r_troca["telemetria_estilo"]["motivos_por_estilo"][bp_rev.estilo]
+
+    # 3. Se c2 também omite o agravo, c0/c1 sem agravo seguem rejeitados
+    r_sem_ag = processar_respostas_lote(
+        [
+            {
+                "blueprint_id": bp_rev.blueprint_id,
+                "historico": [],
+                "pergunta_marcada": (
+                    "[[c2|óbitos confirmados no bairro Vila Angélica em Timon em outubro de 2023]], "
+                    "considerando [[c0|infectados assintomáticos que não foram testados]] e "
+                    "[[c1|o número exato de casos previstos para 2028]]."
+                ),
+                "evidencias_citadas": [],
+            },
+        ],
+        mapa_blueprints={bp_rev.blueprint_id: bp_rev},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert "SLOT_OBRIGATORIO_AUSENTE_TEXTO" in r_sem_ag["telemetria_estilo"]["motivos_por_estilo"][bp_rev.estilo]
+
+    # 4. Sem ordem reversa, componente inicial sem agravo continua rejeitado
+    bp_dir = _bp_catafora(eh_ordem_reversa=False)
+    r_dir = processar_respostas_lote(
+        [
+            {
+                "blueprint_id": bp_dir.blueprint_id,
+                "historico": [],
+                "pergunta_marcada": (
+                    "[[c0|infectados assintomáticos que não foram testados]], "
+                    "[[c1|o número exato de casos previstos para 2028]] e, considerando ambos, "
+                    "[[c2|óbitos confirmados por sarampo no bairro Vila Angélica em Timon em outubro de 2023]]."
+                ),
+                "evidencias_citadas": [],
+            },
+        ],
+        mapa_blueprints={bp_dir.blueprint_id: bp_dir},
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert "SLOT_OBRIGATORIO_AUSENTE_TEXTO" in r_dir["telemetria_estilo"]["motivos_por_estilo"][bp_dir.estilo]
+
+
+

@@ -850,6 +850,38 @@ def _periodo_compativel_com_slot(p_can: dict[str, Any], raw: str, norm: str) -> 
     return True
 
 
+def _agravo_ja_introduzido_catafora_reversa(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    ag_esp: str,
+    anotacao: Any,
+) -> bool:
+    if bp is None or anotacao is None or not bp.eh_ordem_reversa:
+        return False
+    perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
+    if perfil_esp is None:
+        return False
+    mapa_bp = {c.id: c for c in bp.componentes}
+    comp_bp = mapa_bp.get(comp.id)
+    if comp_bp is None:
+        return False
+    mapa_anot = {c.id: c for c in anotacao.componentes}
+    for c_dep_bp in bp.componentes:
+        if (
+            comp.id in c_dep_bp.depende_de
+            and c_dep_bp.ordem_discurso < comp_bp.ordem_discurso
+            and str(c_dep_bp.slots.get("agravo", "")) == ag_esp
+        ):
+            c_dep_anot = mapa_anot.get(c_dep_bp.id)
+            if c_dep_anot is not None and _texto_menciona_agravo(
+                str(c_dep_anot.trecho.texto),
+                perfil_esp.aliases_busca,
+                ag_esp,
+            ):
+                return True
+    return False
+
+
 def _checar_executar(
     bp: BlueprintExemploV7,
     comp: Any,
@@ -866,7 +898,11 @@ def _checar_executar(
     if "agravo" in verificar:
         ag = str(slots.get("agravo", ""))
         perfil = AGRAVOS_POR_NOME.get(ag)
-        if perfil is not None and not _texto_menciona_agravo(raw, perfil.aliases_busca, ag):
+        if (
+            perfil is not None
+            and not _texto_menciona_agravo(raw, perfil.aliases_busca, ag)
+            and not _agravo_ja_introduzido_catafora_reversa(bp, comp, ag, anotacao)
+        ):
             return "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
     if "metrica" in verificar and slots.get("metrica") and not _checar_pistas_em_norm(_PISTAS_METRICA, str(slots["metrica"]), norm):
         return "SLOT_METRICA_AUSENTE_TEXTO"
@@ -924,7 +960,11 @@ def _checar_fidelidade_agravo_componente(
     if comp.decisao in {"clarificar", "nao_respondível", "fora_escopo"} and "agravo" not in herdados:
         perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
         raw, _ = _escopo_componente(bp, comp, anotacao)
-        if perfil_esp is not None and not _texto_menciona_agravo(raw, perfil_esp.aliases_busca, ag_esp):
+        if (
+            perfil_esp is not None
+            and not _texto_menciona_agravo(raw, perfil_esp.aliases_busca, ag_esp)
+            and not _agravo_ja_introduzido_catafora_reversa(bp, comp, ag_esp, anotacao)
+        ):
             return "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
     return None
 
