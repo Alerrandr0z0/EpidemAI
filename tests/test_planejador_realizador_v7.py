@@ -22,7 +22,9 @@ from dataset_analitico.planejador_blueprints_v7 import (
     gerar_blueprints_de_plano,
 )
 from dataset_analitico.realizador_llm_v7 import (
+    DEFAULT_MODEL_ID,
     acumular_telemetria_estilo,
+    calcular_prompt_hash_instrucoes,
     carregar_cache_realizacoes_jsonl,
     montar_prompt_lote_realizacao,
     preparar_lotes_realizacao,
@@ -735,3 +737,105 @@ def test_revisoes_prompt_implicita_e_alias_tb() -> None:
     assert _texto_menciona_agravo("notificações de TB em 2021", ag_tb.aliases_busca, ag_tb.nome)
     assert _texto_menciona_agravo("pacientes com tuberculose", ag_tb.aliases_busca, ag_tb.nome)
     assert not _texto_menciona_agravo("taxa de tba no município", ag_tb.aliases_busca, ag_tb.nome)
+
+
+def test_blindagens_cache_estendido_revalidacao_cpu_e_particionamento_par_minimo(tmp_path: Path) -> None:
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"])
+
+    # 1. Blindagem de partição atômica de pares mínimos
+    par_id = next(b.par_minimo_id for b in bps if b.par_minimo_id is not None)
+    membros = [b for b in bps if b.par_minimo_id == par_id]
+    assert len(membros) == 2
+    bp_a, bp_b = membros[0], membros[1]
+    bp_solto = next(b for b in bps if b.par_minimo_id is None)
+
+    # Cenário A: apenas bp_a está em ja_realizados_ids -> bp_a DEVE ser removido de vistos,
+    # e ambos bp_a e bp_b devem ser agrupados juntos no mesmo lote.
+    lotes_recuperados = preparar_lotes_realizacao([bp_a, bp_b, bp_solto], tamanho_lote=10, ja_realizados_ids={bp_a.blueprint_id})
+    assert len(lotes_recuperados) == 1
+    ids_lote = [b.blueprint_id for b in lotes_recuperados[0]]
+    assert bp_a.blueprint_id in ids_lote
+    assert bp_b.blueprint_id in ids_lote
+    assert ids_lote.index(bp_b.blueprint_id) == ids_lote.index(bp_a.blueprint_id) + 1
+
+    # Cenário B: ambos membros já realizados -> ambos são omitidos
+    lotes_ambos = preparar_lotes_realizacao([bp_a, bp_b, bp_solto], tamanho_lote=10, ja_realizados_ids={bp_a.blueprint_id, bp_b.blueprint_id})
+    assert len(lotes_ambos) == 1
+    assert [b.blueprint_id for b in lotes_ambos[0]] == [bp_solto.blueprint_id]
+
+    # Cenário C: membros do par não adjacentes na entrada com tamanho_lote restrito -> par agrupado atomicamente
+    lotes_nao_adjacentes = preparar_lotes_realizacao([bp_a, bp_solto, bp_b], tamanho_lote=2)
+    assert len(lotes_nao_adjacentes) == 2
+    lote_par = next(l for l in lotes_nao_adjacentes if bp_a.blueprint_id in [b.blueprint_id for b in l])
+    ids_lote_par = [b.blueprint_id for b in lote_par]
+    assert bp_b.blueprint_id in ids_lote_par
+    assert len(ids_lote_par) == 2
+
+    # 2. Chave de cache estendida: spec_hash, prompt_hash e model_id
+    mapa = {bp_a.blueprint_id: bp_a, bp_b.blueprint_id: bp_b}
+    respostas = [
+        {
+            "blueprint_id": bp_a.blueprint_id,
+            "historico": ["Contexto em São Luís."] if bp_a.tem_historico else [],
+            "pergunta_marcada": " e ".join(f"[[{c.id}|{_texto_sintetico_comp(c, bp_a.blueprint_id)} no Maranhão]]" for c in bp_a.componentes) + "?",
+            "evidencias_citadas": [int(c.slots["ancora_manual"]["idx_paragrafo"]) for c in bp_a.componentes if c.decisao == "documental" and "ancora_manual" in c.slots],
+        },
+        {
+            "blueprint_id": bp_b.blueprint_id,
+            "historico": ["Contexto em São Luís."] if bp_b.tem_historico else [],
+            "pergunta_marcada": " e ".join(f"[[{c.id}|{_texto_sintetico_comp(c, bp_b.blueprint_id)} no Maranhão]]" for c in bp_b.componentes) + "?",
+            "evidencias_citadas": [int(c.slots["ancora_manual"]["idx_paragrafo"]) for c in bp_b.componentes if c.decisao == "documental" and "ancora_manual" in c.slots],
+        },
+    ]
+    proc = processar_respostas_lote(respostas, mapa_blueprints=mapa)
+    assert len(proc["aprovados"]) == 2
+
+    cache_file = tmp_path / "cache_blindagem.jsonl"
+    salvar_cache_realizacoes_jsonl(cache_file, proc["aprovados"])
+
+    # Verifica presença dos campos da chave estendida no JSONL
+    linhas = cache_file.read_text(encoding="utf-8").strip().splitlines()
+    assert len(linhas) == 2
+    for l in linhas:
+        obj = json.loads(l)
+        assert "spec_hash" in obj
+        assert "prompt_hash" in obj
+        assert "model_id" in obj
+        assert obj["model_id"] == DEFAULT_MODEL_ID
+        assert obj["prompt_hash"] == calcular_prompt_hash_instrucoes()
+
+    # Sobrescrita explícita de model_id e prompt_hash no salvamento
+    cache_custom = tmp_path / "cache_custom.jsonl"
+    salvar_cache_realizacoes_jsonl(cache_custom, proc["aprovados"], model_id="custom-llm", prompt_hash="custom-prompt-sha")
+    linhas_custom = cache_custom.read_text(encoding="utf-8").strip().splitlines()
+    for l in linhas_custom:
+        obj = json.loads(l)
+        assert obj["model_id"] == "custom-llm"
+        assert obj["prompt_hash"] == "custom-prompt-sha"
+
+    # Mismatch de model_id -> cache miss
+    carregado_outro_modelo = carregar_cache_realizacoes_jsonl(cache_file, mapa_blueprints=mapa, model_id="modelo-incompativel-xyz")
+    assert carregado_outro_modelo == {}
+
+    # Mismatch de prompt_hash -> cache miss
+    carregado_outro_prompt = carregar_cache_realizacoes_jsonl(cache_file, mapa_blueprints=mapa, prompt_hash="prompt_hash_alterado_123")
+    assert carregado_outro_prompt == {}
+
+    # Carregamento padrão bem-sucedido
+    carregado_ok = carregar_cache_realizacoes_jsonl(cache_file, mapa_blueprints=mapa)
+    assert set(carregado_ok.keys()) == {bp_a.blueprint_id, bp_b.blueprint_id}
+
+    # 3. Revalidação em CPU no carregamento
+    # Modifica registro salvo para conter um vazamento lexical (São Paulo = proibido em dev_interno)
+    reg_corrompido = dict(proc["aprovados"][0])
+    reg_corrompido["pergunta_marcada"] = "[[c0|dados de dengue em São Paulo para teste]]?"
+    cache_corrompido = tmp_path / "cache_corrompido.jsonl"
+    salvar_cache_realizacoes_jsonl(cache_corrompido, [reg_corrompido])
+
+    # Ao carregar, o validador CPU de vazamento lexical rejeita e descarta o item
+    carregado_reval = carregar_cache_realizacoes_jsonl(cache_corrompido, mapa_blueprints=mapa)
+    assert bp_a.blueprint_id not in carregado_reval
+
