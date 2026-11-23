@@ -22,7 +22,7 @@ justificativa para restaurar o resolvedor analítico antigo.
 
 Documentos de apoio:
 
-- [ADR-007 v1.1.6: Pipeline Híbrido do Corpus NLU v7](../../adr/ADR-007-nlu-v7.md).
+- [ADR-007 v1.1.7: Pipeline Híbrido do Corpus NLU v7](../../adr/ADR-007-nlu-v7.md).
 - [Fundamentação, metodologia v6 e pesquisa recente](../specs/nlu-v7-fundamentacao.md).
 - [Primeira fatia documental já entregue](../reports/roteamento-documental-primeira-fatia.md).
 - [Contrato atual de consultas externas](../../integracoes-consultas.md).
@@ -215,14 +215,15 @@ Não adicionar novos flags de arquitetura sem necessidade comprovada.
 K5 treina e decodifica exemplos minúsculos offline com cinco classes.
 **Commit:** `feat(nlu): support versioned five-decision training`.
 
-### E2 — Corpus v7 revisado e partições congeladas (`ADR-007 v1.1.6`)
+### E2 — Corpus v7 revisado e partições congeladas (`ADR-007 v1.1.7`)
 
 **Progresso verificado em E2 (pronto para geração em escala):**
 
-- [x] **E2.0a — ADR-007 v1.1.6 e Contrato MILP/Diversidade:** congelados [ADR-007-nlu-v7.md](../../adr/ADR-007-nlu-v7.md) (`v1.1.6`) e [desenho_experimental.json](../../../data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json); implementados `schema_desenho_v7.py` (solver HiGHS + desempate de reuso `v6` + simetria `(3, 'misto')`), `particoes_nlu_v7.py`, `cobertura_nlu_v7.py` (Cramér's $V \le 0,15$), `auditoria_vazamento_v7.py` (Shortcut Probe, descontaminação e 4 métricas automáticas de diversidade), `alinhador_spans_v7.py` (`NFC` + code points) e `construir_corpus_adr007_v7`.
+- [x] **E2.0a — ADR-007 v1.1.7 e Contrato MILP/Diversidade:** congelados [ADR-007-nlu-v7.md](../../adr/ADR-007-nlu-v7.md) (`v1.1.7`) e [desenho_experimental.json](../../../data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json); implementados `schema_desenho_v7.py` (solver HiGHS + desempate de reuso `v6` + simetria `(3, 'misto')`), `particoes_nlu_v7.py`, `cobertura_nlu_v7.py` (Cramér's $V \le 0,15$), `auditoria_vazamento_v7.py` (Shortcut Probe, descontaminação e 4 métricas automáticas de diversidade), `alinhador_spans_v7.py` (`NFC` + code points) e `construir_corpus_adr007_v7`.
 - [x] **E2.0b — Catálogo Semântico Tipado e Acervo Desacoplado:** extraído `acervo_documental_v7.py` (`8.141` blocos verificados por SHA-256, `5.246` retidos em `1.959` famílias documentais, preservando `58` definições curtas normativas); refatorado `recursos_blueprint_v7.py` (`PerfilAgravo`, `LocalidadeCatalogo` disjunta por UF, `CategoriaOOD` alinhada à E0.2 com famílias disjuntas e `ano_referencia` dinâmico, `AncoraDocumental` particionada por `familia_documental` com deduplicação por conteúdo e `0` sobreposições, `clarificar` com `slot_ausente_ou_ambiguo` garantido e `ValidadoresRecursos`); integrado em `planejador_blueprints_v7.py` (pares mínimos contrafactuais com agravo compatível compartilhado) e `realizador_llm_v7.py`.
 - [x] **E2.1a — Controle Negativo Local (`8 GB RAM`):** calibrados em CPU `hotchpotch/bekko-embedding-v1-a25m` (`max_seq=384`) + carregamento sequencial `unicamp-dl/mMiniLM-L6-v2-pt-v2` (`float32`) + `mDeBERTa-v3-base-xnli` (`int8` ONNX) em `controle_negativo_fase1a.json` (`neg_facil` FP `4/100`, `neg_dificil` FP `3/100`, `pos_real` TP `26/30` em `portao=True, mMiniLM >= 0,50, limiar_nli=0,0`).
-- [x] **E2.1b — Calibração Empírica (`dev_cal_limiares`):** gerados `70` itens limpos em `dev_cal_limiares.jsonl` + `relatorio_calibracao_fase1b.json` (`max_cos_p95=0,7038`, `max_esq_k=1`, `Shortcut Probe` `sup=0,129` / `ult=0,071`, `Distinct-2=0,660`), mantendo os `150` itens de `dev_calibracao.jsonl` intactos.
+- [x] **E2.1b — Calibração Empírica (`dev_cal_limiares`):** concluído piloto de `100` itens em `dev_cal_limiares.jsonl` (promovido e comitado no hash `afb6a5b`) + `relatorio_piloto_100_dev_cal.json` (`aproveitamento=100%`, `Shortcut Probe` 5-fold `sup=0,27 ± 0,135 <= 0,28`), preservando integralmente `dev_calibracao.jsonl` (`150` itens).
+- [x] **E2.1c — Hardening do Planejador e Realizador v7.1.7 (commit `afb6a5b`):** normalização canônica de decisões com/sem acento (`_canonizar_decisao`), garantia de adjacência e prioridade de pares mínimos no topo (`_ordem_emissao_pares_primeiro`), concorrência atômica com `flock` e `fsync`, chave composta de cache `(blueprint_id, model_id, prompt_hash)` e poda de órfãos.
 - [x] **E2.2a — Varredura Universal `v6` (`9.517` componentes):** varredura OOF agrupada sem `__sem_hist__` + portão endurecido de ato de fala (`134/264` candidatos documentais locais, Peak RSS `1.670,8 MB`) e trava em `_decisao_efetiva_componente` contra sobrescrita de consenso cego.
 - [ ] **E2.2b — Triagem cega do delta e materialização dos 4 estratos (`auditoria_migracao_v6.json`, `elegiveis_v6_para_v7.jsonl`, `conjunto_ambiguo_v6.jsonl`, `plano_testemunha_base.json`).**
 - [ ] **E2.3 — Realização em lote dos Blueprints endurecidos (`dev_interno`, `dev_calibracao`, `holdout_externo`, déficit `treino`) + Tier 1 + Tier 2 Round-Trip.**

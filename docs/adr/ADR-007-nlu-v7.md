@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | **Arquivo alvo** | `docs/adr/ADR-007-nlu-v7.md` |
-| **Versão** | `1.1.6` (Disciplina de RAM 8 GB + 5 Alavancas e 4 Métricas de Diversidade Anti-Mode-Collapse) |
+| **Versão** | `1.1.7` (Endurecimento Pré-Piloto v7.1.7: Concorrência com flock, Pares Mínimos no Topo, Piloto de 100 itens) |
 | **Status** | Aceito — parâmetros numéricos calibrados/congelados na Fase 1b |
 | **Data** | 2026-11-21 |
 | **Escopo** | Migração `v6 (K4 → K5)`, síntese, auditoria e protocolo de avaliação do corpus `v7` |
