@@ -843,3 +843,219 @@ def test_blindagens_cache_estendido_revalidacao_cpu_e_particionamento_par_minimo
     carregado_reval = carregar_cache_realizacoes_jsonl(cache_corrompido, mapa_blueprints=mapa)
     assert bp_a.blueprint_id not in carregado_reval
 
+
+def test_patch_v4_catalogo_prompt_ufs_e_marcadores_dependencia() -> None:
+    from dataset_analitico.realizador_llm_v7 import (
+        INSTRUCOES_BASE_PROMPT_REALIZACAO,
+        VERSAO_SERIALIZACAO_SPEC,
+        _RE_MARCADORES_DEPENDENCIA,
+        _normalizar_frase,
+    )
+    from dataset_analitico.recursos_blueprint_v7 import MOTIVOS_CLARIFICAR_CATALOGO
+
+    mot_local = next(m for m in MOTIVOS_CLARIFICAR_CATALOGO if m.codigo == "premissa_local_conflitante")
+    texto_mot = f"{mot_local.descricao} {' '.join(mot_local.leituras_possiveis)}".lower()
+    assert "notificação" not in texto_mot
+    assert "residência" not in texto_mot
+    assert len(set(mot_local.leituras_possiveis)) == 2
+
+    assert VERSAO_SERIALIZACAO_SPEC == "spec_prompt_v4"
+    assert "Alagoas e no Sergipe" not in INSTRUCOES_BASE_PROMPT_REALIZACAO
+    assert "zona urbana e estritamente rurais" not in INSTRUCOES_BASE_PROMPT_REALIZACAO
+    assert "EQUILÍBRIO SINTÁTICO" in INSTRUCOES_BASE_PROMPT_REALIZACAO
+    assert "indicador_vago" in INSTRUCOES_BASE_PROMPT_REALIZACAO
+
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(papel="dev_interno", plano_papel=plano_dev, ancoras_manuais=por_papel["dev_interno"])[:2]
+    prompt = montar_prompt_lote_realizacao(bps)
+    assert "UFS AUTORIZADAS NESTE LOTE (dev_interno): MA, PB, AL, RO" in prompt
+    assert "localidade_ambigua" in prompt
+
+    # Contradição intra-papel aceita; cross-papel bloqueada
+    assert detectar_vazamento_local_texto("casos em Chupinguaia, em Alagoas", "dev_interno") is None
+    assert detectar_vazamento_local_texto("casos em Maceió, em Sergipe", "dev_interno") is not None
+
+    frases_dep = (
+        "para essa mesma enfermidade notificada",
+        "quanto a esse agravo inicial",
+        "confrontando ambos os cenários levantados",
+        "relacionando essas duas situações apuradas",
+        "frente às duas situações a seguir",
+    )
+    for frase in frases_dep:
+        norm = _normalizar_frase(frase)
+        assert any(r.search(norm) for r in _RE_MARCADORES_DEPENDENCIA), frase
+    norm_coord = _normalizar_frase("e ademais veja os casos de dengue")
+    assert not any(r.search(norm_coord) for r in _RE_MARCADORES_DEPENDENCIA)
+
+
+def test_filtro_nivel1_nfc_historico_verificadores_parciais_e_nli_vazio() -> None:
+    import unicodedata
+    import pytest
+
+    def _reg_simples(aid: str, *, pergunta: str, texto: str, decisao: str, historico: list[str] | None = None) -> dict[str, Any]:
+        return {
+            "blueprint_id": f"bp_{aid}",
+            "evidencias_citadas": [],
+            "anotacao": {
+                "versao": "2.0.0",
+                "id": aid,
+                "familia_id": f"fam_{aid}",
+                "entrada": {"pergunta": pergunta, "historico": historico or []},
+                "componentes": [
+                    {
+                        "id": "c0",
+                        "trecho": {"fonte": "pergunta", "inicio": 0, "fim": len(texto), "texto": texto},
+                        "decisao": decisao,
+                        "depende_de": [],
+                    },
+                ],
+                "esclarecimento": None,
+            },
+        }
+
+    # 1. NFD em historico reprova no Tier 1
+    txt = "Total de notificações de dengue em 2024"
+    reg_nfd = _reg_simples("nfd_hist", pergunta=f"{txt}?", texto=txt, decisao="executar", historico=[unicodedata.normalize("NFD", "Vigilância em São Luís")])
+    aprov_nfd, quar_nfd = filtrar_nivel1_deterministico_e_local([reg_nfd])
+    assert aprov_nfd == []
+    assert len(quar_nfd) == 1
+    assert quar_nfd[0]["motivo_quarentena"] == "fora_nfc"
+
+    # 2. Subset parcial de verificadores documentais lança ValueError
+    class _StubIndice:
+        paragrafos: list[Any] = []
+        descarregado = False
+
+        def buscar_lote(self, textos: list[str], top_k: int = 3) -> list[list[dict[str, Any]]]:
+            return [[{"idx": 1, "texto": "Critério laboratorial de dengue no guia."}] for _ in textos]
+
+        def descarregar(self) -> None:
+            self.descarregado = True
+
+    class _StubCE:
+        descarregado = False
+
+        def pontuar_pares(self, pares: list[tuple[str, str]]) -> list[float]:
+            return [0.10 for _ in pares]
+
+        def descarregar(self) -> None:
+            self.descarregado = True
+
+    class _StubNLI:
+        chamadas = 0
+
+        def pontuar_pares(self, pares: list[tuple[str, str]]) -> list[dict[str, float]]:
+            self.chamadas += 1
+            return [{"entailment": 0.9} for _ in pares]
+
+        def descarregar(self) -> None:
+            pass
+
+    with pytest.raises(ValueError, match="três verificadores documentais"):
+        filtrar_nivel1_deterministico_e_local([], indice=_StubIndice())  # type: ignore[arg-type]
+
+    # 3. Quando nenhum par passa limiar_b, NLI não é invocado com batch vazio e recursos são descarregados
+    txt_doc = "Qual o critério de confirmação laboratorial de dengue segundo o guia"
+    reg_doc = _reg_simples("doc_vazio", pergunta=f"{txt_doc}?", texto=txt_doc, decisao="documental")
+    ind, ce, nli = _StubIndice(), _StubCE(), _StubNLI()
+    aprov_doc, quar_doc = filtrar_nivel1_deterministico_e_local(
+        [reg_doc],
+        indice=ind,  # type: ignore[arg-type]
+        modelo_b=ce,  # type: ignore[arg-type]
+        modelo_nli=nli,  # type: ignore[arg-type]
+        limiar_b=0.50,
+    )
+    assert aprov_doc == []
+    assert len(quar_doc) == 1
+    assert quar_doc[0]["motivo_quarentena"] == "doc_sem_sustentacao_manual"
+    assert ind.descarregado is True
+    assert ce.descarregado is True
+    assert nli.chamadas == 0
+
+
+def test_filtro_round_trip_v2_arestas_pares_e_exportacao_atomica(tmp_path: Path) -> None:
+    from dataset_analitico.filtro_qualidade_v7 import exportar_quarentena_ambiguo
+
+    prompt_rt = montar_prompt_round_trip(
+        [{"anotacao": {"id": "rt_rubrica", "entrada": {"historico": [], "pergunta": "Teste"}, "componentes": [{"id": "c0", "trecho": {"texto": "Teste"}}]}}],
+    )
+    for marcador in ("DEFAULTÁVEIS", "indicador_vago", "escopo_comparacao_ambiguo", "ID_MUNICIP", "Ct", "GPS", "INSS", "estrela"):
+        assert marcador in prompt_rt
+
+    regs = [
+        {
+            "blueprint_id": "bp_par_a",
+            "par_minimo_id": "pm_01",
+            "anotacao": {
+                "id": "v7_par_a",
+                "componentes": [
+                    {"id": "c0", "decisao": "executar", "depende_de": []},
+                    {"id": "c1", "decisao": "documental", "depende_de": ["c0"]},
+                ],
+            },
+        },
+        {
+            "blueprint_id": "bp_par_b",
+            "par_minimo_id": "pm_01",
+            "anotacao": {
+                "id": "v7_par_b",
+                "componentes": [{"id": "c0", "decisao": "executar", "depende_de": []}],
+            },
+        },
+        {
+            "blueprint_id": "bp_sem_julg",
+            "par_minimo_id": None,
+            "anotacao": {
+                "id": "v7_sem_julg",
+                "componentes": [{"id": "c0", "decisao": "executar", "depende_de": []}],
+            },
+        },
+    ]
+    julg = {
+        # Decisão bate, mas depende_de malformado/divergente ("c0" em vez de ["c0"])
+        "v7_par_a": {
+            "id": "v7_par_a",
+            "componentes": [
+                {"id": "c0", "decisao": "executar", "depende_de": []},
+                {"id": "c1", "decisao": "documental", "depende_de": "c0"},
+            ],
+        },
+        "v7_par_b": {
+            "id": "v7_par_b",
+            "componentes": [{"id": "c0", "decisao": "executar", "depende_de": []}],
+        },
+    }
+
+    # Modo retrocompatível (default)
+    aprov_def, quar_def, res_def = avaliar_round_trip_nivel2(regs, julg)
+    assert len(aprov_def) == 3
+    assert quar_def == []
+    assert res_def["sem_julgamento"] == 1
+    assert res_def["concordancia_decisao"] == 1.0
+    assert res_def["concordancia_arestas"] == 0.5
+    assert res_def["divergencias_arestas_ids"] == ["v7_par_a"]
+
+    # Modo estrito: quarentena aresta divergente + propaga ao parceiro do par mínimo
+    aprov_est, quar_est, res_est = avaliar_round_trip_nivel2(
+        regs,
+        julg,
+        rejeitar_divergencia_arestas=True,
+        propagar_pares_minimos=True,
+    )
+    assert [r["blueprint_id"] for r in aprov_est] == ["bp_sem_julg"]
+    assert {r["blueprint_id"]: r["motivo_quarentena"] for r in quar_est} == {
+        "bp_par_a": "round_trip_divergencia_arestas",
+        "bp_par_b": "par_minimo_incompleto",
+    }
+    assert res_est["rejeitados_round_trip"] == 2
+
+    # Exportação atômica e ordenada deterministicamente por id
+    out_q = tmp_path / "conjunto_ambiguo_v7.jsonl"
+    exportar_quarentena_ambiguo(out_q, list(reversed(quar_est)))
+    linhas = [json.loads(ln) for ln in out_q.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert [ln["anotacao"]["id"] for ln in linhas] == ["v7_par_a", "v7_par_b"]
+    assert list(tmp_path.glob("*.tmp")) == []
+

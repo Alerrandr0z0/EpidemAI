@@ -84,7 +84,7 @@ FORMATO_SAIDA_PROMPT = (
     '{"itens": [{"blueprint_id": "...", "historico": [], "pergunta_marcada": "...", "evidencias_citadas": []}]}\n\n'
 )
 
-VERSAO_SERIALIZACAO_SPEC = "spec_prompt_v3"
+VERSAO_SERIALIZACAO_SPEC = "spec_prompt_v4"
 
 
 def calcular_prompt_hash_instrucoes(instrucoes: str | None = None) -> str:
@@ -160,6 +160,7 @@ _RE_MARCADORES_DEPENDENCIA = _compilar((
     r"\bem funcao d\w+", r"\bpartindo d\w+", r"\bbaseando se\b", r"\bja que\b",
     r"\bcom isso\b", r"\bdiante disso\b", r"\bportanto\b", r"\blogo\b", r"\bassim\b",
     r"\bsendo assim\b", r"\bdesse modo\b", r"\bnesse sentido\b",
+    r"\bconfrontando\b", r"\brelacionando\b", r"\bquanto a ess[ea]\b", r"\bpara ess[ea] mesma\b",
 ))
 _RE_MARCADORES_COORDENACAO = _compilar((
     r"\be\b", r"\balem disso\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
