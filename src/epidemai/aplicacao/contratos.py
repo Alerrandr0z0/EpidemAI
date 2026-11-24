@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from epidemai.consultas.contratos import OrquestradorConsultas
+from epidemai.rag.contratos import PipelineDocumental
 
 ModoAtendimento = Literal["consulta", "rag"]
 
@@ -16,6 +17,7 @@ class PreparoAtendimento:
 
     modo: ModoAtendimento
     resposta_consulta: dict[str, Any] | None = None
+    pipeline: PipelineDocumental | None = None
 
 
 @runtime_checkable

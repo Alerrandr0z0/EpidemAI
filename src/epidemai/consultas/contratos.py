@@ -16,6 +16,11 @@ class PropostaConsulta:
 
 
 @runtime_checkable
+class ClienteChatConsulta(Protocol):
+    def chat(self, mensagens: list[dict[str, Any]], max_tokens: int = ...) -> str: ...
+
+
+@runtime_checkable
 class PlanejadorConsultas(Protocol):
     def planejar(self, pergunta: str, historico: list[dict[str, Any]]) -> Any: ...
 
@@ -30,4 +35,9 @@ class OrquestradorConsultas(Protocol):
     ) -> dict[str, Any] | None: ...
 
 
-__all__ = ["OrquestradorConsultas", "PlanejadorConsultas", "PropostaConsulta"]
+__all__ = [
+    "ClienteChatConsulta",
+    "OrquestradorConsultas",
+    "PlanejadorConsultas",
+    "PropostaConsulta",
+]

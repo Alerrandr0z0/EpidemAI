@@ -86,7 +86,15 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
         PreparoAtendimento,
         ProvedorConsultas,
     )
-    from epidemai.consultas.contratos import OrquestradorConsultas, PlanejadorConsultas
+    from epidemai.aplicacao.orquestrador_chat import (
+        OrquestradorChat,
+        ProvedorConsultasConfig,
+    )
+    from epidemai.consultas.contratos import (
+        ClienteChatConsulta,
+        OrquestradorConsultas,
+        PlanejadorConsultas,
+    )
     from epidemai.deepsearch import DeepsearchService
     from epidemai.guard import CitationGuard
     from epidemai.llm_client import LlmClient
@@ -170,6 +178,9 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
     assert issubclass(LlmClient, ClienteLLMProtocol)
     assert issubclass(DeepsearchService, PesquisadorWeb)
     assert issubclass(ServicoConsultas, OrquestradorConsultas)
+    assert issubclass(ProvedorConsultasConfig, ProvedorConsultas)
+    assert issubclass(OrquestradorChat, OrquestradorChatProtocol)
+    assert issubclass(LlmClient, ClienteChatConsulta)
     assert isinstance(_AnalisadorFake(), AnalisadorNLU)
     assert isinstance(_RerankerFake(), RerankerProtocol)
     assert isinstance(_RecuperadorFake(), RecuperadorDocumental)
@@ -267,4 +278,173 @@ def test_rag_pipeline_aceita_injecao_direta_sem_indice() -> None:
     assert res_resp["selo"] == "DOCUMENTAL"
     assert res_resp["guard"]["aprovado"] is True
     assert len(llm_fake.chamadas) == 1
+
+
+def test_shims_consultas_preservam_identidade() -> None:
+    import epidemai.consultas.catalogo as catalogo_real
+    import epidemai.consultas.orquestrador as orquestrador_real
+    import epidemai.consultas_externas as catalogo_shim
+    import epidemai.orquestracao_externa as orquestrador_shim
+
+    assert catalogo_shim is catalogo_real
+    assert orquestrador_shim is orquestrador_real
+
+
+def test_orquestrador_chat_e_container_com_di_pura() -> None:
+    import json
+    from types import SimpleNamespace
+    from fastapi.testclient import TestClient
+
+    from epidemai import api
+    from epidemai.aplicacao.container import ContainerApp
+    from epidemai.aplicacao.contratos import PreparoAtendimento
+    from epidemai.aplicacao.orquestrador_chat import (
+        ConfiguracaoConsultasIndisponivel,
+        ConsultasIndisponiveis,
+        IndiceRagIndisponivel,
+        OrquestradorChat,
+    )
+
+    class _PipelineDuble:
+        def __init__(self, *, indice_ok: bool = True, erro_indice: str | None = None) -> None:
+            self.indice_ok = indice_ok
+            self.erro_indice = erro_indice
+            self.cfg = SimpleNamespace(
+                llm_url="http://127.0.0.1:8081",
+                embedding_model="fake-emb",
+                rerank_enabled=False,
+                warmup_boot=False,
+                deepsearch_timeout=5.0,
+            )
+            self.chamadas_responder: list[str] = []
+
+        def status(self) -> dict:
+            return {"status": "ok", "indice_ok": self.indice_ok, "modo": "di-puro"}
+
+        def warmup(self) -> dict:
+            return {"warmup": "ok"}
+
+        def buscar(self, pergunta: str, historico=None) -> dict:
+            return {"pergunta": pergunta, "n_hits": 1, "contexto": "ctx", "chunks": []}
+
+        def responder(self, pergunta: str, historico=None, midia=None) -> dict:
+            self.chamadas_responder.append(pergunta)
+            return {
+                "resposta": "Resposta documental [1].",
+                "selo": "DOCUMENTAL",
+                "fontes": [{"n": 1, "citacao": "MS 2024", "pagina": 12, "trecho": "abc"}],
+                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                "recuperacao": {"n_hits": 1, "chunks": []},
+            }
+
+        def responder_stream(self, pergunta: str, historico=None, midia=None):
+            yield {"tipo": "inicio", "fontes": [], "n_hits": 1, "contexto_chars": 10}
+            yield {"tipo": "delta", "texto": "Resposta"}
+            yield {
+                "tipo": "fim",
+                "resposta": "Resposta",
+                "selo": "DOCUMENTAL",
+                "fontes": [],
+                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+            }
+
+    class _ServicoConsultasDuble:
+        def __init__(self, resposta=None, erro: Exception | None = None) -> None:
+            self._resposta = resposta
+            self._erro = erro
+
+        def responder(self, pergunta: str, historico, confirmacao=None):
+            if self._erro is not None:
+                raise self._erro
+            return self._resposta
+
+    class _ProvedorDuble:
+        def __init__(self, servico=None, erro: Exception | None = None) -> None:
+            self._servico = servico
+            self._erro = erro
+
+        def obter(self):
+            if self._erro is not None:
+                raise self._erro
+            return self._servico
+
+    pipe_ok = _PipelineDuble(indice_ok=True)
+    envelope_consulta = {
+        "resposta": "Total confirmado: 42 casos.",
+        "selo": "DADO_PARCIAL",
+        "fontes": [{"n": 1, "citacao": "Painel MS", "pagina": None, "trecho": "recorte"}],
+        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": "ok"},
+        "rota": "CONSULTAR",
+        "motivo": "consulta_confirmada",
+    }
+    orq_consulta = OrquestradorChat(
+        lambda: pipe_ok,
+        _ProvedorDuble(servico=_ServicoConsultasDuble(resposta=envelope_consulta)),
+    )
+    preparo_c = orq_consulta.preparar("Quantos casos?", [], tem_imagem=False)
+    assert isinstance(preparo_c, PreparoAtendimento)
+    assert preparo_c.modo == "consulta"
+    assert orq_consulta.responder(preparo_c, "Quantos casos?", [])["selo"] == "DADO_PARCIAL"
+    eventos_c = list(orq_consulta.responder_stream(preparo_c, "Quantos casos?", [], latencia_consulta_s=0.1))
+    assert [e["tipo"] for e in eventos_c] == ["inicio", "delta", "fim"]
+    assert eventos_c[-1]["latencia_total_s"] == 0.1
+
+    orq_rag = OrquestradorChat(lambda: pipe_ok, _ProvedorDuble(servico=_ServicoConsultasDuble(resposta=None)))
+    preparo_r = orq_rag.preparar("O que é dengue?", [], tem_imagem=False)
+    assert preparo_r.modo == "rag"
+    assert orq_rag.responder(preparo_r, "O que é dengue?", [])["selo"] == "DOCUMENTAL"
+    assert pipe_ok.chamadas_responder == ["O que é dengue?"]
+
+    orq_sem_indice = OrquestradorChat(
+        lambda: _PipelineDuble(indice_ok=False, erro_indice="ausente"),
+        _ProvedorDuble(servico=_ServicoConsultasDuble(resposta=None)),
+    )
+    with pytest.raises(IndiceRagIndisponivel, match="ausente"):
+        orq_sem_indice.preparar("O que é dengue?", [], tem_imagem=False)
+
+    orq_cfg_erro = OrquestradorChat(
+        lambda: pipe_ok,
+        _ProvedorDuble(erro=ConfiguracaoConsultasIndisponivel("cfg inválida")),
+    )
+    with pytest.raises(ConfiguracaoConsultasIndisponivel):
+        orq_cfg_erro.preparar("Quantos casos?", [], tem_imagem=False)
+
+    orq_svc_erro = OrquestradorChat(
+        lambda: pipe_ok,
+        _ProvedorDuble(servico=_ServicoConsultasDuble(erro=RuntimeError("boom"))),
+    )
+    with pytest.raises(ConsultasIndisponiveis):
+        orq_svc_erro.preparar("Quantos casos?", [], tem_imagem=False)
+
+    class _DeepsearchDuble:
+        cfg = SimpleNamespace(deepsearch_timeout=5.0)
+
+        def disponivel(self, timeout: float = 2.0):
+            return True, "ok"
+
+        def pesquisar(self, pergunta: str, instructions: str = "", *, deadline=None):
+            return {}
+
+        def pesquisar_stream(self, pergunta: str, instructions: str = "", *, deadline=None):
+            yield {}
+
+    container = ContainerApp(
+        obter_settings=lambda: SimpleNamespace(deepsearch_timeout=5.0),
+        obter_pipeline=lambda: pipe_ok,
+        obter_deepsearch=lambda: _DeepsearchDuble(),
+        provedor_consultas=_ProvedorDuble(servico=_ServicoConsultasDuble(resposta=None)),
+    )
+    client = TestClient(api.criar_app(container=container))
+    assert client.get("/health").status_code == 200
+    assert client.get("/status").json() == {"status": "ok", "indice_ok": True, "modo": "di-puro"}
+    assert client.post("/buscar", json={"mensagem": "Dengue"}).json()["n_hits"] == 1
+    assert client.post("/perguntar", json={"mensagem": "Dengue?"}).json()["selo"] == "DOCUMENTAL"
+    stream_resp = client.post("/perguntar-stream", json={"mensagem": "Dengue?"})
+    assert stream_resp.status_code == 200
+    tipos = [
+        json.loads(bloco.removeprefix("data: "))["tipo"]
+        for bloco in stream_resp.text.strip().split("\n\n")
+    ]
+    assert tipos == ["inicio", "delta", "fim", "latencia_total_s"]
+
 

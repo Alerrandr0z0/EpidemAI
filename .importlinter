@@ -77,3 +77,14 @@ forbidden_modules =
     epidemai.rag.geracao
     epidemai.rag.pipeline
     epidemai.rag.deepsearch
+
+[importlinter:contract:9]
+name = Aplicacao e consultas livres de FastAPI, Starlette e adaptador HTTP
+type = forbidden
+source_modules =
+    epidemai.aplicacao
+    epidemai.consultas
+forbidden_modules =
+    fastapi
+    starlette
+    epidemai.api

@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | **Arquivo alvo** | `docs/adr/ADR-008-arquitetura-pacotes-contratos.md` |
-| **Status** | Aprovado (Fatias 1, 2 e 3 concluídas) |
+| **Status** | Aprovado (Fatias 1, 2, 3 e 4 concluídas) |
 | **Data** | 2026-11-24 |
 | **Baseline analisada** | `2a6036f` (`feat/arquitetura-pacotes`, espelhado de `feat/desacoplamento-servicos`) |
 | **Escopo** | System design de `src/epidemai/`, árvore de pacotes, descarte do legado SRAG/SQL, `Protocol`s/DTOs e contratos `.importlinter` + `mypy` |

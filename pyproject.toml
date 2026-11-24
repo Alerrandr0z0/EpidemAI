@@ -106,7 +106,11 @@ module = [
     "epidemai.rag.geracao.guard",
     "epidemai.rag.geracao.contexto",
     "epidemai.consultas.contratos",
+    "epidemai.consultas.catalogo",
+    "epidemai.consultas.orquestrador",
     "epidemai.aplicacao.contratos",
+    "epidemai.aplicacao.orquestrador_chat",
+    "epidemai.aplicacao.container",
 ]
 disallow_untyped_defs = true
 

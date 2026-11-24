@@ -16,13 +16,12 @@ supervisor distinguir "processo morreu" de "dependência caiu".
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import logging
 import threading
 import time
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.sse import format_sse_event
@@ -30,11 +29,25 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
-from . import __version__, telemetria
-from .deepsearch import BuscaIndisponivel, DeepsearchOcupado, PrazoDeepsearchExcedido, deepsearch
-from .config import settings
-from .llm_client import LlmClient, LlmIndisponivel
-from .pipeline import pipeline
+from . import __version__
+from .aplicacao.container import ContainerApp
+from .aplicacao.contratos import PreparoAtendimento
+from .aplicacao.orquestrador_chat import (
+    ConfiguracaoConsultasIndisponivel,
+    ConsultasIndisponiveis,
+    IndiceRagIndisponivel,
+    ProvedorConsultasConfig,
+)
+from .core import telemetria
+from .core.config import settings
+from .rag.deepsearch import (
+    BuscaIndisponivel,
+    DeepsearchOcupado,
+    PrazoDeepsearchExcedido,
+    deepsearch,
+)
+from .rag.geracao.llm_client import LlmClient, LlmIndisponivel
+from .rag.pipeline import pipeline
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -46,38 +59,53 @@ router = APIRouter()
 _consultas_lock = threading.Lock()
 _consultas_chave = None
 _consultas_servico = None
+_provedor_consultas_padrao = ProvedorConsultasConfig(
+    lambda: settings,
+    lambda cfg: LlmClient(cfg),
+)
 
 
 def obter_servico_consultas():
     """Uma instância por configuração; trocar manifesto invalida confirmações."""
     global _consultas_chave, _consultas_servico
-    from .consultas_externas import Catalogo
-    from .orquestracao_externa import ServicoConsultas
-
     with _consultas_lock:
+        if _consultas_chave is None or _consultas_servico is None:
+            _provedor_consultas_padrao.resetar()
         try:
-            path = settings.capacidades_path
-            conteudo = b""
-            if path is not None:
-                with path.open("rb") as arquivo:
-                    conteudo = arquivo.read(256 * 1024 + 1)
-                if len(conteudo) > 256 * 1024:
-                    raise ValueError("catálogo excede limite")
-            chave = (str(path), hashlib.sha256(conteudo).digest(),
-                     tuple((k, repr(v)) for k, v in vars(settings).items()
-                           if k.startswith("llm_")))
-            if chave != _consultas_chave:
-                # Não reutilizar um segredo de uma configuração anterior.
-                _consultas_servico = None
-                _consultas_chave = None
-                catalogo = Catalogo.model_validate_json(conteudo) if path is not None else Catalogo(operacoes=[])
-                _consultas_servico = ServicoConsultas(catalogo, LlmClient(settings))
-                _consultas_chave = chave
-            return _consultas_servico
-        except Exception as e:
+            servico = _provedor_consultas_padrao.obter()
+        except ConfiguracaoConsultasIndisponivel as exc:
             _consultas_servico = None
             _consultas_chave = None
-            raise HTTPException(503, "configuração de consultas indisponível") from e
+            raise HTTPException(503, "configuração de consultas indisponível") from exc
+        _consultas_chave = _provedor_consultas_padrao.chave
+        _consultas_servico = servico
+        return servico
+
+
+class _ProvedorConsultasCompat:
+    """Adapta ``obter_servico_consultas`` para manter monkeypatches de teste compatíveis."""
+
+    def obter(self):
+        try:
+            return obter_servico_consultas()
+        except HTTPException as exc:
+            if exc.status_code == 503 and exc.detail == "configuração de consultas indisponível":
+                raise ConfiguracaoConsultasIndisponivel(exc.detail) from exc
+            raise
+
+
+def _criar_container_padrao() -> ContainerApp:
+    return ContainerApp(
+        obter_settings=lambda: settings,
+        obter_pipeline=lambda: pipeline(),
+        obter_deepsearch=lambda: deepsearch(),
+        provedor_consultas=_ProvedorConsultasCompat(),
+    )
+
+
+def _obter_container(request: Request) -> ContainerApp:
+    container = getattr(request.app.state, "container", None)
+    return container if isinstance(container, ContainerApp) else _criar_container_padrao()
 
 
 def _reg_base(rota: str, req: Requisicao) -> dict:
@@ -164,6 +192,30 @@ class Requisicao(BaseModel):
         return dados
 
 
+def _preparo_requisicao(request: Request, p: Any) -> PreparoAtendimento:
+    preparo = getattr(request.state, "preparo", None)
+    if isinstance(preparo, PreparoAtendimento):
+        return preparo
+    resposta_consulta = getattr(request.state, "resposta_consulta", None)
+    if resposta_consulta is not None:
+        return PreparoAtendimento(modo="consulta", resposta_consulta=resposta_consulta)
+    return PreparoAtendimento(modo="rag", pipeline=p)
+
+
+def _registrar_consulta_ok(reg: dict, resultado: dict, t0: float) -> dict:
+    resultado["latencia_total_s"] = round(time.perf_counter() - t0, 2)
+    reg.update(
+        n_hits=len(resultado.get("fontes", [])),
+        chars=len(resultado.get("resposta", "")),
+        selo=resultado.get("selo"),
+        guard_ok=bool((resultado.get("guard") or {}).get("aprovado")),
+        total_s=resultado["latencia_total_s"],
+        concluiu=True,
+    )
+    telemetria.registrar(**reg)
+    return resultado
+
+
 def exige_indice(request: Request, req: Requisicao | None = None):
     """Pipeline pronto, ou 503 — como dependência, não como guarda no corpo.
 
@@ -182,29 +234,42 @@ def exige_indice(request: Request, req: Requisicao | None = None):
     """
     request.state.inicio_requisicao = time.perf_counter()
     request.state.resposta_consulta = None
-    if req is not None and not req.imagens and request.url.path in ("/perguntar", "/perguntar-stream"):
-        try:
-            resultado = obter_servico_consultas().responder(
-                req.mensagem, [m.model_dump() for m in req.historico],
-                confirmacao=req.confirmacao_consulta,
+    request.state.preparo = None
+    container = _obter_container(request)
+    permitir_consultas = (
+        req is not None and request.url.path in ("/perguntar", "/perguntar-stream")
+    )
+    try:
+        preparo = container.orquestrador_chat.preparar(
+            req.mensagem if req is not None else "",
+            [m.model_dump() for m in req.historico] if req is not None else [],
+            tem_imagem=bool(req.imagens) if req is not None else False,
+            confirmacao_consulta=req.confirmacao_consulta if req is not None else None,
+            permitir_consultas=permitir_consultas,
+        )
+    except ConfiguracaoConsultasIndisponivel as exc:
+        raise HTTPException(503, "configuração de consultas indisponível") from exc
+    except ConsultasIndisponiveis as exc:
+        if isinstance(exc.__cause__, HTTPException):
+            raise exc.__cause__
+        if req is not None:
+            telemetria.registrar(
+                **_reg_base(request.url.path.strip("/"), req),
+                erro="consultas",
+                concluiu=False,
+                total_s=round(time.perf_counter() - request.state.inicio_requisicao, 2),
             )
-        except HTTPException:
-            raise
-        except Exception as e:
-            telemetria.registrar(**_reg_base(request.url.path.strip("/"), req),
-                                erro="consultas", concluiu=False,
-                                total_s=round(time.perf_counter() - request.state.inicio_requisicao, 2))
-            raise HTTPException(503, "serviço de consultas indisponível") from e
-        if resultado is not None:
-            request.state.resposta_consulta = dict(resultado)
-            return None
-    p = pipeline()
-    if not p.indice_ok:
+        raise HTTPException(503, "serviço de consultas indisponível") from exc
+    except IndiceRagIndisponivel as exc:
         raise HTTPException(
             status_code=503,
-            detail=f"índice RAG indisponível; rode `python -m epidemai.indexar`: {p.erro_indice}",
-        )
-    return p
+            detail=f"índice RAG indisponível; rode `python -m epidemai.indexar`: {exc.erro_indice}",
+        ) from exc
+    request.state.preparo = preparo
+    if preparo.modo == "consulta" and preparo.resposta_consulta is not None:
+        request.state.resposta_consulta = dict(preparo.resposta_consulta)
+        return None
+    return preparo.pipeline
 
 
 @router.get("/health")
@@ -214,32 +279,27 @@ def health() -> dict:
 
 
 @router.get("/status")
-def status() -> dict:
-    p = pipeline()
-    return p.status()
+def status(request: Request) -> dict:
+    return _obter_container(request).status()
 
 
 @router.post("/perguntar")
 def perguntar(req: Requisicao, request: Request, p=Depends(exige_indice)) -> dict:
-    t0 = request.state.inicio_requisicao
+    t0 = getattr(request.state, "inicio_requisicao", None) or time.perf_counter()
     reg = _reg_base("perguntar", req)
     hist = [m.model_dump() for m in req.historico]
+    preparo = _preparo_requisicao(request, p)
+    orquestrador = _obter_container(request).orquestrador_chat
 
-    resultado = request.state.resposta_consulta
-    if resultado is not None:
-        resultado["latencia_total_s"] = round(time.perf_counter() - t0, 2)
-        reg.update(n_hits=len(resultado.get("fontes", [])),
-                   chars=len(resultado.get("resposta", "")), selo=resultado.get("selo"),
-                   guard_ok=bool((resultado.get("guard") or {}).get("aprovado")),
-                   total_s=resultado["latencia_total_s"], concluiu=True)
-        telemetria.registrar(**reg)
-        return resultado
+    if preparo.modo == "consulta":
+        resultado = orquestrador.responder(preparo, req.mensagem, hist)
+        return _registrar_consulta_ok(reg, resultado, t0)
 
     ok = False
     try:
         # historico vai como dict: o LLM só precisa de role/content, e assim o
         # pipeline não depende de pydantic nem de nada do SRAGBack.
-        resultado = p.responder(req.mensagem, hist, midia=_midia(req))
+        resultado = orquestrador.responder(preparo, req.mensagem, hist, midia=_midia(req))
         ok = True
     except TimeoutError as e:
         raise HTTPException(status_code=504, detail="timeout na recuperação RAG") from e
@@ -332,26 +392,21 @@ async def perguntar_stream(req: Requisicao, request: Request, p=Depends(exige_in
     quando a latência é a informação que interessa.
     """
     hist = [m.model_dump() for m in req.historico]
-    t0 = request.state.inicio_requisicao
+    t0 = getattr(request.state, "inicio_requisicao", None) or time.perf_counter()
     reg = _reg_base("perguntar-stream", req)
     concluiu = False
-
-    resultado = request.state.resposta_consulta
-    if resultado is not None:
-        # A dependência já planejou/executou antes dos headers (pode aguardar
-        # o timeout HTTP do serviço). Aqui não há inferência nem I/O externo.
-        resultado["latencia_total_s"] = round(time.perf_counter() - t0, 2)
-
-        def eventos_consulta():
-            yield {"tipo": "inicio", "fontes": resultado.get("fontes", []),
-                   "n_hits": len(resultado.get("fontes", []))}
-            if resultado.get("resposta"):
-                yield {"tipo": "delta", "texto": resultado["resposta"]}
-            yield {**resultado, "tipo": "fim"}
-
-        iterador = eventos_consulta()
-    else:
-        iterador = p.responder_stream(req.mensagem, hist, midia=_midia(req))
+    preparo = _preparo_requisicao(request, p)
+    orquestrador = _obter_container(request).orquestrador_chat
+    latencia_consulta = (
+        round(time.perf_counter() - t0, 2) if preparo.modo == "consulta" else None
+    )
+    iterador = orquestrador.responder_stream(
+        preparo,
+        req.mensagem,
+        hist,
+        midia=_midia(req),
+        latencia_consulta_s=latencia_consulta,
+    )
 
     def proximo_evento():
         """Puxa um evento do pipeline síncrono; None = fim."""
@@ -429,11 +484,13 @@ async def perguntar_stream(req: Requisicao, request: Request, p=Depends(exige_in
 
 
 @router.post("/buscar")
-def buscar(req: Requisicao, p=Depends(exige_indice)) -> dict:
+def buscar(req: Requisicao, request: Request, p=Depends(exige_indice)) -> dict:
     """Recuperação sem LLM. Útil para ver o ranking antes de gastar uma inferência."""
     hist = [m.model_dump() for m in req.historico] if req.historico else None
+    preparo = _preparo_requisicao(request, p)
+    orquestrador = _obter_container(request).orquestrador_chat
     try:
-        return p.buscar(req.mensagem, hist)
+        return orquestrador.buscar(preparo, req.mensagem, hist)
     except TimeoutError as e:
         raise HTTPException(status_code=504, detail="timeout na recuperação RAG") from e
     except Exception as e:
@@ -450,13 +507,18 @@ class RequisicaoDeepsearch(BaseModel):
     mensagem: str = Field(min_length=1, max_length=500)
 
 
-def exige_searxng():
+def exige_searxng(request: Request):
     """SearXNG é dependência de serviço do deepsearch.
 
     Mesmo padrão de `exige_indice`: resolve ANTES da resposta, para o 503
     sair como status de verdade (e não como stream quebrado)."""
-    d = deepsearch()
-    timeout = getattr(getattr(d, "cfg", None), "deepsearch_timeout", settings.deepsearch_timeout)
+    container = _obter_container(request)
+    d = container.obter_deepsearch()
+    timeout = getattr(
+        getattr(d, "cfg", None),
+        "deepsearch_timeout",
+        container.obter_settings().deepsearch_timeout,
+    )
     deadline = time.monotonic() + timeout
     if timeout <= 0:
         raise HTTPException(status_code=504, detail="prazo do deepsearch excedido")
@@ -636,23 +698,13 @@ async def _ciclo(app: FastAPI):
     responde 503 com a instrução de reindexar. Morrer no boot esconderia a
     causa de quem só olha o `docker compose ps`.
     """
-    p = pipeline()
-    log.info("índice carregado=%s erro=%s", p.indice_ok, p.erro_indice)
-    log.info("LLM %s | embedding %s | rerank %s",
-             p.cfg.llm_url, p.cfg.embedding_model, p.cfg.rerank_enabled)
-    # §62.28: o primeiro POST pagava 23,2 s de carga + ~4 s de kernel frio.
-    # O boot paga isso uma vez; um warmup que falha só registra — derrubar o
-    # boot por causa dele seria pior que o frio que ele evita.
-    if p.cfg.warmup_boot and p.indice_ok:
-        try:
-            log.info("warmup: %s", p.warmup())
-        except Exception as e:  # noqa: BLE001
-            log.warning("warmup falhou (o 1º request paga o custo): %s", e)
+    container = getattr(app.state, "container", None) or _criar_container_padrao()
+    container.iniciar_ciclo(log)
     yield
     log.info("encerrando EpidemAI")
 
 
-def criar_app() -> FastAPI:
+def criar_app(container: ContainerApp | None = None) -> FastAPI:
     app = FastAPI(
         title="EpidemAI",
         version=__version__,
@@ -663,6 +715,7 @@ def criar_app() -> FastAPI:
             "nunca pelo modelo."
         ),
     )
+    app.state.container = container if container is not None else _criar_container_padrao()
     app.include_router(router)
     return app
 
