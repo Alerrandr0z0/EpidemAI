@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from experiments.dataset_analitico.construir_corpus_v7 import construir_corpus_v7
+from experiments.dataset_analitico.corpus.construtor import construir_corpus_v7
 
 
 def test_construir_corpus_v7_satisfaz_cotas_e_validadores_e02(tmp_path):
@@ -35,7 +35,7 @@ def test_construir_corpus_v7_sem_vazamento_de_esqueletos_e_alta_diversidade(tmp_
     from collections import Counter
     from itertools import combinations
     from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
-    from experiments.dataset_analitico.registros_v7 import extrair_esqueleto_estrutural
+    from experiments.dataset_analitico.corpus.registros import extrair_esqueleto_estrutural
 
     raiz = Path(__file__).resolve().parent.parent
     construir_corpus_v7(

@@ -19,8 +19,8 @@ from sklearn.svm import LinearSVC
 from epidemai.nlu.canon_trecho_nlu import trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao
 from epidemai.nlu.grafos_nlu import classificar_topologia_componentes
-from .acervo_documental_v7 import carregar_paragrafos_acervo_2024 as _carregar_paragrafos_acervo_2024
-from .particoes_nlu_v7 import ORIGEM_LEGADO_K5, ORIGEM_LEGADO_MIGRADO_K5
+from ..corpus.acervo_documental import carregar_paragrafos_acervo_2024 as _carregar_paragrafos_acervo_2024
+from ..corpus.particoes import ORIGEM_LEGADO_K5, ORIGEM_LEGADO_MIGRADO_K5
 
 DECISOES_K5 = decisoes_para_versao("2.0.0")
 COTAS_TREINO_POR_DECISAO_ARIDADE: dict[str, dict[int, int]] = {

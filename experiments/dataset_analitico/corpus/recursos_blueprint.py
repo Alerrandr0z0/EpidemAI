@@ -15,14 +15,14 @@ import re
 from typing import Any
 import unicodedata
 
-from .acervo_documental_v7 import (
+from .acervo_documental import (
     auditar_filtragem_acervo_2024,
     carregar_paragrafos_acervo_2024,
     classificar_elegibilidade_bloco,
 )
-from .coletar_localidades_ibge_v7 import CAMINHO_SNAPSHOT_PADRAO as _CAMINHO_SNAPSHOT_IBGE
-from .coletar_localidades_ibge_v7 import calcular_sha256_conteudo_ibge
-from .tempo_canonico_v7 import (
+from .localidades_ibge import CAMINHO_SNAPSHOT_PADRAO as _CAMINHO_SNAPSHOT_IBGE
+from .localidades_ibge import calcular_sha256_conteudo_ibge
+from .tempo_canonico import (
     ENVELOPES_TEMPORAIS_POR_PAPEL,
     PeriodoCanonico,
     gerar_periodos_canonicos_referencia,
@@ -642,7 +642,7 @@ def _eh_palavra_propria(palavra: str) -> bool:
 def _carregar_snapshot_ibge(caminho: Path = _CAMINHO_SNAPSHOT_IBGE) -> dict[str, Any]:
     if not caminho.exists():
         raise FileNotFoundError(
-            f"Snapshot IBGE obrigatório ausente em {caminho}; execute coletar_localidades_ibge_v7.py",
+            f"Snapshot IBGE obrigatório ausente em {caminho}; execute dataset_analitico.corpus.localidades_ibge",
         )
     dados = json.loads(caminho.read_text(encoding="utf-8"))
     esperado = calcular_sha256_conteudo_ibge(

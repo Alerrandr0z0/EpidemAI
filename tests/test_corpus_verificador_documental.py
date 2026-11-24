@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from dataset_analitico.verificador_documental_v7 import (
+from dataset_analitico.corpus.verificador_documental import (
     _avaliar_configuracao_fase1a,
     _softmax,
     envolver_hipotese_declarativa,
@@ -60,7 +60,7 @@ def test_auditoria_verificador_documental_portao_cache_e_bordas(tmp_path: object
 
     assert isinstance(tmp_path, Path)
 
-    from dataset_analitico.verificador_documental_v7 import (
+    from dataset_analitico.corpus.verificador_documental import (
         IndiceManuais2024,
         ParagrafoManual,
         PontuadorCrossEncoderLocal,
@@ -99,7 +99,7 @@ def test_auditoria_verificador_documental_portao_cache_e_bordas(tmp_path: object
 
     # 3. Cache NPZ atômico, tolerante a arquivo corrompido e sem sufixo '.npz' (Fix 1.4)
     monkeypatch.setattr(
-        "dataset_analitico.verificador_documental_v7.carregar_paragrafos_acervo_2024",
+        "dataset_analitico.corpus.verificador_documental.carregar_paragrafos_acervo_2024",
         lambda _fj, _r: [{"fonte_id": "gvs", "texto": "Critério de dengue.", "linha_inicio": 1, "linha_fim": 2}],
     )
     monkeypatch.setattr(
@@ -159,8 +159,8 @@ def test_auditoria_verificador_documental_portao_cache_e_bordas(tmp_path: object
 
 
 def test_portao_cobertura_vacinal_conceitual_e_cabecalho_paragrafo() -> None:
-    from dataset_analitico.filtro_qualidade_v7 import filtrar_nivel1_deterministico_e_local
-    from dataset_analitico.verificador_documental_v7 import ParagrafoManual
+    from dataset_analitico.corpus.filtro_qualidade import filtrar_nivel1_deterministico_e_local
+    from dataset_analitico.corpus.verificador_documental import ParagrafoManual
 
     assert portao_ato_fala_documental(
         "Como funciona o cálculo de cobertura vacinal por coortes para essa vacina?",

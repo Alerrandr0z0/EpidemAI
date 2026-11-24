@@ -19,8 +19,8 @@ from epidemai.nlu.canon_trecho_nlu import trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 from epidemai.nlu.grafos_nlu import classificar_topologia_componentes
 
-from .schema_desenho_v7 import DesenhoExperimentalV7, gerar_e_persistir_plano_testemunha
-from .verificador_documental_v7 import (
+from ..corpus.desenho import DesenhoExperimentalV7, gerar_e_persistir_plano_testemunha
+from ..corpus.verificador_documental import (
     IndiceManuais2024,
     PontuadorCrossEncoderLocal,
     PontuadorNLIOnnxLocal,

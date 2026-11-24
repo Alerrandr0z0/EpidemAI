@@ -7,13 +7,13 @@ from pathlib import Path
 
 import numpy as np
 
-from dataset_analitico.migracao_semantica_v7 import (
+from dataset_analitico.migracao.semantica import (
     _decisao_efetiva_componente,
     executar_oof_limpo_agrupado,
     materializar_estratos_v7,
     verificar_citacoes_literais,
 )
-from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho
+from dataset_analitico.corpus.desenho import carregar_e_validar_desenho
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
 
 

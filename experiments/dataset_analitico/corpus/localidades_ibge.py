@@ -13,7 +13,7 @@ from typing import Any
 URL_IBGE_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
 URL_IBGE_BAIRROS_N102 = "https://servicodados.ibge.gov.br/api/v3/agregados/9923/localidades/N102"
 CAMINHO_SNAPSHOT_PADRAO = (
-    Path(__file__).resolve().parents[2]
+    Path(__file__).resolve().parents[3]
     / "data/dataset_analitico/nlu_unificado/v7/catalogo_localidades_ibge.json"
 )
 

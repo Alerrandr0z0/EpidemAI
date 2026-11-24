@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from dataset_analitico.alinhador_spans_v7 import (
+from dataset_analitico.corpus.alinhador_spans import (
     MotivoRejeicaoAlinhador,
     SpecComponenteBlueprint,
     alinhar_marcadores_inline,

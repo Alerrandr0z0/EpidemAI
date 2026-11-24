@@ -28,14 +28,14 @@ try:  # Windows
 except ImportError:  # pragma: no cover
     msvcrt = None  # type: ignore[assignment]
 
-from .alinhador_spans_v7 import (
+from .alinhador_spans import (
     ResultadoAlinhamentoV7,
     SpecComponenteBlueprint,
     alinhar_marcadores_inline,
 )
-from .auditoria_vazamento_v7 import extrair_aberturas_proibidas
-from .planejador_blueprints_v7 import BlueprintExemploV7
-from .recursos_blueprint_v7 import (
+from .auditoria_vazamento import extrair_aberturas_proibidas
+from .planejador_blueprints import BlueprintExemploV7
+from .recursos_blueprint import (
     AGRAVOS_POR_NOME,
     ESTILOS_SUPERFICIE,
     EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA,
@@ -45,7 +45,7 @@ from .recursos_blueprint_v7 import (
     detectar_qualquer_local_texto,
     detectar_vazamento_local_texto,
 )
-from .tempo_canonico_v7 import validar_datas_texto_envelope
+from .tempo_canonico import validar_datas_texto_envelope
 
 DEFAULT_MODEL_ID = "gemini-3.8-flash-high"
 

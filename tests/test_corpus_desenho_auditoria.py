@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_analitico.auditoria_vazamento_v7 import (
+from dataset_analitico.corpus.auditoria_vazamento import (
     calcular_ic_wilson_95,
     calcular_metricas_diversidade_v7,
     descontaminar_particoes_v7,
@@ -18,13 +18,13 @@ from dataset_analitico.auditoria_vazamento_v7 import (
     extrair_aberturas_proibidas,
     mascarar_esqueleto_sintatico,
 )
-from dataset_analitico.cobertura_nlu_v7 import validar_cobertura_v7
-from dataset_analitico.particoes_nlu_v7 import (
+from dataset_analitico.corpus.cobertura import validar_cobertura_v7
+from dataset_analitico.corpus.particoes import (
     PAPEIS_V7,
     validar_corpus_v7,
     validar_particoes_v7,
 )
-from dataset_analitico.schema_desenho_v7 import (
+from dataset_analitico.corpus.desenho import (
     DECISOES_K5,
     DesenhoExperimentalV7,
     carregar_e_validar_desenho,

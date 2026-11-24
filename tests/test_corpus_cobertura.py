@@ -5,12 +5,12 @@ from __future__ import annotations
 import pytest
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
-from experiments.dataset_analitico.cobertura_nlu_v7 import (
+from experiments.dataset_analitico.corpus.cobertura import (
     auditar_cobertura_corpus_v7,
     resumir_cobertura_v7,
     validar_cobertura_v7,
 )
-from experiments.dataset_analitico.particoes_nlu_v7 import ORIGEM_LEGADO_MIGRADO_K5, PAPEIS_V7
+from experiments.dataset_analitico.corpus.particoes import ORIGEM_LEGADO_MIGRADO_K5, PAPEIS_V7
 
 
 def _comp(id_: str, pergunta: str, parte: str, decisao: str = "executar", deps: list[str] | None = None) -> ComponenteNLU:

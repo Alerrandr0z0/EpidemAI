@@ -8,7 +8,7 @@ import random
 
 import pytest
 
-from dataset_analitico.tempo_canonico_v7 import (
+from dataset_analitico.corpus.tempo_canonico import (
     ENVELOPES_TEMPORAIS_POR_PAPEL,
     EnvelopeTemporalPapel,
     FORMATOS_PERIODO_CANONICO,
@@ -99,7 +99,7 @@ def test_renderizador_multiformato_e_validador_pos_llm() -> None:
 
 
 def test_regexes_barra_e_falsos_positivos_temporais() -> None:
-    from dataset_analitico.tempo_canonico_v7 import (
+    from dataset_analitico.corpus.tempo_canonico import (
         _RE_FAIXA_MESES,
         _RE_MES_ISOLADO,
         _RE_TRIM_SEM,
@@ -253,7 +253,7 @@ def test_ponderacao_trimestre_semestre_e_envelope_curto() -> None:
 
 def test_se_crase_e_inferir_inicio_periodo_texto() -> None:
     from datetime import date
-    from dataset_analitico.tempo_canonico_v7 import inferir_inicio_periodo_texto
+    from dataset_analitico.corpus.tempo_canonico import inferir_inicio_periodo_texto
 
     assert validar_datas_texto_envelope("Notificações das SE 05 às 08 de 2024 em RO", "dev_interno") is None
     assert validar_datas_texto_envelope("Dados da SE 05 à SE 08 de 2024 em MA", "dev_interno") is None

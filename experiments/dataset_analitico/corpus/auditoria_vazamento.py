@@ -19,8 +19,8 @@ from sklearn.preprocessing import StandardScaler
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 
-from .particoes_nlu_v7 import DECISOES_K5, PAPEIS_V7, _tem_preambulo
-from .schema_desenho_v7 import calcular_cramers_v
+from .particoes import DECISOES_K5, PAPEIS_V7, _tem_preambulo
+from .desenho import calcular_cramers_v
 
 _EMBEDDER_CACHE: dict[str, Any] = {}
 

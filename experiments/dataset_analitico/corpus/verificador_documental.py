@@ -32,8 +32,8 @@ import numpy as np
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from .acervo_documental_v7 import carregar_paragrafos_acervo_2024
-from .auditoria_vazamento_v7 import calcular_ic_wilson_95
+from .acervo_documental import carregar_paragrafos_acervo_2024
+from .auditoria_vazamento import calcular_ic_wilson_95
 
 _ERRNOS_LOCK_CONTENCAO: frozenset[int] = frozenset(
     e

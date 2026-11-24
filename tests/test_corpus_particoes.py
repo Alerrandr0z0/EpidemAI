@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
-from experiments.dataset_analitico.particoes_nlu_v7 import (
+from experiments.dataset_analitico.corpus.particoes import (
     ORIGEM_LEGADO_K5,
     ORIGEM_LEGADO_MIGRADO_K5,
     PAPEIS_V7,

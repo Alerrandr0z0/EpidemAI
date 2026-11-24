@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
-from .particoes_nlu_v7 import (
+from .particoes import (
     DECISOES_K5,
     ORIGENS_LEGADO_K5,
     PAPEIS,
@@ -16,7 +16,7 @@ from .particoes_nlu_v7 import (
     validar_corpus_v7,
     validar_particoes_v7,
 )
-from .schema_desenho_v7 import calcular_cramers_v, derivar_tabela_viabilidade_3d
+from .desenho import calcular_cramers_v, derivar_tabela_viabilidade_3d
 
 
 TOPOLOGIAS_PRINCIPAIS_V7 = ("unico", "independente", "linear", "convergente", "divergente", "misto")

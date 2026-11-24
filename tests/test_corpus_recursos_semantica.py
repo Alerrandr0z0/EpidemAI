@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from dataset_analitico.acervo_documental_v7 import (
+from dataset_analitico.corpus.acervo_documental import (
     _carregar_fonte_unica,
     carregar_paragrafos_acervo_2024,
     classificar_elegibilidade_bloco,
 )
-from dataset_analitico.planejador_blueprints_v7 import gerar_blueprints_de_plano
-from dataset_analitico.recursos_blueprint_v7 import (
+from dataset_analitico.corpus.planejador_blueprints import gerar_blueprints_de_plano
+from dataset_analitico.corpus.recursos_blueprint import (
     AGRAVOS_POR_NOME,
     CATALOGO_LOCALIDADES_META,
     DECISOES_VALIDAS_K5,
@@ -42,8 +42,8 @@ from dataset_analitico.recursos_blueprint_v7 import (
     sortear_combinacao_slots,
     sortear_local_estratificado,
 )
-from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
-from dataset_analitico.tempo_canonico_v7 import ENVELOPES_TEMPORAIS_POR_PAPEL, validar_datas_texto_envelope
+from dataset_analitico.corpus.desenho import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+from dataset_analitico.corpus.tempo_canonico import ENVELOPES_TEMPORAIS_POR_PAPEL, validar_datas_texto_envelope
 
 
 def _ancora_fake(
@@ -588,11 +588,11 @@ def test_regiao_norte_matriz_clamber_ood_e_zero_io_import() -> None:
     codigo = (
         "import sys; opens=[]\n"
         "sys.addaudithook(lambda e,a: opens.append(str(a[0])) if e=='open' else None)\n"
-        "import dataset_analitico.tempo_canonico_v7\n"
-        "import dataset_analitico.recursos_blueprint_v7\n"
-        "import dataset_analitico.planejador_blueprints_v7\n"
-        "import dataset_analitico.realizador_llm_v7\n"
-        "import dataset_analitico.filtro_qualidade_v7\n"
+        "import dataset_analitico.corpus.tempo_canonico\n"
+        "import dataset_analitico.corpus.recursos_blueprint\n"
+        "import dataset_analitico.corpus.planejador_blueprints\n"
+        "import dataset_analitico.corpus.realizador_llm\n"
+        "import dataset_analitico.corpus.filtro_qualidade\n"
         "assert not any('catalogo_localidades_ibge.json' in p for p in opens), opens\n"
     )
     proc = subprocess.run(
@@ -713,7 +713,7 @@ def test_subgrupos_quatro_camadas_schemas_e_mascara_lexical() -> None:
 
 
 def test_revisoes_finais_ood_subgrupos_e_rng_isolado() -> None:
-    from dataset_analitico.recursos_blueprint_v7 import (
+    from dataset_analitico.corpus.recursos_blueprint import (
         CATEGORIAS_OOD_CATALOGO,
         EXCLUSOES_METRICA_SUBGRUPO,
         SUBGRUPOS_CATALOGO,
@@ -805,7 +805,7 @@ def test_revisoes_finais_ood_subgrupos_e_rng_isolado() -> None:
 
 def test_schema_export_bairro_clarificar_e_vigencia_periodo_texto() -> None:
     from datetime import date
-    from dataset_analitico.recursos_blueprint_v7 import (
+    from dataset_analitico.corpus.recursos_blueprint import (
         AGRAVOS_SEM_BAIRRO_EXPORT,
         GRANULARIDADES_BAIRRO,
         SUBGRUPOS_POR_TEXTO,

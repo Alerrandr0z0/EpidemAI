@@ -13,7 +13,7 @@ import unicodedata
 from epidemai.nlu.canon_trecho_nlu import trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 
-from .verificador_documental_v7 import (
+from .verificador_documental import (
     IndiceManuais2024,
     PontuadorCrossEncoderLocal,
     PontuadorNLIOnnxLocal,

@@ -13,8 +13,8 @@ from typing import Any
 import unicodedata
 import warnings
 
-from .particoes_nlu_v7 import DECISOES_K5
-from .recursos_blueprint_v7 import (
+from .particoes import DECISOES_K5
+from .recursos_blueprint import (
     AGRAVOS_CATALOGO,
     AGRAVOS_POR_NOME,
     AGRAVOS_SEM_BAIRRO_EXPORT,
@@ -30,8 +30,8 @@ from .recursos_blueprint_v7 import (
     sortear_combinacao_slots,
     sortear_local_estratificado,
 )
-from .schema_desenho_v7 import derivar_tabela_viabilidade_3d
-from .tempo_canonico_v7 import (
+from .desenho import derivar_tabela_viabilidade_3d
+from .tempo_canonico import (
     ENVELOPES_TEMPORAIS_POR_PAPEL,
     PeriodoCanonico,
     sortear_periodo_canonico,

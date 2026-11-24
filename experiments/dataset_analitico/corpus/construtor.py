@@ -20,10 +20,10 @@ from epidemai.nlu.contrato_nlu_unificado import (
 )
 from epidemai.nlu.grafos_nlu import classificar_topologia_componentes
 from epidemai.nlu.tokens_nlu import preparar_entrada
-from .cobertura_nlu_v7 import validar_cobertura_v7
-from .migracao_estatistica_v7 import selecionar_estoque_v6_submodular
-from .particoes_nlu_v7 import PAPEIS_V7, validar_particoes_v7
-from .registros_v7 import RECURSOS_DOMINIO_V7, REGISTROS_LINGUISTICOS_V7
+from .cobertura import validar_cobertura_v7
+from ..migracao.estatistica import selecionar_estoque_v6_submodular
+from .particoes import PAPEIS_V7, validar_particoes_v7
+from .registros import RECURSOS_DOMINIO_V7, REGISTROS_LINGUISTICOS_V7
 
 DECISOES_K5 = decisoes_para_versao("2.0.0")
 
@@ -703,12 +703,12 @@ def construir_corpus_adr007_v7(
     embed_fn: Any = None,
 ) -> dict[str, Any]:
     """Materializa partições ADR-007 com descontaminação densa cega, Shortcut Probe, diversidade e manifestos."""
-    from .auditoria_vazamento_v7 import (
+    from .auditoria_vazamento import (
         calcular_metricas_diversidade_v7,
         descontaminar_particoes_v7,
         executar_shortcut_probe,
     )
-    from .schema_desenho_v7 import carregar_e_validar_desenho
+    from .desenho import carregar_e_validar_desenho
 
     destino_v7 = Path(destino_v7)
     destino_v7.mkdir(parents=True, exist_ok=True)

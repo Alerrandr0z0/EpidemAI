@@ -5,12 +5,12 @@ from __future__ import annotations
 import hashlib
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
-from experiments.dataset_analitico.migracao_estatistica_v7 import (
+from experiments.dataset_analitico.migracao.estatistica import (
     auditar_fronteira_confident_learning,
     classificar_ato_fala,
     selecionar_estoque_v6_submodular,
 )
-from experiments.dataset_analitico.particoes_nlu_v7 import (
+from experiments.dataset_analitico.corpus.particoes import (
     ORIGEM_LEGADO_K5,
     ORIGEM_LEGADO_MIGRADO_K5,
     _validar_proveniencia_item,

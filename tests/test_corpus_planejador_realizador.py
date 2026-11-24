@@ -6,22 +6,22 @@ import json
 from pathlib import Path
 from typing import Any
 
-from dataset_analitico.alinhador_spans_v7 import (
+from dataset_analitico.corpus.alinhador_spans import (
     MotivoRejeicaoAlinhador,
     SpecComponenteBlueprint,
     alinhar_marcadores_inline,
 )
-from dataset_analitico.filtro_qualidade_v7 import (
+from dataset_analitico.corpus.filtro_qualidade import (
     avaliar_round_trip_nivel2,
     filtrar_nivel1_deterministico_e_local,
     montar_prompt_round_trip,
 )
-from dataset_analitico.planejador_blueprints_v7 import (
+from dataset_analitico.corpus.planejador_blueprints import (
     construir_arestas_padrao_dag,
     gerar_blueprints_auxiliares,
     gerar_blueprints_de_plano,
 )
-from dataset_analitico.realizador_llm_v7 import (
+from dataset_analitico.corpus.realizador_llm import (
     DEFAULT_MODEL_ID,
     acumular_telemetria_estilo,
     calcular_prompt_hash_instrucoes,
@@ -31,13 +31,13 @@ from dataset_analitico.realizador_llm_v7 import (
     processar_respostas_lote,
     salvar_cache_realizacoes_jsonl,
 )
-from dataset_analitico.recursos_blueprint_v7 import (
+from dataset_analitico.corpus.recursos_blueprint import (
     ESTILOS_SUPERFICIE,
     MODOS_RELACAO_DISCURSO,
     detectar_vazamento_local_texto,
     particionar_paragrafos_manuais_por_papel,
 )
-from dataset_analitico.schema_desenho_v7 import (
+from dataset_analitico.corpus.desenho import (
     carregar_e_validar_desenho,
     derivar_tabela_viabilidade_3d,
     resolver_plano_testemunha_papel,
@@ -137,8 +137,8 @@ def test_realizador_inline_e_filtros_2_niveis() -> None:
 
 def test_construir_corpus_adr007_v7_com_stub_embed(tmp_path: Path) -> None:
     import numpy as np
-    from dataset_analitico.construir_corpus_v7 import construir_corpus_adr007_v7
-    from dataset_analitico.particoes_nlu_v7 import PAPEIS_V7
+    from dataset_analitico.corpus.construtor import construir_corpus_adr007_v7
+    from dataset_analitico.corpus.particoes import PAPEIS_V7
     from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
 
     decs = ["executar", "clarificar", "fora_escopo", "nao_respondível", "documental"]
@@ -690,13 +690,13 @@ def test_validacoes_pos_llm_temporal_implicita_slots_e_round_trip_ascii() -> Non
 
 
 def test_revisoes_prompt_implicita_e_alias_tb() -> None:
-    from dataset_analitico.planejador_blueprints_v7 import BlueprintExemploV7
-    from dataset_analitico.realizador_llm_v7 import (
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintExemploV7
+    from dataset_analitico.corpus.realizador_llm import (
         _checar_modo_relacao_implicita,
         _texto_menciona_agravo,
         montar_prompt_lote_realizacao,
     )
-    from dataset_analitico.recursos_blueprint_v7 import AGRAVOS_POR_NOME
+    from dataset_analitico.corpus.recursos_blueprint import AGRAVOS_POR_NOME
 
     # 1. Instrução no prompt sobre série semanal comparada ao ano anterior
     por_papel = particionar_paragrafos_manuais_por_papel()
@@ -845,13 +845,13 @@ def test_blindagens_cache_estendido_revalidacao_cpu_e_particionamento_par_minimo
 
 
 def test_patch_v4_catalogo_prompt_ufs_e_marcadores_dependencia() -> None:
-    from dataset_analitico.realizador_llm_v7 import (
+    from dataset_analitico.corpus.realizador_llm import (
         INSTRUCOES_BASE_PROMPT_REALIZACAO,
         VERSAO_SERIALIZACAO_SPEC,
         _RE_MARCADORES_DEPENDENCIA,
         _normalizar_frase,
     )
-    from dataset_analitico.recursos_blueprint_v7 import MOTIVOS_CLARIFICAR_CATALOGO
+    from dataset_analitico.corpus.recursos_blueprint import MOTIVOS_CLARIFICAR_CATALOGO
 
     mot_local = next(m for m in MOTIVOS_CLARIFICAR_CATALOGO if m.codigo == "premissa_local_conflitante")
     texto_mot = f"{mot_local.descricao} {' '.join(mot_local.leituras_possiveis)}".lower()
@@ -977,7 +977,7 @@ def test_filtro_nivel1_nfc_historico_verificadores_parciais_e_nli_vazio() -> Non
 
 
 def test_filtro_round_trip_v2_arestas_pares_e_exportacao_atomica(tmp_path: Path) -> None:
-    from dataset_analitico.filtro_qualidade_v7 import exportar_quarentena_ambiguo
+    from dataset_analitico.corpus.filtro_qualidade import exportar_quarentena_ambiguo
 
     prompt_rt = montar_prompt_round_trip(
         [{"anotacao": {"id": "rt_rubrica", "entrada": {"historico": [], "pergunta": "Teste"}, "componentes": [{"id": "c0", "trecho": {"texto": "Teste"}}]}}],
@@ -1064,15 +1064,15 @@ def test_anacronismo_covid_reversa_dag_e_deduplicacao_evidencias() -> None:
     from datetime import date
     import random
     import pytest
-    from dataset_analitico.planejador_blueprints_v7 import (
+    from dataset_analitico.corpus.planejador_blueprints import (
         _sortear_reversa,
     )
-    from dataset_analitico.realizador_llm_v7 import (
+    from dataset_analitico.corpus.realizador_llm import (
         ConfigValidacaoRealizacao,
         _checar_evidencias_blueprint,
         _checar_executar,
     )
-    from dataset_analitico.recursos_blueprint_v7 import (
+    from dataset_analitico.corpus.recursos_blueprint import (
         ValidadoresRecursos,
         combinacao_executar_compativel,
     )
@@ -1155,9 +1155,9 @@ def test_anacronismo_covid_reversa_dag_e_deduplicacao_evidencias() -> None:
 
 
 def test_blindagens_v119_par_arbovirose_metarotulo_agravo_e_periodo() -> None:
-    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
-    from dataset_analitico.realizador_llm_v7 import CONFIG_VALIDACAO_PILOTO
-    from dataset_analitico.recursos_blueprint_v7 import AncoraDocumental
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador_llm import CONFIG_VALIDACAO_PILOTO
+    from dataset_analitico.corpus.recursos_blueprint import AncoraDocumental
 
     # 1. Par mínimo com pool exclusivamente de arbovirose não sorteia bairro nem levanta ValueError
     anc_dengue = [
@@ -1330,7 +1330,7 @@ def test_blindagens_v119_par_arbovirose_metarotulo_agravo_e_periodo() -> None:
 
 def test_periodo_numerico_mm_aaaa_com_espaco() -> None:
     from types import SimpleNamespace
-    from dataset_analitico.realizador_llm_v7 import (
+    from dataset_analitico.corpus.realizador_llm import (
         _checar_fidelidade_agravo_componente,
         _normalizar_frase,
         _periodo_compativel_com_slot,
@@ -1365,8 +1365,8 @@ def test_periodo_numerico_mm_aaaa_com_espaco() -> None:
 
 
 def test_catafora_agravo_ordem_reversa_e_protecao_troca() -> None:
-    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
-    from dataset_analitico.realizador_llm_v7 import CONFIG_VALIDACAO_PILOTO, processar_respostas_lote
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador_llm import CONFIG_VALIDACAO_PILOTO, processar_respostas_lote
 
     def _bp_catafora(*, eh_ordem_reversa: bool) -> BlueprintExemploV7:
         return BlueprintExemploV7(
@@ -1522,7 +1522,7 @@ def test_catafora_agravo_ordem_reversa_e_protecao_troca() -> None:
 
 
 def test_rubrica_round_trip_cobre_todas_metricas_execucao() -> None:
-    from dataset_analitico.recursos_blueprint_v7 import METRICAS_EXECUCAO
+    from dataset_analitico.corpus.recursos_blueprint import METRICAS_EXECUCAO
 
     prompt_rt = montar_prompt_round_trip(
         [
@@ -1662,8 +1662,8 @@ def test_auditoria_filtro_qualidade_fail_closed_contexto_doc_e_validacoes_rt() -
 def test_auditoria_etapa2_validadores_slot_local_tempo_dag_e_agravo() -> None:
     from types import SimpleNamespace
 
-    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
-    from dataset_analitico.realizador_llm_v7 import (
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador_llm import (
         CONFIG_VALIDACAO_PILOTO,
         _checar_clarificar_ausencia,
         _checar_executar,
@@ -1681,7 +1681,7 @@ def test_auditoria_etapa2_validadores_slot_local_tempo_dag_e_agravo() -> None:
         _slot_ja_introduzido_catafora_reversa,
         _slots_herdados_componente,
     )
-    from dataset_analitico.recursos_blueprint_v7 import detectar_qualquer_local_texto
+    from dataset_analitico.corpus.recursos_blueprint import detectar_qualquer_local_texto
 
     def _comp_anot(
         cid: str,
@@ -1987,8 +1987,8 @@ def test_auditoria_etapa2_validadores_slot_local_tempo_dag_e_agravo() -> None:
 
 
 def test_auditoria_etapa2_cache_prompt_hashes_salvamento_e_lote(tmp_path: Path) -> None:
-    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
-    from dataset_analitico.realizador_llm_v7 import (
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador_llm import (
         CONFIG_VALIDACAO_PILOTO,
         DEFAULT_MODEL_ID,
         _preparar_registros_salvamento,
@@ -2143,9 +2143,9 @@ def test_auditoria_etapa2_cache_prompt_hashes_salvamento_e_lote(tmp_path: Path) 
 
 
 def test_planejador_bloqueia_referente_sem_ancora_com_slot_irmao() -> None:
-    from dataset_analitico.planejador_blueprints_v7 import auditar_pares_minimos, gerar_blueprints_de_plano
-    from dataset_analitico.recursos_blueprint_v7 import particionar_paragrafos_manuais_por_papel
-    from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+    from dataset_analitico.corpus.planejador_blueprints import auditar_pares_minimos, gerar_blueprints_de_plano
+    from dataset_analitico.corpus.recursos_blueprint import particionar_paragrafos_manuais_por_papel
+    from dataset_analitico.corpus.desenho import carregar_e_validar_desenho, resolver_plano_testemunha_papel
 
     desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
     por_papel = particionar_paragrafos_manuais_por_papel()
@@ -2173,13 +2173,13 @@ def test_planejador_bloqueia_referente_sem_ancora_com_slot_irmao() -> None:
 def test_marcadores_dependencia_diante_depois_e_bairros_genericos_sem_prefixo() -> None:
     from types import SimpleNamespace
 
-    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
-    from dataset_analitico.realizador_llm_v7 import (
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador_llm import (
         CONFIG_VALIDACAO_PILOTO,
         _checar_modo_relacao_estrutural,
         calcular_prompt_hash_instrucoes,
     )
-    from dataset_analitico.recursos_blueprint_v7 import detectar_vazamento_local_texto
+    from dataset_analitico.corpus.recursos_blueprint import detectar_vazamento_local_texto
 
     bp_dep = BlueprintExemploV7(
         blueprint_id="bp_test_marcadores_diante_depois",
@@ -2238,9 +2238,9 @@ def test_marcadores_dependencia_diante_depois_e_bairros_genericos_sem_prefixo() 
 
 
 def test_planejador_promove_modo_implicita_ambiguo_para_explicita() -> None:
-    from dataset_analitico.planejador_blueprints_v7 import auditar_pares_minimos, gerar_blueprints_de_plano
-    from dataset_analitico.recursos_blueprint_v7 import particionar_paragrafos_manuais_por_papel
-    from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+    from dataset_analitico.corpus.planejador_blueprints import auditar_pares_minimos, gerar_blueprints_de_plano
+    from dataset_analitico.corpus.recursos_blueprint import particionar_paragrafos_manuais_por_papel
+    from dataset_analitico.corpus.desenho import carregar_e_validar_desenho, resolver_plano_testemunha_papel
 
     desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
     por_papel = particionar_paragrafos_manuais_por_papel()
@@ -2280,8 +2280,8 @@ def test_marcadores_dependencia_retrospectivos_voltando_retomando() -> None:
     """Marcadores retrospectivos em retomada de ramo não devem quebrar o prompt_hash nem falhar em modo explicita."""
     from types import SimpleNamespace
 
-    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
-    from dataset_analitico.realizador_llm_v7 import (
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador_llm import (
         CONFIG_VALIDACAO_PILOTO,
         _checar_modo_relacao_estrutural,
     )
