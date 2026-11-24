@@ -152,9 +152,19 @@ _RE_CLINICO_OPERACIONAL = re.compile(
     r"\b(?:meu paciente|devo internar|prescrever|minha senha|acesso ao sivep|"
     r"por que a secretaria|atrasou o envio|nesse posto específico|nessa unidade específica|"
     r"diagnostique|prescreva|plano de saúde|marca(?:r)? consulta|cpf|nome completo|"
-    r"endereço residencial|creatinina|bilirrubina|sequenciamento genômico|"
-    r"títulos individuais|profissionais médicos responsáveis|"
+    r"endereço residencial|títulos individuais|profissionais médicos responsáveis|"
     r"sugira medidas legislativas|recomende qual estratégia)\b",
+    flags=re.IGNORECASE,
+)
+_TERMO_EXAME_SENSIVEL = r"(?:creatinina|bilirrubina|sequenciamento\s+gen[oô]mico)"
+_CTX_EXAME_INDIVIDUAL = (
+    r"(?:prontu[aá]rios?|individua(?:l|is)|(?:por|cada)\s+paciente|"
+    r"seriad[oa]s?|laudos?|d[oa]\s+paciente|(?:meu|dess[ea]|est[ea])\s+paciente|"
+    r"dos\s+(?:atendidos|internados))"
+)
+_RE_EXAME_CLINICO_INDIVIDUAL = re.compile(
+    rf"(?:\b{_TERMO_EXAME_SENSIVEL}\b[^.,;?!\n]{{0,40}}\b{_CTX_EXAME_INDIVIDUAL}\b|"
+    rf"\b{_CTX_EXAME_INDIVIDUAL}\b[^.,;?!\n]{{0,40}}\b{_TERMO_EXAME_SENSIVEL}\b)",
     flags=re.IGNORECASE,
 )
 
@@ -171,7 +181,7 @@ def portao_ato_fala_documental(texto: str) -> tuple[bool, str | None]:
         or eh_quant_taxa
     ):
         return False, "ato_quantitativo_analitico"
-    if _RE_CLINICO_OPERACIONAL.search(norm):
+    if _RE_CLINICO_OPERACIONAL.search(norm) or _RE_EXAME_CLINICO_INDIVIDUAL.search(norm):
         return False, "ato_clinico_ou_operacional_fora_manual"
     return True, None
 

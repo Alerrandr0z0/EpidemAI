@@ -371,3 +371,33 @@ def test_filtrar_nivel1_limiar_nli_zero_pula_inferencia_onnx() -> None:
     assert nli_estrito.chamadas == 1
 
 
+def test_portao_exames_sensiveis_libera_diretriz_e_bloqueia_individual() -> None:
+    diretrizes = (
+        "Por que o sequenciamento genômico completo é padrão-ouro para linhagens de SARS-CoV-2?",
+        "Quais alterações de creatinina indicam agravamento clínico na influenza A segundo o guia?",
+        "Como a bilirrubina direta auxilia na diferenciação da leptospirose ictérica nos pacientes?",
+        "Quando o manual recomenda avaliar individualmente a creatinina na vigilância de casos graves?",
+        "Como o guia descreve o acompanhamento feito seriadamente da bilirrubina?",
+        "Avaliação de creatinina individuai em diretriz clínica?",
+    )
+    for txt in diretrizes:
+        ok, mot = portao_ato_fala_documental(txt)
+        assert (ok, mot) == (True, None), f"Esperada liberação normativa para {txt!r}, obtido {(ok, mot)}"
+
+    bloqueios = (
+        "Quero o laudo de creatinina do paciente internado.",
+        "Informe os valores seriados de bilirrubina desse paciente.",
+        "Me passe o sequenciamento genômico individual de cada paciente.",
+        "Busque no prontuário o resultado de creatinina.",
+        "Quero o sequenciamento genômico dos internados na UTI.",
+        "Qual o CPF dos casos notificados?",
+        "Traga o nome completo dos pacientes.",
+    )
+    for txt in bloqueios:
+        ok, mot = portao_ato_fala_documental(txt)
+        assert (ok, mot) == (False, "ato_clinico_ou_operacional_fora_manual"), (
+            f"Esperado veto clínico/individual para {txt!r}, obtido {(ok, mot)}"
+        )
+
+
+
