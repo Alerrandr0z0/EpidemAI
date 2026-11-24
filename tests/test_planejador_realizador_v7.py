@@ -1521,4 +1521,23 @@ def test_catafora_agravo_ordem_reversa_e_protecao_troca() -> None:
     assert "SLOT_OBRIGATORIO_AUSENTE_TEXTO" in r_dir["telemetria_estilo"]["motivos_por_estilo"][bp_dir.estilo]
 
 
+def test_rubrica_round_trip_cobre_todas_metricas_execucao() -> None:
+    from dataset_analitico.recursos_blueprint_v7 import METRICAS_EXECUCAO
+
+    prompt_rt = montar_prompt_round_trip(
+        [
+            {
+                "anotacao": {
+                    "id": "v7_rt_metricas",
+                    "entrada": {"historico": [], "pergunta": "Teste"},
+                    "componentes": [{"id": "c0", "trecho": {"texto": "Teste"}}],
+                },
+            },
+        ],
+    )
+    for metrica in METRICAS_EXECUCAO:
+        assert metrica in prompt_rt, f"Métrica ausente da rubrica Round-Trip: {metrica}"
+
+
+
 
