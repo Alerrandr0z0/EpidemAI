@@ -1009,3 +1009,44 @@ def test_ancoragem_documental_separa_multi_etiologicos_e_bloqueia_diferenciais()
         "Indivíduo com HBsAg reagente ou anti-HBc IgM reagente.",
     ) == ("hepatite B",)
 
+
+def test_detectar_vazamento_local_respeita_fronteira_de_pontuacao() -> None:
+    from dataset_analitico.corpus.recursos import detectar_vazamento_local_texto
+
+    # Sem falso positivo após pontuação seguida de maiúscula em município composto do próprio papel
+    assert (
+        detectar_vazamento_local_texto(
+            "Consegue puxar os casos em Santana do Cariri? Verifica também os dados.",
+            "dev_cal_limiares",
+        )
+        is None
+    )
+    assert (
+        detectar_vazamento_local_texto(
+            "Evolução em Juazeiro do Norte? Verifica também.",
+            "dev_cal_limiares",
+        )
+        is None
+    )
+    assert (
+        detectar_vazamento_local_texto(
+            "Notificações em Juazeiro do Norte. Em seguida confira o guia.",
+            "dev_cal_limiares",
+        )
+        is None
+    )
+
+    # Sem falso negativo: vazamento real antes de '? Verifica' segue bloqueado
+    assert detectar_vazamento_local_texto("Casos em Savassi? Verifica também.", "holdout_externo") is not None
+    assert (
+        detectar_vazamento_local_texto(
+            "Notificações no bairro Savassi? Verifica também.",
+            "holdout_externo",
+        )
+        == "bairro savassi"
+    )
+
+    # Sem mascaramento espúrio cruzando pontuação de frase
+    assert detectar_vazamento_local_texto("Avaliação boa. Viagem para Juazeiro.", "dev_cal_limiares") is not None
+
+

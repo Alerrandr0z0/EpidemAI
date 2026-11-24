@@ -90,6 +90,23 @@ def _chave_local(texto: str) -> str:
     return " ".join(_normalizar_tokens_local(texto))
 
 
+def _tokenizar_com_separadores(txt_nfc: str) -> tuple[list[str], list[str], list[str]]:
+    matches = list(_RE_TOKEN_LOCAL.finditer(txt_nfc))
+    toks_raw = [m.group(0) for m in matches]
+    toks_norm = [_sem_acentos_lower(t) for t in toks_raw]
+    seps = [txt_nfc[a.end() : b.start()] for a, b in zip(matches, matches[1:], strict=False)]
+    return toks_raw, toks_norm, seps
+
+
+def _tokens_contiguos(seps: list[str], idx_esq: int) -> bool:
+    sep = seps[idx_esq].strip()
+    return not sep or sep in {"-", "'", "’"}
+
+
+def _span_contiguo(seps: list[str], i: int, k: int) -> bool:
+    return all(_tokens_contiguos(seps, p) for p in range(i, i + k - 1))
+
+
 def _eh_palavra_propria(palavra: str) -> bool:
     return len(palavra) >= 2 and palavra[0].isupper() and any(c.islower() for c in palavra[1:])
 
@@ -450,15 +467,17 @@ def _prox_eh_continuacao_nome_proprio(
     k: int,
     toks_raw: list[str],
     tokens: list[str],
+    seps: list[str],
 ) -> bool:
     pos = i + k
-    if pos >= len(toks_raw):
+    if pos >= len(toks_raw) or not _tokens_contiguos(seps, pos - 1):
         return False
     if _eh_palavra_propria(toks_raw[pos]):
         return True
     return (
         tokens[pos] in {"de", "da", "do", "dos", "das", "d"}
         and pos + 1 < len(toks_raw)
+        and _tokens_contiguos(seps, pos)
         and _eh_palavra_propria(toks_raw[pos + 1])
     )
 
@@ -484,6 +503,7 @@ def _span_eh_local_valido(
     k: int,
     tokens: list[str],
     toks_raw: list[str],
+    seps: list[str],
     ind: dict[str, Any],
     frases_permitidas: frozenset[str],
 ) -> bool:
@@ -492,10 +512,12 @@ def _span_eh_local_valido(
         return True
     if k >= 2 and tokens[i + k - 1] in ind["siglas_prop"] and " ".join(tokens[i : i + k - 1]) in ind["muns_todos"]:
         return True
-    if _prox_eh_continuacao_nome_proprio(i, k, toks_raw, tokens):
+    if _prox_eh_continuacao_nome_proprio(i, k, toks_raw, tokens, seps):
         return False
     if _span_eh_par_bm_valido(i, k, tokens, ind["pares_bm_prop"]):
         return True
+    if not _span_contiguo(seps, i, k):
+        return False
     if k >= 2 and (sub in ind["muns_prop_seguros"] or sub in ind["bairros_prop_seguros"]):
         return True
     return k >= 3 and tokens[i] == "bairro" and " ".join(tokens[i + 1 : i + k]) in ind["bairros_prop_seguros"]
@@ -504,6 +526,7 @@ def _span_eh_local_valido(
 def _marcar_mascara_permitida(
     tokens: list[str],
     toks_raw: list[str],
+    seps: list[str],
     ind: dict[str, Any],
     frases_permitidas: frozenset[str],
 ) -> list[bool]:
@@ -511,7 +534,7 @@ def _marcar_mascara_permitida(
     masc = [False] * n
     for k in range(min(10, n), 0, -1):
         for i in range(n - k + 1):
-            if _span_eh_local_valido(i, k, tokens, toks_raw, ind, frases_permitidas):
+            if _span_eh_local_valido(i, k, tokens, toks_raw, seps, ind, frases_permitidas):
                 for pos in range(i, i + k):
                     masc[pos] = True
     return masc
@@ -523,11 +546,11 @@ def _eh_contexto_locativo_geral(i: int, toks_norm: list[str], preps: frozenset[s
     return i > 1 and toks_norm[i - 1] == "de" and toks_norm[i - 2] in _SUBSTANTIVOS_LOCATIVOS
 
 
-def _eh_borda_nome_proprio(i: int, k: int, toks_raw: list[str]) -> bool:
+def _eh_borda_nome_proprio(i: int, k: int, toks_raw: list[str], seps: list[str]) -> bool:
     if not (_eh_palavra_propria(toks_raw[i]) and _eh_palavra_propria(toks_raw[i + k - 1])):
         return False
-    prev_title = i > 0 and _eh_palavra_propria(toks_raw[i - 1])
-    next_title = (i + k < len(toks_raw)) and _eh_palavra_propria(toks_raw[i + k])
+    prev_title = i > 0 and _tokens_contiguos(seps, i - 1) and _eh_palavra_propria(toks_raw[i - 1])
+    next_title = (i + k < len(toks_raw)) and _tokens_contiguos(seps, i + k - 1) and _eh_palavra_propria(toks_raw[i + k])
     return not (prev_title or next_title)
 
 
@@ -579,6 +602,7 @@ def _checar_cand_ngram(
     k: int,
     toks_raw: list[str],
     toks_norm: list[str],
+    seps: list[str],
     ind: dict[str, Any],
     *,
     exigir_substantivo_em_k1_baixo: bool = False,
@@ -587,7 +611,7 @@ def _checar_cand_ngram(
     uf_hit = _cand_uf_vazamento(i, k, cand, toks_raw, toks_norm, ind["ufs_outros"])
     if uf_hit is not None:
         return uf_hit
-    prox_title = (i + k < len(toks_raw)) and _eh_palavra_propria(toks_raw[i + k])
+    prox_title = (i + k < len(toks_raw)) and _tokens_contiguos(seps, i + k - 1) and _eh_palavra_propria(toks_raw[i + k])
     if k >= 2 and toks_norm[i] == "bairro":
         sub = " ".join(toks_norm[i + 1 : i + k])
         if not prox_title and (sub in ind["bairros_outros"] or sub in ind["muns_outros"]):
@@ -603,7 +627,7 @@ def _checar_cand_ngram(
         eh_mun=eh_mun,
         len_texto=len(toks_norm),
         k=k,
-        borda_titulo=_eh_borda_nome_proprio(i, k, toks_raw),
+        borda_titulo=_eh_borda_nome_proprio(i, k, toks_raw, seps),
         prox_title=prox_title,
         ctx_geral=_eh_contexto_locativo_geral(i, toks_norm, _PREPOSICOES_LOCATIVAS),
         ctx_baixo=_eh_contexto_locativo_geral(i, toks_norm, preps_baixo),
@@ -628,16 +652,15 @@ def detectar_vazamento_local_texto(
     if hit_bm is not None:
         return hit_bm
 
-    toks_raw = _RE_TOKEN_LOCAL.findall(txt_nfc)
-    toks_norm = [_sem_acentos_lower(t) for t in toks_raw]
+    toks_raw, toks_norm, seps = _tokenizar_com_separadores(txt_nfc)
     frases = _normalizar_locais_permitidos(locais_permitidos, ind["ufs_outros"])
-    masc = _marcar_mascara_permitida(toks_norm, toks_raw, ind, frases)
+    masc = _marcar_mascara_permitida(toks_norm, toks_raw, seps, ind, frases)
     n = len(toks_norm)
     for i in range(n):
         for k in range(min(6, n - i), 0, -1):
             if any(masc[i : i + k]):
                 continue
-            hit = _checar_cand_ngram(i, k, toks_raw, toks_norm, ind)
+            hit = _checar_cand_ngram(i, k, toks_raw, toks_norm, seps, ind)
             if hit is not None:
                 return hit
     return None
@@ -669,13 +692,12 @@ def detectar_qualquer_local_texto(texto: str) -> str | None:
     if hit_bm is not None:
         return hit_bm
 
-    toks_raw = _RE_TOKEN_LOCAL.findall(txt_nfc)
-    toks_norm = [_sem_acentos_lower(t) for t in toks_raw]
+    toks_raw, toks_norm, seps = _tokenizar_com_separadores(txt_nfc)
     n = len(toks_norm)
     for i in range(n):
         for k in range(min(6, n - i), 0, -1):
             hit = _checar_cand_ngram(
-                i, k, toks_raw, toks_norm, ind, exigir_substantivo_em_k1_baixo=True,
+                i, k, toks_raw, toks_norm, seps, ind, exigir_substantivo_em_k1_baixo=True,
             )
             if hit is not None:
                 return hit
