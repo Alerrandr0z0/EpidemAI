@@ -1122,6 +1122,8 @@ def _checar_cand_ngram(
     toks_raw: list[str],
     toks_norm: list[str],
     ind: dict[str, Any],
+    *,
+    exigir_substantivo_em_k1_baixo: bool = False,
 ) -> str | None:
     cand = " ".join(toks_norm[i : i + k])
     uf_hit = _cand_uf_vazamento(i, k, cand, toks_raw, toks_norm, ind["ufs_outros"])
@@ -1135,6 +1137,7 @@ def _checar_cand_ngram(
     eh_mun = cand in ind["muns_outros"]
     if not eh_mun and cand not in ind["bairros_outros"]:
         return None
+    preps_baixo = _SUBSTANTIVOS_LOCATIVOS if (exigir_substantivo_em_k1_baixo and k == 1) else _PREPOSICOES_LOCATIVAS_CAIXA_BAIXA
     return _match_toponimo_regras(
         cand=cand,
         eh_mun=eh_mun,
@@ -1143,7 +1146,7 @@ def _checar_cand_ngram(
         borda_titulo=_eh_borda_nome_proprio(i, k, toks_raw),
         prox_title=prox_title,
         ctx_geral=_eh_contexto_locativo_geral(i, toks_norm, _PREPOSICOES_LOCATIVAS),
-        ctx_baixo=_eh_contexto_locativo_geral(i, toks_norm, _PREPOSICOES_LOCATIVAS_CAIXA_BAIXA),
+        ctx_baixo=_eh_contexto_locativo_geral(i, toks_norm, preps_baixo),
     )
 
 
@@ -1175,6 +1178,45 @@ def detectar_vazamento_local_texto(
             if any(masc[i : i + k]):
                 continue
             hit = _checar_cand_ngram(i, k, toks_raw, toks_norm, ind)
+            if hit is not None:
+                return hit
+    return None
+
+
+@lru_cache(maxsize=1)
+def _indice_todos_locais() -> dict[str, Any]:
+    ufs_por_papel, papeis_mun, papeis_bairro, pares_bm, muns_por_uf, muns_todos = _tabelas_globais_ibge()
+    return {
+        "ufs_outros": frozenset(u for us in ufs_por_papel.values() for u in us),
+        "siglas_outros": frozenset(u.lower() for us in UFS_DISJUNTAS_POR_PAPEL.values() for u in us),
+        "muns_outros": muns_todos,
+        "bairros_outros": frozenset(ch for ch, ps in papeis_bairro.items() if ps and ch not in muns_todos),
+        "pares_bm_outros": frozenset(par for prs in pares_bm.values() for par in prs),
+        "muns_por_uf": muns_por_uf,
+    }
+
+
+def detectar_qualquer_local_texto(texto: str) -> str | None:
+    """Detecta qualquer UF, município ou bairro brasileiro do catálogo IBGE em ``texto``."""
+    if not texto or not texto.strip():
+        return None
+    ind = _indice_todos_locais()
+    txt_nfc = unicodedata.normalize("NFC", texto)
+    hit_qual = _detectar_mun_uf_proibido(txt_nfc, ind["siglas_outros"], ind["muns_por_uf"])
+    if hit_qual is not None:
+        return hit_qual
+    hit_bm = _detectar_par_bairro_mun_proibido(txt_nfc, ind["siglas_outros"], ind["pares_bm_outros"])
+    if hit_bm is not None:
+        return hit_bm
+
+    toks_raw = _RE_TOKEN_LOCAL.findall(txt_nfc)
+    toks_norm = [_sem_acentos_lower(t) for t in toks_raw]
+    n = len(toks_norm)
+    for i in range(n):
+        for k in range(min(6, n - i), 0, -1):
+            hit = _checar_cand_ngram(
+                i, k, toks_raw, toks_norm, ind, exigir_substantivo_em_k1_baixo=True,
+            )
             if hit is not None:
                 return hit
     return None

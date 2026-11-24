@@ -1659,6 +1659,490 @@ def test_auditoria_filtro_qualidade_fail_closed_contexto_doc_e_validacoes_rt() -
     assert "premissa_faixa_conflitante" in montar_prompt_round_trip([reg_doc_ctx])
 
 
+def test_auditoria_etapa2_validadores_slot_local_tempo_dag_e_agravo() -> None:
+    from types import SimpleNamespace
+
+    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.realizador_llm_v7 import (
+        CONFIG_VALIDACAO_PILOTO,
+        _checar_clarificar_ausencia,
+        _checar_executar,
+        _checar_fidelidade_agravo_componente,
+        _checar_local_presente,
+        _checar_modo_relacao_estrutural,
+        _checar_ordem_discurso,
+        _checar_se_faixa_slot,
+        _checar_slots_pos_llm,
+        _checar_substituicao_agravo_span,
+        _checar_trim_sem_slot,
+        _mes_presente_no_texto,
+        _normalizar_frase,
+        _periodo_compativel_com_slot,
+        _slot_ja_introduzido_catafora_reversa,
+        _slots_herdados_componente,
+    )
+    from dataset_analitico.recursos_blueprint_v7 import detectar_qualquer_local_texto
+
+    def _comp_anot(
+        cid: str,
+        decisao: str,
+        texto: str,
+        inicio: int | None = 0,
+        fim: int | None = None,
+        *,
+        fonte: str = "pergunta",
+        depende_de: list[str] | None = None,
+    ) -> Any:
+        return SimpleNamespace(
+            id=cid,
+            decisao=decisao,
+            depende_de=list(depende_de or []),
+            trecho=SimpleNamespace(
+                fonte=fonte,
+                inicio=inicio,
+                fim=(len(texto) if (fim is None and inicio is not None) else fim),
+                texto=texto,
+            ),
+        )
+
+    def _bp_multi(
+        comps: list[BlueprintComponenteV7],
+        *,
+        tem_historico: bool = False,
+        modo_relacao: str | None = "explicita",
+        eh_ordem_reversa: bool = False,
+    ) -> BlueprintExemploV7:
+        return BlueprintExemploV7(
+            blueprint_id="bp_test_etapa2",
+            papel="dev_interno",
+            familia_id="fam_etapa2",
+            raiz_id="raiz_etapa2",
+            template_id="tpl_etapa2",
+            cenario_canonico_id="cen_etapa2",
+            decisao_indice="misto",
+            aridade=len(comps),
+            topologia="misto" if len(comps) >= 3 else ("linear" if len(comps) == 2 else "unico"),
+            estilo="coloquial_tecnico",
+            canal="chat",
+            densidade_slots="media",
+            data_referencia="2024-03-23",
+            tem_preambulo=False,
+            tem_historico=tem_historico,
+            modo_relacao=modo_relacao,
+            eh_ordem_reversa=eh_ordem_reversa,
+            par_minimo_id=None,
+            origem_dado="sinan",
+            componentes=comps,
+        )
+
+    # 1.3: Herança transitiva em 2 saltos e bloqueio de bypass quando filho diverge do pai
+    bp_her = _bp_multi([
+        BlueprintComponenteV7(
+            id="c0",
+            decisao="executar",
+            depende_de=[],
+            ordem_discurso=0,
+            tem_anafora=False,
+            slots={
+                "agravo": "dengue",
+                "metrica": "total absoluto de notificações",
+                "subgrupo": "pessoas do sexo feminino",
+                "periodo": "em 2023",
+                "periodo_canonico": {"formato": "ano", "inicio": "2023-01-01", "fim": "2023-12-31"},
+            },
+        ),
+        BlueprintComponenteV7(
+            id="c1",
+            decisao="executar",
+            depende_de=["c0"],
+            ordem_discurso=1,
+            tem_anafora=True,
+            slots={
+                "agravo": "dengue",
+                "metrica": "número de óbitos confirmados",
+                "subgrupo": "crianças menores de 5 anos",
+            },
+        ),
+        BlueprintComponenteV7(
+            id="c2",
+            decisao="executar",
+            depende_de=["c1"],
+            ordem_discurso=2,
+            tem_anafora=True,
+            slots={
+                "agravo": "dengue",
+                "metrica": "taxa de mortalidade por 100 mil habitantes",
+                "periodo": "em 2023",
+                "periodo_canonico": {"formato": "ano", "inicio": "2023-01-01", "fim": "2023-12-31"},
+            },
+        ),
+    ])
+    c0_a = _comp_anot("c0", "executar", "total de casos de dengue em mulheres em 2023")
+    c1_a = _comp_anot("c1", "executar", "quantos óbitos por esse agravo", depende_de=["c0"])
+    c2_a = _comp_anot("c2", "executar", "qual a mortalidade desse grupo", depende_de=["c1"])
+    assert "subgrupo" not in _slots_herdados_componente(bp_her, c1_a)
+    assert {"agravo", "periodo"}.issubset(_slots_herdados_componente(bp_her, c2_a))
+    anot_her = SimpleNamespace(entrada=SimpleNamespace(pergunta="", historico=[]), componentes=[c0_a, c1_a, c2_a])
+    assert _checar_executar(bp_her, c1_a, bp_her.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_her) == "SLOT_SUBGRUPO_AUSENTE_TEXTO"
+    assert _checar_slots_pos_llm(bp_her, anot_her, CONFIG_VALIDACAO_PILOTO) == "SLOT_SUBGRUPO_AUSENTE_TEXTO"
+
+    # 2.1: detectar_qualquer_local_texto + referente_*_sem_ancora com histórico + _RE_PERIODO_EXPLICITO_CLAR + guarda SE
+    assert detectar_qualquer_local_texto("em Mossoró") == "mossoro"
+    assert detectar_qualquer_local_texto("no bairro Nova Betânia") == "bairro nova betania"
+    assert detectar_qualquer_local_texto("município de saúde") == "saude"
+    assert detectar_qualquer_local_texto("casos em saúde pública") is None
+    assert detectar_qualquer_local_texto("em progresso") is None
+
+    bp_ref_loc = _bp_multi(
+        [
+            BlueprintComponenteV7(
+                id="c0",
+                decisao="clarificar",
+                depende_de=[],
+                ordem_discurso=0,
+                tem_anafora=False,
+                slots={
+                    "tipo_ambiguidade": "referencia_ambigua",
+                    "motivo_ambiguo": "referente_local_sem_ancora",
+                    "slot_ausente_ou_ambiguo": "local",
+                    "agravo": "chikungunya",
+                },
+            ),
+        ],
+        tem_historico=True,
+        modo_relacao=None,
+    )
+    anot_vaz_hist = SimpleNamespace(
+        entrada=SimpleNamespace(
+            pergunta="quantos casos de chikungunya tivemos lá em 2023?",
+            historico=["Estávamos vendo os casos em Mossoró ontem."],
+        ),
+        componentes=[_comp_anot("c0", "clarificar", "quantos casos de chikungunya tivemos lá em 2023?")],
+    )
+    assert _checar_slots_pos_llm(bp_ref_loc, anot_vaz_hist, CONFIG_VALIDACAO_PILOTO) == "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
+
+    anot_se_ok = SimpleNamespace(
+        entrada=SimpleNamespace(
+            pergunta="Como ficou a distribuição por faixa etária da chikungunya lá na SE 10 de 2024?",
+            historico=[],
+        ),
+        componentes=[_comp_anot("c0", "clarificar", "Como ficou a distribuição por faixa etária da chikungunya lá na SE 10 de 2024")],
+    )
+    bp_ref_loc_sem_hist = _bp_multi(bp_ref_loc.componentes, tem_historico=False, modo_relacao=None)
+    assert _checar_slots_pos_llm(bp_ref_loc_sem_hist, anot_se_ok, CONFIG_VALIDACAO_PILOTO) is None
+
+    for txt_p in ("quantos casos no 2° trimestre?", "e os casos durante outubro?"):
+        assert (
+            _checar_clarificar_ausencia(
+                bp_ref_loc_sem_hist,
+                _comp_anot("c0", "clarificar", txt_p),
+                {"slot_ausente_ou_ambiguo": "periodo"},
+                CONFIG_VALIDACAO_PILOTO,
+                SimpleNamespace(entrada=SimpleNamespace(pergunta=txt_p, historico=[])),
+            )
+            == "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
+        )
+
+    # 2.3: UF estrita e bairro/município sem falso positivo em 'solicita-se'/'SE 05'
+    slots_se = {"local": "Sergipe", "uf_local": "SE", "granularidade_local": "estado"}
+    for falso_raw in ("solicita-se dados", "SOLICITA-SE casos", "na SE 05", "na SE 10", "SE-05 casos"):
+        assert not _checar_local_presente(slots_se, falso_raw, _normalizar_frase(falso_raw))
+    for ok_raw in ("em Sergipe", "casos /SE", "Em SE 2023", "UF SE 2023", "casos dengue SE 2023"):
+        assert _checar_local_presente(slots_se, ok_raw, _normalizar_frase(ok_raw))
+    assert _checar_local_presente({"local": "Sergipe/SE", "granularidade_local": "estado"}, "dados UF SE", "dados uf se")
+    slots_rn = {"local": "Rio Grande do Norte", "uf_local": "RN", "granularidade_local": "estado"}
+    for ok_rn in ("Em RN 2023", "casos dengue RN 2023"):
+        assert _checar_local_presente(slots_rn, ok_rn, _normalizar_frase(ok_rn))
+    slots_bm = {"local": "bairro Nova Betânia, Mossoró/RN", "granularidade_local": "bairro_municipio"}
+    assert _checar_local_presente(slots_bm, "casos no bairro Nova Betânia, Mossoró/RN", "casos no bairro nova betania mossoro rn")
+    slots_bm_em = {"local": "bairro Nova Betânia, em Mossoró/RN", "granularidade_local": "bairro_municipio"}
+    assert _checar_local_presente(slots_bm_em, "Nova Betânia em Mossoró", "nova betania em mossoro")
+
+    # 2.4: Meses, dd_mm, trimestres e SE em slot vs texto
+    assert not _mes_presente_no_texto(3, "03/01/2023", "03 01 2023")
+    assert _mes_presente_no_texto(8, "08/2023", "08 2023")
+    p_dd_mm = {"formato": "dd_mm", "inicio": "2023-12-31", "fim": "2024-01-14"}
+    assert not _periodo_compativel_com_slot(p_dd_mm, "de 01/12 a 14/03 de 2024", "de 01 12 a 14 03 de 2024")
+    assert _periodo_compativel_com_slot(p_dd_mm, "de 31/12 a 14/01 de 2024", "de 31 12 a 14 01 de 2024")
+    assert not _checar_trim_sem_slot("4o trimestre", _normalizar_frase("4 casos no 1º trimestre"))
+    assert not _checar_trim_sem_slot("1o trimestre", _normalizar_frase("quarto trimestre"))
+    assert not _checar_trim_sem_slot("", _normalizar_frase("1º trimestre"))
+    assert not _checar_se_faixa_slot("se 05 a 08", _normalizar_frase("SE 08 a 12 em menores de 5 anos"))
+    assert not _checar_se_faixa_slot("", _normalizar_frase("SE 05 a 08"))
+
+    # 2.5: Modo explícito exige conectivo por componente dependente (e remove 'logo' isolado)
+    bp_dep2 = _bp_multi([
+        BlueprintComponenteV7(id="c0", decisao="executar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={}),
+        BlueprintComponenteV7(id="c1", decisao="executar", depende_de=["c0"], ordem_discurso=1, tem_anafora=True, slots={}),
+        BlueprintComponenteV7(id="c2", decisao="executar", depende_de=["c1"], ordem_discurso=2, tem_anafora=True, slots={}),
+    ])
+    p_logo = "levante casos; apaga logo os registros; mostre a taxa"
+    anot_logo = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=p_logo, historico=[]),
+        componentes=[
+            _comp_anot("c0", "executar", "levante casos", 0, 13),
+            _comp_anot("c1", "executar", "apaga logo os registros", 15, 38, depende_de=["c0"]),
+            _comp_anot("c2", "executar", "mostre a taxa", 40, 53, depende_de=["c1"]),
+        ],
+    )
+    assert _checar_modo_relacao_estrutural(bp_dep2, anot_logo, CONFIG_VALIDACAO_PILOTO) == "CONECTIVO_EXPLICITO_AUSENTE"
+
+    p_so_c2 = "levante casos; mostre obitos; e com base nisso veja a taxa"
+    anot_so_c2 = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=p_so_c2, historico=[]),
+        componentes=[
+            _comp_anot("c0", "executar", "levante casos", 0, 13),
+            _comp_anot("c1", "executar", "mostre obitos", 15, 28, depende_de=["c0"]),
+            _comp_anot("c2", "executar", "veja a taxa", 47, 58, depende_de=["c1"]),
+        ],
+    )
+    assert _checar_modo_relacao_estrutural(bp_dep2, anot_so_c2, CONFIG_VALIDACAO_PILOTO) == "CONECTIVO_EXPLICITO_AUSENTE"
+
+    p_ok_dep2 = "levante casos; a partir disso, mostre obitos; com base nisso, veja a taxa"
+    anot_ok_dep2 = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=p_ok_dep2, historico=[]),
+        componentes=[
+            _comp_anot("c0", "executar", "levante casos", 0, 13),
+            _comp_anot("c1", "executar", "mostre obitos", 31, 44, depende_de=["c0"]),
+            _comp_anot("c2", "executar", "veja a taxa", 62, 73, depende_de=["c1"]),
+        ],
+    )
+    assert _checar_modo_relacao_estrutural(bp_dep2, anot_ok_dep2, CONFIG_VALIDACAO_PILOTO) is None
+
+    # 2.6: Isenção unilateral apenas para hiperônimo 'SRAG'
+    assert _checar_substituicao_agravo_span("casos de influenza A", "COVID-19") == "AGRAVO_DIVERGENTE_BLUEPRINT"
+    assert _checar_substituicao_agravo_span("casos de influenza A", "SRAG") == "AGRAVO_DIVERGENTE_BLUEPRINT"
+    assert _checar_substituicao_agravo_span("casos de SRAG", "COVID-19") is None
+
+    # Médios/Baixos: catáfora reversa generalizada, nao_respondivel ASCII/clarificar agravo, ordem_discurso fail-closed
+    bp_rev = _bp_multi(
+        [
+            BlueprintComponenteV7(
+                id="c0",
+                decisao="executar",
+                depende_de=[],
+                ordem_discurso=1,
+                tem_anafora=False,
+                slots={
+                    "agravo": "dengue",
+                    "local": "São Luís/MA",
+                    "subgrupo": "sexo feminino",
+                    "periodo": "em 2023",
+                    "periodo_canonico": {"formato": "ano", "inicio": "2023-01-01", "fim": "2023-12-31"},
+                },
+            ),
+            BlueprintComponenteV7(
+                id="c1",
+                decisao="executar",
+                depende_de=["c0"],
+                ordem_discurso=0,
+                tem_anafora=True,
+                slots={
+                    "agravo": "dengue",
+                    "local": "São Luís/MA",
+                    "subgrupo": "sexo feminino",
+                    "periodo": "em 2023",
+                    "periodo_canonico": {"formato": "ano", "inicio": "2023-01-01", "fim": "2023-12-31"},
+                },
+            ),
+        ],
+        eh_ordem_reversa=True,
+    )
+    anot_rev = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="letalidade em mulheres em São Luís/MA em 2023 considerando dengue", historico=[]),
+        componentes=[
+            _comp_anot("c1", "executar", "letalidade de dengue em mulheres em São Luís/MA em 2023", 0, 52, depende_de=["c0"]),
+            _comp_anot("c0", "executar", "considerando esses casos", 53, 76),
+        ],
+    )
+    for chave_cat in ("local", "periodo", "subgrupo"):
+        assert _slot_ja_introduzido_catafora_reversa(bp_rev, anot_rev.componentes[1], chave_cat, bp_rev.componentes[0].slots, anot_rev)
+
+    assert (
+        _checar_fidelidade_agravo_componente(
+            bp_ref_loc_sem_hist,
+            _comp_anot("c0", "nao_respondivel", "quais os casos futuros em 2028"),
+            {"agravo": "dengue"},
+            set(),
+            SimpleNamespace(entrada=SimpleNamespace(pergunta="quais os casos futuros em 2028", historico=[])),
+        )
+        == "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
+    )
+    assert (
+        _checar_fidelidade_agravo_componente(
+            bp_ref_loc_sem_hist,
+            _comp_anot("c0", "clarificar", "quantos casos tivemos hoje"),
+            {"agravo": "dengue", "slot_ausente_ou_ambiguo": "agravo"},
+            set(),
+            SimpleNamespace(entrada=SimpleNamespace(pergunta="quantos casos tivemos hoje", historico=[])),
+        )
+        is None
+    )
+
+    anot_sem_offset = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="abc", historico=[]),
+        componentes=[_comp_anot("c0", "executar", "abc", inicio=None, fim=None)],
+    )
+    assert _checar_ordem_discurso(bp_ref_loc_sem_hist, anot_sem_offset) == "ORDEM_DISCURSO_INCOERENTE"
+
+
+def test_auditoria_etapa2_cache_prompt_hashes_salvamento_e_lote(tmp_path: Path) -> None:
+    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.realizador_llm_v7 import (
+        CONFIG_VALIDACAO_PILOTO,
+        DEFAULT_MODEL_ID,
+        _preparar_registros_salvamento,
+        _reconstruir_pergunta_marcada,
+        carregar_cache_realizacoes_com_diagnostico,
+        processar_respostas_lote,
+        salvar_cache_realizacoes_jsonl,
+    )
+
+    def _bp_simples(bid: str, *, par_minimo_id: str | None = None, dec: str = "executar") -> BlueprintExemploV7:
+        slots_c0 = (
+            {
+                "agravo": "dengue",
+                "metrica": "total absoluto de notificações",
+                "periodo": "em agosto de 2023",
+                "periodo_canonico": {"formato": "mes_ano", "inicio": "2023-08-01", "fim": "2023-08-31"},
+                "local": "Maranhão",
+                "uf_local": "MA",
+                "granularidade_local": "estado",
+            }
+            if dec == "executar"
+            else {"tema_documental": "Classificação de caso suspeito de dengue", "agravo": "dengue"}
+        )
+        return BlueprintExemploV7(
+            blueprint_id=bid,
+            papel="dev_interno",
+            familia_id=f"fam_{bid}",
+            raiz_id=f"raiz_{bid}",
+            template_id="tpl_s",
+            cenario_canonico_id=f"cen_{bid}",
+            decisao_indice=dec,
+            aridade=1,
+            topologia="unico",
+            estilo="coloquial_tecnico",
+            canal="chat",
+            densidade_slots="media",
+            data_referencia="2024-03-23",
+            tem_preambulo=False,
+            tem_historico=False,
+            modo_relacao=None,
+            eh_ordem_reversa=False,
+            par_minimo_id=par_minimo_id,
+            origem_dado="sinan",
+            componentes=[
+                BlueprintComponenteV7(
+                    id="c0",
+                    decisao=dec,
+                    depende_de=[],
+                    ordem_discurso=0,
+                    tem_anafora=False,
+                    slots=slots_c0,
+                ),
+            ],
+        )
+
+    bp1 = _bp_simples("bp_cache_1")
+    bp2 = _bp_simples("bp_cache_2")
+    mapa_bps = {bp1.blueprint_id: bp1, bp2.blueprint_id: bp2}
+    hash_antigo = "a" * 64
+    hash_novo = "b" * 64
+
+    resp1 = {
+        "blueprint_id": bp1.blueprint_id,
+        "pergunta_marcada": "[[c0|Quantos casos de dengue no Maranhão em agosto de 2023]]?",
+        "historico": [],
+        "evidencias_citadas": [],
+        "esclarecimento": None,
+    }
+    resp2 = {
+        "blueprint_id": bp2.blueprint_id,
+        "pergunta_marcada": "[[c0|Qual o total de casos de dengue no Maranhão em agosto de 2023]]?",
+        "historico": [],
+        "evidencias_citadas": [],
+        "esclarecimento": None,
+    }
+
+    res_ant = processar_respostas_lote(
+        [resp1, resp2], mapa_blueprints=mapa_bps, config=CONFIG_VALIDACAO_PILOTO, prompt_hash=hash_antigo,
+    )
+    res_nov = processar_respostas_lote(
+        [resp1], mapa_blueprints={bp1.blueprint_id: bp1}, config=CONFIG_VALIDACAO_PILOTO, prompt_hash=hash_novo,
+    )
+    assert len(res_ant["aprovados"]) == 2 and len(res_nov["aprovados"]) == 1
+
+    cache_path = tmp_path / "cache.jsonl"
+    salvar_cache_realizacoes_jsonl(cache_path, res_ant["aprovados"], prompt_hash=hash_antigo)
+    salvar_cache_realizacoes_jsonl(cache_path, res_nov["aprovados"], prompt_hash=hash_novo)
+
+    val_novo_first, diag_nf = carregar_cache_realizacoes_com_diagnostico(
+        cache_path,
+        mapa_blueprints=mapa_bps,
+        prompt_hash=hash_novo,
+        prompt_hashes_aceitos=[hash_novo, hash_antigo],
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert diag_nf["validos"] == 2 and diag_nf["prompt_divergente"] == 0
+    assert val_novo_first[bp1.blueprint_id]["prompt_hash"] == hash_novo
+    assert val_novo_first[bp2.blueprint_id]["prompt_hash"] == hash_antigo
+
+    val_ant_first, _ = carregar_cache_realizacoes_com_diagnostico(
+        cache_path,
+        mapa_blueprints=mapa_bps,
+        prompt_hash=hash_novo,
+        prompt_hashes_aceitos=[hash_antigo, hash_novo],
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert val_ant_first[bp1.blueprint_id]["prompt_hash"] == hash_antigo
+
+    val_so_novo, diag_sn = carregar_cache_realizacoes_com_diagnostico(
+        cache_path,
+        mapa_blueprints=mapa_bps,
+        prompt_hash=hash_novo,
+        config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert diag_sn["validos"] == 1 and diag_sn["prompt_divergente"] == 1
+    assert list(val_so_novo) == [bp1.blueprint_id]
+
+    # _preparar_registros_salvamento preenche strings vazias com defaults não vazios
+    preps, ign = _preparar_registros_salvamento(
+        [{"blueprint_id": "bp_x", "spec_hash": "sh", "prompt_hash": "", "model_id": ""}],
+        model_id=None,
+        prompt_hash=None,
+    )
+    assert ign == [] and len(preps) == 1
+    prep_item = next(iter(preps.values()))
+    assert prep_item["model_id"] == DEFAULT_MODEL_ID and prep_item["prompt_hash"]
+
+    # _reconstruir_pergunta_marcada rejeita inicio=None e inicio=bool
+    assert _reconstruir_pergunta_marcada({"entrada": {"pergunta": "teste"}, "componentes": [{"id": "c0", "trecho": {"fonte": "pergunta", "inicio": None, "fim": 5, "texto": "teste"}}]}) == ""
+    assert _reconstruir_pergunta_marcada({"entrada": {"pergunta": "teste"}, "componentes": [{"id": "c0", "trecho": {"fonte": "pergunta", "inicio": True, "fim": 5, "texto": "teste"}}]}) == ""
+
+    # processar_respostas_lote(..., ja_aprovados_pares=...) preserva item de par já aprovado no cache
+    bp_par = _bp_simples("bp_par_a", par_minimo_id="pm_01")
+    resp_par = {
+        "blueprint_id": bp_par.blueprint_id,
+        "pergunta_marcada": "[[c0|Quantos casos de dengue no Maranhão em agosto de 2023]]?",
+        "historico": [],
+        "evidencias_citadas": [],
+        "esclarecimento": None,
+    }
+    res_orfao = processar_respostas_lote(
+        [resp_par], mapa_blueprints={bp_par.blueprint_id: bp_par}, config=CONFIG_VALIDACAO_PILOTO,
+    )
+    assert res_orfao["aprovados"] == []
+    res_com_par = processar_respostas_lote(
+        [resp_par],
+        mapa_blueprints={bp_par.blueprint_id: bp_par},
+        config=CONFIG_VALIDACAO_PILOTO,
+        ja_aprovados_pares={"pm_01"},
+    )
+    assert len(res_com_par["aprovados"]) == 1
+
+
+
 
 
 

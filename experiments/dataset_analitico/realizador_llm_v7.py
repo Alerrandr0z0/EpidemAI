@@ -42,6 +42,7 @@ from .recursos_blueprint_v7 import (
     PERFIS_AGRAVOS,
     SUBGRUPOS_CATALOGO,
     UFS_DISJUNTAS_POR_PAPEL,
+    detectar_qualquer_local_texto,
     detectar_vazamento_local_texto,
 )
 from .tempo_canonico_v7 import validar_datas_texto_envelope
@@ -54,19 +55,19 @@ INSTRUCOES_BASE_PROMPT_REALIZACAO = (
     "- telegrafico_chat / barra_busca_bi: 6–12 palavras diretas por componente (a frase inteira pode ser maior quando há vários componentes), estilo WhatsApp de plantão ou barra de busca BI; mantenha concisão extrema, parafraseie slots longos em versões curtas (ex.: 'VSR' em vez de 'vírus sincicial respiratório (VSR)'; 'notificações' ou 'casos' em vez de 'total absoluto de notificações'), sem pontes formais prolixas.\n"
     "- coloquial_tecnico: tom técnico informal de equipe de vigilância em campo.\n"
     "- formal_institucional: linguagem precisa de e-mail CIEVS / boletim SES.\n"
-    "- indireto_eliptico_historico: o `historico` (1 turno curto de contexto) DEVE carregar obrigatoriamente pelo menos 1 slot real do blueprint (agravo, local ou período) omitido elipticamente na `pergunta_marcada` (com referência anafórica como 'desse agravo', 'nessa localidade', 'nesse período'); NUNCA gere histórico genérico desconectado dos dados pedidos.\n"
+    "- indireto_eliptico_historico: o `historico` (1 turno curto de contexto) DEVE carregar obrigatoriamente pelo menos 1 slot real do blueprint (agravo, local ou período) omitido elipticamente na `pergunta_marcada` (com referência anafórica como 'desse agravo', 'nessa localidade', 'nesse período'); NUNCA gere histórico genérico desconectado dos dados pedidos, e em componentes `clarificar` com `referente_*_sem_ancora` ou `ausencia_slot`, o `historico` NUNCA pode fornecer o slot que deve ficar ausente ou sem âncora (ex.: nunca cite cidade/bairro/UF no `historico` nem no texto de outros componentes se houver `referente_local_sem_ancora`).\n"
     "- REGRAS DE MARCADORES: todos os componentes ficam em `pergunta_marcada` como `[[c0|texto]]`, `[[c1|texto]]`, etc.\n"
     "- Pontuação final (como `?`, `.`, `,`) SEMPRE fora de `]]`, ex.: `[[c0|taxa de SRAG em SP]]?`.\n"
     "- FRONTEIRAS SANEADAS (OBRIGATÓRIO): pontes anafóricas iniciais terminadas em vírgula (`com base nisso/nesse/nessa/no ranking/nos dois/três ...,`, `a partir disso/desse/dessa/desses/dos dois/três ...,`, `cruzando ambos/essas duas séries/os dois ...,`, `combinando ...,`, `somando ...,`, `juntando ...,`, `sobre tal universo/esse/essa ...,`, `dentro desse total/grupo/recorte/universo,`, `usando essa/esse/ambos ...,`, `quanto a eles/elas,`) e saudações/cortesias iniciais (`Olá,`, `Bom dia,`, `Boa tarde,`, `Boa noite,`, `Por favor,`, `Por gentileza,`) devem ficar SEMPRE FORA (imediatamente ANTES) de `[[cN|...]]` — ex. (quando `modo_relacao='explicita'`): `e, a partir desse levantamento, [[c1|qual a distribuição por faixa etária desses casos]]?`, NUNCA `[[c1|a partir desse levantamento, ...]]`. Verbos de comando imediatamente anteriores (`informe`, `levante`, `apure`, `verifique`, `obtenha`, `extraia`, `solicita-se`, `requer-se`, `requisita-se`, `quero saber`, `preciso saber`, `gostaria de saber`, `precisamos saber`, `certifique`, `veja`, `apure-se`, `junte-se`, `autue-se`, `solicite-se`) ficam SEMPRE DENTRO de `[[cN|...]]` (nunca soltos no intervalo antes de `[[cN|`).\n"
     "- Se `tem_preambulo=true`, inclua saudação/contexto curto FORA e ANTES do primeiro componente da frase (o de `ordem_discurso=0`).\n"
     "- A ordem dos marcadores na frase deve seguir `ordem_discurso` dos componentes (o de `ordem_discurso=0` aparece primeiro).\n"
     "- Se `ordem_discurso='reversa'` (só ocorre com `modo_relacao='explicita'`), coloque o componente com `ordem_discurso=0` ANTES do(s) pai(s) na frase, com catáfora explícita apontando para o pai posterior sem iniciar `[[cN|...]]` por ponte terminada em vírgula (ex.: `[[c2|qual foi a incidência cruzando os dois recortes detalhados a seguir]], considerando [[c0|...]] e [[c1|...]]?`).\n"
-    "- MODO DE RELAÇÃO (`modo_relacao` quando `aridade >= 2`): em `'implicita'`, NÃO use conectivos explícitos de encadeamento (`com base nisso`, `a partir disso/desse/dessa`, `considerando esse resultado`, `e depois,`, `em seguida,`, `na sequência,`); se `depende_de` não for vazio, mantenha âncora anafórica sutil no interior do span (`esses casos`, `nesse recorte`, `desse grupo`). Em `'explicita'`, inclua marcador explícito de encadeamento (quando há dependência) ou coordenação (`e`, `além disso`, `também` quando independentes), mantendo fronteiras saneadas.\n"
+    "- MODO DE RELAÇÃO (`modo_relacao` quando `aridade >= 2`): em `'implicita'`, NÃO use conectivos explícitos de encadeamento (`com base nisso`, `a partir disso/desse/dessa`, `considerando esse resultado`, `e depois,`, `em seguida,`, `na sequência,`); se `depende_de` não for vazio, mantenha âncora anafórica sutil no interior do span (`esses casos`, `nesse recorte`, `desse grupo`). Em `'explicita'`, inclua marcador explícito de encadeamento em CADA componente dependente (quando há `depende_de`) ou coordenação (`e`, `além disso`, `também` quando independentes), mantendo fronteiras saneadas.\n"
     "- INDEPENDÊNCIA VS. DEPENDÊNCIA NO DAG: quando um componente tem `depende_de: []` em pergunta múltipla, redija-o de forma 100% autocontida (citando seu próprio agravo/tema e recorte) e SEM pronomes ou retomadas anafóricas que pareçam continuação de outro componente. Quando `depende_de` NÃO for vazio, ancore o texto claramente no(s) pai(s) listado(s) para que o componente não pareça autocontido.\n"
     "- ESTRELA VS. CADEIA LINEAR (PADRÃO B): observe rigorosamente a lista `depende_de`. Quando `c2` depende de `c0` (`depende_de: ['c0']`) e `c1` também depende de `c0` (`depende_de: ['c0']`) [topologia divergente/estrela], a anáfora de `c2` DEVE apontar diretamente para o referente original de `c0` (ex.: 'quanto a esse agravo inicial', 'para essa mesma patologia', 'nessa mesma localidade de c0'); NUNCA aponte `c2` para o resultado intermediário ou métrica apurada em `c1` (é proibido escrever 'a partir desse total', 'com base nesse número' em `c2` quando `c1` apurou uma quantidade e `c2.depende_de=['c0']`). Apenas encadeie sobre `c1` quando o blueprint declarar explicitamente `depende_de: ['c1']` [cadeia linear].\n"
     "- TOPOLOGIA CONVERGENTE (`len(depende_de) >= 2`): o componente sink DEVE referenciar e articular expressamente TODOS os pais listados em `depende_de` (sem omitir nenhum deles) com formulações VARIADAS (ex.: 'cruzando esses dois levantamentos...', 'sobre os casos confirmados de ambos os recortes...', 'combinando as apurações anteriores...', 'confrontando ambos os cenários...'), variando os conectivos e pontes para evitar fórmulas fixas repetitivas, e NUNCA deixando virar uma cláusula solta ou dependente de apenas um pai.\n"
-    "- VARIAÇÃO DE CONECTIVOS E CORREÇÃO GRAMATICAL: varie naturalmente as coordenações e conectivos entre cláusulas ('além disso,', 'aproveitando,', 'também,', 'e,', ';', 'ademais,'); NUNCA vicie no conectivo repetitivo ', e também ' nem no padrão de vírgula dupla ', e, com base...'. CORRIJA O VÍCIO AGRAMATICAL: NUNCA use a construção errada 'entre <A> a <B>' — escreva SEMPRE 'de <A> a <B>' ou 'entre <A> e <B>' (ex.: 'de agosto a setembro de 2023', 'entre 29/07/2023 e 26/08/2023').\n"
-    "- EQUILÍBRIO SINTÁTICO E PONTUAÇÃO (`?` VS. `.`): distribua interrogativas terminadas em `?` e imperativas/declarativas terminadas em `.` de forma equilibrada entre TODAS as classes — em `executar`, varie ~50/50 entre perguntas com `?` ('Qual a taxa de...', 'Quantos casos...') e comandos com `.` ('Levante os óbitos...', 'Mostre a incidência...'); em `documental`, `clarificar`, `nao_respondível` e `fora_escopo`, inclua ~40–50% de pedidos declarativos/imperativos terminados em `.` ('Me explica o critério de confirmação...', 'Detalha a definição de caso...', 'Preciso acompanhar como anda o sarampo...', 'Lista o CPF dos notificados...', 'Prescreve a conduta clínica para esse paciente.') para que a pontuação nunca separe classes.\n"
+    "- VARIAÇÃO DE CONECTIVOS E CORREÇÃO GRAMATICAL: varie naturalmente as coordenações e conectivos entre cláusulas ('além disso,', 'aproveitando,', 'também,', 'e,', ';', 'ademais,'); NUNCA vicie no conectivo repetitivo ', e também ' nem no padrão de vírgula dupla ', e, com base...'. Varie pontuação interna (`,` vs `;`) uniformemente em todas as classes sem concentrar `;` em `fora_escopo` ou `nao_respondível`. CORRIJA O VÍCIO AGRAMATICAL: NUNCA use a construção errada 'entre <A> a <B>' — escreva SEMPRE 'de <A> a <B>' ou 'entre <A> e <B>' (ex.: 'de agosto a setembro de 2023', 'entre 29/07/2023 e 26/08/2023').\n"
+    "- EQUILÍBRIO SINTÁTICO E PONTUAÇÃO (`?` VS. `.`): distribua interrogativas terminadas em `?` e imperativas/declarativas terminadas em `.` de forma equilibrada entre TODAS as classes — em `executar`, varie ~50/50 entre perguntas com `?` ('Qual a taxa de...', 'Quantos casos...') e comandos com `.` ('Levante os óbitos...', 'Mostre a incidência...'); em `documental`, `clarificar` (ex.: 'Quero ver quanto variou...', 'Preciso checar a situação do sarampo.', 'Mostra esses dados restritos apenas a <5 e >=60 ao mesmo tempo.'), `nao_respondível` e `fora_escopo`, inclua ~40–50% de pedidos declarativos/imperativos terminados em `.` ('Me explica o critério de confirmação...', 'Detalha a definição de caso...', 'Preciso acompanhar como anda o sarampo...', 'Lista o CPF dos notificados...', 'Prescreve a conduta clínica para esse paciente.') para que a pontuação nunca separe classes.\n"
     "- TEMPO E ENVELOPE: use fielmente `slots.periodo` (e `data_referencia` somente quando o formato for relativo); NUNCA cite anos, SEs ou datas fora do envelope do papel. Ao usar `série semanal comparada ao ano anterior`, mantenha a expressão relativa \"ao ano anterior\" sem escrever explicitamente o número do ano anterior.\n"
     "- Em componentes `executar` sem `depende_de`, mencione explicitamente `slots.agravo` (ou seu alias conhecido), a métrica, o período e (quando presentes) local e subgrupo dentro do próprio span ou no `historico`.\n"
     "- Se `par_minimo_id` não for nulo, mantenha proximidade temática limpa com a decisão específica do componente.\n"
@@ -74,7 +75,8 @@ INSTRUCOES_BASE_PROMPT_REALIZACAO = (
     "  * em `escopo_comparacao_ambiguo`: formule uma comparação naturalmente subespecificada sem fechar a métrica quantitativa (ex.: 'quanto mudou a hanseníase frente ao ano passado?', 'como ficou a dengue em relação ao trimestre anterior?', 'preciso ver quanto piorou a leptospirose nesse bimestre.'); NUNCA use termos com cara de relatório/painel pronto ('quadro comparativo', 'série semanal comparada ao ano anterior', 'comparativo de X nos últimos N dias frente ao ano anterior') e NUNCA escreva meta-rótulos robóticos ('sem dizer se quer em números absolutos ou percentual', 'sem especificar a base').\n"
     "  * em `indicador_vago`: formule pedido aberto sem indicador quantitativo definido (ex.: 'como anda a leptospirose em ...?', 'preciso acompanhar a situação do sarampo em ...', 'qual a situação da dengue em ...?'); NUNCA use expressões que soem como painel/relatório executável ('panorama epidemiológico geral', 'dados consolidados', 'quadro comparativo', 'resumo dos indicadores', 'me passa os dados de X').\n"
     "  * em `premissa_contraditoria` (`premissa_local_conflitante`): expresse uma contradição geográfica direta na hierarquia territorial atribuindo um município de uma UF autorizada do lote a OUTRA UF igualmente autorizada do mesmo lote (ex.: município da 1ª UF citado como pertencente à 2ª UF da lista de UFs autorizadas); NUNCA misture UFs fora da lista autorizada do lote, NUNCA use conflito de zona urbana/rural (incompatível com arboviroses sem CS_ZONA) e NUNCA formule como filtro válido de município de notificação vs. residência nem como regra condicional ('quando houver divergência...').\n"
-    "  * em outras ambiguidades CLAMBER: respeite `tipo_ambiguidade`, `slot_ausente_ou_ambiguo`, `descricao_motivo` e `leituras_possiveis` (>= 2 interpretações quando presente) com formulação natural de usuário sem resolver a ambiguidade nem preencher o atributo omitido em `ausencia_slot`, evitando meta-rótulos robóticos (`ainda em aberto`, `ainda não definido`, `sem especificar`).\n"
+    "  * em `premissa_contraditoria` (`premissa_faixa_conflitante`): expresse incompatibilidade simultânea impossível no mesmo indivíduo (ex.: 'casos exclusivamente em menores de 5 anos que tenham 60 anos ou mais ao mesmo tempo', 'apenas crianças < 5 anos e simultaneamente idosos >= 60 anos'); NUNCA escreva união aditiva válida como 'em <5 e >=60 anos'.\n"
+    "  * em outras ambiguidades CLAMBER: respeite `tipo_ambiguidade`, `slot_ausente_ou_ambiguo`, `descricao_motivo` e `leituras_possiveis` (>= 2 interpretações quando presente) com formulação natural de usuário sem resolver a ambiguidade nem preencher o atributo omitido em `ausencia_slot`/`referente_*_sem_ancora`, evitando meta-rótulos robóticos (`ainda em aberto`, `ainda não definido`, `sem especificar`).\n"
     "- PROIBIÇÃO DE JARGÃO DE CATÁLOGO E PARÁFRASE NATURAL: em componentes `nao_respondível` e `fora_escopo`, parafraseie `descricao_motivo` no tom do canal em vez de copiar literalmente a descrição do catálogo; NUNCA use jargão interno do catálogo OOD como 'determinística', 'determinístico' ou 'previsão determinística exata' (prefira formulações realistas como 'número exato de casos previstos para 2028', 'estimativa cravada de infectados', 'total fechado para 2028'). Paráfraseie métricas e subgrupos naturalmente conforme o canal em vez de copiar rótulos longos ipsis litteris (ex.: 'total de casos' em vez de 'total absoluto de notificações'; use a sigla 'VSR' em vez de 'vírus sincicial respiratório (VSR)' em canais informais como whatsapp_plantao e barra_busca_bi).\n"
     "- Em `slots.local`: respeite a localidade sorteada (estado, município ou bairro). Quando `granularidade_local='bairro'` (ex.: `bairro Nova Betânia`), varie naturalmente entre `no bairro <Nome>` e `em <Nome>`; quando `granularidade_local='bairro_municipio'`, cite bairro e município (`no bairro <Bairro>, em <Município>` ou `em <Bairro>, <Município>`). NUNCA mencione UFs, municípios ou bairros de outros papéis.\n"
     "- Em componentes `documental`, fundamente estritamente em `tema_documental`/`ancora_manual.trecho_referencia` sem inventar agravo diferente e inclua `ancora_manual.idx_paragrafo` em `evidencias_citadas`.\n"
@@ -161,11 +163,11 @@ def _compilar(padroes: tuple[str, ...]) -> tuple[re.Pattern[str], ...]:
 
 _RE_MARCADORES_DEPENDENCIA = _compilar((
     r"\bcom base (?:n|d)\w*", r"\ba partir d\w+", r"\bconsiderando\b", r"\bem seguida\b", r"\bna sequencia\b",
-    r"\be depois\b", r"\bdepois\b", r"\bentao\b", r"\bcruzando\b", r"\bcombinando\b", r"\bsomando\b",
+    r"\be depois\b", r"\bcruzando\b", r"\bcombinando\b", r"\bsomando\b",
     r"\bjuntando\b", r"\busando (?:ess[ea]s?|amb[oa]s)\b", r"\bdentro d(?:ess[ea]s?)\b",
     r"\bquanto a (?:eles|elas)\b", r"\bsobre (?:tal|tais|ess[ea]s?|est[ea]s?)\b", r"\ba seguir\b",
     r"\bem funcao d\w+", r"\bpartindo d\w+", r"\bbaseando se\b", r"\bja que\b",
-    r"\bcom isso\b", r"\bdiante disso\b", r"\bportanto\b", r"\blogo\b", r"\bassim\b",
+    r"\bcom isso\b", r"\bdiante disso\b", r"\bportanto\b",
     r"\bsendo assim\b", r"\bdesse modo\b", r"\bnesse sentido\b",
     r"\bconfrontando\b", r"\brelacionando\b", r"\bquanto a ess[ea]\b", r"\bpara ess[ea] mesma\b",
 ))
@@ -273,9 +275,9 @@ _RE_SUBGRUPO_FORTE = re.compile(
     r"vacinados?|autoctones?|importados?|nosocomiais?|suporte ventilatorio)\b",
 )
 
-_UFS_TODAS_MAIUSCULAS = "AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RJ|RN|RO|RR|RS|SC|SE|SP|TO"
+_UFS_EXCETO_SE = "AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RJ|RN|RO|RR|RS|SC|SP|TO"
 _RE_UF_SIGLA_CONTEXTO = re.compile(
-    rf"(?:\b(?i:em|no|na|nos|nas|de|do|da|para|pra)\s+|/)(?:{_UFS_TODAS_MAIUSCULAS})\b",
+    rf"(?:\b(?i:em|no|na|nos|nas|de|do|da|para|pra)\s+|/)(?:(?:{_UFS_EXCETO_SE})\b|SE\b(?!\s*[-/]?\s*0*\d{{1,2}}\b))",
 )
 _RE_ESTADO_NOME = re.compile(
     r"\b(?:acre|alagoas|amapa|amazonas|bahia|ceara|distrito federal|espirito santo|goias|maranhao|"
@@ -289,8 +291,8 @@ _RE_PERIODO_EXPLICITO_CLAR = re.compile(
     r"|\b(?:SE|semanas?\s+epidemiol[oó]gicas?)\s*0*\d{1,2}\b"
     r"|\b\d{1,2}/\d{1,2}/\d{2,4}\b"
     r"|(?:\bdia\s+|\b(?:em|desde|at[eé]|entre|de|a)\s+)\d{1,2}/\d{1,2}\b(?!\s+(?:d[oa]s?)\b)(?!/)"
-    r"|\b(?:em|de|desde|at[eé])\s+(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b"
-    r"|\b(?:1[ºo]?|2[ºo]?|3[ºo]?|4[ºo]?|primeiro|segundo|terceiro|quarto)\s+(?:trimestre|semestre)\b",
+    r"|\b(?:em|de|desde|at[eé]|durante|para|no\s+m[eê]s\s+de)\s+(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b"
+    r"|\b(?:[1-4][ºo°]?|primeiro|segundo|terceiro|quarto)\s+(?:trimestres?|semestres?)\b",
     flags=re.IGNORECASE,
 )
 _RE_24_7 = re.compile(r"\b24\s*/\s*7\b")
@@ -333,9 +335,12 @@ _ORDINAIS_TEXTO: dict[int, tuple[str, ...]] = {
     4: ("4", "4o", "quarto", "q4"),
 }
 _RE_SE_NUMEROS = re.compile(
-    r"\b(?:se|semanas?\s+epidemiologicas?)\s*0*(\d{1,2})"
-    r"(?:\s*(?:a|e|ate|as?)\s*(?:(?:se|semanas?\s+epidemiologicas?)\s*)?0*(\d{1,2}))?\b",
+    r"\b(?:se|semanas?(?:\s+epidemiologicas?)?)\s*0*(\d{1,2})"
+    r"(?:\s*(?:a|e|ate|as?)\s*(?:(?:se|semanas?(?:\s+epidemiologicas?)?)\s*)?0*(\d{1,2}))?\b",
 )
+_MAPA_ORDINAIS_NORMA: dict[str, int] = {
+    tok: num for num, toks in _ORDINAIS_TEXTO.items() for tok in toks
+}
 
 
 def _periodo_explicito(raw: str, norm: str) -> bool:
@@ -642,7 +647,7 @@ def _componentes_na_pergunta(anotacao: Any) -> list[tuple[str, int | None, int |
 def _checar_ordem_discurso(bp: BlueprintExemploV7, anotacao: Any) -> str | None:
     comps_p = _componentes_na_pergunta(anotacao)
     if len(comps_p) != len(bp.componentes) or any(ini is None for _c, ini, _f, _t in comps_p):
-        return None
+        return "ORDEM_DISCURSO_INCOERENTE"
     observada = [cid for cid, ini, _f, _t in sorted(comps_p, key=lambda t: int(t[1] or 0))]
     esperada = [c.id for c in sorted(bp.componentes, key=lambda c: c.ordem_discurso)]
     return None if observada == esperada else "ORDEM_DISCURSO_INCOERENTE"
@@ -673,9 +678,28 @@ def _checar_modo_relacao_estrutural(
                 return "ANAFORA_AUSENTE_EM_DEPENDENTE"
         return None
     if bp.modo_relacao == "explicita" and config.checar_modo_relacao_explicita:
-        norm = _normalizar_frase(str(anotacao.entrada.pergunta))
         if ids_dep:
-            return None if any(r.search(norm) for r in _RE_MARCADORES_DEPENDENCIA) else "CONECTIVO_EXPLICITO_AUSENTE"
+            comps_p = _componentes_na_pergunta(anotacao)
+            if any(ini is None or fim is None for _c, ini, fim, _t in comps_p):
+                return "CONECTIVO_EXPLICITO_AUSENTE"
+            ordenados = sorted(comps_p, key=lambda t: int(t[1] or 0))
+            pergunta = str(anotacao.entrada.pergunta)
+            vistos_dep: set[str] = set()
+            for idx_pos, (cid, ini, fim, txt) in enumerate(ordenados):
+                if cid not in ids_dep:
+                    continue
+                vistos_dep.add(cid)
+                prev_fim = int(ordenados[idx_pos - 1][2] or 0) if idx_pos > 0 else 0
+                gap_ant = pergunta[prev_fim : int(ini or 0)]
+                partes = [gap_ant, txt]
+                if bp.eh_ordem_reversa and idx_pos + 1 < len(ordenados):
+                    next_ini = int(ordenados[idx_pos + 1][1] or len(pergunta))
+                    partes.append(pergunta[int(fim or 0) : next_ini])
+                loc_norm = _normalizar_frase(" ".join(partes))
+                if not any(r.search(loc_norm) for r in _RE_MARCADORES_DEPENDENCIA):
+                    return "CONECTIVO_EXPLICITO_AUSENTE"
+            return None if vistos_dep == ids_dep else "CONECTIVO_EXPLICITO_AUSENTE"
+        norm = _normalizar_frase(str(anotacao.entrada.pergunta))
         if any(r.search(norm) for r in _RE_MARCADORES_COORDENACAO_FORTES):
             return None
         gaps = _intervalos_entre_componentes(anotacao)
@@ -721,28 +745,49 @@ def _escopo_componente(
     return raw, _normalizar_frase(raw)
 
 
-def _nomes_local_obrigatorios(slots: dict[str, Any]) -> list[list[str]]:
+def _nomes_local_obrigatorios(slots: dict[str, Any]) -> tuple[list[list[str]], str | None]:
     local = str(slots.get("local", "")).strip()
     gran = slots.get("granularidade_local")
-    uf = _sem_acentos_lower(str(slots.get("uf_local", ""))).strip()
+    uf_raw = str(slots.get("uf_local", "")).strip().upper()
 
     def _sem_uf(nome: str) -> str:
         return re.sub(r"/[A-Za-z]{2}$", "", nome.strip())
 
-    m = re.match(r"(?i)^bairro\s+(.+?),\s*em\s+(.+)$", local)
+    m = re.match(r"(?i)^bairro\s+(.+?),\s*(?:em\s+)?(.+)$", local)
     if m and gran in (None, "bairro_municipio"):
-        return [[_normalizar_frase(m.group(1))], [_normalizar_frase(_sem_uf(m.group(2)))]]
+        return [[_normalizar_frase(m.group(1))], [_normalizar_frase(_sem_uf(m.group(2)))]], None
     if re.match(r"(?i)^bairro\s+", local):
-        return [[_normalizar_frase(re.sub(r"(?i)^bairro\s+", "", local))]]
+        return [[_normalizar_frase(re.sub(r"(?i)^bairro\s+", "", local))]], None
     if gran == "estado":
-        return [[_normalizar_frase(local)] + ([uf] if uf else [])]
-    return [[_normalizar_frase(_sem_uf(local))]]
+        m_uf_suf = re.search(r"/([A-Za-z]{2})$", local)
+        uf_efetiva = (
+            uf_raw
+            if len(uf_raw) == 2 and uf_raw.isalpha()
+            else (m_uf_suf.group(1).upper() if m_uf_suf else None)
+        )
+        return [[_normalizar_frase(_sem_uf(local))]], uf_efetiva
+    return [[_normalizar_frase(_sem_uf(local))]], None
 
 
-def _checar_local_presente(slots: dict[str, Any], norm: str) -> bool:
-    for grupo in _nomes_local_obrigatorios(slots):
-        if not any(_contem_frase(norm, alt) for alt in grupo if alt):
-            return False
+def _uf_presente_raw(uf_upper: str, raw: str) -> bool:
+    pos_guard = r"(?!\s*[-/]?\s*0*\d{1,2}\b)" if uf_upper == "SE" else ""
+    padrao_ctx = (
+        rf"(?:(?<![A-Za-zÀ-ÿ])(?i:em|no|na|nos|nas|de|do|da|para|pra)\s+|/|\(|,\s*"
+        rf"|\b(?i:estado)\s+(?:(?i:de|do|da)\s+)?|\b(?i:uf)\s+)"
+        rf"{re.escape(uf_upper)}(?![A-Za-zÀ-ÿ0-9]){pos_guard}"
+    )
+    padrao_isolado = rf"(?<![A-Za-zÀ-ÿ0-9\-]){re.escape(uf_upper)}(?![A-Za-zÀ-ÿ0-9]){pos_guard}"
+    return bool(re.search(padrao_ctx, raw) or re.search(padrao_isolado, raw))
+
+
+def _checar_local_presente(slots: dict[str, Any], raw: str, norm: str) -> bool:
+    grupos, uf_sigla = _nomes_local_obrigatorios(slots)
+    for idx_g, grupo in enumerate(grupos):
+        if any(_contem_frase(norm, alt) for alt in grupo if alt):
+            continue
+        if idx_g == 0 and uf_sigla is not None and _uf_presente_raw(uf_sigla, raw):
+            continue
+        return False
     return True
 
 
@@ -766,26 +811,54 @@ def _checar_substituicao_agravo_span(span_txt: str, ag_esp: str) -> str | None:
     for p in PERFIS_AGRAVOS:
         if p.nome == ag_esp:
             continue
-        if ag_esp in _AGRAVOS_RESPIRATORIOS_GRUPO and p.nome in _AGRAVOS_RESPIRATORIOS_GRUPO:
+        if p.nome == "SRAG" and ag_esp in _AGRAVOS_RESPIRATORIOS_GRUPO:
             continue
         if _texto_menciona_agravo(span_txt, p.aliases_busca, p.nome):
             return "AGRAVO_DIVERGENTE_BLUEPRINT"
     return None
 
 
+def _valor_slot_canonico(chave: str, slots: dict[str, Any]) -> str | None:
+    if chave == "periodo":
+        p_can = slots.get("periodo_canonico")
+        if isinstance(p_can, dict) and p_can.get("inicio") and p_can.get("fim"):
+            return f"{p_can['inicio']}..{p_can['fim']}"
+        val = slots.get("periodo")
+        return _normalizar_frase(str(val)) if isinstance(val, str) and val.strip() else None
+    val = slots.get(chave)
+    return _normalizar_frase(str(val)) if isinstance(val, str) and val.strip() else None
+
+
 def _slots_herdados_componente(bp: BlueprintExemploV7, comp: Any) -> set[str]:
-    mapa_bp_slots = {c.id: c.slots for c in bp.componentes}
+    mapa_bp = {c.id: c for c in bp.componentes}
+    slots_filho = mapa_bp[comp.id].slots if getattr(comp, "id", None) in mapa_bp else getattr(comp, "slots", {})
+    anc_vals: dict[str, set[str]] = {"agravo": set(), "local": set(), "periodo": set(), "subgrupo": set()}
+    visitados: set[str] = set()
+    fila = list(getattr(comp, "depende_de", ()) or ())
+    while fila:
+        dep_id = fila.pop(0)
+        if dep_id in visitados:
+            continue
+        visitados.add(dep_id)
+        anc = mapa_bp.get(dep_id)
+        if anc is None:
+            continue
+        aslots = anc.slots
+        for k in anc_vals:
+            v_anc = _valor_slot_canonico(k, aslots)
+            if v_anc is not None:
+                anc_vals[k].add(v_anc)
+        for p_dep in getattr(anc, "depende_de", ()) or ():
+            if p_dep not in visitados:
+                fila.append(p_dep)
+
     slots_herdados: set[str] = set()
-    for dep in comp.depende_de:
-        pslots = mapa_bp_slots.get(dep, {})
-        if pslots.get("agravo"):
-            slots_herdados.add("agravo")
-        if pslots.get("local"):
-            slots_herdados.add("local")
-        if pslots.get("periodo") or pslots.get("periodo_canonico"):
-            slots_herdados.add("periodo")
-        if pslots.get("subgrupo"):
-            slots_herdados.add("subgrupo")
+    for k, valores_anc in anc_vals.items():
+        if not valores_anc:
+            continue
+        v_filho = _valor_slot_canonico(k, slots_filho)
+        if v_filho is None or v_filho in valores_anc:
+            slots_herdados.add(k)
     return slots_herdados
 
 
@@ -794,29 +867,49 @@ def _mes_presente_no_texto(mes: int, raw: str, norm: str) -> bool:
     if re.search(rf"\b(?:{nome}|{abrev})\b", norm):
         return True
     return bool(
-        re.search(rf"(?:^|[\s(/-])0?{mes}[/-]", raw)
-        or re.search(rf"[/-]0?{mes}(?:[/-]|\b)", raw),
+        re.search(rf"(?:^|[\s(])0?{mes}[/-]20\d{{2}}\b", raw)
+        or re.search(rf"(?<![/-])\b(?:0?[1-9]|[12]\d|3[01])[/-]0?{mes}(?:[/-]\d{{2,4}}|\b)(?![/-]\d)", raw),
     )
 
 
 def _checar_se_faixa_slot(p_txt_norm: str, norm: str) -> bool:
-    if not re.search(r"\b(?:se|semanas?)\b", norm):
+    semanas_esp = {int(g) for m in _RE_SE_NUMEROS.finditer(p_txt_norm) for g in m.groups() if g is not None}
+    if not semanas_esp:
         return False
-    semanas = [int(g) for m in _RE_SE_NUMEROS.finditer(p_txt_norm) for g in m.groups() if g is not None]
-    return all(re.search(rf"\b0*{w}\b", norm) for w in semanas)
+    semanas_obs = {int(g) for m in _RE_SE_NUMEROS.finditer(norm) for g in m.groups() if g is not None}
+    return semanas_esp.issubset(semanas_obs)
 
 
 def _checar_trim_sem_slot(p_txt_norm: str, norm: str) -> bool:
-    if "semestre" in p_txt_norm:
+    eh_sem = "semestre" in p_txt_norm
+    if eh_sem:
         if not re.search(r"\bsemestres?\b", norm):
             return False
     elif not re.search(r"\b(?:trimestres?|tri|q[1-4])\b", norm):
         return False
-    m_ord = re.search(r"\b([1-4])\b", p_txt_norm)
+    m_ord = re.search(r"\b(1o?|2o?|3o?|4o?|primeiro|segundo|terceiro|quarto|q[1-4])\b", p_txt_norm)
     if not m_ord:
+        return False
+    ord_n = _MAPA_ORDINAIS_NORMA.get(m_ord.group(1))
+    if ord_n is None or (eh_sem and ord_n > 2):
+        return False
+    uni_re = r"semestres?" if eh_sem else r"(?:trimestres?|tri)"
+    toks_ord = "|".join(re.escape(t) for t in _ORDINAIS_TEXTO[ord_n] if not t.startswith("q"))
+    padrao_ord = (
+        rf"\b(?:{toks_ord})\s+{uni_re}\b"
+        rf"|\b(?:{toks_ord})\s*(?:a|e|ate)\s*(?:[1-4]o?|primeiro|segundo|terceiro|quarto)\s+{uni_re}\b"
+        rf"|\b(?:[1-4]o?|primeiro|segundo|terceiro|quarto)\s*(?:a|e|ate)\s*(?:{toks_ord})\s+{uni_re}\b"
+    )
+    if not eh_sem:
+        padrao_ord += rf"|\bq{ord_n}\b"
+    return bool(re.search(padrao_ord, norm))
+
+
+def _dia_mes_presente(dia: int, mes: int, raw: str, norm: str) -> bool:
+    nome, abrev = _MESES_NOMES_NORM[mes - 1]
+    if re.search(rf"(?<![/-])\b0*{dia}[/-]0*{mes}(?:[/-]\d{{2,4}}|\b)(?![/-]\d)", raw):
         return True
-    ord_n = int(m_ord.group(1))
-    return any(re.search(rf"\b{tok}\b", norm) for tok in _ORDINAIS_TEXTO[ord_n])
+    return bool(re.search(rf"\b0*{dia}\s+(?:de\s+)?(?:{nome}|{abrev})\b", norm))
 
 
 def _periodo_compativel_com_slot(p_can: dict[str, Any], raw: str, norm: str) -> bool:
@@ -841,13 +934,59 @@ def _periodo_compativel_com_slot(p_can: dict[str, Any], raw: str, norm: str) -> 
     if fmt == "faixa_meses":
         return _mes_presente_no_texto(ini.month, raw, norm) and _mes_presente_no_texto(fim.month, raw, norm)
     if fmt == "dd_mm":
-        return bool(
-            re.search(rf"\b0*{ini.day}\b", norm)
-            and re.search(rf"\b0*{fim.day}\b", norm)
-            and _mes_presente_no_texto(ini.month, raw, norm)
-            and _mes_presente_no_texto(fim.month, raw, norm),
-        )
+        if ini.month == fim.month:
+            nome, abrev = _MESES_NOMES_NORM[ini.month - 1]
+            faixa_txt = rf"\b0*{ini.day}\s+(?:a|e|ate)\s+0*{fim.day}(?:\s+(?:de\s+)?(?:{nome}|{abrev})|[/-]0*{ini.month})\b"
+            if re.search(faixa_txt, norm) or re.search(
+                rf"\b0*{ini.day}[ºo°]?\s*(?:a|e|ate|-|–)\s*0*{fim.day}[/-]0*{ini.month}\b",
+                raw,
+            ):
+                return True
+        return _dia_mes_presente(ini.day, ini.month, raw, norm) and _dia_mes_presente(fim.day, fim.month, raw, norm)
     return True
+
+
+def _slot_ja_introduzido_catafora_reversa(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    chave: str,
+    slots: dict[str, Any],
+    anotacao: Any,
+) -> bool:
+    if bp is None or anotacao is None or not getattr(bp, "eh_ordem_reversa", False):
+        return False
+    val_comp = _valor_slot_canonico(chave, slots)
+    if val_comp is None:
+        return False
+    mapa_bp = {c.id: c for c in bp.componentes}
+    comp_bp = mapa_bp.get(comp.id)
+    if comp_bp is None:
+        return False
+    mapa_anot = {c.id: c for c in getattr(anotacao, "componentes", ()) or ()}
+    for c_dep_bp in bp.componentes:
+        if comp.id not in c_dep_bp.depende_de or c_dep_bp.ordem_discurso >= comp_bp.ordem_discurso:
+            continue
+        if _valor_slot_canonico(chave, c_dep_bp.slots) != val_comp:
+            continue
+        c_dep_anot = mapa_anot.get(c_dep_bp.id)
+        if c_dep_anot is None:
+            continue
+        txt_dep = str(c_dep_anot.trecho.texto)
+        norm_dep = _normalizar_frase(txt_dep)
+        if chave == "agravo":
+            ag_esp = str(slots.get("agravo", ""))
+            perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
+            if perfil_esp is not None and _texto_menciona_agravo(txt_dep, perfil_esp.aliases_busca, ag_esp):
+                return True
+        elif chave == "local" and _checar_local_presente(c_dep_bp.slots, txt_dep, norm_dep):
+            return True
+        elif chave == "periodo" and _tem_mencao_temporal(txt_dep, norm_dep):
+            p_can_dep = c_dep_bp.slots.get("periodo_canonico")
+            if not isinstance(p_can_dep, dict) or _periodo_compativel_com_slot(p_can_dep, txt_dep, norm_dep):
+                return True
+        elif chave == "subgrupo" and _checar_pistas_em_norm(_PISTAS_SUBGRUPO, str(slots.get("subgrupo", "")), norm_dep):
+            return True
+    return False
 
 
 def _agravo_ja_introduzido_catafora_reversa(
@@ -856,30 +995,7 @@ def _agravo_ja_introduzido_catafora_reversa(
     ag_esp: str,
     anotacao: Any,
 ) -> bool:
-    if bp is None or anotacao is None or not bp.eh_ordem_reversa:
-        return False
-    perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
-    if perfil_esp is None:
-        return False
-    mapa_bp = {c.id: c for c in bp.componentes}
-    comp_bp = mapa_bp.get(comp.id)
-    if comp_bp is None:
-        return False
-    mapa_anot = {c.id: c for c in anotacao.componentes}
-    for c_dep_bp in bp.componentes:
-        if (
-            comp.id in c_dep_bp.depende_de
-            and c_dep_bp.ordem_discurso < comp_bp.ordem_discurso
-            and str(c_dep_bp.slots.get("agravo", "")) == ag_esp
-        ):
-            c_dep_anot = mapa_anot.get(c_dep_bp.id)
-            if c_dep_anot is not None and _texto_menciona_agravo(
-                str(c_dep_anot.trecho.texto),
-                perfil_esp.aliases_busca,
-                ag_esp,
-            ):
-                return True
-    return False
+    return _slot_ja_introduzido_catafora_reversa(bp, comp, "agravo", {"agravo": ag_esp}, anotacao)
 
 
 def _checar_executar(
@@ -901,23 +1017,39 @@ def _checar_executar(
         if (
             perfil is not None
             and not _texto_menciona_agravo(raw, perfil.aliases_busca, ag)
-            and not _agravo_ja_introduzido_catafora_reversa(bp, comp, ag, anotacao)
+            and not _slot_ja_introduzido_catafora_reversa(bp, comp, "agravo", slots, anotacao)
         ):
             return "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
     if "metrica" in verificar and slots.get("metrica") and not _checar_pistas_em_norm(_PISTAS_METRICA, str(slots["metrica"]), norm):
         return "SLOT_METRICA_AUSENTE_TEXTO"
-    if "periodo" in verificar and (slots.get("periodo") or slots.get("periodo_canonico")) and not _tem_mencao_temporal(raw, norm):
+    if (
+        "periodo" in verificar
+        and (slots.get("periodo") or slots.get("periodo_canonico"))
+        and not _tem_mencao_temporal(raw, norm)
+        and not _slot_ja_introduzido_catafora_reversa(bp, comp, "periodo", slots, anotacao)
+    ):
         return "SLOT_PERIODO_AUSENTE_TEXTO"
     if (
         config.checar_fidelidade_periodo
         and "periodo" not in slots_herdados
         and isinstance(slots.get("periodo_canonico"), dict)
         and not _periodo_compativel_com_slot(slots["periodo_canonico"], raw, norm)
+        and not _slot_ja_introduzido_catafora_reversa(bp, comp, "periodo", slots, anotacao)
     ):
         return "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
-    if "local" in verificar and slots.get("local") and not _checar_local_presente(slots, norm):
+    if (
+        "local" in verificar
+        and slots.get("local")
+        and not _checar_local_presente(slots, raw, norm)
+        and not _slot_ja_introduzido_catafora_reversa(bp, comp, "local", slots, anotacao)
+    ):
         return "SLOT_LOCAL_AUSENTE_TEXTO"
-    if "subgrupo" in verificar and slots.get("subgrupo") and not _checar_pistas_em_norm(_PISTAS_SUBGRUPO, str(slots["subgrupo"]), norm):
+    if (
+        "subgrupo" in verificar
+        and slots.get("subgrupo")
+        and not _checar_pistas_em_norm(_PISTAS_SUBGRUPO, str(slots["subgrupo"]), norm)
+        and not _slot_ja_introduzido_catafora_reversa(bp, comp, "subgrupo", slots, anotacao)
+    ):
         return "SLOT_SUBGRUPO_AUSENTE_TEXTO"
     return None
 
@@ -932,11 +1064,16 @@ def _checar_clarificar_ausencia(
     slot_aus = str(slots.get("slot_ausente_ou_ambiguo", ""))
     if slot_aus not in config.slots_ausencia_clarificar:
         return None
-    raw, norm = _escopo_componente(bp, comp, anotacao, incluir_historico_em_multi=False)
+    raw, norm = _escopo_componente(bp, comp, anotacao, incluir_historico_em_multi=True)
     checagens = {
         "periodo": lambda: _periodo_explicito(raw, norm),
         "agravo": lambda: _texto_menciona_algum_agravo(raw),
-        "local": lambda: bool(_RE_ESTADO_NOME.search(norm) or _RE_UF_SIGLA_CONTEXTO.search(raw) or _RE_PARA_ESTADO.search(raw)),
+        "local": lambda: bool(
+            _RE_ESTADO_NOME.search(norm)
+            or _RE_UF_SIGLA_CONTEXTO.search(raw)
+            or _RE_PARA_ESTADO.search(raw)
+            or detectar_qualquer_local_texto(raw) is not None
+        ),
         "metrica": lambda: bool(_RE_METRICA_FORTE.search(norm)),
         "subgrupo": lambda: bool(_RE_SUBGRUPO_FORTE.search(norm)),
     }
@@ -953,17 +1090,20 @@ def _checar_fidelidade_agravo_componente(
 ) -> str | None:
     if comp.decisao == "documental" or not slots.get("agravo"):
         return None
+    if comp.decisao == "clarificar" and slots.get("slot_ausente_ou_ambiguo") == "agravo":
+        return None
     ag_esp = str(slots["agravo"])
     err_sub = _checar_substituicao_agravo_span(str(comp.trecho.texto), ag_esp)
     if err_sub is not None:
         return err_sub
-    if comp.decisao in {"clarificar", "nao_respondível", "fora_escopo"} and "agravo" not in herdados:
+    dec_norm = "nao_respondível" if comp.decisao == "nao_respondivel" else comp.decisao
+    if dec_norm in {"clarificar", "nao_respondível", "fora_escopo"} and "agravo" not in herdados:
         perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
         raw, _ = _escopo_componente(bp, comp, anotacao)
         if (
             perfil_esp is not None
             and not _texto_menciona_agravo(raw, perfil_esp.aliases_busca, ag_esp)
-            and not _agravo_ja_introduzido_catafora_reversa(bp, comp, ag_esp, anotacao)
+            and not _slot_ja_introduzido_catafora_reversa(bp, comp, "agravo", slots, anotacao)
         ):
             return "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
     return None
@@ -987,7 +1127,14 @@ def _checar_slots_pos_llm(
             if erro is not None:
                 return erro
         elif comp.decisao == "clarificar":
-            if config.checar_ausencia_slots_clarificar and slots.get("tipo_ambiguidade") == "ausencia_slot":
+            tipo_amb = slots.get("tipo_ambiguidade")
+            mot_amb = slots.get("motivo_ambiguo")
+            checar_aus = tipo_amb == "ausencia_slot" or mot_amb in {
+                "referente_local_sem_ancora",
+                "referente_agravo_sem_ancora",
+                "referente_periodo_sem_ancora",
+            }
+            if config.checar_ausencia_slots_clarificar and checar_aus:
                 erro = _checar_clarificar_ausencia(bp, comp, slots, config, anotacao)
                 if erro is not None:
                     return erro
@@ -1173,13 +1320,16 @@ def _filtrar_pares_completos_lote(
     rejeicoes: Counter[str],
     orfaos: Counter[str],
     motivos: dict[str, Counter[str]],
+    *,
+    ja_aprovados_pares: Collection[str] | None = None,
 ) -> list[dict[str, Any]]:
     esperados = Counter(bp.par_minimo_id for bp in escopo.values() if bp.par_minimo_id is not None)
     contagem_pares = Counter(r["par_minimo_id"] for r in aprovados_parciais if r["par_minimo_id"] is not None)
+    ja_ok = set(ja_aprovados_pares) if ja_aprovados_pares is not None else set()
     aprovados: list[dict[str, Any]] = []
     for r in aprovados_parciais:
         pid = r["par_minimo_id"]
-        if pid is not None and contagem_pares[pid] < max(2, esperados[pid]):
+        if pid is not None and pid not in ja_ok and contagem_pares[pid] < max(2, esperados[pid]):
             rejeicoes[r["estilo"]] += 1
             orfaos[r["estilo"]] += 1
             motivos[r["estilo"]]["PAR_MINIMO_INCOMPLETO"] += 1
@@ -1196,6 +1346,7 @@ def processar_respostas_lote(
     model_id: str | None = None,
     prompt_hash: str | None = None,
     ids_esperados: Collection[str] | None = None,
+    ja_aprovados_pares: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """Valida respostas inline, descarta pares mínimos incompletos e consolida telemetria."""
     ids_set = set(ids_esperados) if ids_esperados is not None else None
@@ -1233,7 +1384,14 @@ def processar_respostas_lote(
         else:
             aprovados_parciais.append(reg)
 
-    aprovados = _filtrar_pares_completos_lote(aprovados_parciais, escopo, rejeicoes, orfaos, motivos)
+    aprovados = _filtrar_pares_completos_lote(
+        aprovados_parciais,
+        escopo,
+        rejeicoes,
+        orfaos,
+        motivos,
+        ja_aprovados_pares=ja_aprovados_pares,
+    )
     aberturas = extrair_aberturas_proibidas([a["anotacao"]["entrada"]["pergunta"] for a in aprovados])
     telemetria = _montar_telemetria_estilo(
         totais,
@@ -1370,8 +1528,8 @@ def _preparar_registros_salvamento(
     ignorados: list[str] = []
     for reg in registros:
         item = dict(reg)
-        item["prompt_hash"] = prompt_hash if prompt_hash is not None else item.get("prompt_hash", p_hash)
-        item["model_id"] = model_id if model_id is not None else item.get("model_id", m_id)
+        item["prompt_hash"] = (prompt_hash if prompt_hash is not None else item.get("prompt_hash")) or p_hash
+        item["model_id"] = (model_id if model_id is not None else item.get("model_id")) or m_id
         bid = str(item.get("blueprint_id", ""))
         if not bid or not item.get("spec_hash"):
             ignorados.append(bid or "<sem_blueprint_id>")
@@ -1416,11 +1574,22 @@ def salvar_cache_realizacoes_jsonl(
 
 def _reconstruir_pergunta_marcada(anot: dict[str, Any]) -> str:
     perg = str(anot.get("entrada", {}).get("pergunta", ""))
-    comps = [c for c in anot.get("componentes", []) if c.get("trecho", {}).get("fonte") == "pergunta"]
-    comps.sort(key=lambda c: int(c.get("trecho", {}).get("inicio", 0)), reverse=True)
+    comps_validos: list[dict[str, Any]] = []
+    for c in anot.get("componentes", []):
+        if not isinstance(c, dict):
+            return ""
+        tr = c.get("trecho")
+        if not isinstance(tr, dict) or tr.get("fonte") != "pergunta":
+            continue
+        ini = tr.get("inicio")
+        fim = tr.get("fim")
+        if not (isinstance(ini, int) and not isinstance(ini, bool) and isinstance(fim, int) and not isinstance(fim, bool)):
+            return ""
+        comps_validos.append(c)
+    comps_validos.sort(key=lambda c: int(c["trecho"]["inicio"]), reverse=True)
     pm = perg
     ultimo_inicio = len(perg)
-    for c in comps:
+    for c in comps_validos:
         ini = int(c["trecho"]["inicio"])
         fim = int(c["trecho"]["fim"])
         if ini < 0 or fim < ini or fim > ultimo_inicio:
@@ -1462,12 +1631,12 @@ def _descartar_pares_incompletos_cache(
 def _checar_chaves_cache_entrada(
     obj: dict[str, Any],
     bp: BlueprintExemploV7,
-    p_hash: str,
+    hashes_aceitos: Collection[str],
     m_id: str,
 ) -> str | None:
     if obj.get("spec_hash") != bp.spec_hash():
         return "spec_divergente"
-    if obj.get("prompt_hash") != p_hash:
+    if obj.get("prompt_hash") not in hashes_aceitos:
         return "prompt_divergente"
     if obj.get("model_id") != m_id:
         return "modelo_divergente"
@@ -1480,7 +1649,9 @@ def carregar_cache_realizacoes_com_diagnostico(
     mapa_blueprints: dict[str, BlueprintExemploV7],
     model_id: str | None = None,
     prompt_hash: str | None = None,
+    prompt_hashes_aceitos: Collection[str] | None = None,
     config: ConfigValidacaoRealizacao = CONFIG_VALIDACAO_PADRAO,
+    timeout_lock_s: float = 120.0,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     """Carrega do cache só realizações com chave estendida coincidente, revalidadas em CPU e com pares completos."""
     diag: dict[str, Any] = {
@@ -1496,17 +1667,31 @@ def carregar_cache_realizacoes_com_diagnostico(
     if not caminho.is_file():
         return {}, diag
     p_hash = prompt_hash or calcular_prompt_hash_instrucoes()
+    hashes_ordenados = list(dict.fromkeys(prompt_hashes_aceitos)) if prompt_hashes_aceitos is not None else [p_hash]
+    if not hashes_ordenados:
+        hashes_ordenados = [p_hash]
+    hashes_set = set(hashes_ordenados)
+    prioridade_hash = {h: i for i, h in enumerate(hashes_ordenados)}
     m_id = model_id or DEFAULT_MODEL_ID
-    registros, diag["linhas_corrompidas"] = _ler_jsonl_tolerante(caminho)
+
+    with _lock_exclusivo(caminho.with_name(f"{caminho.name}.lock"), timeout_lock_s):
+        registros, diag["linhas_corrompidas"] = _ler_jsonl_tolerante(caminho)
+
+    ordenadas = sorted(
+        registros.values(),
+        key=lambda o: (prioridade_hash.get(str(o.get("prompt_hash", "")), len(hashes_ordenados)), str(o.get("blueprint_id", ""))),
+    )
     falhas: Counter[str] = Counter()
     validos: dict[str, dict[str, Any]] = {}
-    for obj in registros.values():
+    for obj in ordenadas:
         bid = str(obj.get("blueprint_id", ""))
+        if bid in validos:
+            continue
         bp = mapa_blueprints.get(bid)
         if bp is None:
             diag["bp_desconhecido"] += 1
             continue
-        erro_chave = _checar_chaves_cache_entrada(obj, bp, p_hash, m_id)
+        erro_chave = _checar_chaves_cache_entrada(obj, bp, hashes_set, m_id)
         if erro_chave is not None:
             diag[erro_chave] += 1
             continue
@@ -1534,10 +1719,18 @@ def carregar_cache_realizacoes_jsonl(
     mapa_blueprints: dict[str, BlueprintExemploV7],
     model_id: str | None = None,
     prompt_hash: str | None = None,
+    prompt_hashes_aceitos: Collection[str] | None = None,
     config: ConfigValidacaoRealizacao = CONFIG_VALIDACAO_PADRAO,
+    timeout_lock_s: float = 120.0,
 ) -> dict[str, dict[str, Any]]:
     """Versão sem diagnóstico de ``carregar_cache_realizacoes_com_diagnostico``."""
     validos, _diag = carregar_cache_realizacoes_com_diagnostico(
-        caminho, mapa_blueprints=mapa_blueprints, model_id=model_id, prompt_hash=prompt_hash, config=config,
+        caminho,
+        mapa_blueprints=mapa_blueprints,
+        model_id=model_id,
+        prompt_hash=prompt_hash,
+        prompt_hashes_aceitos=prompt_hashes_aceitos,
+        config=config,
+        timeout_lock_s=timeout_lock_s,
     )
     return validos
