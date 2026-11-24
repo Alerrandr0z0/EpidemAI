@@ -936,3 +936,76 @@ def test_schema_export_bairro_clarificar_e_vigencia_periodo_texto() -> None:
             {**slots_clar_biv_ok, "local": "Pernambuco"},
             papel="dev_cal_limiares",
         )
+
+
+def test_ancoragem_documental_separa_multi_etiologicos_e_bloqueia_diferenciais() -> None:
+    from dataset_analitico.corpus.recursos.ancoras_documentais import _identificar_agravos_compativeis
+
+    assert "meningite" in AGRAVOS_POR_NOME["meningite meningocócica"].aliases_busca
+    assert "meningite" not in AGRAVOS_POR_NOME["meningite meningocócica"].aliases_ancoragem_documental
+    assert "hepatites virais" in AGRAVOS_POR_NOME["hepatite A"].aliases_busca
+    assert "hepatites virais" not in AGRAVOS_POR_NOME["hepatite A"].aliases_ancoragem_documental
+    assert "hepatites virais" in AGRAVOS_POR_NOME["hepatite B"].aliases_busca
+    assert "hepatites virais" not in AGRAVOS_POR_NOME["hepatite B"].aliases_ancoragem_documental
+
+    # Negativos multi-etiológicos / capítulos não modelados / diagnóstico diferencial cross-doença
+    assert _identificar_agravos_compativeis(
+        "AGENTE ETIOLÓGICO",
+        "MENINGITE POR OUTRAS ETIOLOGIAS",
+        "Destacam-se fungos Cryptococcus neoformans.",
+    ) == ()
+    assert _identificar_agravos_compativeis(
+        "PERÍODO DE TRANSMISSIBILIDADE",
+        "HEPATITES VIRAIS",
+        "Na hepatite C, a detecção do HCV-RNA está relacionada à viremia.",
+    ) == ()
+    assert _identificar_agravos_compativeis(
+        "DIAGNÓSTICO DIFERENCIAL",
+        "Hepatite E (Quadro 6)",
+        "Devem ser consideradas dengue, febre amarela, leptospirose e malária.",
+    ) == ()
+    assert _identificar_agravos_compativeis(
+        "Hepatite D (Quadro 5)",
+        "Hepatite D (Quadro 5)",
+        "Coinfecção de vírus delta e hepatite B.",
+    ) == ()
+    assert _identificar_agravos_compativeis(
+        "AGENTES ETIOLÓGICOS",
+        "MENINGITES VIRAIS",
+        "Agentes virais como sarampo e enterovírus.",
+    ) == ()
+    assert _identificar_agravos_compativeis(
+        "Sífilis adquirida",
+        "Sífilis adquirida",
+        "Oferecer vacinação para hepatite A e hepatite B e testagem para sífilis.",
+    ) == ()
+    assert _identificar_agravos_compativeis(
+        "DIAGNÓSTICO DIFERENCIAL",
+        "EXAMES COMPLEMENTARES GERAIS",
+        "Na fase aguda considerar dengue, febre amarela e hepatite A.",
+    ) == ()
+
+    # Vetorial: bloqueia biossegurança vacinal de hepatite B e preserva arbovirose
+    assert _identificar_agravos_compativeis(
+        "ROTEIRO BÁSICO DE INVESTIGAÇÃO ENTOMOLÓGICA",
+        "ROTEIRO BÁSICO DE INVESTIGAÇÃO ENTOMOLÓGICA",
+        "Equipe imunizada contra febre amarela, hepatite B e tétano para captura de vetores.",
+    ) == ("febre amarela",)
+
+    # Positivos autênticos
+    assert _identificar_agravos_compativeis(
+        "SUSCETIBILIDADE, VULNERABILIDADE E IMUNIDADE",
+        "DOENÇA MENINGOCÓCICA",
+        "Maior risco em menores de 5 anos.",
+    ) == ("meningite meningocócica",)
+    assert _identificar_agravos_compativeis(
+        "QUADRO 2",
+        "HEPATITES VIRAIS",
+        "Pesquisa de anti-HAV IgM confirma infecção recente pelo vírus da hepatite A.",
+    ) == ("hepatite A",)
+    assert _identificar_agravos_compativeis(
+        "CASO CONFIRMADO DE HEPATITE B",
+        "HEPATITES VIRAIS",
+        "Indivíduo com HBsAg reagente ou anti-HBc IgM reagente.",
+    ) == ("hepatite B",)
+

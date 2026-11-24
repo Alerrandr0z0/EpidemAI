@@ -256,10 +256,118 @@ def test_portao_cobertura_vacinal_conceitual_e_cabecalho_paragrafo() -> None:
         indice=_IdxStub(),  # type: ignore[arg-type]
         modelo_b=_CeStub(),  # type: ignore[arg-type]
         modelo_nli=_NliStub(),  # type: ignore[arg-type]
+        limiar_nli=0.30,
     )
     assert len(aprov) == 1 and quar == []
     assert par_dist.texto_com_cabecalho() in ce_vistos
     assert par_dup.texto_com_cabecalho() in ce_vistos
     assert par_dist.texto_com_cabecalho() in nli_vistos
     assert par_dup.texto_com_cabecalho() in nli_vistos
+
+
+def test_filtrar_nivel1_limiar_nli_zero_pula_inferencia_onnx() -> None:
+    from dataset_analitico.corpus.filtro_qualidade import filtrar_nivel1_deterministico_e_local
+    from dataset_analitico.corpus.verificador_documental import ParagrafoManual
+
+    par = ParagrafoManual(
+        idx=101,
+        fonte_id="gvs_v2_2024",
+        texto="O tratamento clínico de dengue grave exige hidratação venosa.",
+        linha_inicio=10,
+        linha_fim=11,
+        capitulo="Dengue",
+        secao="Manejo clínico",
+    )
+
+    class _IdxStub:
+        paragrafos = [par]
+
+        def buscar_lote(self, consultas: list[str], top_k: int = 3) -> list[list[dict[str, object]]]:
+            return [[{"idx": par.idx, "texto_com_cabecalho": par.texto_com_cabecalho()}] for _ in consultas]
+
+        def descarregar(self) -> None:
+            pass
+
+    class _CeStub:
+        def pontuar_pares(self, pares: list[tuple[str, str]]) -> list[float]:
+            return [0.85 for _ in pares]
+
+        def descarregar(self) -> None:
+            pass
+
+    class _NliSpy:
+        def __init__(self) -> None:
+            self.chamadas = 0
+
+        def pontuar_pares(self, pares: list[tuple[str, str]]) -> list[dict[str, float]]:
+            self.chamadas += 1
+            return [{"entailment": 0.15} for _ in pares]
+
+        def descarregar(self) -> None:
+            pass
+
+    txt = "Qual é o manejo clínico recomendado para dengue grave"
+    reg = {
+        "blueprint_id": "bp_nli_zero",
+        "evidencias_citadas": [101],
+        "anotacao": {
+            "versao": "2.0.0",
+            "id": "v7_nli_zero",
+            "familia_id": "fam_nli_zero",
+            "entrada": {"pergunta": f"{txt}?", "historico": []},
+            "componentes": [
+                {
+                    "id": "c0",
+                    "trecho": {"fonte": "pergunta", "inicio": 0, "fim": len(txt), "texto": txt},
+                    "decisao": "documental",
+                    "depende_de": [],
+                },
+            ],
+            "esclarecimento": None,
+        },
+    }
+
+    # Default limiar_nli=0.0 pula ONNX do mDeBERTa (0 chamadas) e aprova pelo CE >= limiar_b
+    nli_default = _NliSpy()
+    aprov_def, quar_def = filtrar_nivel1_deterministico_e_local(
+        [reg],
+        indice=_IdxStub(),  # type: ignore[arg-type]
+        modelo_b=_CeStub(),  # type: ignore[arg-type]
+        modelo_nli=nli_default,  # type: ignore[arg-type]
+    )
+    assert len(aprov_def) == 1 and quar_def == []
+    assert nli_default.chamadas == 0
+
+    # Com limiar_nli=0.0 e pular_nli_se_limiar_zero=True, aceita modelo_nli=None
+    aprov_none, quar_none = filtrar_nivel1_deterministico_e_local(
+        [reg],
+        indice=_IdxStub(),  # type: ignore[arg-type]
+        modelo_b=_CeStub(),  # type: ignore[arg-type]
+        modelo_nli=None,
+    )
+    assert len(aprov_none) == 1 and quar_none == []
+
+    # Com pular_nli_se_limiar_zero=False ou limiar_nli=0.30, aciona modelo_nli.pontuar_pares
+    nli_forcado = _NliSpy()
+    aprov_f, quar_f = filtrar_nivel1_deterministico_e_local(
+        [reg],
+        indice=_IdxStub(),  # type: ignore[arg-type]
+        modelo_b=_CeStub(),  # type: ignore[arg-type]
+        modelo_nli=nli_forcado,  # type: ignore[arg-type]
+        pular_nli_se_limiar_zero=False,
+    )
+    assert len(aprov_f) == 1 and quar_f == []
+    assert nli_forcado.chamadas == 1
+
+    nli_estrito = _NliSpy()
+    aprov_e, quar_e = filtrar_nivel1_deterministico_e_local(
+        [reg],
+        indice=_IdxStub(),  # type: ignore[arg-type]
+        modelo_b=_CeStub(),  # type: ignore[arg-type]
+        modelo_nli=nli_estrito,  # type: ignore[arg-type]
+        limiar_nli=0.30,
+    )
+    assert aprov_e == [] and len(quar_e) == 1
+    assert nli_estrito.chamadas == 1
+
 

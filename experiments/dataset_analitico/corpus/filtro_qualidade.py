@@ -34,17 +34,10 @@ def _extrair_evidencias_comp(
     return list(reg_evidencias)
 
 
-def _validar_registro_nivel1(reg: dict[str, Any]) -> tuple[str | None, list[tuple[int, str, str, list[int]]]]:
-    try:
-        anot = AnotacaoNLU.model_validate(reg["anotacao"])
-    except Exception as exc:
-        return f"contrato_invalido:{exc}", []
-    if not unicodedata.is_normalized("NFC", anot.entrada.pergunta):
-        return "fora_nfc", []
-    if any(not unicodedata.is_normalized("NFC", h) for h in anot.entrada.historico):
-        return "fora_nfc", []
-    if any(c.trecho.inicio is None or c.trecho.fim is None for c in anot.componentes):
-        return "trecho_offsets_ausentes", []
+def _coletar_documentais_registro(
+    anot: AnotacaoNLU,
+    reg: dict[str, Any],
+) -> tuple[str | None, list[tuple[int, str, str, list[int]]]]:
     ordenados = sorted(anot.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
     mapa_txt = {c.id: c.trecho.texto for c in anot.componentes}
     comps_raw = reg.get("anotacao", {}).get("componentes", [])
@@ -73,15 +66,45 @@ def _validar_registro_nivel1(reg: dict[str, Any]) -> tuple[str | None, list[tupl
     return None, docs
 
 
-def _verificar_documentais_nivel1(
+def _validar_registro_nivel1(reg: dict[str, Any]) -> tuple[str | None, list[tuple[int, str, str, list[int]]]]:
+    try:
+        anot = AnotacaoNLU.model_validate(reg["anotacao"])
+    except Exception as exc:
+        return f"contrato_invalido:{exc}", []
+    if not unicodedata.is_normalized("NFC", anot.entrada.pergunta):
+        return "fora_nfc", []
+    if any(not unicodedata.is_normalized("NFC", h) for h in anot.entrada.historico):
+        return "fora_nfc", []
+    if any(c.trecho.inicio is None or c.trecho.fim is None for c in anot.componentes):
+        return "trecho_offsets_ausentes", []
+    return _coletar_documentais_registro(anot, reg)
+
+
+def _coletar_textos_candidatos_doc(
+    hits_item: list[list[dict[str, Any]]],
+    evs_comp: list[int],
+    mapa_par: dict[int, Any],
+) -> list[str]:
+    textos_cand: list[str] = []
+    vistos: set[int] = set()
+    for hits_query in hits_item:
+        for h in hits_query:
+            hid = int(h["idx"])
+            if hid not in vistos:
+                textos_cand.append(str(h.get("texto_com_cabecalho") or h["texto"]))
+                vistos.add(hid)
+    for cid_p in evs_comp:
+        if cid_p not in vistos and cid_p in mapa_par:
+            par_ev = mapa_par[cid_p]
+            textos_cand.append(par_ev.texto_com_cabecalho() if hasattr(par_ev, "texto_com_cabecalho") else par_ev.texto)
+            vistos.add(cid_p)
+    return textos_cand
+
+
+def _montar_pares_verificacao_doc(
     candidatos_doc: list[tuple[int, int, str, str, list[int]]],
-    *,
     indice: IndiceManuais2024,
-    modelo_b: PontuadorCrossEncoderLocal,
-    modelo_nli: PontuadorNLIOnnxLocal,
-    limiar_b: float,
-    limiar_nli: float,
-) -> set[tuple[int, int]]:
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]], list[tuple[int, int]]]:
     mapa_par = {int(p.idx): p for p in indice.paragrafos}
     consultas: list[str] = []
     consulta_indices: list[list[int]] = []
@@ -102,19 +125,7 @@ def _verificar_documentais_nivel1(
     pares_nli: list[tuple[str, str]] = []
     mapa: list[tuple[int, int]] = []
     for (i_reg, i_comp, txt, ctx, evs_comp), c_idxs in zip(candidatos_doc, consulta_indices, strict=True):
-        textos_cand: list[str] = []
-        vistos: set[int] = set()
-        for q_i in c_idxs:
-            for h in hits_lote[q_i]:
-                hid = int(h["idx"])
-                if hid not in vistos:
-                    textos_cand.append(str(h.get("texto_com_cabecalho") or h["texto"]))
-                    vistos.add(hid)
-        for cid_p in evs_comp:
-            if cid_p not in vistos and cid_p in mapa_par:
-                par_ev = mapa_par[cid_p]
-                textos_cand.append(par_ev.texto_com_cabecalho() if hasattr(par_ev, "texto_com_cabecalho") else par_ev.texto)
-                vistos.add(cid_p)
+        textos_cand = _coletar_textos_candidatos_doc([hits_lote[q_i] for q_i in c_idxs], evs_comp, mapa_par)
         variantes = [txt] if not ctx else [txt, f"{ctx} {txt}"]
         for var_txt in variantes:
             hip = envolver_hipotese_declarativa(var_txt)
@@ -122,7 +133,20 @@ def _verificar_documentais_nivel1(
                 pares_ce.append((var_txt, h_txt))
                 pares_nli.append((h_txt, hip))
                 mapa.append((i_reg, i_comp))
+    return pares_ce, pares_nli, mapa
 
+
+def _verificar_documentais_nivel1(
+    candidatos_doc: list[tuple[int, int, str, str, list[int]]],
+    *,
+    indice: IndiceManuais2024,
+    modelo_b: PontuadorCrossEncoderLocal,
+    modelo_nli: PontuadorNLIOnnxLocal | None,
+    limiar_b: float,
+    limiar_nli: float,
+    pular_nli_se_limiar_zero: bool = True,
+) -> set[tuple[int, int]]:
+    pares_ce, pares_nli, mapa = _montar_pares_verificacao_doc(candidatos_doc, indice)
     if not pares_ce:
         return set()
     try:
@@ -132,6 +156,12 @@ def _verificar_documentais_nivel1(
     idxs_nli = [k for k, sc in enumerate(sb) if sc >= limiar_b]
     if not idxs_nli:
         return set()
+    if limiar_nli <= 0.0 and pular_nli_se_limiar_zero:
+        return {mapa[k] for k in idxs_nli}
+    if modelo_nli is None:
+        raise ValueError(
+            "forneça todos os três verificadores documentais (indice, modelo_b, modelo_nli) ou nenhum",
+        )
     try:
         snli_filtrado = modelo_nli.pontuar_pares([pares_nli[k] for k in idxs_nli])
     finally:
@@ -179,12 +209,14 @@ def filtrar_nivel1_deterministico_e_local(
     modelo_b: PontuadorCrossEncoderLocal | None = None,
     modelo_nli: PontuadorNLIOnnxLocal | None = None,
     limiar_b: float = 0.50,
-    limiar_nli: float = 0.30,
+    limiar_nli: float = 0.0,
+    pular_nli_se_limiar_zero: bool = True,
     descartar_pares_orfaos: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Executa Tier 1 em 100% dos itens: NFC/trecho saneado + sustentação documental sequencial."""
-    modelos_doc = (indice, modelo_b, modelo_nli)
-    if any(m is not None for m in modelos_doc) and not all(m is not None for m in modelos_doc):
+    nli_dispensado = limiar_nli <= 0.0 and pular_nli_se_limiar_zero
+    modelos_doc = (indice, modelo_b) if nli_dispensado else (indice, modelo_b, modelo_nli)
+    if (any(m is not None for m in (indice, modelo_b, modelo_nli)) and not all(m is not None for m in modelos_doc)):
         raise ValueError(
             "forneça todos os três verificadores documentais (indice, modelo_b, modelo_nli) ou nenhum",
         )
@@ -199,7 +231,7 @@ def filtrar_nivel1_deterministico_e_local(
         else:
             candidatos_doc.extend((idx_reg, idx_c, txt, ctx, evs_comp) for idx_c, txt, ctx, evs_comp in docs_reg)
 
-    if candidatos_doc and indice is not None and modelo_b is not None and modelo_nli is not None:
+    if candidatos_doc and indice is not None and modelo_b is not None:
         doc_aprovados = _verificar_documentais_nivel1(
             candidatos_doc,
             indice=indice,
@@ -207,6 +239,7 @@ def filtrar_nivel1_deterministico_e_local(
             modelo_nli=modelo_nli,
             limiar_b=limiar_b,
             limiar_nli=limiar_nli,
+            pular_nli_se_limiar_zero=pular_nli_se_limiar_zero,
         )
         for i_reg, i_comp, _, _, _ in candidatos_doc:
             if (i_reg, i_comp) not in doc_aprovados and i_reg not in erros_det:

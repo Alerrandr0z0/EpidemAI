@@ -412,6 +412,62 @@ def _intervalos_entre_componentes(anotacao: Any) -> list[str] | None:
     return [pergunta[int(ant[2] or 0) : int(prox[1] or 0)] for ant, prox in zip(ordenados, ordenados[1:], strict=False)]
 
 
+def _checar_anafora_em_implicita(anotacao: Any, ids_dep: set[str]) -> str | None:
+    for cid, _ini, _fim, txt in _componentes_na_pergunta(anotacao):
+        if cid in ids_dep and not _RE_ANAFORA.search(_normalizar_frase(txt)):
+            return "ANAFORA_AUSENTE_EM_DEPENDENTE"
+    return None
+
+
+def _janela_texto_dependente(
+    ordenados: list[tuple[str, int | None, int | None, str]],
+    idx_pos: int,
+    pergunta: str,
+    eh_ordem_reversa: bool,
+) -> str:
+    _cid, ini, fim, txt = ordenados[idx_pos]
+    prev_fim = int(ordenados[idx_pos - 1][2] or 0) if idx_pos > 0 else 0
+    partes = [pergunta[prev_fim : int(ini or 0)], txt]
+    if eh_ordem_reversa and idx_pos + 1 < len(ordenados):
+        next_ini = int(ordenados[idx_pos + 1][1] or len(pergunta))
+        partes.append(pergunta[int(fim or 0) : next_ini])
+    return _normalizar_frase(" ".join(partes))
+
+
+def _checar_conectivo_explicito_dependentes(
+    bp: BlueprintExemploV7,
+    anotacao: Any,
+    ids_dep: set[str],
+) -> str | None:
+    comps_p = _componentes_na_pergunta(anotacao)
+    if any(ini is None or fim is None for _c, ini, fim, _t in comps_p):
+        return "CONECTIVO_EXPLICITO_AUSENTE"
+    ordenados = sorted(comps_p, key=lambda t: int(t[1] or 0))
+    pergunta = str(anotacao.entrada.pergunta)
+    vistos_dep: set[str] = set()
+    for idx_pos, (cid, _ini, _fim, _txt) in enumerate(ordenados):
+        if cid not in ids_dep:
+            continue
+        vistos_dep.add(cid)
+        loc_norm = _janela_texto_dependente(ordenados, idx_pos, pergunta, bp.eh_ordem_reversa)
+        if not any(r.search(loc_norm) for r in _RE_MARCADORES_DEPENDENCIA):
+            return "CONECTIVO_EXPLICITO_AUSENTE"
+    return None if vistos_dep == ids_dep else "CONECTIVO_EXPLICITO_AUSENTE"
+
+
+def _checar_coordenacao_explicita_independentes(anotacao: Any) -> str | None:
+    norm = _normalizar_frase(str(anotacao.entrada.pergunta))
+    if any(r.search(norm) for r in _RE_MARCADORES_COORDENACAO_FORTES):
+        return None
+    for gap in _intervalos_entre_componentes(anotacao):
+        if not gap.strip():
+            continue
+        gap_norm = _normalizar_frase(gap)
+        if any(r.search(gap_norm) for r in _RE_MARCADORES_COORDENACAO):
+            return None
+    return "CONECTIVO_EXPLICITO_AUSENTE"
+
+
 def _checar_modo_relacao_estrutural(
     bp: BlueprintExemploV7,
     anotacao: Any,
@@ -421,43 +477,11 @@ def _checar_modo_relacao_estrutural(
         return None
     ids_dep = {c.id for c in bp.componentes if c.depende_de}
     if bp.modo_relacao == "implicita":
-        if not config.checar_anafora_implicita:
-            return None
-        for cid, _ini, _fim, txt in _componentes_na_pergunta(anotacao):
-            if cid in ids_dep and not _RE_ANAFORA.search(_normalizar_frase(txt)):
-                return "ANAFORA_AUSENTE_EM_DEPENDENTE"
-        return None
+        return _checar_anafora_em_implicita(anotacao, ids_dep) if config.checar_anafora_implicita else None
     if bp.modo_relacao == "explicita" and config.checar_modo_relacao_explicita:
         if ids_dep:
-            comps_p = _componentes_na_pergunta(anotacao)
-            if any(ini is None or fim is None for _c, ini, fim, _t in comps_p):
-                return "CONECTIVO_EXPLICITO_AUSENTE"
-            ordenados = sorted(comps_p, key=lambda t: int(t[1] or 0))
-            pergunta = str(anotacao.entrada.pergunta)
-            vistos_dep: set[str] = set()
-            for idx_pos, (cid, ini, fim, txt) in enumerate(ordenados):
-                if cid not in ids_dep:
-                    continue
-                vistos_dep.add(cid)
-                prev_fim = int(ordenados[idx_pos - 1][2] or 0) if idx_pos > 0 else 0
-                gap_ant = pergunta[prev_fim : int(ini or 0)]
-                partes = [gap_ant, txt]
-                if bp.eh_ordem_reversa and idx_pos + 1 < len(ordenados):
-                    next_ini = int(ordenados[idx_pos + 1][1] or len(pergunta))
-                    partes.append(pergunta[int(fim or 0) : next_ini])
-                loc_norm = _normalizar_frase(" ".join(partes))
-                if not any(r.search(loc_norm) for r in _RE_MARCADORES_DEPENDENCIA):
-                    return "CONECTIVO_EXPLICITO_AUSENTE"
-            return None if vistos_dep == ids_dep else "CONECTIVO_EXPLICITO_AUSENTE"
-        norm = _normalizar_frase(str(anotacao.entrada.pergunta))
-        if any(r.search(norm) for r in _RE_MARCADORES_COORDENACAO_FORTES):
-            return None
-        gaps = _intervalos_entre_componentes(anotacao)
-        ok_gap = bool(
-            gaps
-            and any(r.search(_normalizar_frase(g)) for g in gaps if g.strip() for r in _RE_MARCADORES_COORDENACAO),
-        )
-        return None if ok_gap else "CONECTIVO_EXPLICITO_AUSENTE"
+            return _checar_conectivo_explicito_dependentes(bp, anotacao, ids_dep)
+        return _checar_coordenacao_explicita_independentes(anotacao)
     return None
 
 
@@ -696,6 +720,29 @@ def _periodo_compativel_com_slot(p_can: dict[str, Any], raw: str, norm: str) -> 
     return True
 
 
+def _componente_dep_introduz_slot(
+    chave: str,
+    slots: dict[str, Any],
+    c_dep_bp: Any,
+    txt_dep: str,
+    norm_dep: str,
+) -> bool:
+    if chave == "agravo":
+        ag_esp = str(slots.get("agravo", ""))
+        perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
+        return perfil_esp is not None and _texto_menciona_agravo(txt_dep, perfil_esp.aliases_busca, ag_esp)
+    if chave == "local":
+        return _checar_local_presente(c_dep_bp.slots, txt_dep, norm_dep)
+    if chave == "periodo":
+        if not _tem_mencao_temporal(txt_dep, norm_dep):
+            return False
+        p_can_dep = c_dep_bp.slots.get("periodo_canonico")
+        return not isinstance(p_can_dep, dict) or _periodo_compativel_com_slot(p_can_dep, txt_dep, norm_dep)
+    if chave == "subgrupo":
+        return _checar_pistas_em_norm(_PISTAS_SUBGRUPO, str(slots.get("subgrupo", "")), norm_dep)
+    return False
+
+
 def _slot_ja_introduzido_catafora_reversa(
     bp: BlueprintExemploV7,
     comp: Any,
@@ -708,8 +755,7 @@ def _slot_ja_introduzido_catafora_reversa(
     val_comp = _valor_slot_canonico(chave, slots)
     if val_comp is None:
         return False
-    mapa_bp = {c.id: c for c in bp.componentes}
-    comp_bp = mapa_bp.get(comp.id)
+    comp_bp = {c.id: c for c in bp.componentes}.get(comp.id)
     if comp_bp is None:
         return False
     mapa_anot = {c.id: c for c in getattr(anotacao, "componentes", ()) or ()}
@@ -722,19 +768,7 @@ def _slot_ja_introduzido_catafora_reversa(
         if c_dep_anot is None:
             continue
         txt_dep = str(c_dep_anot.trecho.texto)
-        norm_dep = _normalizar_frase(txt_dep)
-        if chave == "agravo":
-            ag_esp = str(slots.get("agravo", ""))
-            perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
-            if perfil_esp is not None and _texto_menciona_agravo(txt_dep, perfil_esp.aliases_busca, ag_esp):
-                return True
-        elif chave == "local" and _checar_local_presente(c_dep_bp.slots, txt_dep, norm_dep):
-            return True
-        elif chave == "periodo" and _tem_mencao_temporal(txt_dep, norm_dep):
-            p_can_dep = c_dep_bp.slots.get("periodo_canonico")
-            if not isinstance(p_can_dep, dict) or _periodo_compativel_com_slot(p_can_dep, txt_dep, norm_dep):
-                return True
-        elif chave == "subgrupo" and _checar_pistas_em_norm(_PISTAS_SUBGRUPO, str(slots.get("subgrupo", "")), norm_dep):
+        if _componente_dep_introduz_slot(chave, slots, c_dep_bp, txt_dep, _normalizar_frase(txt_dep)):
             return True
     return False
 
@@ -748,19 +782,15 @@ def _agravo_ja_introduzido_catafora_reversa(
     return _slot_ja_introduzido_catafora_reversa(bp, comp, "agravo", {"agravo": ag_esp}, anotacao)
 
 
-def _checar_executar(
+def _checar_agravo_e_metrica_executar(
     bp: BlueprintExemploV7,
     comp: Any,
     slots: dict[str, Any],
-    config: ConfigValidacaoRealizacao,
     anotacao: Any,
+    verificar: set[str],
+    raw: str,
+    norm: str,
 ) -> str | None:
-    obrig = set(config.slots_presenca_obrigatoria)
-    slots_herdados = _slots_herdados_componente(bp, comp)
-    slots_candidatos = {"metrica"} | ({"agravo", "periodo", "local", "subgrupo"} - slots_herdados)
-    verificar = slots_candidatos & obrig
-    raw, norm = _escopo_componente(bp, comp, anotacao)
-
     if "agravo" in verificar:
         ag = str(slots.get("agravo", ""))
         perfil = AGRAVOS_POR_NOME.get(ag)
@@ -772,6 +802,20 @@ def _checar_executar(
             return "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
     if "metrica" in verificar and slots.get("metrica") and not _checar_pistas_em_norm(_PISTAS_METRICA, str(slots["metrica"]), norm):
         return "SLOT_METRICA_AUSENTE_TEXTO"
+    return None
+
+
+def _checar_periodo_executar(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    slots: dict[str, Any],
+    config: ConfigValidacaoRealizacao,
+    anotacao: Any,
+    verificar: set[str],
+    slots_herdados: set[str],
+    raw: str,
+    norm: str,
+) -> str | None:
     if (
         "periodo" in verificar
         and (slots.get("periodo") or slots.get("periodo_canonico"))
@@ -787,6 +831,18 @@ def _checar_executar(
         and not _slot_ja_introduzido_catafora_reversa(bp, comp, "periodo", slots, anotacao)
     ):
         return "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
+    return None
+
+
+def _checar_local_e_subgrupo_executar(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    slots: dict[str, Any],
+    anotacao: Any,
+    verificar: set[str],
+    raw: str,
+    norm: str,
+) -> str | None:
     if (
         "local" in verificar
         and slots.get("local")
@@ -802,6 +858,25 @@ def _checar_executar(
     ):
         return "SLOT_SUBGRUPO_AUSENTE_TEXTO"
     return None
+
+
+def _checar_executar(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    slots: dict[str, Any],
+    config: ConfigValidacaoRealizacao,
+    anotacao: Any,
+) -> str | None:
+    obrig = set(config.slots_presenca_obrigatoria)
+    slots_herdados = _slots_herdados_componente(bp, comp)
+    verificar = ({"metrica"} | ({"agravo", "periodo", "local", "subgrupo"} - slots_herdados)) & obrig
+    raw, norm = _escopo_componente(bp, comp, anotacao)
+
+    return (
+        _checar_agravo_e_metrica_executar(bp, comp, slots, anotacao, verificar, raw, norm)
+        or _checar_periodo_executar(bp, comp, slots, config, anotacao, verificar, slots_herdados, raw, norm)
+        or _checar_local_e_subgrupo_executar(bp, comp, slots, anotacao, verificar, raw, norm)
+    )
 
 
 def _checar_clarificar_ausencia(

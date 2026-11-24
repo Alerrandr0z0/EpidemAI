@@ -608,6 +608,76 @@ def _aplicar_motivo_premissa_local_conflitante(slots: dict[str, Any]) -> None:
     slots["n_interpretacoes"] = len(mot.leituras_possiveis)
 
 
+def _ressortear_clarificar_sem_referente_agravo(
+    *,
+    idx_c: int,
+    comp: BlueprintComponenteV7,
+    comps_ref: list[BlueprintComponenteV7 | None],
+    papel: str,
+    densidade: str,
+    ordens: list[int],
+    deps_lista: list[list[str]],
+    nos_pais: set[str],
+    par_reserva: _ReservaParMinimo | None,
+    ancoras_manuais: list[AncoraDocumental],
+    ano_referencia: int,
+    agravo_forcado: str | None,
+    local_forcado: str | None,
+    periodo_forcado: str | None,
+    periodo_canonico_forcado: PeriodoCanonico | None,
+    chave_bp: str,
+) -> dict[str, Any]:
+    agr_i, loc_i, per_i, per_can_i, slots_herdados = _resolver_heranca_slots(
+        idx_c,
+        ordens=ordens,
+        deps_lista=deps_lista,
+        comps=comps_ref,
+        par_reserva=par_reserva,
+        agravo_forcado=agravo_forcado,
+        local_forcado=local_forcado,
+        periodo_forcado=periodo_forcado,
+        periodo_canonico_forcado=periodo_canonico_forcado,
+    )
+    bloqueados = set(slots_herdados) | {"agravo"}
+    eh_indice = comp.ordem_discurso == 0
+    chave_iso = par_reserva.seed_filhos if (par_reserva is not None and not eh_indice) else chave_bp
+    slots_novos, _ = sortear_combinacao_slots(
+        papel=papel,
+        decisao="clarificar",
+        densidade=densidade,
+        rng=random.Random(f"sanear_ref|{chave_iso}|{comp.id}"),
+        ancoras_manuais=ancoras_manuais,
+        cursor_manual=0,
+        ano_referencia=ano_referencia,
+        agravo_forcado=par_reserva.agravo if (par_reserva is not None and eh_indice) else agr_i,
+        local_forcado=par_reserva.local if (par_reserva is not None and eh_indice) else loc_i,
+        periodo_forcado=per_i,
+        periodo_canonico_forcado=(
+            par_reserva.periodo_canonico if (par_reserva is not None and eh_indice) else per_can_i
+        ),
+        metrica_forcada=par_reserva.metrica if (par_reserva is not None and eh_indice) else None,
+        no_conectado_dag=bool(comp.depende_de) or (comp.id in nos_pais),
+        slots_bloqueados_clarificar=bloqueados,
+    )
+    return slots_novos
+
+
+def _sanear_referente_local_com_irmas(
+    comps_final: list[BlueprintComponenteV7],
+    par_reserva: _ReservaParMinimo | None,
+    *,
+    papel: str,
+    ano_referencia: int,
+) -> None:
+    for comp in comps_final:
+        if comp.decisao != "clarificar" or comp.slots.get("motivo_ambiguo") != "referente_local_sem_ancora":
+            continue
+        if not _slot_presente_em_irmaos(comp, "local", comps_final, par_reserva):
+            continue
+        _aplicar_motivo_premissa_local_conflitante(comp.slots)
+        ValidadoresRecursos.validar_slots_semantica(comp.slots, papel=papel, ano_referencia=ano_referencia)
+
+
 def _sanear_referentes_sem_ancora_com_irmas(
     *,
     comps_final: list[BlueprintComponenteV7],
@@ -628,57 +698,33 @@ def _sanear_referentes_sem_ancora_com_irmas(
     comps_ref: list[BlueprintComponenteV7 | None] = list(comps_final)
     for _ in range(2):
         alterado = False
-        for idx_c, c in enumerate(comps_final):
-            if c.decisao != "clarificar" or c.slots.get("motivo_ambiguo") != "referente_agravo_sem_ancora":
+        for idx_c, comp in enumerate(comps_final):
+            if comp.decisao != "clarificar" or comp.slots.get("motivo_ambiguo") != "referente_agravo_sem_ancora":
                 continue
-            if not _slot_presente_em_irmaos(c, "agravo", comps_final, par_reserva):
+            if not _slot_presente_em_irmaos(comp, "agravo", comps_final, par_reserva):
                 continue
-            agr_i, loc_i, per_i, per_can_i, slots_herdados = _resolver_heranca_slots(
-                idx_c,
+            comp.slots = _ressortear_clarificar_sem_referente_agravo(
+                idx_c=idx_c,
+                comp=comp,
+                comps_ref=comps_ref,
+                papel=papel,
+                densidade=densidade,
                 ordens=ordens,
                 deps_lista=deps_lista,
-                comps=comps_ref,
+                nos_pais=nos_pais,
                 par_reserva=par_reserva,
+                ancoras_manuais=ancoras_manuais,
+                ano_referencia=ano_referencia,
                 agravo_forcado=agravo_forcado,
                 local_forcado=local_forcado,
                 periodo_forcado=periodo_forcado,
                 periodo_canonico_forcado=periodo_canonico_forcado,
+                chave_bp=chave_bp,
             )
-            bloqueados = set(slots_herdados) | {"agravo"}
-            if c.id in nos_pais:
-                bloqueados.add("agravo")
-            eh_indice = c.ordem_discurso == 0
-            chave_iso = par_reserva.seed_filhos if (par_reserva is not None and not eh_indice) else chave_bp
-            slots_novos, _ = sortear_combinacao_slots(
-                papel=papel,
-                decisao="clarificar",
-                densidade=densidade,
-                rng=random.Random(f"sanear_ref|{chave_iso}|{c.id}"),
-                ancoras_manuais=ancoras_manuais,
-                cursor_manual=0,
-                ano_referencia=ano_referencia,
-                agravo_forcado=par_reserva.agravo if (par_reserva is not None and eh_indice) else agr_i,
-                local_forcado=par_reserva.local if (par_reserva is not None and eh_indice) else loc_i,
-                periodo_forcado=per_i,
-                periodo_canonico_forcado=(
-                    par_reserva.periodo_canonico if (par_reserva is not None and eh_indice) else per_can_i
-                ),
-                metrica_forcada=par_reserva.metrica if (par_reserva is not None and eh_indice) else None,
-                no_conectado_dag=bool(c.depende_de) or (c.id in nos_pais),
-                slots_bloqueados_clarificar=bloqueados,
-            )
-            c.slots = slots_novos
             alterado = True
         if not alterado:
             break
-
-    for c in comps_final:
-        if c.decisao != "clarificar" or c.slots.get("motivo_ambiguo") != "referente_local_sem_ancora":
-            continue
-        if not _slot_presente_em_irmaos(c, "local", comps_final, par_reserva):
-            continue
-        _aplicar_motivo_premissa_local_conflitante(c.slots)
-        ValidadoresRecursos.validar_slots_semantica(c.slots, papel=papel, ano_referencia=ano_referencia)
+    _sanear_referente_local_com_irmas(comps_final, par_reserva, papel=papel, ano_referencia=ano_referencia)
 
 
 def _sequencia_materializacao(

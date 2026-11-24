@@ -300,6 +300,12 @@ class PerfilAgravo:
     aliases_busca: tuple[str, ...]
     metricas_compativeis: tuple[str, ...]
     subgrupos_compativeis: tuple[str, ...]
+    aliases_documentais: tuple[str, ...] = ()
+
+    @property
+    def aliases_ancoragem_documental(self) -> tuple[str, ...]:
+        """Aliases específicos usados na ancoragem documental (evita guarda-chuvas multi-etiológicos)."""
+        return self.aliases_documentais or self.aliases_busca
 
 
 PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
@@ -379,6 +385,15 @@ PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
         aliases_busca=("meningite", "meningocócica", "meningococo"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO + ("taxa de positividade em RT-PCR",),
         subgrupos_compativeis=_subgrupos_para_agravo("meningite meningocócica"),
+        aliases_documentais=(
+            "meningocócica",
+            "meningococica",
+            "meningococo",
+            "neisseria meningitidis",
+            "n. meningitidis",
+            "doença meningocócica",
+            "doenca meningococica",
+        ),
     ),
     PerfilAgravo(
         nome="tuberculose pulmonar",
@@ -421,6 +436,7 @@ PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
         aliases_busca=("hepatite a", "hepatites virais"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
         subgrupos_compativeis=_subgrupos_para_agravo("hepatite A"),
+        aliases_documentais=("hepatite a", "vírus da hepatite a", "virus da hepatite a", "hav", "anti-hav"),
     ),
     PerfilAgravo(
         nome="hepatite B",
@@ -428,6 +444,7 @@ PERFIS_AGRAVOS: tuple[PerfilAgravo, ...] = (
         aliases_busca=("hepatite b", "hepatites virais"),
         metricas_compativeis=_METRICAS_BASE_NOTIFICACAO,
         subgrupos_compativeis=_subgrupos_para_agravo("hepatite B"),
+        aliases_documentais=("hepatite b", "vírus da hepatite b", "virus da hepatite b", "hbv", "hbsag", "anti-hbc", "anti-hbs"),
     ),
 )
 

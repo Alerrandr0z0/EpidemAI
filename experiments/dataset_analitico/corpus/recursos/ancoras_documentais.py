@@ -43,20 +43,47 @@ class AncoraDocumental:
 AncoraManualDisjunta = AncoraDocumental
 
 
+_RE_CABECALHO_NAO_MODELADO = re.compile(
+    r"\b(?:"
+    r"hepatite\s+[cde]|"
+    r"meningites?\s+vira(?:l|is)|"
+    r"meningite\s+por\s+outras\s+etiologias|"
+    r"meningite\s+(?:pneumoc[oó]cica|por\s+haemophilus|criptoc[oó]cica|tuberculosa)|"
+    r"s[ií]filis|hiv|aids|pvha|histoplasmose|criptococose|varicela|herpes|caxumba|"
+    r"raiva|t[eé]tano|difteria|botulismo|c[oó]lera|chagas|leishmaniose|esquistossomose|"
+    r"febre\s+tif[oó]ide|febre\s+maculosa|hantavirose|peste|poliomielite|rotavirose|"
+    r"toxoplasmose|mpox|esporotricose|paracoccidioidomicose|brucelose|tracoma|hpv|"
+    r"gonorreia|clam[ií]dia|pe[cç]onhent\w*"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+_RE_SECAO_DIFERENCIAL = re.compile(r"\b(?:diagn[oó]stico\s+)?diferencial\b", flags=re.IGNORECASE)
+_RE_CABECALHO_VETORIAL = re.compile(
+    r"\b(?:entomol[oó]gic\w*|epizoot\w*|primatas?\s+n[aã]o\s+human\w*|vetorial|vetores?)\b",
+    flags=re.IGNORECASE,
+)
+
+
 def _identificar_agravos_compativeis(secao: str, capitulo: str, texto: str) -> tuple[str, ...]:
     cabecalho = f"{capitulo} {secao}".lower()
+    if _RE_CABECALHO_NAO_MODELADO.search(cabecalho):
+        return ()
     casados_cab = [
         p.nome
         for p in PERFIS_AGRAVOS
-        if any(re.search(rf"\b{re.escape(al)}\b", cabecalho) for al in p.aliases_busca)
+        if any(re.search(rf"\b{re.escape(al)}\b", cabecalho) for al in p.aliases_ancoragem_documental)
     ]
     if casados_cab:
         return tuple(casados_cab)
+    if _RE_SECAO_DIFERENCIAL.search(secao):
+        return ()
+    somente_vetorial = bool(_RE_CABECALHO_VETORIAL.search(cabecalho))
     baixo = texto.lower()
     casados_txt = [
         p.nome
         for p in PERFIS_AGRAVOS
-        if any(re.search(rf"\b{re.escape(al)}\b", baixo) for al in p.aliases_busca)
+        if (not somente_vetorial or p.grupo_sindromico in {"arbovirose", "zoonose"})
+        and any(re.search(rf"\b{re.escape(al)}\b", baixo) for al in p.aliases_ancoragem_documental)
     ]
     return tuple(casados_txt)
 
