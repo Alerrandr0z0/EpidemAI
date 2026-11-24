@@ -9,10 +9,15 @@ ancestors =
     epidemai
 
 [importlinter:contract:2]
-name = Forbidden edge: index_contract -> indexar
+name = Contrato de indice isolado dos subpacotes do RAG
 type = forbidden
-source_modules = epidemai.index_contract
-forbidden_modules = epidemai.indexar
+source_modules = epidemai.rag.contrato_indice
+forbidden_modules =
+    epidemai.rag.indexacao
+    epidemai.rag.recuperacao
+    epidemai.rag.geracao
+    epidemai.rag.pipeline
+    epidemai.rag.deepsearch
 
 [importlinter:contract:3]
 name = Nucleo puro livre de web, ML e dominios superiores
@@ -52,3 +57,23 @@ layers =
     epidemai.aplicacao
     epidemai.rag | epidemai.consultas | epidemai.nlu
     epidemai.core
+
+[importlinter:contract:7]
+name = Indexacao RAG isolada da geracao, pipeline e deepsearch
+type = forbidden
+source_modules =
+    epidemai.rag.indexacao
+forbidden_modules =
+    epidemai.rag.geracao
+    epidemai.rag.pipeline
+    epidemai.rag.deepsearch
+
+[importlinter:contract:8]
+name = Recuperacao RAG isolada da geracao, pipeline e deepsearch
+type = forbidden
+source_modules =
+    epidemai.rag.recuperacao
+forbidden_modules =
+    epidemai.rag.geracao
+    epidemai.rag.pipeline
+    epidemai.rag.deepsearch

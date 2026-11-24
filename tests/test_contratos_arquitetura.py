@@ -178,3 +178,93 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
     assert isinstance(_ProvedorConsultasFake(), ProvedorConsultas)
     assert isinstance(_DecisorRotaFake(), DecisorRota)
     assert isinstance(_OrquestradorChatFake(), OrquestradorChatProtocol)
+
+
+def test_shims_rag_preservam_identidade() -> None:
+    import epidemai.context as context_shim
+    import epidemai.deepsearch as deepsearch_shim
+    import epidemai.guard as guard_shim
+    import epidemai.index_contract as ic_shim
+    import epidemai.pipeline as pipeline_shim
+    import epidemai.rag.deepsearch as deepsearch_real
+    import epidemai.rag.geracao.contexto as context_real
+    import epidemai.rag.geracao.guard as guard_real
+    import epidemai.rag.contrato_indice as ic_real
+    import epidemai.rag.pipeline as pipeline_real
+    import epidemai.rag.recuperacao.retriever as retriever_real
+    import epidemai.retrieval as retrieval_shim
+
+    assert pipeline_shim is pipeline_real
+    assert retrieval_shim is retriever_real
+    assert guard_shim is guard_real
+    assert context_shim is context_real
+    assert ic_shim is ic_real
+    assert deepsearch_shim is deepsearch_real
+
+
+def test_rag_pipeline_aceita_injecao_direta_sem_indice() -> None:
+    from epidemai.core.config import Settings
+    from epidemai.rag.contratos import PipelineDocumental
+    from epidemai.rag.pipeline import RagPipeline
+    from epidemai.rag.recuperacao.retriever import SearchHit
+
+    class _LlmFake:
+        def __init__(self) -> None:
+            self.chamadas: list[list[dict]] = []
+
+        def disponivel(self, timeout: float = 5.0) -> bool:
+            return True
+
+        def chat(self, mensagens: list[dict], max_tokens: int = 700, *, deadline=None) -> str:
+            self.chamadas.append(mensagens)
+            return "A dengue deve ser notificada no Sinan [1]."
+
+        def chat_stream(self, mensagens: list[dict], max_tokens: int = 700, *, deadline=None):
+            yield "A dengue [1]."
+
+    class _RetrieverFake:
+        def __init__(self) -> None:
+            self.consultas: list[str] = []
+
+        def buscar(self, pergunta: str, top_k=None, topico=None, trace=None):
+            self.consultas.append(pergunta)
+            return [
+                SearchHit(
+                    chunk_id=1,
+                    score=0.95,
+                    titulo="Notificação de Dengue",
+                    contexto="[Contexto Clínico: Guia: Guia de vigilância em saúde | Agravo: Dengue | Seção: Notificação]",
+                    corpo="Dengue exige notificação compulsória no Sinan.",
+                    guia="Guia de vigilância em saúde - vol. 1",
+                    capitulo="Dengue",
+                    secao="Notificação",
+                    origens=["denso", "bm25"],
+                    pagina=10,
+                ),
+            ]
+
+        def reranker_status(self) -> dict[str, object]:
+            return {"ativo": False}
+
+        def warmup_reranker(self) -> dict[str, object]:
+            return {}
+
+        def fechar(self) -> None:
+            return None
+
+    llm_fake = _LlmFake()
+    ret_fake = _RetrieverFake()
+    pipe = RagPipeline(Settings(), llm=llm_fake, retriever=ret_fake)
+
+    assert pipe.indice_ok is True
+    assert isinstance(pipe, PipelineDocumental)
+
+    res_busca = pipe.buscar("Como notificar dengue?")
+    assert res_busca["n_hits"] == 1
+    assert ret_fake.consultas == ["Como notificar dengue?"]
+
+    res_resp = pipe.responder("Como notificar dengue?")
+    assert res_resp["selo"] == "DOCUMENTAL"
+    assert res_resp["guard"]["aprovado"] is True
+    assert len(llm_fake.chamadas) == 1
+

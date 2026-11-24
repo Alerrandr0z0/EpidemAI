@@ -100,6 +100,11 @@ module = [
     "epidemai.core.contratos",
     "epidemai.nlu.contratos",
     "epidemai.rag.contratos",
+    "epidemai.rag.contrato_indice",
+    "epidemai.rag.recuperacao.compat",
+    "epidemai.rag.recuperacao.reranker",
+    "epidemai.rag.geracao.guard",
+    "epidemai.rag.geracao.contexto",
     "epidemai.consultas.contratos",
     "epidemai.aplicacao.contratos",
 ]

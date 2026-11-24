@@ -146,15 +146,15 @@ indexar:  ## constrói candidato, valida, benchmarka e publica atomicamente
 
 indexar-candidato:  ## constrói candidato isolado (exige CANDIDATO)
 	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO no diretório do índice"; exit 1)
-	@$(CPU) $(PY) -m epidemai.indexar build --docs $(DOCS) --output "$(CANDIDATO)"
+	@$(CPU) $(PY) -m epidemai.rag.indexacao.indexar build --docs $(DOCS) --output "$(CANDIDATO)"
 
 validar-indice:  ## valida o candidato (exige CANDIDATO)
 	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO"; exit 1)
-	@$(PY) -m epidemai.indexar validate --db "$(CANDIDATO)"
+	@$(PY) -m epidemai.rag.indexacao.indexar validate --db "$(CANDIDATO)"
 
 publicar-indice:  ## primitva manual: só após benchmark e gates aprovados
 	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO"; exit 1)
-	@$(PY) -m epidemai.indexar publish --candidate "$(CANDIDATO)" --db "$(DB)"
+	@$(PY) -m epidemai.rag.indexacao.indexar publish --candidate "$(CANDIDATO)" --db "$(DB)"
 
 embeddings:  ## pré-computa os embeddings do corpus (247 s; 909 s antes do fix)
 	@$(CPU) $(PY) -c "from epidemai import Retriever; \
@@ -187,7 +187,10 @@ type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	  src/epidemai/core/config.py src/epidemai/core/telemetria.py \
 	  src/epidemai/core/contratos.py src/epidemai/nlu/contratos.py \
 	  src/epidemai/rag/contratos.py src/epidemai/consultas/contratos.py \
-	  src/epidemai/aplicacao/contratos.py
+	  src/epidemai/aplicacao/contratos.py \
+	  src/epidemai/rag/contrato_indice.py src/epidemai/rag/recuperacao/compat.py \
+	  src/epidemai/rag/recuperacao/reranker.py src/epidemai/rag/geracao/guard.py \
+	  src/epidemai/rag/geracao/contexto.py
 
 audit:  ## audita vulnerabilidades em dependências
 	@uv run --locked --all-extras pip-audit
@@ -225,7 +228,7 @@ profile-memory:  ## executa profiling de memória com memray
 
 export-openvino:  ## exporta INT8 em ambiente uv isolado (exige OUTPUT vazio)
 	@test -n "$(OUTPUT)" || (echo "  defina OUTPUT como diretório vazio"; exit 1)
-	@uv run --project tools/openvino-export --locked python src/epidemai/openvino_export.py --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --output "$(OUTPUT)"
+	@uv run --project tools/openvino-export --locked python src/epidemai/rag/recuperacao/openvino_export.py --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --output "$(OUTPUT)"
 
 sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"
