@@ -190,7 +190,7 @@ def _estado_git() -> tuple[str, bool]:
 
 
 def _metadados_entradas(db: Path, evidencia: Path, respostas: Path) -> dict:
-    from epidemai.openvino_export import _sha256, _snapshot_sha256
+    from epidemai.rag.recuperacao.openvino_export import _sha256, _snapshot_sha256
 
     return {
         "indice_snapshot_sha256": _snapshot_sha256(db),
@@ -208,7 +208,7 @@ def _rastrear_contexto(contexto: str, incluir: bool) -> dict:
 
 
 def _metadados_modelos(cfg) -> dict:
-    from epidemai.openvino_export import _sha256
+    from epidemai.rag.recuperacao.openvino_export import _sha256
 
     nomes = ("openvino_model_int8.xml", "openvino_model_int8.bin",
              "openvino_model.xml", "openvino_model.bin", "tokenizer.json",

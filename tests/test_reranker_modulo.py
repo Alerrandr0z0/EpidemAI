@@ -34,7 +34,7 @@ def _instalar_fake(monkeypatch):
 
 def test_passa_dtype_e_max_length(monkeypatch):
     _instalar_fake(monkeypatch)
-    from epidemai.reranker import criar_cross_encoder
+    from epidemai.rag.recuperacao.reranker import criar_cross_encoder
 
     criar_cross_encoder("modelo", max_length=512, dtype="float32")
     _, kwargs = _FakeCrossEncoder.chamadas[-1]
@@ -45,7 +45,7 @@ def test_passa_dtype_e_max_length(monkeypatch):
 
 def test_limita_janela_ao_max_position_embeddings(monkeypatch):
     _instalar_fake(monkeypatch)
-    from epidemai.reranker import criar_cross_encoder
+    from epidemai.rag.recuperacao.reranker import criar_cross_encoder
 
     ce = criar_cross_encoder("modelo", max_length=600)
     assert ce.max_seq_length == 512
@@ -53,11 +53,11 @@ def test_limita_janela_ao_max_position_embeddings(monkeypatch):
 
 def test_gte_recebe_conserto(monkeypatch):
     _instalar_fake(monkeypatch)
-    import epidemai.compat as compat
+    import epidemai.rag.recuperacao.compat as compat
 
     visto = {}
     monkeypatch.setattr(compat, "consertar_gte", lambda modelo: visto.setdefault("modelo", modelo))
-    from epidemai.reranker import criar_cross_encoder
+    from epidemai.rag.recuperacao.reranker import criar_cross_encoder
 
     ce = criar_cross_encoder("gte-multilingual-reranker-base", max_length=512)
     assert visto["modelo"] is ce.model
@@ -65,11 +65,11 @@ def test_gte_recebe_conserto(monkeypatch):
 
 def test_trust_remote_aplica_shims(monkeypatch):
     _instalar_fake(monkeypatch)
-    import epidemai.compat as compat
+    import epidemai.rag.recuperacao.compat as compat
 
     chamado = {"valor": False}
     monkeypatch.setattr(compat, "aplicar_shims", lambda: chamado.update(valor=True))
-    from epidemai.reranker import criar_cross_encoder
+    from epidemai.rag.recuperacao.reranker import criar_cross_encoder
 
     criar_cross_encoder("modelo", trust_remote=True)
     assert chamado["valor"] is True

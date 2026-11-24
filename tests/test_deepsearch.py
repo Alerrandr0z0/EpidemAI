@@ -16,10 +16,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-import epidemai.deepsearch as ds
+import epidemai.rag.deepsearch as ds
 from epidemai import api
 from epidemai.api import criar_app
-from epidemai.deepsearch import (INSTRUCOES_WEB, MENSAGEM_SEM_RESPOSTA,
+from epidemai.rag.deepsearch import (INSTRUCOES_WEB, MENSAGEM_SEM_RESPOSTA,
                                  BlocoFonte, PaginaWeb,
                                  DeepsearchService, _recusa_com_dado,
                                  autoridade, empacotar)
@@ -156,7 +156,7 @@ def test_pesquisar_propagacao_do_mesmo_prazo_entre_fases(monkeypatch):
 def test_fatiar_web_corta_texto_corrido_no_limite():
     """Texto web é corrido (sem \\n): `_fatiar_web` parte por frase em
     pedaços ≤ limite — nada de chunk de 13 mil chars inutilizável."""
-    from epidemai.deepsearch import _fatiar_web, LIMITE_CHUNK_WEB
+    from epidemai.rag.deepsearch import _fatiar_web, LIMITE_CHUNK_WEB
     texto = " ".join(
         f"Sentença número {i} sobre vigilância epidemiológica e SRAG."
         for i in range(300))
@@ -168,7 +168,7 @@ def test_fatiar_web_corta_texto_corrido_no_limite():
 
 
 def test_fatiar_web_frase_gigante_partida_por_palavra():
-    from epidemai.deepsearch import _fatiar_web, LIMITE_CHUNK_WEB
+    from epidemai.rag.deepsearch import _fatiar_web, LIMITE_CHUNK_WEB
     texto = ("indisponibilidadestransitoriadosservicosdebus " * 40) + "."
     chunks = _fatiar_web(texto)
     assert all(len(c) <= LIMITE_CHUNK_WEB for c in chunks)
@@ -179,7 +179,7 @@ def test_fatiar_web_frase_gigante_partida_por_palavra():
 def test_fatiar_web_nao_quebra_frases_dentro_do_limite():
     """Frases curtas ficam AGRUPADAS até o limite (não 1 chunk por frase —
     desperdiçaria blocos no orçamento)."""
-    from epidemai.deepsearch import _fatiar_web
+    from epidemai.rag.deepsearch import _fatiar_web
     assert _fatiar_web("A. B. C. D. E. F.") == ["A. B. C. D. E. F."]
 
 
@@ -201,7 +201,7 @@ def test_empacotar_nunca_devolve_bloco_zero_com_chunk_frase(monkeypatch):
         for i in range(400))
     assert "\n" not in linha_unica and len(linha_unica) > 15_000
     # o dublê percorre _fatiar_web (é a fatia sob teste):
-    from epidemai.deepsearch import _fatiar_web
+    from epidemai.rag.deepsearch import _fatiar_web
     monkeypatch.setattr(ds, "coletar_fontes",
                         lambda r, **kw: _pagina(r.url, r.titulo, "", fatias=_fatiar_web(linha_unica)))
 
@@ -274,7 +274,7 @@ def test_whitelist_cobre_agencias_e_repositorios():
 
 def test_bonus_autoridade_é_aditivo_aos_scores_do_ce():
     """§77: whitelist pesa no rerank — aditivo ao logit, default 0.0."""
-    from epidemai.deepsearch import _ajusta_scores
+    from epidemai.rag.deepsearch import _ajusta_scores
     pags = {0: _pagina("https://blog.com/x", "B", "c"),
             1: _pagina("https://paho.org/y", "A", "c")}
     antes = [2.0, 1.5]
@@ -299,7 +299,7 @@ def test_marca_autoridade_fora_do_prompt():
 # ------------------------------------------------------------ extração ----
 
 def test_bs4_prefere_article_e_descarta_script():
-    from epidemai.deepsearch import _texto_bs4
+    from epidemai.rag.deepsearch import _texto_bs4
     html = ("<html><body><script>lixo();</script>"
             "<nav>menu</nav><article><p>texto útil do artigo "
             "com dengue e notificação.</p></article></body></html>")

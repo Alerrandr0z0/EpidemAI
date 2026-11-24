@@ -12,7 +12,7 @@
 # O índice (data/epidemai.db) também entra por volume: é estado, e o
 # serviço abre em modo somente-leitura.
 #
-# LLM: em produção o serviço usa o wrapper (src/epidemai/wrapper_litert.py),
+# LLM: em produção o serviço usa o wrapper (src/epidemai/http/wrapper_litert.py),
 # não o `litert-lm serve` oficial — o oficial paga +0,49 s/request e ignora
 # `max_tokens` (§62.17, §62.18). O wrapper roda no mesmo venv do runtime
 # (`~/.litert-lm/lrt`) e fala o mesmo protocolo SSE, então a troca é transparente
@@ -51,7 +51,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 # --workers 1 é deliberado: o Retriever tem estado (sqlite + vetores) e o
 # pipeline tem um lock. Vários workers dariam N cópias de 2 GB de embeddings.
 # Escalar exigiria tirar o estado do processo.
-CMD ["python", "-m", "uvicorn", "epidemai.api:app", \
+CMD ["python", "-m", "uvicorn", "epidemai.http.api:app", \
      "--host", "0.0.0.0", "--port", "8002", "--workers", "1"]
 
 # ------------------------------------------------------------------ LLM
@@ -62,7 +62,7 @@ FROM base AS llm
 RUN pip install "litert_lm==0.18.0"
 
 COPY llm/config.json /srv/config.json
-COPY src/epidemai/wrapper_litert.py /srv/wrapper_litert.py
+COPY src/epidemai/http/wrapper_litert.py /srv/wrapper_litert.py
 # TMPDIR é exigido pelo runtime; sem ele ele cai em /tmp do container.
 ENV TMPDIR=/tmp
 

@@ -4,6 +4,7 @@
 
 - `PENDENCIAS.md` — diário de medições e pendências abertas.
 - `QUALIDADE_ESCOPO_INICIAL.md` — escopo do programa de qualidade.
+- [ADR-008: Arquitetura de pacotes e contratos](adr/ADR-008-arquitetura-pacotes-contratos.md) — divisão em camadas (`http`, `aplicacao`, `rag`, `consultas`, `nlu`, `core`), `Protocol`s e regras `.importlinter`.
 - PDFs — corpus dos Guias de Vigilância (entrada da indexação).
 - [Plano ativo NLU v7](superpowers/plans/nlu-v7-norberto-hibrido.md) —
   treinamento NorBERTo, corpus, gates e commits por etapa.

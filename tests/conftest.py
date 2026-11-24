@@ -97,7 +97,7 @@ def db(tmp_path) -> Path:
             for (_id, titulo, corpo, capitulo) in [linha]
         ],
     )
-    from epidemai.index_contract import IndexIdentity, calcular_corpus_hash, gravar_identidade
+    from epidemai.rag.contrato_indice import IndexIdentity, calcular_corpus_hash, gravar_identidade
 
     rows = list(con.execute("SELECT id, texto FROM chunks ORDER BY id"))
     gravar_identidade(con, IndexIdentity(

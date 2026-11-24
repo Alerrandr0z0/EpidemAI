@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | **Arquivo alvo** | `docs/adr/ADR-008-arquitetura-pacotes-contratos.md` |
-| **Status** | Aprovado (Fatias 1, 2, 3 e 4 concluídas) |
+| **Status** | Concluído (Fatias 1–5 implementadas e verificadas) |
 | **Data** | 2026-11-24 |
 | **Baseline analisada** | `2a6036f` (`feat/arquitetura-pacotes`, espelhado de `feat/desacoplamento-servicos`) |
 | **Escopo** | System design de `src/epidemai/`, árvore de pacotes, descarte do legado SRAG/SQL, `Protocol`s/DTOs e contratos `.importlinter` + `mypy` |
@@ -380,3 +380,13 @@ Cada fatia gera **1 commit verificado separadamente** com toda a suíte verde (`
    * Mover `api.py` e `wrapper_litert.py` para `epidemai/http/` (expondo entrypoint `epidemai.http.api:servir` em `pyproject.toml`, `Dockerfile`/`compose` e `Makefile`, com alias fino `epidemai.api` se desejado pela CLI de compatibilidade).
    * Remover shims internos obsoletos, ativar todos os 5 contratos no `.importlinter`, atualizar documentação (`docs/README.md`, `AGENTS.md`, `Makefile`) e inspecionar o conteúdo do wheel gerado por `uv build`.
    * *Aceite:* CI completo + `test-fast` + `make complexidade` + `uv build` limpo em subpacotes.
+
+---
+
+## 7. Fechamento da Fatia 5 (Estado Final dos Shims de Raiz)
+
+* **11 módulos internos removidos da raiz:** `hierarquia.py`, `lexical.py`, `paginas.py`, `wrapper_litert.py`, `compat.py`, `reranker.py`, `hippo.py`, `recusa.py`, `openvino_reranker.py`, `deepsearch.py`, `index_contract.py` (imports de testes e experimentos migrados para os subpacotes canônicos).
+* **12 aliases/shims preservados na raiz por contrato público, CLI ou gate `tests/test_integridade_suite.py`:**
+  * Contratos públicos (`tests/test_imports_publicos.py` e `tests/test_config.py`): `config.py`, `context.py`, `guard.py`, `llm_client.py`, `pipeline.py`, `retrieval.py`, `telemetria.py`.
+  * Entrypoints compatíveis HTTP/CLI: `api.py` (alias de `epidemai.http.api`), `indexar.py` (`epidemai.rag.indexacao.indexar`).
+  * Preservados pelo gate SHA-256/`assert` de testes existentes (`test_api_analitico.py` e `test_pendencias_revisao.py`): `consultas_externas.py`, `orquestracao_externa.py`, `openvino_export.py`.

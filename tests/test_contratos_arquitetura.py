@@ -26,7 +26,8 @@ import epidemai.aplicacao.contratos
 proibidos = {
     'torch', 'transformers', 'sentence_transformers', 'huggingface_hub',
     'fastapi', 'starlette', 'httpx', 'sqlite3',
-    'epidemai.api', 'epidemai.pipeline', 'epidemai.retrieval', 'epidemai.deepsearch',
+    'epidemai.api', 'epidemai.http', 'epidemai.pipeline', 'epidemai.retrieval',
+    'epidemai.rag.deepsearch', 'epidemai.rag.pipeline', 'epidemai.rag.recuperacao.retriever',
 }
 carregados = {
     nome for nome in sys.modules
@@ -95,11 +96,11 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
         OrquestradorConsultas,
         PlanejadorConsultas,
     )
-    from epidemai.deepsearch import DeepsearchService
-    from epidemai.guard import CitationGuard
-    from epidemai.llm_client import LlmClient
+    from epidemai.consultas.orquestrador import ServicoConsultas
+    from epidemai.rag.deepsearch import DeepsearchService
+    from epidemai.rag.geracao.guard import CitationGuard
+    from epidemai.rag.geracao.llm_client import LlmClient
     from epidemai.nlu.contratos import AnalisadorNLU
-    from epidemai.orquestracao_externa import ServicoConsultas
     from epidemai.rag.contratos import (
         ClienteLLMProtocol,
         PesquisadorWeb,
@@ -192,15 +193,15 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
 
 
 def test_shims_rag_preservam_identidade() -> None:
+    import epidemai.api as api_shim
     import epidemai.context as context_shim
-    import epidemai.deepsearch as deepsearch_shim
     import epidemai.guard as guard_shim
-    import epidemai.index_contract as ic_shim
+    import epidemai.http.api as api_real
+    import epidemai.llm_client as llm_shim
     import epidemai.pipeline as pipeline_shim
-    import epidemai.rag.deepsearch as deepsearch_real
     import epidemai.rag.geracao.contexto as context_real
     import epidemai.rag.geracao.guard as guard_real
-    import epidemai.rag.contrato_indice as ic_real
+    import epidemai.rag.geracao.llm_client as llm_real
     import epidemai.rag.pipeline as pipeline_real
     import epidemai.rag.recuperacao.retriever as retriever_real
     import epidemai.retrieval as retrieval_shim
@@ -209,8 +210,25 @@ def test_shims_rag_preservam_identidade() -> None:
     assert retrieval_shim is retriever_real
     assert guard_shim is guard_real
     assert context_shim is context_real
-    assert ic_shim is ic_real
-    assert deepsearch_shim is deepsearch_real
+    assert llm_shim is llm_real
+    assert api_shim is api_real
+
+    raiz_pkg = Path(__file__).resolve().parents[1] / "src" / "epidemai"
+    removidos = (
+        "hierarquia.py",
+        "lexical.py",
+        "paginas.py",
+        "wrapper_litert.py",
+        "compat.py",
+        "reranker.py",
+        "hippo.py",
+        "recusa.py",
+        "openvino_reranker.py",
+        "deepsearch.py",
+        "index_contract.py",
+    )
+    for nome in removidos:
+        assert not (raiz_pkg / nome).exists(), f"shim interno obsoleto ainda presente: {nome}"
 
 
 def test_rag_pipeline_aceita_injecao_direta_sem_indice() -> None:
@@ -295,7 +313,7 @@ def test_orquestrador_chat_e_container_com_di_pura() -> None:
     from types import SimpleNamespace
     from fastapi.testclient import TestClient
 
-    from epidemai import api
+    from epidemai.http import api
     from epidemai.aplicacao.container import ContainerApp
     from epidemai.aplicacao.contratos import PreparoAtendimento
     from epidemai.aplicacao.orquestrador_chat import (

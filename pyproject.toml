@@ -92,9 +92,6 @@ module = [
     "epidemai.context",
     "epidemai.config",
     "epidemai.telemetria",
-    "epidemai.index_contract",
-    "epidemai.compat",
-    "epidemai.reranker",
     "epidemai.core.config",
     "epidemai.core.telemetria",
     "epidemai.core.contratos",
@@ -115,8 +112,8 @@ module = [
 disallow_untyped_defs = true
 
 [project.scripts]
-# `epidemai-serve` é atalho para `uvicorn epidemai.api:app`
-epidemai-serve = "epidemai.api:servir"
+# `epidemai-serve` é atalho para `uvicorn epidemai.http.api:app`
+epidemai-serve = "epidemai.http.api:servir"
 
 [build-system]
 requires = ["hatchling"]

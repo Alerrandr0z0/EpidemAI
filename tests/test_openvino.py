@@ -1,7 +1,7 @@
 from pathlib import Path
 import numpy as np
 import pytest
-from epidemai.openvino_reranker import OpenVinoReranker
+from epidemai.rag.recuperacao.openvino_reranker import OpenVinoReranker
 
 
 @pytest.mark.parametrize("caminho", ["warmup", "rerank"])
@@ -247,13 +247,13 @@ def test_openvino_inputs_filtra_portas_do_modelo(monkeypatch, tmp_path):
 
 
 def test_calibracao_sem_gabarito_falha_fechado(tmp_path):
-    from epidemai.openvino_export import gerar_pares_calibracao
+    from epidemai.rag.recuperacao.openvino_export import gerar_pares_calibracao
     with pytest.raises(FileNotFoundError):
         gerar_pares_calibracao(tmp_path / "banco.db", tmp_path / "ausente.json")
 
 
 def test_exportacao_recusa_diretorio_nao_vazio(tmp_path):
-    from epidemai.openvino_export import exportar_openvino_int8
+    from epidemai.rag.recuperacao.openvino_export import exportar_openvino_int8
     destino = tmp_path / "modelo"
     destino.mkdir()
     (destino / "openvino_model_int8.xml").write_text("modelo anterior")
@@ -264,7 +264,7 @@ def test_exportacao_recusa_diretorio_nao_vazio(tmp_path):
 
 def test_metadados_registram_hashes_e_versoes_dos_artefatos(tmp_path):
     import hashlib
-    from epidemai.openvino_export import metadados_exportacao
+    from epidemai.rag.recuperacao.openvino_export import metadados_exportacao
     import sqlite3
     banco = tmp_path / "corpus.db"
     gabarito = tmp_path / "ouro.json"
@@ -291,7 +291,7 @@ def test_metadados_registram_hashes_e_versoes_dos_artefatos(tmp_path):
 
 def test_metadados_hash_inclui_dados_ainda_no_wal(tmp_path):
     import sqlite3
-    from epidemai.openvino_export import metadados_exportacao
+    from epidemai.rag.recuperacao.openvino_export import metadados_exportacao
     banco = tmp_path / "corpus.db"
     gabarito = tmp_path / "ouro.json"
     modelo = tmp_path / "modelo"
@@ -313,7 +313,7 @@ def test_metadados_hash_inclui_dados_ainda_no_wal(tmp_path):
 def test_metadados_incluem_exclusoes_ouro_e_estatisticas_dos_pares(tmp_path):
     import json
     import sqlite3
-    from epidemai.openvino_export import metadados_exportacao
+    from epidemai.rag.recuperacao.openvino_export import metadados_exportacao
 
     banco = tmp_path / "corpus.db"
     with sqlite3.connect(banco) as con:
@@ -336,7 +336,7 @@ def test_metadados_incluem_exclusoes_ouro_e_estatisticas_dos_pares(tmp_path):
 
 
 def test_status_nao_afirma_int8_para_modelo_desconhecido(tmp_path):
-    from epidemai.openvino_reranker import OpenVinoReranker
+    from epidemai.rag.recuperacao.openvino_reranker import OpenVinoReranker
     (tmp_path / "openvino_model.xml").write_text("<net/>")
     assert OpenVinoReranker(tmp_path).status()["precision"] != "int8"
 
@@ -344,7 +344,7 @@ def test_status_nao_afirma_int8_para_modelo_desconhecido(tmp_path):
 def test_calibracao_preserva_texto_longo_ate_tokenizacao(tmp_path):
     import json
     import sqlite3
-    from epidemai.openvino_export import gerar_pares_calibracao
+    from epidemai.rag.recuperacao.openvino_export import gerar_pares_calibracao
     banco = tmp_path / "dados.db"
     with sqlite3.connect(banco) as con:
         con.execute("CREATE TABLE chunks (id INTEGER, capitulo TEXT, secao TEXT, texto TEXT)")
@@ -358,7 +358,7 @@ def test_calibracao_preserva_texto_longo_ate_tokenizacao(tmp_path):
 def test_gerar_pares_calibracao_exclui_gabarito(tmp_path):
     import json
     import sqlite3
-    from epidemai.openvino_export import gerar_pares_calibracao
+    from epidemai.rag.recuperacao.openvino_export import gerar_pares_calibracao
 
     db_path = tmp_path / "test.db"
     con = sqlite3.connect(db_path)

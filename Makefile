@@ -85,14 +85,14 @@ serve:  ## sobe a API do RAG (:8002) e espera o /health
 	@if ss -lnt 2>/dev/null | grep -q ":$(PORT) "; then \
 	  echo "  EpidemAI já no ar (:$(PORT)) — não subi segundo"; \
 	else \
-	  $(CPU) nohup $(PY) -m uvicorn epidemai.api:app \
+	  $(CPU) nohup $(PY) -m uvicorn epidemai.http.api:app \
 	    --host $(HOST) --port $(PORT) --log-level info > $(LOG) 2>&1 & \
 	  bash scripts/esperar.sh http://$(HOST):$(PORT)/health $(ESPERA_SERV) EpidemAI \
 	    || { echo "  veja: tail -20 $(LOG)"; exit 1; }; \
 	fi
 
 serve-parar:  ## derruba a API do RAG
-	@pids=$$(pgrep -f "uvicorn epidema[i].api:app" 2>/dev/null); \
+	@pids=$$(pgrep -f "uvicorn epidema[i]\.(http\.)?api:app" 2>/dev/null); \
 	for p in $$pids; do kill $$p 2>/dev/null; done; \
 	for p in $$pids; do \
 	  for i in $$(seq 1 20); do kill -0 $$p 2>/dev/null || break; sleep 0.5; done; \
@@ -182,8 +182,7 @@ format-check:  ## verifica formatação no escopo incremental documentado
 type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	@uv run --locked --all-extras mypy --follow-imports=skip --ignore-missing-imports \
 	  src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py \
-	  src/epidemai/telemetria.py src/epidemai/index_contract.py \
-	  src/epidemai/compat.py src/epidemai/reranker.py \
+	  src/epidemai/telemetria.py \
 	  src/epidemai/core/config.py src/epidemai/core/telemetria.py \
 	  src/epidemai/core/contratos.py src/epidemai/nlu/contratos.py \
 	  src/epidemai/rag/contratos.py src/epidemai/consultas/contratos.py \

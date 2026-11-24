@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from dataclasses import replace
 from scipy.sparse import csr_matrix
-from epidemai.hippo import (
+from epidemai.rag.recuperacao.hippo import (
     construir_grafo,
     difundir_pagerank,
     sementes_da_pergunta,
@@ -51,7 +51,7 @@ def test_flag_default_desligada():
 
 
 def test_ranking_exclui_zero_existentes_e_desempata_por_id():
-    from epidemai.hippo import ranquear_chunks
+    from epidemai.rag.recuperacao.hippo import ranquear_chunks
 
     ranking = ranquear_chunks(np.array([0.5, 0.0]),
                                {4: [0], 2: [0], 3: [1], 1: [0], 5: []},
@@ -84,7 +84,7 @@ def test_hippo_adiciona_chunk_novo_ao_reranker_sem_reforcar_presentes(retriever)
 
 
 def test_sem_sementes_nao_adiciona_candidatos(retriever, monkeypatch):
-    import epidemai.hippo as hippo
+    import epidemai.rag.recuperacao.hippo as hippo
     from epidemai.retrieval import RetrievalTrace
 
     retriever.cfg = replace(retriever.cfg, hippo_enabled=True, expansao_consultas=False)

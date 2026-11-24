@@ -9,17 +9,23 @@ ancestors =
     epidemai
 
 [importlinter:contract:2]
-name = Contrato de indice isolado dos subpacotes do RAG
-type = forbidden
-source_modules = epidemai.rag.contrato_indice
-forbidden_modules =
-    epidemai.rag.indexacao
-    epidemai.rag.recuperacao
-    epidemai.rag.geracao
-    epidemai.rag.pipeline
-    epidemai.rag.deepsearch
+name = Arquitetura em camadas de aplicacao
+type = layers
+layers =
+    epidemai.http
+    epidemai.aplicacao
+    epidemai.rag | epidemai.consultas | epidemai.nlu
+    epidemai.core
 
 [importlinter:contract:3]
+name = Independencia entre dominios centrais
+type = independence
+modules =
+    epidemai.rag
+    epidemai.consultas
+    epidemai.nlu
+
+[importlinter:contract:4]
 name = Nucleo puro livre de web, ML e dominios superiores
 type = forbidden
 source_modules =
@@ -35,14 +41,7 @@ forbidden_modules =
     epidemai.rag
     epidemai.consultas
     epidemai.aplicacao
-
-[importlinter:contract:4]
-name = Independencia entre dominios centrais
-type = independence
-modules =
-    epidemai.rag
-    epidemai.consultas
-    epidemai.nlu
+    epidemai.http
 
 [importlinter:contract:5]
 name = Dependencias internas aciclicas no NLU
@@ -51,12 +50,15 @@ ancestors =
     epidemai.nlu
 
 [importlinter:contract:6]
-name = Camadas ja materializadas
-type = layers
-layers =
-    epidemai.aplicacao
-    epidemai.rag | epidemai.consultas | epidemai.nlu
-    epidemai.core
+name = Contrato de indice isolado dos subpacotes do RAG
+type = forbidden
+source_modules = epidemai.rag.contrato_indice
+forbidden_modules =
+    epidemai.rag.indexacao
+    epidemai.rag.recuperacao
+    epidemai.rag.geracao
+    epidemai.rag.pipeline
+    epidemai.rag.deepsearch
 
 [importlinter:contract:7]
 name = Indexacao RAG isolada da geracao, pipeline e deepsearch
@@ -87,4 +89,5 @@ source_modules =
 forbidden_modules =
     fastapi
     starlette
+    epidemai.http
     epidemai.api

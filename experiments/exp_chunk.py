@@ -232,7 +232,7 @@ def _carregar_ce(rr: dict):
     if not rr["rerank"]:
         return None
     # o jina traz código remoto que importa símbolos movidos no transformers 5.x
-    from epidemai.compat import aplicar_shims, consertar_gte
+    from epidemai.rag.recuperacao.compat import aplicar_shims, consertar_gte
     for s in aplicar_shims():
         print(f"        [shim] {s}")
     from sentence_transformers import CrossEncoder

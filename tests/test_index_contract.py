@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from epidemai.index_contract import (
+from epidemai.rag.contrato_indice import (
     IndexIdentity,
     IndexIncompativel,
     calcular_corpus_hash,
