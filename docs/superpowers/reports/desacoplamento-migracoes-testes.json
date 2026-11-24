@@ -1,7 +1,7 @@
 {
   "baseline_commit": "62d16d540411cb8f1aa04aa6f5c55d40d7e0173d",
-  "reason": "Migrações revisadas do desacoplamento HTTP/RAG e remoção dos 29 arquivos de teste exclusivos do legado SRAG/SQL desconectado na Fatia 1 do ADR-008.",
-  "user_authorization": "Usuário autorizou explicitamente (1-ok) a execução da Fatia 1 do ADR-008 em EpidemAI-arq com remoção do legado SRAG/SQL desconectado e suas suítes exclusivas, mantendo fail-closed para qualquer outro teste.",
+  "reason": "Migrações revisadas do desacoplamento HTTP/RAG (ADR-008) e descarte de 40 suítes exclusivas de legado desconectado (29 SRAG/SQL na Fatia 1 do ADR-008 + 11 do legado experimental v1-v5/DeBERTinha/Bi-Encoder em experiments/dataset_analitico).",
+  "user_authorization": "Usuário autorizou explicitamente (1-ok no ADR-008 e Sim na refatoração de coesão de experiments/) o descarte dos módulos legados desconectados e suas suítes exclusivas, mantendo fail-closed para qualquer outro teste.",
   "entries": [
     {
       "path": "tests/test_api_analitico.py",
@@ -194,6 +194,72 @@
       "deleted": true,
       "original_sha256": "aebe85040343746e8a01776bff6375eb6d76e5b60da88cd9a8557084cdbd54d3",
       "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_amostragem_nlu.py",
+      "deleted": true,
+      "original_sha256": "0b1b4f5a1db84786f69ee59fc5a4118792bccb24ac6b6bcc06f37daa5927b18c",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_auditar_acumulacao_real.py",
+      "deleted": true,
+      "original_sha256": "5839edcae2c76e9211f0223eaa43ff382e692454aa890a797099a4cf806fbaa6",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_avaliacao_nlu_piloto.py",
+      "deleted": true,
+      "original_sha256": "70549b5b07c67784310e253d4de58bc176c9b4a321da670638bf5a468a3f4faa",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_dataset_analitico.py",
+      "deleted": true,
+      "original_sha256": "c0b6fef14b69ee7a083328b13e5aaa3d3ce28ac7029df586e14f5d129f9b244d",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_expansao_lote1.py",
+      "deleted": true,
+      "original_sha256": "d004831250c646d610f94a3ced905709879d26f9ed71475f7fd2c65278dbc7d1",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_exportadores_nlu.py",
+      "deleted": true,
+      "original_sha256": "bcd30e1608f4ffbfabb041f978f4f4d271a38fd7a2f464a0609ef378dff42e19",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_kaggle_nlu.py",
+      "deleted": true,
+      "original_sha256": "b4b734b234a2a5aa0b6ff5a5b77fa3ade49d52b80b16d136b9338d6fff79a75e",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_kaggle_notebook_auditoria.py",
+      "deleted": true,
+      "original_sha256": "4f0deb58a8bdcc2c594050448b6d8706159cd07f5c558855ff49aae17e18ee0e",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_piloto_nlu.py",
+      "deleted": true,
+      "original_sha256": "a0ad93096e08ac42b685430207131f0a03148082a39290fa66eea1546627b2fd",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_treinar_cli.py",
+      "deleted": true,
+      "original_sha256": "bc3c2f08019ce76f08d716dbe70da009f505f024e92ee89b129224093815a3fe",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_treino_debertinha.py",
+      "deleted": true,
+      "original_sha256": "dc87b51787c12e40ee712fd14ace2a4b1bd5983679a0f7e475087fec9767218f",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
     }
   ]
 }
