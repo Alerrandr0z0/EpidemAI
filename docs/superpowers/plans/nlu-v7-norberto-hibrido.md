@@ -2,10 +2,9 @@
 
 ## Estado e objetivo
 
-**Estado:** E0 e E1 concluídas; próxima etapa E2.
-Contrato K5 implementado, com regressão K4 e limitações de verificação declaradas.
-Corpus v7 e treinamento NorBERTo real ainda não realizados.
-Nenhuma métrica deste plano é resultado v7.
+**Estado:** E0, E1 e E1.2 concluídas; E2 em andamento (hardening v1.1.9 congelado, Piloto 2-A Lote 0 validado; próxima ação: fechar Onda 1 de `dev_interno` 40/40).
+Contrato K5 implementado (`2.0.0`), solver exato de 543 DAGs integrado (`dfa9371`) e pipeline ADR-007 endurecido em `v1.1.9` (`51041b9`).
+Treino NorBERTo real (`E3`) ainda não realizado; métricas v7 de treino/avaliação do modelo permanecem pendentes da conclusão de E2.
 
 **Prioridade determinada pelo usuário:** treinar o NorBERTo para atacar o
 roteamento e a decomposição, não ampliar rotas temporárias descartáveis.
@@ -215,19 +214,38 @@ Não adicionar novos flags de arquitetura sem necessidade comprovada.
 K5 treina e decodifica exemplos minúsculos offline com cinco classes.
 **Commit:** `feat(nlu): support versioned five-decision training`.
 
-### E2 — Corpus v7 revisado e partições congeladas (`ADR-007 v1.1.7`)
+### E1.2 — Unificação Kaggle/NLU e Solver Global Exato de 543 DAGs (`dfa9371`)
 
-**Progresso verificado em E2 (pronto para geração em escala):**
+- [x] Unificar `CAMPOS_CONFIG_OBRIGATORIOS` e `CAMPOS_CONFIG_OPCIONAIS` em `experiments/dataset_analitico/treinar_nlu_cli.py`, delegando validação de schema/preflight em `pacote_kaggle_nlu.py` e preservando o bloqueio físico de caminhos reservados.
+- [x] Implementar solver global exato de DAGs válidos para $n \le 4$ componentes (`1, 3, 25, 543` DAGs em `src/epidemai/nlu/decodificacao_nlu.py`) via log-odds calibrado frente a `limiares.dependencia` (`decodificacao_global_dag`).
+- [x] Adicionar modo configurável de confiança seletiva por margem de fronteira (`modo_confianca_seletiva="margem_dag"`), mantendo o modo baseline (`"minimo"` / guloso) retrocompatível para ablação pareada na E4.
 
-- [x] **E2.0a — ADR-007 v1.1.7 e Contrato MILP/Diversidade:** congelados [ADR-007-nlu-v7.md](../../adr/ADR-007-nlu-v7.md) (`v1.1.7`) e [desenho_experimental.json](../../../data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json); implementados `schema_desenho_v7.py` (solver HiGHS + desempate de reuso `v6` + simetria `(3, 'misto')`), `particoes_nlu_v7.py`, `cobertura_nlu_v7.py` (Cramér's $V \le 0,15$), `auditoria_vazamento_v7.py` (Shortcut Probe, descontaminação e 4 métricas automáticas de diversidade), `alinhador_spans_v7.py` (`NFC` + code points) e `construir_corpus_adr007_v7`.
+### E2 — Corpus v7 revisado e partições congeladas (`ADR-007 v1.1.7 → v1.1.9`)
+
+**Progresso verificado em E2 (em execução — Piloto 2-A Lote 0 validado):**
+
+- [x] **E2.0a — ADR-007 v1.1.7 e Contrato MILP/Diversidade (`4640077`):** congelados [ADR-007-nlu-v7.md](../../adr/ADR-007-nlu-v7.md) (`v1.1.7`) e [desenho_experimental.json](../../../data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json); implementados `schema_desenho_v7.py` (solver HiGHS + desempate de reuso `v6` + simetria `(3, 'misto')`), `particoes_nlu_v7.py`, `cobertura_nlu_v7.py` (Cramér's $V \le 0,15$), `auditoria_vazamento_v7.py` (Shortcut Probe, descontaminação e 4 métricas automáticas de diversidade), `alinhador_spans_v7.py` (`NFC` + code points) e `construir_corpus_adr007_v7`.
 - [x] **E2.0b — Catálogo Semântico Tipado e Acervo Desacoplado:** extraído `acervo_documental_v7.py` (`8.141` blocos verificados por SHA-256, `5.246` retidos em `1.959` famílias documentais, preservando `58` definições curtas normativas); refatorado `recursos_blueprint_v7.py` (`PerfilAgravo`, `LocalidadeCatalogo` disjunta por UF, `CategoriaOOD` alinhada à E0.2 com famílias disjuntas e `ano_referencia` dinâmico, `AncoraDocumental` particionada por `familia_documental` com deduplicação por conteúdo e `0` sobreposições, `clarificar` com `slot_ausente_ou_ambiguo` garantido e `ValidadoresRecursos`); integrado em `planejador_blueprints_v7.py` (pares mínimos contrafactuais com agravo compatível compartilhado) e `realizador_llm_v7.py`.
 - [x] **E2.1a — Controle Negativo Local (`8 GB RAM`):** calibrados em CPU `hotchpotch/bekko-embedding-v1-a25m` (`max_seq=384`) + carregamento sequencial `unicamp-dl/mMiniLM-L6-v2-pt-v2` (`float32`) + `mDeBERTa-v3-base-xnli` (`int8` ONNX) em `controle_negativo_fase1a.json` (`neg_facil` FP `4/100`, `neg_dificil` FP `3/100`, `pos_real` TP `26/30` em `portao=True, mMiniLM >= 0,50, limiar_nli=0,0`).
-- [x] **E2.1b — Calibração Empírica (`dev_cal_limiares`):** concluído piloto de `100` itens em `dev_cal_limiares.jsonl` (promovido e comitado no hash `afb6a5b`) + `relatorio_piloto_100_dev_cal.json` (`aproveitamento=100%`, `Shortcut Probe` 5-fold `sup=0,27 ± 0,135 <= 0,28`), preservando integralmente `dev_calibracao.jsonl` (`150` itens).
-- [x] **E2.1c — Hardening do Planejador e Realizador v7.1.7 (commit `afb6a5b`):** normalização canônica de decisões com/sem acento (`_canonizar_decisao`), garantia de adjacência e prioridade de pares mínimos no topo (`_ordem_emissao_pares_primeiro`), concorrência atômica com `flock` e `fsync`, chave composta de cache `(blueprint_id, model_id, prompt_hash)` e poda de órfãos.
+- [x] **E2.1b — Calibração Empírica (`dev_cal_limiares`):** concluído piloto inicial de `100` itens em `dev_cal_limiares.jsonl` (comitado em `afb6a5b`) + `relatorio_piloto_100_dev_cal.json` (`aproveitamento=100%`, `Shortcut Probe` 5-fold `sup=0,27 ± 0,135 <= 0,28`), preservando integralmente `dev_calibracao.jsonl` (`150` itens). Auditoria posterior confirmou 0 anacronismos COVID e 0 conflitos `notificação × residência` nesses 100 itens, mantendo-se a regeneração completa de `dev_cal_limiares.jsonl` sob o pipeline endurecido `v1.1.9` antes da calibração final de limiares ($\tau$).
+- [x] **E2.1c — Hardening do Planejador e Realizador v7.1.7 (`afb6a5b`):** normalização canônica de decisões com/sem acento (`_canonizar_decisao`), garantia de adjacência e prioridade de pares mínimos no topo (`_ordem_emissao_pares_primeiro`), concorrência atômica com `flock` e `fsync`, chave composta de cache `(blueprint_id, model_id, prompt_hash)` e poda de órfãos.
+- [x] **E2.1d — Hardening Pós-Piloto `v1.1.8`/`v1.1.9` (`01c6bf7` → `51041b9`):**
+  - Snapshot IBGE oficial com carregamento preguiçoso PEP 562 (`catalogo_localidades_ibge.json`, `01c6bf7`), subgrupos em 4 camadas (`37c3471`) e vigência histórica COVID-19 (`inicio_vigencia` para `VACINA_COV`, `VG_OMS`, `TRAT_COV`, `DOSE_REF` + `inferir_inicio_periodo_texto`, `1b5d34e`/`0fd41be`);
+  - Calendário CDC MMWR em `stdlib` (`tempo_canonico_v7.py`) com parser de SE (`entre X e Y`, crase `[aà]s?`), `trimestres?/semestres?` e isenção intra-oracional para menções ao manual 2024;
+  - `spec_prompt_v4`, equilíbrio sintático `?` vs `.` (`d1de7f1`), blindagem de arestas reversas (`_sortear_reversa`, `_aplicar_ordem_discurso`, `_construir_reserva_par`), e `CONFIG_VALIDACAO_PILOTO` com 3 travas ativas (`checar_metarotulos_e_jargao`, `checar_fidelidade_agravo_nao_executar` com exceção catafórica reversa `a5a28df`, `checar_fidelidade_periodo` incluindo `MM/AAAA` com espaço `65ec155`);
+  - Alinhamento da rubrica E0.2 em `filtro_qualidade_v7.py` às 12 métricas oficiais de `METRICAS_EXECUCAO` (incluindo `excesso de internações respiratórias`, `51041b9`), com `rejeitar_divergencia_arestas=True` e `propagar_pares_minimos=True`;
+  - **Governança anti-remendo e anti-Goodhart:** exportação append-only de prompts por tentativa (`_t{k}.txt` + sidecar `.meta.json` com `prompt_sha256`, `prompt_hash`, `spec_hashes`), trilha imutável de auditoria por tentativa, isolamento estrito entre worker redator e juiz cego (`kill` antes de instanciar o juiz, zero vazamento de textos/blueprints no board), proibição de edição manual de `respostas_lote_*.json`, proibição de injetar diagnóstico de ID específico no retry (`t2`) e gate de 1ª passada (`>= 85%` CPU sob `CONFIG_VALIDACAO_PILOTO` e `>= 90%` Round-Trip cego).
 - [x] **E2.2a — Varredura Universal `v6` (`9.517` componentes):** varredura OOF agrupada sem `__sem_hist__` + portão endurecido de ato de fala (`134/264` candidatos documentais locais, Peak RSS `1.670,8 MB`) e trava em `_decisao_efetiva_componente` contra sobrescrita de consenso cego.
 - [ ] **E2.2b — Triagem cega do delta e materialização dos 4 estratos (`auditoria_migracao_v6.json`, `elegiveis_v6_para_v7.jsonl`, `conjunto_ambiguo_v6.jsonl`, `plano_testemunha_base.json`).**
 - [ ] **E2.3 — Realização em lote dos Blueprints endurecidos (`dev_interno`, `dev_calibracao`, `holdout_externo`, déficit `treino`) + Tier 1 + Tier 2 Round-Trip.**
+  - *Piloto 2-A Lote 0 (`dev_interno`, 20 itens):* `gemini-4-hydrogen-low` obteve `20/20 (100,0%)` no Gate CPU (`CONFIG_VALIDACAO_PILOTO`) em ~26 s, `razao_max_min_estilo=1,40` (`alerta_vies_sobrevivencia=False`), `10 ? / 10 .` e Round-Trip cego (`gemini-flash-worker-agy`) com `19/20 (95,0%)` em decisão, `18/20 (90,0%)` em DAG, `17/20 (85,0%)` conjunta e `14/20` estritos após propagação de pares mínimos (vs. `40,0%` CPU em `gemini-3.8-flash-low` e `90,0%` CPU pós-fix catafórico em `gemini-3.8-flash-medium`).
+  - *Fechamento Onda 1 (`40/40`):* promover os 14 estritos do Lote 0 + regeneração limpa `t2` dos 6 restantes (`00026`, `00004`, `00014`, `00012`, `00090`, `00002`) já com a rubrica E0.2 alinhada (`51041b9`) + Lote 1 (`20` itens), exigindo `40/40` CPU, `40/40` Tier 1, `40/40` Round-Trip estrito, `Shortcut Probe` aprovado e revisão de amostra de 8–10 textos (incluindo `00007`, `00011` e os 6 regenerados de `t2`).
 - [ ] **E2.4 — Validação com tokenizer NorBERTo sem truncamento, descontaminação final e congelamento dos manifestos + `reserva_confirmatoria` (`1.000` itens via custodiante isolado).**
+
+#### Política de linhagem cross-family por partição
+
+- **`treino` (`4.000`), `dev_interno` (`150`) e `dev_calibracao` (`150`):** gerados na família Gemini (gerador validado `gemini-4-hydrogen-low`, juiz cego de Round-Trip em sub-modelo distinto dentro da família — ex. `gemini-4-neon-low`, escalando para variante `medium` se houver ruído recorrente em DAG — e verificadores locais independentes `bekko`/`mMiniLM`/`mDeBERTa-v3-xnli`).
+- **`holdout_externo` (`150`) e `reserva_confirmatoria` (`1.000`):** gerados por **família fundacional LLM externa disjunta da família de treino/dev**, operada sob os mesmos blueprints determinísticos, `spec_prompt_v4`, `CONFIG_VALIDACAO_PILOTO`, Tier 1 determinístico/local e Round-Trip cego cross-family, sem acoplar fornecedor ou plano comercial específico no plano. É proibido consultar textos de `holdout_externo` ou `reserva_confirmatoria` para ajustar prompts de `treino`/`dev`. Essa separação eleva a validade externa do protocolo além da limitação mono-família inicialmente declarada no ADR-007 §2.4 e mede a transferência real dos limiares calibrados em `dev_calibracao` entre famílias distintas.
 
 | Papel | Tamanho congelado (E0.2) | Uso permitido |
 |---|---:|---|
@@ -413,7 +431,7 @@ aceitar mudanças futuras.
 
 ## 7. Regra de encerramento e próximo passo
 
-Próxima ação: **E2**; o pacote e corpus validados liberam E3.
+Próxima ação: concluir **E2.3** — fechar Onda 1 de `dev_interno` (`40/40` após alinhamento da rubrica `51041b9`), avançar para Onda 2 (`150/150`), regenerar `dev_cal_limiares` e `dev_calibracao`, materializar o déficit de `treino` (`v6` migrado/revisado + síntese) e gerar `holdout_externo` e `reserva_confirmatoria` com família LLM externa disjunta antes de `E2.4` (tokenizer/manifestos) e `E3` (treino NorBERTo).
 O sucesso inicial é um treino v7 auditável, mesmo que o resultado reprove promoção.
 Não declarar DAG executável, preservação de parâmetros ou remoção de confirmação
 apenas porque o modelo passou a reconhecer `documental`.
