@@ -17,12 +17,24 @@ from .verificador_documental_v7 import (
     IndiceManuais2024,
     PontuadorCrossEncoderLocal,
     PontuadorNLIOnnxLocal,
+    _lock_exclusivo_arquivo,
     envolver_hipotese_declarativa,
     portao_ato_fala_documental,
 )
 
 
-def _validar_registro_nivel1(reg: dict[str, Any]) -> tuple[str | None, list[tuple[int, str]]]:
+def _extrair_evidencias_comp(
+    comp: Any,
+    comp_raw: Any,
+    reg_evidencias: list[int],
+) -> list[int]:
+    brutas = comp_raw.get("evidencias_citadas") if isinstance(comp_raw, dict) else None
+    if isinstance(brutas, list):
+        return [int(x) for x in brutas if isinstance(x, int) and not isinstance(x, bool)]
+    return list(reg_evidencias)
+
+
+def _validar_registro_nivel1(reg: dict[str, Any]) -> tuple[str | None, list[tuple[int, str, str, list[int]]]]:
     try:
         anot = AnotacaoNLU.model_validate(reg["anotacao"])
     except Exception as exc:
@@ -31,9 +43,16 @@ def _validar_registro_nivel1(reg: dict[str, Any]) -> tuple[str | None, list[tupl
         return "fora_nfc", []
     if any(not unicodedata.is_normalized("NFC", h) for h in anot.entrada.historico):
         return "fora_nfc", []
+    if any(c.trecho.inicio is None or c.trecho.fim is None for c in anot.componentes):
+        return "trecho_offsets_ausentes", []
     ordenados = sorted(anot.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
+    mapa_txt = {c.id: c.trecho.texto for c in anot.componentes}
+    comps_raw = reg.get("anotacao", {}).get("componentes", [])
+    mapa_raw = {str(c.get("id")): c for c in comps_raw if isinstance(c, dict) and "id" in c}
+    reg_evs = [int(x) for x in (reg.get("evidencias_citadas") or []) if isinstance(x, int) and not isinstance(x, bool)]
+
     prev_fim = 0
-    docs: list[tuple[int, str]] = []
+    docs: list[tuple[int, str, str, list[int]]] = []
     for idx_c, comp in enumerate(ordenados):
         fonte = str(getattr(comp.trecho.fonte, "value", comp.trecho.fonte))
         if fonte == "pergunta":
@@ -44,14 +63,19 @@ def _validar_registro_nivel1(reg: dict[str, Any]) -> tuple[str | None, list[tupl
             ok_ato, mot_ato = portao_ato_fala_documental(comp.trecho.texto)
             if not ok_ato:
                 return f"doc_veto_ato:{mot_ato}", []
-            docs.append((idx_c, comp.trecho.texto))
+            ctx_partes = [
+                *(str(h) for h in anot.entrada.historico),
+                *(str(mapa_txt[dep]) for dep in comp.depende_de if dep in mapa_txt),
+            ]
+            ctx = " ".join(p.strip() for p in ctx_partes if p and p.strip())
+            evs_comp = _extrair_evidencias_comp(comp, mapa_raw.get(comp.id), reg_evs)
+            docs.append((idx_c, comp.trecho.texto, ctx, evs_comp))
     return None, docs
 
 
 def _verificar_documentais_nivel1(
-    candidatos_doc: list[tuple[int, int, str]],
+    candidatos_doc: list[tuple[int, int, str, str, list[int]]],
     *,
-    citados_por_reg: dict[int, list[int]],
     indice: IndiceManuais2024,
     modelo_b: PontuadorCrossEncoderLocal,
     modelo_nli: PontuadorNLIOnnxLocal,
@@ -59,25 +83,44 @@ def _verificar_documentais_nivel1(
     limiar_nli: float,
 ) -> set[tuple[int, int]]:
     mapa_par = {int(p.idx): p for p in indice.paragrafos}
+    consultas: list[str] = []
+    consulta_indices: list[list[int]] = []
+    for _i_reg, _i_comp, txt, ctx, _evs in candidatos_doc:
+        idxs = [len(consultas)]
+        consultas.append(txt)
+        if ctx:
+            idxs.append(len(consultas))
+            consultas.append(f"{ctx} {txt}")
+        consulta_indices.append(idxs)
+
     try:
-        hits_lote = indice.buscar_lote([t for _, _, t in candidatos_doc], top_k=3)
+        hits_lote = indice.buscar_lote(consultas, top_k=3)
     finally:
         indice.descarregar()
+
     pares_ce: list[tuple[str, str]] = []
     pares_nli: list[tuple[str, str]] = []
     mapa: list[tuple[int, int]] = []
-    for (i_reg, i_comp, txt), hits in zip(candidatos_doc, hits_lote, strict=True):
-        hip = envolver_hipotese_declarativa(txt)
-        textos_cand: list[str] = [str(h["texto"]) for h in hits]
-        vistos = {int(h["idx"]) for h in hits}
-        for cid_p in citados_por_reg.get(i_reg, []):
+    for (i_reg, i_comp, txt, ctx, evs_comp), c_idxs in zip(candidatos_doc, consulta_indices, strict=True):
+        textos_cand: list[str] = []
+        vistos: set[int] = set()
+        for q_i in c_idxs:
+            for h in hits_lote[q_i]:
+                hid = int(h["idx"])
+                if hid not in vistos:
+                    textos_cand.append(str(h["texto"]))
+                    vistos.add(hid)
+        for cid_p in evs_comp:
             if cid_p not in vistos and cid_p in mapa_par:
                 textos_cand.append(mapa_par[cid_p].texto)
                 vistos.add(cid_p)
-        for h_txt in textos_cand:
-            pares_ce.append((txt, h_txt))
-            pares_nli.append((h_txt, hip))
-            mapa.append((i_reg, i_comp))
+        variantes = [txt] if not ctx else [txt, f"{ctx} {txt}"]
+        for var_txt in variantes:
+            hip = envolver_hipotese_declarativa(var_txt)
+            for h_txt in textos_cand:
+                pares_ce.append((var_txt, h_txt))
+                pares_nli.append((h_txt, hip))
+                mapa.append((i_reg, i_comp))
 
     if not pares_ce:
         return set()
@@ -102,17 +145,29 @@ def _verificar_documentais_nivel1(
 def _propagar_quarentena_pares_minimos(
     registros: list[dict[str, Any]],
     erros_det: dict[int, str],
+    *,
+    descartar_pares_orfaos: bool = False,
 ) -> None:
     pares_quarentena = {
         str(registros[i]["par_minimo_id"])
         for i in erros_det
         if registros[i].get("par_minimo_id") is not None
     }
-    if not pares_quarentena:
+    if pares_quarentena:
+        for idx_reg, reg in enumerate(registros):
+            pid = reg.get("par_minimo_id")
+            if pid is not None and str(pid) in pares_quarentena and idx_reg not in erros_det:
+                erros_det[idx_reg] = "par_minimo_incompleto"
+    if not descartar_pares_orfaos:
         return
+    contagem_sobreviventes = Counter(
+        str(reg["par_minimo_id"])
+        for idx_reg, reg in enumerate(registros)
+        if idx_reg not in erros_det and reg.get("par_minimo_id") is not None
+    )
     for idx_reg, reg in enumerate(registros):
         pid = reg.get("par_minimo_id")
-        if pid is not None and str(pid) in pares_quarentena and idx_reg not in erros_det:
+        if idx_reg not in erros_det and pid is not None and contagem_sobreviventes[str(pid)] < 2:
             erros_det[idx_reg] = "par_minimo_incompleto"
 
 
@@ -124,6 +179,7 @@ def filtrar_nivel1_deterministico_e_local(
     modelo_nli: PontuadorNLIOnnxLocal | None = None,
     limiar_b: float = 0.50,
     limiar_nli: float = 0.30,
+    descartar_pares_orfaos: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Executa Tier 1 em 100% dos itens: NFC/trecho saneado + sustentação documental sequencial."""
     modelos_doc = (indice, modelo_b, modelo_nli)
@@ -132,33 +188,30 @@ def filtrar_nivel1_deterministico_e_local(
             "forneça todos os três verificadores documentais (indice, modelo_b, modelo_nli) ou nenhum",
         )
 
-    candidatos_doc: list[tuple[int, int, str]] = []
+    candidatos_doc: list[tuple[int, int, str, str, list[int]]] = []
     erros_det: dict[int, str] = {}
-    citados_por_reg: dict[int, list[int]] = {}
 
     for idx_reg, reg in enumerate(registros):
         erro, docs_reg = _validar_registro_nivel1(reg)
         if erro is not None:
             erros_det[idx_reg] = erro
         else:
-            citados_por_reg[idx_reg] = [int(x) for x in (reg.get("evidencias_citadas") or [])]
-            candidatos_doc.extend((idx_reg, idx_c, txt) for idx_c, txt in docs_reg)
+            candidatos_doc.extend((idx_reg, idx_c, txt, ctx, evs_comp) for idx_c, txt, ctx, evs_comp in docs_reg)
 
     if candidatos_doc and indice is not None and modelo_b is not None and modelo_nli is not None:
         doc_aprovados = _verificar_documentais_nivel1(
             candidatos_doc,
-            citados_por_reg=citados_por_reg,
             indice=indice,
             modelo_b=modelo_b,
             modelo_nli=modelo_nli,
             limiar_b=limiar_b,
             limiar_nli=limiar_nli,
         )
-        for i_reg, i_comp, _ in candidatos_doc:
+        for i_reg, i_comp, _, _, _ in candidatos_doc:
             if (i_reg, i_comp) not in doc_aprovados and i_reg not in erros_det:
                 erros_det[i_reg] = "doc_sem_sustentacao_manual"
 
-    _propagar_quarentena_pares_minimos(registros, erros_det)
+    _propagar_quarentena_pares_minimos(registros, erros_det, descartar_pares_orfaos=descartar_pares_orfaos)
     aprovados = [reg for idx_reg, reg in enumerate(registros) if idx_reg not in erros_det]
     quarentena = [
         {**reg, "motivo_quarentena": erros_det[idx_reg]}
@@ -217,6 +270,8 @@ def montar_prompt_round_trip(
         "  * Contradições geográficas impossíveis na hierarquia territorial (ex.: atribuir um município a outra UF "
         "incompatível) são `clarificar` (`premissa_local_conflitante`), enquanto cruzar município de notificação "
         "com município de residência (`ID_MUNICIP` x `ID_MN_RESI`) é filtro analítico válido (`executar` se os demais slots estiverem definidos).\n"
+        "  * Restrições demográficas mutuamente impossíveis no mesmo indivíduo (ex.: exigir simultaneamente `< 5 anos` e `>= 60 anos` no mesmo caso, ou gestantes do sexo masculino) "
+        "são `clarificar` (`premissa_faixa_conflitante`); já a união aditiva explícita de duas faixas distintas ('em menores de 5 anos e em idosos >= 60 anos') sem contradição é filtro composto válido (`executar`).\n"
         "- `nao_respondível`: limitação estrutural de dados na vigilância — população oculta não observada/não testada (assintomáticos sem atendimento/teste), "
         "variável privada/financeira ausente nas bases (renda familiar, gasto particular em farmácias, população flutuante turística sem denominador no SUS), "
         "biomarcadores/exames quantitativos de prontuário ausentes nas fichas (valor de Ct, carga viral em cópias/mL, troponina/D-dímero seriados), "
@@ -257,7 +312,14 @@ def _avaliar_item_round_trip(
     comps_julg = julg.get("componentes", [])
     if not isinstance(comps_julg, list):
         return False, False
-    julg_comps = {str(c["id"]): c for c in comps_julg if isinstance(c, dict) and "id" in c}
+    julg_comps: dict[str, dict[str, Any]] = {}
+    for comp_j in comps_julg:
+        if not isinstance(comp_j, dict) or not comp_j.get("id"):
+            return False, False
+        cid_j = str(comp_j["id"])
+        if cid_j in julg_comps:
+            return False, False
+        julg_comps[cid_j] = comp_j
     ids_ouro = {str(comp["id"]) for comp in anot["componentes"]}
     extras = set(julg_comps) != ids_ouro
     ok_dec = not extras
@@ -294,6 +356,8 @@ def avaliar_round_trip_nivel2(
     *,
     rejeitar_divergencia_arestas: bool = False,
     propagar_pares_minimos: bool = False,
+    exigir_julgamento_completo: bool = False,
+    descartar_pares_orfaos: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     """Audita concordância do Round-Trip sem expor holdout em detalhes quando aplicável."""
     acordos_decisao = 0
@@ -312,6 +376,8 @@ def avaliar_round_trip_nivel2(
         julg = julgamentos_por_id.get(aid)
         if julg is None:
             sem_julgamento += 1
+            if exigir_julgamento_completo:
+                erros_rt[idx_reg] = "round_trip_sem_julgamento"
             continue
 
         avaliados += 1
@@ -334,7 +400,7 @@ def avaliar_round_trip_nivel2(
             erros_rt[idx_reg] = motivo
 
     if propagar_pares_minimos:
-        _propagar_quarentena_pares_minimos(registros, erros_rt)
+        _propagar_quarentena_pares_minimos(registros, erros_rt, descartar_pares_orfaos=descartar_pares_orfaos)
 
     aprovados = [reg for idx_reg, reg in enumerate(registros) if idx_reg not in erros_rt]
     quarentena = [
@@ -344,12 +410,13 @@ def avaliar_round_trip_nivel2(
     ]
     motivos.update(erros_rt.values())
 
+    taxa_fallback = 0.0 if (registros and sem_julgamento > 0) else 1.0
     resumo = {
         "avaliados_round_trip": avaliados,
         "sem_julgamento": sem_julgamento,
-        "concordancia_decisao": (acordos_decisao / avaliados) if avaliados else 1.0,
-        "concordancia_arestas": (acordos_arestas / avaliados) if avaliados else 1.0,
-        "concordancia_conjunta": (acordos_conjuntos / avaliados) if avaliados else 1.0,
+        "concordancia_decisao": (acordos_decisao / avaliados) if avaliados else taxa_fallback,
+        "concordancia_arestas": (acordos_arestas / avaliados) if avaliados else taxa_fallback,
+        "concordancia_conjunta": (acordos_conjuntos / avaliados) if avaliados else taxa_fallback,
         "rejeitados_round_trip": len(quarentena),
         "motivos": dict(motivos),
         "divergencias_decisao_ids": div_dec_ids,
@@ -365,18 +432,20 @@ def exportar_quarentena_ambiguo(caminho: Path, itens_quarentena: list[dict[str, 
         itens_quarentena,
         key=lambda r: (str((r.get("anotacao") or {}).get("id", "")), str(r.get("blueprint_id", ""))),
     )
-    fd, tmp_name = tempfile.mkstemp(dir=str(caminho.parent), prefix=f"{caminho.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            for reg in ordenados:
-                fh.write(json.dumps(reg, ensure_ascii=False) + "\n")
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.chmod(tmp_name, 0o644)
-        os.replace(tmp_name, caminho)
-    except BaseException:
+    lock_path = caminho.with_name(f"{caminho.name}.lock")
+    with _lock_exclusivo_arquivo(lock_path):
+        fd, tmp_name = tempfile.mkstemp(dir=str(caminho.parent), prefix=f"{caminho.name}.", suffix=".tmp")
         try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                for reg in ordenados:
+                    fh.write(json.dumps(reg, ensure_ascii=False) + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.chmod(tmp_name, 0o644)
+            os.replace(tmp_name, caminho)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise

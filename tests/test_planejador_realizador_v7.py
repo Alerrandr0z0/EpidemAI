@@ -1539,5 +1539,126 @@ def test_rubrica_round_trip_cobre_todas_metricas_execucao() -> None:
         assert metrica in prompt_rt, f"Métrica ausente da rubrica Round-Trip: {metrica}"
 
 
+def test_auditoria_filtro_qualidade_fail_closed_contexto_doc_e_validacoes_rt() -> None:
+    # 1. Fail-closed em avaliar_round_trip_nivel2 quando exigir_julgamento_completo=True (Fix 1.1)
+    regs_sem = [
+        {
+            "blueprint_id": "bp_par_1",
+            "par_minimo_id": "pm_1",
+            "anotacao": {"id": "v7_1", "componentes": [{"id": "c0", "decisao": "executar", "depende_de": []}]},
+        },
+        {
+            "blueprint_id": "bp_par_2",
+            "par_minimo_id": "pm_1",
+            "anotacao": {"id": "v7_2", "componentes": [{"id": "c0", "decisao": "documental", "depende_de": []}]},
+        },
+    ]
+    aprov_sj, quar_sj, res_sj = avaliar_round_trip_nivel2(
+        regs_sem,
+        {},
+        rejeitar_divergencia_arestas=True,
+        propagar_pares_minimos=True,
+        exigir_julgamento_completo=True,
+    )
+    assert aprov_sj == []
+    assert len(quar_sj) == 2
+    assert res_sj["concordancia_decisao"] == 0.0
+    assert res_sj["motivos"]["round_trip_sem_julgamento"] == 2
+
+    # 2. _avaliar_item_round_trip rejeita duplicatas de id e componentes inválidos
+    aprov_dup, quar_dup, _res_dup = avaliar_round_trip_nivel2(
+        [regs_sem[0]],
+        {
+            "v7_1": {
+                "id": "v7_1",
+                "componentes": [
+                    {"id": "c0", "decisao": "executar", "depende_de": []},
+                    {"id": "c0", "decisao": "executar", "depende_de": []},
+                ],
+            },
+        },
+        exigir_julgamento_completo=True,
+    )
+    assert aprov_dup == [] and len(quar_dup) == 1
+
+    # 3. descartar_pares_orfaos=True remove metade sobrevivente de par mínimo no Tier 1 e Tier 2
+    txt_o = "Casos de dengue em Alagoas em 2023"
+    reg_orfao = {
+        "blueprint_id": "bp_orfao",
+        "par_minimo_id": "pm_orfao",
+        "anotacao": {
+            "versao": "2.0.0",
+            "id": "v7_orfao",
+            "familia_id": "fam_orfao",
+            "entrada": {"pergunta": txt_o, "historico": []},
+            "componentes": [
+                {
+                    "id": "c0",
+                    "trecho": {"fonte": "pergunta", "inicio": 0, "fim": len(txt_o), "texto": txt_o},
+                    "decisao": "executar",
+                    "depende_de": [],
+                },
+            ],
+            "esclarecimento": None,
+        },
+    }
+    ap_o, qu_o = filtrar_nivel1_deterministico_e_local([reg_orfao], descartar_pares_orfaos=True)
+    assert ap_o == [] and qu_o[0]["motivo_quarentena"] == "par_minimo_incompleto"
+
+    # 4. Contexto de historico e pai depende_de destrava documental elíptico no Tier 1 (Fix 2.7)
+    class _IdxDoc:
+        paragrafos: list[Any] = []
+
+        def buscar_lote(self, textos: list[str], top_k: int = 3) -> list[list[dict[str, Any]]]:
+            return [[{"idx": 7850, "texto": "O VSR possui dois subtipos principais A e B."}] for _ in textos]
+
+        def descarregar(self) -> None:
+            pass
+
+    class _CeDoc:
+        def pontuar_pares(self, pares: list[tuple[str, str]]) -> list[float]:
+            return [0.95 if "vsr" in q.lower() else 0.01 for q, _ in pares]
+
+        def descarregar(self) -> None:
+            pass
+
+    class _NliDoc:
+        def pontuar_pares(self, pares: list[tuple[str, str]]) -> list[dict[str, float]]:
+            return [{"entailment": 0.85} for _ in pares]
+
+        def descarregar(self) -> None:
+            pass
+
+    span_doc = "Detalhe os subtipos desse vírus"
+    reg_doc_ctx = {
+        "blueprint_id": "bp_doc_ctx",
+        "evidencias_citadas": [7850],
+        "anotacao": {
+            "versao": "2.0.0",
+            "id": "v7_doc_ctx",
+            "familia_id": "fam_doc_ctx",
+            "entrada": {"pergunta": f"{span_doc}?", "historico": ["Boletim de VSR no Maranhão."]},
+            "componentes": [
+                {
+                    "id": "c0",
+                    "trecho": {"fonte": "pergunta", "inicio": 0, "fim": len(span_doc), "texto": span_doc},
+                    "decisao": "documental",
+                    "depende_de": [],
+                },
+            ],
+            "esclarecimento": None,
+        },
+    }
+    ap_ctx, qu_ctx = filtrar_nivel1_deterministico_e_local(
+        [reg_doc_ctx],
+        indice=_IdxDoc(),  # type: ignore[arg-type]
+        modelo_b=_CeDoc(),  # type: ignore[arg-type]
+        modelo_nli=_NliDoc(),  # type: ignore[arg-type]
+    )
+    assert len(ap_ctx) == 1 and qu_ctx == []
+    assert "premissa_faixa_conflitante" in montar_prompt_round_trip([reg_doc_ctx])
+
+
+
 
 
