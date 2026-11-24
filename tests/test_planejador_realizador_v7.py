@@ -2237,6 +2237,127 @@ def test_marcadores_dependencia_diante_depois_e_bairros_genericos_sem_prefixo() 
     assert calcular_prompt_hash_instrucoes() == "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5"
 
 
+def test_planejador_promove_modo_implicita_ambiguo_para_explicita() -> None:
+    from dataset_analitico.planejador_blueprints_v7 import auditar_pares_minimos, gerar_blueprints_de_plano
+    from dataset_analitico.recursos_blueprint_v7 import particionar_paragrafos_manuais_por_papel
+    from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(
+        papel="dev_interno",
+        plano_papel=plano_dev,
+        ancoras_manuais=por_papel["dev_interno"],
+    )
+    assert len(bps) == 150
+    assert auditar_pares_minimos(bps) == []
+
+    for bp in bps:
+        if bp.modo_relacao == "implicita" and any(c.depende_de for c in bp.componentes):
+            assert not (bp.aridade >= 3 and bp.topologia in {"linear", "divergente"}), bp.blueprint_id
+            assert bp.estilo != "indireto_eliptico_historico", bp.blueprint_id
+
+    por_id = {bp.blueprint_id: bp for bp in bps}
+    for bid in (
+        "bp_dev_interno_00072",
+        "bp_dev_interno_00082",
+        "bp_dev_interno_00085",
+        "bp_dev_interno_00109",
+        "bp_dev_interno_00116",
+        "bp_dev_interno_00123",
+        "bp_dev_interno_00125",
+    ):
+        assert por_id[bid].modo_relacao == "explicita", bid
+
+    assert any(
+        bp.modo_relacao == "implicita" and any(c.depende_de for c in bp.componentes)
+        for bp in bps
+    )
+
+
+def test_marcadores_dependencia_retrospectivos_voltando_retomando() -> None:
+    """Marcadores retrospectivos em retomada de ramo não devem quebrar o prompt_hash nem falhar em modo explicita."""
+    from types import SimpleNamespace
+
+    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.realizador_llm_v7 import (
+        CONFIG_VALIDACAO_PILOTO,
+        _checar_modo_relacao_estrutural,
+    )
+
+    assert (
+        calcular_prompt_hash_instrucoes()
+        == "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5"
+    )
+
+    c0_txt = "quantos casos confirmados de COVID-19 ocorreram no Maranhão"
+    for frase in (
+        "voltando à COVID-19 inicial, quais foram os óbitos notificados",
+        "voltando ao tema da rubéola, qual a taxa de incidência",
+        "retomando esse agravo, informe o total de hospitalizações",
+    ):
+        pergunta = f"{c0_txt}; {frase}?"
+        ini0 = 0
+        fim0 = len(c0_txt)
+        ini1 = pergunta.index(frase)
+        fim1 = ini1 + len(frase)
+        bp = BlueprintExemploV7(
+            blueprint_id="bp_test_voltando_retomando",
+            papel="dev_interno",
+            familia_id="fam_teste",
+            raiz_id="raiz_teste",
+            template_id="tpl_teste",
+            cenario_canonico_id="cen_teste",
+            decisao_indice="mista",
+            aridade=2,
+            topologia="linear",
+            estilo="formal_institucional",
+            canal="email_cievs",
+            densidade_slots="cheio",
+            data_referencia="2024-06-15",
+            tem_preambulo=False,
+            tem_historico=False,
+            modo_relacao="explicita",
+            eh_ordem_reversa=False,
+            par_minimo_id=None,
+            origem_dado="sintetico",
+            componentes=[
+                BlueprintComponenteV7(
+                    id="c0",
+                    decisao="executar",
+                    depende_de=[],
+                    ordem_discurso=0,
+                    tem_anafora=False,
+                    slots={"agravo": "COVID-19"},
+                ),
+                BlueprintComponenteV7(
+                    id="c1",
+                    decisao="executar",
+                    depende_de=["c0"],
+                    ordem_discurso=1,
+                    tem_anafora=True,
+                    slots={"agravo": "COVID-19"},
+                ),
+            ],
+        )
+        anotacao = SimpleNamespace(
+            entrada=SimpleNamespace(pergunta=pergunta, historico=[]),
+            componentes=[
+                SimpleNamespace(
+                    id="c0",
+                    trecho=SimpleNamespace(fonte="pergunta", inicio=ini0, fim=fim0, texto=c0_txt),
+                ),
+                SimpleNamespace(
+                    id="c1",
+                    trecho=SimpleNamespace(fonte="pergunta", inicio=ini1, fim=fim1, texto=frase),
+                ),
+            ],
+        )
+        assert _checar_modo_relacao_estrutural(bp, anotacao, CONFIG_VALIDACAO_PILOTO) is None, frase
+
+
+
 
 
 

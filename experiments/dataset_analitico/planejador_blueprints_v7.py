@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import copy
-from dataclasses import asdict, dataclass, field, is_dataclass
+from dataclasses import asdict, dataclass, field, is_dataclass, replace
 from datetime import date, datetime
 import hashlib
 import json
@@ -40,6 +40,7 @@ from .tempo_canonico_v7 import (
 VERSAO_PLANEJADOR = "v7.1.7"
 
 _MODO_EXPLICITO = "explicita"
+_MODO_IMPLICITO = "implicita"
 _ESTILO_ELIPTICO = "indireto_eliptico_historico"
 _ESTILO_TELEGRAFICO = "telegrafico_chat"
 _MOTIVO_PREMISSA_LOCAL_CONFLITANTE = next(
@@ -1123,6 +1124,36 @@ def _parametros_item_plano(
     return (estilo, tem_pre, modo_rel, None, f"fam_{papel}_{idx_tarefa:05d}", "v7_sintese_manual", idx_tarefa)
 
 
+def _exige_modo_explicito_por_ambiguidade_referencial(bp: BlueprintExemploV7) -> bool:
+    if bp.modo_relacao != _MODO_IMPLICITO:
+        return False
+    if not any(c.depende_de for c in bp.componentes):
+        return False
+    if bp.aridade >= 3 and bp.topologia in {"linear", "divergente"}:
+        return True
+    return bp.estilo == _ESTILO_ELIPTICO
+
+
+def _sanear_modo_relacao_implicita_ambiguo(
+    blueprints: list[BlueprintExemploV7],
+) -> list[BlueprintExemploV7]:
+    pares_promover = {
+        bp.par_minimo_id
+        for bp in blueprints
+        if bp.par_minimo_id is not None and _exige_modo_explicito_por_ambiguidade_referencial(bp)
+    }
+    saida: list[BlueprintExemploV7] = []
+    for bp in blueprints:
+        deve_promover = _exige_modo_explicito_por_ambiguidade_referencial(bp) or (
+            bp.par_minimo_id is not None and bp.par_minimo_id in pares_promover
+        )
+        if deve_promover and bp.modo_relacao == _MODO_IMPLICITO:
+            saida.append(replace(bp, modo_relacao=_MODO_EXPLICITO))
+        else:
+            saida.append(bp)
+    return saida
+
+
 def gerar_blueprints_de_plano(
     *,
     papel: str,
@@ -1188,6 +1219,7 @@ def gerar_blueprints_de_plano(
             ),
         )
 
+    blueprints = _sanear_modo_relacao_implicita_ambiguo(blueprints)
     if validar_pares:
         problemas = auditar_pares_minimos(blueprints)
         if problemas:
@@ -1304,4 +1336,4 @@ def gerar_blueprints_auxiliares(
                 taxa_arestas_reversas=taxa_arestas_reversas,
             ),
         )
-    return saida
+    return _sanear_modo_relacao_implicita_ambiguo(saida)

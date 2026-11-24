@@ -170,6 +170,7 @@ _RE_MARCADORES_DEPENDENCIA = _compilar((
     r"\bcom isso\b", r"\bdiante d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bportanto\b",
     r"\bsendo assim\b", r"\bdesse modo\b", r"\bnesse sentido\b",
     r"\bconfrontando\b", r"\brelacionando\b", r"\bquanto a ess[ea]\b", r"\bpara ess[ea] mesma\b",
+    r"\bvoltando (?:a|ao|as|aos)\b", r"\bretomando\b",
 ))
 _RE_MARCADORES_COORDENACAO = _compilar((
     r"\be\b", r"\balem disso\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
