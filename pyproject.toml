@@ -95,6 +95,13 @@ module = [
     "epidemai.index_contract",
     "epidemai.compat",
     "epidemai.reranker",
+    "epidemai.core.config",
+    "epidemai.core.telemetria",
+    "epidemai.core.contratos",
+    "epidemai.nlu.contratos",
+    "epidemai.rag.contratos",
+    "epidemai.consultas.contratos",
+    "epidemai.aplicacao.contratos",
 ]
 disallow_untyped_defs = true
 

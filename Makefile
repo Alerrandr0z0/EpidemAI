@@ -183,7 +183,11 @@ type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	@uv run --locked --all-extras mypy --follow-imports=skip --ignore-missing-imports \
 	  src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py \
 	  src/epidemai/telemetria.py src/epidemai/index_contract.py \
-	  src/epidemai/compat.py src/epidemai/reranker.py
+	  src/epidemai/compat.py src/epidemai/reranker.py \
+	  src/epidemai/core/config.py src/epidemai/core/telemetria.py \
+	  src/epidemai/core/contratos.py src/epidemai/nlu/contratos.py \
+	  src/epidemai/rag/contratos.py src/epidemai/consultas/contratos.py \
+	  src/epidemai/aplicacao/contratos.py
 
 audit:  ## audita vulnerabilidades em dependências
 	@uv run --locked --all-extras pip-audit

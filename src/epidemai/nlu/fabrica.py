@@ -3,7 +3,7 @@ import json
 import threading
 from typing import Any
 
-from ..config import settings
+from ..core.config import settings
 
 
 CONFIG_V6 = {

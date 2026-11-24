@@ -1,5 +1,6 @@
 [importlinter]
 root_package = epidemai
+include_external_packages = True
 
 [importlinter:contract:1]
 name = Acyclic siblings
@@ -12,3 +13,42 @@ name = Forbidden edge: index_contract -> indexar
 type = forbidden
 source_modules = epidemai.index_contract
 forbidden_modules = epidemai.indexar
+
+[importlinter:contract:3]
+name = Nucleo puro livre de web, ML e dominios superiores
+type = forbidden
+source_modules =
+    epidemai.core
+forbidden_modules =
+    fastapi
+    starlette
+    torch
+    transformers
+    sentence_transformers
+    litert_lm
+    epidemai.nlu
+    epidemai.rag
+    epidemai.consultas
+    epidemai.aplicacao
+
+[importlinter:contract:4]
+name = Independencia entre dominios centrais
+type = independence
+modules =
+    epidemai.rag
+    epidemai.consultas
+    epidemai.nlu
+
+[importlinter:contract:5]
+name = Dependencias internas aciclicas no NLU
+type = acyclic_siblings
+ancestors =
+    epidemai.nlu
+
+[importlinter:contract:6]
+name = Camadas ja materializadas
+type = layers
+layers =
+    epidemai.aplicacao
+    epidemai.rag | epidemai.consultas | epidemai.nlu
+    epidemai.core
