@@ -18,7 +18,7 @@ from dataset_analitico.corpus.acervo_documental import (
     classificar_elegibilidade_bloco,
 )
 from dataset_analitico.corpus.planejador_blueprints import gerar_blueprints_de_plano
-from dataset_analitico.corpus.recursos_blueprint import (
+from dataset_analitico.corpus.recursos import (
     AGRAVOS_POR_NOME,
     CATALOGO_LOCALIDADES_META,
     DECISOES_VALIDAS_K5,
@@ -589,9 +589,10 @@ def test_regiao_norte_matriz_clamber_ood_e_zero_io_import() -> None:
         "import sys; opens=[]\n"
         "sys.addaudithook(lambda e,a: opens.append(str(a[0])) if e=='open' else None)\n"
         "import dataset_analitico.corpus.tempo_canonico\n"
-        "import dataset_analitico.corpus.recursos_blueprint\n"
+        "import dataset_analitico.corpus.recursos\n"
         "import dataset_analitico.corpus.planejador_blueprints\n"
-        "import dataset_analitico.corpus.realizador_llm\n"
+        "import dataset_analitico.corpus.realizador\n"
+        "import dataset_analitico.corpus.lotes_cli\n"
         "import dataset_analitico.corpus.filtro_qualidade\n"
         "assert not any('catalogo_localidades_ibge.json' in p for p in opens), opens\n"
     )
@@ -713,7 +714,7 @@ def test_subgrupos_quatro_camadas_schemas_e_mascara_lexical() -> None:
 
 
 def test_revisoes_finais_ood_subgrupos_e_rng_isolado() -> None:
-    from dataset_analitico.corpus.recursos_blueprint import (
+    from dataset_analitico.corpus.recursos import (
         CATEGORIAS_OOD_CATALOGO,
         EXCLUSOES_METRICA_SUBGRUPO,
         SUBGRUPOS_CATALOGO,
@@ -805,7 +806,7 @@ def test_revisoes_finais_ood_subgrupos_e_rng_isolado() -> None:
 
 def test_schema_export_bairro_clarificar_e_vigencia_periodo_texto() -> None:
     from datetime import date
-    from dataset_analitico.corpus.recursos_blueprint import (
+    from dataset_analitico.corpus.recursos import (
         AGRAVOS_SEM_BAIRRO_EXPORT,
         GRANULARIDADES_BAIRRO,
         SUBGRUPOS_POR_TEXTO,

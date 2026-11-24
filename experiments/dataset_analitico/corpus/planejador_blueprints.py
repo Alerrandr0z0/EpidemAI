@@ -14,7 +14,7 @@ import unicodedata
 import warnings
 
 from .particoes import DECISOES_K5
-from .recursos_blueprint import (
+from .recursos import (
     AGRAVOS_CATALOGO,
     AGRAVOS_POR_NOME,
     AGRAVOS_SEM_BAIRRO_EXPORT,
