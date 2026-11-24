@@ -2142,6 +2142,35 @@ def test_auditoria_etapa2_cache_prompt_hashes_salvamento_e_lote(tmp_path: Path) 
     assert len(res_com_par["aprovados"]) == 1
 
 
+def test_planejador_bloqueia_referente_sem_ancora_com_slot_irmao() -> None:
+    from dataset_analitico.planejador_blueprints_v7 import auditar_pares_minimos, gerar_blueprints_de_plano
+    from dataset_analitico.recursos_blueprint_v7 import particionar_paragrafos_manuais_por_papel
+    from dataset_analitico.schema_desenho_v7 import carregar_e_validar_desenho, resolver_plano_testemunha_papel
+
+    desenho = carregar_e_validar_desenho(Path("data/dataset_analitico/nlu_unificado/v7/desenho_experimental.json"))
+    por_papel = particionar_paragrafos_manuais_por_papel()
+    plano_dev = resolver_plano_testemunha_papel("dev_interno", desenho.particoes_planejadas["dev_interno"], desenho)
+    bps = gerar_blueprints_de_plano(
+        papel="dev_interno",
+        plano_papel=plano_dev,
+        ancoras_manuais=por_papel["dev_interno"],
+    )
+    assert auditar_pares_minimos(bps) == []
+    for bp in bps:
+        for comp in bp.componentes:
+            mot = str(comp.slots.get("motivo_ambiguo", ""))
+            if mot == "referente_local_sem_ancora":
+                assert not any(oc.id != comp.id and bool(oc.slots.get("local")) for oc in bp.componentes)
+            elif mot == "referente_agravo_sem_ancora":
+                assert not any(oc.id != comp.id and bool(oc.slots.get("agravo")) for oc in bp.componentes)
+
+    bp20 = next(b for b in bps if b.blueprint_id == "bp_dev_interno_00020")
+    assert bp20.componentes[2].slots.get("motivo_ambiguo") == "premissa_local_conflitante"
+    bp37 = next(b for b in bps if b.blueprint_id == "bp_dev_interno_00037")
+    assert bp37.componentes[0].slots.get("motivo_ambiguo") == "referente_local_sem_ancora"
+
+
+
 
 
 

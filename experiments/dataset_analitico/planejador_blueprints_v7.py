@@ -21,7 +21,9 @@ from .recursos_blueprint_v7 import (
     DENSIDADES_SLOTS,
     ESTILOS_SUPERFICIE,
     MODOS_RELACAO_DISCURSO,
+    MOTIVOS_CLARIFICAR_CATALOGO,
     AncoraDocumental,
+    ValidadoresRecursos,
     combinacao_executar_compativel,
     construir_perfil_realizacao,
     particionar_paragrafos_manuais_por_papel,
@@ -40,6 +42,9 @@ VERSAO_PLANEJADOR = "v7.1.7"
 _MODO_EXPLICITO = "explicita"
 _ESTILO_ELIPTICO = "indireto_eliptico_historico"
 _ESTILO_TELEGRAFICO = "telegrafico_chat"
+_MOTIVO_PREMISSA_LOCAL_CONFLITANTE = next(
+    m for m in MOTIVOS_CLARIFICAR_CATALOGO if m.codigo == "premissa_local_conflitante"
+)
 
 _FRONTEIRAS_PARES_MINIMOS_ASCII: tuple[tuple[str, str], ...] = (
     ("executar", "documental"),
@@ -575,6 +580,106 @@ def _materializar_componente_blueprint(
     return comp, (cursor_manual if fixar_fundo else novo_cursor)
 
 
+def _slot_presente_em_irmaos(
+    comp: BlueprintComponenteV7,
+    slot_alvo: str,
+    comps_final: list[BlueprintComponenteV7],
+    par_reserva: _ReservaParMinimo | None,
+) -> bool:
+    """Verifica se algum componente irmão preenche ``slot_alvo`` preservando invariante de par mínimo."""
+    if par_reserva is not None and comp.ordem_discurso != 0:
+        if any(bool(oc.slots.get(slot_alvo)) for oc in comps_final if oc.id != comp.id and oc.ordem_discurso != 0):
+            return True
+        if slot_alvo == "local" and bool(par_reserva.local):
+            return True
+        return slot_alvo == "agravo" and bool(par_reserva.agravo)
+    return any(bool(oc.slots.get(slot_alvo)) for oc in comps_final if oc.id != comp.id)
+
+
+def _aplicar_motivo_premissa_local_conflitante(slots: dict[str, Any]) -> None:
+    mot = _MOTIVO_PREMISSA_LOCAL_CONFLITANTE
+    slots["tipo_ambiguidade"] = mot.tipo_ambiguidade
+    slots["motivo_ambiguo"] = mot.codigo
+    slots["slot_ausente_ou_ambiguo"] = mot.slot_alvo
+    slots["descricao_motivo"] = mot.descricao
+    slots["cenario_canonico_id"] = f"clar|{mot.tipo_ambiguidade}|{mot.codigo}"
+    slots["leituras_possiveis"] = list(mot.leituras_possiveis)
+    slots["n_interpretacoes"] = len(mot.leituras_possiveis)
+
+
+def _sanear_referentes_sem_ancora_com_irmas(
+    *,
+    comps_final: list[BlueprintComponenteV7],
+    papel: str,
+    densidade: str,
+    ordens: list[int],
+    deps_lista: list[list[str]],
+    nos_pais: set[str],
+    par_reserva: _ReservaParMinimo | None,
+    ancoras_manuais: list[AncoraDocumental],
+    ano_referencia: int,
+    agravo_forcado: str | None,
+    local_forcado: str | None,
+    periodo_forcado: str | None,
+    periodo_canonico_forcado: PeriodoCanonico | None,
+    chave_bp: str,
+) -> None:
+    comps_ref: list[BlueprintComponenteV7 | None] = list(comps_final)
+    for _ in range(2):
+        alterado = False
+        for idx_c, c in enumerate(comps_final):
+            if c.decisao != "clarificar" or c.slots.get("motivo_ambiguo") != "referente_agravo_sem_ancora":
+                continue
+            if not _slot_presente_em_irmaos(c, "agravo", comps_final, par_reserva):
+                continue
+            agr_i, loc_i, per_i, per_can_i, slots_herdados = _resolver_heranca_slots(
+                idx_c,
+                ordens=ordens,
+                deps_lista=deps_lista,
+                comps=comps_ref,
+                par_reserva=par_reserva,
+                agravo_forcado=agravo_forcado,
+                local_forcado=local_forcado,
+                periodo_forcado=periodo_forcado,
+                periodo_canonico_forcado=periodo_canonico_forcado,
+            )
+            bloqueados = set(slots_herdados) | {"agravo"}
+            if c.id in nos_pais:
+                bloqueados.add("agravo")
+            eh_indice = c.ordem_discurso == 0
+            chave_iso = par_reserva.seed_filhos if (par_reserva is not None and not eh_indice) else chave_bp
+            slots_novos, _ = sortear_combinacao_slots(
+                papel=papel,
+                decisao="clarificar",
+                densidade=densidade,
+                rng=random.Random(f"sanear_ref|{chave_iso}|{c.id}"),
+                ancoras_manuais=ancoras_manuais,
+                cursor_manual=0,
+                ano_referencia=ano_referencia,
+                agravo_forcado=par_reserva.agravo if (par_reserva is not None and eh_indice) else agr_i,
+                local_forcado=par_reserva.local if (par_reserva is not None and eh_indice) else loc_i,
+                periodo_forcado=per_i,
+                periodo_canonico_forcado=(
+                    par_reserva.periodo_canonico if (par_reserva is not None and eh_indice) else per_can_i
+                ),
+                metrica_forcada=par_reserva.metrica if (par_reserva is not None and eh_indice) else None,
+                no_conectado_dag=bool(c.depende_de) or (c.id in nos_pais),
+                slots_bloqueados_clarificar=bloqueados,
+            )
+            c.slots = slots_novos
+            alterado = True
+        if not alterado:
+            break
+
+    for c in comps_final:
+        if c.decisao != "clarificar" or c.slots.get("motivo_ambiguo") != "referente_local_sem_ancora":
+            continue
+        if not _slot_presente_em_irmaos(c, "local", comps_final, par_reserva):
+            continue
+        _aplicar_motivo_premissa_local_conflitante(c.slots)
+        ValidadoresRecursos.validar_slots_semantica(c.slots, papel=papel, ano_referencia=ano_referencia)
+
+
 def _sequencia_materializacao(
     aridade: int,
     ordens: list[int],
@@ -691,6 +796,22 @@ def _montar_blueprint_unico(
     comps_final = [c for c in comps if c is not None]
     if len(comps_final) != aridade:
         raise RuntimeError("componente não materializado")
+    _sanear_referentes_sem_ancora_com_irmas(
+        comps_final=comps_final,
+        papel=papel,
+        densidade=densidade,
+        ordens=ordens,
+        deps_lista=deps_lista,
+        nos_pais=nos_pais,
+        par_reserva=par_reserva,
+        ancoras_manuais=ancoras_manuais,
+        ano_referencia=ano_referencia,
+        agravo_forcado=agravo_forcado,
+        local_forcado=local_forcado,
+        periodo_forcado=periodo_forcado,
+        periodo_canonico_forcado=periodo_canonico_forcado,
+        chave_bp=f"{prefixo_id}|{papel}|{idx_tarefa}",
+    )
     ordenados = sorted(comps_final, key=lambda c: c.ordem_discurso)
     cenario_id = f"{topologia}|" + "+".join(
         str(c.slots.get("cenario_canonico_id", c.decisao)) for c in ordenados
