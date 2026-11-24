@@ -24,6 +24,7 @@ from .prompts import (
 )
 from .validacao import (
     _RE_MARCADORES_DEPENDENCIA,
+    _avaliar_primeira_valida,
     _checar_clarificar_ausencia,
     _checar_evidencias_blueprint,
     _checar_executar,
@@ -57,6 +58,7 @@ __all__ = [
     "ResultadoSalvamento",
     "VERSAO_SERIALIZACAO_SPEC",
     "_RE_MARCADORES_DEPENDENCIA",
+    "_avaliar_primeira_valida",
     "_checar_clarificar_ausencia",
     "_checar_evidencias_blueprint",
     "_checar_executar",

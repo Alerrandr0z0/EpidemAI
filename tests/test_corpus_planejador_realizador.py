@@ -2357,6 +2357,219 @@ def test_marcadores_dependencia_retrospectivos_voltando_retomando() -> None:
         assert _checar_modo_relacao_estrutural(bp, anotacao, CONFIG_VALIDACAO_PILOTO) is None, frase
 
 
+def test_validacao_ms_se_coordenacao_none_reversa_clarificar_e_cache_defensivo(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador import (
+        CONFIG_VALIDACAO_PILOTO,
+        _checar_clarificar_ausencia,
+        _checar_modo_relacao_estrutural,
+        _checar_se_faixa_slot,
+        _checar_slots_pos_llm,
+        _normalizar_frase,
+        _reconstruir_pergunta_marcada,
+        calcular_prompt_hash_instrucoes,
+        carregar_cache_realizacoes_com_diagnostico,
+    )
+    from dataset_analitico.corpus.realizador.validacao import _uf_presente_raw
+
+    # 1.1: intervalo None em componentes sem inicio/fim não levanta TypeError
+    bp_indep = BlueprintExemploV7(
+        blueprint_id="bp_indep_none",
+        papel="dev_interno",
+        familia_id="f_ind",
+        raiz_id="r_ind",
+        template_id="tpl_ind",
+        cenario_canonico_id="cen_ind",
+        decisao_indice="executar",
+        aridade=2,
+        topologia="independente",
+        estilo="formal_gestor",
+        canal="chat",
+        densidade_slots="media",
+        data_referencia="2024-03-01",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="executar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={}),
+            BlueprintComponenteV7(id="c1", decisao="executar", depende_de=[], ordem_discurso=1, tem_anafora=False, slots={}),
+        ],
+    )
+    anot_sem_ini = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="quantos casos em 2024? qual a taxa em 2023?", historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", trecho=SimpleNamespace(fonte="pergunta", inicio=None, fim=None, texto="quantos casos")),
+            SimpleNamespace(id="c1", trecho=SimpleNamespace(fonte="pergunta", inicio=25, fim=40, texto="qual a taxa")),
+        ],
+    )
+    assert _checar_modo_relacao_estrutural(bp_indep, anot_sem_ini, CONFIG_VALIDACAO_PILOTO) == "CONECTIVO_EXPLICITO_AUSENTE"
+
+    # 1.2: Colisão MS (Ministério da Saúde vs Mato Grosso do Sul) e SE:
+    bp_clar_1 = BlueprintExemploV7(
+        blueprint_id="bp_clar_1",
+        papel="dev_interno",
+        familia_id="f_cl",
+        raiz_id="r_cl",
+        template_id="tpl_cl",
+        cenario_canonico_id="cen_cl",
+        decisao_indice="clarificar",
+        aridade=1,
+        topologia="unico",
+        estilo="formal_gestor",
+        canal="chat",
+        densidade_slots="media",
+        data_referencia="2024-03-01",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao=None,
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="clarificar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={}),
+        ],
+    )
+    comp_clar = SimpleNamespace(id="c0", decisao="clarificar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=20, texto="dados"))
+    for ok_ms in (
+        "segundo o manual do MS em 2024?",
+        "conforme boletim do MS?",
+        "dados do MS sobre arboviroses?",
+        "orientação do Ministério da Saúde (MS)?",
+    ):
+        err_ok = _checar_clarificar_ausencia(
+            bp_clar_1, comp_clar, {"slot_ausente_ou_ambiguo": "local"}, CONFIG_VALIDACAO_PILOTO,
+            SimpleNamespace(entrada=SimpleNamespace(pergunta=ok_ms, historico=[])),
+        )
+        assert err_ok is None, ok_ms
+    for leak_uf in ("casos de dengue no MS?", "quais os dados de dengue no MS?", "casos de dengue em SP?"):
+        err_leak = _checar_clarificar_ausencia(
+            bp_clar_1, comp_clar, {"slot_ausente_ou_ambiguo": "local"}, CONFIG_VALIDACAO_PILOTO,
+            SimpleNamespace(entrada=SimpleNamespace(pergunta=leak_uf, historico=[])),
+        )
+        assert err_leak == "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR", leak_uf
+
+    assert _uf_presente_raw("MS", "qual a incidência no MS em 2023") is True
+    assert _uf_presente_raw("MS", "dengue MS 2023") is True
+    assert _uf_presente_raw("MS", "segundo o MS as diretrizes") is False
+    assert _uf_presente_raw("MS", "manual do MS") is False
+    assert _uf_presente_raw("SE", "na SE: 05 de 2024") is False
+
+    # 1.3: _RE_SE_NUMEROS com hífen/travessão, SEs e 'até a'
+    for ok_se in ("SE 05-08 de 2024", "SE 05–08 de 2024", "SEs 05 a 08 de 2024", "da SE 05 até a 08 de 2024"):
+        assert _checar_se_faixa_slot("se 05 a 08", _normalizar_frase(ok_se)) is True, ok_se
+    assert _checar_se_faixa_slot("se 05 a 08", _normalizar_frase("SE 05 em 2023")) is False
+
+    # 1.4 & 1.5: clarificar ordem reversa catafórica e localidade_ambigua
+    bp_rev_clar = BlueprintExemploV7(
+        blueprint_id="bp_rev_clar",
+        papel="dev_interno",
+        familia_id="f_rc",
+        raiz_id="r_rc",
+        template_id="tpl_rc",
+        cenario_canonico_id="cen_rc",
+        decisao_indice="clarificar",
+        aridade=2,
+        topologia="linear",
+        estilo="formal_gestor",
+        canal="chat",
+        densidade_slots="media",
+        data_referencia="2024-03-01",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao="explicita",
+        eh_ordem_reversa=True,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(
+                id="c0", decisao="clarificar", depende_de=[], ordem_discurso=1, tem_anafora=False,
+                slots={
+                    "tipo_ambiguidade": "lexical",
+                    "motivo_ambiguo": "localidade_ambigua",
+                    "slot_ausente_ou_ambiguo": "local",
+                    "agravo": "dengue",
+                    "periodo_canonico": {"formato": "mes_isolado", "inicio": "2024-02-01", "fim": "2024-02-29", "texto": "fevereiro de 2024"},
+                },
+            ),
+            BlueprintComponenteV7(
+                id="c1", decisao="executar", depende_de=["c0"], ordem_discurso=0, tem_anafora=True,
+                slots={
+                    "agravo": "dengue",
+                    "metrica": "total absoluto de notificações",
+                    "periodo_canonico": {"formato": "mes_isolado", "inicio": "2024-02-01", "fim": "2024-02-29", "texto": "fevereiro de 2024"},
+                },
+            ),
+        ],
+    )
+    anot_rev_ok = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="em fevereiro de 2024 informe notificações de dengue e como anda a dengue por aqui?", historico=[]),
+        componentes=[
+            SimpleNamespace(id="c1", decisao="executar", depende_de=["c0"], trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=55, texto="em fevereiro de 2024 informe notificações de dengue")),
+            SimpleNamespace(id="c0", decisao="clarificar", depende_de=[], trecho=SimpleNamespace(fonte="pergunta", inicio=58, fim=85, texto="como anda a dengue por aqui")),
+        ],
+    )
+    assert _checar_slots_pos_llm(bp_rev_clar, anot_rev_ok, CONFIG_VALIDACAO_PILOTO) is None
+
+    anot_loc_amb_vaz = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="em fevereiro de 2024 informe notificações de dengue e como anda a dengue em São Luís?", historico=[]),
+        componentes=[
+            SimpleNamespace(id="c1", decisao="executar", depende_de=["c0"], trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=55, texto="em fevereiro de 2024 informe notificações de dengue")),
+            SimpleNamespace(id="c0", decisao="clarificar", depende_de=[], trecho=SimpleNamespace(fonte="pergunta", inicio=58, fim=89, texto="como anda a dengue em São Luís")),
+        ],
+    )
+    assert _checar_slots_pos_llm(bp_rev_clar, anot_loc_amb_vaz, CONFIG_VALIDACAO_PILOTO) == "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
+
+    # cache.py: anotação parcial não levanta AttributeError/KeyError e diagnóstico modelo_divergente é determinístico
+    assert _reconstruir_pergunta_marcada({"entrada": None, "componentes": None}) == ""
+    assert _reconstruir_pergunta_marcada({"entrada": {"pergunta": "abc"}, "componentes": [{"trecho": {"fonte": "pergunta"}}]}) == ""
+
+    p_hash = calcular_prompt_hash_instrucoes()
+    bp_cache = BlueprintExemploV7(
+        blueprint_id="bp_c0", papel="dev_interno", familia_id="fc", raiz_id="rc",
+        template_id="tc", cenario_canonico_id="cc", decisao_indice="fora_escopo",
+        aridade=1, topologia="unico", estilo="formal_gestor", canal="chat",
+        densidade_slots="minima", data_referencia="2024-01-01", tem_preambulo=False,
+        tem_historico=False, modo_relacao=None, eh_ordem_reversa=False,
+        par_minimo_id=None, origem_dado="sintetico",
+        componentes=[BlueprintComponenteV7(id="c0", decisao="fora_escopo", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"motivo_fora_escopo": "suporte_ti_acesso"})],
+    )
+    reg_bom = {
+        "blueprint_id": "bp_c0",
+        "spec_hash": bp_cache.spec_hash(),
+        "prompt_hash": p_hash,
+        "model_id": "m-certo",
+        "anotacao": {"entrada": {"pergunta": "Quero resetar minha senha de acesso?", "historico": []}, "componentes": [{"id": "c0", "trecho": {"fonte": "pergunta", "inicio": 0, "fim": 35, "texto": "Quero resetar minha senha de acesso"}}]},
+    }
+    reg_outro = {**reg_bom, "model_id": "m-outro"}
+    reg_mal = {"blueprint_id": "bp_c0", "spec_hash": bp_cache.spec_hash(), "prompt_hash": p_hash, "model_id": "m-certo", "anotacao": {"entrada": None, "componentes": None}}
+    c1 = tmp_path / "c1.jsonl"
+    c2 = tmp_path / "c2.jsonl"
+    c1.write_text("\n".join(json.dumps(r) for r in (reg_bom, reg_outro)) + "\n", encoding="utf-8")
+    c2.write_text("\n".join(json.dumps(r) for r in (reg_outro, reg_bom)) + "\n", encoding="utf-8")
+    _, d1 = carregar_cache_realizacoes_com_diagnostico(c1, mapa_blueprints={"bp_c0": bp_cache}, model_id="m-certo")
+    _, d2 = carregar_cache_realizacoes_com_diagnostico(c2, mapa_blueprints={"bp_c0": bp_cache}, model_id="m-certo")
+    assert d1["modelo_divergente"] == 0
+    assert d2["modelo_divergente"] == 0
+    assert d1["validos"] == 1 and d2["validos"] == 1
+
+    c3 = tmp_path / "c3.jsonl"
+    c3.write_text(json.dumps(reg_outro) + "\n", encoding="utf-8")
+    _, d3 = carregar_cache_realizacoes_com_diagnostico(c3, mapa_blueprints={"bp_c0": bp_cache}, model_id="m-certo")
+    assert d3["modelo_divergente"] == 1
+    assert d3["validos"] == 0
+
+    c_mal = tmp_path / "cmal.jsonl"
+    c_mal.write_text(json.dumps(reg_mal) + "\n", encoding="utf-8")
+    val_mal, diag_mal = carregar_cache_realizacoes_com_diagnostico(c_mal, mapa_blueprints={"bp_c0": bp_cache}, model_id="m-certo")
+    assert val_mal == {}
+    assert sum(diag_mal["revalidacao_falhou"].values()) == 1
+
+
 
 
 

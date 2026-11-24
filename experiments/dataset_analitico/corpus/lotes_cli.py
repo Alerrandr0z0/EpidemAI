@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, datetime
 import hashlib
 import json
+import os
 from pathlib import Path
+import tempfile
 from typing import Any
 
 from .auditoria_vazamento import extrair_aberturas_proibidas
@@ -25,7 +28,7 @@ from .planejador_blueprints import (
 from .realizador import (
     CONFIG_VALIDACAO_PILOTO,
     DEFAULT_MODEL_ID,
-    _processar_item_unico,
+    _avaliar_primeira_valida,
     calcular_prompt_hash_instrucoes,
     carregar_cache_realizacoes_com_diagnostico,
     montar_prompt_lote_realizacao,
@@ -123,6 +126,47 @@ def _resolver_base_blueprints(
     return todos
 
 
+def _gravar_arquivo_exclusivo_atomico(caminho: Path, conteudo: bytes) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=str(caminho.parent), prefix=f".{caminho.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(conteudo)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp_name, 0o644)
+        os.link(tmp_name, caminho)
+    finally:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+
+
+def _extrair_pergunta_cache(
+    obj: Any,
+    *,
+    prio_hash: dict[str, int],
+    model_id_cache: str | None,
+    modelos_vistos: set[str],
+) -> tuple[str, int, str] | None:
+    if not isinstance(obj, dict):
+        return None
+    bid = str(obj.get("blueprint_id", "")).strip()
+    p_h = obj.get("prompt_hash")
+    if not bid or not isinstance(p_h, str) or p_h not in prio_hash:
+        return None
+    if model_id_cache is not None and obj.get("model_id") != model_id_cache:
+        return None
+    anot = obj.get("anotacao")
+    entrada = anot.get("entrada") if isinstance(anot, dict) else None
+    perg = entrada.get("pergunta") if isinstance(entrada, dict) else None
+    if not isinstance(perg, str) or not perg.strip():
+        return None
+    modelos_vistos.add(str(obj.get("model_id", "")))
+    return bid, prio_hash[p_h], perg
+
+
 def _coletar_aberturas_cache(
     caminho_cache: Path | None,
     *,
@@ -132,22 +176,32 @@ def _coletar_aberturas_cache(
 ) -> list[str]:
     if caminho_cache is None or not caminho_cache.is_file():
         return []
-    hashes_aceitos = set(prompt_hashes_aceitos) if prompt_hashes_aceitos else {prompt_hash}
-    perguntas: list[str] = []
-    for linha in caminho_cache.read_text(encoding="utf-8").splitlines():
+    hashes_ord = list(dict.fromkeys(prompt_hashes_aceitos)) if prompt_hashes_aceitos else [prompt_hash]
+    prio_hash = {h: i for i, h in enumerate(hashes_ord)}
+    melhor_por_bid: dict[str, tuple[tuple[int, int], str]] = {}
+    modelos_vistos: set[str] = set()
+    for idx_linha, linha in enumerate(caminho_cache.read_text(encoding="utf-8").splitlines()):
         if not linha.strip():
             continue
         try:
             obj = json.loads(linha)
         except json.JSONDecodeError:
             continue
-        if obj.get("prompt_hash") not in hashes_aceitos:
+        extraido = _extrair_pergunta_cache(
+            obj, prio_hash=prio_hash, model_id_cache=model_id_cache, modelos_vistos=modelos_vistos,
+        )
+        if extraido is None:
             continue
-        if model_id_cache is not None and obj.get("model_id") != model_id_cache:
-            continue
-        perg = (obj.get("anotacao") or {}).get("entrada", {}).get("pergunta")
-        if isinstance(perg, str) and perg.strip():
-            perguntas.append(perg)
+        bid, prio, perg = extraido
+        chave = (prio, -idx_linha)
+        if bid not in melhor_por_bid or chave < melhor_por_bid[bid][0]:
+            melhor_por_bid[bid] = (chave, perg)
+    if model_id_cache is None and len(modelos_vistos) > 1:
+        print(
+            f"AVISO: _coletar_aberturas_cache encontrou múltiplos modelos {sorted(modelos_vistos)} "
+            f"em {caminho_cache}; informe --model-id-cache para filtrar.",
+        )
+    perguntas = [perg for _, perg in melhor_por_bid.values()]
     return extrair_aberturas_proibidas(perguntas) if perguntas else []
 
 
@@ -200,7 +254,6 @@ def exportar_prompt_lote(
         )
 
     prompt_bytes = prompt_txt.encode("utf-8")
-    prompt_path.write_bytes(prompt_bytes)
     prompt_sha256 = hashlib.sha256(prompt_bytes).hexdigest()
 
     meta = {
@@ -216,7 +269,13 @@ def exportar_prompt_lote(
         "aberturas_proibidas_herdadas": aberturas,
         "gerado_em": datetime.now(UTC).isoformat(),
     }
-    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    meta_bytes = (json.dumps(meta, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    _gravar_arquivo_exclusivo_atomico(prompt_path, prompt_bytes)
+    try:
+        _gravar_arquivo_exclusivo_atomico(meta_path, meta_bytes)
+    except BaseException:
+        prompt_path.unlink(missing_ok=True)
+        raise
     print(
         f"Exportado {papel} ({alvo_label}) t{tentativa}: {len(lote_alvo)} blueprints -> {prompt_path} "
         f"(sha256={prompt_sha256[:12]}...)",
@@ -287,23 +346,26 @@ def _coletar_rejeitados_detalhe(
     model_id: str,
     prompt_hash: str,
 ) -> dict[str, str]:
-    resp_por_bid = {str(r.get("blueprint_id", "")): r for r in respostas if isinstance(r, dict)}
+    respostas_por_bid: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in respostas:
+        if isinstance(r, dict):
+            respostas_por_bid[str(r.get("blueprint_id", ""))].append(r)
     rejeitados_detalhe: dict[str, str] = {}
     for bid in bp_ids:
         if bid in aprov_set:
             continue
-        resp_item = resp_por_bid.get(bid)
-        if resp_item is None:
+        candidatas = respostas_por_bid.get(bid)
+        if not candidatas:
             rejeitados_detalhe[bid] = "RESPOSTA_AUSENTE"
             continue
-        _reg, mot = _processar_item_unico(
-            resp_item,
+        reg, mot = _avaliar_primeira_valida(
+            candidatas,
             mapa_alvo[bid],
             config=CONFIG_VALIDACAO_PILOTO,
             model_id=model_id,
             prompt_hash=prompt_hash,
         )
-        rejeitados_detalhe[bid] = mot or "PAR_MINIMO_INCOMPLETO"
+        rejeitados_detalhe[bid] = "PAR_MINIMO_INCOMPLETO" if reg is not None else (mot or "ERRO")
     return rejeitados_detalhe
 
 
@@ -401,9 +463,6 @@ def processar_retorno_lote(
         "rejeitados_detalhe": rejeitados_detalhe,
         "auditado_em": datetime.now(UTC).isoformat(),
     }
-    auditoria_dir.mkdir(parents=True, exist_ok=True)
-    caminho_auditoria.write_text(json.dumps(auditoria, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
     print(f"=== Processamento {papel} ({alvo_label}) t{tentativa} ({len(bp_ids)} BPs, model={model_id}) ===")
     print(f"taxa_aprovacao={taxa:.1%} ({len(aprovados)}/{len(bp_ids)}) | passou_gate={passou_gate}")
     print(f"rejeicoes_por_estilo={telemetria.get('rejeicoes')}")
@@ -418,6 +477,14 @@ def processar_retorno_lote(
             prompt_hash=prompt_hash,
         )
         print(f"Salvo no cache: {cache_efetivo} ({len(aprovados)} itens)")
+
+    auditoria_bytes = (json.dumps(auditoria, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    try:
+        _gravar_arquivo_exclusivo_atomico(caminho_auditoria, auditoria_bytes)
+    except FileExistsError as exc:
+        raise FileExistsError(
+            f"TENTATIVA_JA_AUDITADA: {caminho_auditoria} já existe (proibida reedição in-place; gere tentativa _t{tentativa + 1}).",
+        ) from exc
     print(f"Auditoria gravada: {caminho_auditoria}")
     return auditoria
 
@@ -497,24 +564,66 @@ def exportar_prompt_round_trip(
     return caminho_saida_prompt
 
 
-def _carregar_julgamentos(caminhos_julgamentos: Sequence[Path]) -> dict[str, dict[str, Any]]:
-    julg_list: list[dict[str, Any]] = []
+def _carregar_julgamentos(
+    caminhos_julgamentos: Sequence[Path],
+    *,
+    sobrescrever_julgamentos: bool = False,
+) -> dict[str, dict[str, Any]]:
+    julg_map: dict[str, dict[str, Any]] = {}
+    duplicados: set[str] = set()
     for caminho in caminhos_julgamentos:
         dados = json.loads(caminho.read_text(encoding="utf-8"))
-        julg_list.extend(dados.get("julgamentos", []) if isinstance(dados, dict) else dados)
-    return {str(j["id"]): j for j in julg_list}
+        itens = dados.get("julgamentos", []) if isinstance(dados, dict) else dados
+        for j in itens:
+            jid = str(j["id"])
+            if jid in julg_map:
+                duplicados.add(jid)
+            julg_map[jid] = j
+    if duplicados:
+        ids_ord = sorted(duplicados)
+        if not sobrescrever_julgamentos:
+            raise ValueError(
+                f"Julgamentos duplicados entre arquivos ({len(ids_ord)} IDs, ex.: {ids_ord[:5]}); "
+                "passe --sobrescrever-julgamentos para aceitar sobrescrita na ordem dos arquivos.",
+            )
+        print(
+            f"AVISO: sobrescrevendo {len(ids_ord)} julgamento(s) duplicado(s) "
+            f"(último arquivo vence; ex.: {ids_ord[:5]}).",
+        )
+    return julg_map
+
+
+def _indexar_componentes_julgamento(
+    julg: dict[str, Any],
+) -> tuple[dict[str, dict[str, Any]] | None, list[str]]:
+    comps_raw = julg.get("componentes", [])
+    if not isinstance(comps_raw, list):
+        return None, ["componentes do julgamento nao e lista"]
+    mapa: dict[str, dict[str, Any]] = {}
+    for comp_j in comps_raw:
+        if not isinstance(comp_j, dict) or not comp_j.get("id"):
+            return None, ["componente invalido ou sem id no julgamento"]
+        cid = str(comp_j["id"])
+        if cid in mapa:
+            return None, [f"{cid} duplicado no julgamento"]
+        mapa[cid] = comp_j
+    return mapa, []
 
 
 def _inspecionar_acordo_item(
     anot: dict[str, Any],
     julg: dict[str, Any],
 ) -> tuple[bool, bool, list[str]]:
-    j_comps = {c["id"]: c for c in julg.get("componentes", [])}
-    item_ok_dec = True
-    item_ok_dep = True
-    erros_item: list[str] = []
+    j_comps, erros_idx = _indexar_componentes_julgamento(julg)
+    if j_comps is None:
+        return False, False, erros_idx
+    ids_ouro = {str(comp["id"]) for comp in anot["componentes"]}
+    extras = sorted(set(j_comps) - ids_ouro)
+    item_ok_dec = not extras
+    item_ok_dep = not extras
+    erros_item: list[str] = [f"componentes extras no julgamento: {extras}"] if extras else []
     for comp in anot["componentes"]:
-        cid = comp["id"]
+        cid = str(comp["id"])
         jc = j_comps.get(cid)
         if not jc:
             erros_item.append(f"{cid} ausente no julgamento")
@@ -526,7 +635,12 @@ def _inspecionar_acordo_item(
         if dec_prev != dec_ouro:
             item_ok_dec = False
             erros_item.append(f"{cid} decisao ouro={dec_ouro} vs prev={dec_prev}")
-        dep_prev = {str(d) for d in jc.get("depende_de", [])}
+        dep_raw = jc.get("depende_de", [])
+        if not isinstance(dep_raw, list):
+            item_ok_dep = False
+            erros_item.append(f"{cid} depende_de invalido no julgamento")
+            continue
+        dep_prev = {str(d) for d in dep_raw}
         dep_ouro = {str(d) for d in comp["depende_de"]}
         if dep_prev != dep_ouro:
             item_ok_dep = False
@@ -580,6 +694,7 @@ def auditar_round_trip(
     prompt_hashes_aceitos: list[str] | None = None,
     judge_model_id: str | None = None,
     proveniencia_tier2: str | None = None,
+    sobrescrever_julgamentos: bool = False,
     idx_lote: int | None = None,
     ids_csv: str | None = None,
     tamanho_lote: int = TAMANHO_LOTE_PADRAO,
@@ -603,7 +718,12 @@ def auditar_round_trip(
         quantidade_auxiliar=quantidade_auxiliar,
         blueprints=blueprints,
     )
-    julg_map = _carregar_julgamentos(caminhos_julgamentos)
+    if not registros:
+        raise ValueError(f"Nenhum registro válido em {cache_efetivo} para auditar RT (diag={diag})")
+    julg_map = _carregar_julgamentos(
+        caminhos_julgamentos,
+        sobrescrever_julgamentos=sobrescrever_julgamentos,
+    )
     aprov_rt, quar_rt, res_rt = avaliar_round_trip_nivel2(
         registros,
         julg_map,
@@ -676,7 +796,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     p_proc.add_argument("--respostas", type=Path, required=True)
     p_proc.add_argument("--worker-id", type=str, required=True)
     p_proc.add_argument("--cache", type=Path, default=None)
-    p_proc.add_argument("--model-id", type=str, default=DEFAULT_MODEL_ID)
+    p_proc.add_argument("--model-id", type=str, required=True)
     p_proc.add_argument("--gate-min-taxa", type=float, default=0.85)
     p_proc.add_argument("--auditoria-dir", type=Path, default=SAIDA_SCRATCH_PADRAO)
     p_proc.add_argument("--tag", type=str, default="")
@@ -685,17 +805,18 @@ def _construir_parser() -> argparse.ArgumentParser:
     _adicionar_args_origem(p_rt_exp)
     p_rt_exp.add_argument("--saida", type=Path, required=True)
     p_rt_exp.add_argument("--cache", type=Path, default=None)
-    p_rt_exp.add_argument("--model-id", type=str, default=DEFAULT_MODEL_ID)
+    p_rt_exp.add_argument("--model-id", type=str, required=True)
     p_rt_exp.add_argument("--prompt-hashes-aceitos", type=str, default=None)
 
     p_rt_aud = subparsers.add_parser("auditar-rt", help="Audita estritamente julgamentos de Round-Trip (Tier 2)")
     _adicionar_args_origem(p_rt_aud)
     p_rt_aud.add_argument("--julgamentos", type=Path, nargs="+", required=True)
     p_rt_aud.add_argument("--cache", type=Path, default=None)
-    p_rt_aud.add_argument("--model-id", type=str, default=DEFAULT_MODEL_ID)
+    p_rt_aud.add_argument("--model-id", type=str, required=True)
     p_rt_aud.add_argument("--prompt-hashes-aceitos", type=str, default=None)
-    p_rt_aud.add_argument("--judge-model-id", type=str, default=None)
-    p_rt_aud.add_argument("--proveniencia-tier2", type=str, default=None)
+    p_rt_aud.add_argument("--judge-model-id", type=str, required=True)
+    p_rt_aud.add_argument("--proveniencia-tier2", type=str, required=True)
+    p_rt_aud.add_argument("--sobrescrever-julgamentos", action="store_true")
     p_rt_aud.add_argument("--saida", type=Path, default=SAIDA_SCRATCH_PADRAO / "resultado_round_trip.json")
     return parser
 
@@ -760,6 +881,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         prompt_hashes_aceitos=hashes_aceitos,
         judge_model_id=args.judge_model_id,
         proveniencia_tier2=args.proveniencia_tier2,
+        sobrescrever_julgamentos=args.sobrescrever_julgamentos,
         idx_lote=args.lote,
         ids_csv=args.ids,
         tamanho_lote=args.tamanho_lote,

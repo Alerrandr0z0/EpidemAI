@@ -24,6 +24,7 @@ from ..recursos import (
     SUBGRUPOS_CATALOGO,
     detectar_qualquer_local_texto,
     detectar_vazamento_local_texto,
+    eh_ms_institucional,
 )
 from ..tempo_canonico import validar_datas_texto_envelope
 from .prompts import (
@@ -184,8 +185,9 @@ _RE_SUBGRUPO_FORTE = re.compile(
 
 _UFS_EXCETO_SE = "AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RJ|RN|RO|RR|RS|SC|SP|TO"
 _RE_UF_SIGLA_CONTEXTO = re.compile(
-    rf"(?:\b(?i:em|no|na|nos|nas|de|do|da|para|pra)\s+|/)(?:(?:{_UFS_EXCETO_SE})\b|SE\b(?!\s*[-/]?\s*0*\d{{1,2}}\b))",
+    rf"(?:\b(?i:em|no|na|nos|nas|de|do|da|para|pra)\s+|/)((?:{_UFS_EXCETO_SE})\b|SE\b(?!\s*[-/:]?\s*0*\d{{1,2}}\b))",
 )
+_RE_PA_PRONTO_ATENDIMENTO = re.compile(r"\bpronto[\s\-]?atendimento\s*\(\s*$", flags=re.IGNORECASE)
 _RE_ESTADO_NOME = re.compile(
     r"\b(?:acre|alagoas|amapa|amazonas|bahia|ceara|distrito federal|espirito santo|goias|maranhao|"
     r"mato grosso(?: do sul)?|minas gerais|paraiba|parana|pernambuco|piaui|rio de janeiro|"
@@ -195,7 +197,7 @@ _RE_PARA_ESTADO = re.compile(r"\bPará\b")
 
 _RE_PERIODO_EXPLICITO_CLAR = re.compile(
     r"\b20\d{2}\b"
-    r"|\b(?:SE|semanas?\s+epidemiol[oó]gicas?)\s*0*\d{1,2}\b"
+    r"|\b(?:SEs?|semanas?\s+epidemiol[oó]gicas?)\s*0*\d{1,2}\b"
     r"|\b\d{1,2}/\d{1,2}/\d{2,4}\b"
     r"|(?:\bdia\s+|\b(?:em|desde|at[eé]|entre|de|a)\s+)\d{1,2}/\d{1,2}\b(?!\s+(?:d[oa]s?)\b)(?!/)"
     r"|\b(?:em|de|desde|at[eé]|durante|para|no\s+m[eê]s\s+de)\s+(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b"
@@ -209,7 +211,7 @@ _RE_PERIODO_RELATIVO_CLAR = re.compile(
     r"|(?:mes|ano|semana|trimestre|semestre)\s+passad[oa]|(?:este|esse|neste|nesse)\s+(?:mes|ano|trimestre|semestre))\b",
 )
 _RE_TEMPO_PRESENCA = re.compile(
-    r"\b(?:20\d{2}|se \d{1,2}|semanas? epidemiologicas?|semanas?|meses|janeiro|fevereiro|marco|abril|maio|junho|julho|"
+    r"\b(?:20\d{2}|ses? \d{1,2}|semanas? epidemiologicas?|semanas?|meses|janeiro|fevereiro|marco|abril|maio|junho|julho|"
     r"agosto|setembro|outubro|novembro|dezembro|trimestre|semestre|bimestre|quadrimestre|ultim[oa]s?|passad[oa]s?|"
     r"ano anterior|anterior|corrente|atual|hoje|ontem)\b",
 )
@@ -242,8 +244,8 @@ _ORDINAIS_TEXTO: dict[int, tuple[str, ...]] = {
     4: ("4", "4o", "quarto", "q4"),
 }
 _RE_SE_NUMEROS = re.compile(
-    r"\b(?:se|semanas?(?:\s+epidemiologicas?)?)\s*0*(\d{1,2})"
-    r"(?:\s*(?:a|e|ate|as?)\s*(?:(?:se|semanas?(?:\s+epidemiologicas?)?)\s*)?0*(\d{1,2}))?\b",
+    r"\b(?:ses?|semanas?(?:\s+epidemiologicas?)?)\s*0*(\d{1,2})"
+    r"(?:\s*(?:ate\s+as?|a|e|ate|as?)?\s*(?:(?:ses?|semanas?(?:\s+epidemiologicas?)?)\s*)?0*(\d{1,2}))?\b",
 )
 _MAPA_ORDINAIS_NORMA: dict[str, int] = {
     tok: num for num, toks in _ORDINAIS_TEXTO.items() for tok in toks
@@ -459,7 +461,7 @@ def _checar_coordenacao_explicita_independentes(anotacao: Any) -> str | None:
     norm = _normalizar_frase(str(anotacao.entrada.pergunta))
     if any(r.search(norm) for r in _RE_MARCADORES_COORDENACAO_FORTES):
         return None
-    for gap in _intervalos_entre_componentes(anotacao):
+    for gap in _intervalos_entre_componentes(anotacao) or ():
         if not gap.strip():
             continue
         gap_norm = _normalizar_frase(gap)
@@ -543,15 +545,41 @@ def _nomes_local_obrigatorios(slots: dict[str, Any]) -> tuple[list[list[str]], s
     return [[_normalizar_frase(_sem_uf(local))]], None
 
 
+def _eh_pa_pronto_atendimento(texto: str, pos_uf: int) -> bool:
+    janela = texto[max(0, pos_uf - 45) : pos_uf]
+    return bool(_RE_PA_PRONTO_ATENDIMENTO.search(janela))
+
+
+def _uf_guarda_falsa(uf_upper: str, raw: str, pos_uf: int) -> bool:
+    if uf_upper == "MS":
+        return eh_ms_institucional(raw, pos_uf)
+    if uf_upper == "PA":
+        return _eh_pa_pronto_atendimento(raw, pos_uf)
+    return False
+
+
+def _tem_uf_sigla_contexto(raw: str) -> bool:
+    for m in _RE_UF_SIGLA_CONTEXTO.finditer(raw):
+        uf = m.group(1)
+        if not _uf_guarda_falsa(uf, raw, m.start(1)):
+            return True
+    return False
+
+
 def _uf_presente_raw(uf_upper: str, raw: str) -> bool:
-    pos_guard = r"(?!\s*[-/]?\s*0*\d{1,2}\b)" if uf_upper == "SE" else ""
+    pos_guard = r"(?!\s*[-/:]?\s*0*\d{1,2}\b)" if uf_upper == "SE" else ""
+    uf_esc = re.escape(uf_upper)
     padrao_ctx = (
         rf"(?:(?<![A-Za-zÀ-ÿ])(?i:em|no|na|nos|nas|de|do|da|para|pra)\s+|/|\(|,\s*"
         rf"|\b(?i:estado)\s+(?:(?i:de|do|da)\s+)?|\b(?i:uf)\s+)"
-        rf"{re.escape(uf_upper)}(?![A-Za-zÀ-ÿ0-9]){pos_guard}"
+        rf"({uf_esc})(?![A-Za-zÀ-ÿ0-9]){pos_guard}"
     )
-    padrao_isolado = rf"(?<![A-Za-zÀ-ÿ0-9\-]){re.escape(uf_upper)}(?![A-Za-zÀ-ÿ0-9]){pos_guard}"
-    return bool(re.search(padrao_ctx, raw) or re.search(padrao_isolado, raw))
+    padrao_isolado = rf"(?<![A-Za-zÀ-ÿ0-9\-])({uf_esc})(?![A-Za-zÀ-ÿ0-9]){pos_guard}"
+    for pat in (padrao_ctx, padrao_isolado):
+        for m in re.finditer(pat, raw):
+            if not _uf_guarda_falsa(uf_upper, raw, m.start(1)):
+                return True
+    return False
 
 
 def _checar_local_presente(slots: dict[str, Any], raw: str, norm: str) -> bool:
@@ -895,7 +923,7 @@ def _checar_clarificar_ausencia(
         "agravo": lambda: _texto_menciona_algum_agravo(raw),
         "local": lambda: bool(
             _RE_ESTADO_NOME.search(norm)
-            or _RE_UF_SIGLA_CONTEXTO.search(raw)
+            or _tem_uf_sigla_contexto(raw)
             or _RE_PARA_ESTADO.search(raw)
             or detectar_qualquer_local_texto(raw) is not None
         ),
@@ -934,6 +962,41 @@ def _checar_fidelidade_agravo_componente(
     return None
 
 
+def _checar_clarificar_componente(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    slots: dict[str, Any],
+    herdados: set[str],
+    config: ConfigValidacaoRealizacao,
+    anotacao: Any,
+) -> str | None:
+    tipo_amb = slots.get("tipo_ambiguidade")
+    mot_amb = slots.get("motivo_ambiguo")
+    checar_aus = tipo_amb == "ausencia_slot" or mot_amb in {
+        "localidade_ambigua",
+        "referente_local_sem_ancora",
+        "referente_agravo_sem_ancora",
+        "referente_periodo_sem_ancora",
+    }
+    if config.checar_ausencia_slots_clarificar and checar_aus:
+        erro = _checar_clarificar_ausencia(bp, comp, slots, config, anotacao)
+        if erro is not None:
+            return erro
+    if (
+        config.checar_fidelidade_periodo
+        and slots.get("slot_ausente_ou_ambiguo") != "periodo"
+        and "periodo" not in herdados
+        and isinstance(slots.get("periodo_canonico"), dict)
+    ):
+        raw_c, norm_c = _escopo_componente(bp, comp, anotacao)
+        if (
+            not _periodo_compativel_com_slot(slots["periodo_canonico"], raw_c, norm_c)
+            and not _slot_ja_introduzido_catafora_reversa(bp, comp, "periodo", slots, anotacao)
+        ):
+            return "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
+    return None
+
+
 def _checar_slots_pos_llm(
     bp: BlueprintExemploV7,
     anotacao: Any,
@@ -952,26 +1015,9 @@ def _checar_slots_pos_llm(
             if erro is not None:
                 return erro
         elif comp.decisao == "clarificar":
-            tipo_amb = slots.get("tipo_ambiguidade")
-            mot_amb = slots.get("motivo_ambiguo")
-            checar_aus = tipo_amb == "ausencia_slot" or mot_amb in {
-                "referente_local_sem_ancora",
-                "referente_agravo_sem_ancora",
-                "referente_periodo_sem_ancora",
-            }
-            if config.checar_ausencia_slots_clarificar and checar_aus:
-                erro = _checar_clarificar_ausencia(bp, comp, slots, config, anotacao)
-                if erro is not None:
-                    return erro
-            if (
-                config.checar_fidelidade_periodo
-                and slots.get("slot_ausente_ou_ambiguo") != "periodo"
-                and "periodo" not in herdados
-                and isinstance(slots.get("periodo_canonico"), dict)
-            ):
-                raw_c, norm_c = _escopo_componente(bp, comp, anotacao)
-                if not _periodo_compativel_com_slot(slots["periodo_canonico"], raw_c, norm_c):
-                    return "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
+            erro_clar = _checar_clarificar_componente(bp, comp, slots, herdados, config, anotacao)
+            if erro_clar is not None:
+                return erro_clar
     return None
 
 

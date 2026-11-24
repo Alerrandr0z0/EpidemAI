@@ -1050,3 +1050,49 @@ def test_detectar_vazamento_local_respeita_fronteira_de_pontuacao() -> None:
     assert detectar_vazamento_local_texto("Avaliação boa. Viagem para Juazeiro.", "dev_cal_limiares") is not None
 
 
+def test_localidades_siglas_prop_uf_isolada_contiguidade_e_hifen_apostrofo() -> None:
+    from dataset_analitico.corpus.recursos import detectar_qualquer_local_texto
+    from dataset_analitico.corpus.recursos.localidades import (
+        _RE_BAIRRO_MUN_PAR,
+        _RE_MUN_UF,
+        _detectar_mun_uf_proibido,
+    )
+
+    # 1.1: Sem mascaramento espúrio por siglas_prop ("se" em reserva_confirmatoria) ou SE 05
+    assert detectar_vazamento_local_texto("casos em Salvador se confirmam", "reserva_confirmatoria") is not None
+    assert detectar_vazamento_local_texto("dengue em Recife SE 05", "reserva_confirmatoria") is not None
+    assert detectar_vazamento_local_texto("óbitos em Curitiba. Se houver aumento", "reserva_confirmatoria") is not None
+    assert detectar_vazamento_local_texto("casos em Salvador/SE", "reserva_confirmatoria") == "salvador"
+    # Casos legítimos seguem permitidos
+    assert detectar_vazamento_local_texto("casos em Aracaju/SE", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("casos em Aracaju/SE 2024", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("casos em Traipu, AL, na SE 33", "dev_interno") is None
+
+    # 1.2: Sigla isolada de UF de outros papéis detectada + guarda institucional MS
+    assert detectar_vazamento_local_texto("taxa de dengue em SP na SE 10 de 2025", "reserva_confirmatoria") == "SP"
+    assert detectar_vazamento_local_texto("óbitos no RJ", "reserva_confirmatoria") == "RJ"
+    assert detectar_vazamento_local_texto("casos em Campinas (SP)", "reserva_confirmatoria") == "SP"
+    assert detectar_vazamento_local_texto("incidência no MS", "reserva_confirmatoria") == "MS"
+    assert detectar_vazamento_local_texto("segundo o manual do MS em 2024", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("diretriz do guia de vigilância do MS", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("Ministério da Saúde (MS) orienta", "reserva_confirmatoria") is None
+    assert detectar_qualquer_local_texto("manual do MS") is None
+    assert detectar_qualquer_local_texto("taxa em SP") == "SP"
+
+    # 1.3: Pontuação interna impede falso positivo em n-grama e contexto locativo
+    assert detectar_vazamento_local_texto("casos em Campo? Grande aumento", "treino") is None
+    assert detectar_vazamento_local_texto("casos em Belo? Horizonte amplo", "dev_interno") is None
+    assert detectar_vazamento_local_texto("no bairro Porto? Seguro afirmar", "dev_interno") != "bairro porto seguro"
+    assert detectar_vazamento_local_texto("O que mudou na cidade? Saúde pública", "treino") is None
+
+    # 1.4: Hífen/apóstrofo em Mun/UF e bloqueio de corte espúrio por 'de' em bairro composto
+    assert _RE_MUN_UF.findall("casos em Machadinho D'Oeste/RO") == [("casos em Machadinho D'Oeste", "RO")]
+    assert _RE_MUN_UF.findall("casos em Xique-Xique/BA") == [("casos em Xique-Xique", "BA")]
+    assert _detectar_mun_uf_proibido(
+        "casos em Machadinho D'Oeste/RO",
+        frozenset({"ro"}),
+        {"ro": frozenset({"machadinho d oeste"})},
+    ) == "machadinho d oeste/RO"
+    assert _RE_BAIRRO_MUN_PAR.findall("no bairro Alto de Pinheiros") == []
+
+

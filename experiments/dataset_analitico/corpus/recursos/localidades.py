@@ -69,11 +69,24 @@ _BAIRROS_GENERICOS_EXIGEM_PREFIXO: frozenset[str] = frozenset({
     "brasil", "hospital", "norte", "sul", "leste", "oeste", "republica",
 })
 _RE_TOKEN_LOCAL = re.compile(r"[A-Za-zÀ-ÿ0-9]+")
-_RE_MUN_UF = re.compile(r"([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){0,6})\s*/\s*([A-Za-z]{2})\b")
+_RE_MUN_UF = re.compile(r"([A-Za-zÀ-ÿ]+(?:[\s\-'’]+[A-Za-zÀ-ÿ]+){0,7})\s*/\s*([A-Za-z]{2})\b")
 _RE_BAIRRO_MUN_PAR = re.compile(
-    r"\bbairro\s+([A-Za-zÀ-ÿ0-9]+(?:\s+[A-Za-zÀ-ÿ0-9]+){0,4})\s*"
-    r"(?:,?\s*(?:em|no|na|de)\s+|\(\s*)([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){0,4})(?:\s*/\s*([A-Za-z]{2}))?",
+    r"\bbairro\s+([A-Za-zÀ-ÿ0-9]+(?:[\s\-'’]+[A-Za-zÀ-ÿ0-9]+){0,4})\s*"
+    r"(?:,?\s*(?:em|no|na)\s+|\(\s*)([A-Za-zÀ-ÿ]+(?:[\s\-'’]+[A-Za-zÀ-ÿ]+){0,4})(?:\s*/\s*([A-Za-z]{2}))?",
     flags=re.IGNORECASE,
+)
+_RE_UF_SIGLA_ISOLADA = re.compile(
+    r"(?:(?<![A-Za-zÀ-ÿ])(?i:em|no|na|nos|nas|de|do|da|para|pra)\s+|,\s*|/\s*)([A-Z]{2})(?![A-Za-zÀ-ÿ0-9])"
+    r"|\(\s*([A-Z]{2})\s*\)",
+)
+_RE_SE_SEMANA_POS = re.compile(r"\s*[-/:]?\s*0*\d{1,2}\b")
+_RE_MS_INST_DOC = re.compile(
+    r"(?:\b(?:ministerio\s+da\s+saude|guia|manual|manuais|boletim|boletins|"
+    r"nota(?:\s+tecnica)?|notas(?:\s+tecnicas)?|portarias?|protocolos?|diretriz(?:es)?|"
+    r"orientac(?:ao|oes)|recomendac(?:ao|oes)|normas?|normativ[oa]s?|criterios?|"
+    r"definicoes|definicao|fluxogramas?|calendarios?|publicac(?:ao|oes)|documentos?|"
+    r"fichas?|oficios?|informes?)\b[^.,;?!:\n]{0,45}(?:\b(?:d[oa]s?|n[oa]s?|pel[oa]s?)\s+|\(\s*)$"
+    r"|\b(?:dados\s+d[oa]|segundo(?:\s+o)?|conforme(?:\s+o)?|pelo|fonte(?:\s+o)?)\s+$)",
 )
 
 
@@ -399,6 +412,13 @@ def _indice_vazamento_papel(papel: str) -> dict[str, Any]:
     }
 
 
+def eh_ms_institucional(texto: str, pos_uf: int) -> bool:
+    """Retorna True quando ``MS`` em ``pos_uf`` refere-se ao Ministério da Saúde."""
+    janela = texto[max(0, pos_uf - 70) : pos_uf]
+    oracao = re.split(r"[.,;?!:\n]", janela)[-1]
+    return bool(_RE_MS_INST_DOC.search(_sem_acentos_lower(oracao)))
+
+
 def _detectar_mun_uf_proibido(
     txt_nfc: str,
     siglas_outros: frozenset[str],
@@ -431,6 +451,23 @@ def _detectar_par_bairro_mun_proibido(
             ch_m = " ".join(toks_m[:j])
             if (ch_b, ch_m) in pares_bm_outros:
                 return f"bairro {ch_b}, em {ch_m}"
+    return None
+
+
+def _detectar_uf_sigla_proibida(
+    txt_nfc: str,
+    siglas_outros: frozenset[str],
+) -> str | None:
+    for m in _RE_UF_SIGLA_ISOLADA.finditer(txt_nfc):
+        grupo = 1 if m.group(1) is not None else 2
+        uf = m.group(grupo)
+        if uf.lower() not in siglas_outros:
+            continue
+        if uf == "SE" and _RE_SE_SEMANA_POS.match(txt_nfc[m.end(grupo) :]):
+            continue
+        if uf == "MS" and eh_ms_institucional(txt_nfc, m.start(grupo)):
+            continue
+        return uf
     return None
 
 
@@ -498,6 +535,33 @@ def _span_eh_par_bm_valido(
     return False
 
 
+def _span_eh_mun_uf_valido(
+    i: int,
+    k: int,
+    tokens: list[str],
+    toks_raw: list[str],
+    seps: list[str],
+    ind: dict[str, Any],
+) -> bool:
+    if k < 2:
+        return False
+    uf_low = tokens[i + k - 1]
+    if uf_low not in ind["siglas_prop"] or not toks_raw[i + k - 1].isupper():
+        return False
+    if not _span_contiguo(seps, i, k - 1) or seps[i + k - 2].strip() not in {"/", ",", "-", "–", "("}:
+        return False
+    if " ".join(tokens[i : i + k - 1]) not in ind["muns_por_uf"].get(uf_low, frozenset()):
+        return False
+    if (
+        uf_low == "se"
+        and i + k < len(toks_raw)
+        and seps[i + k - 1].strip() in {"", "-", "/", ":"}
+        and re.fullmatch(r"0*\d{1,2}", toks_raw[i + k])
+    ):
+        return False
+    return True
+
+
 def _span_eh_local_valido(
     i: int,
     k: int,
@@ -508,9 +572,11 @@ def _span_eh_local_valido(
     frases_permitidas: frozenset[str],
 ) -> bool:
     sub = " ".join(tokens[i : i + k])
-    if sub in frases_permitidas or sub in ind["ufs_prop"]:
+    if sub in frases_permitidas:
         return True
-    if k >= 2 and tokens[i + k - 1] in ind["siglas_prop"] and " ".join(tokens[i : i + k - 1]) in ind["muns_todos"]:
+    if sub in ind["ufs_prop"] and _span_contiguo(seps, i, k):
+        return True
+    if _span_eh_mun_uf_valido(i, k, tokens, toks_raw, seps, ind):
         return True
     if _prox_eh_continuacao_nome_proprio(i, k, toks_raw, tokens, seps):
         return False
@@ -540,10 +606,21 @@ def _marcar_mascara_permitida(
     return masc
 
 
-def _eh_contexto_locativo_geral(i: int, toks_norm: list[str], preps: frozenset[str]) -> bool:
-    if i > 0 and toks_norm[i - 1] in preps:
+def _eh_contexto_locativo_geral(
+    i: int,
+    toks_norm: list[str],
+    seps: list[str],
+    preps: frozenset[str],
+) -> bool:
+    if i > 0 and _tokens_contiguos(seps, i - 1) and toks_norm[i - 1] in preps:
         return True
-    return i > 1 and toks_norm[i - 1] == "de" and toks_norm[i - 2] in _SUBSTANTIVOS_LOCATIVOS
+    return (
+        i > 1
+        and _tokens_contiguos(seps, i - 1)
+        and _tokens_contiguos(seps, i - 2)
+        and toks_norm[i - 1] == "de"
+        and toks_norm[i - 2] in _SUBSTANTIVOS_LOCATIVOS
+    )
 
 
 def _eh_borda_nome_proprio(i: int, k: int, toks_raw: list[str], seps: list[str]) -> bool:
@@ -560,13 +637,16 @@ def _cand_uf_vazamento(
     cand: str,
     toks_raw: list[str],
     toks_norm: list[str],
+    seps: list[str],
     ufs_outros: frozenset[str],
 ) -> str | None:
     if cand not in ufs_outros:
         return None
     if cand in _PREPOSICOES_LOCATIVAS:
         tem_acento = any(ch != unicodedata.normalize("NFKD", ch) for ch in toks_raw[i : i + k])
-        title_loc = _eh_palavra_propria(toks_raw[i]) and _eh_contexto_locativo_geral(i, toks_norm, _PREPOSICOES_UF_AMBIGUA)
+        title_loc = _eh_palavra_propria(toks_raw[i]) and _eh_contexto_locativo_geral(
+            i, toks_norm, seps, _PREPOSICOES_UF_AMBIGUA,
+        )
         return cand if (tem_acento or title_loc) else None
     if k == 1 and i > 0 and toks_raw[i - 1].isdigit():
         return None
@@ -607,15 +687,17 @@ def _checar_cand_ngram(
     *,
     exigir_substantivo_em_k1_baixo: bool = False,
 ) -> str | None:
-    cand = " ".join(toks_norm[i : i + k])
-    uf_hit = _cand_uf_vazamento(i, k, cand, toks_raw, toks_norm, ind["ufs_outros"])
-    if uf_hit is not None:
-        return uf_hit
     prox_title = (i + k < len(toks_raw)) and _tokens_contiguos(seps, i + k - 1) and _eh_palavra_propria(toks_raw[i + k])
-    if k >= 2 and toks_norm[i] == "bairro":
+    if k >= 2 and toks_norm[i] == "bairro" and seps[i].strip() in {"", ":"} and _span_contiguo(seps, i + 1, k - 1):
         sub = " ".join(toks_norm[i + 1 : i + k])
         if not prox_title and (sub in ind["bairros_outros"] or sub in ind["muns_outros"]):
             return f"bairro {sub}"
+    if k >= 2 and not _span_contiguo(seps, i, k):
+        return None
+    cand = " ".join(toks_norm[i : i + k])
+    uf_hit = _cand_uf_vazamento(i, k, cand, toks_raw, toks_norm, seps, ind["ufs_outros"])
+    if uf_hit is not None:
+        return uf_hit
     eh_mun = cand in ind["muns_outros"]
     if not eh_mun and cand not in ind["bairros_outros"]:
         return None
@@ -629,8 +711,8 @@ def _checar_cand_ngram(
         k=k,
         borda_titulo=_eh_borda_nome_proprio(i, k, toks_raw, seps),
         prox_title=prox_title,
-        ctx_geral=_eh_contexto_locativo_geral(i, toks_norm, _PREPOSICOES_LOCATIVAS),
-        ctx_baixo=_eh_contexto_locativo_geral(i, toks_norm, preps_baixo),
+        ctx_geral=_eh_contexto_locativo_geral(i, toks_norm, seps, _PREPOSICOES_LOCATIVAS),
+        ctx_baixo=_eh_contexto_locativo_geral(i, toks_norm, seps, preps_baixo),
     )
 
 
@@ -651,6 +733,9 @@ def detectar_vazamento_local_texto(
     hit_bm = _detectar_par_bairro_mun_proibido(txt_nfc, ind["siglas_outros"], ind["pares_bm_outros"])
     if hit_bm is not None:
         return hit_bm
+    hit_uf = _detectar_uf_sigla_proibida(txt_nfc, ind["siglas_outros"])
+    if hit_uf is not None:
+        return hit_uf
 
     toks_raw, toks_norm, seps = _tokenizar_com_separadores(txt_nfc)
     frases = _normalizar_locais_permitidos(locais_permitidos, ind["ufs_outros"])
@@ -691,6 +776,9 @@ def detectar_qualquer_local_texto(texto: str) -> str | None:
     hit_bm = _detectar_par_bairro_mun_proibido(txt_nfc, ind["siglas_outros"], ind["pares_bm_outros"])
     if hit_bm is not None:
         return hit_bm
+    hit_uf = _detectar_uf_sigla_proibida(txt_nfc, ind["siglas_outros"])
+    if hit_uf is not None:
+        return hit_uf
 
     toks_raw, toks_norm, seps = _tokenizar_com_separadores(txt_nfc)
     n = len(toks_norm)

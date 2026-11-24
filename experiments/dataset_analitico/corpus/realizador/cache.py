@@ -197,18 +197,35 @@ def salvar_cache_realizacoes_jsonl(
     )
 
 
-def _reconstruir_pergunta_marcada(anot: dict[str, Any]) -> str:
-    perg = str(anot.get("entrada", {}).get("pergunta", ""))
+def _reconstruir_pergunta_marcada(anot: Any) -> str:
+    if not isinstance(anot, dict):
+        return ""
+    entrada = anot.get("entrada")
+    comps_raw = anot.get("componentes")
+    if not isinstance(entrada, dict) or not isinstance(comps_raw, list):
+        return ""
+    perg = entrada.get("pergunta")
+    if not isinstance(perg, str):
+        return ""
     comps_validos: list[dict[str, Any]] = []
-    for c in anot.get("componentes", []):
+    for c in comps_raw:
         if not isinstance(c, dict):
             return ""
+        cid = c.get("id")
         tr = c.get("trecho")
-        if not isinstance(tr, dict) or tr.get("fonte") != "pergunta":
+        if not isinstance(cid, str) or not cid or not isinstance(tr, dict):
+            return ""
+        if tr.get("fonte") != "pergunta":
             continue
         ini = tr.get("inicio")
         fim = tr.get("fim")
-        if not (isinstance(ini, int) and not isinstance(ini, bool) and isinstance(fim, int) and not isinstance(fim, bool)):
+        if (
+            not isinstance(ini, int)
+            or isinstance(ini, bool)
+            or not isinstance(fim, int)
+            or isinstance(fim, bool)
+            or not isinstance(tr.get("texto"), str)
+        ):
             return ""
         comps_validos.append(c)
     comps_validos.sort(key=lambda c: int(c["trecho"]["inicio"]), reverse=True)
@@ -227,11 +244,15 @@ def _reconstruir_pergunta_marcada(anot: dict[str, Any]) -> str:
 def _resposta_a_partir_de_registro(obj: dict[str, Any]) -> dict[str, Any]:
     """Reconstitui resposta do LLM preservando ``esclarecimento`` e spans válidos."""
     resp = dict(obj)
-    anot = resp.get("anotacao") or {}
+    anot_raw = resp.get("anotacao")
+    anot = anot_raw if isinstance(anot_raw, dict) else {}
+    entrada_raw = anot.get("entrada")
+    entrada = entrada_raw if isinstance(entrada_raw, dict) else {}
     if "pergunta_marcada" not in resp:
         resp["pergunta_marcada"] = _reconstruir_pergunta_marcada(anot)
     if "historico" not in resp:
-        resp["historico"] = anot.get("entrada", {}).get("historico", [])
+        hist = entrada.get("historico", [])
+        resp["historico"] = hist if isinstance(hist, list) else []
     if "esclarecimento" not in resp and anot.get("esclarecimento") is not None:
         resp["esclarecimento"] = anot["esclarecimento"]
     resp.setdefault("evidencias_citadas", [])
@@ -304,7 +325,12 @@ def carregar_cache_realizacoes_com_diagnostico(
 
     ordenadas = sorted(
         registros.values(),
-        key=lambda o: (prioridade_hash.get(str(o.get("prompt_hash", "")), len(hashes_ordenados)), str(o.get("blueprint_id", ""))),
+        key=lambda o: (
+            prioridade_hash.get(str(o.get("prompt_hash", "")), len(hashes_ordenados)),
+            0 if o.get("model_id") == m_id else 1,
+            str(o.get("blueprint_id", "")),
+            str(o.get("model_id", "")),
+        ),
     )
     falhas: Counter[str] = Counter()
     validos: dict[str, dict[str, Any]] = {}

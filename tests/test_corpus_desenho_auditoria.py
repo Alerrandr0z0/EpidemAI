@@ -334,7 +334,8 @@ def test_auditoria_vazamento_wilson_mascara_probe_e_descontaminacao() -> None:
         "Onde consulto protocolo de bloqueio vacinal em Campinas hoje?",
     ]
     aberturas = extrair_aberturas_proibidas(textos_rep, teto_proporcao=0.10, min_ocorrencias=2)
-    assert "qual o total" in aberturas
+    assert "qual o" in aberturas
+    assert "qual o total" not in aberturas
 
     def _embed_div(lista: list[str]) -> np.ndarray:
         return np.eye(len(lista), dtype=float)
@@ -384,3 +385,40 @@ def test_shortcut_probe_avalia_ultimo_comp_apenas_multi_componente() -> None:
     assert res_bias["n_itens_multi_ultimo_comp"] == 50
     assert res_bias["aprovado"] is False
     assert res_bias["acuracia_hipotese_ultimo_comp"] >= 0.80
+
+
+def test_extrair_aberturas_proibidas_ordena_por_frequencia_e_deduplica_trigramas() -> None:
+    textos: list[str] = []
+    # 21 bigramas começando por "a.." com 3 ocorrências cada (63 itens)
+    for i in range(21):
+        textos.extend([f"a{i:02d} beta gama caso {j}" for j in range(3)])
+    # Bigrama dominante começando por "q.." (10 ocorrências, todas com o mesmo trigrama)
+    textos.extend([f"Qual foi a incidência de dengue {j}?" for j in range(10)])
+    # Abaixo de min_ocorrencias=2
+    textos.append("Zika hoje em recorte único.")
+
+    proibidas = extrair_aberturas_proibidas(textos, teto_proporcao=0.02, min_ocorrencias=2)
+
+    # Tique mais frequente vem primeiro (sobrevive ao corte [:20] do prompt)
+    assert proibidas[0] == "qual foi"
+    # Trigrama coberto pelo bigrama não desperdiça vaga
+    assert "qual foi a" not in proibidas
+    assert "a00 beta gama" not in proibidas
+    # Desempate determinístico alfabético para contagens iguais
+    assert proibidas[1:4] == ["a00 beta", "a01 beta", "a02 beta"]
+    assert len(proibidas) == 22
+    # Abertura abaixo de min_ocorrencias não entra
+    assert "zika hoje" not in proibidas
+
+
+def test_extrair_aberturas_proibidas_respeita_fronteira_teto_proporcao() -> None:
+    # 2/100 == 0.02 (não supera teto_proporcao=0.02); 3/100 == 0.03 (supera)
+    textos = (
+        ["Qual a taxa de dengue?"] * 3
+        + ["Mostre os óbitos de zika."] * 2
+        + [f"item{i} unico texto" for i in range(95)]
+    )
+
+    proibidas = extrair_aberturas_proibidas(textos, teto_proporcao=0.02, min_ocorrencias=2)
+
+    assert proibidas == ["qual a"]

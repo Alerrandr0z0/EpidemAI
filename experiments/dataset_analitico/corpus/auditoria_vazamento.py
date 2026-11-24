@@ -438,26 +438,22 @@ def extrair_aberturas_proibidas(
     teto_proporcao: float = 0.02,
     min_ocorrencias: int = 2,
 ) -> list[str]:
-    """Identifica bigramas e trigramas iniciais acima de ``teto_proporcao`` para quebrar tiques de estilo."""
+    """Identifica bigramas iniciais acima de ``teto_proporcao`` em ordem de frequência decrescente."""
     if not textos:
         return []
     cont_bi: Counter[str] = Counter()
-    cont_tri: Counter[str] = Counter()
     for txt in textos:
         toks = _tokenizar_palavras(txt)
         if len(toks) >= 2:
             cont_bi[" ".join(toks[:2])] += 1
-        if len(toks) >= 3:
-            cont_tri[" ".join(toks[:3])] += 1
     total = float(len(textos))
-    proibidas: set[str] = set()
-    for gram, qtd in cont_tri.items():
-        if qtd >= min_ocorrencias and (qtd / total) > teto_proporcao:
-            proibidas.add(gram)
-    for gram, qtd in cont_bi.items():
-        if qtd >= min_ocorrencias and (qtd / total) > teto_proporcao:
-            proibidas.add(gram)
-    return sorted(proibidas)
+    proibidas = [
+        (gram, qtd)
+        for gram, qtd in cont_bi.items()
+        if qtd >= min_ocorrencias and (qtd / total) > teto_proporcao
+    ]
+    proibidas.sort(key=lambda item: (-item[1], item[0]))
+    return [gram for gram, _ in proibidas]
 
 
 def _nn_cosseno_medio(textos: list[str], *, embed_fn: Callable[[list[str]], np.ndarray] | None) -> float:
