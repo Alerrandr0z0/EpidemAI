@@ -1,25 +1,199 @@
 {
   "baseline_commit": "62d16d540411cb8f1aa04aa6f5c55d40d7e0173d",
-  "reason": "Migrações revisadas do desacoplamento entre HTTP/RAG documental e o analítico experimental. Somente os três arquivos com remoções reais de def test_/assert no diff contra main são aprovados pelos bytes completos abaixo; qualquer edição futura exige nova revisão explícita.",
-  "user_authorization": "Usuário autorizou ajuste auditado do gate para reconhecer SÓ migrações revisadas de desacoplamento, preservando proteção demais e futuras. Não autoriza apagar gate, skip adicional, mudança de baseline ou allowlist cega.",
+  "reason": "Migrações revisadas do desacoplamento HTTP/RAG e remoção dos 29 arquivos de teste exclusivos do legado SRAG/SQL desconectado na Fatia 1 do ADR-008.",
+  "user_authorization": "Usuário autorizou explicitamente (1-ok) a execução da Fatia 1 do ADR-008 em EpidemAI-arq com remoção do legado SRAG/SQL desconectado e suas suítes exclusivas, mantendo fail-closed para qualquer outro teste.",
   "entries": [
     {
       "path": "tests/test_api_analitico.py",
       "original_sha256": "8558003cc735aec8de7ff3d56ea70a9702a446aebaa96426414bfc82d7d21297",
-      "approved_sha256": "4010356bf0a0eba93abee1cee95c85544d76201327935dbb3b2a5cac86c8a34f",
-      "reviewed_tradeoffs": "Asserts HTTP que exigiam cálculo SQL local, taxas globais, filtros herdados e cartão analítico foram substituídos por CLARIFICAR/SEM_RESPOSTA, ausência de resultado inventado, confirmação externa e barreiras zero SQL/HTTP não autorizado. Erro HTTP migra de 502 analítico para 503 sanitizado com telemetria preservada. Regressões standalone do analítico permanecem; execução confirmada e catálogo externo são cobertos em tests/test_api_consultas_externas.py."
+      "approved_sha256": "9adec7b07972bcfd754c696e4e6a9735302a8952a68ccf897fc4b78dfdb63c13",
+      "reviewed_tradeoffs": "Preserva os 19 testes ativos do contrato HTTP /analitico; remove apenas 15 testes standalone do pacote legado SRAG/SQL desconectado conforme Fatia 1 do ADR-008."
     },
     {
       "path": "tests/test_integracao_nlu.py",
       "original_sha256": "35187ef748d32cfaf5db4c1e33d01e6dab9252dafbf46947b5c17862988586bd",
-      "approved_sha256": "e0ea2b6db15ef7d8064f537a68a1c60f2ee0f81e5f3b676074dab06f2f82daf1",
-      "reviewed_tradeoffs": "Fronteira HTTP substitui composição NLU interna por serviço de consultas externo: mantém uma chamada, recusa sem SQL/fallback e health independente. Único assert removido troca detail de inferência NLU indisponível para serviço de consultas indisponível. Evidência standalone informada pelo parent: 15 + 9 testes NLU intactos; não implica execução adicional nesta revisão do gate."
+      "approved_sha256": "d549ab226bece4f8ba04477b8a62373cedb8e77fca8a76c6ea6371cc16387b09",
+      "reviewed_tradeoffs": "Fronteira HTTP substitui composição NLU interna por serviço de consultas externo e contrato de anotação NLU v7 sem importar módulos SRAG/SQL legados (Fatia 1 do ADR-008)."
     },
     {
       "path": "tests/test_pipeline.py",
       "original_sha256": "5c9deb4a7b7275400fcbb0d1dc17476c212a8fee56f827a7b803c3ee16141df5",
       "approved_sha256": "aa7d1e43145fd39cabc3abe17e61cacd2dd54578f0dd14e6efcb2bd4ac8c5390",
-      "reviewed_tradeoffs": "Asserts de expansão SRAG/default clínico foram migrados explicitamente para bibliotecas: follow-up curto copia último user integral limitado, perguntas autônomas/ambíguas ficam intactas, assistant/system não fornecem âncora, tópico é None e SRAG/Mossoró não são inventados. Guard, payloads, stream e timeout permanecem protegidos. Novo tests/test_pipeline_independente.py verifica em subprocesso ausência de imports do parser/SQL analítico. Focused anterior: 33 passes nos quatro arquivos solicitados."
+      "reviewed_tradeoffs": "Asserts de expansão SRAG/default clínico migrados explicitamente para bibliotecas documentais sem imports do parser/SQL analítico legado."
+    },
+    {
+      "path": "tests/test_agregacao_selos_analiticos.py",
+      "deleted": true,
+      "original_sha256": "d96f3ef8d45a323537d3ab4af03c355b8e24b0e964896d47632b727c2ef30ae1",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_cache_conversacional_concorrencia.py",
+      "deleted": true,
+      "original_sha256": "1edbd91642fcd3958d1f358f1b89f220ae212a72945e9324d4651e84e6ba2d41",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_caracterizacao_funcoes_io.py",
+      "deleted": true,
+      "original_sha256": "e6b34aa1cfd07fb40b8f6fd7449adae2b06ceb31b0f68a7bb4fc64ea34725914",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_caracterizacao_funcoes_puras.py",
+      "deleted": true,
+      "original_sha256": "eadb5e302109d028a8798315351f769fe5a71abdb8eed87e4addb34762aa0ac9",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_cartao.py",
+      "deleted": true,
+      "original_sha256": "5bd9edade4c6631cbad8d5725a16562fbff4524f6e15b73de80503ac9e320890",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_claims_guard.py",
+      "deleted": true,
+      "original_sha256": "a163af2faca4ae4eb4a64e26218e81190f6e2d357ba58b33e3777cf4d23d6f3e",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_compilador_generico.py",
+      "deleted": true,
+      "original_sha256": "59e00f9172e6129165dcbbf91769e2cd0b76597597e2f431137a89066fe432df",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_consulta_dados.py",
+      "deleted": true,
+      "original_sha256": "9918f398181c53e89fdc1a7dea4a9b6b8268373c603bf95dd317fbdae2c5b4f0",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_db_utils.py",
+      "deleted": true,
+      "original_sha256": "cf1db61adb6f8e413877f8dc39edc447e78ceaf5e2cc9de9ac8379a902bd0544",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_estado_conversacional.py",
+      "deleted": true,
+      "original_sha256": "e42597c2394ba8c1e8446e1f1b9fff1b0882c638962112098849049f631823be",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_executor_generico.py",
+      "deleted": true,
+      "original_sha256": "e3ae7341b2dc19fe6bcf8df74be0e265300292251f9f097155ff4449db0e9d0e",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_extrasor_slots.py",
+      "deleted": true,
+      "original_sha256": "1bd7b4fd4b9f4ff92efe3a3ec618a6fc9b13125beda6ec1e99ed193b1a5b8dcc",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_fallback_analitico.py",
+      "deleted": true,
+      "original_sha256": "a7938bce84367bf661d9840e128e77957cc51e6d0bbe50088adb1a899a9afbc9",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_intencao.py",
+      "deleted": true,
+      "original_sha256": "f79fadc160e2e6c52e4636758d20ab77b0cfab6cda05ef79175caee7577b5969",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_padroes_consulta.py",
+      "deleted": true,
+      "original_sha256": "3fbc803fabfd2ca8ebf9b20a035dd1e2b5a7f7e2329d11d9b55f0b1ec9f0d4ed",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_parametrizacao_nlu.py",
+      "deleted": true,
+      "original_sha256": "46fe3682d3a649b4943263bdb4f4477ec7b7fc59322e56befd5f28c698214747",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_parser_parametrizacao.py",
+      "deleted": true,
+      "original_sha256": "fd8d60c72d9885793723291569fb6544b25d5b6f248521e89718e6e0456c4be8",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_query_spec_contrato.py",
+      "deleted": true,
+      "original_sha256": "15a6568aa2c9d3fb11be77729fcb6f6bb51c223473da6ece50ac68798ba425a5",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_queryspec_p0_regressoes.py",
+      "deleted": true,
+      "original_sha256": "701c2ba8541b8fd7032f2bbd60ac99a6e56f516386feb2b667c5144c579cd3b9",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_registro_campos.py",
+      "deleted": true,
+      "original_sha256": "0dbdb00beafed6212acd5567ec5e0b836ed1df089323c85658d21870144bab0f",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_resolvedor.py",
+      "deleted": true,
+      "original_sha256": "e14d41761b748e3e0b51d239cd09c3b401009342c9868ffd293c942e80094fae",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_reuso_analise_request.py",
+      "deleted": true,
+      "original_sha256": "5f77cf48978e445c325826189c1b14553d072422376ed0613a2fdc1d88fba7e6",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_roteador.py",
+      "deleted": true,
+      "original_sha256": "1b4a82e2b678d679d075fc88566b6762f255d42d2fa6a4304a5be60e439886a4",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_semantica.py",
+      "deleted": true,
+      "original_sha256": "e8ab40316e466637fb519296aeca275da8e001dd47ee78b1d6496468971912f9",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_sintetizador.py",
+      "deleted": true,
+      "original_sha256": "24be3d0ed6fc16feff0762ec255d8a18f7504e2209ae3394eabf3af26e307cf0",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_sql_fragmentos.py",
+      "deleted": true,
+      "original_sha256": "558a0f5d1b09803eba60e3926752978ab3316db6c2f406b038a94784d6695981",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_stream_analitico_fases.py",
+      "deleted": true,
+      "original_sha256": "bb911712b067e18e4c4874538f9fe53dce9055349a5924dc28f65faae55beaaa",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_suite_linguistica.py",
+      "deleted": true,
+      "original_sha256": "b616d5ae014e59d8edf685372362f683d34342937bd873b1f3bd25b01571da29",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
+    },
+    {
+      "path": "tests/test_vocabulario.py",
+      "deleted": true,
+      "original_sha256": "aebe85040343746e8a01776bff6375eb6d76e5b60da88cd9a8557084cdbd54d3",
+      "reviewed_tradeoffs": "Suite exclusiva do legado SRAG/SQL desconectado descartada na Fatia 1 do ADR-008 após confirmação por AST de zero uso em produção HTTP."
     }
   ]
 }

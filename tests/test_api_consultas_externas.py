@@ -14,9 +14,6 @@ def cliente(monkeypatch):
         raise AssertionError("pipeline/SQL legado não pode ser chamado")
 
     monkeypatch.setattr(api, "pipeline", proibido)
-    # A API não importa este módulo; o sentinela trava chamadas indiretas.
-    from epidemai import analitico
-    monkeypatch.setattr(analitico, "processar_requisicao_analitica", proibido)
     return TestClient(api.criar_app())
 
 

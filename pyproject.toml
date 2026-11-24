@@ -93,13 +93,8 @@ module = [
     "epidemai.config",
     "epidemai.telemetria",
     "epidemai.index_contract",
-    "epidemai.db_utils",
-    "epidemai.registro_campos",
-    "epidemai.campos_ativos",
-    "epidemai.query_spec",
     "epidemai.compat",
     "epidemai.reranker",
-    "epidemai.padroes_consulta",
 ]
 disallow_untyped_defs = true
 

@@ -15,20 +15,59 @@ CAMINHOS_MIGRAVEIS = frozenset({
     "tests/test_integracao_nlu.py",
     "tests/test_pipeline.py",
 })
+CAMINHOS_LEGADO_DESCARTADOS = frozenset({
+    "tests/test_agregacao_selos_analiticos.py",
+    "tests/test_cache_conversacional_concorrencia.py",
+    "tests/test_caracterizacao_funcoes_io.py",
+    "tests/test_caracterizacao_funcoes_puras.py",
+    "tests/test_cartao.py",
+    "tests/test_claims_guard.py",
+    "tests/test_compilador_generico.py",
+    "tests/test_consulta_dados.py",
+    "tests/test_db_utils.py",
+    "tests/test_estado_conversacional.py",
+    "tests/test_executor_generico.py",
+    "tests/test_extrasor_slots.py",
+    "tests/test_fallback_analitico.py",
+    "tests/test_intencao.py",
+    "tests/test_padroes_consulta.py",
+    "tests/test_parametrizacao_nlu.py",
+    "tests/test_parser_parametrizacao.py",
+    "tests/test_query_spec_contrato.py",
+    "tests/test_queryspec_p0_regressoes.py",
+    "tests/test_registro_campos.py",
+    "tests/test_resolvedor.py",
+    "tests/test_reuso_analise_request.py",
+    "tests/test_roteador.py",
+    "tests/test_semantica.py",
+    "tests/test_sintetizador.py",
+    "tests/test_sql_fragmentos.py",
+    "tests/test_stream_analitico_fases.py",
+    "tests/test_suite_linguistica.py",
+    "tests/test_vocabulario.py",
+})
 
 
 def _linhas_com_caminho(diff: str):
-    """Associa remoções ao caminho original; renomes não recebem exceção."""
+    """Associa remoções ao caminho original (edição ou deleção autorizada); renomes não recebem exceção."""
     original = atual = None
+    deletado = False
     for linha in diff.splitlines():
         if linha.startswith("diff --git "):
             original = atual = None
+            deletado = False
         elif linha.startswith("--- "):
             original = linha[6:] if linha.startswith("--- a/") else None
             atual = None
+            deletado = False
         elif linha.startswith("+++ "):
-            atual = linha[6:] if linha.startswith("+++ b/") else None
-        yield original if original == atual else None, linha
+            if linha == "+++ /dev/null":
+                atual = None
+                deletado = original is not None
+            else:
+                atual = linha[6:] if linha.startswith("+++ b/") else None
+                deletado = False
+        yield (original if (original == atual or deletado) else None), linha
 
 
 def _linhas_sem_migracoes(diff: str, raiz: Path, ref_base: str) -> list[str]:
@@ -66,8 +105,12 @@ def _linhas_sem_migracoes(diff: str, raiz: Path, ref_base: str) -> list[str]:
             if not isinstance(entrada, dict):
                 raise ValueError("entrada deve ser objeto")
             caminho = entrada.get("path")
+            eh_deletado = entrada.get("deleted", False)
+            if not isinstance(eh_deletado, bool):
+                raise ValueError("campo deleted deve ser booleano")
+            permitidos = CAMINHOS_LEGADO_DESCARTADOS if eh_deletado else CAMINHOS_MIGRAVEIS
             # Igualdade exata exclui traversal, absolutos, aliases e o próprio gate.
-            if not isinstance(caminho, str) or caminho not in CAMINHOS_MIGRAVEIS:
+            if not isinstance(caminho, str) or caminho not in permitidos:
                 raise ValueError("path não autorizado")
             if caminho in aprovados:
                 raise ValueError("path duplicado")
@@ -81,15 +124,22 @@ def _linhas_sem_migracoes(diff: str, raiz: Path, ref_base: str) -> list[str]:
             original = subprocess.check_output(
                 ["git", "show", f"{commit}:{caminho}"], cwd=raiz,
             )
-            for campo, conteudo in (
-                ("original_sha256", original),
-                ("approved_sha256", arquivo.read_bytes()),
-            ):
-                digest = entrada.get(campo)
-                if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
-                    raise ValueError(f"{campo} inválido")
-                if hashlib.sha256(conteudo).hexdigest() != digest:
-                    raise ValueError(f"{caminho}: {campo} divergente; revisão necessária")
+            orig_digest = entrada.get("original_sha256")
+            if not isinstance(orig_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", orig_digest):
+                raise ValueError("original_sha256 inválido")
+            if hashlib.sha256(original).hexdigest() != orig_digest:
+                raise ValueError(f"{caminho}: original_sha256 divergente; revisão necessária")
+            if eh_deletado:
+                if arquivo.exists():
+                    raise ValueError(f"{caminho}: marcado deleted=true, mas ainda existe no disco")
+                if entrada.get("approved_sha256") is not None:
+                    raise ValueError(f"{caminho}: deleted=true não pode declarar approved_sha256")
+            else:
+                app_digest = entrada.get("approved_sha256")
+                if not isinstance(app_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", app_digest):
+                    raise ValueError("approved_sha256 inválido")
+                if hashlib.sha256(arquivo.read_bytes()).hexdigest() != app_digest:
+                    raise ValueError(f"{caminho}: approved_sha256 divergente; revisão necessária")
             aprovados.add(caminho)
         return [linha for caminho, linha in linhas if caminho not in aprovados]
     except (OSError, subprocess.CalledProcessError, TypeError) as erro:

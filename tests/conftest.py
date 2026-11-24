@@ -31,16 +31,6 @@ import pytest
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "src"))
 
-
-@pytest.fixture
-def nlu_componentes_independentes(monkeypatch):
-    """Opt-in: isola executor/API dos pesos, sem substituir parametrização."""
-    from fakes_nlu import ServicoComponentesIndependentes
-    from epidemai import composicao_nlu
-
-    servico = ServicoComponentesIndependentes()
-    monkeypatch.setattr(composicao_nlu, "obter_servico_nlu", lambda: servico)
-
 # A suíte não escreve o log de metadados de produção (§62.25): `Settings` é
 # criado no import logo abaixo, então o desligamento tem que vir antes. Quem
 # quer exercitar o log usa `tmp_path` + `telemetria._registrar`, em

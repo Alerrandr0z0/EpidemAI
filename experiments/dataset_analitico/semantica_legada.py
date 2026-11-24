@@ -10,11 +10,33 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Callable
 
 import numpy as np
 
-from epidemai.vocabulario import DimensaoID, MetricaID
+
+class MetricaID(str, Enum):
+    CASOS_NOTIFICADOS = "casos_notificados"
+    CASOS_CONFIRMADOS = "casos_confirmados"
+    OBITOS_TOTAIS = "obitos_totais"
+    INTERNACOES_UTI = "internacoes_uti"
+    HOSPITALIZACOES_TOTAIS = "hospitalizacoes_totais"
+    SUPORTE_VENTILATORIO = "suporte_ventilatorio"
+    LETALIDADE_ENCERRADOS = "letalidade_encerrados"
+    LETALIDADE_NOTIFICADOS = "letalidade_notificados"
+    TAXA_UTI_HOSPITALIZADOS = "taxa_uti_hospitalizados"
+
+
+class DimensaoID(str, Enum):
+    ANO_EPI = "ano_epi"
+    SEMANA_EPI = "semana_epi"
+    MES = "mes"
+    ANO_NOTIFICACAO = "ano_notificacao"
+    BAIRRO = "bairro"
+    ZONA = "zona"
+    SEXO = "sexo"
+    CLASSI_FIN = "classi_fin"
 
 log = logging.getLogger(__name__)
 
