@@ -157,3 +157,109 @@ def test_auditoria_verificador_documental_portao_cache_e_bordas(tmp_path: object
             ln=0.5,
         )
 
+
+def test_portao_cobertura_vacinal_conceitual_e_cabecalho_paragrafo() -> None:
+    from dataset_analitico.filtro_qualidade_v7 import filtrar_nivel1_deterministico_e_local
+    from dataset_analitico.verificador_documental_v7 import ParagrafoManual
+
+    assert portao_ato_fala_documental(
+        "Como funciona o cálculo de cobertura vacinal por coortes para essa vacina?",
+    ) == (True, None)
+    assert portao_ato_fala_documental(
+        "Qual a cobertura vacinal de sarampo em Alagoas?",
+    ) == (False, "ato_quantitativo_analitico")
+    assert portao_ato_fala_documental(
+        "Calcule a cobertura vacinal de sarampo em 2023.",
+    ) == (False, "ato_quantitativo_analitico")
+
+    par_dup = ParagrafoManual(
+        idx=4391,
+        fonte_id="gvs_v2_2024",
+        texto="- Repouso.",
+        linha_inicio=10,
+        linha_fim=11,
+        capitulo="TRATAMENTO DE ZIKA",
+        secao="TRATAMENTO DE ZIKA",
+    )
+    assert par_dup.texto_com_cabecalho() == "TRATAMENTO DE ZIKA: - Repouso."
+
+    par_dist = ParagrafoManual(
+        idx=4290,
+        fonte_id="gvs_v2_2024",
+        texto="Texto.",
+        linha_inicio=20,
+        linha_fim=21,
+        capitulo="DENGUE, CHIKUNGUNYA E ZIKA",
+        secao="AGENTES ETIOLÓGICOS",
+    )
+    assert par_dist.texto_com_cabecalho() == "DENGUE, CHIKUNGUNYA E ZIKA — AGENTES ETIOLÓGICOS: Texto."
+
+    ce_vistos: list[str] = []
+    nli_vistos: list[str] = []
+
+    class _IdxStub:
+        paragrafos = [par_dup]
+
+        def buscar_lote(self, consultas: list[str], top_k: int = 3) -> list[list[dict[str, object]]]:
+            hit_dist = {
+                "idx": 4290,
+                "fonte_id": "gvs_v2_2024",
+                "linha_inicio": 20,
+                "linha_fim": 21,
+                "cosseno": 0.9,
+                "texto": par_dist.texto,
+                "texto_com_cabecalho": par_dist.texto_com_cabecalho(),
+            }
+            return [[hit_dist] for _ in consultas]
+
+        def descarregar(self) -> None:
+            pass
+
+    class _CeStub:
+        def pontuar_pares(self, pares: list[tuple[str, str]]) -> list[float]:
+            ce_vistos.extend(doc for _q, doc in pares)
+            return [0.95 for _ in pares]
+
+        def descarregar(self) -> None:
+            pass
+
+    class _NliStub:
+        def pontuar_pares(self, pares: list[tuple[str, str]]) -> list[dict[str, float]]:
+            nli_vistos.extend(prem for prem, _h in pares)
+            return [{"entailment": 0.9} for _ in pares]
+
+        def descarregar(self) -> None:
+            pass
+
+    txt = "Qual o tratamento recomendado para Zika"
+    reg = {
+        "blueprint_id": "bp_stub_cab",
+        "evidencias_citadas": [4391],
+        "anotacao": {
+            "versao": "2.0.0",
+            "id": "v7_stub_cab",
+            "familia_id": "fam_stub_cab",
+            "entrada": {"pergunta": f"{txt}?", "historico": []},
+            "componentes": [
+                {
+                    "id": "c0",
+                    "trecho": {"fonte": "pergunta", "inicio": 0, "fim": len(txt), "texto": txt},
+                    "decisao": "documental",
+                    "depende_de": [],
+                },
+            ],
+            "esclarecimento": None,
+        },
+    }
+    aprov, quar = filtrar_nivel1_deterministico_e_local(
+        [reg],
+        indice=_IdxStub(),  # type: ignore[arg-type]
+        modelo_b=_CeStub(),  # type: ignore[arg-type]
+        modelo_nli=_NliStub(),  # type: ignore[arg-type]
+    )
+    assert len(aprov) == 1 and quar == []
+    assert par_dist.texto_com_cabecalho() in ce_vistos
+    assert par_dup.texto_com_cabecalho() in ce_vistos
+    assert par_dist.texto_com_cabecalho() in nli_vistos
+    assert par_dup.texto_com_cabecalho() in nli_vistos
+

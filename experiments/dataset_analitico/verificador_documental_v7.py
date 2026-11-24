@@ -115,7 +115,7 @@ _RE_QUANTITATIVO_FORTE = re.compile(
     r"\b(?:quantos|quantas|total\s+de|somar|calcule|calcular|contagem|excesso\s+de\s+(?:[oó]bitos?|interna[çc][oõ]es)|"
     r"s[eé]rie\s+(?:temporal|semanal)|por\s+semana\s+epidemiol[oó]gica|ranking|distribui[çc][aã]o\s+por|"
     r"por\s+estado|por\s+munic[ií]pio|por\s+uf|no\s+brasil\s+em\s+20\d{2}|em\s+20\d{2}|"
-    r"apure|contabilize|extraia|recupere|identifique\s+os\s+munic[ií]pios|cobertura\s+vacinal|"
+    r"apure|contabilize|extraia|recupere|identifique\s+os\s+munic[ií]pios|"
     r"entre\s+20\d{2}\s+e\s+20\d{2}|de\s+20\d{2}\s+a\s+20\d{2})\b",
     flags=re.IGNORECASE,
 )
@@ -139,9 +139,13 @@ _RE_BASE_SINAN_QUANT = re.compile(
     r"\b(?:liste|mostre|traga|exiba)\s+(?:os\s+|as\s+|o\s+|a\s+)?(?:casos\s+(?:confirmados|notificados)|notifica[çc][oõ]es|incid[eê]ncia|mortalidade|taxa\s+de\s+letalidade)\b)",
     flags=re.IGNORECASE,
 )
-_RE_TAXA_INDICADOR = re.compile(r"\b(?:taxa\s+de\s+letalidade|mortalidade|incid[eê]ncia)\b", flags=re.IGNORECASE)
+_RE_TAXA_INDICADOR = re.compile(
+    r"\b(?:taxa\s+de\s+letalidade|mortalidade|incid[eê]ncia|cobertura\s+vacinal)\b",
+    flags=re.IGNORECASE,
+)
 _RE_CONTEXTO_CONCEITUAL_TAXA = re.compile(
-    r"\b(?:defini[çc][aã]o|conceito|f[oó]rmula|como\s+(?:se\s+)?calcula|crit[eé]rios?|o\s+que\s+[eé]|significado|diferen[çc]a)\b",
+    r"\b(?:defini[çc][aã]o|conceito|f[oó]rmula|c[aá]lculo|como\s+(?:se\s+|é\s+)?calcula\w*|"
+    r"como\s+funciona|metodologia|crit[eé]rios?|o\s+que\s+[eé]|significado|diferen[çc]a)\b",
     flags=re.IGNORECASE,
 )
 _RE_CLINICO_OPERACIONAL = re.compile(
@@ -193,6 +197,16 @@ class ParagrafoManual:
     texto: str
     linha_inicio: int
     linha_fim: int
+    capitulo: str = ""
+    secao: str = ""
+
+    def texto_com_cabecalho(self) -> str:
+        """Retorna ``capitulo — secao: texto`` sem duplicar rótulos idênticos."""
+        partes = [p for p in (self.capitulo.strip(), self.secao.strip()) if p]
+        if len(partes) == 2 and partes[0].lower() == partes[1].lower():
+            partes = [partes[0]]
+        cab = " — ".join(partes)
+        return f"{cab}: {self.texto}" if cab else self.texto
 
 
 class IndiceManuais2024:
@@ -226,6 +240,8 @@ class IndiceManuais2024:
                 texto=unicodedata.normalize("NFC", str(b["texto"])),
                 linha_inicio=int(b["linha_inicio"]),
                 linha_fim=int(b["linha_fim"]),
+                capitulo=unicodedata.normalize("NFC", str(b.get("capitulo", ""))),
+                secao=unicodedata.normalize("NFC", str(b.get("secao", ""))),
             )
             for i, b in enumerate(brutos)
         ]
@@ -320,6 +336,7 @@ class IndiceManuais2024:
                         "linha_fim": par.linha_fim,
                         "cosseno": float(row[idx_p]),
                         "texto": par.texto,
+                        "texto_com_cabecalho": par.texto_com_cabecalho(),
                     },
                 )
             resultados.append(hits)

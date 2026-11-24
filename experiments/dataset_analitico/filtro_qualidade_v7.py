@@ -108,11 +108,12 @@ def _verificar_documentais_nivel1(
             for h in hits_lote[q_i]:
                 hid = int(h["idx"])
                 if hid not in vistos:
-                    textos_cand.append(str(h["texto"]))
+                    textos_cand.append(str(h.get("texto_com_cabecalho") or h["texto"]))
                     vistos.add(hid)
         for cid_p in evs_comp:
             if cid_p not in vistos and cid_p in mapa_par:
-                textos_cand.append(mapa_par[cid_p].texto)
+                par_ev = mapa_par[cid_p]
+                textos_cand.append(par_ev.texto_com_cabecalho() if hasattr(par_ev, "texto_com_cabecalho") else par_ev.texto)
                 vistos.add(cid_p)
         variantes = [txt] if not ctx else [txt, f"{ctx} {txt}"]
         for var_txt in variantes:

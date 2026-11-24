@@ -2170,6 +2170,73 @@ def test_planejador_bloqueia_referente_sem_ancora_com_slot_irmao() -> None:
     assert bp37.componentes[0].slots.get("motivo_ambiguo") == "referente_local_sem_ancora"
 
 
+def test_marcadores_dependencia_diante_depois_e_bairros_genericos_sem_prefixo() -> None:
+    from types import SimpleNamespace
+
+    from dataset_analitico.planejador_blueprints_v7 import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.realizador_llm_v7 import (
+        CONFIG_VALIDACAO_PILOTO,
+        _checar_modo_relacao_estrutural,
+        calcular_prompt_hash_instrucoes,
+    )
+    from dataset_analitico.recursos_blueprint_v7 import detectar_vazamento_local_texto
+
+    bp_dep = BlueprintExemploV7(
+        blueprint_id="bp_test_marcadores_diante_depois",
+        papel="dev_interno",
+        familia_id="fam_md",
+        raiz_id="raiz_md",
+        template_id="tpl_md",
+        cenario_canonico_id="cen_md",
+        decisao_indice="executar",
+        aridade=2,
+        topologia="linear",
+        estilo="coloquial_tecnico",
+        canal="chat",
+        densidade_slots="media",
+        data_referencia="2024-03-23",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sinan",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="executar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={}),
+            BlueprintComponenteV7(id="c1", decisao="executar", depende_de=["c0"], ordem_discurso=1, tem_anafora=True, slots={}),
+        ],
+    )
+
+    def _comp(cid: str, texto: str, ini: int, fim: int, dep: list[str] | None = None) -> Any:
+        return SimpleNamespace(
+            id=cid,
+            decisao="executar",
+            depende_de=list(dep or []),
+            trecho=SimpleNamespace(fonte="pergunta", inicio=ini, fim=fim, texto=texto),
+        )
+
+    c0_txt = "total de notificações de dengue em 2023"
+    for c1_txt in (
+        "diante desse caso, levantar os óbitos",
+        "depois disso, comparar com o trimestre anterior",
+    ):
+        perg = f"{c0_txt}; {c1_txt}?"
+        ini_c1 = perg.index(c1_txt)
+        anot = SimpleNamespace(
+            entrada=SimpleNamespace(pergunta=perg, historico=[]),
+            componentes=[
+                _comp("c0", c0_txt, 0, len(c0_txt)),
+                _comp("c1", c1_txt, ini_c1, ini_c1 + len(c1_txt), dep=["c0"]),
+            ],
+        )
+        assert _checar_modo_relacao_estrutural(bp_dep, anot, CONFIG_VALIDACAO_PILOTO) is None
+
+    assert detectar_vazamento_local_texto("casos de dengue no Brasil em 2023", "dev_interno") is None
+    assert detectar_vazamento_local_texto("notificações no Hospital de referência", "dev_interno") is None
+    assert detectar_vazamento_local_texto("casos de dengue no bairro Brasil", "dev_interno") == "bairro brasil"
+    assert calcular_prompt_hash_instrucoes() == "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5"
+
+
 
 
 

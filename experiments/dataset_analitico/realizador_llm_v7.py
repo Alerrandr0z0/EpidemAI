@@ -163,11 +163,11 @@ def _compilar(padroes: tuple[str, ...]) -> tuple[re.Pattern[str], ...]:
 
 _RE_MARCADORES_DEPENDENCIA = _compilar((
     r"\bcom base (?:n|d)\w*", r"\ba partir d\w+", r"\bconsiderando\b", r"\bem seguida\b", r"\bna sequencia\b",
-    r"\be depois\b", r"\bcruzando\b", r"\bcombinando\b", r"\bsomando\b",
+    r"\be depois\b", r"\bdepois d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bcruzando\b", r"\bcombinando\b", r"\bsomando\b",
     r"\bjuntando\b", r"\busando (?:ess[ea]s?|amb[oa]s)\b", r"\bdentro d(?:ess[ea]s?)\b",
     r"\bquanto a (?:eles|elas)\b", r"\bsobre (?:tal|tais|ess[ea]s?|est[ea]s?)\b", r"\ba seguir\b",
     r"\bem funcao d\w+", r"\bpartindo d\w+", r"\bbaseando se\b", r"\bja que\b",
-    r"\bcom isso\b", r"\bdiante disso\b", r"\bportanto\b",
+    r"\bcom isso\b", r"\bdiante d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bportanto\b",
     r"\bsendo assim\b", r"\bdesse modo\b", r"\bnesse sentido\b",
     r"\bconfrontando\b", r"\brelacionando\b", r"\bquanto a ess[ea]\b", r"\bpara ess[ea] mesma\b",
 ))

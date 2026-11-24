@@ -610,6 +610,9 @@ _PREPOSICOES_UF_AMBIGUA: frozenset[str] = frozenset({
 _SUBSTANTIVOS_LOCATIVOS: frozenset[str] = frozenset({
     "municipio", "cidade", "distrito",
 })
+_BAIRROS_GENERICOS_EXIGEM_PREFIXO: frozenset[str] = frozenset({
+    "brasil", "hospital", "norte", "sul", "leste", "oeste", "republica",
+})
 _RE_TOKEN_LOCAL = re.compile(r"[A-Za-zÀ-ÿ0-9]+")
 _RE_MUN_UF = re.compile(r"([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){0,6})\s*/\s*([A-Za-z]{2})\b")
 _RE_BAIRRO_MUN_PAR = re.compile(
@@ -1136,6 +1139,8 @@ def _checar_cand_ngram(
             return f"bairro {sub}"
     eh_mun = cand in ind["muns_outros"]
     if not eh_mun and cand not in ind["bairros_outros"]:
+        return None
+    if not eh_mun and k == 1 and cand in _BAIRROS_GENERICOS_EXIGEM_PREFIXO:
         return None
     preps_baixo = _SUBSTANTIVOS_LOCATIVOS if (exigir_substantivo_em_k1_baixo and k == 1) else _PREPOSICOES_LOCATIVAS_CAIXA_BAIXA
     return _match_toponimo_regras(
