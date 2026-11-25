@@ -2570,6 +2570,277 @@ def test_validacao_ms_se_coordenacao_none_reversa_clarificar_e_cache_defensivo(t
     assert sum(diag_mal["revalidacao_falhou"].values()) == 1
 
 
+def test_marcadores_ademais_coordenacao_e_retomada_sobre_mesmo_inicial() -> None:
+    """Conectivos legítimos (`Ademais`, `sobre o mesmo agravo`, `sobre a demanda inicial`, `em relação ao mesmo cenário`) devem passar."""
+    from types import SimpleNamespace
+
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador import (
+        CONFIG_VALIDACAO_PILOTO,
+        _checar_modo_relacao_estrutural,
+    )
+
+    c0 = "Qual o risco de transmissão fetal da rubéola na gravidez"
+    for frase_dep in (
+        "Sobre o mesmo agravo, quanto foi gasto do bolso em farmácia privada",
+        "Também sobre a investigação inicial, mostre a série semanal",
+        "Ainda em relação ao mesmo cenário, quantos casos graves ocorreram",
+    ):
+        pergunta = f"{c0}? {frase_dep}?"
+        ini1 = pergunta.index(frase_dep)
+        bp_dep = BlueprintExemploV7(
+            blueprint_id="bp_test_retomada_mesmo",
+            papel="reserva_confirmatoria",
+            familia_id="fam_teste",
+            raiz_id="raiz_teste",
+            template_id="tpl_teste",
+            cenario_canonico_id="cen_teste",
+            decisao_indice="mista",
+            aridade=2,
+            topologia="estrela",
+            estilo="formal_institucional",
+            canal="chat",
+            densidade_slots="media",
+            data_referencia="2025-05-01",
+            tem_preambulo=False,
+            tem_historico=False,
+            modo_relacao="explicita",
+            eh_ordem_reversa=False,
+            par_minimo_id=None,
+            origem_dado="sintetico",
+            componentes=[
+                BlueprintComponenteV7(id="c0", decisao="documental", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"agravo": "rubéola"}),
+                BlueprintComponenteV7(id="c1", decisao="executar", depende_de=["c0"], ordem_discurso=1, tem_anafora=True, slots={"agravo": "rubéola"}),
+            ],
+        )
+        anot_dep = SimpleNamespace(
+            entrada=SimpleNamespace(pergunta=pergunta, historico=[]),
+            componentes=[
+                SimpleNamespace(id="c0", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=len(c0), texto=c0)),
+                SimpleNamespace(id="c1", trecho=SimpleNamespace(fonte="pergunta", inicio=ini1, fim=ini1 + len(frase_dep), texto=frase_dep)),
+            ],
+        )
+        assert _checar_modo_relacao_estrutural(bp_dep, anot_dep, CONFIG_VALIDACAO_PILOTO) is None, frase_dep
+
+    frase_coord = "Ademais, apure o trajeto horário por GPS"
+    pergunta_coord = f"{c0}? {frase_coord}."
+    ini_coord = pergunta_coord.index(frase_coord)
+    bp_coord = BlueprintExemploV7(
+        blueprint_id="bp_test_ademais_coord",
+        papel="reserva_confirmatoria",
+        familia_id="fam_teste",
+        raiz_id="raiz_teste",
+        template_id="tpl_teste",
+        cenario_canonico_id="cen_teste",
+        decisao_indice="mista",
+        aridade=2,
+        topologia="paralelo",
+        estilo="formal_institucional",
+        canal="chat",
+        densidade_slots="media",
+        data_referencia="2025-05-01",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="documental", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"agravo": "rubéola"}),
+            BlueprintComponenteV7(id="c1", decisao="fora_escopo", depende_de=[], ordem_discurso=1, tem_anafora=False, slots={"motivo_fora_escopo": "rastreamento_gps"}),
+        ],
+    )
+    anot_coord = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=pergunta_coord, historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=len(c0), texto=c0)),
+            SimpleNamespace(id="c1", trecho=SimpleNamespace(fonte="pergunta", inicio=ini_coord, fim=ini_coord + len(frase_coord), texto=frase_coord)),
+        ],
+    )
+    assert _checar_modo_relacao_estrutural(bp_coord, anot_coord, CONFIG_VALIDACAO_PILOTO) is None
+
+
+def test_regressoes_localidades_saude_bairro_trim_e_voltando_aquela() -> None:
+    """Cobre `Guia de Vigilância em Saúde`, `bairro Primavera` permitido, `2º trim 2025` e `voltando àquela`/`para esse agravo`."""
+    from datetime import date
+    from types import SimpleNamespace
+
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador import CONFIG_VALIDACAO_PILOTO, _checar_clarificar_ausencia, _checar_modo_relacao_estrutural
+    from dataset_analitico.corpus.realizador.validacao import _checar_trim_sem_slot, _periodo_explicito
+    from dataset_analitico.corpus.recursos.localidades import detectar_vazamento_local_texto
+    from dataset_analitico.corpus.tempo_canonico import inferir_inicio_periodo_texto, validar_datas_texto_envelope
+
+    assert detectar_vazamento_local_texto("Segundo o Guia de Vigilância em Saúde 2024.", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("Casos notificados em Saúde.", "reserva_confirmatoria") == "saude"
+    assert (
+        detectar_vazamento_local_texto(
+            "Total no bairro Primavera nesse município em maio de 2025.",
+            "reserva_confirmatoria",
+            locais_permitidos=["bairro Primavera, em Rondolândia"],
+        )
+        is None
+    )
+    assert validar_datas_texto_envelope("Casos em SE no 2º trim 2025.", "reserva_confirmatoria") is None
+    assert validar_datas_texto_envelope("Casos no 2º sem 2022.", "treino") is None
+    assert inferir_inicio_periodo_texto("1º sem 2025") == date(2025, 1, 1)
+
+    c0 = "Emita parecer de atraso em dengue"
+    for ponte_e_c1, esperado in (
+        ("para esse agravo, onde fica o protocolo", None),
+        ("e, voltando àquela mesma doença, levante os óbitos", None),
+        ("sobre o levantamento inicial, quanto variou", None),
+        ("sobre aquela mesma demanda, gere o parecer", None),
+        ("e, por fim, mostre os óbitos", None),
+        ("depois, levante as notificações", None),
+        ("e, quanto a ela, detalha o protocolo", None),
+        ("reunindo esses pontos, calcule a taxa", None),
+        ("seguindo essa linha, apure os óbitos", None),
+        ("em complemento a essa demanda, liste o critério", None),
+        ("aproveitando esse agravo, verifique os casos", None),
+        ("em relação à demanda inicial de dengue, apure os casos", None),
+        ("mantendo o foco nessa patologia, levante os óbitos", None),
+        ("ainda referente ao agravo inicial, emita parecer", None),
+        ("com foco na doença citada inicialmente, calcule a taxa", None),
+        ("aproveitando o atendimento, liste outro tema", "CONECTIVO_EXPLICITO_AUSENTE"),
+    ):
+        c1_txt = ponte_e_c1.rsplit(", ", 1)[1]
+        perg = f"{c0}; {ponte_e_c1}?"
+        ini1 = perg.index(c1_txt)
+        bp = BlueprintExemploV7(
+            blueprint_id="bp_test_regressoes_corr",
+            papel="reserva_confirmatoria",
+            familia_id="fam_teste",
+            raiz_id="raiz_teste",
+            template_id="tpl_teste",
+            cenario_canonico_id="cen_teste",
+            decisao_indice="mista",
+            aridade=2,
+            topologia="estrela",
+            estilo="formal_institucional",
+            canal="chat",
+            densidade_slots="media",
+            data_referencia="2025-05-01",
+            tem_preambulo=False,
+            tem_historico=False,
+            modo_relacao="explicita",
+            eh_ordem_reversa=False,
+            par_minimo_id=None,
+            origem_dado="sintetico",
+            componentes=[
+                BlueprintComponenteV7(id="c0", decisao="fora_escopo", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"motivo_fora_escopo": "pericia_juridica_responsabilidade"}),
+                BlueprintComponenteV7(id="c1", decisao="executar", depende_de=["c0"], ordem_discurso=1, tem_anafora=True, slots={"agravo": "dengue"}),
+            ],
+        )
+        anot = SimpleNamespace(
+            entrada=SimpleNamespace(pergunta=perg, historico=[]),
+            componentes=[
+                SimpleNamespace(id="c0", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=len(c0), texto=c0)),
+                SimpleNamespace(id="c1", trecho=SimpleNamespace(fonte="pergunta", inicio=ini1, fim=ini1 + len(c1_txt), texto=c1_txt)),
+            ],
+        )
+        assert _checar_modo_relacao_estrutural(bp, anot, CONFIG_VALIDACAO_PILOTO) == esperado, ponte_e_c1
+
+    # Subgrupo "gestantes no 2º trimestre" não deve disparar falso positivo de período explícito
+    bp_gest = BlueprintExemploV7(
+        blueprint_id="bp_test_gest_clar",
+        papel="reserva_confirmatoria",
+        familia_id="fam_teste",
+        raiz_id="raiz_teste",
+        template_id="tpl_teste",
+        cenario_canonico_id="cen_teste",
+        decisao_indice="clarificar",
+        aridade=1,
+        topologia="unico",
+        estilo="formal_institucional",
+        canal="chat",
+        densidade_slots="completa",
+        data_referencia="2025-05-01",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao=None,
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(
+                id="c0",
+                decisao="clarificar",
+                depende_de=[],
+                ordem_discurso=0,
+                tem_anafora=False,
+                slots={"agravo": "influenza A", "subgrupo": "gestantes no 2º trimestre", "slot_ausente_ou_ambiguo": "periodo"},
+            ),
+        ],
+    )
+    t_gest = "série semanal de influenza A em gestantes no 2º trimestre"
+    anot_gest = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=t_gest, historico=[]),
+        componentes=[SimpleNamespace(id="c0", decisao="clarificar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=len(t_gest), texto=t_gest))],
+    )
+    assert _checar_clarificar_ausencia(bp_gest, anot_gest.componentes[0], bp_gest.componentes[0].slots, CONFIG_VALIDACAO_PILOTO, anot_gest) is None
+
+    # Simetria trim/sem em _checar_trim_sem_slot e _RE_PERIODO_EXPLICITO_CLAR sem colidir com "sem" preposição
+    assert _checar_trim_sem_slot("2o trimestre de 2025", "casos no 2o trim 2025")
+    assert _checar_trim_sem_slot("1o semestre de 2025", "casos no 1o sem 2025")
+    assert not _checar_trim_sem_slot("1o semestre de 2025", "casos sem periodo em 2025")
+    assert _periodo_explicito("casos no 2º trim", "casos no 2o trim")
+    assert _periodo_explicito("casos no 1º sem", "casos no 1o sem")
+    assert not _periodo_explicito("casos sem definição", "casos sem definicao")
+
+    # SVSA/MS institucional não vaza UF MS, enquanto SES/MS continua bloqueado
+    assert detectar_vazamento_local_texto("avaliação conjunta com SES e SVSA/MS", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("dados da SES/MS sobre febre amarela", "reserva_confirmatoria") == "MS"
+
+    # Em multi-componente com histórico de outro componente, clarificar sem local próprio não herda local alheio do histórico
+    bp_multi_clar_hist = BlueprintExemploV7(
+        blueprint_id="bp_test_multi_clar_hist",
+        papel="reserva_confirmatoria",
+        familia_id="fam_teste_mch",
+        raiz_id="raiz_teste_mch",
+        template_id="tpl_teste_mch",
+        cenario_canonico_id="cen_teste_mch",
+        decisao_indice="executar",
+        aridade=2,
+        topologia="independente",
+        estilo="indireto_eliptico_historico",
+        canal="chat",
+        densidade_slots="eliptica_historico",
+        data_referencia="2025-09-20",
+        tem_preambulo=False,
+        tem_historico=True,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="executar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"agravo": "malária", "local": "Tocantins", "uf_local": "TO", "granularidade_local": "estado"}),
+            BlueprintComponenteV7(id="c1", decisao="clarificar", depende_de=[], ordem_discurso=1, tem_anafora=False, slots={"agravo": "malária", "slot_ausente_ou_ambiguo": "local", "motivo_ambiguo": "localidade_ambigua"}),
+        ],
+    )
+    t_c0 = "Qual a distribuição de malária nessa localidade?"
+    t_c1 = "E quantos óbitos de malária tivemos por aqui?"
+    anot_mch_ok = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=f"{t_c0} {t_c1}", historico=["Acompanhando dados de malária no Tocantins."]),
+        componentes=[
+            SimpleNamespace(id="c0", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=len(t_c0), texto=t_c0)),
+            SimpleNamespace(id="c1", decisao="clarificar", trecho=SimpleNamespace(fonte="pergunta", inicio=len(t_c0) + 1, fim=len(t_c0) + 1 + len(t_c1), texto=t_c1)),
+        ],
+    )
+    assert _checar_clarificar_ausencia(bp_multi_clar_hist, anot_mch_ok.componentes[1], bp_multi_clar_hist.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_mch_ok) is None
+    t_c1_vaza = "E quantos óbitos de malária tivemos em Palmas?"
+    anot_mch_vaza = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=f"{t_c0} {t_c1_vaza}", historico=["Acompanhando dados de malária no Tocantins."]),
+        componentes=[
+            SimpleNamespace(id="c0", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=len(t_c0), texto=t_c0)),
+            SimpleNamespace(id="c1", decisao="clarificar", trecho=SimpleNamespace(fonte="pergunta", inicio=len(t_c0) + 1, fim=len(t_c0) + 1 + len(t_c1_vaza), texto=t_c1_vaza)),
+        ],
+    )
+    assert _checar_clarificar_ausencia(bp_multi_clar_hist, anot_mch_vaza.componentes[1], bp_multi_clar_hist.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_mch_vaza) == "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
+
+
+
+
 
 
 

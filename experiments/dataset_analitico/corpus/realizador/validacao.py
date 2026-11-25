@@ -69,23 +69,35 @@ def _compilar(padroes: tuple[str, ...]) -> tuple[re.Pattern[str], ...]:
 
 
 _RE_MARCADORES_DEPENDENCIA = _compilar((
-    r"\bcom base (?:n|d)\w*", r"\ba partir d\w+", r"\bconsiderando\b", r"\bem seguida\b", r"\bna sequencia\b",
-    r"\be depois\b", r"\bdepois d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bcruzando\b", r"\bcombinando\b", r"\bsomando\b",
-    r"\bjuntando\b", r"\busando (?:ess[ea]s?|amb[oa]s)\b", r"\bdentro d(?:ess[ea]s?)\b",
-    r"\bquanto a (?:eles|elas)\b", r"\bsobre (?:tal|tais|ess[ea]s?|est[ea]s?)\b", r"\ba seguir\b",
+    r"\bcom base (?:n|d)\w*", r"\ba partir d\w+", r"\bconsiderando\b", r"\blevando em conta\b", r"\bem seguida\b", r"\bna sequencia\b",
+    r"\be depois\b", r"^(?:e\s+)?depois\b", r"\bdepois d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bpor fim\b", r"\bpor ultimo\b",
+    r"\bcruzando\b", r"\bcombinando\b", r"\bsomando\b", r"\bjuntando\b", r"\breunindo\b",
+    r"\busando (?:ess[ea]s?|amb[oa]s)\b", r"\bdentro d(?:ess[ea]s?)\b",
+    r"\bquanto a (?:el[ea]s?)\b", r"\bsobre (?:tal|tais|ess[ea]s?|est[ea]s?)\b", r"\ba seguir\b",
     r"\bem funcao d\w+", r"\bpartindo d\w+", r"\bbaseando se\b", r"\bja que\b",
     r"\bcom isso\b", r"\bdiante d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bportanto\b",
     r"\bsendo assim\b", r"\bdesse modo\b", r"\bnesse sentido\b",
-    r"\bconfrontando\b", r"\brelacionando\b", r"\bquanto a ess[ea]\b", r"\bpara ess[ea] mesma\b",
-    r"\bvoltando (?:a|ao|as|aos)\b", r"\bretomando\b",
+    r"\bconfrontando\b", r"\brelacionando\b", r"\bquanto a ess[ea]\b",
+    r"\bpara (?:isso|ess[ea]s?|est[ea]s?|tal|tais)\b",
+    r"\bvoltando (?:a|ao|as|aos|aquel[ae]s?)\b", r"\bretomando\b",
+    r"\bseguindo (?:ness[ae]|ess[ae]|est[ae]|naquel[ae]|aquel[ae])\b",
+    r"\bem complemento a\b",
+    r"\baproveitando ess[ea]s? (?:tema|agravo|recorte|contexto|cenario|caso|levantamento|ponto|assunto)\b",
+    r"\b(?:sobre|para|quanto a|em relacao a) (?:[oa]s?|aquel[ae]s?) mesm[oa]s?\b",
+    r"\b(?:sobre [oa]s?|(?:em relacao|quanto|referente) (?:ao|a|aos|as)) (?:demanda|investigacao|situacao|consulta|pergunta|levantamento|cenario|caso|tema|recorte|ponto|agravo|doenca|patologia)s? inicia(?:l|is)\b",
+    r"\b(?:mantendo o foco|com foco) (?:ness[ea]s?|nest[ea]s?|naquel[ea]s?|n[oa] mesm[oa])\b",
+    r"\bcitad[oa]s? inicialmente\b",
+    r"\breferente (?:ao?|as|aos) (?:ess[ea]s?|est[ea]s?|mesm[oa]s?)\b",
+    r"\bem relacao (?:ao|a|aos|as) mesm[oa]s?\b",
+    r"\b(?:sobre|antes de)$",
 ))
 _RE_MARCADORES_COORDENACAO = _compilar((
     r"\be\b", r"\balem disso\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
-    r"\bpor outro lado\b", r"\bparalelamente\b", r"\bmas\b", r"\bquanto a\b", r"\be sobre\b",
+    r"\bpor outro lado\b", r"\bparalelamente\b", r"\bmas\b", r"\bquanto a\b", r"\be sobre\b", r"\bademais\b",
 ))
 _RE_MARCADORES_COORDENACAO_FORTES = _compilar((
     r"\balem disso\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
-    r"\bpor outro lado\b", r"\bparalelamente\b", r"\bquanto a\b", r"\be sobre\b",
+    r"\bpor outro lado\b", r"\bparalelamente\b", r"\bquanto a\b", r"\be sobre\b", r"\bademais\b",
 ))
 _RE_ANAFORA = re.compile(
     r"\b(?:dess[aeo]s?|ness[aeo]s?|nest[aeo]s?|dest[aeo]s?|diss[o]|niss[o]|ess[aeo]s?|est[aeo]s?|aquel[ea]s?|"
@@ -201,7 +213,7 @@ _RE_PERIODO_EXPLICITO_CLAR = re.compile(
     r"|\b\d{1,2}/\d{1,2}/\d{2,4}\b"
     r"|(?:\bdia\s+|\b(?:em|desde|at[eé]|entre|de|a)\s+)\d{1,2}/\d{1,2}\b(?!\s+(?:d[oa]s?)\b)(?!/)"
     r"|\b(?:em|de|desde|at[eé]|durante|para|no\s+m[eê]s\s+de)\s+(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b"
-    r"|\b(?:[1-4][ºo°]?|primeiro|segundo|terceiro|quarto)\s+(?:trimestres?|semestres?)\b",
+    r"|\b(?:[1-4][ºo°]?|primeiro|segundo|terceiro|quarto)\s+(?:trimestres?|semestres?|trim|sem|tri)\b",
     flags=re.IGNORECASE,
 )
 _RE_24_7 = re.compile(r"\b24\s*/\s*7\b")
@@ -683,11 +695,11 @@ def _checar_se_faixa_slot(p_txt_norm: str, norm: str) -> bool:
 
 
 def _checar_trim_sem_slot(p_txt_norm: str, norm: str) -> bool:
-    eh_sem = "semestre" in p_txt_norm
+    eh_sem = bool(re.search(r"\b(?:semestres?|sem)\b", p_txt_norm))
     if eh_sem:
-        if not re.search(r"\bsemestres?\b", norm):
+        if not re.search(r"\b(?:semestres?|(?:1o?|2o?|primeiro|segundo)\s+sem)\b", norm):
             return False
-    elif not re.search(r"\b(?:trimestres?|tri|q[1-4])\b", norm):
+    elif not re.search(r"\b(?:trimestres?|trim|tri|q[1-4])\b", norm):
         return False
     m_ord = re.search(r"\b(1o?|2o?|3o?|4o?|primeiro|segundo|terceiro|quarto|q[1-4])\b", p_txt_norm)
     if not m_ord:
@@ -695,7 +707,7 @@ def _checar_trim_sem_slot(p_txt_norm: str, norm: str) -> bool:
     ord_n = _MAPA_ORDINAIS_NORMA.get(m_ord.group(1))
     if ord_n is None or (eh_sem and ord_n > 2):
         return False
-    uni_re = r"semestres?" if eh_sem else r"(?:trimestres?|tri)"
+    uni_re = r"(?:semestres?|sem)" if eh_sem else r"(?:trimestres?|trim|tri)"
     toks_ord = "|".join(re.escape(t) for t in _ORDINAIS_TEXTO[ord_n] if not t.startswith("q"))
     padrao_ord = (
         rf"\b(?:{toks_ord})\s+{uni_re}\b"
@@ -917,9 +929,33 @@ def _checar_clarificar_ausencia(
     slot_aus = str(slots.get("slot_ausente_ou_ambiguo", ""))
     if slot_aus not in config.slots_ausencia_clarificar:
         return None
-    raw, norm = _escopo_componente(bp, comp, anotacao, incluir_historico_em_multi=True)
+    outro_dono_historico = bp.aridade > 1 and any(
+        other.id != comp.id and bool(getattr(other, "slots", {}).get(slot_aus))
+        for other in bp.componentes
+    )
+    raw, norm = _escopo_componente(
+        bp, comp, anotacao, incluir_historico_em_multi=not outro_dono_historico,
+    )
+    if slot_aus == "periodo" and slots.get("subgrupo"):
+        sub_str = str(slots["subgrupo"]).strip()
+        if sub_str:
+            raw = re.sub(re.escape(sub_str), " ", raw, flags=re.IGNORECASE)
+            sub_norm = _normalizar_frase(sub_str)
+            if sub_norm:
+                norm = norm.replace(sub_norm, " ")
+    raw_sem_gest = re.sub(
+        r"\bgestantes?\s+(?:no|de|em)\s+(?:[1-3][ºo°]?|primeiro|segundo|terceiro)\s+trimestre\b",
+        " ",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    norm_sem_gest = re.sub(
+        r"\bgestantes?\s+(?:no|de|em)\s+(?:[1-3][o]?|primeiro|segundo|terceiro)\s+trimestre\b",
+        " ",
+        norm,
+    )
     checagens = {
-        "periodo": lambda: _periodo_explicito(raw, norm),
+        "periodo": lambda: _periodo_explicito(raw_sem_gest, norm_sem_gest),
         "agravo": lambda: _texto_menciona_algum_agravo(raw),
         "local": lambda: bool(
             _RE_ESTADO_NOME.search(norm)

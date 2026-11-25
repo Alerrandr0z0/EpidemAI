@@ -171,6 +171,33 @@ def test_portao_cobertura_vacinal_conceitual_e_cabecalho_paragrafo() -> None:
     assert portao_ato_fala_documental(
         "Calcule a cobertura vacinal de sarampo em 2023.",
     ) == (False, "ato_quantitativo_analitico")
+    assert portao_ato_fala_documental(
+        "Quando um contato não consegue usar máscara facial, quantos dias ele precisa ficar em quarentena domiciliar?",
+    ) == (True, None)
+    assert portao_ato_fala_documental(
+        "Me explica a partir de quantos dias o ELISA-IgM do Lacen detecta anticorpos para leptospirose.",
+    ) == (True, None)
+    assert portao_ato_fala_documental(
+        "Qual a meta de cobertura vacinal contra influenza A nos grupos prioritários?",
+    ) == (True, None)
+    assert portao_ato_fala_documental(
+        "Me explica como a vacinação mudou a incidência da caxumba segundo o guia.",
+    ) == (True, None)
+    assert portao_ato_fala_documental(
+        "o que mudou na incidência de caxumba após a vacinação generalizada?",
+    ) == (True, None)
+    assert portao_ato_fala_documental(
+        "Explica por que a caxumba já foi doença comum na infância e teve incidência reduzida substancialmente com a vacinação generalizada.",
+    ) == (True, None)
+    assert portao_ato_fala_documental(
+        "Qual foi a incidência de caxumba em 2024 após a vacinação?",
+    ) == (False, "ato_quantitativo_analitico")
+    assert portao_ato_fala_documental(
+        "Segundo o guia, qual a mortalidade por dengue no estado?",
+    ) == (False, "ato_quantitativo_analitico")
+    assert portao_ato_fala_documental(
+        "Quantos casos confirmados ocorreram nos últimos 30 dias?",
+    ) == (False, "ato_quantitativo_analitico")
 
     par_dup = ParagrafoManual(
         idx=4391,

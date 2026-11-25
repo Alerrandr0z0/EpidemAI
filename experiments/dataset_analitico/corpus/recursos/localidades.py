@@ -68,6 +68,12 @@ _SUBSTANTIVOS_LOCATIVOS: frozenset[str] = frozenset({
 _BAIRROS_GENERICOS_EXIGEM_PREFIXO: frozenset[str] = frozenset({
     "brasil", "hospital", "norte", "sul", "leste", "oeste", "republica",
 })
+_PREFIXOS_SAUDE_INSTITUCIONAL: frozenset[str] = frozenset({
+    "vigilancia", "atencao", "educacao", "gestao", "servicos", "servico",
+    "acoes", "acao", "informacao", "informacoes", "indicadores", "pesquisa",
+    "residencia", "politica", "politicas", "programa", "programas",
+    "sistema", "unico", "boletim", "graduacao",
+})
 _MUNS_K1_COMUNS_EXIGEM_SUBSTANTIVO: frozenset[str] = frozenset({
     "marco", "saude", "vitoria", "esperanca", "uniao", "reserva", "modelo",
     "socorro", "natal", "luz", "campo", "barra", "serra", "progresso",
@@ -99,7 +105,8 @@ _RE_MS_INST_DOC = re.compile(
     r"orientac(?:ao|oes)|recomendac(?:ao|oes)|normas?|normativ[oa]s?|criterios?|"
     r"definicoes|definicao|fluxogramas?|calendarios?|publicac(?:ao|oes)|documentos?|"
     r"fichas?|oficios?|informes?)\b[^.,;?!:\n]{0,45}(?:\b(?:d[oa]s?|n[oa]s?|pel[oa]s?)\s+|\(\s*)$"
-    r"|\b(?:dados\s+d[oa]|segundo(?:\s+o)?|conforme(?:\s+o)?|pelo|fonte(?:\s+o)?)\s+$)",
+    r"|\b(?:dados\s+d[oa]|segundo(?:\s+o)?|conforme(?:\s+o)?|pelo|fonte(?:\s+o)?)\s+$"
+    r"|\b(?:svsa|svs|devit|deidt|dedt|cgvdi|cgpni|cgiah|cgal|cgdt|cgzv|ministerio\s+da\s+saude)\s*/\s*$)",
 )
 
 
@@ -502,7 +509,7 @@ def _normalizar_locais_permitidos(
             ch_b = _chave_local(b_parte)
             ch_m = _chave_local(m_parte)
             ch_b_sem = ch_b[7:].strip() if ch_b.startswith("bairro ") else ch_b
-            for cand in (f"{ch_b} {ch_m}", f"{ch_b_sem} em {ch_m}", f"{ch_b_sem} {ch_m}"):
+            for cand in (ch_b, f"{ch_b} {ch_m}", f"{ch_b_sem} em {ch_m}", f"{ch_b_sem} {ch_m}"):
                 if cand.strip() and cand not in ufs_outros:
                     frases.add(cand)
         elif ch.startswith("bairro "):
@@ -708,6 +715,16 @@ def _checar_bairro_prefixo(
     return f"bairro {sub}" if (sub in ind["bairros_outros"] or sub in ind["muns_outros"]) else None
 
 
+def _eh_locucao_institucional_saude(i: int, toks_norm: list[str], seps: list[str]) -> bool:
+    return (
+        i >= 2
+        and toks_norm[i - 1] == "em"
+        and _tokens_contiguos(seps, i - 1)
+        and _tokens_contiguos(seps, i - 2)
+        and toks_norm[i - 2] in _PREFIXOS_SAUDE_INSTITUCIONAL
+    )
+
+
 def _checar_cand_ngram(
     i: int,
     k: int,
@@ -730,6 +747,8 @@ def _checar_cand_ngram(
         return uf_hit
     eh_mun = cand in ind["muns_outros"]
     if not eh_mun and cand not in ind["bairros_outros"]:
+        return None
+    if cand == "saude" and _eh_locucao_institucional_saude(i, toks_norm, seps):
         return None
     if not eh_mun and k == 1 and cand in _BAIRROS_GENERICOS_EXIGEM_PREFIXO:
         return None

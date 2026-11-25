@@ -220,7 +220,7 @@ _RE_DATA_EXTENSO_MES = re.compile(
 _RE_TRIM_SEM = re.compile(
     rf"\b({_PADRAO_ORDINAL})"
     rf"(?:\s*(?:[-–]|a|e|at[eé])\s*({_PADRAO_ORDINAL}))?"
-    rf"\s+(trimestres?|semestres?|tri)\b\.?"
+    rf"\s+(trimestres?|semestres?|trim|sem|tri)\b\.?"
     rf"(?:\s+(?:de\s+)?|\s*/\s*)(20\d{{2}})\b",
     flags=re.IGNORECASE,
 )
@@ -607,7 +607,7 @@ def _checar_trimestres_semestres(
         spans_cobertos.append(m.span())
         idx1 = _ORDINAL_IDX[m.group(1).lower()]
         idx2 = _ORDINAL_IDX[m.group(2).lower()] if m.group(2) else idx1
-        eh_semestre = m.group(3).lower().startswith("semestre")
+        eh_semestre = m.group(3).lower().startswith("sem")
         erro = _validar_intervalo_trim_sem(idx1, idx2, eh_semestre, int(m.group(4)), m.group(0), env, anos_extras)
         if erro is not None:
             return erro
@@ -735,7 +735,7 @@ def validar_datas_texto_envelope(
 
 def _extrair_inicio_trim_sem(m: re.Match[str]) -> date | None:
     idx1 = _ORDINAL_IDX[m.group(1).lower()]
-    eh_sem = m.group(3).lower().startswith("semestre")
+    eh_sem = m.group(3).lower().startswith("sem")
     if idx1 > (2 if eh_sem else 4):
         return None
     mes_ini = (idx1 - 1) * (6 if eh_sem else 3) + 1

@@ -112,7 +112,9 @@ _RE_REF_MANUAL_ANO = re.compile(
     flags=re.IGNORECASE,
 )
 _RE_QUANTITATIVO_FORTE = re.compile(
-    r"\b(?:quantos|quantas|total\s+de|somar|calcule|calcular|contagem|excesso\s+de\s+(?:[oó]bitos?|interna[çc][oõ]es)|"
+    r"\b(?:quantos(?!\s+(?:dias?|horas?|mes(?:es)?|minutos?|doses?)\b)|"
+    r"quantas(?!\s+(?:horas?|doses?|vezes)\b)|"
+    r"total\s+de|somar|calcule|calcular|contagem|excesso\s+de\s+(?:[oó]bitos?|interna[çc][oõ]es)|"
     r"s[eé]rie\s+(?:temporal|semanal)|por\s+semana\s+epidemiol[oó]gica|ranking|distribui[çc][aã]o\s+por|"
     r"por\s+estado|por\s+munic[ií]pio|por\s+uf|no\s+brasil\s+em\s+20\d{2}|em\s+20\d{2}|"
     r"apure|contabilize|extraia|recupere|identifique\s+os\s+munic[ií]pios|"
@@ -145,7 +147,9 @@ _RE_TAXA_INDICADOR = re.compile(
 )
 _RE_CONTEXTO_CONCEITUAL_TAXA = re.compile(
     r"\b(?:defini[çc][aã]o|conceito|f[oó]rmula|c[aá]lculo|como\s+(?:se\s+|é\s+)?calcula\w*|"
-    r"como\s+funciona|metodologia|crit[eé]rios?|o\s+que\s+[eé]|significado|diferen[çc]a)\b",
+    r"como\s+funciona|metodologia|crit[eé]rios?|o\s+que\s+[eé]|significado|diferen[çc]a|"
+    r"metas?\s+(?:de\s+)?cobertura|(?:ap[oó]s|com)\s+a\s+vacina[cç][aã]o\s+(?:generalizada|em\s+massa|infantil|de\s+rotina)|"
+    r"como\s+a\s+vacina[cç][aã]o\s+(?:mudou|reduziu|impactou))\b",
     flags=re.IGNORECASE,
 )
 _RE_CLINICO_OPERACIONAL = re.compile(
