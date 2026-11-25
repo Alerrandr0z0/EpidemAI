@@ -100,13 +100,13 @@ _RE_UF_SIGLA_ISOLADA = re.compile(
 )
 _RE_SE_SEMANA_POS = re.compile(r"\s*[-/:]?\s*0*\d{1,2}\b")
 _RE_MS_INST_DOC = re.compile(
-    r"(?:\b(?:ministerio\s+da\s+saude|guia|manual|manuais|boletim|boletins|"
+    r"(?:\b(?:ministerio\s+da\s+saude|coe|guia|manual|manuais|boletim|boletins|"
     r"nota(?:\s+tecnica)?|notas(?:\s+tecnicas)?|portarias?|protocolos?|diretriz(?:es)?|"
     r"orientac(?:ao|oes)|recomendac(?:ao|oes)|normas?|normativ[oa]s?|criterios?|"
     r"definicoes|definicao|fluxogramas?|calendarios?|publicac(?:ao|oes)|documentos?|"
     r"fichas?|oficios?|informes?)\b[^.,;?!:\n]{0,45}(?:\b(?:d[oa]s?|n[oa]s?|pel[oa]s?)\s+|\(\s*)$"
     r"|\b(?:dados\s+d[oa]|segundo(?:\s+o)?|conforme(?:\s+o)?|pelo|fonte(?:\s+o)?)\s+$"
-    r"|\b(?:svsa|svs|devit|deidt|dedt|cgvdi|cgpni|cgiah|cgal|cgdt|cgzv|ministerio\s+da\s+saude)\s*/\s*$)",
+    r"|\b(?:svsa|svs|coe|devit|deidt|dedt|cgvdi|cgpni|cgiah|cgal|cgdt|cgzv|ministerio\s+da\s+saude)\s*/\s*$)",
 )
 
 

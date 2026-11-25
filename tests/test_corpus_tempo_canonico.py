@@ -269,3 +269,8 @@ def test_se_crase_e_inferir_inicio_periodo_texto() -> None:
     assert inferir_inicio_periodo_texto("ao longo de 2021") == date(2021, 1, 1)
     assert inferir_inicio_periodo_texto("nos últimos 30 dias") is None
     assert inferir_inicio_periodo_texto("") is None
+
+
+def test_2019_ncov_nao_dispara_vazamento_temporal() -> None:
+    assert validar_datas_texto_envelope("Plano de Contingência Nacional para 2019-nCoV", "treino") is None
+    assert validar_datas_texto_envelope("Casos de dengue em 2019", "treino") is not None

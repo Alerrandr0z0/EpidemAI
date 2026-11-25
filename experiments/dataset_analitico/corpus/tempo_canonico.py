@@ -238,7 +238,7 @@ _RE_MES_ISOLADO = re.compile(
     rf"\b({_PADRAO_MES})\b\.?(?:\s+(?:de\s+)?|\s*/\s*)(20\d{{2}})\b",
     flags=re.IGNORECASE,
 )
-_RE_ANO_SOLTO = re.compile(r"\b(20\d{2})\b")
+_RE_ANO_SOLTO = re.compile(r"\b(20\d{2})\b(?!-nCoV\b)", flags=re.IGNORECASE)
 _RE_DELIM_ORACAO = re.compile(r"[.?!;\n]")
 _RE_CTX_MANUAL_2024 = re.compile(
     r"\b(?:manual|guia|edi[cç][aã]o|minist[eé]rio|vigil[aâ]ncia|ms|protocolo|diretriz(?:es)?|caderno|portaria)\b",

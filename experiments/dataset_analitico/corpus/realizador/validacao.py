@@ -77,7 +77,7 @@ _RE_MARCADORES_DEPENDENCIA = _compilar((
     r"\bem funcao d\w+", r"\bpartindo d\w+", r"\bbaseando se\b", r"\bja que\b",
     r"\bcom isso\b", r"\bdiante d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bportanto\b",
     r"\bsendo assim\b", r"\bdesse modo\b", r"\bnesse sentido\b",
-    r"\bconfrontando\b", r"\brelacionando\b", r"\bquanto a ess[ea]\b",
+    r"\bconfrontando\b", r"\brelacionando\b", r"\barticulando\b", r"\bquanto a ess[ea]s?\b",
     r"\bpara (?:isso|ess[ea]s?|est[ea]s?|tal|tais)\b",
     r"\bvoltando (?:a|ao|as|aos|aquel[ae]s?)\b", r"\bretomando\b",
     r"\bseguindo (?:ness[ae]|ess[ae]|est[ae]|naquel[ae]|aquel[ae])\b",
@@ -85,18 +85,22 @@ _RE_MARCADORES_DEPENDENCIA = _compilar((
     r"\baproveitando ess[ea]s? (?:tema|agravo|recorte|contexto|cenario|caso|levantamento|ponto|assunto)\b",
     r"\b(?:sobre|para|quanto a|em relacao a) (?:[oa]s?|aquel[ae]s?) mesm[oa]s?\b",
     r"\b(?:sobre [oa]s?|(?:em relacao|quanto|referente) (?:ao|a|aos|as)) (?:demanda|investigacao|situacao|consulta|pergunta|levantamento|cenario|caso|tema|recorte|ponto|agravo|doenca|patologia)s? inicia(?:l|is)\b",
-    r"\b(?:mantendo o foco|com foco) (?:ness[ea]s?|nest[ea]s?|naquel[ea]s?|n[oa] mesm[oa])\b",
+    r"\b(?:mantendo o foco|com foco) (?:ness[ea]s?|nest[ea]s?|naquel[ea]s?|n[oa] mesm[oa]|n[oa] (?:recorte|cenario|tema|ponto|levantamento|agravo) inicia(?:l|is))\b",
+    r"\bmantendo ess[ea]s? mesm[oa]s?\b",
+    r"\b(?:e )?(?:ness[ea]|n[oa]) mesm[oa] (?:recorte|contexto|cenario|levantamento|tema)\b",
+    r"\bainda (?:sobre|ness[ea]) (?:(?:[oa] )?(?:cenario|agravo|tema|serie|monitoramento|levantamento|recorte|ponto|contexto)\s+(?:inicial|original|de origem|anteriores?)|(?:ess[ea]s?|est[ea]s?|mesm[oa]s?|ponto|recorte))\b",
+    r"\b(?:cruz|integr)(?:e|em|emos|ar)\s+(?:ess[ea]s?|amb[oa]s|[oa]s\s+dois|[oa]s\s+duas)\b",
     r"\bcitad[oa]s? inicialmente\b",
     r"\breferente (?:ao?|as|aos) (?:ess[ea]s?|est[ea]s?|mesm[oa]s?)\b",
     r"\bem relacao (?:ao|a|aos|as) mesm[oa]s?\b",
     r"\b(?:sobre|antes de)$",
 ))
 _RE_MARCADORES_COORDENACAO = _compilar((
-    r"\be\b", r"\balem disso\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
+    r"\be\b", r"\balem disso\b", r"\badicionalmente\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
     r"\bpor outro lado\b", r"\bparalelamente\b", r"\bmas\b", r"\bquanto a\b", r"\be sobre\b", r"\bademais\b",
 ))
 _RE_MARCADORES_COORDENACAO_FORTES = _compilar((
-    r"\balem disso\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
+    r"\balem disso\b", r"\badicionalmente\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
     r"\bpor outro lado\b", r"\bparalelamente\b", r"\bquanto a\b", r"\be sobre\b", r"\bademais\b",
 ))
 _RE_ANAFORA = re.compile(
@@ -290,14 +294,45 @@ def _anos_extras_blueprint(bp: BlueprintExemploV7) -> set[int]:
     return extras
 
 
+_RE_ANO_DOC_REF = re.compile(r"\b(?:19|20)\d{2}\b")
+_RE_MARCADOR_POR_CID = re.compile(r"\[\[(c\d+)\|(.*?)\]\]", flags=re.DOTALL)
+
+
+def _mascarar_anos_ancora_documental(bp: BlueprintExemploV7, perg_raw: str) -> str:
+    """Mascara anos literalmente citados em ``ancora_manual.trecho_referencia`` apenas dentro do span documental."""
+    anos_doc_por_cid: dict[str, set[str]] = {}
+    for c in bp.componentes:
+        if c.decisao != "documental":
+            continue
+        anc = c.slots.get("ancora_manual")
+        if isinstance(anc, dict) and anc.get("trecho_referencia"):
+            anos = set(_RE_ANO_DOC_REF.findall(str(anc["trecho_referencia"])))
+            if anos:
+                anos_doc_por_cid[c.id] = anos
+    if not anos_doc_por_cid:
+        return _strip_marcadores_inline(perg_raw)
+
+    def _substituir(m: re.Match[str]) -> str:
+        cid, corpo = m.group(1), m.group(2)
+        anos_cid = anos_doc_por_cid.get(cid)
+        if not anos_cid:
+            return corpo
+        return _RE_ANO_DOC_REF.sub(lambda ym: "<ANO_DOC>" if ym.group(0) in anos_cid else ym.group(0), corpo)
+
+    return _RE_MARCADOR_POR_CID.sub(_substituir, unicodedata.normalize("NFC", perg_raw))
+
+
 def _checar_vazamento_temporal(
     bp: BlueprintExemploV7,
     perg_limpa: str,
     hist_raw: list[str],
+    *,
+    perg_raw: str | None = None,
 ) -> str | None:
     anos_extras = _anos_extras_blueprint(bp)
     permitir_manual_2024 = any(c.decisao == "documental" for c in bp.componentes)
-    for txt in (perg_limpa, *hist_raw):
+    perg_verificar = _mascarar_anos_ancora_documental(bp, perg_raw) if perg_raw is not None else perg_limpa
+    for txt in (perg_verificar, *hist_raw):
         if (
             validar_datas_texto_envelope(
                 txt,
@@ -357,7 +392,7 @@ def _checar_evidencias_e_vazamento(
         for t in (perg_limpa, *hist_raw)
     ):
         return "VAZAMENTO_LEXICAL_PAPEL", []
-    erro_temp = _checar_vazamento_temporal(bp, perg_limpa, hist_raw)
+    erro_temp = _checar_vazamento_temporal(bp, perg_limpa, hist_raw, perg_raw=perg_raw)
     if erro_temp is not None:
         return erro_temp, []
     erro_modo = _checar_modo_relacao_implicita(bp, perg_limpa)

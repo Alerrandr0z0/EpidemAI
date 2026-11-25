@@ -2912,6 +2912,94 @@ def test_regressoes_localidades_saude_bairro_trim_e_voltando_aquela() -> None:
     assert _tem_mencao_temporal("casos no Q1", "casos no q1")
 
 
+def test_regressoes_conectivos_coe_ms_e_anos_ancora_documental() -> None:
+    from types import SimpleNamespace
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.recursos.localidades import detectar_vazamento_local_texto
+    from dataset_analitico.corpus.realizador.validacao import (
+        _checar_coordenacao_explicita_independentes,
+        _checar_vazamento_temporal,
+        _RE_MARCADORES_DEPENDENCIA,
+    )
+
+    # COE do MS institucional em papel fora de MS
+    assert detectar_vazamento_local_texto("em que data foi ativado o COE do MS para a COVID-19", "treino") is None
+    assert detectar_vazamento_local_texto("casos de dengue no estado do MS em 2022", "treino") is not None
+
+    # Conectivos válidos de dependência e coordenação
+    for frase in (
+        "e quanto a esses mesmos pacientes qual a renda",
+        "e mantendo o foco no recorte inicial apure a faixa etaria",
+        "articulando essas duas diretrizes como ficou a coqueluche",
+        "e cruze essas duas informacoes na serie semanal",
+        "e nesse mesmo contexto calcule a mediana de dias",
+        "e ainda sobre o cenario original acompanhe a evolucao",
+    ):
+        assert any(rx.search(frase) for rx in _RE_MARCADORES_DEPENDENCIA), frase
+
+    anot_indep_adicional = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="Pergunta A? Adicionalmente, pergunta B?", historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=10, texto="Pergunta A")),
+            SimpleNamespace(id="c1", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=27, fim=37, texto="pergunta B")),
+        ],
+    )
+    assert _checar_coordenacao_explicita_independentes(anot_indep_adicional) is None
+
+    # Anos/meses citados em ancora_manual.trecho_referencia permitidos apenas dentro do span documental
+    bp_doc_ano = BlueprintExemploV7(
+        blueprint_id="bp_test_doc_ano",
+        papel="treino",
+        familia_id="fam_teste_da",
+        raiz_id="raiz_teste_da",
+        template_id="tpl_teste_da",
+        cenario_canonico_id="cen_teste_da",
+        decisao_indice="documental",
+        aridade=2,
+        topologia="independente",
+        estilo="formal_institucional",
+        canal="email",
+        densidade_slots="completa",
+        data_referencia="2023-06-24",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(
+                id="c0",
+                decisao="documental",
+                depende_de=[],
+                ordem_discurso=0,
+                tem_anafora=False,
+                slots={"agravo": "sarampo", "ancora_manual": {"idx_paragrafo": 1841, "trecho_referencia": "Em 2011, o Brasil realizou a quinta campanha."}},
+            ),
+            BlueprintComponenteV7(
+                id="c1",
+                decisao="executar",
+                depende_de=[],
+                ordem_discurso=1,
+                tem_anafora=False,
+                slots={"agravo": "sarampo", "local": "Paraná", "uf_local": "PR", "periodo": "agosto a novembro de 2021"},
+            ),
+        ],
+    )
+    assert _checar_vazamento_temporal(
+        bp_doc_ano,
+        "Cobertura da campanha de 2011? Casos no PR em agosto a novembro de 2021?",
+        [],
+        perg_raw="[[c0|Cobertura da campanha de 2011]]? [[c1|Casos no PR em agosto a novembro de 2021]]?",
+    ) is None
+    assert _checar_vazamento_temporal(
+        bp_doc_ano,
+        "Cobertura da campanha de 2011? Casos no PR em 2011?",
+        [],
+        perg_raw="[[c0|Cobertura da campanha de 2011]]? [[c1|Casos no PR em 2011]]?",
+    ) == "VAZAMENTO_TEMPORAL_PAPEL"
+
+
 
 
 
