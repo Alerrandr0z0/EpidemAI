@@ -2838,6 +2838,79 @@ def test_regressoes_localidades_saude_bairro_trim_e_voltando_aquela() -> None:
     )
     assert _checar_clarificar_ausencia(bp_multi_clar_hist, anot_mch_vaza.componentes[1], bp_multi_clar_hist.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_mch_vaza) == "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
 
+    # Brecha fechada: referente_*_sem_ancora e dependente (ancestral) NUNCA desligam a checagem do histórico
+    bp_ref_hist = BlueprintExemploV7(
+        blueprint_id="bp_test_ref_hist",
+        papel="reserva_confirmatoria",
+        familia_id="fam_teste_rh",
+        raiz_id="raiz_teste_rh",
+        template_id="tpl_teste_rh",
+        cenario_canonico_id="cen_teste_rh",
+        decisao_indice="executar",
+        aridade=2,
+        topologia="independente",
+        estilo="indireto_eliptico_historico",
+        canal="chat",
+        densidade_slots="eliptica_historico",
+        data_referencia="2025-09-20",
+        tem_preambulo=False,
+        tem_historico=True,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="executar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"agravo": "dengue", "local": "Cuiabá", "uf_local": "MT", "granularidade_local": "municipio"}),
+            BlueprintComponenteV7(id="c1", decisao="clarificar", depende_de=[], ordem_discurso=1, tem_anafora=False, slots={"agravo": "dengue", "slot_ausente_ou_ambiguo": "local", "motivo_ambiguo": "referente_local_sem_ancora"}),
+        ],
+    )
+    anot_ref_leak = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="Quantos casos em Cuiabá? E como está a dengue nessa localidade?", historico=["Acompanhava dados em Cuiabá desta semana..."]),
+        componentes=[
+            SimpleNamespace(id="c0", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=24, texto="Quantos casos em Cuiabá?")),
+            SimpleNamespace(id="c1", decisao="clarificar", trecho=SimpleNamespace(fonte="pergunta", inicio=25, fim=62, texto="E como está a dengue nessa localidade?")),
+        ],
+    )
+    assert _checar_clarificar_ausencia(bp_ref_hist, anot_ref_leak.componentes[1], bp_ref_hist.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_ref_leak) == "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
+
+    bp_dep_hist = BlueprintExemploV7(
+        blueprint_id="bp_test_dep_hist",
+        papel="reserva_confirmatoria",
+        familia_id="fam_teste_dh",
+        raiz_id="raiz_teste_dh",
+        template_id="tpl_teste_dh",
+        cenario_canonico_id="cen_teste_dh",
+        decisao_indice="executar",
+        aridade=2,
+        topologia="linear",
+        estilo="indireto_eliptico_historico",
+        canal="chat",
+        densidade_slots="eliptica_historico",
+        data_referencia="2025-09-20",
+        tem_preambulo=False,
+        tem_historico=True,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="executar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"agravo": "dengue", "local": "Cuiabá", "uf_local": "MT", "granularidade_local": "municipio"}),
+            BlueprintComponenteV7(id="c1", decisao="clarificar", depende_de=["c0"], ordem_discurso=1, tem_anafora=True, slots={"agravo": "dengue", "slot_ausente_ou_ambiguo": "local", "motivo_ambiguo": "localidade_ambigua"}),
+        ],
+    )
+    assert _checar_clarificar_ausencia(bp_dep_hist, anot_ref_leak.componentes[1], bp_dep_hist.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_ref_leak) == "SLOT_AUSENTE_PREENCHIDO_CLARIFICAR"
+
+    # Gestantes "do 2º trim" também mascarado e _RE_TEMPO_PRESENCA reconhece trim/q1
+    from dataset_analitico.corpus.realizador.validacao import _tem_mencao_temporal
+    t_gest_do = "série semanal de influenza A em gestantes do 2º trim"
+    anot_gest_do = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=t_gest_do, historico=[]),
+        componentes=[SimpleNamespace(id="c0", decisao="clarificar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=len(t_gest_do), texto=t_gest_do))],
+    )
+    assert _checar_clarificar_ausencia(bp_gest, anot_gest_do.componentes[0], bp_gest.componentes[0].slots, CONFIG_VALIDACAO_PILOTO, anot_gest_do) is None
+    assert _tem_mencao_temporal("casos no 2º trim", "casos no 2o trim")
+    assert _tem_mencao_temporal("casos no Q1", "casos no q1")
+
 
 
 

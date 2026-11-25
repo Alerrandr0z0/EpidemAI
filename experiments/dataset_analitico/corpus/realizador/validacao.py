@@ -225,6 +225,7 @@ _RE_PERIODO_RELATIVO_CLAR = re.compile(
 _RE_TEMPO_PRESENCA = re.compile(
     r"\b(?:20\d{2}|ses? \d{1,2}|semanas? epidemiologicas?|semanas?|meses|janeiro|fevereiro|marco|abril|maio|junho|julho|"
     r"agosto|setembro|outubro|novembro|dezembro|trimestre|semestre|bimestre|quadrimestre|ultim[oa]s?|passad[oa]s?|"
+    r"[1-4][o]?\s*(?:trim|tri)|q[1-4]|"
     r"ano anterior|anterior|corrente|atual|hoje|ontem)\b",
 )
 _RE_METAROTULO_OU_JARGAO_PROIBIDO = re.compile(
@@ -643,17 +644,29 @@ def _valor_slot_canonico(chave: str, slots: dict[str, Any]) -> str | None:
     return _normalizar_frase(str(val)) if isinstance(val, str) and val.strip() else None
 
 
-def _slots_herdados_componente(bp: BlueprintExemploV7, comp: Any) -> set[str]:
+def _ancestrais_componente(bp: BlueprintExemploV7, comp: Any) -> set[str]:
     mapa_bp = {c.id: c for c in bp.componentes}
-    slots_filho = mapa_bp[comp.id].slots if getattr(comp, "id", None) in mapa_bp else getattr(comp, "slots", {})
-    anc_vals: dict[str, set[str]] = {"agravo": set(), "local": set(), "periodo": set(), "subgrupo": set()}
+    comp_bp = mapa_bp.get(getattr(comp, "id", None))
     visitados: set[str] = set()
-    fila = list(getattr(comp, "depende_de", ()) or ())
+    fila = list(getattr(comp_bp, "depende_de", ()) or getattr(comp, "depende_de", ()) or ())
     while fila:
         dep_id = fila.pop(0)
         if dep_id in visitados:
             continue
         visitados.add(dep_id)
+        anc = mapa_bp.get(dep_id)
+        if anc is not None:
+            for p_dep in getattr(anc, "depende_de", ()) or ():
+                if p_dep not in visitados:
+                    fila.append(p_dep)
+    return visitados
+
+
+def _slots_herdados_componente(bp: BlueprintExemploV7, comp: Any) -> set[str]:
+    mapa_bp = {c.id: c for c in bp.componentes}
+    slots_filho = mapa_bp[comp.id].slots if getattr(comp, "id", None) in mapa_bp else getattr(comp, "slots", {})
+    anc_vals: dict[str, set[str]] = {"agravo": set(), "local": set(), "periodo": set(), "subgrupo": set()}
+    for dep_id in _ancestrais_componente(bp, comp):
         anc = mapa_bp.get(dep_id)
         if anc is None:
             continue
@@ -662,9 +675,6 @@ def _slots_herdados_componente(bp: BlueprintExemploV7, comp: Any) -> set[str]:
             v_anc = _valor_slot_canonico(k, aslots)
             if v_anc is not None:
                 anc_vals[k].add(v_anc)
-        for p_dep in getattr(anc, "depende_de", ()) or ():
-            if p_dep not in visitados:
-                fila.append(p_dep)
 
     slots_herdados: set[str] = set()
     for k, valores_anc in anc_vals.items():
@@ -919,6 +929,13 @@ def _checar_executar(
     )
 
 
+_MOTIVOS_REFERENTE_SEM_ANCORA = frozenset({
+    "referente_local_sem_ancora",
+    "referente_agravo_sem_ancora",
+    "referente_periodo_sem_ancora",
+})
+
+
 def _checar_clarificar_ausencia(
     bp: BlueprintExemploV7,
     comp: Any,
@@ -929,8 +946,13 @@ def _checar_clarificar_ausencia(
     slot_aus = str(slots.get("slot_ausente_ou_ambiguo", ""))
     if slot_aus not in config.slots_ausencia_clarificar:
         return None
-    outro_dono_historico = bp.aridade > 1 and any(
-        other.id != comp.id and bool(getattr(other, "slots", {}).get(slot_aus))
+    mot_amb = str(slots.get("motivo_ambiguo", ""))
+    permite_outro_dono = bp.aridade > 1 and mot_amb not in _MOTIVOS_REFERENTE_SEM_ANCORA
+    ancestrais = _ancestrais_componente(bp, comp) if permite_outro_dono else set()
+    outro_dono_historico = permite_outro_dono and any(
+        other.id != comp.id
+        and other.id not in ancestrais
+        and bool(getattr(other, "slots", {}).get(slot_aus))
         for other in bp.componentes
     )
     raw, norm = _escopo_componente(
@@ -944,13 +966,13 @@ def _checar_clarificar_ausencia(
             if sub_norm:
                 norm = norm.replace(sub_norm, " ")
     raw_sem_gest = re.sub(
-        r"\bgestantes?\s+(?:no|de|em)\s+(?:[1-3][ºo°]?|primeiro|segundo|terceiro)\s+trimestre\b",
+        r"\bgestantes?\s+(?:no|do|de|em)\s+(?:[1-3][ºo°]?|primeiro|segundo|terceiro)\s+(?:trimestres?|trim)\b",
         " ",
         raw,
         flags=re.IGNORECASE,
     )
     norm_sem_gest = re.sub(
-        r"\bgestantes?\s+(?:no|de|em)\s+(?:[1-3][o]?|primeiro|segundo|terceiro)\s+trimestre\b",
+        r"\bgestantes?\s+(?:no|do|de|em)\s+(?:[1-3][o]?|primeiro|segundo|terceiro)\s+(?:trimestres?|trim)\b",
         " ",
         norm,
     )
