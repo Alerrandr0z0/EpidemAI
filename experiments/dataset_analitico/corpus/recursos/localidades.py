@@ -68,6 +68,19 @@ _SUBSTANTIVOS_LOCATIVOS: frozenset[str] = frozenset({
 _BAIRROS_GENERICOS_EXIGEM_PREFIXO: frozenset[str] = frozenset({
     "brasil", "hospital", "norte", "sul", "leste", "oeste", "republica",
 })
+_MUNS_K1_COMUNS_EXIGEM_SUBSTANTIVO: frozenset[str] = frozenset({
+    "marco", "saude", "vitoria", "esperanca", "uniao", "reserva", "modelo",
+    "socorro", "natal", "luz", "campo", "barra", "serra", "progresso",
+    "triunfo", "amparo", "registro", "passos", "extrema", "recreio",
+    "horizonte", "independencia", "liberdade", "corrente", "reforma",
+    "remedio", "segredo", "sorriso", "trabalho", "vida", "vista",
+    "fronteira", "fronteiras", "jardim", "porto", "primavera",
+    "central", "contagem", "ouro", "agudo", "agudos", "datas", "placas",
+    "brasileira", "propria", "campanha", "mata", "barreira", "barreiras",
+    "altos", "coluna", "cristalina", "areia", "passagem", "pombos",
+    "sonora", "oriente", "cortes", "delta", "capim", "estacao",
+    "americana", "palmeiras",
+})
 _RE_TOKEN_LOCAL = re.compile(r"[A-Za-zÀ-ÿ0-9]+")
 _RE_MUN_UF = re.compile(r"([A-Za-zÀ-ÿ]+(?:[\s\-'’]+[A-Za-zÀ-ÿ]+){0,7})\s*/\s*([A-Za-z]{2})\b")
 _RE_BAIRRO_MUN_PAR = re.compile(
@@ -574,6 +587,8 @@ def _span_eh_local_valido(
     sub = " ".join(tokens[i : i + k])
     if sub in frases_permitidas:
         return True
+    if sub == "rio de janeiro caracas" and _span_contiguo(seps, i, 3) and seps[i + 2].strip() in {"/", "-", "–", ""}:
+        return True
     if sub in ind["ufs_prop"] and _span_contiguo(seps, i, k):
         return True
     if _span_eh_mun_uf_valido(i, k, tokens, toks_raw, seps, ind):
@@ -677,6 +692,22 @@ def _match_toponimo_regras(
     return None
 
 
+def _checar_bairro_prefixo(
+    i: int,
+    k: int,
+    toks_norm: list[str],
+    seps: list[str],
+    ind: dict[str, Any],
+    prox_title: bool,
+) -> str | None:
+    if k < 2 or toks_norm[i] != "bairro" or prox_title:
+        return None
+    if seps[i].strip() not in {"", ":"} or not _span_contiguo(seps, i + 1, k - 1):
+        return None
+    sub = " ".join(toks_norm[i + 1 : i + k])
+    return f"bairro {sub}" if (sub in ind["bairros_outros"] or sub in ind["muns_outros"]) else None
+
+
 def _checar_cand_ngram(
     i: int,
     k: int,
@@ -688,10 +719,9 @@ def _checar_cand_ngram(
     exigir_substantivo_em_k1_baixo: bool = False,
 ) -> str | None:
     prox_title = (i + k < len(toks_raw)) and _tokens_contiguos(seps, i + k - 1) and _eh_palavra_propria(toks_raw[i + k])
-    if k >= 2 and toks_norm[i] == "bairro" and seps[i].strip() in {"", ":"} and _span_contiguo(seps, i + 1, k - 1):
-        sub = " ".join(toks_norm[i + 1 : i + k])
-        if not prox_title and (sub in ind["bairros_outros"] or sub in ind["muns_outros"]):
-            return f"bairro {sub}"
+    bairro_hit = _checar_bairro_prefixo(i, k, toks_norm, seps, ind, prox_title)
+    if bairro_hit is not None:
+        return bairro_hit
     if k >= 2 and not _span_contiguo(seps, i, k):
         return None
     cand = " ".join(toks_norm[i : i + k])
@@ -703,7 +733,8 @@ def _checar_cand_ngram(
         return None
     if not eh_mun and k == 1 and cand in _BAIRROS_GENERICOS_EXIGEM_PREFIXO:
         return None
-    preps_baixo = _SUBSTANTIVOS_LOCATIVOS if (exigir_substantivo_em_k1_baixo and k == 1) else _PREPOSICOES_LOCATIVAS_CAIXA_BAIXA
+    exigir_subst = k == 1 and (exigir_substantivo_em_k1_baixo or cand in _MUNS_K1_COMUNS_EXIGEM_SUBSTANTIVO)
+    preps_baixo = _SUBSTANTIVOS_LOCATIVOS if exigir_subst else _PREPOSICOES_LOCATIVAS_CAIXA_BAIXA
     return _match_toponimo_regras(
         cand=cand,
         eh_mun=eh_mun,

@@ -1095,4 +1095,17 @@ def test_localidades_siglas_prop_uf_isolada_contiguidade_e_hifen_apostrofo() -> 
     ) == "machadinho d oeste/RO"
     assert _RE_BAIRRO_MUN_PAR.findall("no bairro Alto de Pinheiros") == []
 
+    # 1.5: Topônimos unigramas em minúscula após 'em' (março, saúde, contagem, campanha, etc.) e termo clínico Rio de Janeiro/Caracas
+    assert detectar_vazamento_local_texto("casos de dengue em março de 2025", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("arboviroses de importância em saúde pública", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("em contagem de notificações na campanha vacinal", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("internação em quadro agudo e barreiras de acesso", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("critério Rio de Janeiro/Caracas para HIV", "reserva_confirmatoria") is None
+    assert detectar_vazamento_local_texto("casos em Recife em março de 2025", "reserva_confirmatoria") == "recife"
+    assert detectar_vazamento_local_texto("casos em Contagem e em Barreiras", "reserva_confirmatoria") == "contagem"
+    assert detectar_vazamento_local_texto("óbitos em Porto", "reserva_confirmatoria") == "porto"
+    assert detectar_vazamento_local_texto("casos no município de marco", "reserva_confirmatoria") == "marco"
+    assert detectar_vazamento_local_texto("óbitos em belo horizonte", "reserva_confirmatoria") == "belo horizonte"
+    assert detectar_vazamento_local_texto("casos no Rio de Janeiro em 2025", "reserva_confirmatoria") == "rio de janeiro"
+
 
