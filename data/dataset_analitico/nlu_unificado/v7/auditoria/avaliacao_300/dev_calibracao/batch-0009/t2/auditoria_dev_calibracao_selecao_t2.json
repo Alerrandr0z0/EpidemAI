@@ -1,0 +1,67 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0009",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0009/t2/dev_calibracao_prompt_selecao_t2.txt",
+  "prompt_sha256": "67b2c18891befe52631b12a81fbab153e2a5d7461e653128d2ae2fdccfa1b064",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0009/t2/responses.json",
+  "response_sha256": "f81dfd169576425f42613fc568710f00640c6e459574aaacb6dcdfffe731df0e",
+  "n_esperados": 4,
+  "n_aprovados": 2,
+  "taxa_aprovacao": 0.5,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 3,
+      "formal_institucional": 1
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 1,
+      "formal_institucional": 1
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 1,
+      "formal_institucional": 1
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0,
+      "formal_institucional": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 0.3333333333333333,
+      "formal_institucional": 1.0
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.375,
+      "formal_institucional": 0.75
+    },
+    "razao_max_min_estilo": 2.0,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "telegrafico_chat": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1
+      },
+      "formal_institucional": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_dev_calibracao_00077",
+    "bp_dev_calibracao_00083"
+  ],
+  "rejeitados_detalhe": {
+    "bp_dev_calibracao_00078": "SLOT_PERIODO_AUSENTE_TEXTO",
+    "bp_dev_calibracao_00084": "SLOT_PERIODO_AUSENTE_TEXTO"
+  },
+  "auditado_em": "2026-11-26T12:37:41.694628+00:00"
+}

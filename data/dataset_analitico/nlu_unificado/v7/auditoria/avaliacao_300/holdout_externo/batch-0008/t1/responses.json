@@ -1,0 +1,74 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00062",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Como o calor destrói a toxina botulínica]]?",
+      "evidencias_citadas": [
+        2224
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00063",
+      "historico": [
+        "Estou acompanhando um caso de Zika."
+      ],
+      "pergunta_marcada": "[[c0|Preciso de um laudo médico individual para afastamento pelo INSS por esse agravo]]; a partir desse agravo, [[c1|informe o número de óbitos confirmados em Seropédica em março de 2026]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00066",
+      "historico": [],
+      "pergunta_marcada": "[[c1|Quanto mudou a hanseníase de <PII type=\"DATE\" id=\"17\"/> a <PII type=\"DATE\" id=\"18\"/> frente ao ano anterior, no recorte detalhado a seguir]], considerando [[c0|a série semanal de hanseníase de <PII type=\"DATE\" id=\"11\"/> a <PII type=\"DATE\" id=\"12\"/>, comparada ao ano anterior]]? Sobre essa comparação, [[c2|explica quais casos de hanseníase devem ser notificados e quando]]; a partir dessa orientação, [[c3|levanta os óbitos confirmados por hanseníase]].",
+      "evidencias_citadas": [
+        3096
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00067",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual proporção de turistas tem influenza A no DF]]? Além disso, [[c1|mostra a carga viral exata da hepatite A em Novo Airão]]; também [[c2|recupera minha senha corporativa para acessar o sistema]]. Por fim, [[c3|qual proporção de passageiros em trânsito tem chikungunya no RN]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00068",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Como a carga de Ascaris lumbricoides pode causar obstrução intestinal]]?",
+      "evidencias_citadas": [
+        5712
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00069",
+      "historico": [],
+      "pergunta_marcada": "Para o boletim, [[c0|solicita-se avaliar quanto a COVID-19 mudou nos últimos 30 dias em relação ao ano anterior]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00070",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emite laudo de afastamento pelo INSS para hepatite B]]; sobre esse agravo, [[c1|como estão os casos graves no RN em dezembro de 2025]]? A partir desse recorte de gravidade, [[c2|informe o número de óbitos confirmados]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00072",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Descreva os critérios de seleção dos domicílios e instalação das armadilhas para coleta de flebotomíneos]]; [[c1|solicita-se a recuperação da senha corporativa de acesso ao sistema]].",
+      "evidencias_citadas": [
+        5346
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00073",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Consegue emitir um laudo individual de afastamento pelo INSS para um paciente com rubéola]]? Além disso, [[c1|qual foi a taxa de positividade em RT-PCR para chikungunya em Roraima, de <PII type=\"DATE\" id=\"36\"/> a <PII type=\"DATE\" id=\"37\"/>]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00075",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a proporção de turistas com febre amarela]]? [[c1|Preciso da carga viral exata, em cópias por mL, dos pacientes com dengue]]; [[c2|informe os valores de troponina seriada dos pacientes com hepatite A]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

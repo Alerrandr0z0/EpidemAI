@@ -1,0 +1,26 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00115",
+      "historico": [
+        "Estamos acompanhando a rubéola no Acre."
+      ],
+      "pergunta_marcada": "[[c0|Quantos óbitos confirmados desse agravo ocorreram de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00117",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicita-se a emissão de laudo médico individual para afastamento previdenciário por influenza A]]; [[c1|informe também a situação dos casos graves desse agravo em Amaturá, de <PII type=\"DATE\" id=\"15\"/> a <PII type=\"DATE\" id=\"16\"/>]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00118",
+      "historico": [
+        "Estamos discutindo um caso de malária."
+      ],
+      "pergunta_marcada": "[[c0|Faça um laudo médico individual para afastamento pelo INSS por esse agravo]]; sobre esse caso, [[c1|qual a proporção de pessoas com esse agravo entre os turistas em trânsito]]? Quanto a esse mesmo caso, [[c2|emita também um laudo pericial para solicitação de benefício previdenciário]]; sobre esse agravo, [[c3|mostre a série semanal no Rio Grande do Norte, da SE 52 à 53 de 2025, comparada ao ano anterior]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

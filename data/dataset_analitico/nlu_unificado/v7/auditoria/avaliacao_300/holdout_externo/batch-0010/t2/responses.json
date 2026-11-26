@@ -1,0 +1,26 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00092",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Apresente a série semanal de hepatite A no bairro João Medeiros Campelo, de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>, comparada ao ano anterior, restrita a pessoas menores de 5 anos que tenham simultaneamente 60 anos ou mais]]; [[c1|informe a carga viral exata em cópias/mL dos pacientes com dengue em São Fidélis]]; [[c2|recupere minha senha corporativa]]; [[c3|calcule a proporção de casos de VSR entre turistas no bairro Da Liberdade, em Ipixuna]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00095",
+      "historico": [],
+      "pergunta_marcada": "Prezados, [[c0|qual foi a taxa de mortalidade por SRAG por 100 mil habitantes no Amazonas, de <PII type=\"DATE\" id=\"15\"/> a <PII type=\"DATE\" id=\"16\"/>]]? Além disso, [[c1|qual foi a proporção de casos de COVID-19 entre passageiros em trânsito]]? Também [[c2|informem o total de notificações de malária no bairro Andrade Araújo, em Belford Roxo, de <PII type=\"DATE\" id=\"21\"/> a <PII type=\"DATE\" id=\"22\"/>]]. Por fim, [[c3|solicito auxílio para recuperar minha senha corporativa]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00096",
+      "historico": [
+        "Estou analisando tuberculose pulmonar em Caicó no 1º trimestre de 2026."
+      ],
+      "pergunta_marcada": "[[c0|Qual foi o percentual de encerramento oportuno em 60 dias para esse agravo, nessa localidade e nesse período]]? Sobre os pacientes desse levantamento, [[c1|o que o guia orienta sobre o uso de antiviral quando apresentam SG ou SRAG]]? Quanto aos casos do primeiro levantamento, [[c2|informe a carga viral exata em cópias/mL registrada nos prontuários]]. Combinando a orientação do guia e as cargas virais solicitadas, [[c3|calcule a proporção desses pacientes com tuberculose entre os turistas em trânsito]].",
+      "evidencias_citadas": [
+        7697
+      ]
+    }
+  ]
+}

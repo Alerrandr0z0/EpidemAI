@@ -1,0 +1,85 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 1,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0010",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0010/t1/dev_calibracao_prompt_selecao_t1.txt",
+  "prompt_sha256": "ba8af7266c83be1a4beaf375de3e99b80d5929db53f3ef5a4a31b7ed757a09cb",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0010/t1/responses.json",
+  "response_sha256": "ec05ec98c87d7732575889172f813e1d77b73d36082e1ac30cfa11d3e4acc182",
+  "n_esperados": 10,
+  "n_aprovados": 7,
+  "taxa_aprovacao": 0.7,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 3,
+      "formal_institucional": 3,
+      "indireto_eliptico_historico": 2
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 0,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 0
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 0,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 0
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 1.0,
+      "coloquial_tecnico": 0.0,
+      "formal_institucional": 0.3333333333333333,
+      "indireto_eliptico_historico": 0.0
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.8333333333333334,
+      "coloquial_tecnico": 0.125,
+      "formal_institucional": 0.375,
+      "indireto_eliptico_historico": 0.16666666666666666
+    },
+    "razao_max_min_estilo": 6.666666666666667,
+    "n_min_observado_por_estilo": 2,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "telegrafico_chat": {
+        "CONECTIVO_EXPLICITO_AUSENTE": 2
+      },
+      "formal_institucional": {
+        "CONECTIVO_EXPLICITO_AUSENTE": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_dev_calibracao_00086",
+    "bp_dev_calibracao_00089",
+    "bp_dev_calibracao_00090",
+    "bp_dev_calibracao_00091",
+    "bp_dev_calibracao_00093",
+    "bp_dev_calibracao_00094",
+    "bp_dev_calibracao_00095"
+  ],
+  "rejeitados_detalhe": {
+    "bp_dev_calibracao_00087": "CONECTIVO_EXPLICITO_AUSENTE",
+    "bp_dev_calibracao_00088": "CONECTIVO_EXPLICITO_AUSENTE",
+    "bp_dev_calibracao_00092": "CONECTIVO_EXPLICITO_AUSENTE"
+  },
+  "auditado_em": "2026-11-26T12:21:22.134811+00:00"
+}

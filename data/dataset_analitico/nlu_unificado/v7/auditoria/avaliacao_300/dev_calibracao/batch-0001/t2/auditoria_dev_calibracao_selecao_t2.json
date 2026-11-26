@@ -1,0 +1,56 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0001",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0001/t2/dev_calibracao_prompt_selecao_t2.txt",
+  "prompt_sha256": "ef2962fa6cfcffc26a37ea60027cc10afee814749ee315bc44dd789d3093ec9f",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0001/t2/responses.json",
+  "response_sha256": "de1a1eb199d52c8d3f6998232fa932e9210ae2cf68f42716fd74f643df726ec6",
+  "n_esperados": 2,
+  "n_aprovados": 0,
+  "taxa_aprovacao": 0.0,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "formal_institucional": 2
+    },
+    "rejeicoes": {
+      "formal_institucional": 2
+    },
+    "rejeicoes_qualidade": {
+      "formal_institucional": 2
+    },
+    "orfaos_par": {
+      "formal_institucional": 0
+    },
+    "taxas_rejeicao": {
+      "formal_institucional": 1.0
+    },
+    "taxas_suavizadas": {
+      "formal_institucional": 0.8333333333333334
+    },
+    "razao_max_min_estilo": 1.0,
+    "n_min_observado_por_estilo": 2,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "formal_institucional": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1,
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1
+      }
+    }
+  },
+  "aprovados_ids": [],
+  "rejeitados_detalhe": {
+    "bp_dev_calibracao_00016": "SLOT_PERIODO_AUSENTE_TEXTO",
+    "bp_dev_calibracao_00001": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
+  },
+  "auditado_em": "2026-11-26T12:31:54.769291+00:00"
+}

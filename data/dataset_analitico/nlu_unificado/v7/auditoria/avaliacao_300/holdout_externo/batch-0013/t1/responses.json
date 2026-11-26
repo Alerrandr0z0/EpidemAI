@@ -1,0 +1,75 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00119",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Como recupero a senha da minha conta corporativa]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00120",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Mostre o percentual de encerramento em 60 dias da hepatite A no 1º trimestre de 2026]]; além disso, [[c1|emita laudo individual de COVID-19 para afastamento pelo INSS]]; também [[c2|informe a carga bacteriana exata da hanseníase em cópias/mL]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00121",
+      "historico": [],
+      "pergunta_marcada": "[[c0|No tratamento da ILTB, quando o esquema de isoniazida e rifapentina é contraindicado]]? A partir dessa orientação, [[c1|emita um laudo individual para afastamento do trabalho por tuberculose pulmonar]]; com base nesse laudo, [[c2|faça outro laudo médico individual para pedir benefício ao INSS]].",
+      "evidencias_citadas": [
+        3371
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00122",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicita-se a proporção de casos de dengue entre turistas em trânsito]]; quanto a esse agravo, [[c1|informe como estava a situação em Goianinha na SE 25 de 2026]]; a partir dessa situação, [[c2|quanto mudou a dengue em relação ao ano anterior]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00123",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicita-se esclarecimento sobre a coleta de amostras de nasofaringe para cultura em surtos domiciliares]]; [[c1|informe as contraindicações do esquema de isoniazida e rifapentina para tratamento da ILTB]]; [[c2|apresente a taxa de mortalidade por sarampo por 100 mil habitantes]]; [[c3|informe quanto mudou a influenza A de abril a maio de 2026 em relação ao ano anterior]].",
+      "evidencias_citadas": [
+        1255,
+        3371
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00124",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a positividade de COVID-19 por RT-PCR]]? Sobre esse agravo, [[c1|passe os valores de Ct dos pacientes]]; quanto à mesma doença, [[c2|qual a proporção entre turistas em trânsito]]? Ainda sobre a COVID-19, [[c3|calcule a proporção entre passageiros em trânsito]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00125",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emite um laudo individual de afastamento pelo INSS por dengue]]; sobre esse agravo, [[c1|levanta os óbitos confirmados em pessoas com diabetes em Passagem/RN, de novembro a dezembro de 2025]]; ainda sobre a dengue, [[c2|confere os óbitos confirmados em gestantes no terceiro trimestre em Duas Barras, de <PII type=\"DATE\" id=\"19\"/> a <PII type=\"DATE\" id=\"20\"/>]]; cruzando esses dois levantamentos, [[c3|informa os valores de Ct dos pacientes do recorte de Passagem/RN]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00126",
+      "historico": [
+        "Estamos revisando a tuberculose pulmonar."
+      ],
+      "pergunta_marcada": "[[c0|Quais são as contraindicações do esquema com isoniazida e rifapentina para a infecção latente desse agravo]]? Além disso, [[c1|informe a proporção de casos de coqueluche entre turistas em trânsito]].",
+      "evidencias_citadas": [
+        3371
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00127",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicita-se a emissão de laudo médico individual de afastamento laboral por coqueluche para requerimento de benefício previdenciário]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00128",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual o papel conjunto de ACS e ACE contra malária]]? [[c1|Mostra os óbitos confirmados desse agravo em menores de 1 ano no bairro São Francisco Xavier, em Rio de Janeiro, das SE 05 a 10 de 2026]]; [[c2|emite laudo individual de afastamento por essa doença]]; [[c3|faz laudo para o INSS usando os óbitos apurados e o laudo individual]].",
+      "evidencias_citadas": [
+        5519
+      ]
+    }
+  ]
+}

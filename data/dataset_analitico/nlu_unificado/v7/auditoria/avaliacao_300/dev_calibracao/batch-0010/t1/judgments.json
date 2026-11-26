@@ -1,0 +1,110 @@
+{
+  "julgamentos": [
+    {
+      "id": "v7_bp_dev_calibracao_00086",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "clarificar",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00089",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "documental",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00090",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00093",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00094",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "clarificar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "clarificar",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00095",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "documental",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c3",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0",
+            "c1",
+            "c2"
+          ]
+        }
+      ]
+    }
+  ]
+}

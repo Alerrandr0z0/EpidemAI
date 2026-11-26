@@ -1,0 +1,35 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 1,
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0010/t1/dev_calibracao_prompt_selecao_t1.txt",
+  "prompt_sha256": "ba8af7266c83be1a4beaf375de3e99b80d5929db53f3ef5a4a31b7ed757a09cb",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "n_blueprints": 10,
+  "blueprint_ids": [
+    "bp_dev_calibracao_00086",
+    "bp_dev_calibracao_00087",
+    "bp_dev_calibracao_00088",
+    "bp_dev_calibracao_00089",
+    "bp_dev_calibracao_00090",
+    "bp_dev_calibracao_00091",
+    "bp_dev_calibracao_00092",
+    "bp_dev_calibracao_00093",
+    "bp_dev_calibracao_00094",
+    "bp_dev_calibracao_00095"
+  ],
+  "spec_hashes": {
+    "bp_dev_calibracao_00086": "5252a2f468afa938492d9e34a03dbfe357a470924eb15b50a995204f4c83ab4f",
+    "bp_dev_calibracao_00087": "ff64088977aafd0822159f1e331dc1b4fc29210b7a136ba1024357778e91c0df",
+    "bp_dev_calibracao_00088": "e1d94044935d4a58af8c3a3f8cc137afb7791f57c077c8cb2bb48cfceff56577",
+    "bp_dev_calibracao_00089": "3910593e2bad65a34647c942270e32ae2427faa564d5601e5bf87080196fee47",
+    "bp_dev_calibracao_00090": "e1ef20a616f3b799002a6bdeaa8b83eb9c1f8dd6c35c95338273163cdc84b732",
+    "bp_dev_calibracao_00091": "82cfe952733e7a12b3524c08b4763d4f9e76400544e9b867bf165550713699cb",
+    "bp_dev_calibracao_00092": "4a6f2ab85d9581ccf883ed3a423dbfe396e445b74447db55beb09cf9551d1046",
+    "bp_dev_calibracao_00093": "3f72611f225d7ebfbcb12e39b1420797caa62a902dcbedff9046c2b7baba22c8",
+    "bp_dev_calibracao_00094": "d37a6b2eb49547d7019a87dd459eb17e57fe2d20993bac842d4b9a49c2cea904",
+    "bp_dev_calibracao_00095": "ebfdd57792ae84b7e1bf9f1b1af72c895b7a749f407a1bbc38f32b0eeed95cdc"
+  },
+  "aberturas_proibidas_herdadas": [],
+  "gerado_em": "2026-11-26T12:20:46.690317+00:00"
+}

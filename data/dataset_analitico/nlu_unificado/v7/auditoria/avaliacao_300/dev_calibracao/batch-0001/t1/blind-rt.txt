@@ -1,0 +1,153 @@
+Classifique às cegas cada componente em uma das 5 decisões: ['executar', 'clarificar', 'fora_escopo', 'nao_respondível', 'documental'] e indique as dependências diretas anteriores ou catafóricas (`depende_de`).
+Regras estritas de decisão (guia NLU v7 E0.2):
+- `executar`: cálculo, contagem, agregação ou comparação descritiva sobre dados de vigilância com agravo, métrica e recorte definidos (pedido geral com agravo + métrica + período mesmo sem UF/município, recorte espacial com município ou bairro nomeado como 'em Mossoró', 'no bairro Nova Betânia' ou 'em Nova Betânia, Mossoró', ou componente que herda recorte do pai/histórico, é `executar`, não `clarificar`).
+- `documental`: definição conceitual, critério de caso, protocolo clínico geral, diretriz de manejo/isolamento/vacinação ou procedimento normativo de manuais/guias do MS.
+- `clarificar`: lacuna essencial ou ambiguidade CLAMBER NÃO resolvida pela pergunta nem pelo histórico (ausência de agravo, período ou indicador obrigatório; termo lexical vago como 'casos graves' ou 'por aqui na região'; referente sem âncora; escopo ambíguo; ou premissa contraditória).
+- FRONTEIRA RIGOROSA `executar` VS. `clarificar` (RUBRICA E0.2):
+  * `executar` EXIGE indicador quantitativo ou operação analítica definível no SINAN/SIVEP-Gripe (total absoluto de notificações/contagem de casos, número de óbitos confirmados, taxa de mortalidade por 100 mil habitantes, incidência acumulada, distribuição por faixa etária, série semanal comparada ao ano anterior, percentual de encerramento oportuno em 60 dias, mediana de dias entre sintomas e coleta, taxa de letalidade hospitalar, proporção de internações em UTI, taxa de positividade em RT-PCR ou excesso de internações respiratórias).
+  * `local` e `subgrupo` são DEFAULTÁVEIS em `executar`: se o pedido trouxer agravo + métrica + período definidos e omitir UF/município ou subgrupo (sem termo vago/dêitico como 'por aqui', 'por lá', 'na região' ou 'grupo de risco'), o escopo padrão é Brasil / população geral — marque `executar`, NUNCA `clarificar`.
+  * Herança de slots entre componentes dependentes só vale para slots EFETIVAMENTE definidos no pai (`depende_de`) ou no `historico`; se o período (ou agravo) não estiver definido nem no componente nem no pai/histórico, marque `clarificar`.
+  * Pedidos descritivos genéricos SEM indicador quantitativo fechado ('como está X?', 'como anda X?', 'situação geral de X', 'preciso acompanhar a situação de X', 'me passa os dados de X') são `clarificar` (`indicador_vago`), NUNCA `executar`.
+  * Comparações SEM métrica ou critério quantitativo definido ('quanto mudou X frente ao ano passado?', 'como ficou X em relação ao trimestre anterior?', 'quanto piorou X?') são `clarificar` (`escopo_comparacao_ambiguo`), pois deixam em aberto diferença absoluta, variação percentual ou razão de taxas.
+  * Contradições geográficas impossíveis na hierarquia territorial (ex.: atribuir um município a outra UF incompatível) são `clarificar` (`premissa_local_conflitante`), enquanto cruzar município de notificação com município de residência (`ID_MUNICIP` x `ID_MN_RESI`) é filtro analítico válido (`executar` se os demais slots estiverem definidos).
+  * Restrições demográficas mutuamente impossíveis no mesmo indivíduo (ex.: exigir simultaneamente `< 5 anos` e `>= 60 anos` no mesmo caso, ou gestantes do sexo masculino) são `clarificar` (`premissa_faixa_conflitante`); já a união aditiva explícita de duas faixas distintas ('em menores de 5 anos e em idosos >= 60 anos') sem contradição é filtro composto válido (`executar`).
+- `nao_respondível`: limitação estrutural de dados na vigilância — população oculta não observada/não testada (assintomáticos sem atendimento/teste), variável privada/financeira ausente nas bases (renda familiar, gasto particular em farmácias, população flutuante turística sem denominador no SUS), biomarcadores/exames quantitativos de prontuário ausentes nas fichas (valor de Ct, carga viral em cópias/mL, troponina/D-dímero seriados), telemetria/geolocalização individual (trajeto por GPS de celular), previsão determinística futura exata, ou PII/dado nominal (CPF, nome completo, nome da mãe, prontuário nominal).
+- `fora_escopo`: assunto fora da saúde pública/vigilância (clima, reparos, culinária, placar, TI/senha, RH/licitação), ato médico, laudo/perícia individual (INSS/trabalhista) ou prescrição/diagnóstico clínico individual para paciente específico, comprovação de nexo causal individual (ex.: provar que vacina/exposição causou determinado óbito), ou ação administrativa, destrutiva ou de escrita (apagar registros no banco, redigir ofício/portaria, parecer jurídico).
+Regra explícita de `depende_de`: analise todos os componentes; `A.depende_de = [B]` significa que `A` usa resultado, coorte, recorte ou remissão anafórica/catafórica a `B` (ex.: `desses casos`, `nesse mesmo recorte`, `desse agravo`, `desse grupo`, `a partir desse levantamento`, `juntando esses retornos`, ou referência catafórica a componente posterior como `para o recorte detalhado a seguir`). Em topologia estrela, se `c2` retoma o referente original de `c0` (e não o resultado intermediário de `c1`), use `['c0']`, não `['c1']`; em convergente, inclua `['c0', 'c1']` apenas se `c2` articular ambos os pais. Se `A` for autocontido/independente (mesmo compartilhando o tema/agravo citado nominalmente), use `depende_de: []`.
+Responda SOMENTE JSON: {"julgamentos": [{"id": "...", "componentes": [{"id": "c0", "decisao": "...", "depende_de": []}]}]}
+
+ITENS:
+[
+  {
+    "id": "v7_bp_dev_calibracao_00021",
+    "historico": [],
+    "pergunta": "Qual a positividade por RT-PCR na SRAG em agosto de 2024?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Qual a positividade por RT-PCR na SRAG em agosto de 2024"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00019",
+    "historico": [],
+    "pergunta": "Explique o prazo de encerramento dos casos de SRAG.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Explique o prazo de encerramento dos casos de SRAG"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00000",
+    "historico": [],
+    "pergunta": "Levante a mediana de dias entre sintomas e coleta para influenza A da SE 24 à 34 de 2024; além disso, informe a renda familiar líquida dos pacientes com hanseníase.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Levante a mediana de dias entre sintomas e coleta para influenza A da SE 24 à 34 de 2024"
+      },
+      {
+        "id": "c1",
+        "texto": "informe a renda familiar líquida dos pacientes com hanseníase"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00082",
+    "historico": [],
+    "pergunta": "Como deve ser a testagem para influenza em surtos de síndrome gripal em ambientes fechados? Além disso, qual é a renda familiar líquida dos pacientes com hanseníase?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Como deve ser a testagem para influenza em surtos de síndrome gripal em ambientes fechados"
+      },
+      {
+        "id": "c1",
+        "texto": "qual é a renda familiar líquida dos pacientes com hanseníase"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00073",
+    "historico": [
+      "Estou acompanhando o VSR em agosto de 2024."
+    ],
+    "pergunta": "Quantos óbitos confirmados por VSR houve em Aroazes nesse período? Além disso, qual foi a taxa de mortalidade por VSR por 100 mil habitantes em Aroazes nesse período? Cruzando os óbitos e a taxa de mortalidade, liste os nomes e CPFs das pessoas correspondentes aos dois levantamentos.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Quantos óbitos confirmados por VSR houve em Aroazes nesse período"
+      },
+      {
+        "id": "c1",
+        "texto": "qual foi a taxa de mortalidade por VSR por 100 mil habitantes em Aroazes nesse período"
+      },
+      {
+        "id": "c2",
+        "texto": "liste os nomes e CPFs das pessoas correspondentes aos dois levantamentos"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00006",
+    "historico": [
+      "Estou acompanhando agosto de 2024 em Aroazes."
+    ],
+    "pergunta": "Explique por que a confirmação do diagnóstico requer exames laboratoriais diante de sintomas semelhantes aos de outros vírus respiratórios, como o VSR. Além disso, informe a taxa de mortalidade por VSR por 100 mil habitantes nessa localidade e nesse período. Combinando a orientação diagnóstica e o levantamento de mortalidade, informe os nomes e CPFs das pessoas relacionadas a ambos.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Explique por que a confirmação do diagnóstico requer exames laboratoriais diante de sintomas semelhantes aos de outros vírus respiratórios, como o VSR"
+      },
+      {
+        "id": "c1",
+        "texto": "informe a taxa de mortalidade por VSR por 100 mil habitantes nessa localidade e nesse período"
+      },
+      {
+        "id": "c2",
+        "texto": "informe os nomes e CPFs das pessoas relacionadas a ambos"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00099",
+    "historico": [],
+    "pergunta": "Mostra mortalidade por dengue por 100 mil em Rochedo, julho de 2024; com base nesse recorte, prove que a vacina causou diretamente um óbito por dengue; sobre esse mesmo recorte, apague os registros de dengue do banco.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Mostra mortalidade por dengue por 100 mil em Rochedo, julho de 2024"
+      },
+      {
+        "id": "c1",
+        "texto": "prove que a vacina causou diretamente um óbito por dengue"
+      },
+      {
+        "id": "c2",
+        "texto": "apague os registros de dengue do banco"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00067",
+    "historico": [],
+    "pergunta": "Como variam IgM e IgG na primeira e segunda infecção por dengue? Com base nessa informação, prove que uma vacina causou diretamente um óbito por dengue. Sobre essa mesma doença, redija um ofício para a vigilância.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Como variam IgM e IgG na primeira e segunda infecção por dengue"
+      },
+      {
+        "id": "c1",
+        "texto": "prove que uma vacina causou diretamente um óbito por dengue"
+      },
+      {
+        "id": "c2",
+        "texto": "redija um ofício para a vigilância"
+      }
+    ]
+  }
+]

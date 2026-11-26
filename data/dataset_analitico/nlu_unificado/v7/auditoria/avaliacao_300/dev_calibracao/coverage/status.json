@@ -1,0 +1,1173 @@
+{
+  "role": "dev_calibracao",
+  "goal": 150,
+  "accepted": 107,
+  "missing_count": 43,
+  "missing_units": [
+    {
+      "batch": 1,
+      "pair": "pm_dev_calibracao_0002",
+      "ids": [
+        "bp_dev_calibracao_00016",
+        "bp_dev_calibracao_00001"
+      ]
+    },
+    {
+      "batch": 2,
+      "pair": "pm_dev_calibracao_0006",
+      "ids": [
+        "bp_dev_calibracao_00029",
+        "bp_dev_calibracao_00003"
+      ]
+    },
+    {
+      "batch": 2,
+      "pair": "pm_dev_calibracao_0008",
+      "ids": [
+        "bp_dev_calibracao_00096",
+        "bp_dev_calibracao_00038"
+      ]
+    },
+    {
+      "batch": 3,
+      "pair": "pm_dev_calibracao_0014",
+      "ids": [
+        "bp_dev_calibracao_00085",
+        "bp_dev_calibracao_00112"
+      ]
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00002"
+      ]
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00008"
+      ]
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00014"
+      ]
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00024"
+      ]
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00035"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00036"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00039"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00041"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00045"
+      ]
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00065"
+      ]
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00069"
+      ]
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00071"
+      ]
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00072"
+      ]
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00078"
+      ]
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00084"
+      ]
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00087"
+      ]
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00088"
+      ]
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00092"
+      ]
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00101"
+      ]
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00103"
+      ]
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00106"
+      ]
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00113"
+      ]
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00116"
+      ]
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00120"
+      ]
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00121"
+      ]
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00126"
+      ]
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00127"
+      ]
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00129"
+      ]
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00131"
+      ]
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00136"
+      ]
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00137"
+      ]
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00138"
+      ]
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00140"
+      ]
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00141"
+      ]
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00142"
+      ]
+    }
+  ],
+  "selected_units": [
+    {
+      "batch": 1,
+      "pair": "pm_dev_calibracao_0000",
+      "ids": [
+        "bp_dev_calibracao_00021",
+        "bp_dev_calibracao_00019"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 1,
+      "pair": "pm_dev_calibracao_0001",
+      "ids": [
+        "bp_dev_calibracao_00000",
+        "bp_dev_calibracao_00082"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 1,
+      "pair": "pm_dev_calibracao_0003",
+      "ids": [
+        "bp_dev_calibracao_00073",
+        "bp_dev_calibracao_00006"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 1,
+      "pair": "pm_dev_calibracao_0004",
+      "ids": [
+        "bp_dev_calibracao_00099",
+        "bp_dev_calibracao_00067"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 2,
+      "pair": "pm_dev_calibracao_0005",
+      "ids": [
+        "bp_dev_calibracao_00032",
+        "bp_dev_calibracao_00013"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 2,
+      "pair": "pm_dev_calibracao_0007",
+      "ids": [
+        "bp_dev_calibracao_00033",
+        "bp_dev_calibracao_00022"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 2,
+      "pair": "pm_dev_calibracao_0009",
+      "ids": [
+        "bp_dev_calibracao_00100",
+        "bp_dev_calibracao_00031"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 3,
+      "pair": "pm_dev_calibracao_0010",
+      "ids": [
+        "bp_dev_calibracao_00042",
+        "bp_dev_calibracao_00018"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 3,
+      "pair": "pm_dev_calibracao_0011",
+      "ids": [
+        "bp_dev_calibracao_00060",
+        "bp_dev_calibracao_00007"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 3,
+      "pair": "pm_dev_calibracao_0012",
+      "ids": [
+        "bp_dev_calibracao_00049",
+        "bp_dev_calibracao_00011"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 3,
+      "pair": "pm_dev_calibracao_0013",
+      "ids": [
+        "bp_dev_calibracao_00044",
+        "bp_dev_calibracao_00057"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00004"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00005"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00009"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00010"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00012"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00015"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00017"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00020"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00023"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00025"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00026"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00027"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00028"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00030"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00034"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00037"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00040"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00043"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00046"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00047"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00048"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00050"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00051"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00052"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00053"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00054"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00055"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00056"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00058"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00059"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00061"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00062"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00063"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00064"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00066"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00068"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00070"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00074"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00075"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00076"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00077"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00079"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00080"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00081"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00083"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00086"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00089"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00090"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00091"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00093"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00094"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00095"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00097"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00098"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00102"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00104"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00105"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00107"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00108"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00109"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00110"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00111"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00114"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00115"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00117"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00118"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00119"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00122"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00123"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00124"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00125"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00128"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00130"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00132"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00133"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00134"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00135"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00139"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00143"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00144"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00145"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00146"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00147"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00148"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_dev_calibracao_00149"
+      ],
+      "attempt": 1
+    }
+  ],
+  "batches": [
+    {
+      "batch": 1,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 2,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 3,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 4,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 5,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 6,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 7,
+      "audited_attempts": [
+        1
+      ]
+    },
+    {
+      "batch": 8,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 9,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 10,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 11,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 12,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 13,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 14,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 15,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    }
+  ],
+  "complete": false
+}

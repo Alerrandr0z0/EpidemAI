@@ -1,0 +1,7 @@
+{
+  "papel": "holdout_externo",
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "n_itens": 0,
+  "quarentena_blueprint_ids": []
+}

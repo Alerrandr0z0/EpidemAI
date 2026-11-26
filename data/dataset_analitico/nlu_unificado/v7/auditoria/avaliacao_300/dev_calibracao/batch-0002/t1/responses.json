@@ -1,0 +1,72 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_dev_calibracao_00032",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual foi a mediana de dias entre os sintomas de chikungunya e a coleta entre profissionais de saúde em Timbé do Sul, de agosto a novembro de 2024]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00013",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Levanta a mediana de dias entre sintomas de chikungunya e coleta no grupo de risco em Timbé do Sul, de agosto a novembro de 2024]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00029",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Informe a incidência acumulada de Zika de <PII type=\"DATE\" id=\"13\"/> a <PII type=\"DATE\" id=\"14\"/>]]; [[c1|apresente os nomes e CPFs das pessoas notificadas por leptospirose]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00003",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Quanto mudou a Zika de <PII type=\"DATE\" id=\"19\"/> a <PII type=\"DATE\" id=\"20\"/> em relação ao ano anterior]]? [[c1|Quais são os nomes e CPFs das pessoas notificadas por leptospirose]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00033",
+      "historico": [
+        "Estamos acompanhando a febre amarela em Campo Belo do Sul."
+      ],
+      "pergunta_marcada": "Olá, [[c0|qual foi a incidência acumulada desse agravo nessa localidade da SE 24 à 29 de 2024]]? A partir dessa apuração, [[c1|confirme a incidência acumulada no mesmo recorte]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00022",
+      "historico": [
+        "Estamos acompanhando a febre amarela da SE 24 à 29 de 2024."
+      ],
+      "pergunta_marcada": "Bom dia, [[c0|informe a incidência acumulada desse agravo nesse período em Campo Belo do Sul, município do Espírito Santo]]. Quanto a esse levantamento, [[c1|apure a incidência acumulada em Campo Belo do Sul, SC, no mesmo período]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00096",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Total de notificações de sarampo de <PII type=\"DATE\" id=\"33\"/> a <PII type=\"DATE\" id=\"34\"/>]]; além disso, [[c1|quantos assintomáticos com sarampo nunca procuraram atendimento nem fizeram teste]]? Cruzando os dois levantamentos, [[c2|quanto mudou o sarampo nesse recorte frente ao ano anterior]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00038",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Mostre a gravidade do sarampo de <PII type=\"DATE\" id=\"45\"/> a <PII type=\"DATE\" id=\"46\"/>]]; também [[c1|conte os assintomáticos com sarampo sem atendimento nem teste]]. Combinando as duas apurações, [[c2|como mudou o sarampo nesse recorte frente ao ano anterior]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00100",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual foi a taxa de positividade em RT-PCR para rubéola de outubro a novembro de 2024]]? Com base nesse levantamento, [[c1|mostra a distribuição desses casos por faixa etária]]. Sobre esse agravo, [[c2|como deve ser conservado o soro para pesquisa de IgM]]?",
+      "evidencias_citadas": [
+        1688
+      ]
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00031",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Preciso da taxa de positividade em RT-PCR para rubéola]]. A partir desse levantamento, [[c1|mostra a distribuição dos casos por faixa etária]]. Quanto a esse agravo, [[c2|explica como conservar o soro para pesquisa de IgM]].",
+      "evidencias_citadas": [
+        1688
+      ]
+    }
+  ]
+}

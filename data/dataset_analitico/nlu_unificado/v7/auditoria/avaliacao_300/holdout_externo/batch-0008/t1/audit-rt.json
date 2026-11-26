@@ -1,0 +1,95 @@
+{
+  "papel": "holdout_externo",
+  "n_itens": 8,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "proveniencia_tier2": "opencode-cli-blind",
+  "acordos_decisao": 7,
+  "taxa_decisao": 0.875,
+  "acordos_dependencia": 8,
+  "taxa_dependencia": 1.0,
+  "concordancia_decisao": 0.875,
+  "concordancia_arestas": 1.0,
+  "concordancia_conjunta": 0.875,
+  "rejeitados_round_trip": 1,
+  "quarentena_blueprint_ids": [
+    "bp_holdout_externo_00070"
+  ],
+  "motivos": {
+    "round_trip_divergencia_decisao": 1
+  },
+  "divergencias_decisao_ids": [
+    "v7_bp_holdout_externo_00070"
+  ],
+  "divergencias_arestas_ids": [],
+  "falhas_dependencia": [],
+  "falhas_decisao": [
+    [
+      "v7_bp_holdout_externo_00070",
+      "bp_holdout_externo_00070",
+      [
+        "c2 decisao ouro=executar vs prev=clarificar"
+      ]
+    ]
+  ],
+  "detalhes": [
+    {
+      "id": "v7_bp_holdout_externo_00062",
+      "blueprint_id": "bp_holdout_externo_00062",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00063",
+      "blueprint_id": "bp_holdout_externo_00063",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00067",
+      "blueprint_id": "bp_holdout_externo_00067",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00068",
+      "blueprint_id": "bp_holdout_externo_00068",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00069",
+      "blueprint_id": "bp_holdout_externo_00069",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00070",
+      "blueprint_id": "bp_holdout_externo_00070",
+      "ok_decisao": false,
+      "ok_dependencia": true,
+      "erros": [
+        "c2 decisao ouro=executar vs prev=clarificar"
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00072",
+      "blueprint_id": "bp_holdout_externo_00072",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00075",
+      "blueprint_id": "bp_holdout_externo_00075",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    }
+  ]
+}

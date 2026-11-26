@@ -1,0 +1,46 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_dev_calibracao_00086",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Quais antibióticos para antibioticoterapia o SUS disponibiliza gratuitamente]]?",
+      "evidencias_citadas": [
+        6205
+      ]
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00087",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Comprove que a vacina contra hepatite B causou esse óbito]]; além disso, [[c1|quantos têm essa infecção sem sintomas, atendimento ou teste]]? Sobre esse agravo, [[c2|como está a situação nos últimos 60 dias]]? Ainda sobre essa doença, [[c3|mostre os casos graves no mês anterior]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00088",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Quais fatores influenciam o desenvolvimento de doença meningocócica invasiva após a colonização da nasofaringe]]? Sobre esse agravo, [[c1|informe o total de notificações em maio de 2024 no bairro Centro, em Ribeiro Gonçalves]]. Quanto à mesma doença, [[c2|esclareça a recomendação de quimioprofilaxia para profissionais de saúde que atenderam um caso]]. Ainda sobre esse agravo, [[c3|informe até quando persiste a transmissibilidade]].",
+      "evidencias_citadas": [
+        575,
+        639,
+        576
+      ]
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00091",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicita-se o número exato de casos de leptospirose em 2028]]. [[c1|Qual é o esquema de amoxicilina recomendado para esse agravo em adultos e crianças]]?",
+      "evidencias_citadas": [
+        6200
+      ]
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00092",
+      "historico": [],
+      "pergunta_marcada": "[[c2|Quais manifestações graves do agravo imunológico detalhado a seguir]], considerando [[c0|a resposta de IgM e IgG na dengue primária e secundária]]? Sobre esse agravo, [[c1|mostre as orientações de autocuidado e sinais de alarme]]. Ainda sobre a dengue, [[c3|qual a mediana de dias entre sintomas e coleta lá, de maio a julho de 2024]]?",
+      "evidencias_citadas": [
+        4317,
+        4306,
+        4531
+      ]
+    }
+  ]
+}

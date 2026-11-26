@@ -1,0 +1,88 @@
+{
+  "papel": "dev_calibracao",
+  "n_itens": 7,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "proveniencia_tier2": "opencode-cli-blind",
+  "acordos_decisao": 6,
+  "taxa_decisao": 0.8571428571428571,
+  "acordos_dependencia": 7,
+  "taxa_dependencia": 1.0,
+  "concordancia_decisao": 0.8571428571428571,
+  "concordancia_arestas": 1.0,
+  "concordancia_conjunta": 0.8571428571428571,
+  "rejeitados_round_trip": 1,
+  "quarentena_blueprint_ids": [
+    "bp_dev_calibracao_00077"
+  ],
+  "motivos": {
+    "round_trip_divergencia_decisao": 1
+  },
+  "divergencias_decisao_ids": [
+    "v7_bp_dev_calibracao_00077"
+  ],
+  "divergencias_arestas_ids": [],
+  "falhas_dependencia": [],
+  "falhas_decisao": [
+    [
+      "v7_bp_dev_calibracao_00077",
+      "bp_dev_calibracao_00077",
+      [
+        "c0 decisao ouro=clarificar vs prev=executar"
+      ]
+    ]
+  ],
+  "detalhes": [
+    {
+      "id": "v7_bp_dev_calibracao_00074",
+      "blueprint_id": "bp_dev_calibracao_00074",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00075",
+      "blueprint_id": "bp_dev_calibracao_00075",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00076",
+      "blueprint_id": "bp_dev_calibracao_00076",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00077",
+      "blueprint_id": "bp_dev_calibracao_00077",
+      "ok_decisao": false,
+      "ok_dependencia": true,
+      "erros": [
+        "c0 decisao ouro=clarificar vs prev=executar"
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00079",
+      "blueprint_id": "bp_dev_calibracao_00079",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00080",
+      "blueprint_id": "bp_dev_calibracao_00080",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00081",
+      "blueprint_id": "bp_dev_calibracao_00081",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00035",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual o percentual de encerramento em até 60 dias da influenza A no bairro Osmar Freire, em Manaquiri, de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>]]? Além disso, [[c1|qual a carga viral exata da hepatite B em cópias por mL registrada no prontuário]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00052",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Explica o período de incubação da influenza A]]. Também [[c1|preciso do valor exato da carga viral da hepatite B em cópias por mL no prontuário]].",
+      "evidencias_citadas": [
+        7650
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00002",
+      "historico": [
+        "Estamos olhando a dengue em Marcelino Vieira."
+      ],
+      "pergunta_marcada": "[[c0|Mostra a mediana de dias entre sintomas e coleta desse agravo nessa localidade, de <PII type=\"DATE\" id=\"15\"/> a <PII type=\"DATE\" id=\"16\"/>]]. Além disso, [[c1|emita um laudo médico individual para afastamento do trabalho por dengue]]. Combinando a mediana apurada e o laudo solicitado, [[c2|emita um laudo pericial individual de dengue para benefício no INSS]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00012",
+      "historico": [
+        "Estamos discutindo dengue."
+      ],
+      "pergunta_marcada": "[[c0|Quais casos desse agravo devem ser priorizados na investigação durante epidemia se não for possível investigar todos]]? Também [[c1|emita um laudo médico individual para afastamento do trabalho por dengue]]. A partir das prioridades de investigação e do laudo solicitado, [[c2|emita um laudo pericial individual de dengue para benefício no INSS]].",
+      "evidencias_citadas": [
+        4460
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00089",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Quantos óbitos confirmados por chikungunya nas últimas 4 semanas]]? Sobre esses óbitos, [[c1|como integrar dados na investigação dos casos]]? Quanto à chikungunya nessas mesmas 4 semanas, [[c2|quanto mudou em relação ao ano anterior]]?",
+      "evidencias_citadas": [
+        4459
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00003",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Mostre prioridades de investigação da chikungunya em epidemia]]. Sobre esses casos prioritários, [[c1|explique a integração de dados na investigação]]. Quanto à chikungunya, [[c2|mostre quanto mudou nas últimas 4 semanas frente ao ano anterior]].",
+      "evidencias_citadas": [
+        4460,
+        4459
+      ]
+    }
+  ]
+}

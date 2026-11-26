@@ -1,0 +1,18 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_dev_calibracao_00016",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Informe o número de óbitos confirmados por COVID-19 em Curitibanos, de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>]]; com base nesse levantamento, [[c1|como a COVID-19 mudou em Curitibanos, de <PII type=\"DATE\" id=\"15\"/> a <PII type=\"DATE\" id=\"16\"/>, em relação ao ano anterior]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00001",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Esclareça as orientações de testagem para COVID-19 e influenza em surtos de síndrome gripal em ambientes fechados ou restritos]]; a partir dessas orientações, [[c1|como a COVID-19 mudou em Curitibanos, de <PII type=\"DATE\" id=\"21\"/> a <PII type=\"DATE\" id=\"22\"/>, em relação ao ano anterior]]?",
+      "evidencias_citadas": [
+        508
+      ]
+    }
+  ]
+}

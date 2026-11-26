@@ -1,0 +1,74 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0010",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0010/t2/dev_calibracao_prompt_selecao_t2.txt",
+  "prompt_sha256": "f6848651672a379c05627b3dece7f3f5ec6f827d36621767d6efa2c0e52713e3",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0010/t2/responses.json",
+  "response_sha256": "4139d0f9ebad9d062dac6e05e9af9f51c9fa3448d57f60617a21ab189fa0566b",
+  "n_esperados": 5,
+  "n_aprovados": 2,
+  "taxa_aprovacao": 0.4,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 1,
+      "formal_institucional": 2
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 0,
+      "formal_institucional": 1
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 0,
+      "formal_institucional": 1
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 0,
+      "formal_institucional": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 1.0,
+      "coloquial_tecnico": 0.0,
+      "formal_institucional": 0.5
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.8333333333333334,
+      "coloquial_tecnico": 0.25,
+      "formal_institucional": 0.5
+    },
+    "razao_max_min_estilo": 3.3333333333333335,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "telegrafico_chat": {
+        "CONECTIVO_EXPLICITO_AUSENTE": 2
+      },
+      "formal_institucional": {
+        "CONECTIVO_EXPLICITO_AUSENTE": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_dev_calibracao_00086",
+    "bp_dev_calibracao_00091"
+  ],
+  "rejeitados_detalhe": {
+    "bp_dev_calibracao_00087": "CONECTIVO_EXPLICITO_AUSENTE",
+    "bp_dev_calibracao_00088": "CONECTIVO_EXPLICITO_AUSENTE",
+    "bp_dev_calibracao_00092": "CONECTIVO_EXPLICITO_AUSENTE"
+  },
+  "auditado_em": "2026-11-26T12:39:09.944121+00:00"
+}

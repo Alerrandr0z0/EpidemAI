@@ -1,0 +1,53 @@
+{
+  "papel": "dev_calibracao",
+  "n_itens": 2,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "proveniencia_tier2": "opencode-cli-blind",
+  "acordos_decisao": 1,
+  "taxa_decisao": 0.5,
+  "acordos_dependencia": 2,
+  "taxa_dependencia": 1.0,
+  "concordancia_decisao": 0.5,
+  "concordancia_arestas": 1.0,
+  "concordancia_conjunta": 0.5,
+  "rejeitados_round_trip": 1,
+  "quarentena_blueprint_ids": [
+    "bp_dev_calibracao_00142"
+  ],
+  "motivos": {
+    "round_trip_divergencia_decisao": 1
+  },
+  "divergencias_decisao_ids": [
+    "v7_bp_dev_calibracao_00142"
+  ],
+  "divergencias_arestas_ids": [],
+  "falhas_dependencia": [],
+  "falhas_decisao": [
+    [
+      "v7_bp_dev_calibracao_00142",
+      "bp_dev_calibracao_00142",
+      [
+        "c1 decisao ouro=clarificar vs prev=executar"
+      ]
+    ]
+  ],
+  "detalhes": [
+    {
+      "id": "v7_bp_dev_calibracao_00142",
+      "blueprint_id": "bp_dev_calibracao_00142",
+      "ok_decisao": false,
+      "ok_dependencia": true,
+      "erros": [
+        "c1 decisao ouro=clarificar vs prev=executar"
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00144",
+      "blueprint_id": "bp_dev_calibracao_00144",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    }
+  ]
+}

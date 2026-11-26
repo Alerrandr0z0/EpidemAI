@@ -1,0 +1,76 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0011",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0011/t2/holdout_externo_prompt_selecao_t2.txt",
+  "prompt_sha256": "b436ca348c2de4809f4e299759a3f03f1dbd3ebbd55c353ba9337ddcaaf090b2",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0011/t2/responses.json",
+  "response_sha256": "a1eebbeaff267c1115fd3cb40bc3142c8fe00132b31e70ca8fa0fee875abf389",
+  "n_esperados": 4,
+  "n_aprovados": 1,
+  "taxa_aprovacao": 0.25,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "coloquial_tecnico": 2,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes": {
+      "coloquial_tecnico": 1,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes_qualidade": {
+      "coloquial_tecnico": 1,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "orfaos_par": {
+      "coloquial_tecnico": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "coloquial_tecnico": 0.5,
+      "formal_institucional": 1.0,
+      "indireto_eliptico_historico": 1.0
+    },
+    "taxas_suavizadas": {
+      "coloquial_tecnico": 0.5,
+      "formal_institucional": 0.75,
+      "indireto_eliptico_historico": 0.75
+    },
+    "razao_max_min_estilo": 1.5,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "formal_institucional": {
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1
+      },
+      "coloquial_tecnico": {
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1
+      },
+      "indireto_eliptico_historico": {
+        "CONECTIVO_EXPLICITO_AUSENTE": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00101"
+  ],
+  "rejeitados_detalhe": {
+    "bp_holdout_externo_00099": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT",
+    "bp_holdout_externo_00103": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT",
+    "bp_holdout_externo_00105": "CONECTIVO_EXPLICITO_AUSENTE"
+  },
+  "auditado_em": "2026-11-26T12:39:43.077070+00:00"
+}

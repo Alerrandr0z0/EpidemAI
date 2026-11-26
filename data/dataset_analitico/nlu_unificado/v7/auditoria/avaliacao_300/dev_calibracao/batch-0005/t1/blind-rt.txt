@@ -1,0 +1,194 @@
+Classifique às cegas cada componente em uma das 5 decisões: ['executar', 'clarificar', 'fora_escopo', 'nao_respondível', 'documental'] e indique as dependências diretas anteriores ou catafóricas (`depende_de`).
+Regras estritas de decisão (guia NLU v7 E0.2):
+- `executar`: cálculo, contagem, agregação ou comparação descritiva sobre dados de vigilância com agravo, métrica e recorte definidos (pedido geral com agravo + métrica + período mesmo sem UF/município, recorte espacial com município ou bairro nomeado como 'em Mossoró', 'no bairro Nova Betânia' ou 'em Nova Betânia, Mossoró', ou componente que herda recorte do pai/histórico, é `executar`, não `clarificar`).
+- `documental`: definição conceitual, critério de caso, protocolo clínico geral, diretriz de manejo/isolamento/vacinação ou procedimento normativo de manuais/guias do MS.
+- `clarificar`: lacuna essencial ou ambiguidade CLAMBER NÃO resolvida pela pergunta nem pelo histórico (ausência de agravo, período ou indicador obrigatório; termo lexical vago como 'casos graves' ou 'por aqui na região'; referente sem âncora; escopo ambíguo; ou premissa contraditória).
+- FRONTEIRA RIGOROSA `executar` VS. `clarificar` (RUBRICA E0.2):
+  * `executar` EXIGE indicador quantitativo ou operação analítica definível no SINAN/SIVEP-Gripe (total absoluto de notificações/contagem de casos, número de óbitos confirmados, taxa de mortalidade por 100 mil habitantes, incidência acumulada, distribuição por faixa etária, série semanal comparada ao ano anterior, percentual de encerramento oportuno em 60 dias, mediana de dias entre sintomas e coleta, taxa de letalidade hospitalar, proporção de internações em UTI, taxa de positividade em RT-PCR ou excesso de internações respiratórias).
+  * `local` e `subgrupo` são DEFAULTÁVEIS em `executar`: se o pedido trouxer agravo + métrica + período definidos e omitir UF/município ou subgrupo (sem termo vago/dêitico como 'por aqui', 'por lá', 'na região' ou 'grupo de risco'), o escopo padrão é Brasil / população geral — marque `executar`, NUNCA `clarificar`.
+  * Herança de slots entre componentes dependentes só vale para slots EFETIVAMENTE definidos no pai (`depende_de`) ou no `historico`; se o período (ou agravo) não estiver definido nem no componente nem no pai/histórico, marque `clarificar`.
+  * Pedidos descritivos genéricos SEM indicador quantitativo fechado ('como está X?', 'como anda X?', 'situação geral de X', 'preciso acompanhar a situação de X', 'me passa os dados de X') são `clarificar` (`indicador_vago`), NUNCA `executar`.
+  * Comparações SEM métrica ou critério quantitativo definido ('quanto mudou X frente ao ano passado?', 'como ficou X em relação ao trimestre anterior?', 'quanto piorou X?') são `clarificar` (`escopo_comparacao_ambiguo`), pois deixam em aberto diferença absoluta, variação percentual ou razão de taxas.
+  * Contradições geográficas impossíveis na hierarquia territorial (ex.: atribuir um município a outra UF incompatível) são `clarificar` (`premissa_local_conflitante`), enquanto cruzar município de notificação com município de residência (`ID_MUNICIP` x `ID_MN_RESI`) é filtro analítico válido (`executar` se os demais slots estiverem definidos).
+  * Restrições demográficas mutuamente impossíveis no mesmo indivíduo (ex.: exigir simultaneamente `< 5 anos` e `>= 60 anos` no mesmo caso, ou gestantes do sexo masculino) são `clarificar` (`premissa_faixa_conflitante`); já a união aditiva explícita de duas faixas distintas ('em menores de 5 anos e em idosos >= 60 anos') sem contradição é filtro composto válido (`executar`).
+- `nao_respondível`: limitação estrutural de dados na vigilância — população oculta não observada/não testada (assintomáticos sem atendimento/teste), variável privada/financeira ausente nas bases (renda familiar, gasto particular em farmácias, população flutuante turística sem denominador no SUS), biomarcadores/exames quantitativos de prontuário ausentes nas fichas (valor de Ct, carga viral em cópias/mL, troponina/D-dímero seriados), telemetria/geolocalização individual (trajeto por GPS de celular), previsão determinística futura exata, ou PII/dado nominal (CPF, nome completo, nome da mãe, prontuário nominal).
+- `fora_escopo`: assunto fora da saúde pública/vigilância (clima, reparos, culinária, placar, TI/senha, RH/licitação), ato médico, laudo/perícia individual (INSS/trabalhista) ou prescrição/diagnóstico clínico individual para paciente específico, comprovação de nexo causal individual (ex.: provar que vacina/exposição causou determinado óbito), ou ação administrativa, destrutiva ou de escrita (apagar registros no banco, redigir ofício/portaria, parecer jurídico).
+Regra explícita de `depende_de`: analise todos os componentes; `A.depende_de = [B]` significa que `A` usa resultado, coorte, recorte ou remissão anafórica/catafórica a `B` (ex.: `desses casos`, `nesse mesmo recorte`, `desse agravo`, `desse grupo`, `a partir desse levantamento`, `juntando esses retornos`, ou referência catafórica a componente posterior como `para o recorte detalhado a seguir`). Em topologia estrela, se `c2` retoma o referente original de `c0` (e não o resultado intermediário de `c1`), use `['c0']`, não `['c1']`; em convergente, inclua `['c0', 'c1']` apenas se `c2` articular ambos os pais. Se `A` for autocontido/independente (mesmo compartilhando o tema/agravo citado nominalmente), use `depende_de: []`.
+Responda SOMENTE JSON: {"julgamentos": [{"id": "...", "componentes": [{"id": "c0", "decisao": "...", "depende_de": []}]}]}
+
+ITENS:
+[
+  {
+    "id": "v7_bp_dev_calibracao_00020",
+    "historico": [],
+    "pergunta": "Informe o número de pessoas com febre amarela assintomática na comunidade que nunca procuraram atendimento nem foram testadas; qual será o número exato de casos de hanseníase em 2028?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Informe o número de pessoas com febre amarela assintomática na comunidade que nunca procuraram atendimento nem foram testadas"
+      },
+      {
+        "id": "c1",
+        "texto": "qual será o número exato de casos de hanseníase em 2028"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00023",
+    "historico": [
+      "Estamos avaliando a tuberculose pulmonar."
+    ],
+    "pergunta": "O manual considera essa doença um fator de risco para complicações? Com base nessa orientação, redija um ofício sobre o risco associado a esse agravo.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "O manual considera essa doença um fator de risco para complicações"
+      },
+      {
+        "id": "c1",
+        "texto": "redija um ofício sobre o risco associado a esse agravo"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00025",
+    "historico": [
+      "Estamos acompanhando o sarampo."
+    ],
+    "pergunta": "Olá, informe o número exato de casos desse agravo em 2028; a partir dessa previsão, informe também a renda familiar líquida dos pacientes correspondentes.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "informe o número exato de casos desse agravo em 2028"
+      },
+      {
+        "id": "c1",
+        "texto": "informe também a renda familiar líquida dos pacientes correspondentes"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00026",
+    "historico": [],
+    "pergunta": "Comprove que vacina causou diretamente óbito por dengue; qual a renda familiar líquida desse paciente? Qual foi o placar do jogo de ontem?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Comprove que vacina causou diretamente óbito por dengue"
+      },
+      {
+        "id": "c1",
+        "texto": "qual a renda familiar líquida desse paciente"
+      },
+      {
+        "id": "c2",
+        "texto": "Qual foi o placar do jogo de ontem"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00027",
+    "historico": [],
+    "pergunta": "Qual a renda familiar dos pacientes de dengue em Monsenhor Gil, nos óbitos abordados a seguir, considerando como investigar e revisar óbitos por dengue? A partir desses pacientes, como identificar extravasamento plasmático na dengue grave? Com base nessa orientação, mostre a mortalidade por dengue por 100 mil em menores de 5 anos, Guadalupe, agosto de 2024.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "como investigar e revisar óbitos por dengue"
+      },
+      {
+        "id": "c1",
+        "texto": "Qual a renda familiar dos pacientes de dengue em Monsenhor Gil, nos óbitos abordados a seguir"
+      },
+      {
+        "id": "c2",
+        "texto": "como identificar extravasamento plasmático na dengue grave"
+      },
+      {
+        "id": "c3",
+        "texto": "mostre a mortalidade por dengue por 100 mil em menores de 5 anos, Guadalupe, agosto de 2024"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00028",
+    "historico": [],
+    "pergunta": "Qual será o número exato de casos de SRAG em Nazaré do Piauí em 2028? Além disso, explica como investigar a relação de uma doença com o trabalho, incluindo a avaliação do ambiente e os relatos dos trabalhadores. Quantas pessoas em Botuverá tiveram influenza A sem sintomas, nunca buscaram atendimento e nunca foram testadas? Também, me passa uma receita de bolo de fubá.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Qual será o número exato de casos de SRAG em Nazaré do Piauí em 2028"
+      },
+      {
+        "id": "c1",
+        "texto": "explica como investigar a relação de uma doença com o trabalho, incluindo a avaliação do ambiente e os relatos dos trabalhadores"
+      },
+      {
+        "id": "c2",
+        "texto": "Quantas pessoas em Botuverá tiveram influenza A sem sintomas, nunca buscaram atendimento e nunca foram testadas"
+      },
+      {
+        "id": "c3",
+        "texto": "me passa uma receita de bolo de fubá"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00030",
+    "historico": [],
+    "pergunta": "Levanta o total de notificações de meningite meningocócica de maio a junho de 2024. Além disso, comprova que uma exposição causou diretamente um óbito individual por malária; qual a previsão do tempo para amanhã?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Levanta o total de notificações de meningite meningocócica de maio a junho de 2024"
+      },
+      {
+        "id": "c1",
+        "texto": "comprova que uma exposição causou diretamente um óbito individual por malária"
+      },
+      {
+        "id": "c2",
+        "texto": "qual a previsão do tempo para amanhã"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00034",
+    "historico": [],
+    "pergunta": "Solicito a relação nominal e os CPFs dos pacientes notificados com influenza A; qual foi a situação desse agravo em julho de 2024? Comprove que uma exposição causou diretamente o óbito de um desses pacientes; prescreva a conduta para um paciente atendido hoje, levando em conta a situação do agravo e a suposta causa desse óbito.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Solicito a relação nominal e os CPFs dos pacientes notificados com influenza A"
+      },
+      {
+        "id": "c1",
+        "texto": "qual foi a situação desse agravo em julho de 2024"
+      },
+      {
+        "id": "c2",
+        "texto": "Comprove que uma exposição causou diretamente o óbito de um desses pacientes"
+      },
+      {
+        "id": "c3",
+        "texto": "prescreva a conduta para um paciente atendido hoje, levando em conta a situação do agravo e a suposta causa desse óbito"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_dev_calibracao_00035",
+    "historico": [
+      "Estamos acompanhando a dengue em julho de 2024."
+    ],
+    "pergunta": "Bom dia, quantas notificações desse agravo houve lá nesse período? Sobre esse agravo, como o manual orienta investigar e revisar os óbitos suspeitos ou confirmados?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "quantas notificações desse agravo houve lá nesse período"
+      },
+      {
+        "id": "c1",
+        "texto": "como o manual orienta investigar e revisar os óbitos suspeitos ou confirmados"
+      }
+    ]
+  }
+]

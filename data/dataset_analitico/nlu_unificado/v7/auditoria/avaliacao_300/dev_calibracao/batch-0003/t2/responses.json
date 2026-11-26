@@ -1,0 +1,20 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_dev_calibracao_00085",
+      "historico": [],
+      "pergunta_marcada": "Prezados, [[c0|solicita-se a redação de um ofício sobre a vigilância da malária]]; a partir desse agravo, [[c1|informem as orientações para determinar a extensão da área de transmissão por busca ativa]]; ainda sobre a malária mencionada, [[c2|quantas pessoas assintomáticas na comunidade nunca procuraram atendimento nem foram testadas]]?",
+      "evidencias_citadas": [
+        5495
+      ]
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00112",
+      "historico": [],
+      "pergunta_marcada": "Bom dia, [[c0|encaminhem a relação nominal e os CPFs das pessoas notificadas por malária]]; a partir desses casos, [[c1|informem como deve ser definida a extensão da busca ativa para determinar a área de transmissão]]; quanto à malária mencionada, [[c2|informem o total de pessoas assintomáticas na comunidade que nunca procuraram atendimento nem foram testadas]].",
+      "evidencias_citadas": [
+        5495
+      ]
+    }
+  ]
+}

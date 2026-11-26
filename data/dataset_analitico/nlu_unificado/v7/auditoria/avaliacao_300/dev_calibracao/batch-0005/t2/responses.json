@@ -1,0 +1,20 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_dev_calibracao_00024",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual foi a incidência acumulada de chikungunya em menores de 5 anos em Vitória, Mato Grosso do Sul, de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>]]? [[c1|Como anda esse agravo em gestantes no 2º trimestre em Aparecida do Taboado, de <PII type=\"DATE\" id=\"15\"/> a <PII type=\"DATE\" id=\"16\"/>]]? [[c2|Quantas pessoas tiveram esse mesmo agravo sem sintomas no Mato Grosso do Sul, sem procurar atendimento nem fazer teste]]? [[c3|Redija um ofício sobre a situação das gestantes e os casos assintomáticos não testados]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00035",
+      "historico": [
+        "Estamos revisando as notificações de dengue de julho de 2024."
+      ],
+      "pergunta_marcada": "Olá, [[c0|quantas notificações desse agravo houve lá nesse período]]? Além disso, sobre esse agravo, [[c1|explique como devem ser investigados e revisados os óbitos suspeitos ou confirmados]].",
+      "evidencias_citadas": [
+        4472
+      ]
+    }
+  ]
+}
