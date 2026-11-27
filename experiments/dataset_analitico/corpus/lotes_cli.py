@@ -214,6 +214,7 @@ def exportar_prompt_lote(
     tamanho_lote: int = TAMANHO_LOTE_PADRAO,
     saida_dir: Path = SAIDA_SCRATCH_PADRAO,
     aberturas_de_cache: Path | None = None,
+    orientacao_redator: str | None = None,
     model_id_cache: str | None = None,
     prompt_hashes_aceitos: list[str] | None = None,
     desenho_path: Path = CAMINHO_DESENHO_PADRAO,
@@ -243,6 +244,10 @@ def exportar_prompt_lote(
         model_id_cache=model_id_cache,
     )
     prompt_txt = montar_prompt_lote_realizacao(lote_alvo, aberturas_proibidas=aberturas)
+    if orientacao_redator is not None:
+        if not orientacao_redator.strip():
+            raise ValueError("Orientação ao redator não pode ser vazia")
+        prompt_txt = f"ORIENTAÇÃO ADICIONAL AO REDATOR:\n{orientacao_redator}\n\n{prompt_txt}"
 
     alvo_label = f"lote_{idx_lote}" if idx_lote is not None else "selecao"
     saida_dir.mkdir(parents=True, exist_ok=True)
@@ -269,6 +274,8 @@ def exportar_prompt_lote(
         "aberturas_proibidas_herdadas": aberturas,
         "gerado_em": datetime.now(UTC).isoformat(),
     }
+    if orientacao_redator is not None:
+        meta["orientacao_redator_sha256"] = hashlib.sha256(orientacao_redator.encode()).hexdigest()
     meta_bytes = (json.dumps(meta, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     _gravar_arquivo_exclusivo_atomico(prompt_path, prompt_bytes)
     try:

@@ -43,3 +43,10 @@ o servidor, mas não é sandbox do sistema operacional, e o CLI pode atualizar
 estado no próprio perfil. Eventos e auditorias ficam no workspace externo.
 Use uma nova tentativa depois de falha registrada. `collect` e `export`
 não chamam modelos nem exigem perfil.
+
+Para acrescentar instruções específicas ao redator, use
+`export --orientacao-redator /caminho/orientacao.txt` (UTF-8) junto aos
+argumentos normais da exportação. A orientação integra o prompt e seu SHA-256,
+sem mudar o hash das instruções-base. Execute `write` depois, para a mesma
+tentativa, sem essa opção. O juiz recebe apenas o prompt cego. Para mudar a
+orientação de uma exportação existente, use uma nova tentativa.

@@ -34,6 +34,63 @@ def row(bid, question, *, role="dev_calibracao", history=None):
     }
 
 
+def test_orientacao_integrada_ao_prompt_e_verificada_no_processamento(runner, tmp_path, monkeypatch):
+    role = "holdout_externo"
+    bps = lotes_cli.carregar_blueprints_papel(role)
+    pair = [b for b in bps if b.par_minimo_id == "pm_holdout_externo_0009"]
+    assert len(pair) == 2
+    kwargs = dict(papel=role, ids_csv=",".join(b.blueprint_id for b in pair), blueprints=bps)
+    default, default_meta = lotes_cli.exportar_prompt_lote(**kwargs, saida_dir=tmp_path / "base")
+    guidance = "Em cada membro, faça c1 e c2 retomarem c0 separadamente."
+    attempt_dir = tmp_path / "batch-0001/t1"
+    prompt, meta = lotes_cli.exportar_prompt_lote(**kwargs, saida_dir=attempt_dir, orientacao_redator=guidance)
+    base_info, info = (json.loads(p.read_text()) for p in (default_meta, meta))
+    assert "orientacao_redator_sha256" not in base_info
+    assert default.read_bytes() == lotes_cli.montar_prompt_lote_realizacao(pair).encode()
+    assert guidance not in default.read_text() and guidance in prompt.read_text()
+    assert info["prompt_hash"] == base_info["prompt_hash"]
+    assert info["prompt_sha256"] == hashlib.sha256(prompt.read_bytes()).hexdigest()
+    assert info["orientacao_redator_sha256"] == hashlib.sha256(guidance.encode()).hexdigest()
+    args = (tmp_path, role, info["blueprint_ids"], 1, 1, 1, "writer", "judge")
+    runner["phase"]("export", *args, orientacao_redator=guidance)
+    sent = []
+    monkeypatch.setitem(runner["phase"].__globals__, "model_call",
+                        lambda directory, message, model, *args, **kwargs: sent.append((message, model)))
+    runner["phase"]("write", *args, profile=tmp_path)
+    assert len(sent) == 1 and sent[0][1] == "writer"
+    assert hashlib.sha256(sent[0][0].encode()).hexdigest() == info["prompt_sha256"]
+    checks = dict(
+        papel=role, idx_lote=None, tentativa=1, caminho_meta=meta,
+        mapa_disponiveis={b.blueprint_id: b for b in bps},
+        prompt_hash_atual=lotes_cli.calcular_prompt_hash_instrucoes(),
+        caminho_auditoria=tmp_path / "audit.json",
+    )
+    assert lotes_cli._validar_sidecar_e_auditoria(**checks) == info
+    prompt.write_bytes(prompt.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="PROMPT_TXT_ALTERADO"):
+        lotes_cli._validar_sidecar_e_auditoria(**checks)
+    with pytest.raises(ValueError, match="orientação incompatível"):
+        runner["phase"]("export", *args, orientacao_redator=guidance)
+
+
+def test_runner_orientacao_so_no_export_e_nao_reusa_incompativel(runner, tmp_path, monkeypatch):
+    role = "holdout_externo"
+    guidance = "Retome o pai direto."
+    args = (tmp_path, role, ["a"], 1, 1, 1, "writer", "judge")
+    calls = []
+    monkeypatch.setattr(lotes_cli, "exportar_prompt_lote", lambda **kw: calls.append(kw))
+    runner["phase"]("export", *args, orientacao_redator=guidance)
+    assert calls[0]["orientacao_redator"] == guidance
+    d = tmp_path / "batch-0001/t1"
+    meta = d / f"{role}_prompt_selecao_t1.meta.json"
+    meta.write_text("{}")
+    with pytest.raises(ValueError, match="orientação incompatível"):
+        runner["phase"]("export", *args, orientacao_redator=guidance)
+    with pytest.raises(ValueError, match="somente em export"):
+        runner["phase"]("judge", *args, profile=tmp_path, orientacao_redator=guidance)
+    assert len(calls) == 1
+
+
 def test_quarentena_de_par_nao_combina_tentativas(runner):
     a, b = row("a", "Pergunta A"), row("b", "Pergunta B")
     marked = row("b", "Pergunta B", history=[f'<{"PII"} type="DATE" id="1"/>'])

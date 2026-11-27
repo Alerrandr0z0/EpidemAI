@@ -204,8 +204,11 @@ def tier1(records, root):
         descartar_pares_orfaos=True)
 
 
-def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=None):
+def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=None,
+          orientacao_redator=None):
     from dataset_analitico.corpus import lotes_cli as cli
+    if orientacao_redator is not None and which != "export":
+        raise ValueError("Orientação ao redator permitida somente em export")
     if which in MODEL_PHASES and profile is None:
         raise ValueError("Fase de modelo requer perfil standalone explícito")
     d = root / f"batch-{batch:04d}" / f"t{t}"
@@ -219,7 +222,18 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=N
     t1cache, t1done = d / "tier1.jsonl", d / "tier1-result.json"
     rt, judgments = d / "blind-rt.txt", d / "judgments.json"
     audit, final = d / "audit-rt.json", d / "accepted.jsonl"
-    if which == "export" and not meta.exists():
+    if which == "export" and orientacao_redator is not None and (meta.exists() or prompt.exists()):
+        sidecar = load(meta) if meta.is_file() else {}
+        guidance = orientacao_redator.encode()
+        prefix = "ORIENTAÇÃO ADICIONAL AO REDATOR:\n".encode() + guidance + b"\n\n"
+        contents = prompt.read_bytes() if prompt.is_file() else b""
+        if (not orientacao_redator.strip() or not contents.startswith(prefix)
+                or sidecar.get("orientacao_redator_sha256") != hashlib.sha256(guidance).hexdigest()
+                or sidecar.get("prompt_sha256") != hashlib.sha256(contents).hexdigest()
+                or (sidecar.get("papel"), sidecar.get("tentativa")) != (role, t)
+                or Counter(sidecar.get("blueprint_ids", [])) != Counter(ids)):
+            raise ValueError("Exportação existente com orientação incompatível; use nova tentativa")
+    elif which == "export" and not meta.exists():
         openings = root / "coverage" / "accepted.jsonl"
         if openings.resolve() != openings:
             raise ValueError(f"Cache de aberturas não pode passar por symlink: {openings}")
@@ -231,6 +245,7 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=N
         cli.exportar_prompt_lote(
             papel=role, ids_csv=",".join(ids), tentativa=t, saida_dir=d,
             aberturas_de_cache=openings, model_id_cache=writer,
+            orientacao_redator=orientacao_redator,
         )
     elif which == "write" and not responses.exists():
         sidecar = load(meta)
@@ -478,7 +493,10 @@ def main():
     p.add_argument("--timeout", type=int, default=600)
     p.add_argument("--allow-model", action="store_true", help="Obrigatório em write/judge/run-batch")
     p.add_argument("--standalone-profile", type=Path, help="Perfil privado, autenticado, para fases de modelo")
+    p.add_argument("--orientacao-redator", type=Path, help="Arquivo UTF-8, somente em export")
     a = p.parse_args()
+    if a.orientacao_redator is not None and a.phase != "export":
+        p.error("--orientacao-redator permitido somente em export")
     if a.phase == "selftest":
         selftest()
         return 0
@@ -494,6 +512,7 @@ def main():
     if workspace.is_relative_to(REPO):
         p.error("--workspace deve ficar fora do repositório")
     profile = validate_profile(a.standalone_profile, workspace) if a.phase in MODEL_PHASES else None
+    guida = a.orientacao_redator.read_bytes().decode("utf-8") if a.orientacao_redator is not None else None
     root = workspace / a.role
     if root.resolve() != root:
         p.error("Diretório de execução não pode ser symlink")
@@ -522,7 +541,7 @@ def main():
                 p.error(f"--batch obrigatório, no intervalo 1..{len(batches)}")
             for step in PHASES if a.phase == "run-batch" else (a.phase,):
                 phase(step, root, a.role, batches[a.batch - 1], a.batch, a.attempt,
-                      a.timeout, a.writer, a.judge, profile=profile)
+                      a.timeout, a.writer, a.judge, profile=profile, orientacao_redator=guida)
     return 0
 
 
