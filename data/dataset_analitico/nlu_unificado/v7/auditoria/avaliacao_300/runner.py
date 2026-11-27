@@ -14,8 +14,7 @@ import subprocess
 import sys
 import tempfile
 
-HOME = Path(__file__).resolve().parent
-REPO = Path("/home/alerrandro/Projects/EpidemAI")
+REPO = Path(__file__).resolve().parents[6]
 WRITER = "openai/gpt-6.1-terra#medium"
 JUDGE = "openai/gpt-6.2-sol#low"
 GOAL = 150
@@ -146,7 +145,7 @@ def model_call(directory, prompt, model, output, key, id_key, expected, timeout)
         env.pop("OPENCODE_CONFIG_DIR", None)
         env.pop("OPENCODE_CONFIG_CONTENT", None)
         env.pop("OPENCODE_DISABLE_PROJECT_CONFIG", None)
-        with tempfile.TemporaryDirectory(prefix="private-", dir=HOME) as cwd:
+        with tempfile.TemporaryDirectory(prefix="private-", dir=directory) as cwd:
             put(Path(cwd) / "opencode.json", config)
             env["PWD"] = cwd  # The CLI resolves its Location from PWD.
             # Message inline: no attachment, filename, history, --continue or --session.
@@ -188,6 +187,8 @@ def tier1(records, root):
 def phase(which, root, role, ids, batch, t, timeout, writer, judge):
     from dataset_analitico.corpus import lotes_cli as cli
     d = root / f"batch-{batch:04d}" / f"t{t}"
+    if d.resolve() != d:
+        raise ValueError(f"Diretório de tentativa não pode passar por symlink: {d}")
     d.mkdir(parents=True, exist_ok=True)
     prompt = d / f"{role}_prompt_selecao_t{t}.txt"
     meta = prompt.with_suffix(".meta.json")
@@ -197,7 +198,18 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge):
     rt, judgments = d / "blind-rt.txt", d / "judgments.json"
     audit, final = d / "audit-rt.json", d / "accepted.jsonl"
     if which == "export" and not meta.exists():
-        cli.exportar_prompt_lote(papel=role, ids_csv=",".join(ids), tentativa=t, saida_dir=d)
+        openings = root / "coverage" / "accepted.jsonl"
+        if openings.resolve() != openings:
+            raise ValueError(f"Cache de aberturas não pode passar por symlink: {openings}")
+        if openings.exists() and any(
+            row["papel"] != role or row["model_id"] != writer or masked(row)
+            for row in lines(openings)
+        ):
+            raise ValueError(f"Cache de aberturas inválido: {openings}; rode collect")
+        cli.exportar_prompt_lote(
+            papel=role, ids_csv=",".join(ids), tentativa=t, saida_dir=d,
+            aberturas_de_cache=openings, model_id_cache=writer,
+        )
     elif which == "write" and not responses.exists():
         sidecar = load(meta)
         contents = prompt.read_bytes()
@@ -271,42 +283,95 @@ def choose_unit(unit, attempts):
                  for t, records in attempts if all(bid in records for bid in unit)), None)
 
 
+def masked(row):
+    from dataset_analitico.corpus.realizador.validacao import contem_marca_mascaramento_pii
+
+    entrada = row["anotacao"]["entrada"]
+    return (
+        contem_marca_mascaramento_pii(row["pergunta_marcada"], row["historico"])
+        or contem_marca_mascaramento_pii(entrada["pergunta"], entrada["historico"])
+    )
+
+
+def quarantine_masked(records, pairs, pair_of, batch, attempt):
+    from dataset_analitico.corpus.realizador.validacao import MOTIVO_MARCA_MASCARAMENTO_PII
+
+    marked = {bid for bid, row in records.items() if masked(row)}
+    peers = {peer for bid in marked if bid in pair_of for peer in pairs[pair_of[bid]]}
+    excluded = marked | peers
+    quarantine = [
+        dict(batch=batch, attempt=attempt, blueprint_id=bid, pair=pair_of.get(bid),
+             reason=MOTIVO_MARCA_MASCARAMENTO_PII if bid in marked else "PAR_COM_MARCA_MASCARAMENTO_PII")
+        for bid in sorted(excluded & records.keys())
+    ]
+    return {bid: row for bid, row in records.items() if bid not in excluded}, quarantine
+
+
 def audited_records(path, plan, ids, t, pair_of):
     d = path.parent
     approved = load(d / "tier1-result.json")["approved"]
     rt = load(d / "audit-rt.json")
     rejected = rt["quarentena_blueprint_ids"]
-    tier1_records = {row["blueprint_id"]: row for row in lines(d / "tier1.jsonl")}
+    tier1_rows = list(lines(d / "tier1.jsonl"))
+    tier1_records = {row["blueprint_id"]: row for row in tier1_rows}
     rows = list(lines(path))
     by_id = {row["blueprint_id"]: row for row in rows}
     if (rt["papel"] != plan["role"] or rt["model_id"] != plan["writer"]
             or rt["judge_model_id"] != plan["judge"] or rt["n_itens"] != len(approved)
             or len(set(approved)) != len(approved) or len(set(rejected)) != len(rejected)
             or not set(rejected) <= set(approved) or not set(approved) <= set(ids)
-            or set(tier1_records) != set(approved)
+            or len(tier1_rows) != len(tier1_records) or set(tier1_records) != set(approved)
             or len(by_id) != len(rows) or set(by_id) != set(approved) - set(rejected)):
         raise ValueError(f"Auditoria/cobertura inconsistente: {path}")
     for bid, row in by_id.items():
         if (row != tier1_records[bid] or row["model_id"] != plan["writer"]
                 or row.get("par_minimo_id") != pair_of.get(bid)):
             raise ValueError(f"Registro inconsistente: {path}: {bid}")
-    proc = load(d / f"auditoria_{plan['role']}_selecao_t{t}.json")
-    meta = load(d / f"{plan['role']}_prompt_selecao_t{t}.meta.json")
+    role = plan["role"]
+    proc = load(d / f"auditoria_{role}_selecao_t{t}.json")
+    stem = f"{role}_prompt_selecao_t{t}"
+    meta = load(d / f"{stem}.meta.json")
+    prompt = (d / f"{stem}.txt").read_bytes()
+    response = d / "responses.json"
     targeted = set(meta["blueprint_ids"])
+    writer_exit = load(d / "itens.exit.json")
+    writer_hash = hashlib.sha256(prompt).hexdigest()
+    guidance = d / "writer-guidance.txt"
+    writer_hashes = {writer_hash}
+    # Compatibilidade com uma tentativa histórica sem aprovados no processamento/Tier 1.
+    # A exceção nunca vale para uma tentativa que produziu candidatos selecionáveis.
+    if not rows and not tier1_rows and not proc["aprovados_ids"] and guidance.is_file():
+        writer_hashes.add(hashlib.sha256(guidance.read_bytes() + b"\n\n" + prompt).hexdigest())
     if (proc["papel"] != plan["role"] or proc["tentativa"] != t
             or proc["model_id"] != plan["writer"] or proc["n_esperados"] != len(targeted)
             or meta["papel"] != plan["role"] or meta["tentativa"] != t
+            or proc["idx_lote"] is not None or meta["idx_lote"] is not None
             or not targeted or not targeted <= set(ids)
-            or proc["prompt_sha256"] != meta["prompt_sha256"]
+            or len(targeted) != len(meta["blueprint_ids"]) or meta["n_blueprints"] != len(targeted)
+            or proc["prompt_sha256"] != meta["prompt_sha256"] or writer_hash != meta["prompt_sha256"]
+            or proc["prompt_hash"] != meta["prompt_hash"]
+            or proc["response_sha256"] != hashlib.sha256(response.read_bytes()).hexdigest()
+            or writer_exit["model"] != plan["writer"] or writer_exit["exit_status"] != 0
+            or writer_exit["prompt_sha256"] not in writer_hashes
+            or Counter(row["blueprint_id"] for row in load(response)["itens"]) != Counter(targeted)
+            or len(set(proc["aprovados_ids"])) != len(proc["aprovados_ids"])
+            or proc["n_aprovados"] != len(proc["aprovados_ids"])
             or not set(proc["aprovados_ids"]) <= targeted
+            or set(meta["spec_hashes"]) != targeted
             or not set(approved) <= set(proc["aprovados_ids"])):
         raise ValueError(f"Auditoria de processamento inconsistente: {path}")
+    for bid, row in tier1_records.items():
+        if (row["papel"] != role or row["model_id"] != plan["writer"]
+                or row["spec_hash"] != meta["spec_hashes"][bid]
+                or row["prompt_hash"] != meta["prompt_hash"]
+                or row.get("par_minimo_id") != pair_of.get(bid)):
+            raise ValueError(f"Proveniência inconsistente: {path}: {bid}")
     return by_id
 
 
 def collect(root, plan):
     pair_of = {bid: pair for pair, bids in plan["pairs"].items() for bid in bids}
-    rows, missing, selected, batches = [], [], [], []
+    rows, missing, selected, batches, quarantine = [], [], [], [], []
     for batch, ids in enumerate(plan["eligible_batches"], 1):
         directory = root / f"batch-{batch:04d}"
         attempts = []
@@ -314,7 +379,10 @@ def collect(root, plan):
             if not re.fullmatch(r"t[1-9][0-9]*", path.parent.name):
                 raise ValueError(f"Tentativa inválida: {path}")
             t = int(path.parent.name[1:])
-            attempts.append((t, audited_records(path, plan, ids, t, pair_of)))
+            records = audited_records(path, plan, ids, t, pair_of)
+            records, rejected = quarantine_masked(records, plan["pairs"], pair_of, batch, t)
+            attempts.append((t, records))
+            quarantine.extend(rejected)
         attempts.sort(key=lambda attempt: attempt[0])
         pending = set(ids)
         for bid in ids:
@@ -333,11 +401,17 @@ def collect(root, plan):
                 selected.append(entry | {"attempt": t})
         batches.append(dict(batch=batch, audited_attempts=[t for t, _ in attempts]))
     out = root / "coverage"
+    if out.resolve() != out:
+        raise ValueError(f"Diretório de cobertura não pode passar por symlink: {out}")
     out.mkdir(exist_ok=True)
     status = {"role": plan["role"], "goal": plan["goal"], "accepted": len(rows),
               "missing_count": plan["goal"] - len(rows), "missing_units": missing,
-              "selected_units": selected, "batches": batches, "complete": not missing}
+              "selected_units": selected, "batches": batches, "complete": not missing,
+              "quarantined_candidates": len(quarantine)}
     put(out / "accepted.jsonl", rows, jsonl=True)
+    put(out / "quarantine-pii.jsonl", sorted(quarantine, key=lambda row: (
+        row["batch"], row["attempt"], row["blueprint_id"],
+    )), jsonl=True)
     put(out / "status.json", status)
     print(json.dumps({k: status[k] for k in ("role", "goal", "accepted", "missing_count", "complete")}))
     print(out / "status.json")
@@ -373,6 +447,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("phase", choices=("plan", *PHASES, "run-batch", "collect", "selftest"))
     p.add_argument("--role", choices=ROLES)
+    p.add_argument("--workspace", type=Path, help="Cópia de trabalho da auditoria, fora do snapshot")
     p.add_argument("--writer", default=WRITER)
     p.add_argument("--judge", default=JUDGE)
     p.add_argument("--batch", type=int, help="Lote 1-based no plan.json")
@@ -385,11 +460,16 @@ def main():
         return 0
     if not a.role:
         p.error("--role obrigatório")
+    if a.workspace is None:
+        p.error("--workspace obrigatório")
     if a.attempt < 1 or a.timeout < 1:
         p.error("--attempt e --timeout positivos")
     if a.phase in {"write", "judge", "run-batch"} and not a.allow_model:
         p.error("Chamada ao modelo requer --allow-model")
-    root = HOME / a.role
+    workspace = a.workspace.resolve()
+    if workspace.is_relative_to(REPO):
+        p.error("--workspace deve ficar fora do repositório")
+    root = workspace / a.role
     if root.resolve() != root:
         p.error("Diretório de execução não pode ser symlink")
     root.mkdir(mode=0o700, exist_ok=True)
