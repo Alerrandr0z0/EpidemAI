@@ -73,3 +73,18 @@ primeira passada, execute as fases separadamente e confira a auditoria após
 preserva a atribuição das unidades históricas ao juiz do plano. A cobertura
 resultante tem proveniência mista; não é uma avaliação por um único juiz
 nem uma auditoria independente entre famílias.
+
+Para autorizar **Sol 6.1 Low redator / Sol 6.2 Low juiz**, acrescente as duas
+opções a `authorize-pending`:
+
+```sh
+--pending-writer openai/gpt-6.1-sol#low --pending-judge openai/gpt-6.2-sol#low
+```
+
+Informe ambas ou nenhuma. O plano histórico mantém seus modelos originais.
+O exportador filtra as aberturas pelo redator histórico (Terra); isso não
+atribui a ele as novas respostas. Os recibos de execução vinculam os dois
+modelos e os hashes de seus respectivos prompts ao UUID da nova tentativa.
+O coletor registra ambos os modelos na seleção. Um diagnóstico anterior
+sem esse vínculo fica separado: não crie autorizações ou recibos retroativos
+para incorporá-lo.

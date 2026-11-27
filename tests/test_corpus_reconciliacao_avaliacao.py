@@ -58,6 +58,50 @@ def test_autoriza_apenas_pendentes_e_tentativa_nova(runner, tmp_path, monkeypatc
         register(tmp_path, plan, 1, 2, ["a", "b"])
 
 
+def test_autoriza_dupla_sol_explicita_sem_alterar_plano(runner, tmp_path, monkeypatch):
+    plan = {"role": "holdout_externo", "writer": runner["WRITER"], "judge": runner["JUDGE"],
+            "eligible_batches": [["a", "b"]], "pairs": {"p": ["a", "b"]}}
+    register = runner["authorize_pending"]
+    monkeypatch.setitem(register.__globals__, "collect", lambda *a, **kw: {
+        "missing_units": [{"batch": 1, "pair": "p", "ids": ["a", "b"]}],
+    })
+    both = {"writer": "openai/gpt-6.1-sol#low", "judge": "openai/gpt-6.2-sol#low"}
+    for wrong in (both | {"writer": runner["WRITER"]}, both | {"judge": runner["PENDING_JUDGE"]}):
+        with pytest.raises(ValueError):
+            register(tmp_path, plan, 1, 1, ["a", "b"], **wrong)
+    with pytest.raises(ValueError):
+        register(tmp_path, plan, 1, 1, ["a"], **both)
+    register(tmp_path, plan, 1, 1, ["a", "b"], **both)
+    d = tmp_path / "batch-0001/t1"
+    auth = runner["pending_authorization"](d, plan, 1, 1)
+    assert {key: auth[key] for key in both} == both
+    assert plan["writer"] == runner["WRITER"]
+    (d / runner["AUTHORIZATION"]).write_text(json.dumps(auth | {"writer": runner["WRITER"]}))
+    with pytest.raises(ValueError):
+        runner["pending_authorization"](d, plan, 1, 1)
+
+
+@pytest.mark.parametrize("changed", ["model", "prompt_sha256", "authorization_id", "ids"])
+def test_redator_pendente_vincula_execucao_e_resposta_ao_par(runner, tmp_path, changed):
+    writer = runner["PENDING_WRITER"]
+    auth = {"authorization_id": "auth"}
+    receipt = dict(exit_status=0, model=writer, prompt_sha256="sha", authorization_id="auth")
+    response = {"itens": [{"blueprint_id": "a"}, {"blueprint_id": "b"}]}
+    (tmp_path / "responses.json").write_text(json.dumps(response))
+    (tmp_path / "itens.events.jsonl").write_text(json.dumps(
+        {"type": "text", "sessionID": "s", "part": {"text": json.dumps(response)}},
+    ))
+    verify = runner["verify_pending_writer_execution"]
+    verify(tmp_path, receipt, writer, "sha", auth, ["a", "b"])
+    ids = ["a", "b"]
+    if changed == "ids":
+        ids = ["a"]
+    else:
+        receipt[changed] = "wrong"
+    with pytest.raises(ValueError):
+        verify(tmp_path, receipt, writer, "sha", auth, ids)
+
+
 @pytest.mark.parametrize("tamper", ["model", "authorization_id", "prompt_sha256", "judgments", "blind"])
 def test_julgamento_pendente_verifica_execucao(runner, tmp_path, tamper):
     records = [{"anotacao": {"id": "a", "entrada": {"pergunta": "Pergunta?", "historico": []},
