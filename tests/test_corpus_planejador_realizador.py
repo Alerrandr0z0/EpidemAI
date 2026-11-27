@@ -3000,6 +3000,149 @@ def test_regressoes_conectivos_coe_ms_e_anos_ancora_documental() -> None:
     ) == "VAZAMENTO_TEMPORAL_PAPEL"
 
 
+def test_regressoes_falsos_positivos_vazamento_agravo_e_metrica() -> None:
+    from types import SimpleNamespace
+
+    from dataset_analitico.corpus.planejador_blueprints import (
+        BlueprintComponenteV7,
+        BlueprintExemploV7,
+    )
+    from dataset_analitico.corpus.realizador import CONFIG_VALIDACAO_PILOTO
+    from dataset_analitico.corpus.realizador.validacao import (
+        _checar_executar,
+        _checar_fidelidade_agravo_componente,
+    )
+    from dataset_analitico.corpus.recursos.localidades import detectar_vazamento_local_texto
+
+    # 1. GM/MS institucional vs SES/MS real leak
+    assert detectar_vazamento_local_texto("Portaria GM/MS 1.102/2022 sobre COVID-19.", "treino") is None
+    assert detectar_vazamento_local_texto("Dados da SES/MS sobre febre amarela.", "treino") == "MS"
+
+    # 2. Prefixo de município em bairro_municipio permitido vs vazamento real
+    assert (
+        detectar_vazamento_local_texto(
+            "Casos no bairro Centro, em Caxias do Sul, em 2022.",
+            "treino",
+            locais_permitidos=("bairro Centro, em Caxias do Sul",),
+        )
+        is None
+    )
+    assert (
+        detectar_vazamento_local_texto(
+            "Casos no bairro Centro, em Vitória da Conquista, em 2022.",
+            "treino",
+            locais_permitidos=("bairro Centro, em Vitória da Conquista",),
+        )
+        is None
+    )
+    assert (
+        detectar_vazamento_local_texto(
+            "Casos no bairro Centro, em Caxias, em 2022.",
+            "treino",
+            locais_permitidos=("bairro Centro, em Caxias do Sul",),
+        )
+        == "bairro centro, em caxias"
+    )
+
+    # 3. Mês "março" (com ç) vs município "marco"
+    assert detectar_vazamento_local_texto("Nessa cidade de março a abril de 2022.", "treino") is None
+    assert detectar_vazamento_local_texto("Casos no município de marco em 2022.", "treino") == "marco"
+
+    # 4. SRAG com anáfora + subgrupo mencionando COVID-19 vs substituição indevida
+    bp_srag_covid = BlueprintExemploV7(
+        blueprint_id="bp_test_srag_covid",
+        papel="treino",
+        familia_id="fam_srag_covid",
+        raiz_id="raiz_srag_covid",
+        template_id="tpl_srag_covid",
+        cenario_canonico_id="cen_srag_covid",
+        decisao_indice="documental",
+        aridade=2,
+        topologia="linear",
+        estilo="coloquial_tecnico",
+        canal="chat",
+        densidade_slots="completa",
+        data_referencia="2023-06-24",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao="implicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="documental", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"agravo": "SRAG"}),
+            BlueprintComponenteV7(
+                id="c1",
+                decisao="executar",
+                depende_de=["c0"],
+                ordem_discurso=1,
+                tem_anafora=True,
+                slots={"agravo": "SRAG", "subgrupo": "pacientes vacinados contra COVID-19", "metrica": "total absoluto de notificações", "local": "Bahia", "periodo": "SE 05 a 08 de 2022"},
+            ),
+        ],
+    )
+    anot_srag_ok = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="Como o guia define SRAG? Quantos casos desse agravo na Bahia em vacinados contra COVID-19?", historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", decisao="documental", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=24, texto="Como o guia define SRAG")),
+            SimpleNamespace(id="c1", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=26, fim=96, texto="Quantos casos desse agravo na Bahia em vacinados contra COVID-19")),
+        ],
+    )
+    assert _checar_fidelidade_agravo_componente(bp_srag_covid, anot_srag_ok.componentes[1], bp_srag_covid.componentes[1].slots, {"agravo"}, anot_srag_ok) is None
+    anot_srag_troca = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="Como o guia define SRAG? Quantos casos de dengue na Bahia em vacinados contra COVID-19?", historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", decisao="documental", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=24, texto="Como o guia define SRAG")),
+            SimpleNamespace(id="c1", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=26, fim=95, texto="Quantos casos de dengue na Bahia em vacinados contra COVID-19")),
+        ],
+    )
+    assert _checar_fidelidade_agravo_componente(bp_srag_covid, anot_srag_troca.componentes[1], bp_srag_covid.componentes[1].slots, {"agravo"}, anot_srag_troca) == "AGRAVO_DIVERGENTE_BLUEPRINT"
+
+    # 5. Herança anafórica de métrica idêntica ao ancestral vs omissão sem anáfora
+    bp_met_her = BlueprintExemploV7(
+        blueprint_id="bp_test_met_her",
+        papel="treino",
+        familia_id="fam_met_her",
+        raiz_id="raiz_met_her",
+        template_id="tpl_met_her",
+        cenario_canonico_id="cen_met_her",
+        decisao_indice="executar",
+        aridade=2,
+        topologia="linear",
+        estilo="formal_institucional",
+        canal="chat",
+        densidade_slots="completa",
+        data_referencia="2023-06-24",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="executar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"agravo": "Zika", "local": "Motuca", "metrica": "série semanal comparada ao ano anterior", "periodo": "SE 12 a 15 de 2023"}),
+            BlueprintComponenteV7(id="c1", decisao="executar", depende_de=["c0"], ordem_discurso=1, tem_anafora=True, slots={"agravo": "Zika", "local": "Motuca", "metrica": "série semanal comparada ao ano anterior", "periodo": "SE 12 a 15 de 2023"}),
+        ],
+    )
+    anot_met_ok = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="Série semanal de Zika em Motuca na SE 12 a 15 de 2023? Detalhe esse mesmo indicador.", historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=55, texto="Série semanal de Zika em Motuca na SE 12 a 15 de 2023")),
+            SimpleNamespace(id="c1", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=57, fim=86, texto="Detalhe esse mesmo indicador")),
+        ],
+    )
+    assert _checar_executar(bp_met_her, anot_met_ok.componentes[1], bp_met_her.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_met_ok) is None
+    anot_met_falta = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta="Série semanal de Zika em Motuca na SE 12 a 15 de 2023? Detalhe Zika em Motuca.", historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=55, texto="Série semanal de Zika em Motuca na SE 12 a 15 de 2023")),
+            SimpleNamespace(id="c1", decisao="executar", trecho=SimpleNamespace(fonte="pergunta", inicio=57, fim=80, texto="Detalhe Zika em Motuca")),
+        ],
+    )
+    assert _checar_executar(bp_met_her, anot_met_falta.componentes[1], bp_met_her.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_met_falta) == "SLOT_METRICA_AUSENTE_TEXTO"
+
+
+
 
 
 

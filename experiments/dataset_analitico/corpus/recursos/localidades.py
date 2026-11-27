@@ -106,7 +106,7 @@ _RE_MS_INST_DOC = re.compile(
     r"definicoes|definicao|fluxogramas?|calendarios?|publicac(?:ao|oes)|documentos?|"
     r"fichas?|oficios?|informes?)\b[^.,;?!:\n]{0,45}(?:\b(?:d[oa]s?|n[oa]s?|pel[oa]s?)\s+|\(\s*)$"
     r"|\b(?:dados\s+d[oa]|segundo(?:\s+o)?|conforme(?:\s+o)?|pelo|fonte(?:\s+o)?)\s+$"
-    r"|\b(?:svsa|svs|coe|devit|deidt|dedt|cgvdi|cgpni|cgiah|cgal|cgdt|cgzv|ministerio\s+da\s+saude)\s*/\s*$)",
+    r"|\b(?:gm|saps|saes|sctie|sectics|svsa|svs|coe|devit|deidt|dedt|cgvdi|cgpni|cgiah|cgal|cgdt|cgzv|ministerio\s+da\s+saude)\s*/\s*$)",
 )
 
 
@@ -461,6 +461,9 @@ def _detectar_par_bairro_mun_proibido(
     txt_nfc: str,
     siglas_outros: frozenset[str],
     pares_bm_outros: frozenset[tuple[str, str]],
+    *,
+    pares_bm_prop: frozenset[tuple[str, str]] = frozenset(),
+    frases_permitidas: frozenset[str] = frozenset(),
 ) -> str | None:
     for bairro_raw, mun_raw, uf_opt in _RE_BAIRRO_MUN_PAR.findall(txt_nfc):
         if uf_opt and uf_opt.lower() not in siglas_outros:
@@ -469,6 +472,12 @@ def _detectar_par_bairro_mun_proibido(
         toks_m = _normalizar_tokens_local(mun_raw)
         for j in range(len(toks_m), 0, -1):
             ch_m = " ".join(toks_m[:j])
+            if (
+                (ch_b, ch_m) in pares_bm_prop
+                or f"bairro {ch_b} em {ch_m}" in frases_permitidas
+                or f"bairro {ch_b} {ch_m}" in frases_permitidas
+            ):
+                break
             if (ch_b, ch_m) in pares_bm_outros:
                 return f"bairro {ch_b}, em {ch_m}"
     return None
@@ -750,6 +759,8 @@ def _checar_cand_ngram(
         return None
     if cand == "saude" and _eh_locucao_institucional_saude(i, toks_norm, seps):
         return None
+    if cand == "marco" and "ç" in toks_raw[i].lower():
+        return None
     if not eh_mun and k == 1 and cand in _BAIRROS_GENERICOS_EXIGEM_PREFIXO:
         return None
     exigir_subst = k == 1 and (exigir_substantivo_em_k1_baixo or cand in _MUNS_K1_COMUNS_EXIGEM_SUBSTANTIVO)
@@ -780,7 +791,14 @@ def detectar_vazamento_local_texto(
     hit_qual = _detectar_mun_uf_proibido(txt_nfc, ind["siglas_outros"], ind["muns_por_uf"])
     if hit_qual is not None:
         return hit_qual
-    hit_bm = _detectar_par_bairro_mun_proibido(txt_nfc, ind["siglas_outros"], ind["pares_bm_outros"])
+    frases = _normalizar_locais_permitidos(locais_permitidos, ind["ufs_outros"])
+    hit_bm = _detectar_par_bairro_mun_proibido(
+        txt_nfc,
+        ind["siglas_outros"],
+        ind["pares_bm_outros"],
+        pares_bm_prop=ind["pares_bm_prop"],
+        frases_permitidas=frases,
+    )
     if hit_bm is not None:
         return hit_bm
     hit_uf = _detectar_uf_sigla_proibida(txt_nfc, ind["siglas_outros"])
@@ -788,7 +806,6 @@ def detectar_vazamento_local_texto(
         return hit_uf
 
     toks_raw, toks_norm, seps = _tokenizar_com_separadores(txt_nfc)
-    frases = _normalizar_locais_permitidos(locais_permitidos, ind["ufs_outros"])
     masc = _marcar_mascara_permitida(toks_norm, toks_raw, seps, ind, frases)
     n = len(toks_norm)
     for i in range(n):

@@ -237,6 +237,10 @@ _RE_METAROTULO_OU_JARGAO_PROIBIDO = re.compile(
     r"ainda em aberto|ainda nao definido|sem dizer se quer|"
     r"previsao deterministica|deterministic[oa]s?)\b",
 )
+_RE_ANAFORA_METRICA = re.compile(
+    r"\b(?:mesm[oa]s?\s+(?:indicador|metrica|taxa|indice|serie|calculo|medida|levantamento)|"
+    r"(?:ess[ea]|est[ea]|aquel[ea])\s+(?:mesm[oa]\s+)?(?:indicador|metrica|taxa|indice|serie|calculo|medida))\b",
+)
 _AGRAVOS_RESPIRATORIOS_GRUPO: frozenset[str] = frozenset(
     {"SRAG", "influenza A", "COVID-19", "vírus sincicial respiratório (VSR)"},
 )
@@ -664,12 +668,17 @@ def _checar_metarotulos_e_jargao(anotacao: Any) -> str | None:
     return None
 
 
-def _checar_substituicao_agravo_span(span_txt: str, ag_esp: str) -> str | None:
+def _checar_substituicao_agravo_span(
+    span_txt: str,
+    ag_esp: str,
+    *,
+    agravos_permitidos_subgrupo: Collection[str] = (),
+) -> str | None:
     perfil_esp = AGRAVOS_POR_NOME.get(ag_esp)
     if perfil_esp is None or _texto_menciona_agravo(span_txt, perfil_esp.aliases_busca, ag_esp):
         return None
     for p in PERFIS_AGRAVOS:
-        if p.nome == ag_esp:
+        if p.nome == ag_esp or p.nome in agravos_permitidos_subgrupo:
             continue
         if p.nome == "SRAG" and ag_esp in _AGRAVOS_RESPIRATORIOS_GRUPO:
             continue
@@ -877,6 +886,23 @@ def _agravo_ja_introduzido_catafora_reversa(
     return _slot_ja_introduzido_catafora_reversa(bp, comp, "agravo", {"agravo": ag_esp}, anotacao)
 
 
+def _metrica_herdada_com_anafora(
+    bp: BlueprintExemploV7,
+    comp: Any,
+    slots: dict[str, Any],
+    norm: str,
+) -> bool:
+    v_filho = _valor_slot_canonico("metrica", slots)
+    if v_filho is None or not _RE_ANAFORA_METRICA.search(norm):
+        return False
+    mapa_bp = {c.id: c for c in bp.componentes}
+    for dep_id in _ancestrais_componente(bp, comp):
+        anc = mapa_bp.get(dep_id)
+        if anc is not None and _valor_slot_canonico("metrica", anc.slots) == v_filho:
+            return True
+    return False
+
+
 def _checar_agravo_e_metrica_executar(
     bp: BlueprintExemploV7,
     comp: Any,
@@ -895,7 +921,12 @@ def _checar_agravo_e_metrica_executar(
             and not _slot_ja_introduzido_catafora_reversa(bp, comp, "agravo", slots, anotacao)
         ):
             return "SLOT_OBRIGATORIO_AUSENTE_TEXTO"
-    if "metrica" in verificar and slots.get("metrica") and not _checar_pistas_em_norm(_PISTAS_METRICA, str(slots["metrica"]), norm):
+    if (
+        "metrica" in verificar
+        and slots.get("metrica")
+        and not _checar_pistas_em_norm(_PISTAS_METRICA, str(slots["metrica"]), norm)
+        and not _metrica_herdada_com_anafora(bp, comp, slots, norm)
+    ):
         return "SLOT_METRICA_AUSENTE_TEXTO"
     return None
 
@@ -1049,7 +1080,17 @@ def _checar_fidelidade_agravo_componente(
     if comp.decisao == "clarificar" and slots.get("slot_ausente_ou_ambiguo") == "agravo":
         return None
     ag_esp = str(slots["agravo"])
-    err_sub = _checar_substituicao_agravo_span(str(comp.trecho.texto), ag_esp)
+    subgrupo_txt = str(slots.get("subgrupo", ""))
+    agravos_subgrupo = (
+        {p.nome for p in PERFIS_AGRAVOS if _texto_menciona_agravo(subgrupo_txt, p.aliases_busca, p.nome)}
+        if subgrupo_txt
+        else set()
+    )
+    err_sub = _checar_substituicao_agravo_span(
+        str(comp.trecho.texto),
+        ag_esp,
+        agravos_permitidos_subgrupo=agravos_subgrupo,
+    )
     if err_sub is not None:
         return err_sub
     dec_norm = "nao_respondível" if comp.decisao == "nao_respondivel" else comp.decisao
