@@ -401,6 +401,14 @@ def _checar_evidencias_e_vazamento(
     return None, ev_cit
 
 
+_RE_MARCA_MASCARAMENTO_PII = re.compile(r"</?PII(?=[\s/>])[^<>]*>", re.IGNORECASE)
+MOTIVO_MARCA_MASCARAMENTO_PII = "MARCA_MASCARAMENTO_PII"
+
+
+def contem_marca_mascaramento_pii(pergunta: str, historico: list[str]) -> bool:
+    return any(_RE_MARCA_MASCARAMENTO_PII.search(texto) for texto in (pergunta, *historico))
+
+
 def _validar_estrutura_resposta_llm(
     resp: Any,
     bp: BlueprintExemploV7,
@@ -419,6 +427,8 @@ def _validar_estrutura_resposta_llm(
     hist_raw = resp.get("historico", [])
     if not isinstance(hist_raw, list) or not all(isinstance(h, str) and bool(h.strip()) for h in hist_raw):
         return "HISTORICO_TIPO_INVALIDO", [], []
+    if contem_marca_mascaramento_pii(perg_raw, hist_raw):
+        return MOTIVO_MARCA_MASCARAMENTO_PII, [], []
     if bool(hist_raw) != bp.tem_historico:
         return "HISTORICO_INCOERENTE", [], []
 
