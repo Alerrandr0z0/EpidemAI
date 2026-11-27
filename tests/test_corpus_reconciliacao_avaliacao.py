@@ -34,6 +34,85 @@ def row(bid, question, *, role="dev_calibracao", history=None):
     }
 
 
+def test_autoriza_apenas_pendentes_e_tentativa_nova(runner, tmp_path, monkeypatch):
+    role = "holdout_externo"
+    plan = {"role": role, "judge": runner["JUDGE"], "eligible_batches": [["a", "b", "c"]],
+            "pairs": {"p": ["a", "b"]}}
+    d = tmp_path / "batch-0001/t2"
+    (d.parent / "t1").mkdir(parents=True)
+    register = runner["authorize_pending"]
+    monkeypatch.setitem(register.__globals__, "collect", lambda *a, **kw: {
+        "missing_units": [{"batch": 1, "pair": "p", "ids": ["a", "b"]}],
+    })
+    for ids in (["a"], ["a", "b", "c"]):
+        with pytest.raises(ValueError):
+            register(tmp_path, plan, 1, 2, ids)
+        assert not d.exists()
+    with pytest.raises(ValueError):
+        register(tmp_path, plan | {"role": "dev_calibracao"}, 1, 2, ["a", "b"])
+    register(tmp_path, plan, 1, 2, ["b", "a"])
+    meta = runner["pending_authorization"](d, plan, 1, 2)
+    assert meta["blueprint_ids"] == ["a", "b"]
+    assert meta["judge"] == "openai/gpt-6.1-sol#low"
+    with pytest.raises(ValueError):
+        register(tmp_path, plan, 1, 2, ["a", "b"])
+
+
+@pytest.mark.parametrize("tamper", ["model", "authorization_id", "prompt_sha256", "judgments", "blind"])
+def test_julgamento_pendente_verifica_execucao(runner, tmp_path, tamper):
+    records = [{"anotacao": {"id": "a", "entrada": {"pergunta": "Pergunta?", "historico": []},
+                             "componentes": []}}]
+    blind = lotes_cli.montar_prompt_round_trip(records)
+    auth = {"judge": runner["PENDING_JUDGE"], "authorization_id": "test-id"}
+    receipt = dict(model=auth["judge"], authorization_id=auth["authorization_id"], exit_status=0,
+                   prompt_sha256=hashlib.sha256(blind.encode()).hexdigest())
+    judgments = {"julgamentos": [{"id": "a"}]}
+    paths = {name: tmp_path / name for name in (
+        "blind-rt.txt", "julgamentos.exit.json", "judgments.json", "julgamentos.events.jsonl",
+    )}
+    paths["blind-rt.txt"].write_text(blind)
+    paths["julgamentos.exit.json"].write_text(json.dumps(receipt))
+    paths["judgments.json"].write_text(json.dumps(judgments))
+    paths["julgamentos.events.jsonl"].write_text(json.dumps(
+        {"type": "text", "sessionID": "s", "part": {"text": json.dumps(judgments)}},
+    ))
+    verify = runner["verify_pending_judgment"]
+    verify(tmp_path, records, auth)
+    if tamper == "judgments":
+        paths["judgments.json"].write_text('{"julgamentos":[]}')
+    elif tamper == "blind":
+        paths["blind-rt.txt"].write_text("pista\n" + blind)
+    else:
+        paths["julgamentos.exit.json"].write_text(json.dumps(receipt | {tamper: "wrong"}))
+    with pytest.raises(ValueError):
+        verify(tmp_path, records, auth)
+
+
+def test_collect_preserva_historico_e_rejeita_sobreposicao(runner, tmp_path, monkeypatch):
+    plan = {"role": "holdout_externo", "judge": runner["JUDGE"], "goal": 3,
+            "eligible_batches": [["a", "b", "c"]], "pairs": {"p": ["a", "b"]}}
+    collect = runner["collect"]
+    def records(path, *_):
+        ids = legacy_ids if path.parent.name == "t1" else ["a", "b"]
+        return {bid: row(bid, "Pergunta", role=plan["role"]) for bid in ids}
+
+    legacy_ids = ["c"]
+    monkeypatch.setitem(collect.__globals__, "audited_records", records)
+    d = tmp_path / "batch-0001/t1"
+    d.mkdir(parents=True)
+    (d / "accepted.jsonl").touch()
+    runner["authorize_pending"](tmp_path, plan, 1, 2, ["a", "b"])
+    (d.parent / "t2/accepted.jsonl").touch()
+    status = collect(tmp_path, plan, dry_run=True)
+    pair, legacy = status["selected_units"]
+    assert status["accepted"] == 3 and pair["judge"] == runner["PENDING_JUDGE"]
+    assert legacy["ids"] == ["c"] and legacy["attempt"] == 1 and "judge" not in legacy
+    assert not (tmp_path / "coverage").exists()
+    legacy_ids.extend(["a", "b"])
+    with pytest.raises(ValueError, match="já aprovada"):
+        collect(tmp_path, plan)
+
+
 def test_orientacao_integrada_ao_prompt_e_verificada_no_processamento(runner, tmp_path, monkeypatch):
     role = "holdout_externo"
     bps = lotes_cli.carregar_blueprints_papel(role)

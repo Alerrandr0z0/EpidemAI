@@ -50,3 +50,26 @@ argumentos normais da exportação. A orientação integra o prompt e seu SHA-25
 sem mudar o hash das instruções-base. Execute `write` depois, para a mesma
 tentativa, sem essa opção. O juiz recebe apenas o prompt cego. Para mudar a
 orientação de uma exportação existente, use uma nova tentativa.
+
+### Sol 6.1 Low somente para pendências do holdout
+
+No workspace externo, registre **todos e somente** os IDs pendentes do lote
+(incluindo os dois membros de cada par) em uma tentativa posterior às já existentes:
+
+```sh
+.venv/bin/python "$audit/runner.py" authorize-pending --workspace "$workspace" \
+  --role holdout_externo --batch "$batch" --attempt "$attempt" --pending-ids "$ids_csv"
+```
+
+O registro não chama modelos nem altera `plan.json` ou a cobertura. Nas fases
+seguintes informe o mesmo lote e tentativa; mantenha o `--judge` padrão do
+plano. O manifesto da tentativa seleciona `openai/gpt-6.1-sol#low`. Não use
+orientação adicional: o redator recebe o prompt oficial e as aberturas do
+próprio split. O juiz recebe apenas o prompt cego. Para parar no gate de
+primeira passada, execute as fases separadamente e confira a auditoria após
+`process`, em vez de usar `run-batch`.
+
+`collect` registra o modelo e UUID nas novas unidades selecionadas e
+preserva a atribuição das unidades históricas ao juiz do plano. A cobertura
+resultante tem proveniência mista; não é uma avaliação por um único juiz
+nem uma auditoria independente entre famílias.

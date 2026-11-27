@@ -13,10 +13,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from uuid import UUID, uuid4
 
 REPO = Path(__file__).resolve().parents[6]
 WRITER = "openai/gpt-6.1-terra#medium"
 JUDGE = "openai/gpt-6.2-sol#low"
+PENDING_JUDGE = "openai/gpt-6.1-sol#low"
+AUTHORIZATION = "pending-judge.json"
 GOAL = 150
 ROLES = ("dev_calibracao", "holdout_externo")
 CE = "unicamp-dl/mMiniLM-L6-v2-pt-v2"
@@ -144,10 +147,14 @@ def validate_profile(path, workspace):
     return profile
 
 
-def model_call(directory, prompt, model, output, key, id_key, expected, timeout, *, profile):
+def model_call(directory, prompt, model, output, key, id_key, expected, timeout, *, profile,
+               authorization_id=None):
     raw = directory / f"{key}.events.jsonl"
     err = directory / f"{key}.stderr"
     status = directory / f"{key}.exit.json"
+    provenance = {"model": model, "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest()}
+    if authorization_id is not None:
+        provenance["authorization_id"] = authorization_id
     if not raw.exists():
         config = {
             "agents": {
@@ -178,11 +185,9 @@ def model_call(directory, prompt, model, output, key, id_key, expected, timeout,
                                           stdin=subprocess.DEVNULL, timeout=timeout).returncode
                 except subprocess.TimeoutExpired:
                     code = 124
-            put(status, {"exit_status": code, "model": model,
-                         "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest()})
+            put(status, provenance | {"exit_status": code})
     meta = load(status)
-    if meta != {"exit_status": 0, "model": model,
-                "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest()}:
+    if meta != provenance | {"exit_status": 0}:
         raise ValueError(f"Execução falhou ou não corresponde ao prompt: {status}; use outra tentativa")
     put(output, payload(event_text(raw.read_text(encoding="utf-8")), key, id_key, expected))
 
@@ -204,6 +209,49 @@ def tier1(records, root):
         descartar_pares_orfaos=True)
 
 
+def verify_blind(blind, records):
+    from dataset_analitico.corpus import lotes_cli as cli
+
+    if blind == cli.montar_prompt_round_trip(records):
+        return
+    by_id = {str(r["anotacao"]["id"]): r for r in records}
+    order = [str(r["id"]) for r in json.loads(blind.split("\nITENS:\n", 1)[1])]
+    if Counter(order) != Counter(by_id.keys()) or blind != cli.montar_prompt_round_trip(
+        [by_id[i] for i in order]
+    ):
+        raise ValueError("Prompt cego não corresponde ao cache Tier 1")
+
+
+def verify_pending_judgment(d, records, authorization):
+    blind = (d / "blind-rt.txt").read_bytes()
+    verify_blind(blind.decode(), records)
+    expected = [str(r["anotacao"]["id"]) for r in records]
+    evidence = {
+        "exit_status": 0, "model": authorization["judge"],
+        "prompt_sha256": hashlib.sha256(blind).hexdigest(),
+        "authorization_id": authorization["authorization_id"],
+    }
+    if load(d / "julgamentos.exit.json") != evidence or load(d / "judgments.json") != payload(
+        event_text((d / "julgamentos.events.jsonl").read_text()), "julgamentos", "id", expected,
+    ):
+        raise ValueError("Execução do juiz pendente não confere com autorização/prompt/eventos")
+
+
+def verify_pending_writer_prompt(root, contents, sidecar, writer):
+    from dataset_analitico.corpus import lotes_cli as cli
+
+    blueprints = cli.carregar_blueprints_papel("holdout_externo")
+    by_id = {bp.blueprint_id: bp for bp in blueprints}
+    openings = cli._coletar_aberturas_cache(
+        root / "coverage" / "accepted.jsonl", prompt_hash=sidecar["prompt_hash"], model_id_cache=writer,
+    )
+    expected = cli.montar_prompt_lote_realizacao(
+        [by_id[bid] for bid in sidecar["blueprint_ids"]], aberturas_proibidas=openings,
+    )
+    if expected.encode() != contents or openings != sidecar["aberturas_proibidas_herdadas"]:
+        raise ValueError("Prompt pendente não reproduz exportação oficial do próprio split")
+
+
 def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=None,
           orientacao_redator=None):
     from dataset_analitico.corpus import lotes_cli as cli
@@ -214,6 +262,16 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=N
     d = root / f"batch-{batch:04d}" / f"t{t}"
     if d.resolve() != d:
         raise ValueError(f"Diretório de tentativa não pode passar por symlink: {d}")
+    authorization = None
+    if judge == PENDING_JUDGE or (d / AUTHORIZATION).exists():
+        plan = load(root / "plan.json")
+        authorization = pending_authorization(d, plan, batch, t)
+        if (authorization is None or role != plan["role"] or writer != plan["writer"]
+                or judge != PENDING_JUDGE or sorted(ids) != authorization["blueprint_ids"]
+                or orientacao_redator is not None):
+            raise ValueError("Fase incompatível com autorização do juiz pendente")
+        if which in MODEL_PHASES:
+            require_pending(collect(root, plan, dry_run=True), batch, ids)
     d.mkdir(parents=True, exist_ok=True)
     prompt = d / f"{role}_prompt_selecao_t{t}.txt"
     meta = prompt.with_suffix(".meta.json")
@@ -222,6 +280,13 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=N
     t1cache, t1done = d / "tier1.jsonl", d / "tier1-result.json"
     rt, judgments = d / "blind-rt.txt", d / "judgments.json"
     audit, final = d / "audit-rt.json", d / "accepted.jsonl"
+    provenance = ("opencode-cli-blind:" + authorization["authorization_id"]
+                  if authorization else "opencode-cli-blind")
+    if authorization and meta.exists():
+        sidecar = load(meta)
+        if ("orientacao_redator_sha256" in sidecar or (d / "writer-guidance.txt").exists()
+                or sorted(sidecar["blueprint_ids"]) != sorted(ids)):
+            raise ValueError("Exportação incompatível com autorização do juiz pendente")
     if which == "export" and orientacao_redator is not None and (meta.exists() or prompt.exists()):
         sidecar = load(meta) if meta.is_file() else {}
         guidance = orientacao_redator.encode()
@@ -253,6 +318,8 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=N
         if (sidecar["papel"] != role or Counter(sidecar["blueprint_ids"]) != Counter(ids)
                 or hashlib.sha256(contents).hexdigest() != sidecar["prompt_sha256"]):
             raise ValueError("Prompt ou sidecar não confere com o plano")
+        if authorization:
+            verify_pending_writer_prompt(root, contents, sidecar, writer)
         model_call(d, contents.decode(), writer, responses, "itens", "blueprint_id", ids, timeout,
                    profile=profile)
     elif which == "process" and not proc.exists():
@@ -276,10 +343,13 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=N
         put(t1done, {"approved": sorted(approved_ids), "n_quarantine": len(rejected)})
     elif which in {"export-rt", "judge", "audit"}:
         approved = load(t1done)["approved"]
+        if authorization and not set(approved) <= set(authorization["blueprint_ids"]):
+            raise ValueError("Tier 1 abrange ID não autorizado")
         if not approved:
             if which == "audit" and not final.exists():
                 put(audit, {"papel": role, "model_id": writer, "judge_model_id": judge,
-                            "n_itens": 0, "quarentena_blueprint_ids": []})
+                            "n_itens": 0, "quarentena_blueprint_ids": [],
+                            **({"proveniencia_tier2": provenance} if authorization else {})})
                 put(d / "quarantine-tier2.jsonl", [], jsonl=True)
                 put(final, [], jsonl=True)
             print(f"{d}: sem aprovados Tier 1; juiz não acionado")
@@ -293,19 +363,15 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=N
             cli.main(["exportar-rt", *common, "--saida", str(rt)])
         elif which == "judge" and not judgments.exists():
             blind = rt.read_text(encoding="utf-8")
-            if blind != cli.montar_prompt_round_trip(records):
-                # Oficial ordena a base; o arquivo isolado pode estar em outra ordem.
-                by_id = {str(r["anotacao"]["id"]): r for r in records}
-                order = [str(r["id"]) for r in json.loads(blind.split("\nITENS:\n", 1)[1])]
-                if Counter(order) != Counter(by_id.keys()) or blind != cli.montar_prompt_round_trip(
-                    [by_id[i] for i in order]
-                ):
-                    raise ValueError("Prompt cego não corresponde ao cache Tier 1")
+            verify_blind(blind, records)
             model_call(d, blind, judge, judgments, "julgamentos", "id",
-                       [str(r["anotacao"]["id"]) for r in records], timeout, profile=profile)
+                       [str(r["anotacao"]["id"]) for r in records], timeout, profile=profile,
+                       authorization_id=authorization["authorization_id"] if authorization else None)
         elif which == "audit" and not final.exists():
+            if authorization:
+                verify_pending_judgment(d, records, authorization)
             cli.main(["auditar-rt", *common, "--julgamentos", str(judgments),
-                      "--judge-model-id", judge, "--proveniencia-tier2", "opencode-cli-blind",
+                      "--judge-model-id", judge, "--proveniencia-tier2", provenance,
                       "--saida", str(audit)])
             result = load(audit)
             rejected = set(result["quarentena_blueprint_ids"])
@@ -345,8 +411,53 @@ def quarantine_masked(records, pairs, pair_of, batch, attempt):
     return {bid: row for bid, row in records.items() if bid not in excluded}, quarantine
 
 
+def require_pending(status, batch, ids):
+    expected = [bid for unit in status["missing_units"] if unit["batch"] == batch for bid in unit["ids"]]
+    if not expected or Counter(expected) != Counter(ids):
+        raise ValueError("Informe exatamente os IDs pendentes do lote, com pares completos")
+
+
+def pending_authorization(directory, plan, batch, attempt):
+    path = directory / AUTHORIZATION
+    if path.is_symlink():
+        raise ValueError("Autorização não pode ser symlink")
+    if not path.exists():
+        return None
+    auth = load(path)
+    ids = auth["blueprint_ids"]
+    token = UUID(auth["authorization_id"])
+    if (plan["role"] != "holdout_externo" or plan["judge"] != JUDGE
+            or (auth["role"], auth["batch"], auth["attempt"], auth["judge"]) != (
+                plan["role"], batch, attempt, PENDING_JUDGE)
+            or token.version != 4 or str(token) != auth["authorization_id"]
+            or not ids or ids != sorted(set(ids)) or not set(ids) <= set(plan["eligible_batches"][batch - 1])
+            or any(set(pair) & set(ids) and not set(pair) <= set(ids) for pair in plan["pairs"].values())):
+        raise ValueError("Autorização de juiz pendente inconsistente")
+    return auth
+
+
+def authorize_pending(root, plan, batch, attempt, ids):
+    if plan["role"] != "holdout_externo" or plan["judge"] != JUDGE:
+        raise ValueError("Autorização permitida apenas para holdout com plano histórico")
+    require_pending(collect(root, plan, dry_run=True), batch, ids)
+    parent = root / f"batch-{batch:04d}"
+    directory = parent / f"t{attempt}"
+    prior = [int(path.name[1:]) for path in parent.glob("t*") if re.fullmatch(r"t[1-9][0-9]*", path.name)]
+    if directory.resolve() != directory or attempt <= max(prior, default=0):
+        raise ValueError("Autorização requer nova tentativa posterior às existentes")
+    directory.mkdir(parents=True, exist_ok=False)
+    put(directory / AUTHORIZATION, dict(
+        role=plan["role"], batch=batch, attempt=attempt, judge=PENDING_JUDGE,
+        blueprint_ids=sorted(ids), authorization_id=str(uuid4()),
+    ))
+    print(directory / AUTHORIZATION)
+
+
 def audited_records(path, plan, ids, t, pair_of):
     d = path.parent
+    authorization = pending_authorization(d, plan, int(d.parent.name[6:]), t) if (
+        (d / AUTHORIZATION).exists() or (d / AUTHORIZATION).is_symlink()
+    ) else None
     approved = load(d / "tier1-result.json")["approved"]
     rt = load(d / "audit-rt.json")
     rejected = rt["quarentena_blueprint_ids"]
@@ -355,7 +466,8 @@ def audited_records(path, plan, ids, t, pair_of):
     rows = list(lines(path))
     by_id = {row["blueprint_id"]: row for row in rows}
     if (rt["papel"] != plan["role"] or rt["model_id"] != plan["writer"]
-            or rt["judge_model_id"] != plan["judge"] or rt["n_itens"] != len(approved)
+            or rt["judge_model_id"] != (authorization["judge"] if authorization else plan["judge"])
+            or rt["n_itens"] != len(approved)
             or len(set(approved)) != len(approved) or len(set(rejected)) != len(rejected)
             or not set(rejected) <= set(approved) or not set(approved) <= set(ids)
             or len(tier1_rows) != len(tier1_records) or set(tier1_records) != set(approved)
@@ -398,6 +510,28 @@ def audited_records(path, plan, ids, t, pair_of):
             or set(meta["spec_hashes"]) != targeted
             or not set(approved) <= set(proc["aprovados_ids"])):
         raise ValueError(f"Auditoria de processamento inconsistente: {path}")
+    if authorization:
+        if (targeted != set(authorization["blueprint_ids"]) or "orientacao_redator_sha256" in meta
+                or guidance.exists() or writer_exit["prompt_sha256"] != writer_hash
+                or rt.get("proveniencia_tier2") != "opencode-cli-blind:" + authorization["authorization_id"]):
+            raise ValueError(f"Autorização não confere com prompt ou auditoria: {path}")
+        from dataset_analitico.corpus import lotes_cli as cli
+
+        by_bp = {bp.blueprint_id: bp for bp in cli.carregar_blueprints_papel(role)}
+        if prompt != cli.montar_prompt_lote_realizacao(
+            [by_bp[bid] for bid in meta["blueprint_ids"]],
+            aberturas_proibidas=meta["aberturas_proibidas_herdadas"],
+        ).encode():
+            raise ValueError(f"Prompt pendente não reproduz exportação oficial: {path}")
+        if tier1_rows:
+            verify_pending_judgment(d, tier1_rows, authorization)
+            judgments = cli._carregar_julgamentos([d / "judgments.json"])
+            accepted, _, _ = cli.avaliar_round_trip_nivel2(
+                tier1_rows, judgments, rejeitar_divergencia_arestas=True, propagar_pares_minimos=True,
+                exigir_julgamento_completo=True, descartar_pares_orfaos=True,
+            )
+            if set(by_id) != {row["blueprint_id"] for row in accepted}:
+                raise ValueError(f"Auditoria pendente não reproduz o Round-Trip: {path}")
     for bid, row in tier1_records.items():
         if (row["papel"] != role or row["model_id"] != plan["writer"]
                 or row["spec_hash"] != meta["spec_hashes"][bid]
@@ -407,12 +541,24 @@ def audited_records(path, plan, ids, t, pair_of):
     return by_id
 
 
-def collect(root, plan):
+def collect(root, plan, *, dry_run=False):
     pair_of = {bid: pair for pair, bids in plan["pairs"].items() for bid in bids}
     rows, missing, selected, batches, quarantine = [], [], [], [], []
+    tokens = set()
     for batch, ids in enumerate(plan["eligible_batches"], 1):
         directory = root / f"batch-{batch:04d}"
         attempts = []
+        authorized = {}
+        for auth in directory.glob(f"t*/{AUTHORIZATION}"):
+            if not re.fullmatch(r"t[1-9][0-9]*", auth.parent.name):
+                raise ValueError(f"Tentativa inválida: {auth}")
+            t = int(auth.parent.name[1:])
+            manifest = pending_authorization(auth.parent, plan, batch, t)
+            token = manifest["authorization_id"]
+            if token in tokens:
+                raise ValueError("UUID de autorização duplicado")
+            tokens.add(token)
+            authorized[t] = manifest
         for path in directory.glob("t*/accepted.jsonl"):
             if not re.fullmatch(r"t[1-9][0-9]*", path.parent.name):
                 raise ValueError(f"Tentativa inválida: {path}")
@@ -422,6 +568,18 @@ def collect(root, plan):
             attempts.append((t, records))
             quarantine.extend(rejected)
         attempts.sort(key=lambda attempt: attempt[0])
+        legacy = [(t, records) for t, records in attempts if t not in authorized]
+        if authorized:
+            units = [[bid] for bid in ids if bid not in pair_of] + [
+                pair for pair in plan["pairs"].values() if set(pair) <= set(ids)
+            ]
+            checked = list(legacy)
+            for t, manifest in sorted(authorized.items()):
+                already = {bid for unit in units if choose_unit(unit, checked) for bid in unit}
+                if already.intersection(manifest["blueprint_ids"]):
+                    raise ValueError("Autorização abrange unidade já aprovada")
+                if match := next((item for item in attempts if item[0] == t), None):
+                    checked.append(match)
         pending = set(ids)
         for bid in ids:
             if bid not in pending:
@@ -436,16 +594,21 @@ def collect(root, plan):
             else:
                 t, records = choice
                 rows.extend(records)
-                selected.append(entry | {"attempt": t})
+                selected.append(entry | {"attempt": t} | (
+                    {"judge": authorized[t]["judge"], "authorization_id": authorized[t]["authorization_id"]}
+                    if t in authorized else {}
+                ))
         batches.append(dict(batch=batch, audited_attempts=[t for t, _ in attempts]))
     out = root / "coverage"
     if out.resolve() != out:
         raise ValueError(f"Diretório de cobertura não pode passar por symlink: {out}")
-    out.mkdir(exist_ok=True)
     status = {"role": plan["role"], "goal": plan["goal"], "accepted": len(rows),
               "missing_count": plan["goal"] - len(rows), "missing_units": missing,
               "selected_units": selected, "batches": batches, "complete": not missing,
               "quarantined_candidates": len(quarantine)}
+    if dry_run:
+        return status
+    out.mkdir(exist_ok=True)
     put(out / "accepted.jsonl", rows, jsonl=True)
     put(out / "quarantine-pii.jsonl", sorted(quarantine, key=lambda row: (
         row["batch"], row["attempt"], row["blueprint_id"],
@@ -483,12 +646,13 @@ def selftest():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("phase", choices=("plan", *PHASES, "run-batch", "collect", "selftest"))
+    p.add_argument("phase", choices=("plan", *PHASES, "authorize-pending", "run-batch", "collect", "selftest"))
     p.add_argument("--role", choices=ROLES)
     p.add_argument("--workspace", type=Path, help="Cópia de trabalho da auditoria, fora do snapshot")
     p.add_argument("--writer", default=WRITER)
     p.add_argument("--judge", default=JUDGE)
     p.add_argument("--batch", type=int, help="Lote 1-based no plan.json")
+    p.add_argument("--pending-ids", help="IDs separados por vírgula, somente em authorize-pending")
     p.add_argument("--attempt", type=int, default=1)
     p.add_argument("--timeout", type=int, default=600)
     p.add_argument("--allow-model", action="store_true", help="Obrigatório em write/judge/run-batch")
@@ -497,6 +661,12 @@ def main():
     a = p.parse_args()
     if a.orientacao_redator is not None and a.phase != "export":
         p.error("--orientacao-redator permitido somente em export")
+    if (a.pending_ids is not None) != (a.phase == "authorize-pending"):
+        p.error("--pending-ids é obrigatório e exclusivo de authorize-pending")
+    if a.phase == "authorize-pending" and a.role != "holdout_externo":
+        p.error("authorize-pending exclusivo de holdout_externo")
+    if a.judge == PENDING_JUDGE:
+        p.error("Sol 6.1 Low só pode ser selecionado via authorize-pending")
     if a.phase == "selftest":
         selftest()
         return 0
@@ -531,17 +701,25 @@ def main():
             plan = load(root / "plan.json")
             if plan["role"] != a.role or (plan["writer"], plan["judge"]) != (a.writer, a.judge):
                 p.error("Papel ou modelos não correspondem ao plano")
-            if a.phase == "collect":
+            if a.phase in {"collect", "authorize-pending"}:
                 official = official_plans()[a.role] | dict(writer=a.writer, judge=a.judge)
                 if plan != official:
                     raise ValueError("Plano não corresponde ao oficial")
-                return collect(root, plan)
+                if a.phase == "collect":
+                    return collect(root, plan)
             batches = plan["eligible_batches"]
             if a.batch is None or not 1 <= a.batch <= len(batches):
                 p.error(f"--batch obrigatório, no intervalo 1..{len(batches)}")
+            if a.phase == "authorize-pending":
+                authorize_pending(root, plan, a.batch, a.attempt, a.pending_ids.split(","))
+                return 0
+            directory = root / f"batch-{a.batch:04d}" / f"t{a.attempt}"
+            auth = pending_authorization(directory, plan, a.batch, a.attempt)
+            ids = auth["blueprint_ids"] if auth else batches[a.batch - 1]
+            judge = auth["judge"] if auth else a.judge
             for step in PHASES if a.phase == "run-batch" else (a.phase,):
-                phase(step, root, a.role, batches[a.batch - 1], a.batch, a.attempt,
-                      a.timeout, a.writer, a.judge, profile=profile, orientacao_redator=guida)
+                phase(step, root, a.role, ids, a.batch, a.attempt,
+                      a.timeout, a.writer, judge, profile=profile, orientacao_redator=guida)
     return 0
 
 
