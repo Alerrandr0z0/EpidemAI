@@ -4,6 +4,7 @@ from pathlib import Path
 import runpy
 import shutil
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -106,3 +107,78 @@ def test_tentativa_selecionavel_exige_hash_exato_do_prompt(runner, tmp_path):
     exit_path.write_text(json.dumps(exit_info))
     with pytest.raises(ValueError, match="Auditoria de processamento inconsistente"):
         runner["audited_records"](*args)
+
+
+@pytest.fixture
+def standalone_profile(tmp_path):
+    profile = tmp_path / "profile"
+    profile.mkdir(mode=0o700)
+    for part in ("config", "data", "state", "cache"):
+        (profile / part).mkdir()
+    return profile
+
+
+def test_modelo_usa_apenas_servidor_privado_e_perfil_explicito(
+    runner, tmp_path, standalone_profile, monkeypatch,
+):
+    for key in ("OPENCODE_CONFIG_CONTENT", "OPENCODE_CONFIG_DIR", "OPENCODE_SERVER_PASSWORD",
+                "XDG_RUNTIME_DIR", "OPENAI_API_KEY"):
+        monkeypatch.setenv(key, "não herdar")
+    calls = []
+    prompt = "Mensagem cega"
+
+    def fake_run(argv, *, cwd, env, stdout, **kwargs):
+        calls.append(argv)
+        assert argv[:3] == ["opencode", "run", "--standalone"]
+        assert argv[-2:] == ["--", prompt]
+        cwd = Path(cwd)
+        assert cwd.parent == tmp_path and cwd.name.startswith("private-")
+        assert env["PWD"] == str(cwd)
+        assert env["HOME"] == str(standalone_profile)
+        for kind in ("CONFIG", "DATA", "STATE", "CACHE"):
+            assert env[f"XDG_{kind}_HOME"] == str(standalone_profile / kind.lower())
+        for key in ("OPENCODE_CONFIG_CONTENT", "OPENCODE_CONFIG_DIR", "OPENCODE_SERVER_PASSWORD",
+                    "XDG_RUNTIME_DIR", "OPENAI_API_KEY"):
+            assert key not in env
+        assert env["OPENCODE_DISABLE_PROJECT_CONFIG"] == "true"
+        assert Path(env["OPENCODE_CONFIG"]) == cwd / "opencode.json"
+        config = json.loads(Path(env["OPENCODE_CONFIG"]).read_text())
+        assert config["agents"]["isolated-nlu"]["permissions"] == [
+            {"action": "*", "resource": "*", "effect": "deny"},
+        ]
+        return SimpleNamespace(returncode=17)
+
+    monkeypatch.setattr(runner["subprocess"], "run", fake_run)
+    with pytest.raises(ValueError, match="Execução falhou"):
+        runner["model_call"](
+            tmp_path, prompt, "writer", tmp_path / "out.json", "itens", "blueprint_id", ["a"], 1,
+            profile=standalone_profile,
+        )
+    assert len(calls) == 1
+    assert not (tmp_path / "out.json").exists()
+
+
+@pytest.mark.parametrize("phase_name", ["write", "judge", "run-batch"])
+def test_fase_de_modelo_exige_perfil_explicito(runner, tmp_path, monkeypatch, capsys, phase_name):
+    workspace = tmp_path / "workspace"
+    monkeypatch.setattr(sys, "argv", [
+        "runner.py", phase_name, "--role", "dev_calibracao", "--allow-model",
+        "--workspace", str(workspace), "--batch", "1",
+    ])
+    with pytest.raises(SystemExit) as error:
+        runner["main"]()
+    assert error.value.code == 2
+    assert "--standalone-profile" in capsys.readouterr().err
+    assert not workspace.exists()
+
+
+def test_perfil_validado_sem_criar_ou_copiar_dados(runner, standalone_profile, tmp_path):
+    validate = runner["validate_profile"]
+    assert validate(standalone_profile, tmp_path / "workspace") == standalone_profile
+    with pytest.raises(ValueError, match="separado"):
+        validate(standalone_profile, standalone_profile / "workspace")
+    cache = standalone_profile / "cache"
+    cache.rmdir()
+    cache.symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(ValueError, match="diretório local: cache"):
+        validate(standalone_profile, tmp_path / "workspace")

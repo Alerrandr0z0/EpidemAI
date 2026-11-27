@@ -126,7 +126,25 @@ def event_text(raw):
     return "\n".join(chunks)
 
 
-def model_call(directory, prompt, model, output, key, id_key, expected, timeout):
+PROFILE_DIRS = ("config", "data", "state", "cache")
+MODEL_PHASES = {"write", "judge", "run-batch"}
+
+
+def validate_profile(path, workspace):
+    profile = path.resolve(strict=True)
+    if (profile.is_relative_to(REPO) or REPO.is_relative_to(profile)
+            or profile.is_relative_to(workspace) or workspace.is_relative_to(profile)):
+        raise ValueError("Perfil standalone deve ficar separado do repositório e do workspace")
+    if not profile.is_dir() or profile.stat().st_uid != os.getuid() or profile.stat().st_mode & 0o077:
+        raise ValueError("Perfil standalone deve ser um diretório privado do usuário atual")
+    for name in PROFILE_DIRS:
+        directory = profile / name
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError(f"Perfil standalone requer diretório local: {name}")
+    return profile
+
+
+def model_call(directory, prompt, model, output, key, id_key, expected, timeout, *, profile):
     raw = directory / f"{key}.events.jsonl"
     err = directory / f"{key}.stderr"
     status = directory / f"{key}.exit.json"
@@ -140,16 +158,18 @@ def model_call(directory, prompt, model, output, key, id_key, expected, timeout)
                 },
             },
         }
-        env = dict(os.environ, OPENCODE_DISABLE_EXTERNAL_SKILLS="true")
-        env.pop("OPENCODE_CONFIG", None)
-        env.pop("OPENCODE_CONFIG_DIR", None)
-        env.pop("OPENCODE_CONFIG_CONTENT", None)
-        env.pop("OPENCODE_DISABLE_PROJECT_CONFIG", None)
+        env = {key: value for key, value in os.environ.items()
+               if key in {"PATH", "LANG", "TZ"} or key.startswith("LC_")}
+        env.update({f"XDG_{name.upper()}_HOME": str(profile / name) for name in PROFILE_DIRS})
+        env.update(HOME=str(profile), OPENCODE_DISABLE_EXTERNAL_SKILLS="true",
+                   OPENCODE_DISABLE_PROJECT_CONFIG="true")
         with tempfile.TemporaryDirectory(prefix="private-", dir=directory) as cwd:
-            put(Path(cwd) / "opencode.json", config)
+            config_path = Path(cwd) / "opencode.json"
+            put(config_path, config)
+            env["OPENCODE_CONFIG"] = str(config_path)
             env["PWD"] = cwd  # The CLI resolves its Location from PWD.
             # Message inline: no attachment, filename, history, --continue or --session.
-            argv = ["opencode", "run", "--archived", "--format", "json", "-m", model,
+            argv = ["opencode", "run", "--standalone", "--archived", "--format", "json", "-m", model,
                     "--agent", "isolated-nlu"]
             argv.extend(("--", prompt))
             with raw.open("xb") as out, err.open("xb") as stderr:
@@ -184,8 +204,10 @@ def tier1(records, root):
         descartar_pares_orfaos=True)
 
 
-def phase(which, root, role, ids, batch, t, timeout, writer, judge):
+def phase(which, root, role, ids, batch, t, timeout, writer, judge, *, profile=None):
     from dataset_analitico.corpus import lotes_cli as cli
+    if which in MODEL_PHASES and profile is None:
+        raise ValueError("Fase de modelo requer perfil standalone explícito")
     d = root / f"batch-{batch:04d}" / f"t{t}"
     if d.resolve() != d:
         raise ValueError(f"Diretório de tentativa não pode passar por symlink: {d}")
@@ -216,7 +238,8 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge):
         if (sidecar["papel"] != role or Counter(sidecar["blueprint_ids"]) != Counter(ids)
                 or hashlib.sha256(contents).hexdigest() != sidecar["prompt_sha256"]):
             raise ValueError("Prompt ou sidecar não confere com o plano")
-        model_call(d, contents.decode(), writer, responses, "itens", "blueprint_id", ids, timeout)
+        model_call(d, contents.decode(), writer, responses, "itens", "blueprint_id", ids, timeout,
+                   profile=profile)
     elif which == "process" and not proc.exists():
         # A crash may leave an isolated cache without its completion audit.
         if cache.exists():
@@ -264,7 +287,7 @@ def phase(which, root, role, ids, batch, t, timeout, writer, judge):
                 ):
                     raise ValueError("Prompt cego não corresponde ao cache Tier 1")
             model_call(d, blind, judge, judgments, "julgamentos", "id",
-                       [str(r["anotacao"]["id"]) for r in records], timeout)
+                       [str(r["anotacao"]["id"]) for r in records], timeout, profile=profile)
         elif which == "audit" and not final.exists():
             cli.main(["auditar-rt", *common, "--julgamentos", str(judgments),
                       "--judge-model-id", judge, "--proveniencia-tier2", "opencode-cli-blind",
@@ -453,7 +476,8 @@ def main():
     p.add_argument("--batch", type=int, help="Lote 1-based no plan.json")
     p.add_argument("--attempt", type=int, default=1)
     p.add_argument("--timeout", type=int, default=600)
-    p.add_argument("--allow-model", action="store_true", help="Obrigatório em write/judge")
+    p.add_argument("--allow-model", action="store_true", help="Obrigatório em write/judge/run-batch")
+    p.add_argument("--standalone-profile", type=Path, help="Perfil privado, autenticado, para fases de modelo")
     a = p.parse_args()
     if a.phase == "selftest":
         selftest()
@@ -464,11 +488,12 @@ def main():
         p.error("--workspace obrigatório")
     if a.attempt < 1 or a.timeout < 1:
         p.error("--attempt e --timeout positivos")
-    if a.phase in {"write", "judge", "run-batch"} and not a.allow_model:
-        p.error("Chamada ao modelo requer --allow-model")
+    if a.phase in MODEL_PHASES and (not a.allow_model or a.standalone_profile is None):
+        p.error("Fase de modelo requer --allow-model e --standalone-profile")
     workspace = a.workspace.resolve()
     if workspace.is_relative_to(REPO):
         p.error("--workspace deve ficar fora do repositório")
+    profile = validate_profile(a.standalone_profile, workspace) if a.phase in MODEL_PHASES else None
     root = workspace / a.role
     if root.resolve() != root:
         p.error("Diretório de execução não pode ser symlink")
@@ -497,7 +522,7 @@ def main():
                 p.error(f"--batch obrigatório, no intervalo 1..{len(batches)}")
             for step in PHASES if a.phase == "run-batch" else (a.phase,):
                 phase(step, root, a.role, batches[a.batch - 1], a.batch, a.attempt,
-                      a.timeout, a.writer, a.judge)
+                      a.timeout, a.writer, a.judge, profile=profile)
     return 0
 
 

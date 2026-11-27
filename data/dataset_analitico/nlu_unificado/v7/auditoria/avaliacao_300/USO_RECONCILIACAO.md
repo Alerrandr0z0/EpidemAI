@@ -25,8 +25,21 @@ para `status.json`, `accepted.jsonl` e `quarantine-pii.jsonl`. Nenhuma saída
 `--workspace`, `--role`, `--batch` e uma nova `--attempt`), o runner usa apenas
 o cache reconciliado do próprio split para evitar repetir aberturas.
 
-**Atenção antes de retomar a geração:** `write`, `judge` e `run-batch` podem
-chamar `opencode run --archived` com `--allow-model`. A chamada atual **não**
-inclui `--standalone`; um diretório temporário e uma sessão arquivada não
-garantem um servidor privado, pois o CLI pode usar o serviço em segundo plano.
-Revise esse isolamento antes de retomar essas fases. `collect` não chama modelos.
+## Retomar fases de modelo
+
+`write`, `judge` e `run-batch` exigem `--allow-model` **e**
+`--standalone-profile /caminho/do/perfil-autenticado`. Acrescente ambas as opções
+aos argumentos de workspace, role, batch e attempt. Use um perfil confiável,
+pré-autenticado, privado (modo `0700`) e fora do repositório e do workspace,
+com subdiretórios locais `config`, `data`, `state` e `cache`. O runner aponta
+`HOME` e os diretórios XDG para esse perfil; não copia nem mostra credenciais.
+Credenciais fornecidas apenas pelo ambiente da sessão pai não são herdadas.
+
+O runner chama `opencode run --standalone --archived` sem fallback para o
+serviço em segundo plano. Usa um diretório temporário privado, configuração
+de agente deny-all e mensagem inline; o juiz continua recebendo somente o
+prompt cego. O perfil escolhido continua sendo confiável: standalone separa
+o servidor, mas não é sandbox do sistema operacional, e o CLI pode atualizar
+estado no próprio perfil. Eventos e auditorias ficam no workspace externo.
+Use uma nova tentativa depois de falha registrada. `collect` e `export`
+não chamam modelos nem exigem perfil.
