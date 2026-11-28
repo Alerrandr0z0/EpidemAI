@@ -348,6 +348,79 @@ def test_auditoria_vazamento_wilson_mascara_probe_e_descontaminacao() -> None:
     assert div["nn_cosseno_medio"] == 0.0
 
 
+@pytest.fixture
+def amostra_probe_origem() -> list[AnotacaoNLU]:
+    return [
+        _fazer_anotacao(f"a_{i}", f"f_{i}", "Qual o total?", decisao=dec)
+        for i, dec in enumerate(DECISOES_K5 * 5)
+    ]
+
+
+@pytest.mark.parametrize("proveniencias", [None, {}, {"outro_id": {"origem_dado": "v7_sintese"}}])
+def test_shortcut_probe_exige_proveniencia_por_anotacao(amostra_probe_origem, proveniencias) -> None:
+    with pytest.raises(ValueError, match=r"proveniência.*a_0"):
+        executar_shortcut_probe(amostra_probe_origem, proveniencias=proveniencias, incluir_origem=True)
+
+
+@pytest.mark.parametrize("campo", ["origem_dado", "origem"])
+@pytest.mark.parametrize("valor", ["", "  ", None, "desconhecida"])
+def test_shortcut_probe_rejeita_origem_invalida(amostra_probe_origem, campo, valor) -> None:
+    linha = {campo: valor}
+    if campo == "origem_dado":
+        linha["origem"] = "v7_sintese"
+    proveniencias = {a.id: linha for a in amostra_probe_origem}
+    with pytest.raises(ValueError, match=r"origem.*a_0"):
+        executar_shortcut_probe(amostra_probe_origem, proveniencias=proveniencias, incluir_origem=True)
+
+
+@pytest.mark.parametrize("chave", ["anotacao_id", "blueprint_id"])
+def test_shortcut_probe_rejeita_arquivo_provenance_sem_join_valido(amostra_probe_origem, tmp_path, chave) -> None:
+    arquivo = tmp_path / "provenance.jsonl"
+    linhas = [
+        {"anotacao_id": a.id, "blueprint_id": f"bp_{a.id}"}
+        for a in amostra_probe_origem
+    ]
+    if chave == "blueprint_id":
+        for linha in linhas:
+            linha["origem_dado"] = "v7_sintese"
+    arquivo.write_text("\n".join(map(json.dumps, linhas)), encoding="utf-8")
+    registros = map(json.loads, arquivo.read_text(encoding="utf-8").splitlines())
+    proveniencias = {linha[chave]: linha for linha in registros}
+    with pytest.raises(ValueError, match=r"(proveniência|origem).*a_0"):
+        executar_shortcut_probe(amostra_probe_origem, proveniencias=proveniencias, incluir_origem=True)
+
+
+def test_shortcut_probe_rejeita_proveniencia_parcial(amostra_probe_origem) -> None:
+    proveniencias = {a.id: {"origem_dado": "v7_sintese"} for a in amostra_probe_origem[:-1]}
+    with pytest.raises(ValueError, match=r"proveniência.*a_24"):
+        executar_shortcut_probe(amostra_probe_origem, proveniencias=proveniencias, incluir_origem=True)
+
+
+def test_shortcut_probe_preserva_zero_real_e_precedencia_da_origem(amostra_probe_origem) -> None:
+    proveniencias = {
+        a.id: {
+            "origem_dado": "v7_sintese",
+            "origem": "v6_legado" if a.componentes[0].decisao == "executar" else "v7_sintese",
+        }
+        for a in amostra_probe_origem
+    }
+    res = executar_shortcut_probe(amostra_probe_origem, proveniencias=proveniencias, incluir_origem=True)
+    assert res["cramers_v_origem"] == 0.0
+    assert res["aprovado"] is True
+
+    for prov in proveniencias.values():
+        del prov["origem_dado"]
+    res_alias = executar_shortcut_probe(amostra_probe_origem, proveniencias=proveniencias, incluir_origem=True)
+    assert res_alias["cramers_v_origem"] > 0.15
+    assert res_alias["aprovado"] is False
+
+
+def test_shortcut_probe_sem_origem_ignora_proveniencia_invalida(amostra_probe_origem) -> None:
+    res = executar_shortcut_probe(amostra_probe_origem, proveniencias={}, incluir_origem=False)
+    assert res["cramers_v_origem"] == 0.0
+    assert res["aprovado"] is True
+
+
 def test_shortcut_probe_avalia_ultimo_comp_apenas_multi_componente() -> None:
     decs = list(DECISOES_K5)
     limpos: list[AnotacaoNLU] = []

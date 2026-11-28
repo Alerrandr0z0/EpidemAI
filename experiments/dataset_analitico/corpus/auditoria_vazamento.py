@@ -150,12 +150,15 @@ def _calcular_cramers_origem(
     y_dec: list[str],
     proveniencias: dict[str, dict] | None,
 ) -> float:
-    if not proveniencias:
-        return 0.0
+    por_id = proveniencias or {}
     cont: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for anot, dec in zip(amostra, y_dec, strict=True):
-        prov = proveniencias.get(anot.id, {})
-        orig = str(prov.get("origem_dado", prov.get("origem", "desconhecida")))
+        prov = por_id.get(anot.id)
+        if not isinstance(prov, dict):
+            raise ValueError(f"proveniência ausente ou inválida para {anot.id}")
+        orig = prov.get("origem_dado", prov.get("origem"))
+        if not isinstance(orig, str) or orig.strip().casefold() in {"", "desconhecida"}:
+            raise ValueError(f"origem ausente ou inválida na proveniência de {anot.id}")
         cont[orig][dec] += 1
     matriz = np.asarray([[counts.get(d, 0) for d in DECISOES_K5] for counts in cont.values()], dtype=float)
     return calcular_cramers_v(matriz)
@@ -186,13 +189,18 @@ def executar_shortcut_probe(
     cramers_v_max: float = 0.15,
     incluir_origem: bool = False,
 ) -> dict[str, Any]:
-    """Executa Shortcut Probe agrupado por ``familia_id`` para superfície, último componente (multi) e origem."""
+    """Executa Shortcut Probe agrupado por ``familia_id``.
+
+    Com ``incluir_origem``, exige origem válida por ID de anotação e lança
+    ``ValueError`` se a proveniência de algum item da amostra não a informar.
+    """
     amostra = [a for a in anotacoes if a.componentes and a.esclarecimento is None]
     if not amostra:
         raise ValueError("Shortcut Probe exige itens representáveis com componentes")
 
     ordenados = [_componentes_ordenados(a) for a in amostra]
     y_dec = [comps[0].decisao for comps in ordenados]
+    cramers_origem = _calcular_cramers_origem(amostra, y_dec, proveniencias) if incluir_origem else 0.0
     y = np.asarray(y_dec)
     grupos = np.asarray([a.familia_id for a in amostra])
 
@@ -201,7 +209,6 @@ def executar_shortcut_probe(
     acuracia_ultimo_comp, n_multi = _avaliar_hipotese_ultimo_comp(amostra, ordenados)
     teto = decisao_chance + margem
 
-    cramers_origem = _calcular_cramers_origem(amostra, y_dec, proveniencias) if incluir_origem else 0.0
     violacoes: list[str] = []
     if acuracia_superficie > teto:
         violacoes.append(f"superficie={acuracia_superficie:.4f} > {teto:.4f}")
