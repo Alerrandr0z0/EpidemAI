@@ -1,0 +1,44 @@
+Validação do pacote diagnóstico_origem_holdout (somente leitura fora deste diretório)
+HEAD: 4f22791 Persist complete holdout candidates with failed origin gate
+
+Comandos executados e exits:
+1) uv run --locked --all-extras python data/dataset_analitico/nlu_unificado/v7/auditoria/diagnostico_origem_holdout/scripts/reproduzir.py
+   EXIT=0
+   saida: config True/0.15; origem canonica 148/148; crosscheck 148;
+          V148=0.1639660411591957, V147=0.1624881444661495, V150=0.16666666666666669;
+          tabela148=[[10,5,5,5,5],[20,24,24,25,25]]; n_origens=2;
+          p_chi2=0.40886083733215395; P(V<=0.15|nulo)=0.49745
+
+2) uv run --locked --all-extras python /tmp/opencode/validar_pacote.py
+   EXIT=0
+   saida: entries 6 errors 0 (SHA-256 e bytes conferem com MANIFESTO_SHA256.json)
+
+3) git diff --stat  -> vazio, EXIT=0 (nenhum arquivo versionado alterado)
+   git status --short -- data/.../diagnostico_origem_holdout/
+   -> ?? data/dataset_analitico/nlu_unificado/v7/auditoria/diagnostico_origem_holdout/
+   (pacote novo, nao commitado; pai revisa/commita)
+
+4) calculos prospectivos em /tmp/opencode/diag_fronteiras.py  EXIT=0
+   13 celulas com ambas as decisoes para cada fronteira testada;
+   27-29 pares disponiveis; tabela equilibrada [6,6,6,6,6]/[24,24,24,24,24] -> V=0;
+   tabela atual 150 -> V=0.16666666666666669
+
+5) simulacao de cotas /tmp/opencode/diag_quota_sim.py  EXIT=0
+   cotas (3,3,6,3) -> 15 pares, 30 itens, incidencia 6 para cada uma das 5 decisoes
+
+6) leitura do probe oficial commit 4f22791 (retentativa_holdout_sem_revisao/shortcut_probe_oficial.json)
+   cramers_v_origem=0.16666666666666669, aprovado=false, status=NAO_PROMOVIDO
+
+7) correcao de revisao /tmp/opencode/diag_cota_check.py  EXIT=0
+   pares legado=15 novo=15; delta por fronteira exec|doc=-2, exec|clar=-2,
+   fora|nao=+1 (legado 5 + 1 = 6, nao 5+3), doc|clar=+3;
+   delta incidencias executar=-4, outras=+1 cada;
+   sintese [20,25,25,25,25] -> [24,24,24,24,24] (delta +4,-1,-1,-1,-1, total 120);
+   colunas 30/30/30/30/30 nos dois planos; V legado=0.16666666666666669, V novo=0.0
+
+Manifest: 6 entradas (RELATORIO.md, PROPOSTA_FRONTEIRAS.md, auditoria_origem_holdout.json,
+controles_origem.json, proveniencia_canonical_148.jsonl, scripts/reproduzir.py).
+validacao.txt e MANIFESTO_SHA256.json sao auto-referenciais e nao entram no manifesto.
+
+Nao houve commit, chamada LLM, geracao de reserva, alteracao de plano/anotacoes/threshold
+ou modificacao do consolidado de 150 itens.

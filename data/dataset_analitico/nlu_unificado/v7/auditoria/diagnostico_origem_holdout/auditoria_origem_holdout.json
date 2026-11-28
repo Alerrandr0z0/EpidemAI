@@ -1,0 +1,234 @@
+{
+  "cobertura_origem": {
+    "com_campo_canonical": 148,
+    "conflitos_de_campo_canonical": 0,
+    "contagem_por_origem": {
+      "v7_par_minimo": 30,
+      "v7_sintese_manual": 118
+    },
+    "crosscheck_familia_concordante": 148,
+    "fracao": 1.0,
+    "modelo_usado_para_inferir_origem": false,
+    "origens_distintas": [
+      "v7_par_minimo",
+      "v7_sintese_manual"
+    ],
+    "total_anotacoes": 148
+  },
+  "config": {
+    "cramers_v_max": 0.15,
+    "decisao_chance": 0.2,
+    "estimador": "Cramér's V não corrigido (desenho.py:551-563): sqrt(chi2/(n*min(r-1,c-1)))",
+    "estimand": "primeiro componente na ordem textual (fonte pergunta antes de historico; inicio, fim)",
+    "incluir_origem": true,
+    "margem": 0.08,
+    "schema_proveniencias": {
+      "campo": "origem_dado",
+      "chave": "anotacao.id"
+    },
+    "teto_acuracia": 0.28
+  },
+  "contrafactual_147": {
+    "aprovado_por_teto": false,
+    "chi2": 3.8811523725316834,
+    "colunas": [
+      "executar",
+      "clarificar",
+      "fora_escopo",
+      "nao_respondível",
+      "documental"
+    ],
+    "cramers_v_corrigido_pearson_bergsma_diagnostico": 0.0,
+    "cramers_v_nao_corrigido": 0.1624881444661495,
+    "df": 4,
+    "escala_rms_nula_assintotica_sqrt_df_sobre_n": 0.1649572197684645,
+    "fonte": "execucao_real_do_probe",
+    "n": 147,
+    "n_origens": 2,
+    "operacao": "remocao rotulada de v7_bp_holdout_externo_00144 da amostra já rotulada; nenhuma anotação alterada",
+    "p_chi2": 0.42232900229976567,
+    "resultado_probe": {
+      "acuracia_hipotese_ultimo_comp": 0.13675213675213677,
+      "acuracia_superficie": 0.19727891156462585,
+      "aprovado": false,
+      "cramers_v_max": 0.15,
+      "cramers_v_origem": 0.1624881444661495,
+      "n_familias": 132,
+      "n_itens": 147,
+      "n_itens_multi_ultimo_comp": 117,
+      "teto_acuracia": 0.28,
+      "violacoes": [
+        "cramers_v_origem=0.1625 > 0.1500"
+      ]
+    },
+    "shape": [
+      2,
+      5
+    ],
+    "tabela_decisoes_K5": [
+      [
+        10,
+        5,
+        5,
+        5,
+        5
+      ],
+      [
+        20,
+        24,
+        24,
+        24,
+        25
+      ]
+    ],
+    "tabela_degenerada_menor_que_2_origens": false
+  },
+  "contrafactual_150": {
+    "aprovado_por_teto": false,
+    "chi2": 4.166666666666667,
+    "colunas": [
+      "executar",
+      "clarificar",
+      "fora_escopo",
+      "nao_respondível",
+      "documental"
+    ],
+    "cramers_v_corrigido_pearson_bergsma_diagnostico": 0.030530971060304696,
+    "cramers_v_nao_corrigido": 0.16666666666666669,
+    "df": 4,
+    "escala_rms_nula_assintotica_sqrt_df_sobre_n": 0.16329931618554522,
+    "fonte": "tabela_de_contagens_nao_executada_como_probe",
+    "n": 150,
+    "n_origens": 2,
+    "operacao": "somente contagens: 148 + 1 clarificar + 1 fora_escopo para completar cota 30/decisão do plano; nenhuma anotação criada",
+    "p_chi2": 0.38391962028604576,
+    "shape": [
+      2,
+      5
+    ],
+    "tabela_decisoes_K5": [
+      [
+        10,
+        5,
+        5,
+        5,
+        5
+      ],
+      [
+        20,
+        25,
+        25,
+        25,
+        25
+      ]
+    ],
+    "tabela_degenerada_menor_que_2_origens": false
+  },
+  "escopo": "diagnóstico documental somente-leitura; nenhum manifesto/anotação/plano/threshold alterado",
+  "interpretacao_estatistica": {
+    "associacao_estrutural_planejada": {
+      "evidencia": "planejador_blueprints.py:50-54 (_FRONTEIRAS_PARES_MINIMOS_ASCII) e historico135/plan.json (15 pares)",
+      "fronteiras": [
+        "executar|documental",
+        "executar|clarificar",
+        "fora_escopo|nao_respondivel"
+      ],
+      "mecanismo": "executar participa de duas fronteiras; as outras decisões de uma; origem_dado=v7_par_minimo fica acoplada à decisão do primeiro componente por construção",
+      "natureza": "prova por contagem/plano, não inferência estatística"
+    },
+    "escala_rms_nula": {
+      "comparacao_e_heuristica": true,
+      "definicao": "sqrt(df/n) é a escala RMS assintótica de V sob independência (E[chi2]=df), NÃO é mínimo matemático",
+      "v_pode_ser_zero": true,
+      "valor_148": 0.1643989873053573
+    },
+    "estimador_corrigido": {
+      "status": "estimador alternativo de diagnóstico; NÃO substitui o estimador especificado",
+      "valor_148": 0.0
+    },
+    "inferencia": {
+      "hipotese_testada": "independência entre origem_dado e decisão do primeiro componente nesta amostra",
+      "resultado": "nao_rejeitada (p≈0,41); isso NÃO estabelece ausência de efeito e NÃO contradiz o acoplamento estrutural do plano",
+      "separacao": "o gate mede a associação observada no consolidado; a interpretação causal é de desenho, não de modelo redator/juiz"
+    },
+    "p_chi2_148": 0.40886083733215395,
+    "p_chi2_nao_prova_ausencia_de_efeito": true,
+    "permutacao_rotulos_margens_fixas": {
+      "P_V_maior_ou_igual_observado": 0.4187,
+      "P_V_menor_ou_igual_0_15": 0.49745,
+      "finalidade": "diagnóstico de calibração do gate; não é novo critério de aprovação",
+      "media": 0.15582494045081363,
+      "mediana": 0.15083808127087145,
+      "n_draws": 20000,
+      "seed": 42
+    }
+  },
+  "limitacoes": [
+    "Gate, método, teto, plano e anotações permanecem inalterados.",
+    "Nenhuma chamada LLM, nenhuma promoção e nenhuma geração de reserva nesta tarefa.",
+    "A correção de fail-open do gate e a rodada dos 2 pendentes pertencem a lanes separadas; este pacote não interage com elas."
+  ],
+  "principal_148": {
+    "aprovado_por_teto": false,
+    "chi2": 3.9789596727060204,
+    "colunas": [
+      "executar",
+      "clarificar",
+      "fora_escopo",
+      "nao_respondível",
+      "documental"
+    ],
+    "cramers_v_corrigido_pearson_bergsma_diagnostico": 0.0,
+    "cramers_v_nao_corrigido": 0.1639660411591957,
+    "df": 4,
+    "escala_rms_nula_assintotica_sqrt_df_sobre_n": 0.1643989873053573,
+    "fonte": "execucao_real_do_probe_com_campo_canonical",
+    "item_adicional_vs_147": {
+      "anotacao_id": "v7_bp_holdout_externo_00144",
+      "origem_dado": "v7_sintese_manual",
+      "primeira_decisao": "nao_respondível",
+      "source": "rodada_final3/batch-0015"
+    },
+    "n": 148,
+    "n_origens": 2,
+    "p_chi2": 0.40886083733215395,
+    "resultado_probe": {
+      "acuracia_hipotese_ultimo_comp": 0.15254237288135594,
+      "acuracia_superficie": 0.22297297297297297,
+      "aprovado": false,
+      "cramers_v_max": 0.15,
+      "cramers_v_origem": 0.1639660411591957,
+      "n_familias": 133,
+      "n_itens": 148,
+      "n_itens_multi_ultimo_comp": 118,
+      "teto_acuracia": 0.28,
+      "violacoes": [
+        "cramers_v_origem=0.1640 > 0.1500"
+      ]
+    },
+    "shape": [
+      2,
+      5
+    ],
+    "tabela_decisoes_K5": [
+      [
+        10,
+        5,
+        5,
+        5,
+        5
+      ],
+      [
+        20,
+        24,
+        24,
+        25,
+        25
+      ]
+    ],
+    "tabela_degenerada_menor_que_2_origens": false,
+    "violacoes": [
+      "cramers_v_origem=0.1640 > 0.1500"
+    ]
+  }
+}
