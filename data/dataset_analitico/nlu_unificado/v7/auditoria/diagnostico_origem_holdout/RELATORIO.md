@@ -143,3 +143,17 @@ para novo planejamento/protocolo; **não executado aqui**.
   interage com elas.
 - Reprodução: `uv run --locked --all-extras python .../scripts/reproduzir.py`
   (EXIT=0). Hashes em `MANIFESTO_SHA256.json`.
+
+## 8. Apêndice de retirações (append-only)
+
+A proposta de fronteira `documental×clarificar` em `PROPOSTA_FRONTEIRAS.md`
+foi **retirada como implementável no contrato atual**: embora o schema final
+da anotação aceite `documental` e `clarificar`, a cadeia de construção do
+blueprint não permite uma ambiguidade documental em `clarificar`
+(`recursos/sorteio.py:256-262,449-458`; `recursos/clarificacao_ood.py:345-356`;
+`realizador/validacao.py:429-439,486-498`). Experimento em memória
+(`/tmp/opencode/diag_realizabilidade.py`, EXIT=0) rejeita
+`slot_ausente_ou_ambiguo="tema_documental"`. A aritmética de cotas e o
+rebalanceamento da síntese permanecem corretos; a viabilidade semântica não.
+Nenhuma emenda E0.3 foi adotada ou implementada. Ver
+`../fechamento_diagnostico_150/RELATORIO.md` para o fechamento diagnóstico 150.

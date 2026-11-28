@@ -152,3 +152,64 @@ gate passou a medir o que já estava especificado. O confundimento das
 fronteiras é uma **decisão metodológica de desenho**; corrigi-lo é mudança
 científica que depende de autorização e novo protocolo, não de ajuste
 automático de código.
+
+---
+
+## 7. RETIRAÇÃO APENDICE — bloqueio de realizabilidade confirmado (não implementar)
+
+Registro **append-only**: o que se segue corrige as seções 3, 5 e 6 deste
+documento sem apagar o texto anterior. A cota `fora_escopo×nao_respondível =
+legada 5 + 1` e a aritmética `−2−2+1+3 = 0`, a incidência `−4+1+1+1+1 = 0` e
+a necessidade de rebalancear a síntese para `[24,24,24,24,24]` **permanecem
+corretas**. O que cai é a afirmação de que a fronteira
+`documental×clarificar` é realizável no contrato atual.
+
+### Evidência (Blueprint/sorteio, não apenas schema da anotação)
+
+- `recursos/clarificacao_ood.py:345-350`: `documental` exige
+  `ancora_manual` + `tema_documental` e proíbe `motivo_ambiguo`;
+  `:351-356`: `clarificar` exige `motivo_ambiguo`, `tipo_ambiguidade`,
+  `slot_ausente_ou_ambiguo` e **proíbe `ancora_manual`**.
+- `recursos/sorteio.py:256-262`: `_preencher_slots_clarificar` seleciona
+  motivos apenas com `slot_alvo in _SLOTS_PREENCHIDOS_EXECUTAR_POR_DENSIDADE`
+  (agravo, métrica, local, período, subgrupo) — não há slot de documento.
+- `recursos/sorteio.py:449-458`: `_validar_slots_clarificar` exige que
+  `slot_ausente_ou_ambiguo` pertença aos slots de `executar` e que ele não
+  venha preenchido.
+- `realizador/validacao.py:429-439,486-498`: o processamento liga
+  `evidencias_citadas` a `slots.ancora_manual` de componentes documentais;
+  uma perna `clarificar` sem âncora não pode carregar a referência omitida
+  como `tema_documental`.
+- Experimento somente em memória, `/tmp/opencode/diag_realizabilidade.py`
+  (EXIT=0): um slots `clarificar` com
+  `slot_ausente_ou_ambiguo="tema_documental"` é rejeitado com
+  `ValueError: slot_ausente_ou_ambiguo 'tema_documental' não é exercido em executar/media`,
+  tanto com `motivo_ambiguo="referente_documental_sem_ancora"` quanto com
+  `tema_documental` preenchido. Nenhuma regra, gabarito ou modelo foi alterado.
+- `referente_local_sem_ancora` (`clarificacao_ood.py:92-97`) é ambiguidade
+  de **localidade** entre slots de `executar`; não é ambiguidade documental.
+  A conclusão anterior de "suporte mecânico" baseou-se apenas no schema final
+  (`ComponenteNLU`, `particoes.py`), que é insuficiente: a cadeia de
+  construção do blueprint impõe restrições que o schema final não vê.
+
+### Veredito e opções (decisão do usuário, não implementação)
+
+1. **Estender o contrato (OPT-IN, exige autorização/ADR):** novo motivo CLAMBER
+   documental, por exemplo `referente_documental_sem_ancora`, com
+   `tipo_ambiguidade="referente"`, `slot_alvo="tema_documental"` (ou novo slot
+   `referencia_documental`) e ≥2 `leituras_possiveis` (documentos distintos);
+   `_preencher_slots_clarificar` e `_validar_slots_clarificar` precisariam
+   aceitar esse slot; `EspecificacaoIntencao["clarificar"]` precisaria
+   admiti-lo; e o `realizador/validacao.py` precisaria tratar a perna sem
+   âncora sem enfraquecer a exigência de evidência da perna documental. Isso
+   **muda o contrato semântico**, não é ajuste de cota.
+2. **Manter as três fronteiras legadas e emendar o gate** (por exemplo,
+   declarar a origem como checagem de desenho com calibração/critério
+   dependente de n) — muda a avaliação, também exige autorização explícita;
+   **não implementado**.
+3. **Não proceder**: manter o 150 como diagnóstico retrabalhado
+   (`../fechamento_diagnostico_150/`) e não promover. É o estado atual.
+
+O nome de perfil `E0.3` com namespace `bp_e03/raiz_e03/fam_e03/pm_e03` e
+hashes legados idênticos, proposto pela lane de código, **não é adotado aqui**:
+depende da resolução semântica acima. Geração de 1000 segue sem autorização.

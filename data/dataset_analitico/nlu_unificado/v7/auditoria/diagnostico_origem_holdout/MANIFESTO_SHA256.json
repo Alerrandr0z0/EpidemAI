@@ -2,13 +2,13 @@
   "arquivos": [
     {
       "arquivo": "PROPOSTA_FRONTEIRAS.md",
-      "bytes": 8762,
-      "sha256": "d8d73971a637c5ce7672e3f14926a79fe7b6af72c0f8c32f787ebf0866ac027f"
+      "bytes": 12445,
+      "sha256": "380fa29bf82f2b558bf13602951ffe3495557932e0862b198bfa0005f2ea6de1"
     },
     {
       "arquivo": "RELATORIO.md",
-      "bytes": 8664,
-      "sha256": "0b75635b5669130033571b0708352150c95340cf256f5c47135d6a2110ccf307"
+      "bytes": 9503,
+      "sha256": "e1adcf955269da455bc8caf93c157a7264b4f3315d9c1babda5aeb98969aefbd"
     },
     {
       "arquivo": "auditoria_origem_holdout.json",
