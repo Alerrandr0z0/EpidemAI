@@ -1,0 +1,37 @@
+{
+  "papel": "holdout_externo",
+  "n_itens": 2,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "proveniencia_tier2": "opencode-cli-blind",
+  "acordos_decisao": 2,
+  "taxa_decisao": 1.0,
+  "acordos_dependencia": 2,
+  "taxa_dependencia": 1.0,
+  "concordancia_decisao": 1.0,
+  "concordancia_arestas": 1.0,
+  "concordancia_conjunta": 1.0,
+  "rejeitados_round_trip": 0,
+  "quarentena_blueprint_ids": [],
+  "motivos": {},
+  "divergencias_decisao_ids": [],
+  "divergencias_arestas_ids": [],
+  "falhas_dependencia": [],
+  "falhas_decisao": [],
+  "detalhes": [
+    {
+      "id": "v7_bp_holdout_externo_00039",
+      "blueprint_id": "bp_holdout_externo_00039",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00046",
+      "blueprint_id": "bp_holdout_externo_00046",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    }
+  ]
+}

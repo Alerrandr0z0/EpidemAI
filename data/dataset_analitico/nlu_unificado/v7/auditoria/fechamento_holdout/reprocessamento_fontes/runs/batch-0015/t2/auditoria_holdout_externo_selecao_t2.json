@@ -1,0 +1,63 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "diagnostico-5f9186e",
+  "prompt_file": "/tmp/opencode/holdout-connectives.kkXDAq/evidence/batch-0015/t2/holdout_externo_prompt_selecao_t2.txt",
+  "prompt_sha256": "10da1ea8dd041df074035a112d3fc4f4becc4e4d93373e52b37bebff4b82c408",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/holdout-connectives.kkXDAq/evidence/batch-0015/t2/responses.json",
+  "response_sha256": "c3991da474fefba073e1fd0c63b587b17be0dd43fde4cf0b27bd79cc38280ef0",
+  "n_esperados": 3,
+  "n_aprovados": 1,
+  "taxa_aprovacao": 0.3333333333333333,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "coloquial_tecnico": 2,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes": {
+      "coloquial_tecnico": 2,
+      "indireto_eliptico_historico": 0
+    },
+    "rejeicoes_qualidade": {
+      "coloquial_tecnico": 2,
+      "indireto_eliptico_historico": 0
+    },
+    "orfaos_par": {
+      "coloquial_tecnico": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "coloquial_tecnico": 1.0,
+      "indireto_eliptico_historico": 0.0
+    },
+    "taxas_suavizadas": {
+      "coloquial_tecnico": 0.8333333333333334,
+      "indireto_eliptico_historico": 0.25
+    },
+    "razao_max_min_estilo": 3.3333333333333335,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "coloquial_tecnico": {
+        "MARCA_MASCARAMENTO_PII": 2
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00144"
+  ],
+  "rejeitados_detalhe": {
+    "bp_holdout_externo_00142": "MARCA_MASCARAMENTO_PII",
+    "bp_holdout_externo_00148": "MARCA_MASCARAMENTO_PII"
+  },
+  "auditado_em": "2026-11-28T00:20:22.950069+00:00"
+}

@@ -1,0 +1,86 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00025",
+      "historico": [
+        "Estamos analisando tuberculose pulmonar."
+      ],
+      "pergunta_marcada": "[[c0|Qual é a carga viral exata, em cópias por mL, dos pacientes com esse agravo]]? A partir desses pacientes, [[c1|qual a proporção de casos entre turistas em trânsito]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00026",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a proporção de chikungunya entre turistas em trânsito]]? Sobre esses casos, [[c1|quais casos graves priorizar na investigação durante epidemia]]? Quanto à mesma doença, [[c2|quantos óbitos confirmados em Manaus, município do RJ, de janeiro a abril de 2026]]? Ainda sobre chikungunya, [[c3|emita laudo individual para afastamento do trabalho por essa doença]].",
+      "evidencias_citadas": [
+        4460
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00027",
+      "historico": [
+        "Estamos investigando um surto de DTHA."
+      ],
+      "pergunta_marcada": "Bom dia, [[c0|como devem ser feitas as análises dos dados durante a investigação desse surto]]?",
+      "evidencias_citadas": [
+        2364
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00030",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Quando ocorre maior transmissibilidade da COVID-19 em relação aos sintomas]]? [[c1|Como varia a proteção contra esse vírus entre variantes]]?",
+      "evidencias_citadas": [
+        7328,
+        7341
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00032",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Mostra a taxa de mortalidade por coqueluche por 100 mil habitantes na população branca de Barreirinha]]. [[c1|Explica também como o leucograma ajuda no diagnóstico dessa doença]].",
+      "evidencias_citadas": [
+        1192
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00033",
+      "historico": [
+        "Estamos acompanhando meningite meningocócica."
+      ],
+      "pergunta_marcada": "Olá, [[c0|emita um laudo individual de afastamento do trabalho para um paciente com esse agravo]]. Sobre esse mesmo agravo, [[c1|qual é a frequência de convulsões em crianças]]? Com base nessa complicação, [[c2|qual é a proporção de crianças com o agravo e convulsões entre os turistas em trânsito]]?",
+      "evidencias_citadas": [
+        596
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00034",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emita laudo de afastamento trabalhista para paciente com COVID-19]]. Sobre essa doença, [[c1|a sorologia serve para diagnosticar infecção aguda]]? A partir da questão da sorologia, [[c2|qual o risco de reinfecção após vacinação ou infecção prévia]]? Considerando essa reinfecção, [[c3|mostre a série semanal de COVID-19 por aqui nos últimos 60 dias, comparada ao ano anterior]].",
+      "evidencias_citadas": [
+        7356,
+        7339
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00036",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Informe a proporção de casos de COVID-19 entre passageiros em trânsito]]; além disso, [[c1|apure a incidência acumulada de leptospirose em abril de 2026]]; também [[c2|informe os valores seriados de troponina dos pacientes com meningite meningocócica]]. Considerando as três solicitações sobre COVID-19, leptospirose e meningite meningocócica, [[c3|como mudou a COVID-19 em abril de 2026 em relação ao ano anterior]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00037",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Preciso de um laudo individual para afastar do trabalho um paciente com hanseníase]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00038",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Em que momento a COVID-19 costuma ser mais transmissível em relação ao início dos sintomas]]? [[c1|Qual foi a letalidade hospitalar dessa doença por aqui na SE 25 de 2026]]?",
+      "evidencias_citadas": [
+        7328
+      ]
+    }
+  ]
+}

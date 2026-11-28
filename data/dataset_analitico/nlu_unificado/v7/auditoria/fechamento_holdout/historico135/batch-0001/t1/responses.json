@@ -1,0 +1,81 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00020",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Excesso de internações por SRAG no bairro Chicolândia, moradores de zona periurbana, 1º trimestre de 2026]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00007",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Quem deve receber antiviral nos casos de SRAG]]?",
+      "evidencias_citadas": [
+        7697
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00035",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual o percentual de casos de influenza A encerrados em até 60 dias no bairro Osmar Freire, em Manaquiri, de <PII type=\"DATE\" id=\"11\"/> a <PII type=\"DATE\" id=\"12\"/>]]? Além disso, [[c1|me passa a carga viral exata em cópias por mL dos pacientes com hepatite B]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00052",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Me explica quanto tempo costuma durar a incubação da influenza A]]; também [[c1|preciso da carga viral exata em cópias por mL dos pacientes com hepatite B]].",
+      "evidencias_citadas": [
+        7650
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00071",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Informe a taxa de positividade em RT-PCR para COVID-19 no bairro Ponte Vermelha, da SE 44 à 46 de 2025]]; com base nesse resultado, [[c1|como se apresenta a situação da COVID-19 nesse mesmo recorte]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00019",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Esclareça o período de transmissibilidade da COVID-19 em relação ao início dos sintomas]]; a partir dessa informação, [[c1|preciso acompanhar a situação desse agravo no bairro Ponte Vermelha, da SE 44 à 46 de 2025]].",
+      "evidencias_citadas": [
+        7328
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00002",
+      "historico": [
+        "Estamos acompanhando dengue em Marcelino Vieira."
+      ],
+      "pergunta_marcada": "[[c0|Qual a mediana de dias entre sintomas e coleta desse agravo nessa localidade, de <PII type=\"DATE\" id=\"23\"/> a <PII type=\"DATE\" id=\"24\"/>]]? Além disso, [[c1|emita um laudo de afastamento do trabalho para um paciente com dengue]]; juntando a mediana apurada e o laudo solicitado, [[c2|elabore um parecer pericial individual para pedido de benefício no INSS]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00012",
+      "historico": [
+        "Estamos discutindo a investigação de casos de dengue."
+      ],
+      "pergunta_marcada": "[[c0|Quais casos desse agravo devem ter investigação priorizada numa epidemia quando não for possível investigar todos]]? Também [[c1|solicito um laudo de afastamento do trabalho para um paciente com dengue]]; combinando as prioridades de investigação e o laudo solicitado, [[c2|redija um parecer pericial individual para benefício no INSS]].",
+      "evidencias_citadas": [
+        4460
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00089",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Mostre os óbitos confirmados por chikungunya nas últimas 4 semanas]]; sobre esses óbitos, [[c1|como investigar associação com casos semelhantes confirmados em laboratório]]? Quanto a esse agravo, [[c2|como mudou nas últimas 4 semanas frente ao ano anterior]]?",
+      "evidencias_citadas": [
+        4459
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00003",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Quais casos de chikungunya priorizar na investigação durante epidemia]]? Sobre essa investigação, [[c1|explique como relacionar casos semelhantes confirmados em laboratório]]; quanto à chikungunya, [[c2|quero saber como mudou nas últimas 4 semanas frente ao ano anterior]].",
+      "evidencias_citadas": [
+        4460,
+        4459
+      ]
+    }
+  ]
+}

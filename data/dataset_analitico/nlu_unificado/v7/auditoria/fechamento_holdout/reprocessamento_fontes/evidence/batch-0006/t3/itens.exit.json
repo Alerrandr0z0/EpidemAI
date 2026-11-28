@@ -1,0 +1,5 @@
+{
+  "exit_status": 0,
+  "model": "openai/gpt-6.1-terra#medium",
+  "prompt_sha256": "d8dcab5b0bd51a1f3563c0be99a3e7c6fd8ed023c9a63ce921bd3ce6dc99ed1c"
+}

@@ -1,0 +1,52 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00039",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Descreva o período de transmissibilidade da COVID-19, incluindo a fase pré-sintomática e a variante Ômicron]]; sobre esse agravo, [[c1|emita um laudo médico individual para afastamento trabalhista]]; além disso, [[c2|informe a taxa de mortalidade por Zika por 100 mil habitantes de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>]].",
+      "evidencias_citadas": [
+        7328
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00040",
+      "historico": [
+        "Estamos acompanhando a COVID-19."
+      ],
+      "pergunta_marcada": "[[c0|Como ocorre a transmissibilidade desse agravo antes dos sintomas e com a variante Ômicron]]? Quanto a esse agravo, [[c1|informe os valores exatos de carga viral em cópias/mL nos prontuários]]; para esse mesmo agravo, [[c2|apure a proporção de internações em UTI em Careiro, de <PII type=\"DATE\" id=\"15\"/> a <PII type=\"DATE\" id=\"16\"/>]]; ainda sobre esse agravo, [[c3|emita um laudo individual de afastamento para o INSS]].",
+      "evidencias_citadas": [
+        7328
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00043",
+      "historico": [
+        "Estamos acompanhando a meningite meningocócica."
+      ],
+      "pergunta_marcada": "Bom dia, [[c0|quanto mudou esse agravo em Paraná/RN, de <PII type=\"DATE\" id=\"21\"/> a <PII type=\"DATE\" id=\"22\"/>, em relação ao ano anterior]]? Sobre esse agravo, [[c1|informe os valores seriados de troponina nos prontuários]]; para o mesmo agravo, [[c2|emita um laudo individual de afastamento pelo INSS]]; considerando os valores de troponina e o laudo solicitado, [[c3|como mudou esse agravo em Caiçara do Rio do Vento, de <PII type=\"DATE\" id=\"27\"/> a <PII type=\"DATE\" id=\"28\"/>, em relação ao ano anterior]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00045",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emite laudo de afastamento por febre amarela]]; [[c1|faz laudo pro INSS por tuberculose pulmonar]]; [[c2|mostra a troponina seriada nos prontuários dos dois casos]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00046",
+      "historico": [],
+      "pergunta_marcada": "[[c2|Quanto mudou a meningite meningocócica de <PII type=\"DATE\" id=\"39\"/> a <PII type=\"DATE\" id=\"40\"/> frente ao ano anterior, levando em conta o laudo pedido abaixo]], considerando [[c0|o percentual de encerramento em 60 dias da meningite meningocócica no mês anterior]] e, para esse agravo, [[c1|emita laudo individual de afastamento pelo INSS]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00049",
+      "historico": [
+        "Estamos analisando chikungunya."
+      ],
+      "pergunta_marcada": "Olá, [[c0|qual a proporção de casos desse agravo entre turistas em trânsito]]? Para esse mesmo agravo, [[c1|mostre a letalidade hospitalar no município de Amapá, de <PII type=\"DATE\" id=\"47\"/> a <PII type=\"DATE\" id=\"48\"/>]]; quanto ao agravo inicial, [[c2|explique o preenchimento da ficha de notificação para os demais casos em momentos epidêmicos]].",
+      "evidencias_citadas": [
+        4463
+      ]
+    }
+  ]
+}

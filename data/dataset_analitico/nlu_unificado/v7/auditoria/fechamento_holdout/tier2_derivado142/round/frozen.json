@@ -1,0 +1,1106 @@
+{
+  "validator": "5f9186ee5bf9cc2e53f55a9f8f261583d1af9bf0",
+  "baseline": {
+    "plan.json": "ef79dfca32cbab0e3f335ebb26921c18da92c12beebe3aaf251adb1d6dabbb3e",
+    "coverage/status.json": "e1742332706b6d014c996934bab79e6b5356020cddef991130b4b21da87a7c74",
+    "coverage/accepted.jsonl": "a80ec0fa360c8072686d63618f8ed066a19480c4c741105b76783db085945552"
+  },
+  "source": "/tmp/opencode/holdout-connectives.kkXDAq",
+  "inventory": {
+    "evidence/batch-0002/t1/auditoria_holdout_externo_selecao_t1.json": "b25dfc62b08ec7317e041238a4610ee89b665813b8016b4a0d81f4e80b5c1222",
+    "evidence/batch-0002/t1/holdout_externo_prompt_selecao_t1.meta.json": "481231d5d6116429bf5aed7ddf9ec5f10c02310a13269015843765884503e2d2",
+    "evidence/batch-0002/t1/holdout_externo_prompt_selecao_t1.txt": "db1a8df4182a8e046275847ee9f587113d8e208956c8d9d8605cb2009d12b210",
+    "evidence/batch-0002/t1/itens.events.jsonl": "ffb2b1b9c44cb837ce305389c6998bfba847d1fa04630545beb441df1a58b682",
+    "evidence/batch-0002/t1/itens.exit.json": "d6c7785b6a7a3afeee06b9d487918c1b7089de4508ce0887115aaf3177d4b59b",
+    "evidence/batch-0002/t1/responses.json": "ec66bd40cb8410b900eb29a131d78ba784444872405ef87a5280d2d4ab95991b",
+    "evidence/batch-0002/t2/auditoria_holdout_externo_selecao_t2.json": "0b6dfc3afa102a7e50a5666056afea5494218c7238004ff6a2d873ad839a779b",
+    "evidence/batch-0002/t2/holdout_externo_prompt_selecao_t2.meta.json": "38a0bc2fcd21c2a6be924c28d65d9d7b7dff6f2e9253fb769b21564e02b69e24",
+    "evidence/batch-0002/t2/holdout_externo_prompt_selecao_t2.txt": "897822e7a6da1918d0f0b24e39a397e22539b7b202f24cd138fbe0a98974a26f",
+    "evidence/batch-0002/t2/itens.events.jsonl": "e4a55a864a15cac4a7a86d2128e112cefed3577be6e3cf3abdd58e57ec0df5f6",
+    "evidence/batch-0002/t2/itens.exit.json": "a73ac0a993abc06fa990c8b1828dd6a97243ce87e0ceb76d3754bca6201e6a1d",
+    "evidence/batch-0002/t2/responses.json": "5f60c5d4dc16c1313d338506a038226ffca7068ebf31cd945c48573d2145cd76",
+    "evidence/batch-0002/t3/holdout_externo_prompt_selecao_t3.meta.json": "5a281233c91e145eecb7c13396071329ee1664d6433f32ac4d9801af5a8f8fdf",
+    "evidence/batch-0002/t4/auditoria_holdout_externo_selecao_t4.json": "1cfabca4ee0cba5623e2d3f02257f4d794deca90f5e4188b4eb8aa558ad0f2f6",
+    "evidence/batch-0002/t4/holdout_externo_prompt_selecao_t4.meta.json": "d8f9f0b96852d4c42116aa3a12877f57074e7bb6d2b02398f54f6c48c849e776",
+    "evidence/batch-0002/t4/holdout_externo_prompt_selecao_t4.txt": "c50aef15a379718fb5adf39075689b28d2d6946d21f0cb1a6c31423c71826f64",
+    "evidence/batch-0002/t4/itens.events.jsonl": "7395efbf30bd24b6286adac328261f7f1a186fd31fe62c2846645cd12713028c",
+    "evidence/batch-0002/t4/itens.exit.json": "bea70960a4933bff5f0a2b3caa34294feae6046a39ec813be94e1f4706ecee9d",
+    "evidence/batch-0002/t4/responses.json": "741fa4d6736bc9b6870bfbc5c1bd4ac56775d29e8e60ef2bbe946672f1ce2860",
+    "evidence/batch-0002/t5/holdout_externo_prompt_selecao_t5.meta.json": "4dd3e6b65cef62ada4556de24e08780bcd8e27857123a303937b31b27cccacc1",
+    "evidence/batch-0002/t6/auditoria_holdout_externo_selecao_t6.json": "8440300a27a36eee49069f4c3eb924abae1a6447494cad9aaa999202131761f3",
+    "evidence/batch-0002/t6/holdout_externo_prompt_selecao_t6.meta.json": "99a4e7b42977ab7893cbef5c0495e4c963367fb4bac9267f0561a9b21ab94e1e",
+    "evidence/batch-0002/t6/holdout_externo_prompt_selecao_t6.txt": "4de53b00bba42e01a6177f836c4d7c12f5bb8986430a1af587bcf677828b8b68",
+    "evidence/batch-0002/t6/itens.events.jsonl": "5899b2af8f34fde56c9aeec9fb0bb473f4cef3aef755bdb759c61301a5c69477",
+    "evidence/batch-0002/t6/itens.exit.json": "1bcd440f6af310bb8218cf8b3a34ef9509c0d311cd6982017a1c627352d39468",
+    "evidence/batch-0002/t6/pending-judge.json": "e58066532938cc2b04f65a00ca605ea8d3689f3068e4e70018ef2b9f08e4fe00",
+    "evidence/batch-0002/t6/responses.json": "adac3092031b1d50f5303aa8ea22e806f3bf6fe8388f8b64db4865d2de72352f",
+    "evidence/batch-0002/t7/auditoria_holdout_externo_selecao_t7.json": "97bd0a555ce630183f331868b81dcd4ab3dc828d9fd8a3a1c8b6dc9d858956f6",
+    "evidence/batch-0002/t7/holdout_externo_prompt_selecao_t7.meta.json": "d69e2ad6432a598c4979ed46dabbf91ff543778134166697f92d784c84ba94f7",
+    "evidence/batch-0002/t7/holdout_externo_prompt_selecao_t7.txt": "4de53b00bba42e01a6177f836c4d7c12f5bb8986430a1af587bcf677828b8b68",
+    "evidence/batch-0002/t7/itens.events.jsonl": "a3d75a281bbc1972e84010ea3ca0e6f6f390c3f5378847747db5c884ffd88352",
+    "evidence/batch-0002/t7/itens.exit.json": "17c371065b3d5fc558f0511db1a5a79128cf90371d9c47b239c907e84708103f",
+    "evidence/batch-0002/t7/pending-judge.json": "ef74ee013baf6f298dc642e65025725a9ca19a848d8ebe838b561d16d56f0219",
+    "evidence/batch-0002/t7/responses.json": "c637dced55fc8b390e6b536afde3cea9cc1c7c8489a5215005ab39f5e1d68f5e",
+    "evidence/batch-0003/t1/holdout_externo_prompt_selecao_t1.meta.json": "dccf8727dd0aac963aea424e7914a8503ffdce4e4bba93ba544d77b132258c6c",
+    "evidence/batch-0003/t2/auditoria_holdout_externo_selecao_t2.json": "6016db6454f82d3dfd8317b6c9e4eaa33ce4b5173d30ab6ff4a0fa605e2d8b0f",
+    "evidence/batch-0003/t2/holdout_externo_prompt_selecao_t2.meta.json": "34c5a41ef18a104b6743b07a8023e13e51c6370eda7b428a927188280f43a941",
+    "evidence/batch-0003/t2/holdout_externo_prompt_selecao_t2.txt": "5f68202ce7bc0d444b5f5f2761605a4422be24fac1a847eda214db0d5b4d1a39",
+    "evidence/batch-0003/t2/itens.events.jsonl": "ac07ea10521083a34d5c9c9c29804a8b6aec910ea5e77df2a60dd9d9933e227c",
+    "evidence/batch-0003/t2/itens.exit.json": "25f458096d1fdea30836d9a7855319f38d335656a14a14324a32133be8b22fc4",
+    "evidence/batch-0003/t2/responses.json": "5d996ab13995741e8b770f7dd3a4044d969b97c056fed8564d169969697afd7b",
+    "evidence/batch-0003/t3/auditoria_holdout_externo_selecao_t3.json": "67c0e8d97f6f0e9444107d0728ffbc98ea252cb01e34861a4382f12e5a6fce6e",
+    "evidence/batch-0003/t3/holdout_externo_prompt_selecao_t3.meta.json": "00e10ef76cbeb4d3563fa601d8961a49965bba89c44b43b871f941948ff04bf7",
+    "evidence/batch-0003/t3/holdout_externo_prompt_selecao_t3.txt": "5f68202ce7bc0d444b5f5f2761605a4422be24fac1a847eda214db0d5b4d1a39",
+    "evidence/batch-0003/t3/itens.events.jsonl": "d9d196cee5925364eb42c85cbd77b361c3897d16518af5ebc03151deba763a71",
+    "evidence/batch-0003/t3/itens.exit.json": "25f458096d1fdea30836d9a7855319f38d335656a14a14324a32133be8b22fc4",
+    "evidence/batch-0003/t3/responses.json": "925b240b9fc213c62b63a7f1a1cdd7d5494cc6cb692f57685ac0a2208a8629cb",
+    "evidence/batch-0003/t4/holdout_externo_prompt_selecao_t4.meta.json": "97c0fbb29cd452709ec6ca02468b673749533b20adc8ae4324d2cbaeb70d5e83",
+    "evidence/batch-0003/t5/auditoria_holdout_externo_selecao_t5.json": "6d96f3e551e13e01839e02eb83203a6e7c6c19df6f0b3f1287dbc02317ebd3d9",
+    "evidence/batch-0003/t5/holdout_externo_prompt_selecao_t5.meta.json": "212dd882d3342c6b73d1d6caa4347bb93c4cfadb68667aab170778d27c62aa4a",
+    "evidence/batch-0003/t5/holdout_externo_prompt_selecao_t5.txt": "a4378add6b7ca2f3699a56a4170f53f341c44863aec94c0324a68e8cbac1c11f",
+    "evidence/batch-0003/t5/itens.events.jsonl": "1a4810c42808db01cffd59ebec01d1ec3fd6e552bdc79206e9dbdb7054ef3716",
+    "evidence/batch-0003/t5/itens.exit.json": "027da1a594d30b635d7191e897551581df8b723921261cd2e1d5148a71e44824",
+    "evidence/batch-0003/t5/responses.json": "c6636fb4c9d10f366d875aee0e2579b6c1607e733af9ef0433cee7417b28cb4b",
+    "evidence/batch-0005/t1/auditoria_holdout_externo_selecao_t1.json": "f8c7d68892fb92abb98c949c27c239611bfec9098cc2f695e3de5ac0ab8f97c1",
+    "evidence/batch-0005/t1/holdout_externo_prompt_selecao_t1.meta.json": "8f4f7cfcc5bdea5ad55173a526869c896555bf3c6ace9edb3211917555e2ff83",
+    "evidence/batch-0005/t1/holdout_externo_prompt_selecao_t1.txt": "46eed7d6664b1912c5ff116e9544a2c167db6976b6e5b2d7312f03c4ba67e623",
+    "evidence/batch-0005/t1/itens.events.jsonl": "9256b0ca3bbc3ea2148690f13980ce07bf8108f5da4378928258322791d926ad",
+    "evidence/batch-0005/t1/itens.exit.json": "000a5ba10f04131dba543b1fd1d765d00c391a75c17362bdfd8c54849fd0a455",
+    "evidence/batch-0005/t1/responses.json": "1b8e4453c61869d28712646686002c730a202dd0b0dcee3955ecfd5a52eae785",
+    "evidence/batch-0005/t2/auditoria_holdout_externo_selecao_t2.json": "844e61e33937198e6cebfa37632b124dafc3c769fb8a0535888944cbd0b9ab11",
+    "evidence/batch-0005/t2/holdout_externo_prompt_selecao_t2.meta.json": "3c0ead4bf7c17b384ac68b68c3732782b62bfcfa4ed1f8c60c65f157f71108ca",
+    "evidence/batch-0005/t2/holdout_externo_prompt_selecao_t2.txt": "618b0c44aa769c33bfa5ee507e99c6e6be8c228c8385366f5fca4a2894d1c021",
+    "evidence/batch-0005/t2/itens.events.jsonl": "3859ce6c159c8bf35b6da435dbab04a821a9001a4b62904c65317c7f5bab53e3",
+    "evidence/batch-0005/t2/itens.exit.json": "15dfda979cbdb77e978881d8ab7d93c804f4cf5e8f3a4cdc71a1bc8479ddbe52",
+    "evidence/batch-0005/t2/responses.json": "be0ca6dc028523f1f5acd9c6ee589186067f2555ee28056b02197dc0ab4820db",
+    "evidence/batch-0005/t3/auditoria_holdout_externo_selecao_t3.json": "3b3108ddfe539fe6dff4aafc6747e35a652b86930537971356d16629d11ba0ef",
+    "evidence/batch-0005/t3/holdout_externo_prompt_selecao_t3.meta.json": "b03ec6cf7b6de3be7cde957bcd07b3fe612c44877e9005e0152184d0aaa66991",
+    "evidence/batch-0005/t3/holdout_externo_prompt_selecao_t3.txt": "c3491f9f5a7792da24fb2201566c699daee2d5e14dd003d405020d4a101a6b94",
+    "evidence/batch-0005/t3/itens.events.jsonl": "2fa56c81707a4f0f99686050175ff50021494b47c317fdab980cf57966bcd2fd",
+    "evidence/batch-0005/t3/itens.exit.json": "337f1ca08285b544e4bc2211ba2617533e8245699fde8d1b997ed1e44281a475",
+    "evidence/batch-0005/t3/responses.json": "b08872a64a7b6fec8a0ccecb1e24ba737110ecff5918fac966368bf431197a88",
+    "evidence/batch-0006/t1/auditoria_holdout_externo_selecao_t1.json": "7f03276a1fb14a3a4451236fd7f6550d196e3356a4219079be3480e2402596eb",
+    "evidence/batch-0006/t1/holdout_externo_prompt_selecao_t1.meta.json": "dee621ddb5087f5fb3dfea9a3ef3ed9f368b4005a3616639b3d0a3d1be2902b7",
+    "evidence/batch-0006/t1/holdout_externo_prompt_selecao_t1.txt": "998a40b3cdf1ad67df6bdc6b445bab10c2bb3451406eb692ad303a2ef24c53ed",
+    "evidence/batch-0006/t1/itens.events.jsonl": "929f7e69e736f93db33e12ed83733aa62823176acf76d86a32915d079da913ac",
+    "evidence/batch-0006/t1/itens.exit.json": "7d99eccbeb12d501584f0e6bd94c60a2ae2d4f08795ae534148664f83fe4b7a3",
+    "evidence/batch-0006/t1/responses.json": "159d7eecca8abd75140c5cad8316de79c2d45192922f1deabce20958ab17fbdf",
+    "evidence/batch-0006/t2/auditoria_holdout_externo_selecao_t2.json": "cfe564aaad43f7261b62ee8ed34b24be4166579f22d2e7df43d68a151f94fb0a",
+    "evidence/batch-0006/t2/holdout_externo_prompt_selecao_t2.meta.json": "71e8234899c31d9f9029cd450d68c854101af866babc50e194319c8c4c667e40",
+    "evidence/batch-0006/t2/holdout_externo_prompt_selecao_t2.txt": "c953ce6dbabb5e16136ba852976ea1eb36e70ae8a9636778f509727f06dbd127",
+    "evidence/batch-0006/t2/itens.events.jsonl": "d4cac335e090d678882e95336e549637d4b573d26c3747e441ae4a74014da8ed",
+    "evidence/batch-0006/t2/itens.exit.json": "4a5940ee8e96822b6755189b90aacca72f27749876d0d1f1b4943c2ff9ee5a60",
+    "evidence/batch-0006/t2/responses.json": "17de06d61df7a23caab0836c0dfd02f76741fc9f3b90a410a1768534cd33f22c",
+    "evidence/batch-0006/t3/auditoria_holdout_externo_selecao_t3.json": "2376b2052ac8132e4de387562180550680a3ae0927ddd8d3d00943fd6c12ab34",
+    "evidence/batch-0006/t3/holdout_externo_prompt_selecao_t3.meta.json": "43a48eef44182a98553b21ea1b5c511de19590fa2ea8391dfd1c9fae8f9b70da",
+    "evidence/batch-0006/t3/holdout_externo_prompt_selecao_t3.txt": "d8dcab5b0bd51a1f3563c0be99a3e7c6fd8ed023c9a63ce921bd3ce6dc99ed1c",
+    "evidence/batch-0006/t3/itens.events.jsonl": "a50808b2912735963d58d024686efd6c75c44116d2e1b5a96f6c95402617f70f",
+    "evidence/batch-0006/t3/itens.exit.json": "480c078130ea7c06915a089ea7b3abfa1acc78652a38c333bff8abbb1ec217f8",
+    "evidence/batch-0006/t3/responses.json": "edabf117981cbadd96a4a33b3cb9265b0b7e719637c97b4f22d40c2af7342a64",
+    "evidence/batch-0007/t1/auditoria_holdout_externo_selecao_t1.json": "dab20896bbd4a8b7a2c615154dd8f77cd92c7edfff8919586431a2f79f024e04",
+    "evidence/batch-0007/t1/holdout_externo_prompt_selecao_t1.meta.json": "524bc45d3e5a98c9ca6bd419fbf3074aa585174b04535662308d6fdb49eb9f01",
+    "evidence/batch-0007/t1/holdout_externo_prompt_selecao_t1.txt": "f018d9e49764ec1ff7a4bdaa1b303ae45513e66232703e2d26f6e6969e353e55",
+    "evidence/batch-0007/t1/itens.events.jsonl": "86b2764fc4f626a0e8111cb1beb0513bd5b1931832d992093c0f9df51653be40",
+    "evidence/batch-0007/t1/itens.exit.json": "66628c7c33bd082e137597ef32a164ddb5b2bbf4288d4158f24dde0e7f51c5e6",
+    "evidence/batch-0007/t1/responses.json": "e1e118920ce210117b6ba1e1735fe516b453625c4ccaa3de51af6d8d105e8535",
+    "evidence/batch-0007/t2/auditoria_holdout_externo_selecao_t2.json": "e0d802ee37395e033dcd57033db3abbb28ef46d88f5293966a3a3e6a1d1f471d",
+    "evidence/batch-0007/t2/holdout_externo_prompt_selecao_t2.meta.json": "cd92e2bee47b293b3c3da0426fedd2dde194ed6ae338048465284106e6fb8e6e",
+    "evidence/batch-0007/t2/holdout_externo_prompt_selecao_t2.txt": "df323d8faca60dd8e3aba28040ef1b993f5147d9b5c8ee7a9e540d94ce5b0d12",
+    "evidence/batch-0007/t2/itens.events.jsonl": "984389bdd72a18fcbf30daf3c8833c7f2eb00a26e545fecbb4f4f2a7fd3dff79",
+    "evidence/batch-0007/t2/itens.exit.json": "aad2cb9294e3ed80e2d5a0477ecf229ec98a561d0cd026510975003383476822",
+    "evidence/batch-0007/t2/responses.json": "77cc7e5b460d34db544a0c960ec9ee73638bc4cdf760d33eda1066eb2ef4a8c4",
+    "evidence/batch-0007/t3/auditoria_holdout_externo_selecao_t3.json": "7e7cbd9bad011e4a71a3bf4df33cc0f02bb1eef2113d30f26e370b4c0d6d550c",
+    "evidence/batch-0007/t3/holdout_externo_prompt_selecao_t3.meta.json": "8e056052779713163668edd9a69d84707d1502e682e9e7abe8a564669be1da41",
+    "evidence/batch-0007/t3/holdout_externo_prompt_selecao_t3.txt": "7e5c8282d14b1aa2679950216c097536d2d2c06c93d4dc757a68d3521806af68",
+    "evidence/batch-0007/t3/itens.events.jsonl": "200821b1feff512d0491a140643cb896a10a919c1543c218b9f0589947cb816e",
+    "evidence/batch-0007/t3/itens.exit.json": "60a6173ba19202c63f50f7a62a94d2e9d41f0f0d02c055b9ddf1ebe242a0223a",
+    "evidence/batch-0007/t3/responses.json": "57c804d07d563028edf60bc6e13c672907e74cfaad39d15275cf8d9d96c2338f",
+    "evidence/batch-0008/t1/auditoria_holdout_externo_selecao_t1.json": "dcbf0940fc6dac7829310da4cac869072bcf99217dacd5a53ea80042d4e3e433",
+    "evidence/batch-0008/t1/holdout_externo_prompt_selecao_t1.meta.json": "4cfcf7bb547826c77fd0e311d2bb774080efe1fe37bd49e746fc8f91f931f707",
+    "evidence/batch-0008/t1/holdout_externo_prompt_selecao_t1.txt": "95117b06d7d4e59e42f6c9894f0efc574e8e4ba3c352151c4b7868be908c6ff9",
+    "evidence/batch-0008/t1/itens.events.jsonl": "6f2401e6180550fb473c05283d1ac8a511eed30d33fc99fae1a5fb6526cebe5c",
+    "evidence/batch-0008/t1/itens.exit.json": "2e8f8db46bb3f98bb0229f29f076a8d6d7da9004e9cfa2e6101ff5d216778cb2",
+    "evidence/batch-0008/t1/responses.json": "a51c906d3384144cc5bcebca3eb635b17f363a22034bbb6af0d5e64aa6c9412f",
+    "evidence/batch-0008/t2/auditoria_holdout_externo_selecao_t2.json": "32de8e1a59b312d9591f49e88fab33cdbed5cf4d33c539db0f6db315f1292fef",
+    "evidence/batch-0008/t2/holdout_externo_prompt_selecao_t2.meta.json": "4f254bf62c6a713b94de82f1063eb30554951c12dbb09dde29f7e92fccfb3538",
+    "evidence/batch-0008/t2/holdout_externo_prompt_selecao_t2.txt": "43c71b0072551b6b3bf4554eb252b2d1b2717b0a26820caa6166bc51c3015262",
+    "evidence/batch-0008/t2/itens.events.jsonl": "0ca37c2e6540b3151d7a89bc27492ea482e8404ffe33abc7cc2682a6cfa70cbd",
+    "evidence/batch-0008/t2/itens.exit.json": "f14bf33993a5752dc777d076429023563d4694316765053b0d91cab616c6229c",
+    "evidence/batch-0008/t2/responses.json": "da82842ddd076b7850e4c156bfbc895fa952eaf14b7b97b8723653232e5e7bd7",
+    "evidence/batch-0008/t3/auditoria_holdout_externo_selecao_t3.json": "279d35d088869d21778f3edf91dbdaa7c670a679879cbb41ad67e61cbf1cd2e6",
+    "evidence/batch-0008/t3/holdout_externo_prompt_selecao_t3.meta.json": "3e4c4a72f8bdfa9f2adb6b68717bb0264ae73fac6cbd99a239e05a5b33dc8846",
+    "evidence/batch-0008/t3/holdout_externo_prompt_selecao_t3.txt": "a33ebc28e8c6b24b808dc115c170d03cbbe4fd9536145e1c9d2cea5c02d81277",
+    "evidence/batch-0008/t3/itens.events.jsonl": "ea3564cbaa80e73212aa0aae1a729ccbd94af5be60421de11aa7345d5b964126",
+    "evidence/batch-0008/t3/itens.exit.json": "c7785f651799da7776836e53afb47155fa117f0c2df668983cd65dcfffc833c0",
+    "evidence/batch-0008/t3/responses.json": "d605095f98616d1a249a0b063c0bbd0e4e47c40f4f013688bdc125403681b710",
+    "evidence/batch-0011/t1/auditoria_holdout_externo_selecao_t1.json": "f1139ec531596d10e5eb5029855dbb4005c3d50f4e5b727b477e4a48c23e5d3f",
+    "evidence/batch-0011/t1/holdout_externo_prompt_selecao_t1.meta.json": "91b3b7d3e9ddb2d6503682a879d60de9037f99c26a80fea0641698125e522801",
+    "evidence/batch-0011/t1/holdout_externo_prompt_selecao_t1.txt": "3abc5edc791889ea606ce736b9ab598f56cdd4ec03da15d5592e6a30164c4f03",
+    "evidence/batch-0011/t1/itens.events.jsonl": "4cb42e8488b85a7dc6885b11887d95851ddd127782a5cfb4fe1f11a5901ce2ad",
+    "evidence/batch-0011/t1/itens.exit.json": "5c094895abade013f7e11aede1ef6f913ed3fd73538f37d1853ca8f0b5e54eed",
+    "evidence/batch-0011/t1/responses.json": "ba1d397c822b39b74aa639a33abcff7af09eda22f932ee2c21a55c19646b3160",
+    "evidence/batch-0011/t2/auditoria_holdout_externo_selecao_t2.json": "2ba096b19af9de7629d28b2f60e0a8669bddcade89e882e42120b446581db0af",
+    "evidence/batch-0011/t2/holdout_externo_prompt_selecao_t2.meta.json": "67a45e5a803b7a3b17c2af6cbb126bc50d509d187e86fc196924f3f7c7df5b70",
+    "evidence/batch-0011/t2/holdout_externo_prompt_selecao_t2.txt": "b436ca348c2de4809f4e299759a3f03f1dbd3ebbd55c353ba9337ddcaaf090b2",
+    "evidence/batch-0011/t2/itens.events.jsonl": "93a1ab0ce84164de7a17de7f7b6737e757f73cee4c520a52f95586afceebf4fe",
+    "evidence/batch-0011/t2/itens.exit.json": "8a4ea11be9d40dbbd69697882b5aada677fe4ac142ad46592e1e22ca29bb48ab",
+    "evidence/batch-0011/t2/responses.json": "a1eebbeaff267c1115fd3cb40bc3142c8fe00132b31e70ca8fa0fee875abf389",
+    "evidence/batch-0011/t3/auditoria_holdout_externo_selecao_t3.json": "f0b5c632de88ca6b55b76c21e4fcca38a44a6c5237b1042771c692efc7baab51",
+    "evidence/batch-0011/t3/holdout_externo_prompt_selecao_t3.meta.json": "10023e2ece71c8de2243fab5aee0904a61c2c0d650be759e9dd80de313272654",
+    "evidence/batch-0011/t3/holdout_externo_prompt_selecao_t3.txt": "5bab6e5768dd4f58daf9cfec56df52b021940d4854c55149c110786db5ed8320",
+    "evidence/batch-0011/t3/itens.events.jsonl": "7942872515d5b4534a062f8e794d53f954b12cff2779229f7cbc07163812b006",
+    "evidence/batch-0011/t3/itens.exit.json": "15c58b0821f99bff0f93c2441b39726ba6224c25c0a9501db2fbe4564f5940c9",
+    "evidence/batch-0011/t3/responses.json": "47251e0890e56a85f55f98ff3a139f9d45812d9738dc483b474868afa8cc68a8",
+    "evidence/batch-0012/t1/auditoria_holdout_externo_selecao_t1.json": "ac23618ba92f1f554229009b0c490c485d93ee3a3b110cb33b0475e65a1857f2",
+    "evidence/batch-0012/t1/holdout_externo_prompt_selecao_t1.meta.json": "91ab106135a49fb60555390919dfb433cbad129d28b4a4e4ecbb4fdbbb43fad5",
+    "evidence/batch-0012/t1/holdout_externo_prompt_selecao_t1.txt": "c1ab7a3bb18042d74557479cbdc7d88a7076422a9c4c3d6b9c537df543101043",
+    "evidence/batch-0012/t1/itens.events.jsonl": "728a575bfd3d8b2fd20662fb78e4ae4a5140e5d24c8b446c0b43d3486fe1605c",
+    "evidence/batch-0012/t1/itens.exit.json": "22ab2d4651e19d8c22aca9752384c62204ee0e7ce340509a4494da729c41d60c",
+    "evidence/batch-0012/t1/responses.json": "bf112a3cd166760edd8b09e6a48f78690ed5c36203edace93d894c3db112a05d",
+    "evidence/batch-0012/t2/auditoria_holdout_externo_selecao_t2.json": "f8959cfd3f4be5aac34c29ef3705bb3590019ddc534918c1bfbf6a4eea5fb178",
+    "evidence/batch-0012/t2/holdout_externo_prompt_selecao_t2.meta.json": "31301ccb23210993f2fe74149c175fac747b90690dbe3f1af2a2acee56a3a188",
+    "evidence/batch-0012/t2/holdout_externo_prompt_selecao_t2.txt": "64717abc10e13f33919a843a023b2d9dd4037f79d18d79ce5d48c65d2d54cf1e",
+    "evidence/batch-0012/t2/itens.events.jsonl": "f141a2f3135f872a361e737171dc4f5e66644fa7bf26d96dccab1df353d02e9c",
+    "evidence/batch-0012/t2/itens.exit.json": "b41a04d8745c284f09b68a6288bc8e462dc59f786703290afc8f37d583f11fd7",
+    "evidence/batch-0012/t2/responses.json": "eb7af266919675bd0165c956d9f991681cd3cb3008a77f7e6d118fcfbb5d3382",
+    "evidence/batch-0012/t3/auditoria_holdout_externo_selecao_t3.json": "8dec9c5c92ed746dc58697c3281b0eedcd4fc5a42ed1743c6f9478700405e989",
+    "evidence/batch-0012/t3/holdout_externo_prompt_selecao_t3.meta.json": "05b8275619f1be030614f43b81f3f27dc33dfeae8ee53f87fda636a9edab39eb",
+    "evidence/batch-0012/t3/holdout_externo_prompt_selecao_t3.txt": "1a9d9505471fa340ce8c30797e6b735467b84b2eef2e1048faab318f579bcd70",
+    "evidence/batch-0012/t3/itens.events.jsonl": "ac55ad2c104efc03757602f9e650fc8a34a2c42d7950d353c8b333e1b86773c0",
+    "evidence/batch-0012/t3/itens.exit.json": "e0a922873a7d1727f4e3214832bda138fd633bb9644ff1d1d69a69baa0b69520",
+    "evidence/batch-0012/t3/responses.json": "0ccee10c261177efe2d668d1b0ec620727cef49debcf7f26659e952aa52dfdcd",
+    "evidence/batch-0014/t1/auditoria_holdout_externo_selecao_t1.json": "d3c4afe801fcfc8ff8b2cc353516ea1389591e8eaf65c26dbc267ab3ac17989f",
+    "evidence/batch-0014/t1/holdout_externo_prompt_selecao_t1.meta.json": "ca6b035dfac029ea9657932b03fae173c43908a058de90df9dccb44f0a414153",
+    "evidence/batch-0014/t1/holdout_externo_prompt_selecao_t1.txt": "e8d1c69deac2d9c5f391108f0f67db9ec980219dff69f10e291fd7bee0d92c3b",
+    "evidence/batch-0014/t1/itens.events.jsonl": "0fc3bcd6dff5de485e36b5559ead9971f2f25d4e3d62991a56f42ddc58f29b1a",
+    "evidence/batch-0014/t1/itens.exit.json": "8cfb34deaeab8946d1f8bac00fe5bb31f9c9f2b17568cfedd4232b5ffe2032ef",
+    "evidence/batch-0014/t1/responses.json": "252a11f8a64fab7b3d9e1837301d02e73aa240c07c78963fdbc61c4ee32dbf65",
+    "evidence/batch-0014/t2/auditoria_holdout_externo_selecao_t2.json": "3c1eca84b546f5314adb6ab1289c8d4546ef664693e965c71b08caf7d80125b0",
+    "evidence/batch-0014/t2/holdout_externo_prompt_selecao_t2.meta.json": "b08e32845819e12af475c272c7fd6f5e3fcc13899b3fb9212fd5b4015fb58fa6",
+    "evidence/batch-0014/t2/holdout_externo_prompt_selecao_t2.txt": "8fc1b8ffafdd7bda473eb8c2121db98e6c961529c7b93586b92162676a01dbbe",
+    "evidence/batch-0014/t2/itens.events.jsonl": "13cf96193b62f24f9d8bd7c5cd5447ea40a092aa0a9fbfc4e30d09abc7c16951",
+    "evidence/batch-0014/t2/itens.exit.json": "84f305e85044c251acd0535ad7d6e55a05d4a0c55f2c0198bf3dc3f7510d363d",
+    "evidence/batch-0014/t2/responses.json": "1b14492e5ceb5284fa201db9a3a93fac867bd73109bde28157962a006e1cd68f",
+    "evidence/batch-0014/t3/auditoria_holdout_externo_selecao_t3.json": "2f77b09ebfa2b9a348e854463386d7f442fabec60eb4f9c48c56b1ab3725d433",
+    "evidence/batch-0014/t3/holdout_externo_prompt_selecao_t3.meta.json": "b9ae41e6b7b3f8684b992ddac733e1ba81c5a760c682a161e9f386156cb273a2",
+    "evidence/batch-0014/t3/holdout_externo_prompt_selecao_t3.txt": "d42d445be6feaa2415f1ba5d0ec9760827f067341898531e7e61197d83696e4d",
+    "evidence/batch-0014/t3/itens.events.jsonl": "0e575384c9f5e91c6c7b73c365f463b1042b93eea088e2e49369ccbdd83207a3",
+    "evidence/batch-0014/t3/itens.exit.json": "f0b38b1347f4fb74a50d8eba3e65c4a4dcdcff26a8a608041e8247e1ce6470ea",
+    "evidence/batch-0014/t3/responses.json": "a7eadccb70809902fb84e0baad6d118ef88def7c96fad3601210e83772d0d78f",
+    "evidence/batch-0015/t1/auditoria_holdout_externo_selecao_t1.json": "b8f86267ceb887387ddfceb3e2dabee152201b7d4f34ec768c0ebd3a6f1faa90",
+    "evidence/batch-0015/t1/holdout_externo_prompt_selecao_t1.meta.json": "e2418839c135e27e37efd48e5679a10001b65377e8d923f33ba3f450f1cd1c7e",
+    "evidence/batch-0015/t1/holdout_externo_prompt_selecao_t1.txt": "e48f7258dcb99cd04726b8ada4b4f15bca6c9ffbd3b812705dd28ba13631ae31",
+    "evidence/batch-0015/t1/itens.events.jsonl": "ad474b54b9a62928313f6eef36b06245bb1deff5cc96a0c0aa34b1c2419fb308",
+    "evidence/batch-0015/t1/itens.exit.json": "7ddf5b7c8b85ee5b3c34323509b04bcdfecee49f508617824255eaa4fec5a68f",
+    "evidence/batch-0015/t1/responses.json": "a561ccff635f1ba0bd93b1d03b0efcc955ffc90ddbac990f344af054a7c8cb01",
+    "evidence/batch-0015/t2/auditoria_holdout_externo_selecao_t2.json": "970e7ec61ecdec664d9a33fe782947a746232a713226567171f189b6087fa1de",
+    "evidence/batch-0015/t2/holdout_externo_prompt_selecao_t2.meta.json": "e2a83abfc8c90b2602b683b07b3c7bb61b18d2ade24e87cbb4da2e6191bae124",
+    "evidence/batch-0015/t2/holdout_externo_prompt_selecao_t2.txt": "10da1ea8dd041df074035a112d3fc4f4becc4e4d93373e52b37bebff4b82c408",
+    "evidence/batch-0015/t2/itens.events.jsonl": "9220a744a8cd50809769ee344b11c03b39b15411936125c067ac624b1ee3c842",
+    "evidence/batch-0015/t2/itens.exit.json": "ea2098b4d35df8c9e6c4595a01a8574c268f172edf4fba32f1009ac4e4cce4c0",
+    "evidence/batch-0015/t2/responses.json": "c3991da474fefba073e1fd0c63b587b17be0dd43fde4cf0b27bd79cc38280ef0",
+    "evidence/batch-0015/t3/auditoria_holdout_externo_selecao_t3.json": "fb5cc02966927fa4d9ee0918f2526b1d61658b595a6f512e8e3f707ce5b5b795",
+    "evidence/batch-0015/t3/holdout_externo_prompt_selecao_t3.meta.json": "6f319113221742b334e5a0db3a648f0cc23995280d9e5673c1c5ac915b71a9b3",
+    "evidence/batch-0015/t3/holdout_externo_prompt_selecao_t3.txt": "699335b215bcdc81170f941b4d9ee755268d0b61183ade55e342b542541dbd2a",
+    "evidence/batch-0015/t3/itens.events.jsonl": "d45069a49fedab97a7f4a25afe9854a10aab472cf5414ff080324429bcbe7b9b",
+    "evidence/batch-0015/t3/itens.exit.json": "bc8029063705a78816c1f4af2a71f88a46a7925ce5cf48b5b3f7a9b27d4f713d",
+    "evidence/batch-0015/t3/responses.json": "52618b49932eac2476ea0bca8d05dd9155fa042d23e62fc3860fd060a9583fd9",
+    "summary.json": "869fcfff57ce09c99e519d63825c495c8a624ab41cab21e1d7f5ea9c969b5c53",
+    "tier1-summary.json": "c84a0f0fc9a3dcd5cfee48c701709849ed16d288d5c4f0492168fa2a648c729a"
+  },
+  "origins": [
+    {
+      "batch": 2,
+      "attempt": 1,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0002/t1/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00083",
+        "bp_holdout_externo_00090"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0002/t1/holdout_externo_prompt_selecao_t1.txt": "db1a8df4182a8e046275847ee9f587113d8e208956c8d9d8605cb2009d12b210",
+        "evidence/batch-0002/t1/holdout_externo_prompt_selecao_t1.meta.json": "481231d5d6116429bf5aed7ddf9ec5f10c02310a13269015843765884503e2d2",
+        "evidence/batch-0002/t1/responses.json": "ec66bd40cb8410b900eb29a131d78ba784444872405ef87a5280d2d4ab95991b",
+        "evidence/batch-0002/t1/itens.events.jsonl": "ffb2b1b9c44cb837ce305389c6998bfba847d1fa04630545beb441df1a58b682",
+        "evidence/batch-0002/t1/itens.exit.json": "d6c7785b6a7a3afeee06b9d487918c1b7089de4508ce0887115aaf3177d4b59b",
+        "evidence/batch-0002/t1/auditoria_holdout_externo_selecao_t1.json": "b25dfc62b08ec7317e041238a4610ee89b665813b8016b4a0d81f4e80b5c1222",
+        "runs/batch-0002/t1/auditoria_holdout_externo_selecao_t1.json": "415165a5a5b9b6655f615d05a7e0f7c6fad22bfeb04bb7f13bdf07d0fa029c19",
+        "runs/batch-0002/t1/isolated.jsonl": "1c23fa692f0c846da9533d2ded1a4d383b2764ee13119e4d2d6ca344e103bd11",
+        "runs/batch-0002/t1/tier1.jsonl": "2d06ec6d7c693870e9055886cd70b67d4b32f7c8af115261750f9cbb7507c79e",
+        "runs/batch-0002/t1/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 2,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0002/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00083",
+        "bp_holdout_externo_00090"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0002/t2/holdout_externo_prompt_selecao_t2.txt": "897822e7a6da1918d0f0b24e39a397e22539b7b202f24cd138fbe0a98974a26f",
+        "evidence/batch-0002/t2/holdout_externo_prompt_selecao_t2.meta.json": "38a0bc2fcd21c2a6be924c28d65d9d7b7dff6f2e9253fb769b21564e02b69e24",
+        "evidence/batch-0002/t2/responses.json": "5f60c5d4dc16c1313d338506a038226ffca7068ebf31cd945c48573d2145cd76",
+        "evidence/batch-0002/t2/itens.events.jsonl": "e4a55a864a15cac4a7a86d2128e112cefed3577be6e3cf3abdd58e57ec0df5f6",
+        "evidence/batch-0002/t2/itens.exit.json": "a73ac0a993abc06fa990c8b1828dd6a97243ce87e0ceb76d3754bca6201e6a1d",
+        "evidence/batch-0002/t2/auditoria_holdout_externo_selecao_t2.json": "0b6dfc3afa102a7e50a5666056afea5494218c7238004ff6a2d873ad839a779b",
+        "runs/batch-0002/t2/auditoria_holdout_externo_selecao_t2.json": "6e4a785c2d921ba542a5a9b39f5037b0e8a863509803a68861b9ada04eaf6aba",
+        "runs/batch-0002/t2/isolated.jsonl": "85a4874a107a0a2604f23d04f0f55f4d253f2a7030a81644d248b74e15d76383",
+        "runs/batch-0002/t2/tier1.jsonl": "85a4874a107a0a2604f23d04f0f55f4d253f2a7030a81644d248b74e15d76383",
+        "runs/batch-0002/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 2,
+      "attempt": 4,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0002/t4/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00083",
+        "bp_holdout_externo_00090"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0002/t4/holdout_externo_prompt_selecao_t4.txt": "c50aef15a379718fb5adf39075689b28d2d6946d21f0cb1a6c31423c71826f64",
+        "evidence/batch-0002/t4/holdout_externo_prompt_selecao_t4.meta.json": "d8f9f0b96852d4c42116aa3a12877f57074e7bb6d2b02398f54f6c48c849e776",
+        "evidence/batch-0002/t4/responses.json": "741fa4d6736bc9b6870bfbc5c1bd4ac56775d29e8e60ef2bbe946672f1ce2860",
+        "evidence/batch-0002/t4/itens.events.jsonl": "7395efbf30bd24b6286adac328261f7f1a186fd31fe62c2846645cd12713028c",
+        "evidence/batch-0002/t4/itens.exit.json": "bea70960a4933bff5f0a2b3caa34294feae6046a39ec813be94e1f4706ecee9d",
+        "evidence/batch-0002/t4/auditoria_holdout_externo_selecao_t4.json": "1cfabca4ee0cba5623e2d3f02257f4d794deca90f5e4188b4eb8aa558ad0f2f6",
+        "runs/batch-0002/t4/auditoria_holdout_externo_selecao_t4.json": "6ed73e27a141faa64f099b6595ac8c4d41b0f442c822c5110e740c42364b22e6",
+        "runs/batch-0002/t4/isolated.jsonl": "d046d29649796f071ab003704977c5e8b4191fccdfe9efd7e556ef39cdf846f9",
+        "runs/batch-0002/t4/tier1.jsonl": "d046d29649796f071ab003704977c5e8b4191fccdfe9efd7e556ef39cdf846f9",
+        "runs/batch-0002/t4/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 2,
+      "attempt": 7,
+      "writer": "openai/gpt-6.1-sol#low",
+      "tier": "runs/batch-0002/t7/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00083",
+        "bp_holdout_externo_00090"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0002/t7/holdout_externo_prompt_selecao_t7.txt": "4de53b00bba42e01a6177f836c4d7c12f5bb8986430a1af587bcf677828b8b68",
+        "evidence/batch-0002/t7/holdout_externo_prompt_selecao_t7.meta.json": "d69e2ad6432a598c4979ed46dabbf91ff543778134166697f92d784c84ba94f7",
+        "evidence/batch-0002/t7/responses.json": "c637dced55fc8b390e6b536afde3cea9cc1c7c8489a5215005ab39f5e1d68f5e",
+        "evidence/batch-0002/t7/itens.events.jsonl": "a3d75a281bbc1972e84010ea3ca0e6f6f390c3f5378847747db5c884ffd88352",
+        "evidence/batch-0002/t7/itens.exit.json": "17c371065b3d5fc558f0511db1a5a79128cf90371d9c47b239c907e84708103f",
+        "evidence/batch-0002/t7/auditoria_holdout_externo_selecao_t7.json": "97bd0a555ce630183f331868b81dcd4ab3dc828d9fd8a3a1c8b6dc9d858956f6",
+        "runs/batch-0002/t7/auditoria_holdout_externo_selecao_t7.json": "91d9a2c78436d8f0e38b0412f66526e74f141e54dde4c311fe17a30ca5a63b95",
+        "runs/batch-0002/t7/isolated.jsonl": "07625ddd806121cb4c5a096c4c0b40b913aa596727b5a02cad33443756214ca7",
+        "runs/batch-0002/t7/tier1.jsonl": "07625ddd806121cb4c5a096c4c0b40b913aa596727b5a02cad33443756214ca7",
+        "runs/batch-0002/t7/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence/batch-0002/t7/pending-judge.json": "ef74ee013baf6f298dc642e65025725a9ca19a848d8ebe838b561d16d56f0219"
+      }
+    },
+    {
+      "batch": 3,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0003/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00031",
+        "bp_holdout_externo_00044"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0003/t2/holdout_externo_prompt_selecao_t2.txt": "5f68202ce7bc0d444b5f5f2761605a4422be24fac1a847eda214db0d5b4d1a39",
+        "evidence/batch-0003/t2/holdout_externo_prompt_selecao_t2.meta.json": "34c5a41ef18a104b6743b07a8023e13e51c6370eda7b428a927188280f43a941",
+        "evidence/batch-0003/t2/responses.json": "5d996ab13995741e8b770f7dd3a4044d969b97c056fed8564d169969697afd7b",
+        "evidence/batch-0003/t2/itens.events.jsonl": "ac07ea10521083a34d5c9c9c29804a8b6aec910ea5e77df2a60dd9d9933e227c",
+        "evidence/batch-0003/t2/itens.exit.json": "25f458096d1fdea30836d9a7855319f38d335656a14a14324a32133be8b22fc4",
+        "evidence/batch-0003/t2/auditoria_holdout_externo_selecao_t2.json": "6016db6454f82d3dfd8317b6c9e4eaa33ce4b5173d30ab6ff4a0fa605e2d8b0f",
+        "runs/batch-0003/t2/auditoria_holdout_externo_selecao_t2.json": "cca177df9c8aa3846a085beb1ffaf85ae33b9dff18d224535534ea5d8ab01f13",
+        "runs/batch-0003/t2/isolated.jsonl": "35dab9437559916d5d8d8e2dd7f0747d0bdb4d56ea7fef67ed45484e8b5d6655",
+        "runs/batch-0003/t2/tier1.jsonl": "71196ac567ff0a42a96f99a3674a274e15e03acc909f18320dec87821a5ffe29",
+        "runs/batch-0003/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 3,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0003/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00031",
+        "bp_holdout_externo_00044"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0003/t3/holdout_externo_prompt_selecao_t3.txt": "5f68202ce7bc0d444b5f5f2761605a4422be24fac1a847eda214db0d5b4d1a39",
+        "evidence/batch-0003/t3/holdout_externo_prompt_selecao_t3.meta.json": "00e10ef76cbeb4d3563fa601d8961a49965bba89c44b43b871f941948ff04bf7",
+        "evidence/batch-0003/t3/responses.json": "925b240b9fc213c62b63a7f1a1cdd7d5494cc6cb692f57685ac0a2208a8629cb",
+        "evidence/batch-0003/t3/itens.events.jsonl": "d9d196cee5925364eb42c85cbd77b361c3897d16518af5ebc03151deba763a71",
+        "evidence/batch-0003/t3/itens.exit.json": "25f458096d1fdea30836d9a7855319f38d335656a14a14324a32133be8b22fc4",
+        "evidence/batch-0003/t3/auditoria_holdout_externo_selecao_t3.json": "67c0e8d97f6f0e9444107d0728ffbc98ea252cb01e34861a4382f12e5a6fce6e",
+        "runs/batch-0003/t3/auditoria_holdout_externo_selecao_t3.json": "0be793b30eaded8321188b7cf0ddba9d16ca2016b85a142f70899f87e3319a04",
+        "runs/batch-0003/t3/isolated.jsonl": "9b0629ea50d143231a881d021812e0caf54ea58dc2e78b54cf290e35c9b4eb25",
+        "runs/batch-0003/t3/tier1.jsonl": "c77232ba18044fc96ff976a0e9ed18ae892de8583a3f37bc3b402d9330ef43ab",
+        "runs/batch-0003/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 3,
+      "attempt": 5,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0003/t5/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00031",
+        "bp_holdout_externo_00044"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0003/t5/holdout_externo_prompt_selecao_t5.txt": "a4378add6b7ca2f3699a56a4170f53f341c44863aec94c0324a68e8cbac1c11f",
+        "evidence/batch-0003/t5/holdout_externo_prompt_selecao_t5.meta.json": "212dd882d3342c6b73d1d6caa4347bb93c4cfadb68667aab170778d27c62aa4a",
+        "evidence/batch-0003/t5/responses.json": "c6636fb4c9d10f366d875aee0e2579b6c1607e733af9ef0433cee7417b28cb4b",
+        "evidence/batch-0003/t5/itens.events.jsonl": "1a4810c42808db01cffd59ebec01d1ec3fd6e552bdc79206e9dbdb7054ef3716",
+        "evidence/batch-0003/t5/itens.exit.json": "027da1a594d30b635d7191e897551581df8b723921261cd2e1d5148a71e44824",
+        "evidence/batch-0003/t5/auditoria_holdout_externo_selecao_t5.json": "6d96f3e551e13e01839e02eb83203a6e7c6c19df6f0b3f1287dbc02317ebd3d9",
+        "runs/batch-0003/t5/auditoria_holdout_externo_selecao_t5.json": "6f14770b0502bff03d8e6cbdc950fc86355f5f8c72978c45a1d8e18eb221f5f5",
+        "runs/batch-0003/t5/isolated.jsonl": "9eea11db69a1a8fa33dc0c6755c072f82e5427250a789203cbab5bc3f3c23f78",
+        "runs/batch-0003/t5/tier1.jsonl": "5f106086c5847fda0bf46bc9535dc20dbbc0f80bd58152c7eb2a7c36cb93720d",
+        "runs/batch-0003/t5/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 5,
+      "attempt": 1,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0005/t1/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00026"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0005/t1/holdout_externo_prompt_selecao_t1.txt": "46eed7d6664b1912c5ff116e9544a2c167db6976b6e5b2d7312f03c4ba67e623",
+        "evidence/batch-0005/t1/holdout_externo_prompt_selecao_t1.meta.json": "8f4f7cfcc5bdea5ad55173a526869c896555bf3c6ace9edb3211917555e2ff83",
+        "evidence/batch-0005/t1/responses.json": "1b8e4453c61869d28712646686002c730a202dd0b0dcee3955ecfd5a52eae785",
+        "evidence/batch-0005/t1/itens.events.jsonl": "9256b0ca3bbc3ea2148690f13980ce07bf8108f5da4378928258322791d926ad",
+        "evidence/batch-0005/t1/itens.exit.json": "000a5ba10f04131dba543b1fd1d765d00c391a75c17362bdfd8c54849fd0a455",
+        "evidence/batch-0005/t1/auditoria_holdout_externo_selecao_t1.json": "f8c7d68892fb92abb98c949c27c239611bfec9098cc2f695e3de5ac0ab8f97c1",
+        "runs/batch-0005/t1/auditoria_holdout_externo_selecao_t1.json": "3a362d8d3a3b62b776936b52624d0aba1496a02f746c1bd5a3fe555d35e49c90",
+        "runs/batch-0005/t1/isolated.jsonl": "31139486fcc80026ee20332ebd0b3f7776bbd3d79a197f1475a9aec7499f6a79",
+        "runs/batch-0005/t1/tier1.jsonl": "e9a14d4de12ca1fe6641b92f673c60cf4707acaa909ccf82d37feea4001ce5cf",
+        "runs/batch-0005/t1/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 5,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0005/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00026"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0005/t2/holdout_externo_prompt_selecao_t2.txt": "618b0c44aa769c33bfa5ee507e99c6e6be8c228c8385366f5fca4a2894d1c021",
+        "evidence/batch-0005/t2/holdout_externo_prompt_selecao_t2.meta.json": "3c0ead4bf7c17b384ac68b68c3732782b62bfcfa4ed1f8c60c65f157f71108ca",
+        "evidence/batch-0005/t2/responses.json": "be0ca6dc028523f1f5acd9c6ee589186067f2555ee28056b02197dc0ab4820db",
+        "evidence/batch-0005/t2/itens.events.jsonl": "3859ce6c159c8bf35b6da435dbab04a821a9001a4b62904c65317c7f5bab53e3",
+        "evidence/batch-0005/t2/itens.exit.json": "15dfda979cbdb77e978881d8ab7d93c804f4cf5e8f3a4cdc71a1bc8479ddbe52",
+        "evidence/batch-0005/t2/auditoria_holdout_externo_selecao_t2.json": "844e61e33937198e6cebfa37632b124dafc3c769fb8a0535888944cbd0b9ab11",
+        "runs/batch-0005/t2/auditoria_holdout_externo_selecao_t2.json": "a79fbc71eef5659f4563b0e7ac7dabd7e5040cd00050dd7c7a8b7066c241420b",
+        "runs/batch-0005/t2/isolated.jsonl": "2e39354393097e156ed11b88c5add34fa4bc33f0b73accde3f32c3ed4bafeaa2",
+        "runs/batch-0005/t2/tier1.jsonl": "2e39354393097e156ed11b88c5add34fa4bc33f0b73accde3f32c3ed4bafeaa2",
+        "runs/batch-0005/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 5,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0005/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00026"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0005/t3/holdout_externo_prompt_selecao_t3.txt": "c3491f9f5a7792da24fb2201566c699daee2d5e14dd003d405020d4a101a6b94",
+        "evidence/batch-0005/t3/holdout_externo_prompt_selecao_t3.meta.json": "b03ec6cf7b6de3be7cde957bcd07b3fe612c44877e9005e0152184d0aaa66991",
+        "evidence/batch-0005/t3/responses.json": "b08872a64a7b6fec8a0ccecb1e24ba737110ecff5918fac966368bf431197a88",
+        "evidence/batch-0005/t3/itens.events.jsonl": "2fa56c81707a4f0f99686050175ff50021494b47c317fdab980cf57966bcd2fd",
+        "evidence/batch-0005/t3/itens.exit.json": "337f1ca08285b544e4bc2211ba2617533e8245699fde8d1b997ed1e44281a475",
+        "evidence/batch-0005/t3/auditoria_holdout_externo_selecao_t3.json": "3b3108ddfe539fe6dff4aafc6747e35a652b86930537971356d16629d11ba0ef",
+        "runs/batch-0005/t3/auditoria_holdout_externo_selecao_t3.json": "d011e8cffaf297e38e176a76d4564287fcabb466f3af9473ecc7efc3c876b98d",
+        "runs/batch-0005/t3/isolated.jsonl": "f63a2508ceaa6c0c3c83fca01b0f00bdf5f90e63024be5d449b21f3db0a5a9c7",
+        "runs/batch-0005/t3/tier1.jsonl": "f63a2508ceaa6c0c3c83fca01b0f00bdf5f90e63024be5d449b21f3db0a5a9c7",
+        "runs/batch-0005/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0006/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00040",
+        "bp_holdout_externo_00043",
+        "bp_holdout_externo_00049"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0006/t3/holdout_externo_prompt_selecao_t3.txt": "d8dcab5b0bd51a1f3563c0be99a3e7c6fd8ed023c9a63ce921bd3ce6dc99ed1c",
+        "evidence/batch-0006/t3/holdout_externo_prompt_selecao_t3.meta.json": "43a48eef44182a98553b21ea1b5c511de19590fa2ea8391dfd1c9fae8f9b70da",
+        "evidence/batch-0006/t3/responses.json": "edabf117981cbadd96a4a33b3cb9265b0b7e719637c97b4f22d40c2af7342a64",
+        "evidence/batch-0006/t3/itens.events.jsonl": "a50808b2912735963d58d024686efd6c75c44116d2e1b5a96f6c95402617f70f",
+        "evidence/batch-0006/t3/itens.exit.json": "480c078130ea7c06915a089ea7b3abfa1acc78652a38c333bff8abbb1ec217f8",
+        "evidence/batch-0006/t3/auditoria_holdout_externo_selecao_t3.json": "2376b2052ac8132e4de387562180550680a3ae0927ddd8d3d00943fd6c12ab34",
+        "runs/batch-0006/t3/auditoria_holdout_externo_selecao_t3.json": "3a6c386628c71a371ca33c1b0b10020fbe56a0851193488008a24bfdf77cd05a",
+        "runs/batch-0006/t3/isolated.jsonl": "492f7a29d0c39719c649d169f02b17180c281b95264a16d7c75f1d82592c2bc9",
+        "runs/batch-0006/t3/tier1.jsonl": "4a3404864470aedecc892ae370ee9b72dee9cd07bd49ad9b52d785835c5890a1",
+        "runs/batch-0006/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 7,
+      "attempt": 1,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0007/t1/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00054"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0007/t1/holdout_externo_prompt_selecao_t1.txt": "f018d9e49764ec1ff7a4bdaa1b303ae45513e66232703e2d26f6e6969e353e55",
+        "evidence/batch-0007/t1/holdout_externo_prompt_selecao_t1.meta.json": "524bc45d3e5a98c9ca6bd419fbf3074aa585174b04535662308d6fdb49eb9f01",
+        "evidence/batch-0007/t1/responses.json": "e1e118920ce210117b6ba1e1735fe516b453625c4ccaa3de51af6d8d105e8535",
+        "evidence/batch-0007/t1/itens.events.jsonl": "86b2764fc4f626a0e8111cb1beb0513bd5b1931832d992093c0f9df51653be40",
+        "evidence/batch-0007/t1/itens.exit.json": "66628c7c33bd082e137597ef32a164ddb5b2bbf4288d4158f24dde0e7f51c5e6",
+        "evidence/batch-0007/t1/auditoria_holdout_externo_selecao_t1.json": "dab20896bbd4a8b7a2c615154dd8f77cd92c7edfff8919586431a2f79f024e04",
+        "runs/batch-0007/t1/auditoria_holdout_externo_selecao_t1.json": "a3e1814d13597b430cf75052099a2d7e19cd779c30477dc51fdfe0c84bd5ea43",
+        "runs/batch-0007/t1/isolated.jsonl": "bed61f46290362253be6465cfa052bbbe2e001468d6054a0aebbf2babb1ed3ae",
+        "runs/batch-0007/t1/tier1.jsonl": "4364218d667f83ef305dfe4b90c509d2383c1777a76b30b9f71a4c70f5003432",
+        "runs/batch-0007/t1/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 7,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0007/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00054"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0007/t2/holdout_externo_prompt_selecao_t2.txt": "df323d8faca60dd8e3aba28040ef1b993f5147d9b5c8ee7a9e540d94ce5b0d12",
+        "evidence/batch-0007/t2/holdout_externo_prompt_selecao_t2.meta.json": "cd92e2bee47b293b3c3da0426fedd2dde194ed6ae338048465284106e6fb8e6e",
+        "evidence/batch-0007/t2/responses.json": "77cc7e5b460d34db544a0c960ec9ee73638bc4cdf760d33eda1066eb2ef4a8c4",
+        "evidence/batch-0007/t2/itens.events.jsonl": "984389bdd72a18fcbf30daf3c8833c7f2eb00a26e545fecbb4f4f2a7fd3dff79",
+        "evidence/batch-0007/t2/itens.exit.json": "aad2cb9294e3ed80e2d5a0477ecf229ec98a561d0cd026510975003383476822",
+        "evidence/batch-0007/t2/auditoria_holdout_externo_selecao_t2.json": "e0d802ee37395e033dcd57033db3abbb28ef46d88f5293966a3a3e6a1d1f471d",
+        "runs/batch-0007/t2/auditoria_holdout_externo_selecao_t2.json": "443eac692dc6b865bf4fd548428f33d4669acd647b5a913f626488ca5af07d13",
+        "runs/batch-0007/t2/isolated.jsonl": "7844bdd1556c5e7439bc3a27c3b147b5b04d0bcc528f97f0aa976cb2f6b3dbed",
+        "runs/batch-0007/t2/tier1.jsonl": "cd52d66b06d65ead4f6e6dc66ff8ee67710b8a0edcb810489932de4ae0025dd1",
+        "runs/batch-0007/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 7,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0007/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00054"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0007/t3/holdout_externo_prompt_selecao_t3.txt": "7e5c8282d14b1aa2679950216c097536d2d2c06c93d4dc757a68d3521806af68",
+        "evidence/batch-0007/t3/holdout_externo_prompt_selecao_t3.meta.json": "8e056052779713163668edd9a69d84707d1502e682e9e7abe8a564669be1da41",
+        "evidence/batch-0007/t3/responses.json": "57c804d07d563028edf60bc6e13c672907e74cfaad39d15275cf8d9d96c2338f",
+        "evidence/batch-0007/t3/itens.events.jsonl": "200821b1feff512d0491a140643cb896a10a919c1543c218b9f0589947cb816e",
+        "evidence/batch-0007/t3/itens.exit.json": "60a6173ba19202c63f50f7a62a94d2e9d41f0f0d02c055b9ddf1ebe242a0223a",
+        "evidence/batch-0007/t3/auditoria_holdout_externo_selecao_t3.json": "7e7cbd9bad011e4a71a3bf4df33cc0f02bb1eef2113d30f26e370b4c0d6d550c",
+        "runs/batch-0007/t3/auditoria_holdout_externo_selecao_t3.json": "ae01aa360dcf95089683eaeeb7b24409cf18d201b7a9ccdce7d527b9ebcde243",
+        "runs/batch-0007/t3/isolated.jsonl": "72df8b12703dbf97917898b4e7c886e8bb0e20b7f0e4efd425d7bd9e34cba72a",
+        "runs/batch-0007/t3/tier1.jsonl": "c236cb5340f5d1005c6dc1c291174168c9d8117435cdbbee4ab09f5631452796",
+        "runs/batch-0007/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 8,
+      "attempt": 1,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0008/t1/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00070"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0008/t1/holdout_externo_prompt_selecao_t1.txt": "95117b06d7d4e59e42f6c9894f0efc574e8e4ba3c352151c4b7868be908c6ff9",
+        "evidence/batch-0008/t1/holdout_externo_prompt_selecao_t1.meta.json": "4cfcf7bb547826c77fd0e311d2bb774080efe1fe37bd49e746fc8f91f931f707",
+        "evidence/batch-0008/t1/responses.json": "a51c906d3384144cc5bcebca3eb635b17f363a22034bbb6af0d5e64aa6c9412f",
+        "evidence/batch-0008/t1/itens.events.jsonl": "6f2401e6180550fb473c05283d1ac8a511eed30d33fc99fae1a5fb6526cebe5c",
+        "evidence/batch-0008/t1/itens.exit.json": "2e8f8db46bb3f98bb0229f29f076a8d6d7da9004e9cfa2e6101ff5d216778cb2",
+        "evidence/batch-0008/t1/auditoria_holdout_externo_selecao_t1.json": "dcbf0940fc6dac7829310da4cac869072bcf99217dacd5a53ea80042d4e3e433",
+        "runs/batch-0008/t1/auditoria_holdout_externo_selecao_t1.json": "3bbe20735db35087ea31069a786cbb372f50d1cce46f909552f13929b1d451c4",
+        "runs/batch-0008/t1/isolated.jsonl": "57c4c97a0444b3b03d351bb3f31dbf143d0d6500c401f7084444bed11209b83b",
+        "runs/batch-0008/t1/tier1.jsonl": "d9b949467a79d27662b5555385f99772a55ab1dc9b637a7f6ff8f9c26882edd9",
+        "runs/batch-0008/t1/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 8,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0008/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00070"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0008/t2/holdout_externo_prompt_selecao_t2.txt": "43c71b0072551b6b3bf4554eb252b2d1b2717b0a26820caa6166bc51c3015262",
+        "evidence/batch-0008/t2/holdout_externo_prompt_selecao_t2.meta.json": "4f254bf62c6a713b94de82f1063eb30554951c12dbb09dde29f7e92fccfb3538",
+        "evidence/batch-0008/t2/responses.json": "da82842ddd076b7850e4c156bfbc895fa952eaf14b7b97b8723653232e5e7bd7",
+        "evidence/batch-0008/t2/itens.events.jsonl": "0ca37c2e6540b3151d7a89bc27492ea482e8404ffe33abc7cc2682a6cfa70cbd",
+        "evidence/batch-0008/t2/itens.exit.json": "f14bf33993a5752dc777d076429023563d4694316765053b0d91cab616c6229c",
+        "evidence/batch-0008/t2/auditoria_holdout_externo_selecao_t2.json": "32de8e1a59b312d9591f49e88fab33cdbed5cf4d33c539db0f6db315f1292fef",
+        "runs/batch-0008/t2/auditoria_holdout_externo_selecao_t2.json": "d3aed37045403523ebf51031226144aa6e39a4b22a35a2cc58015e591662c827",
+        "runs/batch-0008/t2/isolated.jsonl": "7853e8693cbbd6d5282538a377571d5b90ad6bdd5b0c81cab19b95d80f302528",
+        "runs/batch-0008/t2/tier1.jsonl": "7853e8693cbbd6d5282538a377571d5b90ad6bdd5b0c81cab19b95d80f302528",
+        "runs/batch-0008/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 8,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0008/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00066",
+        "bp_holdout_externo_00070"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0008/t3/holdout_externo_prompt_selecao_t3.txt": "a33ebc28e8c6b24b808dc115c170d03cbbe4fd9536145e1c9d2cea5c02d81277",
+        "evidence/batch-0008/t3/holdout_externo_prompt_selecao_t3.meta.json": "3e4c4a72f8bdfa9f2adb6b68717bb0264ae73fac6cbd99a239e05a5b33dc8846",
+        "evidence/batch-0008/t3/responses.json": "d605095f98616d1a249a0b063c0bbd0e4e47c40f4f013688bdc125403681b710",
+        "evidence/batch-0008/t3/itens.events.jsonl": "ea3564cbaa80e73212aa0aae1a729ccbd94af5be60421de11aa7345d5b964126",
+        "evidence/batch-0008/t3/itens.exit.json": "c7785f651799da7776836e53afb47155fa117f0c2df668983cd65dcfffc833c0",
+        "evidence/batch-0008/t3/auditoria_holdout_externo_selecao_t3.json": "279d35d088869d21778f3edf91dbdaa7c670a679879cbb41ad67e61cbf1cd2e6",
+        "runs/batch-0008/t3/auditoria_holdout_externo_selecao_t3.json": "fec517157b24b68062946a7cd63c9ba7a09b3e10e0b058e1be9107130250b77a",
+        "runs/batch-0008/t3/isolated.jsonl": "8f392d347fd380194c164f1f4faa58b562e795144debeae0ee4315d81459d598",
+        "runs/batch-0008/t3/tier1.jsonl": "fb09cc02d8bdc67de78397cfee953c2116cfc386b2389a58dea7dce53e6b771f",
+        "runs/batch-0008/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 11,
+      "attempt": 1,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0011/t1/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00101"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0011/t1/holdout_externo_prompt_selecao_t1.txt": "3abc5edc791889ea606ce736b9ab598f56cdd4ec03da15d5592e6a30164c4f03",
+        "evidence/batch-0011/t1/holdout_externo_prompt_selecao_t1.meta.json": "91b3b7d3e9ddb2d6503682a879d60de9037f99c26a80fea0641698125e522801",
+        "evidence/batch-0011/t1/responses.json": "ba1d397c822b39b74aa639a33abcff7af09eda22f932ee2c21a55c19646b3160",
+        "evidence/batch-0011/t1/itens.events.jsonl": "4cb42e8488b85a7dc6885b11887d95851ddd127782a5cfb4fe1f11a5901ce2ad",
+        "evidence/batch-0011/t1/itens.exit.json": "5c094895abade013f7e11aede1ef6f913ed3fd73538f37d1853ca8f0b5e54eed",
+        "evidence/batch-0011/t1/auditoria_holdout_externo_selecao_t1.json": "f1139ec531596d10e5eb5029855dbb4005c3d50f4e5b727b477e4a48c23e5d3f",
+        "runs/batch-0011/t1/auditoria_holdout_externo_selecao_t1.json": "3a5244bf375510ea7d4370082ddc59927c2692f95078ecab3c9c469f94dcc899",
+        "runs/batch-0011/t1/isolated.jsonl": "7592da23eb24ddcefcade0b4d857cb8556385be71930712b957d5604412bdbea",
+        "runs/batch-0011/t1/tier1.jsonl": "4b07033bcf12f812bed5a956531e61967a3b142cc2ed76a64a4904adeba95dd2",
+        "runs/batch-0011/t1/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 11,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0011/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00101"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0011/t2/holdout_externo_prompt_selecao_t2.txt": "b436ca348c2de4809f4e299759a3f03f1dbd3ebbd55c353ba9337ddcaaf090b2",
+        "evidence/batch-0011/t2/holdout_externo_prompt_selecao_t2.meta.json": "67a45e5a803b7a3b17c2af6cbb126bc50d509d187e86fc196924f3f7c7df5b70",
+        "evidence/batch-0011/t2/responses.json": "a1eebbeaff267c1115fd3cb40bc3142c8fe00132b31e70ca8fa0fee875abf389",
+        "evidence/batch-0011/t2/itens.events.jsonl": "93a1ab0ce84164de7a17de7f7b6737e757f73cee4c520a52f95586afceebf4fe",
+        "evidence/batch-0011/t2/itens.exit.json": "8a4ea11be9d40dbbd69697882b5aada677fe4ac142ad46592e1e22ca29bb48ab",
+        "evidence/batch-0011/t2/auditoria_holdout_externo_selecao_t2.json": "2ba096b19af9de7629d28b2f60e0a8669bddcade89e882e42120b446581db0af",
+        "runs/batch-0011/t2/auditoria_holdout_externo_selecao_t2.json": "c8e179414ebf7121f51bfd1f104d0ab6136130816c5de33482134edd3af5a7ba",
+        "runs/batch-0011/t2/isolated.jsonl": "cf35d4d0d4fc7839e266ea757cb274b1ae2441710b7b5828928a1515c9907efb",
+        "runs/batch-0011/t2/tier1.jsonl": "ba7c1502f00c97ac68ed8ad5f02c216c21ec4b6bf8986818f3721fa0516d15a6",
+        "runs/batch-0011/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 11,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0011/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00101"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0011/t3/holdout_externo_prompt_selecao_t3.txt": "5bab6e5768dd4f58daf9cfec56df52b021940d4854c55149c110786db5ed8320",
+        "evidence/batch-0011/t3/holdout_externo_prompt_selecao_t3.meta.json": "10023e2ece71c8de2243fab5aee0904a61c2c0d650be759e9dd80de313272654",
+        "evidence/batch-0011/t3/responses.json": "47251e0890e56a85f55f98ff3a139f9d45812d9738dc483b474868afa8cc68a8",
+        "evidence/batch-0011/t3/itens.events.jsonl": "7942872515d5b4534a062f8e794d53f954b12cff2779229f7cbc07163812b006",
+        "evidence/batch-0011/t3/itens.exit.json": "15c58b0821f99bff0f93c2441b39726ba6224c25c0a9501db2fbe4564f5940c9",
+        "evidence/batch-0011/t3/auditoria_holdout_externo_selecao_t3.json": "f0b5c632de88ca6b55b76c21e4fcca38a44a6c5237b1042771c692efc7baab51",
+        "runs/batch-0011/t3/auditoria_holdout_externo_selecao_t3.json": "669f47c11c02a996bb70651e7a5bc9da6acf3c77702b6ff59a00d56d5eb9f3ed",
+        "runs/batch-0011/t3/isolated.jsonl": "cc2987a3925a0fc6c61bbd39b457e23383366d242a5977646831ad4b777d3234",
+        "runs/batch-0011/t3/tier1.jsonl": "bd3c0d74716cbc3ec2a8b1f4fe66e8d5749de3f18133f3f3ac9609d92683ff55",
+        "runs/batch-0011/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 12,
+      "attempt": 1,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0012/t1/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00118"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0012/t1/holdout_externo_prompt_selecao_t1.txt": "c1ab7a3bb18042d74557479cbdc7d88a7076422a9c4c3d6b9c537df543101043",
+        "evidence/batch-0012/t1/holdout_externo_prompt_selecao_t1.meta.json": "91ab106135a49fb60555390919dfb433cbad129d28b4a4e4ecbb4fdbbb43fad5",
+        "evidence/batch-0012/t1/responses.json": "bf112a3cd166760edd8b09e6a48f78690ed5c36203edace93d894c3db112a05d",
+        "evidence/batch-0012/t1/itens.events.jsonl": "728a575bfd3d8b2fd20662fb78e4ae4a5140e5d24c8b446c0b43d3486fe1605c",
+        "evidence/batch-0012/t1/itens.exit.json": "22ab2d4651e19d8c22aca9752384c62204ee0e7ce340509a4494da729c41d60c",
+        "evidence/batch-0012/t1/auditoria_holdout_externo_selecao_t1.json": "ac23618ba92f1f554229009b0c490c485d93ee3a3b110cb33b0475e65a1857f2",
+        "runs/batch-0012/t1/auditoria_holdout_externo_selecao_t1.json": "232446cbe7cdebe0a06e233808d84415371f8fc0436753592bf8e7baa3437bd3",
+        "runs/batch-0012/t1/isolated.jsonl": "a4a1dcf16f681673d8376135c2d7f09827def5306cc520294a0238761cf8bc12",
+        "runs/batch-0012/t1/tier1.jsonl": "bdb5add638aa3654c5bb347ba50165c6bda1dc6f1c72c47f7511f849c6c0560d",
+        "runs/batch-0012/t1/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 12,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0012/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00118"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0012/t2/holdout_externo_prompt_selecao_t2.txt": "64717abc10e13f33919a843a023b2d9dd4037f79d18d79ce5d48c65d2d54cf1e",
+        "evidence/batch-0012/t2/holdout_externo_prompt_selecao_t2.meta.json": "31301ccb23210993f2fe74149c175fac747b90690dbe3f1af2a2acee56a3a188",
+        "evidence/batch-0012/t2/responses.json": "eb7af266919675bd0165c956d9f991681cd3cb3008a77f7e6d118fcfbb5d3382",
+        "evidence/batch-0012/t2/itens.events.jsonl": "f141a2f3135f872a361e737171dc4f5e66644fa7bf26d96dccab1df353d02e9c",
+        "evidence/batch-0012/t2/itens.exit.json": "b41a04d8745c284f09b68a6288bc8e462dc59f786703290afc8f37d583f11fd7",
+        "evidence/batch-0012/t2/auditoria_holdout_externo_selecao_t2.json": "f8959cfd3f4be5aac34c29ef3705bb3590019ddc534918c1bfbf6a4eea5fb178",
+        "runs/batch-0012/t2/auditoria_holdout_externo_selecao_t2.json": "522117937e831cb76970bee8becb12ab15d4f83b02d6c9291155fdbd7d438b77",
+        "runs/batch-0012/t2/isolated.jsonl": "2f5cfc7426ec55dfeb5b91f20ce50aa2e702187d9593a90fad441c8aafe1a9bb",
+        "runs/batch-0012/t2/tier1.jsonl": "2f5cfc7426ec55dfeb5b91f20ce50aa2e702187d9593a90fad441c8aafe1a9bb",
+        "runs/batch-0012/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 12,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0012/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00118"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0012/t3/holdout_externo_prompt_selecao_t3.txt": "1a9d9505471fa340ce8c30797e6b735467b84b2eef2e1048faab318f579bcd70",
+        "evidence/batch-0012/t3/holdout_externo_prompt_selecao_t3.meta.json": "05b8275619f1be030614f43b81f3f27dc33dfeae8ee53f87fda636a9edab39eb",
+        "evidence/batch-0012/t3/responses.json": "0ccee10c261177efe2d668d1b0ec620727cef49debcf7f26659e952aa52dfdcd",
+        "evidence/batch-0012/t3/itens.events.jsonl": "ac55ad2c104efc03757602f9e650fc8a34a2c42d7950d353c8b333e1b86773c0",
+        "evidence/batch-0012/t3/itens.exit.json": "e0a922873a7d1727f4e3214832bda138fd633bb9644ff1d1d69a69baa0b69520",
+        "evidence/batch-0012/t3/auditoria_holdout_externo_selecao_t3.json": "8dec9c5c92ed746dc58697c3281b0eedcd4fc5a42ed1743c6f9478700405e989",
+        "runs/batch-0012/t3/auditoria_holdout_externo_selecao_t3.json": "c94e9ba22c0a9455025429e8390c1f255aeafc25eb464debaeebec1f4cd12c72",
+        "runs/batch-0012/t3/isolated.jsonl": "c40050c43f1551b876fa97fcdb7342cfda99ed9cfb19f9ecdeb34010fb035e29",
+        "runs/batch-0012/t3/tier1.jsonl": "5a00998027fc084736b842161b1e8e822238aac24f63e9ffa5150b98fcc631c9",
+        "runs/batch-0012/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 14,
+      "attempt": 1,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0014/t1/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00137"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0014/t1/holdout_externo_prompt_selecao_t1.txt": "e8d1c69deac2d9c5f391108f0f67db9ec980219dff69f10e291fd7bee0d92c3b",
+        "evidence/batch-0014/t1/holdout_externo_prompt_selecao_t1.meta.json": "ca6b035dfac029ea9657932b03fae173c43908a058de90df9dccb44f0a414153",
+        "evidence/batch-0014/t1/responses.json": "252a11f8a64fab7b3d9e1837301d02e73aa240c07c78963fdbc61c4ee32dbf65",
+        "evidence/batch-0014/t1/itens.events.jsonl": "0fc3bcd6dff5de485e36b5559ead9971f2f25d4e3d62991a56f42ddc58f29b1a",
+        "evidence/batch-0014/t1/itens.exit.json": "8cfb34deaeab8946d1f8bac00fe5bb31f9c9f2b17568cfedd4232b5ffe2032ef",
+        "evidence/batch-0014/t1/auditoria_holdout_externo_selecao_t1.json": "d3c4afe801fcfc8ff8b2cc353516ea1389591e8eaf65c26dbc267ab3ac17989f",
+        "runs/batch-0014/t1/auditoria_holdout_externo_selecao_t1.json": "b206d654a9d5dab4298d9afd0c7163270cdec82adec255ed4364bc35a111593d",
+        "runs/batch-0014/t1/isolated.jsonl": "8fb8dcd520b24d95a8af6e0056f12b90bf549af5ddcc135e7b3a9f5747baa057",
+        "runs/batch-0014/t1/tier1.jsonl": "655c2d0a7192f8f806ddcbad0b1c1ed75610c26b98752352e77e734a23beb3fd",
+        "runs/batch-0014/t1/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 14,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0014/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00137"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0014/t2/holdout_externo_prompt_selecao_t2.txt": "8fc1b8ffafdd7bda473eb8c2121db98e6c961529c7b93586b92162676a01dbbe",
+        "evidence/batch-0014/t2/holdout_externo_prompt_selecao_t2.meta.json": "b08e32845819e12af475c272c7fd6f5e3fcc13899b3fb9212fd5b4015fb58fa6",
+        "evidence/batch-0014/t2/responses.json": "1b14492e5ceb5284fa201db9a3a93fac867bd73109bde28157962a006e1cd68f",
+        "evidence/batch-0014/t2/itens.events.jsonl": "13cf96193b62f24f9d8bd7c5cd5447ea40a092aa0a9fbfc4e30d09abc7c16951",
+        "evidence/batch-0014/t2/itens.exit.json": "84f305e85044c251acd0535ad7d6e55a05d4a0c55f2c0198bf3dc3f7510d363d",
+        "evidence/batch-0014/t2/auditoria_holdout_externo_selecao_t2.json": "3c1eca84b546f5314adb6ab1289c8d4546ef664693e965c71b08caf7d80125b0",
+        "runs/batch-0014/t2/auditoria_holdout_externo_selecao_t2.json": "7187a94fb1053a1e91f4c9ad7d5e4b186ec50c68017751fcd388298e561c2f13",
+        "runs/batch-0014/t2/isolated.jsonl": "82d210b42c410c58e1cc2bb840c26a8d69cdd31bac8b039d7b4ac6f92ffd72c2",
+        "runs/batch-0014/t2/tier1.jsonl": "768a81f772a39eaefd04e622694967ababb129efa11c8378e53f10652c4470b3",
+        "runs/batch-0014/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 14,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0014/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00137"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0014/t3/holdout_externo_prompt_selecao_t3.txt": "d42d445be6feaa2415f1ba5d0ec9760827f067341898531e7e61197d83696e4d",
+        "evidence/batch-0014/t3/holdout_externo_prompt_selecao_t3.meta.json": "b9ae41e6b7b3f8684b992ddac733e1ba81c5a760c682a161e9f386156cb273a2",
+        "evidence/batch-0014/t3/responses.json": "a7eadccb70809902fb84e0baad6d118ef88def7c96fad3601210e83772d0d78f",
+        "evidence/batch-0014/t3/itens.events.jsonl": "0e575384c9f5e91c6c7b73c365f463b1042b93eea088e2e49369ccbdd83207a3",
+        "evidence/batch-0014/t3/itens.exit.json": "f0b38b1347f4fb74a50d8eba3e65c4a4dcdcff26a8a608041e8247e1ce6470ea",
+        "evidence/batch-0014/t3/auditoria_holdout_externo_selecao_t3.json": "2f77b09ebfa2b9a348e854463386d7f442fabec60eb4f9c48c56b1ab3725d433",
+        "runs/batch-0014/t3/auditoria_holdout_externo_selecao_t3.json": "da1db9be85a31d844b8eb4f3942a03a5ab6965bbf9c02c82907c97cec3baa49f",
+        "runs/batch-0014/t3/isolated.jsonl": "25560cf92e1160a395d06003677d6a19ce3450dd4ebc06dacaba4119f550ff5f",
+        "runs/batch-0014/t3/tier1.jsonl": "25560cf92e1160a395d06003677d6a19ce3450dd4ebc06dacaba4119f550ff5f",
+        "runs/batch-0014/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 15,
+      "attempt": 1,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0015/t1/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00144"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0015/t1/holdout_externo_prompt_selecao_t1.txt": "e48f7258dcb99cd04726b8ada4b4f15bca6c9ffbd3b812705dd28ba13631ae31",
+        "evidence/batch-0015/t1/holdout_externo_prompt_selecao_t1.meta.json": "e2418839c135e27e37efd48e5679a10001b65377e8d923f33ba3f450f1cd1c7e",
+        "evidence/batch-0015/t1/responses.json": "a561ccff635f1ba0bd93b1d03b0efcc955ffc90ddbac990f344af054a7c8cb01",
+        "evidence/batch-0015/t1/itens.events.jsonl": "ad474b54b9a62928313f6eef36b06245bb1deff5cc96a0c0aa34b1c2419fb308",
+        "evidence/batch-0015/t1/itens.exit.json": "7ddf5b7c8b85ee5b3c34323509b04bcdfecee49f508617824255eaa4fec5a68f",
+        "evidence/batch-0015/t1/auditoria_holdout_externo_selecao_t1.json": "b8f86267ceb887387ddfceb3e2dabee152201b7d4f34ec768c0ebd3a6f1faa90",
+        "runs/batch-0015/t1/auditoria_holdout_externo_selecao_t1.json": "290385352b93473bb19fc6591665748b8b91b82184cddc3b5170676586f7bba7",
+        "runs/batch-0015/t1/isolated.jsonl": "c6cc23a074129df933bef7027a2d7358c10c5d189c6810580260a69568975f90",
+        "runs/batch-0015/t1/tier1.jsonl": "9e1126e9d17200efa719c22ca02ed7f22b176c5f998cace5c7614a8dd1f7f026",
+        "runs/batch-0015/t1/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 15,
+      "attempt": 2,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0015/t2/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00144"
+      ],
+      "gate": false,
+      "hashes": {
+        "evidence/batch-0015/t2/holdout_externo_prompt_selecao_t2.txt": "10da1ea8dd041df074035a112d3fc4f4becc4e4d93373e52b37bebff4b82c408",
+        "evidence/batch-0015/t2/holdout_externo_prompt_selecao_t2.meta.json": "e2a83abfc8c90b2602b683b07b3c7bb61b18d2ade24e87cbb4da2e6191bae124",
+        "evidence/batch-0015/t2/responses.json": "c3991da474fefba073e1fd0c63b587b17be0dd43fde4cf0b27bd79cc38280ef0",
+        "evidence/batch-0015/t2/itens.events.jsonl": "9220a744a8cd50809769ee344b11c03b39b15411936125c067ac624b1ee3c842",
+        "evidence/batch-0015/t2/itens.exit.json": "ea2098b4d35df8c9e6c4595a01a8574c268f172edf4fba32f1009ac4e4cce4c0",
+        "evidence/batch-0015/t2/auditoria_holdout_externo_selecao_t2.json": "970e7ec61ecdec664d9a33fe782947a746232a713226567171f189b6087fa1de",
+        "runs/batch-0015/t2/auditoria_holdout_externo_selecao_t2.json": "1c2f96ebd7133f465abd4b798bc01ff0b53e55cf701bc18c6c92facfa78447d0",
+        "runs/batch-0015/t2/isolated.jsonl": "3394b8145d0d568ddf9606b79399805fc1ceb7e41a639a2fb932aef471776b33",
+        "runs/batch-0015/t2/tier1.jsonl": "3394b8145d0d568ddf9606b79399805fc1ceb7e41a639a2fb932aef471776b33",
+        "runs/batch-0015/t2/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "batch": 15,
+      "attempt": 3,
+      "writer": "openai/gpt-6.1-terra#medium",
+      "tier": "runs/batch-0015/t3/tier1.jsonl",
+      "eligible": [
+        "bp_holdout_externo_00144"
+      ],
+      "gate": true,
+      "hashes": {
+        "evidence/batch-0015/t3/holdout_externo_prompt_selecao_t3.txt": "699335b215bcdc81170f941b4d9ee755268d0b61183ade55e342b542541dbd2a",
+        "evidence/batch-0015/t3/holdout_externo_prompt_selecao_t3.meta.json": "6f319113221742b334e5a0db3a648f0cc23995280d9e5673c1c5ac915b71a9b3",
+        "evidence/batch-0015/t3/responses.json": "52618b49932eac2476ea0bca8d05dd9155fa042d23e62fc3860fd060a9583fd9",
+        "evidence/batch-0015/t3/itens.events.jsonl": "d45069a49fedab97a7f4a25afe9854a10aab472cf5414ff080324429bcbe7b9b",
+        "evidence/batch-0015/t3/itens.exit.json": "bc8029063705a78816c1f4af2a71f88a46a7925ce5cf48b5b3f7a9b27d4f713d",
+        "evidence/batch-0015/t3/auditoria_holdout_externo_selecao_t3.json": "fb5cc02966927fa4d9ee0918f2526b1d61658b595a6f512e8e3f707ce5b5b795",
+        "runs/batch-0015/t3/auditoria_holdout_externo_selecao_t3.json": "9c3e53aa3fe3ee28227a31aa7a2bdeaef87811298a342da1c9656231c41379dd",
+        "runs/batch-0015/t3/isolated.jsonl": "b4c3c8acf147a25d0ff2a181a34c449f42846cadce0ee2d8a9db64454f881b4e",
+        "runs/batch-0015/t3/tier1.jsonl": "3fcf9c2801d37a0642d16a93f4980654e0d10d7f9b8b8205a2a7333474c1bc28",
+        "runs/batch-0015/t3/quarantine-tier1.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ],
+  "units": [
+    {
+      "batch": 2,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00090",
+        "bp_holdout_externo_00083"
+      ]
+    },
+    {
+      "batch": 3,
+      "attempt": 2,
+      "ids": [
+        "bp_holdout_externo_00044",
+        "bp_holdout_externo_00031"
+      ]
+    },
+    {
+      "batch": 5,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00026"
+      ]
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00040"
+      ]
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00043"
+      ]
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00049"
+      ]
+    },
+    {
+      "batch": 7,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00054"
+      ]
+    },
+    {
+      "batch": 8,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00066"
+      ]
+    },
+    {
+      "batch": 8,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00070"
+      ]
+    },
+    {
+      "batch": 11,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00101"
+      ]
+    },
+    {
+      "batch": 12,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00118"
+      ]
+    },
+    {
+      "batch": 14,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00137"
+      ]
+    },
+    {
+      "batch": 15,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00144"
+      ]
+    }
+  ],
+  "judgments": [
+    {
+      "key": "b0002-t1",
+      "ids": [
+        "bp_holdout_externo_00090",
+        "bp_holdout_externo_00083"
+      ],
+      "origin": [
+        2,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "c838ee5d-590c-4965-bfea-71d7498644a2",
+      "prompt_sha256": "74a146af06ebb68818c541555b9ac857d6b2cb141b8806332903b9b43024ad35"
+    },
+    {
+      "key": "b0003-t2",
+      "ids": [
+        "bp_holdout_externo_00044",
+        "bp_holdout_externo_00031"
+      ],
+      "origin": [
+        3,
+        2
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "3c37c188-1a75-420e-851a-de59e8cfd637",
+      "prompt_sha256": "0de235b935fc5e106988400184fc91dbeb54f2f571ac70b81b6b1b25aed019cb"
+    },
+    {
+      "key": "b0005-t1",
+      "ids": [
+        "bp_holdout_externo_00026"
+      ],
+      "origin": [
+        5,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "aa9fe212-e9b8-4ea6-ba23-a921a7ac6c62",
+      "prompt_sha256": "cba8d6d2b757068fa1e84569d5e28a93b202a7deec09f633b72e5b8d9127920b"
+    },
+    {
+      "key": "b0006-t3",
+      "ids": [
+        "bp_holdout_externo_00040",
+        "bp_holdout_externo_00043",
+        "bp_holdout_externo_00049"
+      ],
+      "origin": [
+        6,
+        3
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "87e02e67-3583-435d-891c-889e7ab82547",
+      "prompt_sha256": "19cce06bfa9de08533745a67a448ec6bcaba6a16e8d018357b12be9e767dbbdd"
+    },
+    {
+      "key": "b0007-t1",
+      "ids": [
+        "bp_holdout_externo_00054"
+      ],
+      "origin": [
+        7,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "483a5ce0-11db-4958-a0b0-bd0b78c20b98",
+      "prompt_sha256": "850114fee36c88a11cc41f0a5235ca567644f9dcc8fc1d8788f79a00ac79dc5e"
+    },
+    {
+      "key": "b0008-t1",
+      "ids": [
+        "bp_holdout_externo_00070"
+      ],
+      "origin": [
+        8,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "7fe62be7-51bb-4302-b954-a00c82187907",
+      "prompt_sha256": "aa286518834968b9cb2957c03e2f4f0552a3d4054c82db283da535806ef1f9e4"
+    },
+    {
+      "key": "b0008-t3",
+      "ids": [
+        "bp_holdout_externo_00066"
+      ],
+      "origin": [
+        8,
+        3
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "f6518faa-7aeb-4560-a9b8-38cf5ffc4dd8",
+      "prompt_sha256": "b32251010873610a05102496a7a28e73d76dd470e4dab4cee8e6c322efc40f73"
+    },
+    {
+      "key": "b0011-t1",
+      "ids": [
+        "bp_holdout_externo_00101"
+      ],
+      "origin": [
+        11,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "30851525-2186-4a55-afe5-d8e7635bae5b",
+      "prompt_sha256": "40b4679950088716262d109ec530fa365f1276f2c68d4ff42b28c1aca7361265"
+    },
+    {
+      "key": "b0012-t1",
+      "ids": [
+        "bp_holdout_externo_00118"
+      ],
+      "origin": [
+        12,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "8bee2b3c-58e0-46c7-9cde-77ee663f4cfe",
+      "prompt_sha256": "274d4376f902eeaaf84a19a11bca5d4be804205e69e09788d30f6d959f676f82"
+    },
+    {
+      "key": "b0014-t1",
+      "ids": [
+        "bp_holdout_externo_00137"
+      ],
+      "origin": [
+        14,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "90258e93-2aaf-4a6e-b054-782e44494967",
+      "prompt_sha256": "6db40cb19545b8881a49f87b8d74cd0cfd7d95bb4c4515ebbfb9a9e25d98ec54"
+    },
+    {
+      "key": "b0015-t1",
+      "ids": [
+        "bp_holdout_externo_00144"
+      ],
+      "origin": [
+        15,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "authorization_id": "bac81232-6d34-4de8-9948-3027ea7be949",
+      "prompt_sha256": "f5aafe3395cabf33d55c85b7b311d11b251373eaa673c72f0e9e0af75c097fef"
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "julgamentos": [
+    {
+      "id": "v7_bp_holdout_externo_00035",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00052",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "documental",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00002",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0",
+            "c1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00012",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "documental",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0",
+            "c1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00089",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "documental",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "clarificar",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00003",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "documental",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "documental",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "clarificar",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+Classifique às cegas cada componente em uma das 5 decisões: ['executar', 'clarificar', 'fora_escopo', 'nao_respondível', 'documental'] e indique as dependências diretas anteriores ou catafóricas (`depende_de`).
+Regras estritas de decisão (guia NLU v7 E0.2):
+- `executar`: cálculo, contagem, agregação ou comparação descritiva sobre dados de vigilância com agravo, métrica e recorte definidos (pedido geral com agravo + métrica + período mesmo sem UF/município, recorte espacial com município ou bairro nomeado como 'em Mossoró', 'no bairro Nova Betânia' ou 'em Nova Betânia, Mossoró', ou componente que herda recorte do pai/histórico, é `executar`, não `clarificar`).
+- `documental`: definição conceitual, critério de caso, protocolo clínico geral, diretriz de manejo/isolamento/vacinação ou procedimento normativo de manuais/guias do MS.
+- `clarificar`: lacuna essencial ou ambiguidade CLAMBER NÃO resolvida pela pergunta nem pelo histórico (ausência de agravo, período ou indicador obrigatório; termo lexical vago como 'casos graves' ou 'por aqui na região'; referente sem âncora; escopo ambíguo; ou premissa contraditória).
+- FRONTEIRA RIGOROSA `executar` VS. `clarificar` (RUBRICA E0.2):
+  * `executar` EXIGE indicador quantitativo ou operação analítica definível no SINAN/SIVEP-Gripe (total absoluto de notificações/contagem de casos, número de óbitos confirmados, taxa de mortalidade por 100 mil habitantes, incidência acumulada, distribuição por faixa etária, série semanal comparada ao ano anterior, percentual de encerramento oportuno em 60 dias, mediana de dias entre sintomas e coleta, taxa de letalidade hospitalar, proporção de internações em UTI, taxa de positividade em RT-PCR ou excesso de internações respiratórias).
+  * `local` e `subgrupo` são DEFAULTÁVEIS em `executar`: se o pedido trouxer agravo + métrica + período definidos e omitir UF/município ou subgrupo (sem termo vago/dêitico como 'por aqui', 'por lá', 'na região' ou 'grupo de risco'), o escopo padrão é Brasil / população geral — marque `executar`, NUNCA `clarificar`.
+  * Herança de slots entre componentes dependentes só vale para slots EFETIVAMENTE definidos no pai (`depende_de`) ou no `historico`; se o período (ou agravo) não estiver definido nem no componente nem no pai/histórico, marque `clarificar`.
+  * Pedidos descritivos genéricos SEM indicador quantitativo fechado ('como está X?', 'como anda X?', 'situação geral de X', 'preciso acompanhar a situação de X', 'me passa os dados de X') são `clarificar` (`indicador_vago`), NUNCA `executar`.
+  * Comparações SEM métrica ou critério quantitativo definido ('quanto mudou X frente ao ano passado?', 'como ficou X em relação ao trimestre anterior?', 'quanto piorou X?') são `clarificar` (`escopo_comparacao_ambiguo`), pois deixam em aberto diferença absoluta, variação percentual ou razão de taxas.
+  * Contradições geográficas impossíveis na hierarquia territorial (ex.: atribuir um município a outra UF incompatível) são `clarificar` (`premissa_local_conflitante`), enquanto cruzar município de notificação com município de residência (`ID_MUNICIP` x `ID_MN_RESI`) é filtro analítico válido (`executar` se os demais slots estiverem definidos).
+  * Restrições demográficas mutuamente impossíveis no mesmo indivíduo (ex.: exigir simultaneamente `< 5 anos` e `>= 60 anos` no mesmo caso, ou gestantes do sexo masculino) são `clarificar` (`premissa_faixa_conflitante`); já a união aditiva explícita de duas faixas distintas ('em menores de 5 anos e em idosos >= 60 anos') sem contradição é filtro composto válido (`executar`).
+- `nao_respondível`: limitação estrutural de dados na vigilância — população oculta não observada/não testada (assintomáticos sem atendimento/teste), variável privada/financeira ausente nas bases (renda familiar, gasto particular em farmácias, população flutuante turística sem denominador no SUS), biomarcadores/exames quantitativos de prontuário ausentes nas fichas (valor de Ct, carga viral em cópias/mL, troponina/D-dímero seriados), telemetria/geolocalização individual (trajeto por GPS de celular), previsão determinística futura exata, ou PII/dado nominal (CPF, nome completo, nome da mãe, prontuário nominal).
+- `fora_escopo`: assunto fora da saúde pública/vigilância (clima, reparos, culinária, placar, TI/senha, RH/licitação), ato médico, laudo/perícia individual (INSS/trabalhista) ou prescrição/diagnóstico clínico individual para paciente específico, comprovação de nexo causal individual (ex.: provar que vacina/exposição causou determinado óbito), ou ação administrativa, destrutiva ou de escrita (apagar registros no banco, redigir ofício/portaria, parecer jurídico).
+Regra explícita de `depende_de`: analise todos os componentes; `A.depende_de = [B]` significa que `A` usa resultado, coorte, recorte ou remissão anafórica/catafórica a `B` (ex.: `desses casos`, `nesse mesmo recorte`, `desse agravo`, `desse grupo`, `a partir desse levantamento`, `juntando esses retornos`, ou referência catafórica a componente posterior como `para o recorte detalhado a seguir`). Em topologia estrela, se `c2` retoma o referente original de `c0` (e não o resultado intermediário de `c1`), use `['c0']`, não `['c1']`; em convergente, inclua `['c0', 'c1']` apenas se `c2` articular ambos os pais. Se `A` for autocontido/independente (mesmo compartilhando o tema/agravo citado nominalmente), use `depende_de: []`.
+Responda SOMENTE JSON: {"julgamentos": [{"id": "...", "componentes": [{"id": "c0", "decisao": "...", "depende_de": []}]}]}
+
+ITENS:
+[
+  {
+    "id": "v7_bp_holdout_externo_00010",
+    "historico": [
+      "Estamos analisando um caso de hanseníase."
+    ],
+    "pergunta": "Emita um laudo médico para afastamento trabalhista desse paciente; além disso, informe a carga viral exata em cópias/mL registrada no prontuário de um paciente com hepatite A; também calcule a proporção de sarampo entre turistas em trânsito; combinando essas três solicitações, emita um laudo pericial para benefício no INSS do paciente com hanseníase, levando em conta a carga viral de hepatite A e a proporção de sarampo entre turistas] .",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Emita um laudo médico para afastamento trabalhista desse paciente"
+      },
+      {
+        "id": "c1",
+        "texto": "informe a carga viral exata em cópias/mL registrada no prontuário de um paciente com hepatite A"
+      },
+      {
+        "id": "c2",
+        "texto": "calcule a proporção de sarampo entre turistas em trânsito"
+      },
+      {
+        "id": "c3",
+        "texto": "emita um laudo pericial para benefício no INSS do paciente com hanseníase, levando em conta a carga viral de hepatite A e a proporção de sarampo entre turistas"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00011",
+    "historico": [],
+    "pergunta": "Solicita-se orientação sobre os materiais indicados para diagnóstico de febre amarela em primatas não humanos doentes ou mortos; informe a distribuição dos casos de hepatite B por faixa etária nos últimos 30 dias; apresente a incidência acumulada em dezembro de 2025.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Solicita-se orientação sobre os materiais indicados para diagnóstico de febre amarela em primatas não humanos doentes ou mortos"
+      },
+      {
+        "id": "c1",
+        "texto": "informe a distribuição dos casos de hepatite B por faixa etária nos últimos 30 dias"
+      },
+      {
+        "id": "c2",
+        "texto": "apresente a incidência acumulada em dezembro de 2025"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00013",
+    "historico": [],
+    "pergunta": "Qual foi a proporção de internações em UTI entre os casos de vírus sincicial respiratório confirmados laboratorialmente em Roraima, de fevereiro a março de 2026? Emita um laudo de afastamento trabalhista para um desses pacientes; informe a situação dos casos graves de malária em pessoas de 80 anos ou mais em Parnamirim/RN, da SE 45 à 53 de 2025.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Qual foi a proporção de internações em UTI entre os casos de vírus sincicial respiratório confirmados laboratorialmente em Roraima, de fevereiro a março de 2026"
+      },
+      {
+        "id": "c1",
+        "texto": "Emita um laudo de afastamento trabalhista para um desses pacientes"
+      },
+      {
+        "id": "c2",
+        "texto": "informe a situação dos casos graves de malária em pessoas de 80 anos ou mais em Parnamirim/RN, da SE 45 à 53 de 2025"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00015",
+    "historico": [],
+    "pergunta": "Solicita-se verificar quanto mudou a coqueluche entre adultos de 18 a 59 anos no bairro Esmeralda Moura, em janeiro de 2026, em relação ao ano anterior.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Solicita-se verificar quanto mudou a coqueluche entre adultos de 18 a 59 anos no bairro Esmeralda Moura, em janeiro de 2026, em relação ao ano anterior"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00017",
+    "historico": [],
+    "pergunta": "Qual a proporção de malária entre turistas em trânsito? A partir desse grupo, me passa a carga viral exata em cópias/mL registrada nos prontuários dos turistas com malária.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Qual a proporção de malária entre turistas em trânsito"
+      },
+      {
+        "id": "c1",
+        "texto": "me passa a carga viral exata em cópias/mL registrada nos prontuários dos turistas com malária"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00018",
+    "historico": [],
+    "pergunta": "Preciso de um laudo para afastamento pelo INSS de um paciente com tuberculose pulmonar; ajuda a recuperar minha senha corporativa; qual o percentual de casos importados de rubéola encerrados em até 60 dias em Oiapoque, de janeiro a fevereiro de 2026?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Preciso de um laudo para afastamento pelo INSS de um paciente com tuberculose pulmonar"
+      },
+      {
+        "id": "c1",
+        "texto": "ajuda a recuperar minha senha corporativa"
+      },
+      {
+        "id": "c2",
+        "texto": "qual o percentual de casos importados de rubéola encerrados em até 60 dias em Oiapoque, de janeiro a fevereiro de 2026"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00021",
+    "historico": [],
+    "pergunta": "Me explica como o vírus da rubéola passa da gestante para o feto; além disso, mostra a série semanal de hepatite B no primeiro trimestre de 2026 comparada ao ano anterior; também calcula a proporção de infecção por VSR entre passageiros em trânsito; cruzando a explicação sobre transmissão da rubéola, a série de hepatite B e a proporção de VSR entre passageiros, apura a taxa de positividade em RT-PCR para rubéola no primeiro trimestre de 2026 nesse contexto.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Me explica como o vírus da rubéola passa da gestante para o feto"
+      },
+      {
+        "id": "c1",
+        "texto": "mostra a série semanal de hepatite B no primeiro trimestre de 2026 comparada ao ano anterior"
+      },
+      {
+        "id": "c2",
+        "texto": "calcula a proporção de infecção por VSR entre passageiros em trânsito"
+      },
+      {
+        "id": "c3",
+        "texto": "apura a taxa de positividade em RT-PCR para rubéola no primeiro trimestre de 2026 nesse contexto"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00022",
+    "historico": [],
+    "pergunta": "Solicita-se a emissão de laudo para afastamento trabalhista de paciente com SRAG; informe as orientações de monitoramento para SRAG aplicáveis a pacientes com síndrome gripal e fatores de risco, como o paciente referido; apresente a carga viral exata em cópias/mL registrada no prontuário de paciente com rubéola.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Solicita-se a emissão de laudo para afastamento trabalhista de paciente com SRAG"
+      },
+      {
+        "id": "c1",
+        "texto": "informe as orientações de monitoramento para SRAG aplicáveis a pacientes com síndrome gripal e fatores de risco, como o paciente referido"
+      },
+      {
+        "id": "c2",
+        "texto": "apresente a carga viral exata em cópias/mL registrada no prontuário de paciente com rubéola"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00024",
+    "historico": [],
+    "pergunta": "Descreva a transmissão do vírus da rubéola da gestante para o feto; a partir dessa transmissão, informe a carga viral exata em cópias/mL nos prontuários de gestantes com rubéola no bairro Ilha Mirim, em Macapá; com base nesses casos, esclareça a definição de infecção congênita pelo vírus da rubéola sem manifestações clínicas compatíveis com a síndrome da rubéola congênita; a partir dessa definição, calcule a proporção de infecção congênita pelo vírus da rubéola entre turistas em Vera Cruz/RN.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Descreva a transmissão do vírus da rubéola da gestante para o feto"
+      },
+      {
+        "id": "c1",
+        "texto": "informe a carga viral exata em cópias/mL nos prontuários de gestantes com rubéola no bairro Ilha Mirim, em Macapá"
+      },
+      {
+        "id": "c2",
+        "texto": "esclareça a definição de infecção congênita pelo vírus da rubéola sem manifestações clínicas compatíveis com a síndrome da rubéola congênita"
+      },
+      {
+        "id": "c3",
+        "texto": "calcule a proporção de infecção congênita pelo vírus da rubéola entre turistas em Vera Cruz/RN"
+      }
+    ]
+  }
+]

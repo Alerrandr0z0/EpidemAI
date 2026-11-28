@@ -1,0 +1,63 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 3,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0012",
+  "prompt_file": "/tmp/opencode/epidemai-reconciliacao.is9VOw/holdout_externo/batch-0012/t3/holdout_externo_prompt_selecao_t3.txt",
+  "prompt_sha256": "1a9d9505471fa340ce8c30797e6b735467b84b2eef2e1048faab318f579bcd70",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-reconciliacao.is9VOw/holdout_externo/batch-0012/t3/responses.json",
+  "response_sha256": "0ccee10c261177efe2d668d1b0ec620727cef49debcf7f26659e952aa52dfdcd",
+  "n_esperados": 3,
+  "n_aprovados": 2,
+  "taxa_aprovacao": 0.6666666666666666,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 2
+    },
+    "rejeicoes": {
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes_qualidade": {
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 1
+    },
+    "orfaos_par": {
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "formal_institucional": 0.0,
+      "indireto_eliptico_historico": 0.5
+    },
+    "taxas_suavizadas": {
+      "formal_institucional": 0.25,
+      "indireto_eliptico_historico": 0.5
+    },
+    "razao_max_min_estilo": 2.0,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "indireto_eliptico_historico": {
+        "CONECTIVO_EXPLICITO_AUSENTE": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00115",
+    "bp_holdout_externo_00117"
+  ],
+  "rejeitados_detalhe": {
+    "bp_holdout_externo_00118": "CONECTIVO_EXPLICITO_AUSENTE"
+  },
+  "auditado_em": "2026-11-27T17:50:52.670595+00:00"
+}

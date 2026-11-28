@@ -1,0 +1,73 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "diagnostico-5f9186e",
+  "prompt_file": "/tmp/opencode/holdout-connectives.kkXDAq/evidence/batch-0011/t2/holdout_externo_prompt_selecao_t2.txt",
+  "prompt_sha256": "b436ca348c2de4809f4e299759a3f03f1dbd3ebbd55c353ba9337ddcaaf090b2",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/holdout-connectives.kkXDAq/evidence/batch-0011/t2/responses.json",
+  "response_sha256": "a1eebbeaff267c1115fd3cb40bc3142c8fe00132b31e70ca8fa0fee875abf389",
+  "n_esperados": 4,
+  "n_aprovados": 2,
+  "taxa_aprovacao": 0.5,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "coloquial_tecnico": 2,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes": {
+      "coloquial_tecnico": 1,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 0
+    },
+    "rejeicoes_qualidade": {
+      "coloquial_tecnico": 1,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 0
+    },
+    "orfaos_par": {
+      "coloquial_tecnico": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "coloquial_tecnico": 0.5,
+      "formal_institucional": 1.0,
+      "indireto_eliptico_historico": 0.0
+    },
+    "taxas_suavizadas": {
+      "coloquial_tecnico": 0.5,
+      "formal_institucional": 0.75,
+      "indireto_eliptico_historico": 0.25
+    },
+    "razao_max_min_estilo": 3.0,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "formal_institucional": {
+        "MARCA_MASCARAMENTO_PII": 1
+      },
+      "coloquial_tecnico": {
+        "MARCA_MASCARAMENTO_PII": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00101",
+    "bp_holdout_externo_00105"
+  ],
+  "rejeitados_detalhe": {
+    "bp_holdout_externo_00099": "MARCA_MASCARAMENTO_PII",
+    "bp_holdout_externo_00103": "MARCA_MASCARAMENTO_PII"
+  },
+  "auditado_em": "2026-11-28T00:20:22.867000+00:00"
+}

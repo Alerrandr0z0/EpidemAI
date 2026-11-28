@@ -1,0 +1,71 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 3,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0006",
+  "prompt_file": "/tmp/opencode/epidemai-reconciliacao.is9VOw/holdout_externo/batch-0006/t3/holdout_externo_prompt_selecao_t3.txt",
+  "prompt_sha256": "d8dcab5b0bd51a1f3563c0be99a3e7c6fd8ed023c9a63ce921bd3ce6dc99ed1c",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-reconciliacao.is9VOw/holdout_externo/batch-0006/t3/responses.json",
+  "response_sha256": "edabf117981cbadd96a4a33b3cb9265b0b7e719637c97b4f22d40c2af7342a64",
+  "n_esperados": 5,
+  "n_aprovados": 2,
+  "taxa_aprovacao": 0.4,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 1,
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 3
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 3
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 3
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 0.0,
+      "formal_institucional": 0.0,
+      "indireto_eliptico_historico": 1.0
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.25,
+      "formal_institucional": 0.25,
+      "indireto_eliptico_historico": 0.875
+    },
+    "razao_max_min_estilo": 3.5,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "indireto_eliptico_historico": {
+        "CONECTIVO_EXPLICITO_AUSENTE": 3
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00039",
+    "bp_holdout_externo_00046"
+  ],
+  "rejeitados_detalhe": {
+    "bp_holdout_externo_00040": "CONECTIVO_EXPLICITO_AUSENTE",
+    "bp_holdout_externo_00043": "CONECTIVO_EXPLICITO_AUSENTE",
+    "bp_holdout_externo_00049": "CONECTIVO_EXPLICITO_AUSENTE"
+  },
+  "auditado_em": "2026-11-27T17:48:07.667701+00:00"
+}

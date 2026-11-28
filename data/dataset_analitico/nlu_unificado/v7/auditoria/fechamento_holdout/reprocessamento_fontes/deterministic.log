@@ -1,0 +1,228 @@
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (10/10) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 0, 'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0002/t1/isolated.jsonl (10 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0002/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 2, "attempt": "t1", "all_connective": {"bp_holdout_externo_00090": "PASS", "bp_holdout_externo_00083": "PASS"}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": true, "old_n": 8, "new_n": 10, "approved": ["bp_holdout_externo_00083", "bp_holdout_externo_00090"], "old_reasons": {"bp_holdout_externo_00083": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00090": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00083": "APROVADO", "bp_holdout_externo_00090": "APROVADO"}, "complete_units": [["bp_holdout_externo_00090", "bp_holdout_externo_00083"]]}
+=== Processamento holdout_externo (selecao) t2 (2 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (2/2) | passou_gate=True
+rejeicoes_por_estilo={'coloquial_tecnico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0002/t2/isolated.jsonl (2 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0002/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 2, "attempt": "t2", "all_connective": {"bp_holdout_externo_00090": "PASS", "bp_holdout_externo_00083": "PASS"}, "targeted": 2, "snapshot": true, "old_gate": false, "gate": true, "old_n": 0, "new_n": 2, "approved": ["bp_holdout_externo_00083", "bp_holdout_externo_00090"], "old_reasons": {"bp_holdout_externo_00083": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00090": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00083": "APROVADO", "bp_holdout_externo_00090": "APROVADO"}, "complete_units": [["bp_holdout_externo_00090", "bp_holdout_externo_00083"]]}
+{"batch": 2, "attempt": "t3", "excluded": "orientação externa/adicional"}
+=== Processamento holdout_externo (selecao) t4 (2 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (2/2) | passou_gate=True
+rejeicoes_por_estilo={'coloquial_tecnico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0002/t4/isolated.jsonl (2 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0002/t4/auditoria_holdout_externo_selecao_t4.json
+{"batch": 2, "attempt": "t4", "all_connective": {"bp_holdout_externo_00090": "PASS", "bp_holdout_externo_00083": "PASS"}, "targeted": 2, "snapshot": false, "old_gate": false, "gate": true, "old_n": 0, "new_n": 2, "approved": ["bp_holdout_externo_00083", "bp_holdout_externo_00090"], "old_reasons": {"bp_holdout_externo_00083": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00090": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00083": "APROVADO", "bp_holdout_externo_00090": "APROVADO"}, "complete_units": [["bp_holdout_externo_00090", "bp_holdout_externo_00083"]]}
+{"batch": 2, "attempt": "t5", "excluded": "artefato ausente/inválido: itens.exit.json"}
+{"batch": 2, "attempt": "t6", "excluded": "'writer'"}
+=== Processamento holdout_externo (selecao) t7 (2 BPs, model=openai/gpt-6.1-sol#low) ===
+taxa_aprovacao=100.0% (2/2) | passou_gate=True
+rejeicoes_por_estilo={'coloquial_tecnico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0002/t7/isolated.jsonl (2 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0002/t7/auditoria_holdout_externo_selecao_t7.json
+{"batch": 2, "attempt": "t7", "all_connective": {}, "targeted": 2, "snapshot": false, "old_gate": true, "gate": true, "old_n": 2, "new_n": 2, "approved": ["bp_holdout_externo_00083", "bp_holdout_externo_00090"], "old_reasons": {"bp_holdout_externo_00083": "APROVADO", "bp_holdout_externo_00090": "APROVADO"}, "reasons": {"bp_holdout_externo_00083": "APROVADO", "bp_holdout_externo_00090": "APROVADO"}, "complete_units": [["bp_holdout_externo_00090", "bp_holdout_externo_00083"]]}
+{"batch": 3, "attempt": "t1", "excluded": "artefato ausente/inválido: itens.exit.json"}
+=== Processamento holdout_externo (selecao) t2 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=60.0% (6/10) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 2, 'formal_institucional': 0, 'indireto_eliptico_historico': 2}
+  REJEITADO bp_holdout_externo_00001: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00051: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00000: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00023: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0003/t2/isolated.jsonl (6 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0003/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 3, "attempt": "t2", "all_connective": {"bp_holdout_externo_00044": "PASS"}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": false, "old_n": 4, "new_n": 6, "approved": ["bp_holdout_externo_00031", "bp_holdout_externo_00044"], "old_reasons": {"bp_holdout_externo_00031": "PAR_MINIMO_INCOMPLETO", "bp_holdout_externo_00044": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00031": "APROVADO", "bp_holdout_externo_00044": "APROVADO"}, "complete_units": [["bp_holdout_externo_00044", "bp_holdout_externo_00031"]]}
+=== Processamento holdout_externo (selecao) t3 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=60.0% (6/10) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 2, 'formal_institucional': 0, 'indireto_eliptico_historico': 2}
+  REJEITADO bp_holdout_externo_00001: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00051: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00000: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00023: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0003/t3/isolated.jsonl (6 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0003/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 3, "attempt": "t3", "all_connective": {"bp_holdout_externo_00044": "PASS", "bp_holdout_externo_00031": "PASS"}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": false, "old_n": 4, "new_n": 6, "approved": ["bp_holdout_externo_00031", "bp_holdout_externo_00044"], "old_reasons": {"bp_holdout_externo_00031": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00044": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00031": "APROVADO", "bp_holdout_externo_00044": "APROVADO"}, "complete_units": [["bp_holdout_externo_00044", "bp_holdout_externo_00031"]]}
+{"batch": 3, "attempt": "t4", "excluded": "orientação externa/adicional"}
+=== Processamento holdout_externo (selecao) t5 (6 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (6/6) | passou_gate=True
+rejeicoes_por_estilo={'coloquial_tecnico': 0, 'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0003/t5/isolated.jsonl (6 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0003/t5/auditoria_holdout_externo_selecao_t5.json
+{"batch": 3, "attempt": "t5", "all_connective": {"bp_holdout_externo_00044": "PASS", "bp_holdout_externo_00031": "PASS"}, "targeted": 6, "snapshot": false, "old_gate": false, "gate": true, "old_n": 4, "new_n": 6, "approved": ["bp_holdout_externo_00031", "bp_holdout_externo_00044"], "old_reasons": {"bp_holdout_externo_00031": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00044": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00031": "APROVADO", "bp_holdout_externo_00044": "APROVADO"}, "complete_units": [["bp_holdout_externo_00044", "bp_holdout_externo_00031"]]}
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (10/10) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 0, 'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0005/t1/isolated.jsonl (10 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0005/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 5, "attempt": "t1", "all_connective": {"bp_holdout_externo_00026": "PASS"}, "targeted": 10, "snapshot": true, "old_gate": true, "gate": true, "old_n": 9, "new_n": 10, "approved": ["bp_holdout_externo_00026"], "old_reasons": {"bp_holdout_externo_00026": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00026": "APROVADO"}, "complete_units": [["bp_holdout_externo_00026"]]}
+=== Processamento holdout_externo (selecao) t2 (1 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (1/1) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0005/t2/isolated.jsonl (1 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0005/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 5, "attempt": "t2", "all_connective": {"bp_holdout_externo_00026": "PASS"}, "targeted": 1, "snapshot": true, "old_gate": false, "gate": true, "old_n": 0, "new_n": 1, "approved": ["bp_holdout_externo_00026"], "old_reasons": {"bp_holdout_externo_00026": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00026": "APROVADO"}, "complete_units": [["bp_holdout_externo_00026"]]}
+=== Processamento holdout_externo (selecao) t3 (1 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (1/1) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0005/t3/isolated.jsonl (1 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0005/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 5, "attempt": "t3", "all_connective": {"bp_holdout_externo_00026": "PASS"}, "targeted": 1, "snapshot": false, "old_gate": false, "gate": true, "old_n": 0, "new_n": 1, "approved": ["bp_holdout_externo_00026"], "old_reasons": {"bp_holdout_externo_00026": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00026": "APROVADO"}, "complete_units": [["bp_holdout_externo_00026"]]}
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=50.0% (5/10) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 1, 'coloquial_tecnico': 0, 'formal_institucional': 1, 'indireto_eliptico_historico': 3}
+  REJEITADO bp_holdout_externo_00039: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00040: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00043: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00046: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00049: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0006/t1/isolated.jsonl (5 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0006/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 6, "attempt": "t1", "all_connective": {"bp_holdout_externo_00040": "MARCA_MASCARAMENTO_PII", "bp_holdout_externo_00043": "MARCA_MASCARAMENTO_PII", "bp_holdout_externo_00049": "MARCA_MASCARAMENTO_PII"}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": false, "old_n": 5, "new_n": 5, "approved": [], "old_reasons": {"bp_holdout_externo_00040": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00043": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00049": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00040": "MARCA_MASCARAMENTO_PII", "bp_holdout_externo_00043": "MARCA_MASCARAMENTO_PII", "bp_holdout_externo_00049": "MARCA_MASCARAMENTO_PII"}, "complete_units": []}
+=== Processamento holdout_externo (selecao) t2 (6 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=16.7% (1/6) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 1, 'formal_institucional': 1, 'indireto_eliptico_historico': 3}
+  REJEITADO bp_holdout_externo_00039: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00040: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00043: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00046: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00049: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0006/t2/isolated.jsonl (1 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0006/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 6, "attempt": "t2", "all_connective": {}, "targeted": 6, "snapshot": true, "old_gate": false, "gate": false, "old_n": 1, "new_n": 1, "approved": [], "old_reasons": {"bp_holdout_externo_00040": "SLOT_PERIODO_AUSENTE_TEXTO", "bp_holdout_externo_00043": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT", "bp_holdout_externo_00049": "SLOT_PERIODO_AUSENTE_TEXTO"}, "reasons": {"bp_holdout_externo_00040": "MARCA_MASCARAMENTO_PII", "bp_holdout_externo_00043": "MARCA_MASCARAMENTO_PII", "bp_holdout_externo_00049": "MARCA_MASCARAMENTO_PII"}, "complete_units": []}
+=== Processamento holdout_externo (selecao) t3 (5 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (5/5) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0006/t3/isolated.jsonl (5 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0006/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 6, "attempt": "t3", "all_connective": {"bp_holdout_externo_00040": "PASS", "bp_holdout_externo_00043": "PASS", "bp_holdout_externo_00049": "PASS"}, "targeted": 5, "snapshot": false, "old_gate": false, "gate": true, "old_n": 2, "new_n": 5, "approved": ["bp_holdout_externo_00040", "bp_holdout_externo_00043", "bp_holdout_externo_00049"], "old_reasons": {"bp_holdout_externo_00040": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00043": "CONECTIVO_EXPLICITO_AUSENTE", "bp_holdout_externo_00049": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00040": "APROVADO", "bp_holdout_externo_00043": "APROVADO", "bp_holdout_externo_00049": "APROVADO"}, "complete_units": [["bp_holdout_externo_00040"], ["bp_holdout_externo_00043"], ["bp_holdout_externo_00049"]]}
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=90.0% (9/10) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 0, 'formal_institucional': 1, 'indireto_eliptico_historico': 0}
+  REJEITADO bp_holdout_externo_00057: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0007/t1/isolated.jsonl (9 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0007/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 7, "attempt": "t1", "all_connective": {"bp_holdout_externo_00054": "PASS", "bp_holdout_externo_00056": "PASS", "bp_holdout_externo_00059": "PASS", "bp_holdout_externo_00060": "PASS"}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": true, "old_n": 5, "new_n": 9, "approved": ["bp_holdout_externo_00054"], "old_reasons": {"bp_holdout_externo_00054": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00054": "APROVADO"}, "complete_units": [["bp_holdout_externo_00054"]]}
+=== Processamento holdout_externo (selecao) t2 (6 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=83.3% (5/6) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 0, 'formal_institucional': 1}
+  REJEITADO bp_holdout_externo_00057: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0007/t2/isolated.jsonl (5 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0007/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 7, "attempt": "t2", "all_connective": {"bp_holdout_externo_00054": "PASS"}, "targeted": 6, "snapshot": true, "old_gate": false, "gate": false, "old_n": 4, "new_n": 5, "approved": ["bp_holdout_externo_00054"], "old_reasons": {"bp_holdout_externo_00054": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00054": "APROVADO"}, "complete_units": [["bp_holdout_externo_00054"]]}
+=== Processamento holdout_externo (selecao) t3 (2 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (2/2) | passou_gate=True
+rejeicoes_por_estilo={'coloquial_tecnico': 0, 'formal_institucional': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0007/t3/isolated.jsonl (2 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0007/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 7, "attempt": "t3", "all_connective": {"bp_holdout_externo_00054": "PASS"}, "targeted": 2, "snapshot": false, "old_gate": false, "gate": true, "old_n": 1, "new_n": 2, "approved": ["bp_holdout_externo_00054"], "old_reasons": {"bp_holdout_externo_00054": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00054": "APROVADO"}, "complete_units": [["bp_holdout_externo_00054"]]}
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=80.0% (8/10) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 2, 'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+  REJEITADO bp_holdout_externo_00066: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00073: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0008/t1/isolated.jsonl (8 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0008/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 8, "attempt": "t1", "all_connective": {}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": false, "old_n": 8, "new_n": 8, "approved": ["bp_holdout_externo_00070"], "old_reasons": {"bp_holdout_externo_00066": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT", "bp_holdout_externo_00070": "APROVADO"}, "reasons": {"bp_holdout_externo_00066": "MARCA_MASCARAMENTO_PII", "bp_holdout_externo_00070": "APROVADO"}, "complete_units": [["bp_holdout_externo_00070"]]}
+=== Processamento holdout_externo (selecao) t2 (3 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=33.3% (1/3) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 2}
+  REJEITADO bp_holdout_externo_00066: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00073: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0008/t2/isolated.jsonl (1 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0008/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 8, "attempt": "t2", "all_connective": {"bp_holdout_externo_00070": "PASS"}, "targeted": 3, "snapshot": true, "old_gate": false, "gate": false, "old_n": 0, "new_n": 1, "approved": ["bp_holdout_externo_00070"], "old_reasons": {"bp_holdout_externo_00066": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT", "bp_holdout_externo_00070": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00066": "MARCA_MASCARAMENTO_PII", "bp_holdout_externo_00070": "APROVADO"}, "complete_units": [["bp_holdout_externo_00070"]]}
+=== Processamento holdout_externo (selecao) t3 (3 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (3/3) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0008/t3/isolated.jsonl (3 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0008/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 8, "attempt": "t3", "all_connective": {}, "targeted": 3, "snapshot": false, "old_gate": true, "gate": true, "old_n": 3, "new_n": 3, "approved": ["bp_holdout_externo_00066", "bp_holdout_externo_00070"], "old_reasons": {"bp_holdout_externo_00066": "APROVADO", "bp_holdout_externo_00070": "APROVADO"}, "reasons": {"bp_holdout_externo_00066": "APROVADO", "bp_holdout_externo_00070": "APROVADO"}, "complete_units": [["bp_holdout_externo_00066"], ["bp_holdout_externo_00070"]]}
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=70.0% (7/10) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 1, 'formal_institucional': 2, 'indireto_eliptico_historico': 0}
+  REJEITADO bp_holdout_externo_00099: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00103: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00106: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0011/t1/isolated.jsonl (7 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0011/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 11, "attempt": "t1", "all_connective": {"bp_holdout_externo_00101": "PASS", "bp_holdout_externo_00105": "PASS"}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": false, "old_n": 6, "new_n": 7, "approved": ["bp_holdout_externo_00101"], "old_reasons": {"bp_holdout_externo_00101": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00101": "APROVADO"}, "complete_units": [["bp_holdout_externo_00101"]]}
+=== Processamento holdout_externo (selecao) t2 (4 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=50.0% (2/4) | passou_gate=False
+rejeicoes_por_estilo={'coloquial_tecnico': 1, 'formal_institucional': 1, 'indireto_eliptico_historico': 0}
+  REJEITADO bp_holdout_externo_00099: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00103: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0011/t2/isolated.jsonl (2 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0011/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 11, "attempt": "t2", "all_connective": {"bp_holdout_externo_00105": "PASS"}, "targeted": 4, "snapshot": true, "old_gate": false, "gate": false, "old_n": 1, "new_n": 2, "approved": ["bp_holdout_externo_00101"], "old_reasons": {"bp_holdout_externo_00101": "APROVADO"}, "reasons": {"bp_holdout_externo_00101": "APROVADO"}, "complete_units": [["bp_holdout_externo_00101"]]}
+=== Processamento holdout_externo (selecao) t3 (5 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (5/5) | passou_gate=True
+rejeicoes_por_estilo={'coloquial_tecnico': 0, 'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0011/t3/isolated.jsonl (5 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0011/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 11, "attempt": "t3", "all_connective": {"bp_holdout_externo_00101": "PASS"}, "targeted": 5, "snapshot": false, "old_gate": false, "gate": true, "old_n": 4, "new_n": 5, "approved": ["bp_holdout_externo_00101"], "old_reasons": {"bp_holdout_externo_00101": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00101": "APROVADO"}, "complete_units": [["bp_holdout_externo_00101"]]}
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=80.0% (8/10) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 0, 'formal_institucional': 1, 'indireto_eliptico_historico': 1}
+  REJEITADO bp_holdout_externo_00115: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00117: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0012/t1/isolated.jsonl (8 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0012/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 12, "attempt": "t1", "all_connective": {"bp_holdout_externo_00118": "PASS"}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": false, "old_n": 7, "new_n": 8, "approved": ["bp_holdout_externo_00118"], "old_reasons": {"bp_holdout_externo_00118": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00118": "APROVADO"}, "complete_units": [["bp_holdout_externo_00118"]]}
+=== Processamento holdout_externo (selecao) t2 (3 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=33.3% (1/3) | passou_gate=False
+rejeicoes_por_estilo={'formal_institucional': 1, 'indireto_eliptico_historico': 1}
+  REJEITADO bp_holdout_externo_00115: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00117: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0012/t2/isolated.jsonl (1 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0012/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 12, "attempt": "t2", "all_connective": {}, "targeted": 3, "snapshot": true, "old_gate": false, "gate": false, "old_n": 1, "new_n": 1, "approved": ["bp_holdout_externo_00118"], "old_reasons": {"bp_holdout_externo_00118": "APROVADO"}, "reasons": {"bp_holdout_externo_00118": "APROVADO"}, "complete_units": [["bp_holdout_externo_00118"]]}
+=== Processamento holdout_externo (selecao) t3 (3 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (3/3) | passou_gate=True
+rejeicoes_por_estilo={'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0012/t3/isolated.jsonl (3 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0012/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 12, "attempt": "t3", "all_connective": {"bp_holdout_externo_00118": "PASS"}, "targeted": 3, "snapshot": false, "old_gate": false, "gate": true, "old_n": 2, "new_n": 3, "approved": ["bp_holdout_externo_00118"], "old_reasons": {"bp_holdout_externo_00118": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00118": "APROVADO"}, "complete_units": [["bp_holdout_externo_00118"]]}
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (10/10) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 0, 'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0014/t1/isolated.jsonl (10 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0014/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 14, "attempt": "t1", "all_connective": {"bp_holdout_externo_00137": "PASS"}, "targeted": 10, "snapshot": true, "old_gate": true, "gate": true, "old_n": 9, "new_n": 10, "approved": ["bp_holdout_externo_00137"], "old_reasons": {"bp_holdout_externo_00137": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00137": "APROVADO"}, "complete_units": [["bp_holdout_externo_00137"]]}
+=== Processamento holdout_externo (selecao) t2 (2 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (2/2) | passou_gate=True
+rejeicoes_por_estilo={'coloquial_tecnico': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0014/t2/isolated.jsonl (2 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0014/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 14, "attempt": "t2", "all_connective": {"bp_holdout_externo_00137": "PASS"}, "targeted": 2, "snapshot": true, "old_gate": false, "gate": true, "old_n": 1, "new_n": 2, "approved": ["bp_holdout_externo_00137"], "old_reasons": {"bp_holdout_externo_00137": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00137": "APROVADO"}, "complete_units": [["bp_holdout_externo_00137"]]}
+=== Processamento holdout_externo (selecao) t3 (1 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (1/1) | passou_gate=True
+rejeicoes_por_estilo={'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0014/t3/isolated.jsonl (1 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0014/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 14, "attempt": "t3", "all_connective": {"bp_holdout_externo_00137": "PASS"}, "targeted": 1, "snapshot": false, "old_gate": false, "gate": true, "old_n": 0, "new_n": 1, "approved": ["bp_holdout_externo_00137"], "old_reasons": {"bp_holdout_externo_00137": "CONECTIVO_EXPLICITO_AUSENTE"}, "reasons": {"bp_holdout_externo_00137": "APROVADO"}, "complete_units": [["bp_holdout_externo_00137"]]}
+=== Processamento holdout_externo (selecao) t1 (10 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=80.0% (8/10) | passou_gate=False
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 2, 'formal_institucional': 0, 'indireto_eliptico_historico': 0}
+  REJEITADO bp_holdout_externo_00142: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00148: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0015/t1/isolated.jsonl (8 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0015/t1/auditoria_holdout_externo_selecao_t1.json
+{"batch": 15, "attempt": "t1", "all_connective": {}, "targeted": 10, "snapshot": true, "old_gate": false, "gate": false, "old_n": 8, "new_n": 8, "approved": ["bp_holdout_externo_00144"], "old_reasons": {"bp_holdout_externo_00144": "APROVADO"}, "reasons": {"bp_holdout_externo_00144": "APROVADO"}, "complete_units": [["bp_holdout_externo_00144"]]}
+=== Processamento holdout_externo (selecao) t2 (3 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=33.3% (1/3) | passou_gate=False
+rejeicoes_por_estilo={'coloquial_tecnico': 2, 'indireto_eliptico_historico': 0}
+  REJEITADO bp_holdout_externo_00142: MARCA_MASCARAMENTO_PII
+  REJEITADO bp_holdout_externo_00148: MARCA_MASCARAMENTO_PII
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0015/t2/isolated.jsonl (1 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0015/t2/auditoria_holdout_externo_selecao_t2.json
+{"batch": 15, "attempt": "t2", "all_connective": {}, "targeted": 3, "snapshot": true, "old_gate": false, "gate": false, "old_n": 1, "new_n": 1, "approved": ["bp_holdout_externo_00144"], "old_reasons": {"bp_holdout_externo_00144": "APROVADO"}, "reasons": {"bp_holdout_externo_00144": "APROVADO"}, "complete_units": [["bp_holdout_externo_00144"]]}
+=== Processamento holdout_externo (selecao) t3 (3 BPs, model=openai/gpt-6.1-terra#medium) ===
+taxa_aprovacao=100.0% (3/3) | passou_gate=True
+rejeicoes_por_estilo={'coloquial_tecnico': 0, 'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0015/t3/isolated.jsonl (3 itens)
+Auditoria gravada: /tmp/opencode/holdout-connectives.kkXDAq/runs/batch-0015/t3/auditoria_holdout_externo_selecao_t3.json
+{"batch": 15, "attempt": "t3", "all_connective": {}, "targeted": 3, "snapshot": false, "old_gate": true, "gate": true, "old_n": 3, "new_n": 3, "approved": ["bp_holdout_externo_00144"], "old_reasons": {"bp_holdout_externo_00144": "APROVADO"}, "reasons": {"bp_holdout_externo_00144": "APROVADO"}, "complete_units": [["bp_holdout_externo_00144"]]}

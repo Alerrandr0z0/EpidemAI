@@ -1,0 +1,12 @@
+{
+  "role": "holdout_externo",
+  "batch": 2,
+  "attempt": 7,
+  "judge": "openai/gpt-6.2-sol#low",
+  "blueprint_ids": [
+    "bp_holdout_externo_00083",
+    "bp_holdout_externo_00090"
+  ],
+  "authorization_id": "25ca1f66-287d-49b2-95e5-62b5b0e3ab20",
+  "writer": "openai/gpt-6.1-sol#low"
+}

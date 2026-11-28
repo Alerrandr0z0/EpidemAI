@@ -1,0 +1,412 @@
+**Exploration: _checar_conectivo_explicito_dependentes _checar_coordenacao_explicita_independentes**
+
+Found 52 symbols across 3 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `_checar_conectivo_explicito_dependentes` (experiments/dataset_analitico/corpus/realizador/validacao.py:625) — 1 caller in `experiments/dataset_analitico/corpus/realizador/validacao.py`; tested via callers: `tests/test_corpus_planejador_realizador.py`
+- `_checar_coordenacao_explicita_independentes` (experiments/dataset_analitico/corpus/realizador/validacao.py:646) — 2 callers in `experiments/dataset_analitico/corpus/realizador/validacao.py`; tests: `tests/test_corpus_planejador_realizador.py`
+- `EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA` (experiments/dataset_analitico/corpus/recursos/agravos.py:37) — 2 callers in `experiments/dataset_analitico/corpus/realizador/validacao.py`, `experiments/dataset_analitico/corpus/recursos/__init__.py`; tested via callers: `tests/test_corpus_veto_pii.py`, `tests/test_corpus_planejador_realizador.py` +1
+- `_janela_texto_dependente` (experiments/dataset_analitico/corpus/realizador/validacao.py:610) — 1 caller in `experiments/dataset_analitico/corpus/realizador/validacao.py`; tested via callers: `tests/test_corpus_planejador_realizador.py`
+- `_clausula_dependente` (experiments/dataset_analitico/corpus/construtor.py:136) — 2 callers in `experiments/dataset_analitico/corpus/construtor.py`; no tests found within 3 caller hops
+
+**Source Code**
+
+> The code below is the **verbatim, current on-disk source** of these files — re-read from disk on this call and line-numbered, byte-for-byte identical to what the Read tool returns. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`experiments/dataset_analitico/corpus/realizador/validacao.py`** — imports(imports), EXPRESSOES_CONECTIVO_EXPLICITO_PROIBIDAS_IMPLICITA(imports), _construir_pistas_subgrupo(function), _checar_modo_relacao_implicita(function), calls(calls), _escopo_componente(function), +36 more
+
+```python
+41	
+42	_RE_MARCADOR_INLINE = re.compile(r"\[\[c\d+\|(.*?)\]\]", flags=re.DOTALL)
+43	_RE_ANO_MENCIONADO = re.compile(r"\b(20\d{2})\b")
+44	_RE_NAO_ALNUM = re.compile(r"[^0-9a-z]+")
+45	_RE_TB_SIGLA_MAIUSCULA = re.compile(r"\bTB\b")
+46	_RE_TB_CONTEXTO_DOENCA = re.compile(r"\b(?:de|por|com|sobre|para|contra)\s+tb\b|\btb\s+pulmonar\b")
+47	
+48	
+49	def _sem_acentos_lower(texto: str) -> str:
+50	    base = unicodedata.normalize("NFD", str(texto))
+51	    return "".join(c for c in base if unicodedata.category(c) != "Mn").lower()
+52	
+53	
+54	def _normalizar_frase(texto: str) -> str:
+55	    """Minúsculas, sem acentos, pontuação → espaço, espaços colapsados."""
+56	    return _RE_NAO_ALNUM.sub(" ", _sem_acentos_lower(texto)).strip()
+57	
+58	
+59	def _contem_frase(texto_norm: str, frase_norm: str) -> bool:
+
+... (gap: _strip_marcadores_inline (experiments/dataset_analitico/corpus/realizador/validacao.py:63)) ...
+
+64	    return _RE_MARCADOR_INLINE.sub(r"\1", unicodedata.normalize("NFC", texto))
+65	
+66	
+67	def _compilar(padroes: tuple[str, ...]) -> tuple[re.Pattern[str], ...]:
+68	    return tuple(re.compile(p) for p in padroes)
+69	
+70	
+71	_RE_PREP_A = r"(?:a(?:os?)?|aquel[ea]s?)"
+72	_RE_CABECAS_TOPICO_ANCHOR = (
+73	    rf"(?:sobre|com\s+relacao\s+{_RE_PREP_A}|referente\s+{_RE_PREP_A}|relativ[oa]s?\s+{_RE_PREP_A}|"
+74	    rf"tocante\s+{_RE_PREP_A}|pertinente\s+{_RE_PREP_A}|atinente\s+{_RE_PREP_A}|concernente\s+{_RE_PREP_A}|"
+75	    r"a\s+respeito\s+d(?:[eo]s?|a|as)|acerca\s+d(?:[eo]s?|a|as)|"
+76	    rf"voltad[oa]s?\s+{_RE_PREP_A}|relacionad[oa]s?\s+{_RE_PREP_A}|associad[oa]s?\s+{_RE_PREP_A}|"
+77	    rf"vinculad[oa]s?\s+{_RE_PREP_A}|ligad[oa]s?\s+{_RE_PREP_A}|atrelad[oa]s?\s+{_RE_PREP_A}|conectad[oa]s?\s+{_RE_PREP_A}|"
+78	    rf"frente\s+{_RE_PREP_A}|diante\s+d(?:[eo]s?|a|as))"
+79	)
+80	_RE_ANCORAS_ANAF = (
+81	    r"(?:iss?o|ist[o]|aquil[o]|el[ea]s?|amb[oa]s|ess[ea]s?|est[ea]s?|aquel[ea]s?|"
+82	    r"dess[ea]s?|dest[ea]s?|daquel[ea]s?|ness[ea]s?|nest[ea]s?|naquel[ea]s?|del[ea]s?|nel[ea]s?|"
+83	    r"mesm[oa]s?|propri[oa]s?|tal|tais|inicia(?:l|is)|origina(?:l|is)|anterior(?:es)?|"
+84	    r"primeir[oa]s?|precedente(?:s)?|citad[oa]s?|mencionad[oa]s?|referid[oa]s?|indicad[oa]s?|"
+85	    r"apontad[oa]s?|levantad[oa]s?|apurad[oa]s?|solicitad[oa]s?|pedid[oa]s?|descrit[oa]s?|"
+86	    r"supracitad[oa]s?|supramencionad[oa]s?|retrocitad[oa]s?|retromencionad[oa]s?|aludid[oa]s?|"
+87	    r"respectiv[oa]s?|acima|adiante|a\s+seguir|seguintes?|de\s+origem|"
+88	    r"d[oa]s?\s+(?:laudo|pedido|levantamento|parecer|oficio|recorte|caso|cenario|consulta|"
+89	    r"demanda|analise|apuracao|investigacao|solicitacao|item|ponto|topico|c\d+))"
+90	)
+91	_RE_NUCLEOS_RETOMADA = (
+92	    r"(?:agravo|doenca|patologia|enfermidade|condicao|virus|caso|casos|paciente|pacientes|"
+93	    r"obito|obitos|notificacao|notificacoes|recorte|contexto|cenario|levantamento|apuracao|"
+94	    r"investigacao|analise|estudo|consulta|demanda|solicitacao|pedido|laudo|parecer|oficio|"
+95	    r"portaria|grupo|coorte|populacao|publico|universo|serie|monitoramento|acompanhamento|"
+96	    r"local|localidade|municipio|cidade|estado|uf|bairro|regiao|area|territorio|"
+97	    r"periodo|mes|trimestre|semestre|semana|intervalo|faixa|ponto|topico|assunto|tema|"
+98	    r"aspecto|criterio|dado|dados|numero|numeros|total|totais|resultado|resultados|"
+99	    r"valor|valores|indice|taxa|indicador|quadro|situacao|ocorrencia|desfecho|exame|exames|"
+100	    r"teste|testes|turista|turistas|passageiro|passageiros|gestante|gestantes|crianca|criancas|"
+101	    r"idoso|idosos|adulto|adultos|individuo|individuos|pessoa|pessoas|trabalhador|trabalhadores|"
+102	    r"profissional|profissionais|contato|contatos|regra|norma|protocolo|guia|manual|diretriz|"
+103	    r"diretrizes|esquema|vacina|vacinas|cepa|linhagem|variante|sorotipo|exposicao|projecao|"
+104	    r"estimativa|previsao|registro|registros|prontuario|prontuarios)"
+105	)
+106	
+107	_RE_MARCADORES_DEPENDENCIA = _compilar((
+108	    # 1. Retomada anafórica direta, demonstrativos preposicionados e encapsuladores referenciais
+109	    r"\bcom base (?:n|d)\w*",
+110	    r"\bcom (?:fundamento|apoio|respaldo|lastro) n\w*",
+
+... (gap) ...
+
+217	    r"\bantes d(?:e|o|a|os|as)\s+(?:\w+\s+){0,4}(?:abaixo|adiante|a seguir|anteriores?)\b",
+218	    r"\b(?:sobre|antes de)$",
+219	))
+220	_RE_MARCADORES_COORDENACAO = _compilar((
+221	    r"\be\b", r"\balem disso\b", r"\badicionalmente\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
+222	    r"\bpor outro lado\b", r"\bparalelamente\b", r"\bmas\b", rf"\bquanto {_RE_PREP_A}\b", r"\be sobre\b", r"\bademais\b",
+223	    r"\boutrossim\b", r"\bigualmente\b",
+224	))
+225	_RE_MARCADORES_COORDENACAO_FORTES = _compilar((
+226	    r"\balem disso\b", r"\badicionalmente\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
+227	    r"\bpor outro lado\b", r"\bparalelamente\b", rf"\bquanto {_RE_PREP_A}\b", r"\be sobre\b", r"\bademais\b",
+228	    r"\boutrossim\b", r"\bigualmente\b",
+229	))
+230	_RE_ANAFORA = re.compile(
+231	    r"\b(?:dess[aeo]s?|ness[aeo]s?|nest[aeo]s?|dest[aeo]s?|diss[o]|niss[o]|ess[aeo]s?|est[aeo]s?|aquel[ea]s?|"
+232	    r"daquel[ea]s?|naquel[ea]s?|del[ea]s?|nel[ea]s?|mesm[oa]s?|ambos|ambas|eles|elas|"
+
+... (gap: _PISTAS_METRICA (experiments/dataset_analitico/corpus/realizador/validacao.py:236), _STOPWORDS_SUBGRUPO (experiments/dataset_analitico/corpus/realizador/validacao.py:254), _OVERRIDES_PISTAS_SUBGRUPO (experiments/dataset_analitico/corpus/realizador/validacao.py:263), _construir_pistas_subgrupo (experiments/dataset_analitico/corpus/realizador/validacao.py:300), _PISTAS_SUBGRUPO (experiments/dataset_analitico/corpus/realizador/validacao.py:313), _RE_METRICA_FORTE (experiments/dataset_analitico/corpus/realizador/validacao.py:315), +33 more) ...
+
+571	# --------------------------------------------------------------------------------------
+572	
+573	
+574	def _componentes_na_pergunta(anotacao: Any) -> list[tuple[str, int | None, int | None, str]]:
+575	    saida: list[tuple[str, int | None, int | None, str]] = []
+576	    for comp in anotacao.componentes:
+577	        tr = getattr(comp, "trecho", None)
+578	        fonte = getattr(tr, "fonte", "pergunta")
+579	        if str(getattr(fonte, "value", fonte)) != "pergunta":
+580	            continue
+581	        saida.append((str(comp.id), getattr(tr, "inicio", None), getattr(tr, "fim", None), str(getattr(tr, "texto", ""))))
+582	    return saida
+583	
+584	
+585	def _checar_ordem_discurso(bp: BlueprintExemploV7, anotacao: Any) -> str | None:
+586	    comps_p = _componentes_na_pergunta(anotacao)
+587	    if len(comps_p) != len(bp.componentes) or any(ini is None for _c, ini, _f, _t in comps_p):
+588	        return "ORDEM_DISCURSO_INCOERENTE"
+589	    observada = [cid for cid, ini, _f, _t in sorted(comps_p, key=lambda t: int(t[1] or 0))]
+590	    esperada = [c.id for c in sorted(bp.componentes, key=lambda c: c.ordem_discurso)]
+591	    return None if observada == esperada else "ORDEM_DISCURSO_INCOERENTE"
+592	
+593	
+594	def _intervalos_entre_componentes(anotacao: Any) -> list[str] | None:
+595	    comps_p = _componentes_na_pergunta(anotacao)
+596	    if len(comps_p) < 2 or any(ini is None or fim is None for _c, ini, fim, _t in comps_p):
+597	        return None
+598	    ordenados = sorted(comps_p, key=lambda t: int(t[1] or 0))
+599	    pergunta = str(anotacao.entrada.pergunta)
+600	    return [pergunta[int(ant[2] or 0) : int(prox[1] or 0)] for ant, prox in zip(ordenados, ordenados[1:], strict=False)]
+601	
+602	
+603	def _checar_anafora_em_implicita(anotacao: Any, ids_dep: set[str]) -> str | None:
+604	    for cid, _ini, _fim, txt in _componentes_na_pergunta(anotacao):
+605	        if cid in ids_dep and not _RE_ANAFORA.search(_normalizar_frase(txt)):
+606	            return "ANAFORA_AUSENTE_EM_DEPENDENTE"
+607	    return None
+608	
+609	
+610	def _janela_texto_dependente(
+611	    ordenados: list[tuple[str, int | None, int | None, str]],
+612	    idx_pos: int,
+613	    pergunta: str,
+614	    eh_ordem_reversa: bool,
+615	) -> str:
+616	    _cid, ini, fim, txt = ordenados[idx_pos]
+617	    prev_fim = int(ordenados[idx_pos - 1][2] or 0) if idx_pos > 0 else 0
+618	    partes = [pergunta[prev_fim : int(ini or 0)], txt]
+619	    if eh_ordem_reversa and idx_pos + 1 < len(ordenados):
+620	        next_ini = int(ordenados[idx_pos + 1][1] or len(pergunta))
+621	        partes.append(pergunta[int(fim or 0) : next_ini])
+622	    return _normalizar_frase(" ".join(partes))
+623	
+624	
+625	def _checar_conectivo_explicito_dependentes(
+626	    bp: BlueprintExemploV7,
+627	    anotacao: Any,
+628	    ids_dep: set[str],
+629	) -> str | None:
+630	    comps_p = _componentes_na_pergunta(anotacao)
+631	    if any(ini is None or fim is None for _c, ini, fim, _t in comps_p):
+632	        return "CONECTIVO_EXPLICITO_AUSENTE"
+633	    ordenados = sorted(comps_p, key=lambda t: int(t[1] or 0))
+634	    pergunta = str(anotacao.entrada.pergunta)
+635	    vistos_dep: set[str] = set()
+636	    for idx_pos, (cid, _ini, _fim, _txt) in enumerate(ordenados):
+637	        if cid not in ids_dep:
+638	            continue
+639	        vistos_dep.add(cid)
+640	        loc_norm = _janela_texto_dependente(ordenados, idx_pos, pergunta, bp.eh_ordem_reversa)
+641	        if not any(r.search(loc_norm) for r in _RE_MARCADORES_DEPENDENCIA):
+642	            return "CONECTIVO_EXPLICITO_AUSENTE"
+643	    return None if vistos_dep == ids_dep else "CONECTIVO_EXPLICITO_AUSENTE"
+644	
+645	
+646	def _checar_coordenacao_explicita_independentes(anotacao: Any) -> str | None:
+647	    norm = _normalizar_frase(str(anotacao.entrada.pergunta))
+648	    if any(r.search(norm) for r in _RE_MARCADORES_COORDENACAO_FORTES):
+649	        return None
+650	    for gap in _intervalos_entre_componentes(anotacao) or ():
+651	        if not gap.strip():
+652	            continue
+653	        gap_norm = _normalizar_frase(gap)
+654	        if any(r.search(gap_norm) for r in _RE_MARCADORES_COORDENACAO):
+655	            return None
+656	    return "CONECTIVO_EXPLICITO_AUSENTE"
+657	
+658	
+659	def _checar_modo_relacao_estrutural(
+660	    bp: BlueprintExemploV7,
+661	    anotacao: Any,
+662	    config: ConfigValidacaoRealizacao,
+663	) -> str | None:
+664	    if bp.aridade < 2 or bp.modo_relacao is None:
+665	        return None
+666	    ids_dep = {c.id for c in bp.componentes if c.depende_de}
+667	    if bp.modo_relacao == "implicita":
+668	        return _checar_anafora_em_implicita(anotacao, ids_dep) if config.checar_anafora_implicita else None
+669	    if bp.modo_relacao == "explicita" and config.checar_modo_relacao_explicita:
+670	        if ids_dep:
+671	            return _checar_conectivo_explicito_dependentes(bp, anotacao, ids_dep)
+672	        return _checar_coordenacao_explicita_independentes(anotacao)
+673	    return None
+674	
+675	
+676	def _texto_menciona_agravo(texto: str, aliases: tuple[str, ...], nome_agravo: str) -> bool:
+```
+
+**`experiments/dataset_analitico/corpus/construtor.py`** — _validar_grafo_e_bordas(calls), _validar_grafo_e_bordas(function), EntradaNLU(instantiates), _montar_reversa(calls), _montar_reversa(function), _plano_convergente(calls), +28 more
+
+```python
+25	from .particoes import PAPEIS_V7, validar_particoes_v7
+26	from .registros import RECURSOS_DOMINIO_V7, REGISTROS_LINGUISTICOS_V7
+27	
+28	DECISOES_K5 = decisoes_para_versao("2.0.0")
+29	
+30	_PREAMBULOS_CORTESIA = (
+31	    "",
+
+... (gap) ...
+
+44	    )
+45	    prev = 0
+46	    for c in ords:
+47	        if not trecho_saneado_v6(anotacao.entrada, c.trecho, prev):
+48	            raise ValueError(f"trecho não saneado em {anotacao.id}/{c.id}: {c.trecho.texto!r}")
+49	        prev = c.trecho.fim
+50	    classificar_topologia_componentes(anotacao.componentes, esclarecimento=anotacao.esclarecimento)
+51	
+52	
+53	def montar_anotacao_composta_v7(
+
+... (gap) ...
+
+81	        fim = ini + len(texto_limpo)
+82	        cursor = fim
+83	        componentes.append(
+84	            ComponenteNLU(
+85	                id=f"c{idx}",
+86	                trecho=Trecho(fonte="pergunta", inicio=ini, fim=fim, texto=texto_limpo),
+87	                decisao=decisao,
+88	                depende_de=[f"c{d}" for d in deps_idx],
+89	            )
+
+... (gap) ...
+
+96	            raise ValueError(f"cláusula duplicada em {id_}: {comp.trecho.texto!r}")
+97	        textos_vistos.add(chave)
+98	
+99	    anot = AnotacaoNLU(
+100	        versao="2.0.0",
+101	        id=id_,
+102	        familia_id=familia_id,
+
+... (gap) ...
+
+108	    return anot
+109	
+110	
+111	def _clausula_raiz(
+112	    decisao: str,
+113	    *,
+114	    reg: dict[str, Any],
+115	    ctx: dict[str, Any],
+116	    frames_idx: int,
+117	    coerente_dependencia: bool = False,
+118	) -> tuple[str, str]:
+119	    raiz = reg["raiz"]
+120	    if decisao == "documental":
+121	        pool = raiz["documental"]
+122	        return pool[frames_idx % len(pool)].format(tema=ctx["tema_doc"]), ctx["fonte_id"]
+123	    if decisao == "executar":
+124	        pool = raiz["executar"]
+125	        return pool[frames_idx % len(pool)].format(**ctx), f"dados_{ctx['papel']}"
+126	    if decisao == "clarificar":
+127	        pool = raiz["clarificar_coerente"] if coerente_dependencia else (raiz["clarificar_coerente"] + raiz["clarificar_geral"])
+128	        return pool[frames_idx % len(pool)].format(**ctx), f"clarif_{ctx['papel']}"
+129	    if decisao == "fora_escopo":
+130	        pool = raiz["fora_escopo_agravo"] if coerente_dependencia else (raiz["fora_escopo_agravo"] + raiz["fora_escopo_geral"])
+131	        return pool[frames_idx % len(pool)].format(**ctx), f"fora_{ctx['papel']}"
+132	    pool = raiz["nao_respondível_agravo"] if coerente_dependencia else (raiz["nao_respondível_agravo"] + raiz["nao_respondível_geral"])
+133	    return pool[frames_idx % len(pool)].format(**ctx), f"naoresp_{ctx['papel']}"
+134	
+135	
+136	def _clausula_dependente(
+137	    decisao_filho: str,
+138	    *,
+139	    reg: dict[str, Any],
+140	    pais: list[int],
+141	    ctx: dict[str, Any],
+142	    variante: int,
+143	    dec_pai: str = "executar",
+144	    decs_pais: tuple[str, ...] = (),
+145	    ordem_filho: int = 1,
+146	) -> str:
+147	    dep = reg["dep"]
+148	    fmt = {
+149	        "ag": ctx["agravo"],
+150	        "cid": ctx["cidade"],
+151	        "uf": ctx["uf"],
+152	        "ano": ctx["ano"],
+153	        "tema_doc": ctx["tema_doc"],
+154	    }
+155	    if len(pais) == 1:
+156	        idx = variante + ordem_filho * 5
+157	        if decisao_filho == "executar":
+158	            mapa_exec = {
+159	                "fora_escopo": dep["exec_fora"],
+160	                "nao_respondível": dep["exec_nr"],
+161	                "documental": dep["exec_doc"],
+162	                "clarificar": dep["exec_clarif"],
+163	            }
+164	            pool = mapa_exec.get(dec_pai, dep["exec_exec"])
+165	            return pool[idx % len(pool)].format(**fmt)
+166	        if decisao_filho == "documental":
+167	            pool = dep["doc_fn"] if dec_pai in {"fora_escopo", "nao_respondível"} else dep["doc_pad"]
+168	            return pool[idx % len(pool)].format(**fmt)
+169	        if decisao_filho == "clarificar":
+170	            return dep["clarif"].format(**fmt)
+171	        if decisao_filho == "nao_respondível":
+172	            chave = "nr_nr" if dec_pai == "nao_respondível" else "nr_pad"
+173	            return dep[chave].format(**fmt)
+174	        chave = "for_for" if dec_pai == "fora_escopo" else "for_pad"
+175	        return dep[chave].format(**fmt)
+176	
+177	    if decisao_filho == "executar":
+178	        if "documental" in decs_pais:
+179	            return dep["multi_doc_exec"].format(**fmt)
+180	        if any(d in {"fora_escopo", "nao_respondível"} for d in decs_pais):
+181	            return dep["multi_fn_exec"].format(**fmt)
+182	        if "clarificar" in decs_pais:
+183	            return dep["multi_cla_exec"].format(**fmt)
+184	        return dep["multi_exec"].format(**fmt)
+185	    return dep["multi_other"][decisao_filho].format(**fmt)
+186	
+187	
+188	def _montar_independente(
+```
+
+**`experiments/dataset_analitico/avaliacao_nlu_unificado.py`** — decisoes_para_versao(calls), _avaliar_com_chave(function), calls(calls), avaliar_indices(function), AnotacaoNLU(instantiates), relatorio_recall_independente(calls), +7 more
+
+```python
+358	        raise ValueError("desenho incompatível ou amostra incompleta")
+359	
+360	
+361	def _validar_registro_independente(registro: dict, familias: set[str], *, versao: str = "1.0.0") -> tuple[str, str | None]:
+362	    familia = registro.get("familia_id")
+363	    indice = registro.get("componente_indice")
+364	    verdadeiro = registro.get("decisao_ouro")
+365	    previsto = registro.get("decisao_prevista")
+366	    peso = registro.get("peso")
+367	    if not isinstance(familia, str) or not familia.strip() or familia in familias:
+368	        raise ValueError("família inválida ou duplicada")
+369	    if not isinstance(indice, str) or not indice.strip():
+370	        raise ValueError("componente-índice obrigatório")
+371	    if verdadeiro not in decisoes_para_versao(versao) or (previsto is not None and previsto not in decisoes_para_versao(versao)):
+372	        raise ValueError("decisão inválida")
+373	    if isinstance(peso, bool) or peso != 1:
+374	        raise ValueError("Wilson simples não aceita pesos desiguais")
+375	    familias.add(familia)
+376	    return verdadeiro, previsto
+377	
+378	
+379	def relatorio_recall_independente(registros: list[dict], *, desenho: dict | None = None, versao: str = "1.0.0") -> dict:
+380	    """Contagens e, opcionalmente, referência nominal sob desenho IID declarado."""
+381	    classes = {d: {"total": 0, "acertos": 0} for d in decisoes_para_versao(versao)}
+382	    _validar_desenho_iid(desenho, len(registros))
+383	    familias: set[str] = set()
+384	    abstencoes = 0
+385	    for registro in registros:
+386	        verdadeiro, previsto = _validar_registro_independente(registro, familias, versao=versao)
+387	        classes[verdadeiro]["total"] += 1
+388	        classes[verdadeiro]["acertos"] += int(previsto == verdadeiro)
+389	        abstencoes += int(previsto is None)
+390	    for valor in classes.values():
+391	        n, k = valor["total"], valor["acertos"]
+392	        valor.update({
+393	            "recall": k / n if n else None,
+394	            "intervalo_wilson_referencia": intervalo_wilson(
+395	                k, n, z=2.5758293035489004 if versao == "2.0.0" else 2.4977054744123737
+396	            )
+397	            if desenho is not None and n
+398	            else None,
+399	            "meta_618_atingida": n >= 618 if versao == "1.0.0" else None,
+400	        })
+401	    return {
+402	        "classes": classes,
+403	        "abstencoes": abstencoes,
+404	        "rotulacao": desenho["rotulacao"] if desenho else "nao_declarada",
+405	        "confirmatorio_humano": False,
+406	        "limitacoes": [
+407	            "Wilson/Bonferroni nominal e aproximado, condicionado à independência declarada.",
+408	            "Metadados não provam independência nem correção dos rótulos; IA não é adjudicação humana.",
+409	        ],
+410	    }
+411	
+412	
+413	def _eh_execucao_indevida(original: AnotacaoNLU, previsto: AnotacaoNLU) -> bool:
+```
+
+
+> Some file sections were trimmed for size. Elided symbols are named inside gap markers as `name (file:line)` and preferred in the file header — run another `codegraph_explore` (or `codegraph_node`) with those exact names for their source.

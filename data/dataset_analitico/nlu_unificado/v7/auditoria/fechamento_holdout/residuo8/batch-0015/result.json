@@ -1,0 +1,26 @@
+{
+  "batch": 15,
+  "ids": [
+    "bp_holdout_externo_00144"
+  ],
+  "authorization_id": "461c1897-809b-49f6-8ab2-82ff7053e3d9",
+  "writer": "openai/gpt-6.1-sol#low",
+  "judge": "openai/gpt-6.2-sol#low",
+  "process": 1,
+  "gate85": true,
+  "rejected_process": {},
+  "tier1": 1,
+  "rt": [],
+  "details": [
+    {
+      "id": "v7_bp_holdout_externo_00144",
+      "blueprint_id": "bp_holdout_externo_00144",
+      "ok_decisao": false,
+      "ok_dependencia": false,
+      "erros": [
+        "c1 decisao ouro=clarificar vs prev=executar",
+        "c1 depende_de ouro=[] vs prev=['c0']"
+      ]
+    }
+  ]
+}

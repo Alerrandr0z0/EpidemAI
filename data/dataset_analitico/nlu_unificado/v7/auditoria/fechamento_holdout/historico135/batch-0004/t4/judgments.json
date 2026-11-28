@@ -1,0 +1,24 @@
+{
+  "julgamentos": [
+    {
+      "id": "v7_bp_holdout_externo_00014",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "executar",
+          "depende_de": []
+        }
+      ]
+    }
+  ]
+}

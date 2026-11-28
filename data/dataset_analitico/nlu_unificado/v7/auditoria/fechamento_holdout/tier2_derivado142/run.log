@@ -1,0 +1,27 @@
+preflight 4516064 14664620
+Running as unit: epidemai-holdout-tier2-real.scope; invocation ID: 37a5f4d5935246a080dd7e6fcbe07c1e
+/tmp/opencode/holdout-tier2-real.75CDuH/round/frozen.json SHA256=be3aa2d7ca76a5f023cf6c4cd5e8f3b4e3781b92c096570e31bcac565690724a
+judge b0002-t1 MemAvailable=4418984 SwapFree=14667828
+b0002-t1: 0/2 Round-Trip
+judge b0003-t2 MemAvailable=4442968 SwapFree=14682780
+b0003-t2: 2/2 Round-Trip
+judge b0005-t1 MemAvailable=4466224 SwapFree=14683368
+b0005-t1: 0/1 Round-Trip
+judge b0006-t3 MemAvailable=4466516 SwapFree=14683416
+b0006-t3: 3/3 Round-Trip
+judge b0007-t1 MemAvailable=4533256 SwapFree=14683608
+b0007-t1: 0/1 Round-Trip
+judge b0008-t1 MemAvailable=4538768 SwapFree=14683652
+b0008-t1: 0/1 Round-Trip
+judge b0008-t3 MemAvailable=4513132 SwapFree=14683696
+b0008-t3: 0/1 Round-Trip
+judge b0011-t1 MemAvailable=4532928 SwapFree=14683788
+b0011-t1: 0/1 Round-Trip
+judge b0012-t1 MemAvailable=4547084 SwapFree=14683904
+b0012-t1: 1/1 Round-Trip
+judge b0014-t1 MemAvailable=4551172 SwapFree=14683984
+b0014-t1: 1/1 Round-Trip
+judge b0015-t1 MemAvailable=4520764 SwapFree=14684036
+b0015-t1: 0/1 Round-Trip
+historical=135 added=7 accepted=142
+scope_rc=0

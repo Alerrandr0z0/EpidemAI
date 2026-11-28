@@ -1,0 +1,20 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00090",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Mostra a série semanal de casos de rubéola confirmados por critério clínico-epidemiológico em Porciúncula, da SE 21 à 23 de 2026, comparada ao ano anterior]]; sobre esse agravo, [[c1|explica por quanto tempo bebês com síndrome da rubéola congênita podem transmitir o vírus]]; ainda sobre a rubéola nesse mesmo município e período, [[c2|quero ver a taxa de positividade em RT-PCR na população atendida]].",
+      "evidencias_citadas": [
+        1793
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00083",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Como está a situação dos casos graves de rubéola importados em Porciúncula, da SE 21 à 23 de 2026]]? Sobre esse agravo, [[c1|por quanto tempo bebês com síndrome da rubéola congênita podem transmitir o vírus]]? Ainda sobre a rubéola nesse mesmo município e período, [[c2|mostra a taxa de positividade em RT-PCR na população atendida]].",
+      "evidencias_citadas": [
+        1793
+      ]
+    }
+  ]
+}

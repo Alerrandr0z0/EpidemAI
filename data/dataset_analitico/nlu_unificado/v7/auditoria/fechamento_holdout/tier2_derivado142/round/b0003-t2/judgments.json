@@ -1,0 +1,52 @@
+{
+  "julgamentos": [
+    {
+      "id": "v7_bp_holdout_externo_00031",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00044",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    }
+  ]
+}

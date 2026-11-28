@@ -1,0 +1,463 @@
+{
+  "attempts": [
+    {
+      "batch": 2,
+      "attempt": "t1",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00090",
+          "bp_holdout_externo_00083"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "74a146af06ebb68818c541555b9ac857d6b2cb141b8806332903b9b43024ad35"
+    },
+    {
+      "batch": 2,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00090",
+          "bp_holdout_externo_00083"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "2e5595b0200d9b6f59c478c14dd09e8c1f28ab6c57e12bb665360fe7cda1ca45"
+    },
+    {
+      "batch": 2,
+      "attempt": "t4",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00090",
+          "bp_holdout_externo_00083"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "9e32a743328b67351616eca2b309a0f42ddfc430bbcbb5a43122267133bf74f4"
+    },
+    {
+      "batch": 2,
+      "attempt": "t7",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00090",
+          "bp_holdout_externo_00083"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "a3e67ed3bdfd2c70d785daa382bb61c6bfdfe91d41625226fb07d40088ca2dfe"
+    },
+    {
+      "batch": 3,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00044",
+          "bp_holdout_externo_00031"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "0de235b935fc5e106988400184fc91dbeb54f2f571ac70b81b6b1b25aed019cb"
+    },
+    {
+      "batch": 3,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00044",
+          "bp_holdout_externo_00031"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "6f8409d71ea8c72484cd2cf3636bd0924b69512dd3c326bba51d60e961f67ce3"
+    },
+    {
+      "batch": 3,
+      "attempt": "t5",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00044",
+          "bp_holdout_externo_00031"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "735df76c79c3cec91bfbbc845dd7c3bf439fc84b2bbac05ab29044afb46093a7"
+    },
+    {
+      "batch": 5,
+      "attempt": "t1",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00026"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "cba8d6d2b757068fa1e84569d5e28a93b202a7deec09f633b72e5b8d9127920b"
+    },
+    {
+      "batch": 5,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00026"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "a75ca43f2505572e558d5052061592eab29cdf045a24b8313134a6bc2f2c8eec"
+    },
+    {
+      "batch": 5,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00026"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "cefa5b9cb7be3a751497ee4240763540dd8e23e15d386007388ec5ca13c7970f"
+    },
+    {
+      "batch": 6,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00040"
+        ],
+        [
+          "bp_holdout_externo_00043"
+        ],
+        [
+          "bp_holdout_externo_00049"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "19cce06bfa9de08533745a67a448ec6bcaba6a16e8d018357b12be9e767dbbdd"
+    },
+    {
+      "batch": 7,
+      "attempt": "t1",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00054"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "850114fee36c88a11cc41f0a5235ca567644f9dcc8fc1d8788f79a00ac79dc5e"
+    },
+    {
+      "batch": 7,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00054"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "1c95f8c5285c1bce4c8d8ad5a1227912fbcd95fca2b9aeb522374658d92edc10"
+    },
+    {
+      "batch": 7,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00054"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "3e8834c506015504f42bb241260ff79899fd386d497bf848a894b4614e7a3368"
+    },
+    {
+      "batch": 8,
+      "attempt": "t1",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00070"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "aa286518834968b9cb2957c03e2f4f0552a3d4054c82db283da535806ef1f9e4"
+    },
+    {
+      "batch": 8,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00070"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "93b71be796286e0ea6e7998b5f733b2ef46a29c0d0e8cd97d8bb854f670da1a4"
+    },
+    {
+      "batch": 8,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00066"
+        ],
+        [
+          "bp_holdout_externo_00070"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "e3ed0e98b8c0d5359d285033f6a3504c6a81aff762ec7203f264f2c180888430"
+    },
+    {
+      "batch": 11,
+      "attempt": "t1",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00101"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "40b4679950088716262d109ec530fa365f1276f2c68d4ff42b28c1aca7361265"
+    },
+    {
+      "batch": 11,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00101"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "exact existing RT 0/1",
+      "prompt_sha256": "d5deb66b23c6f1e43186edf0eb20ffd050882398f1845496ae62b406f67af7c8"
+    },
+    {
+      "batch": 11,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00101"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "69f7021665ba216249587632634fe6b49abde5f75012d924c55b7255dd9fb688"
+    },
+    {
+      "batch": 12,
+      "attempt": "t1",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00118"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "274d4376f902eeaaf84a19a11bca5d4be804205e69e09788d30f6d959f676f82"
+    },
+    {
+      "batch": 12,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00118"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "exact existing RT 0/1",
+      "prompt_sha256": "dbefa71a532547ad30c78395352d28c79ba5e8069ad1d94b303fed9b5eb7ebe9"
+    },
+    {
+      "batch": 12,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00118"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "aac0bc19a936970a3a3a7984d2a9494405dfd9aa64ef020bdf16c8dfcf959bfb"
+    },
+    {
+      "batch": 14,
+      "attempt": "t1",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00137"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "6db40cb19545b8881a49f87b8d74cd0cfd7d95bb4c4515ebbfb9a9e25d98ec54"
+    },
+    {
+      "batch": 14,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00137"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "7707086925e6e98faf8cd92083ae9c279b2b35ad6528b6f2c79a5862194b1c66"
+    },
+    {
+      "batch": 14,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00137"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "baa904cc3d45b8dc2b759bb793efa229060af1f72d1195fd45e8cda8427f124b"
+    },
+    {
+      "batch": 15,
+      "attempt": "t1",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00144"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "f5aafe3395cabf33d55c85b7b311d11b251373eaa673c72f0e9e0af75c097fef"
+    },
+    {
+      "batch": 15,
+      "attempt": "t2",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00144"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "exact existing RT 0/1",
+      "prompt_sha256": "7736a681aeedf2787ebddcc9bb0a303b3484eefbb6571648676ad3587969557a"
+    },
+    {
+      "batch": 15,
+      "attempt": "t3",
+      "tier1_units": [
+        [
+          "bp_holdout_externo_00144"
+        ]
+      ],
+      "rejected": [],
+      "reuse": "no matching complete provenance",
+      "prompt_sha256": "178243eb6e1af1d1b2504f322ee63d968ee16762d86ebab2c41bd7b096e45a40"
+    }
+  ],
+  "first_candidates": [
+    {
+      "ids": [
+        "bp_holdout_externo_00090",
+        "bp_holdout_externo_00083"
+      ],
+      "batch": 2,
+      "attempt": "t1"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00044",
+        "bp_holdout_externo_00031"
+      ],
+      "batch": 3,
+      "attempt": "t2"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00026"
+      ],
+      "batch": 5,
+      "attempt": "t1"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00040"
+      ],
+      "batch": 6,
+      "attempt": "t3"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00043"
+      ],
+      "batch": 6,
+      "attempt": "t3"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00049"
+      ],
+      "batch": 6,
+      "attempt": "t3"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00054"
+      ],
+      "batch": 7,
+      "attempt": "t1"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00070"
+      ],
+      "batch": 8,
+      "attempt": "t1"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00066"
+      ],
+      "batch": 8,
+      "attempt": "t3"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00101"
+      ],
+      "batch": 11,
+      "attempt": "t1"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00118"
+      ],
+      "batch": 12,
+      "attempt": "t1"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00137"
+      ],
+      "batch": 14,
+      "attempt": "t1"
+    },
+    {
+      "ids": [
+        "bp_holdout_externo_00144"
+      ],
+      "batch": 15,
+      "attempt": "t1"
+    }
+  ]
+}

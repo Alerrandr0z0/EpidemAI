@@ -1,0 +1,27 @@
+preflight 1949876 14173084
+Running as unit: epidemai-holdout-final3.scope; invocation ID: 725be4653feb48c3a6aaf99230610844
+MemAvailable=1614000 SwapFree=14173988 minimum=1572864
+protocol sha256=32c1b9d9eaa0c0fba6c9bc1d3ef216c19cb96a5905fe92037d13abf74f0f6d8d; 3 items / 3 units / 2 batches
+Exportado holdout_externo (selecao) t1: 2 blueprints -> /tmp/opencode/holdout-final3.HOW6BA/batch-0008/holdout_externo_prompt_selecao_t1.txt (sha256=2cc63fb1d077...)
+MemAvailable=1641296 SwapFree=14114444 minimum=1179648
+=== Processamento holdout_externo (selecao) t1 (2 BPs, model=openai/gpt-6.1-sol#low) ===
+taxa_aprovacao=100.0% (2/2) | passou_gate=True
+rejeicoes_por_estilo={'telegrafico_chat': 0, 'coloquial_tecnico': 0}
+Salvo no cache: /tmp/opencode/holdout-final3.HOW6BA/batch-0008/isolated.jsonl (2 itens)
+Auditoria gravada: /tmp/opencode/holdout-final3.HOW6BA/batch-0008/auditoria_holdout_externo_selecao_t1.json
+MemAvailable=2319020 SwapFree=13503572 minimum=1179648
+Loading weights:   0%|          | 0/80 [00:00<?, ?it/s]Loading weights: 100%|██████████| 80/80 [00:00<00:00, 2418.86it/s]
+Loading weights:   0%|          | 0/105 [00:00<?, ?it/s]Loading weights: 100%|██████████| 105/105 [00:00<00:00, 36789.07it/s]
+MemAvailable=2062964 SwapFree=13425996 minimum=1179648
+{"batch": 8, "ids": ["bp_holdout_externo_00066", "bp_holdout_externo_00070"], "authorization_id": "705034ff-5619-4deb-b801-9b94f06d5111", "writer": "openai/gpt-6.1-sol#low", "judge": "openai/gpt-6.2-sol#low", "process": 2, "gate85": true, "rejected_process": {}, "tier1": 2, "rt": [], "details": [{"id": "v7_bp_holdout_externo_00066", "blueprint_id": "bp_holdout_externo_00066", "ok_decisao": false, "ok_dependencia": true, "erros": ["c1 decisao ouro=clarificar vs prev=executar"]}, {"id": "v7_bp_holdout_externo_00070", "blueprint_id": "bp_holdout_externo_00070", "ok_decisao": false, "ok_dependencia": true, "erros": ["c2 decisao ouro=executar vs prev=clarificar"]}]}
+Exportado holdout_externo (selecao) t1: 1 blueprints -> /tmp/opencode/holdout-final3.HOW6BA/batch-0015/holdout_externo_prompt_selecao_t1.txt (sha256=ac38b71e54d9...)
+MemAvailable=2260616 SwapFree=13095016 minimum=1179648
+=== Processamento holdout_externo (selecao) t1 (1 BPs, model=openai/gpt-6.1-sol#low) ===
+taxa_aprovacao=100.0% (1/1) | passou_gate=True
+rejeicoes_por_estilo={'indireto_eliptico_historico': 0}
+Salvo no cache: /tmp/opencode/holdout-final3.HOW6BA/batch-0015/isolated.jsonl (1 itens)
+Auditoria gravada: /tmp/opencode/holdout-final3.HOW6BA/batch-0015/auditoria_holdout_externo_selecao_t1.json
+MemAvailable=2242828 SwapFree=13068164 minimum=1179648
+MemAvailable=2242828 SwapFree=13068164 minimum=1179648
+{"batch": 15, "ids": ["bp_holdout_externo_00144"], "authorization_id": "9c0f6dd9-5f43-4529-bdca-499b81841fb0", "writer": "openai/gpt-6.1-sol#low", "judge": "openai/gpt-6.2-sol#low", "process": 1, "gate85": true, "rejected_process": {}, "tier1": 1, "rt": ["bp_holdout_externo_00144"], "details": [{"id": "v7_bp_holdout_externo_00144", "blueprint_id": "bp_holdout_externo_00144", "ok_decisao": true, "ok_dependencia": true, "erros": []}]}
+scope_rc=0

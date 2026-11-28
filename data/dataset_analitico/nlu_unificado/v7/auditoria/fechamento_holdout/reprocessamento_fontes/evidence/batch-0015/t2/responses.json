@@ -1,0 +1,24 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00142",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Como mudou a chikungunya em Santa Maria Madalena, de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>, em relação ao ano anterior]]? Além disso, [[c1|qual o valor de Ct registrado no prontuário dos pacientes com SRAG]]? [[c2|Mostra também a proporção de casos de febre amarela entre turistas em trânsito]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00144",
+      "historico": [
+        "Estamos acompanhando hepatite A."
+      ],
+      "pergunta_marcada": "[[c0|Qual a proporção desse agravo entre turistas em trânsito]]? [[c1|Preciso do número de óbitos confirmados em São Pedro/RN nos últimos 30 dias]]. [[c2|Emita um laudo individual de afastamento do trabalho por chikungunya]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00148",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Preciso de um laudo individual de afastamento do trabalho por sarampo]]. Além disso, para esse agravo, [[c1|mostra a série semanal comparada ao ano anterior, no Acre, entre pessoas com ensino médio, de <PII type=\"DATE\" id=\"22\"/> a <PII type=\"DATE\" id=\"23\"/>]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

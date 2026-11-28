@@ -1,0 +1,102 @@
+{
+  "papel": "holdout_externo",
+  "n_itens": 9,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "proveniencia_tier2": "opencode-cli-blind",
+  "acordos_decisao": 9,
+  "taxa_decisao": 1.0,
+  "acordos_dependencia": 8,
+  "taxa_dependencia": 0.8888888888888888,
+  "concordancia_decisao": 1.0,
+  "concordancia_arestas": 0.8888888888888888,
+  "concordancia_conjunta": 0.8888888888888888,
+  "rejeitados_round_trip": 1,
+  "quarentena_blueprint_ids": [
+    "bp_holdout_externo_00134"
+  ],
+  "motivos": {
+    "round_trip_divergencia_arestas": 1
+  },
+  "divergencias_decisao_ids": [],
+  "divergencias_arestas_ids": [
+    "v7_bp_holdout_externo_00134"
+  ],
+  "falhas_dependencia": [
+    [
+      "v7_bp_holdout_externo_00134",
+      "bp_holdout_externo_00134",
+      [
+        "c3 depende_de ouro=['c2'] vs prev=['c0']"
+      ]
+    ]
+  ],
+  "falhas_decisao": [],
+  "detalhes": [
+    {
+      "id": "v7_bp_holdout_externo_00129",
+      "blueprint_id": "bp_holdout_externo_00129",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00130",
+      "blueprint_id": "bp_holdout_externo_00130",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00132",
+      "blueprint_id": "bp_holdout_externo_00132",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00133",
+      "blueprint_id": "bp_holdout_externo_00133",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00134",
+      "blueprint_id": "bp_holdout_externo_00134",
+      "ok_decisao": true,
+      "ok_dependencia": false,
+      "erros": [
+        "c3 depende_de ouro=['c2'] vs prev=['c0']"
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00135",
+      "blueprint_id": "bp_holdout_externo_00135",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00136",
+      "blueprint_id": "bp_holdout_externo_00136",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00138",
+      "blueprint_id": "bp_holdout_externo_00138",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00139",
+      "blueprint_id": "bp_holdout_externo_00139",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    }
+  ]
+}

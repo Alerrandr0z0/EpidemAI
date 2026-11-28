@@ -1,0 +1,79 @@
+{
+  "papel": "holdout_externo",
+  "n_itens": 8,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "proveniencia_tier2": "opencode-cli-blind",
+  "acordos_decisao": 8,
+  "taxa_decisao": 1.0,
+  "acordos_dependencia": 8,
+  "taxa_dependencia": 1.0,
+  "concordancia_decisao": 1.0,
+  "concordancia_arestas": 1.0,
+  "concordancia_conjunta": 1.0,
+  "rejeitados_round_trip": 0,
+  "quarentena_blueprint_ids": [],
+  "motivos": {},
+  "divergencias_decisao_ids": [],
+  "divergencias_arestas_ids": [],
+  "falhas_dependencia": [],
+  "falhas_decisao": [],
+  "detalhes": [
+    {
+      "id": "v7_bp_holdout_externo_00074",
+      "blueprint_id": "bp_holdout_externo_00074",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00008",
+      "blueprint_id": "bp_holdout_externo_00008",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00065",
+      "blueprint_id": "bp_holdout_externo_00065",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00028",
+      "blueprint_id": "bp_holdout_externo_00028",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00131",
+      "blueprint_id": "bp_holdout_externo_00131",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00029",
+      "blueprint_id": "bp_holdout_externo_00029",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00006",
+      "blueprint_id": "bp_holdout_externo_00006",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00009",
+      "blueprint_id": "bp_holdout_externo_00009",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    }
+  ]
+}

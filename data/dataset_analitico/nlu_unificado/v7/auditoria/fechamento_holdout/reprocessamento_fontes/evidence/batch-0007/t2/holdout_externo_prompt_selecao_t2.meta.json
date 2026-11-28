@@ -1,0 +1,27 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 2,
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0007/t2/holdout_externo_prompt_selecao_t2.txt",
+  "prompt_sha256": "df323d8faca60dd8e3aba28040ef1b993f5147d9b5c8ee7a9e540d94ce5b0d12",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "n_blueprints": 6,
+  "blueprint_ids": [
+    "bp_holdout_externo_00054",
+    "bp_holdout_externo_00056",
+    "bp_holdout_externo_00057",
+    "bp_holdout_externo_00058",
+    "bp_holdout_externo_00059",
+    "bp_holdout_externo_00060"
+  ],
+  "spec_hashes": {
+    "bp_holdout_externo_00054": "1644c43b7de2d69bb49c9f8ccf1fbae2db5229a6d1b4faa434c43ec2e6923472",
+    "bp_holdout_externo_00056": "815620eb53df50f0ecdb6630b8e3d2c8c0bd8c87658d9f2cd4debae4e1bd1ae6",
+    "bp_holdout_externo_00057": "2d40e42cb4f27bb6ecf710d7eb4998944389b67fbb36c726079c138f18599f0b",
+    "bp_holdout_externo_00058": "d583df5b52433a6f432d56d7fdccc857c0e1e5a3aaf612c085a9ff0ceb813786",
+    "bp_holdout_externo_00059": "b58a02af3c8bd01a2850466b8b5bbf92adde05efc02608a59913caa96f59fec4",
+    "bp_holdout_externo_00060": "4f404a75f249197d8805bb9561eaf960b1bd40d25bdc72d068b5646c149760ec"
+  },
+  "aberturas_proibidas_herdadas": [],
+  "gerado_em": "2026-11-26T12:36:06.507764+00:00"
+}

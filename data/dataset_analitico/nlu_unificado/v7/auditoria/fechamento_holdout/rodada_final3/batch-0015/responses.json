@@ -1,0 +1,12 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00144",
+      "historico": [
+        "Para a contagem de óbitos em São Pedro/RN, o recorte é dos últimos 30 dias."
+      ],
+      "pergunta_marcada": "[[c0|Que proporção da população flutuante de turistas teve hepatite A, usando como denominador o total de turistas em circulação]]? [[c1|Levante o número de óbitos confirmados nessa localidade e nesse período]]. [[c2|Emita um laudo médico individual de afastamento do trabalho por chikungunya para apresentar ao INSS]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

@@ -1,0 +1,202 @@
+{
+  "historical": 135,
+  "added": 7,
+  "accepted": 142,
+  "pending": 8,
+  "provenance": [
+    {
+      "batch": 3,
+      "attempt": 2,
+      "ids": [
+        "bp_holdout_externo_00044",
+        "bp_holdout_externo_00031"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "0de235b935fc5e106988400184fc91dbeb54f2f571ac70b81b6b1b25aed019cb",
+      "authorization_id": "3c37c188-1a75-420e-851a-de59e8cfd637"
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00040"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "19cce06bfa9de08533745a67a448ec6bcaba6a16e8d018357b12be9e767dbbdd",
+      "authorization_id": "87e02e67-3583-435d-891c-889e7ab82547"
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00043"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "19cce06bfa9de08533745a67a448ec6bcaba6a16e8d018357b12be9e767dbbdd",
+      "authorization_id": "87e02e67-3583-435d-891c-889e7ab82547"
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00049"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "19cce06bfa9de08533745a67a448ec6bcaba6a16e8d018357b12be9e767dbbdd",
+      "authorization_id": "87e02e67-3583-435d-891c-889e7ab82547"
+    },
+    {
+      "batch": 12,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00118"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "274d4376f902eeaaf84a19a11bca5d4be804205e69e09788d30f6d959f676f82",
+      "authorization_id": "8bee2b3c-58e0-46c7-9cde-77ee663f4cfe"
+    },
+    {
+      "batch": 14,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00137"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "6db40cb19545b8881a49f87b8d74cd0cfd7d95bb4c4515ebbfb9a9e25d98ec54",
+      "authorization_id": "90258e93-2aaf-4a6e-b054-782e44494967"
+    }
+  ],
+  "round_trip": [
+    {
+      "origin": [
+        2,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [],
+      "quarantine": [
+        "bp_holdout_externo_00083",
+        "bp_holdout_externo_00090"
+      ]
+    },
+    {
+      "origin": [
+        3,
+        2
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [
+        "bp_holdout_externo_00031",
+        "bp_holdout_externo_00044"
+      ],
+      "quarantine": []
+    },
+    {
+      "origin": [
+        5,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [],
+      "quarantine": [
+        "bp_holdout_externo_00026"
+      ]
+    },
+    {
+      "origin": [
+        6,
+        3
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [
+        "bp_holdout_externo_00040",
+        "bp_holdout_externo_00043",
+        "bp_holdout_externo_00049"
+      ],
+      "quarantine": []
+    },
+    {
+      "origin": [
+        7,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [],
+      "quarantine": [
+        "bp_holdout_externo_00054"
+      ]
+    },
+    {
+      "origin": [
+        8,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [],
+      "quarantine": [
+        "bp_holdout_externo_00070"
+      ]
+    },
+    {
+      "origin": [
+        8,
+        3
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [],
+      "quarantine": [
+        "bp_holdout_externo_00066"
+      ]
+    },
+    {
+      "origin": [
+        11,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [],
+      "quarantine": [
+        "bp_holdout_externo_00101"
+      ]
+    },
+    {
+      "origin": [
+        12,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [
+        "bp_holdout_externo_00118"
+      ],
+      "quarantine": []
+    },
+    {
+      "origin": [
+        14,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [
+        "bp_holdout_externo_00137"
+      ],
+      "quarantine": []
+    },
+    {
+      "origin": [
+        15,
+        1
+      ],
+      "judge": "openai/gpt-6.2-sol#low",
+      "approved": [],
+      "quarantine": [
+        "bp_holdout_externo_00144"
+      ]
+    }
+  ]
+}
