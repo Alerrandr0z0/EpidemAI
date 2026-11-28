@@ -213,3 +213,65 @@ corretas**. O que cai é a afirmação de que a fronteira
 O nome de perfil `E0.3` com namespace `bp_e03/raiz_e03/fam_e03/pm_e03` e
 hashes legados idênticos, proposto pela lane de código, **não é adotado aqui**:
 depende da resolução semântica acima. Geração de 1000 segue sem autorização.
+
+---
+
+## 8. DECISÃO REGISTRADA (aceita pelo usuário) — quarta fronteira ENCERRADA
+
+A fronteira `documental×clarificar` está **ENCERRADA como remédio deste
+problema**. Não está "aguardando autorização": foi **retirada do conjunto de
+soluções** para a reprovação de `cramers_v_origem`. Não haverá extensão de
+slots, novo motivo CLAMBER documental, nem alteração do gerador/blueprint por
+conta deste gate. As seções anteriores permanecem como histórico; esta é a
+decisão que as encerra.
+
+Estado preservado, sem alteração nesta tarefa:
+
+- o consolidado de 150 continua **diagnóstico retrabalhado**, em
+  `../fechamento_diagnostico_150/`, `status = NAO_PROMOVIDO`;
+- o gate de proveniência **failclosed** permanece;
+- o gate oficial permanece com `incluir_origem=True`, Cramér's V de Pearson
+  **não corrigido**, teto **0,15** e **primeiro componente textual**;
+- nenhum limite foi elevado, nenhuma origem ou amostra foi excluída, nenhum
+  retry ou nova reserva foi executado, nenhuma geração de 1000 foi autorizada.
+
+### Distinções que a decisão registra
+
+1. **Bug de medição confirmado ≠ dano à NLU demonstrado.** A falha estava na
+   instrumentação/na proveniência lida pelo gate (corrigida por `0ae9c60` e
+   pelo mapa canônico de 150). O conflito entre o desenho de fronteiras e o
+   gate está comprovado por contagem. **Não há evidência de que a NLU v7
+   esteja prejudicada**; este diagnóstico não mede desempenho do modelo.
+   **Dano à NLU: não demonstrado.**
+2. **Associação estrutural ≠ inferência.** A tabela descreve associação
+   estrutural; p-valores e permutações por item não estabelecem validade
+   inferencial neste desenho com pares e alocação planejada. Não inferir
+   ausência de efeito.
+3. **`y_all_components` é estimand distinto.** O V usando todos os componentes
+   não é o probe primário e não substitui o gate de primeiro componente; foi
+   apenas diagnóstico.
+4. **Contraprova das três fronteiras (oracle independente, leitura):** com
+   cotas `4/5/6` sobre as três fronteiras legadas, a incidência nos pares é
+   `9/4/5/6/6` e a síntese é `21/26/25/24/24` (colunas `30/30/30/30/30`),
+   resultando **V = 0,13944333775567924 ≤ 0,15**. Isso demonstra que a quarta
+   fronteira **não é necessária** para satisfazer o teto. **Não foi adotada e
+   não há autorização para alterar cotas**: nenhuma recontagem, replanejamento
+   ou redação foi feita por causa disso; o 150 permanece como está.
+5. **Correção da minha própria exigência:** formulei a proposta anterior como
+   meta `V = 0`, o que **escalou indevidamente** o requisito real, que é
+   apenas `V ≤ 0,15`. O limite fixo não foi alterado.
+6. **Gerador restrito ≠ rubrica.** O gerador de blueprints hoje só produz
+   ambiguidades de `executar`; isso **não demonstra** que a rubrica K5 não
+   admita `clarificar` com intenção documental. É uma limitação da ferramenta
+   de construção, não uma proibição semântica provada — e ainda assim a
+   quarta fronteira fica encerrada como remédio deste gate.
+
+### Encaminhamento futuro (somente registro)
+
+Uma **revisão prospectiva do propósito do gate** pode ser aberta **antes de
+qualquer NOVA reserva**, se houver justificativa científica nova. Isso não
+autoriza, agora, outro retry, elevar o teto, excluir origem, alterar cotas ou
+reabrir a quarta fronteira. O desenvolvimento de fine-tuning segue como
+**objetivo**, sem execução e sem autorização de execução neste turno.
+
+A emenda `E0.3` não fica registrada como próxima ação aprovada.

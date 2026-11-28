@@ -157,3 +157,23 @@ blueprint não permite uma ambiguidade documental em `clarificar`
 rebalanceamento da síntese permanecem corretos; a viabilidade semântica não.
 Nenhuma emenda E0.3 foi adotada ou implementada. Ver
 `../fechamento_diagnostico_150/RELATORIO.md` para o fechamento diagnóstico 150.
+
+## 9. Decisão final registrada (append-only)
+
+Aceita a recomendação: a quarta fronteira `documental×clarificar` está
+**ENCERRADA como remédio deste problema** — não "pendente de autorização".
+Nenhuma extensão de slots/gerador, nenhuma alteração de cotas, threshold,
+origem, amostras, plano ou anotações. O 150 segue como diagnóstico
+`NAO_PROMOVIDO` em `../fechamento_diagnostico_150/`; failclosed e gate oficial
+(Pearson não corrigido, 0,15, primeiro componente) permanecem ativos.
+
+Bug de medição confirmado e conflito desenho/gate comprovado; **dano à NLU
+não demonstrado**. `y_all_components` é estimand diagnóstico distinto do probe
+primário. Contraprova das três fronteiras com cotas `4/5/6`:
+`9/4/5/6/6` + síntese `21/26/25/24/24` → V = `0,13944333775567924 ≤ 0,15`,
+mostrando que a nova aresta não é necessária — **não adotada nem autorizada
+para mudar cotas**. Registro também que minha exigência anterior de `V=0`
+escalou indevidamente o requisito `≤0,15`, e que a restrição do gerador a
+ambiguidades analíticas não prova que a rubrica K5 rejeite `clarificar`
+documental. Revisão prospectiva do propósito do gate só antes de NOVA reserva;
+fine-tuning permanece objetivo, sem execução autorizada neste turno.

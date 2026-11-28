@@ -31,6 +31,10 @@
 - Próxima etapa: E2, revisão cega K5 do corpus; v7 ainda não treinado.
   Não ampliar o roteador temporário, implementar DAG runtime ou integrar PET-SAUDE.
   Cada etapa concluída/verificada terá seu commit.
+- [Decisão registrada — gate de origem no holdout](../data/dataset_analitico/nlu_unificado/v7/auditoria/diagnostico_origem_holdout/PROPOSTA_FRONTEIRAS.md#8-decisão-registrada-aceita-pelo-usuário--quarta-fronteira-encerrada):
+  quarta fronteira `documental×clarificar` encerrada como remédio; bug de medição
+  confirmado, conflito desenho/gate comprovado, dano à NLU não demonstrado.
+  150 permanece diagnóstico `NAO_PROMOVIDO`; `E0.3` não é próxima ação aprovada.
 
 ### Correção do roteamento — primeira fatia documental
 
