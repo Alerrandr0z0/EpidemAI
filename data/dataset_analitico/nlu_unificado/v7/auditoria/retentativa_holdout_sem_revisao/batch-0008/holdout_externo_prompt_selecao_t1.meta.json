@@ -1,0 +1,32 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 1,
+  "prompt_file": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/holdout_externo_prompt_selecao_t1.txt",
+  "prompt_sha256": "3f49ec7bbf1d9a73b107cfbb223bb6ed136750ef74e370da6d80cf5eb9cd4a1b",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "n_blueprints": 2,
+  "blueprint_ids": [
+    "bp_holdout_externo_00066",
+    "bp_holdout_externo_00070"
+  ],
+  "spec_hashes": {
+    "bp_holdout_externo_00066": "16e35acafd5ed5dbe28da153a8f06960e85f6e04df0ad72b115d14833a2795d6",
+    "bp_holdout_externo_00070": "ba0b69bb0b6df30afa16b3b0215a1d79f447be1651f80d3e0d83c94fa0586e62"
+  },
+  "aberturas_proibidas_herdadas": [
+    "qual a",
+    "solicita se",
+    "qual foi",
+    "bom dia",
+    "preciso de",
+    "apresente a",
+    "informe a",
+    "emita um",
+    "mostra a",
+    "quanto mudou",
+    "solicito a"
+  ],
+  "gerado_em": "2026-11-28T01:15:10.227733+00:00",
+  "orientacao_redator_sha256": "405ad31dc0b6d9b78f3c22590d65f721f726bb5532a1ff62a61605216ba0798a"
+}

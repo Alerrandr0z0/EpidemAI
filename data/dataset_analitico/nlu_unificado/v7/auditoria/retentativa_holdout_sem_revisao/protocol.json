@@ -1,0 +1,122 @@
+{
+  "role": "holdout_externo",
+  "historical": {
+    "plan.json": "ef79dfca32cbab0e3f335ebb26921c18da92c12beebe3aaf251adb1d6dabbb3e",
+    "coverage/status.json": "e1742332706b6d014c996934bab79e6b5356020cddef991130b4b21da87a7c74",
+    "coverage/accepted.jsonl": "a80ec0fa360c8072686d63618f8ed066a19480c4c741105b76783db085945552"
+  },
+  "baseline142": {
+    "accepted.jsonl": "fa1ab9225535c0557b7073325c5b6e5823104c7cd879e191340c46e065deed0e",
+    "status.json": "0b0ba4e3a579d4e7526ce7ba28cc7920d72934ed1177804ddd77c4fa77c9c2f1"
+  },
+  "residue8": {
+    "protocol.json": "951408ca9155356355163665151e222f77d61ff6b1e51c9f7d236a05014bcc4e",
+    "result.json": "c3f9cfc48cf43c638e7db70c3ddabfea84d9b656225cdf4063b083872d97d4d5",
+    "new-accepted.jsonl": "614de53e2743f7321cb946f7dbdefee0534f676299ba84d57dfd800147644457"
+  },
+  "final3": {
+    "protocol.json": "32c1b9d9eaa0c0fba6c9bc1d3ef216c19cb96a5905fe92037d13abf74f0f6d8d",
+    "result.json": "ef3e4be4790bca766a3162e038e9257fd2483bcaa7f19a19f12a5e4c7d7e7520",
+    "new-accepted.jsonl": "7afce6ab8a76eb69f182fcc432d28a3c21fff72752713924b6ada838f042d9b3"
+  },
+  "orientation_sha256": "405ad31dc0b6d9b78f3c22590d65f721f726bb5532a1ff62a61605216ba0798a",
+  "baseline_origins": [
+    {
+      "batch": 3,
+      "attempt": 2,
+      "ids": [
+        "bp_holdout_externo_00044",
+        "bp_holdout_externo_00031"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "0de235b935fc5e106988400184fc91dbeb54f2f571ac70b81b6b1b25aed019cb",
+      "authorization_id": "3c37c188-1a75-420e-851a-de59e8cfd637"
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00040"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "19cce06bfa9de08533745a67a448ec6bcaba6a16e8d018357b12be9e767dbbdd",
+      "authorization_id": "87e02e67-3583-435d-891c-889e7ab82547"
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00043"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "19cce06bfa9de08533745a67a448ec6bcaba6a16e8d018357b12be9e767dbbdd",
+      "authorization_id": "87e02e67-3583-435d-891c-889e7ab82547"
+    },
+    {
+      "batch": 6,
+      "attempt": 3,
+      "ids": [
+        "bp_holdout_externo_00049"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "19cce06bfa9de08533745a67a448ec6bcaba6a16e8d018357b12be9e767dbbdd",
+      "authorization_id": "87e02e67-3583-435d-891c-889e7ab82547"
+    },
+    {
+      "batch": 12,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00118"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "274d4376f902eeaaf84a19a11bca5d4be804205e69e09788d30f6d959f676f82",
+      "authorization_id": "8bee2b3c-58e0-46c7-9cde-77ee663f4cfe"
+    },
+    {
+      "batch": 14,
+      "attempt": 1,
+      "ids": [
+        "bp_holdout_externo_00137"
+      ],
+      "writer": "openai/gpt-6.1-terra#medium",
+      "judge": "openai/gpt-6.2-sol#low",
+      "prompt_sha256": "6db40cb19545b8881a49f87b8d74cd0cfd7d95bb4c4515ebbfb9a9e25d98ec54",
+      "authorization_id": "90258e93-2aaf-4a6e-b054-782e44494967"
+    }
+  ],
+  "prior_frozen_sha256": "be3aa2d7ca76a5f023cf6c4cd5e8f3b4e3781b92c096570e31bcac565690724a",
+  "opening_source_model": "openai/gpt-6.1-terra#medium",
+  "units": [
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00066"
+      ]
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00070"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "batch": 8,
+      "ids": [
+        "bp_holdout_externo_00066",
+        "bp_holdout_externo_00070"
+      ],
+      "authorization_id": "d983a79d-9ae6-4a60-b9a6-4ffd339c8157",
+      "writer": "openai/gpt-6.1-sol#low",
+      "judge": "openai/gpt-6.2-sol#low"
+    }
+  ]
+}

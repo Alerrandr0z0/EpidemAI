@@ -1,0 +1,57 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 1,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-sol#low",
+  "worker_id": "clean2",
+  "prompt_file": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/holdout_externo_prompt_selecao_t1.txt",
+  "prompt_sha256": "3f49ec7bbf1d9a73b107cfbb223bb6ed136750ef74e370da6d80cf5eb9cd4a1b",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/responses.json",
+  "response_sha256": "b9040078d5091095d1eb16ab657b607aafbf9f69f21322c68ffea57db10b2f3b",
+  "n_esperados": 2,
+  "n_aprovados": 2,
+  "taxa_aprovacao": 1.0,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": true,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 1,
+      "coloquial_tecnico": 1
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 0
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 0
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 0.0,
+      "coloquial_tecnico": 0.0
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.25,
+      "coloquial_tecnico": 0.25
+    },
+    "razao_max_min_estilo": 1.0,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {}
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00066",
+    "bp_holdout_externo_00070"
+  ],
+  "rejeitados_detalhe": {},
+  "auditado_em": "2026-11-28T01:15:22.235663+00:00"
+}
