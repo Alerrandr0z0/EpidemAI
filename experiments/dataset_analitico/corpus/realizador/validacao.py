@@ -68,40 +68,164 @@ def _compilar(padroes: tuple[str, ...]) -> tuple[re.Pattern[str], ...]:
     return tuple(re.compile(p) for p in padroes)
 
 
+_RE_PREP_A = r"(?:a(?:os?)?|aquel[ea]s?)"
+_RE_CABECAS_TOPICO_ANCHOR = (
+    rf"(?:sobre|com\s+relacao\s+{_RE_PREP_A}|referente\s+{_RE_PREP_A}|relativ[oa]s?\s+{_RE_PREP_A}|"
+    rf"tocante\s+{_RE_PREP_A}|pertinente\s+{_RE_PREP_A}|atinente\s+{_RE_PREP_A}|concernente\s+{_RE_PREP_A}|"
+    r"a\s+respeito\s+d(?:[eo]s?|a|as)|acerca\s+d(?:[eo]s?|a|as)|"
+    rf"voltad[oa]s?\s+{_RE_PREP_A}|relacionad[oa]s?\s+{_RE_PREP_A}|associad[oa]s?\s+{_RE_PREP_A}|"
+    rf"vinculad[oa]s?\s+{_RE_PREP_A}|ligad[oa]s?\s+{_RE_PREP_A}|atrelad[oa]s?\s+{_RE_PREP_A}|conectad[oa]s?\s+{_RE_PREP_A}|"
+    rf"frente\s+{_RE_PREP_A}|diante\s+d(?:[eo]s?|a|as))"
+)
+_RE_ANCORAS_ANAF = (
+    r"(?:iss?o|ist[o]|aquil[o]|el[ea]s?|amb[oa]s|ess[ea]s?|est[ea]s?|aquel[ea]s?|"
+    r"dess[ea]s?|dest[ea]s?|daquel[ea]s?|ness[ea]s?|nest[ea]s?|naquel[ea]s?|del[ea]s?|nel[ea]s?|"
+    r"mesm[oa]s?|propri[oa]s?|tal|tais|inicia(?:l|is)|origina(?:l|is)|anterior(?:es)?|"
+    r"primeir[oa]s?|precedente(?:s)?|citad[oa]s?|mencionad[oa]s?|referid[oa]s?|indicad[oa]s?|"
+    r"apontad[oa]s?|levantad[oa]s?|apurad[oa]s?|solicitad[oa]s?|pedid[oa]s?|descrit[oa]s?|"
+    r"supracitad[oa]s?|supramencionad[oa]s?|retrocitad[oa]s?|retromencionad[oa]s?|aludid[oa]s?|"
+    r"respectiv[oa]s?|acima|adiante|a\s+seguir|seguintes?|de\s+origem|"
+    r"d[oa]s?\s+(?:laudo|pedido|levantamento|parecer|oficio|recorte|caso|cenario|consulta|"
+    r"demanda|analise|apuracao|investigacao|solicitacao|item|ponto|topico|c\d+))"
+)
+_RE_NUCLEOS_RETOMADA = (
+    r"(?:agravo|doenca|patologia|enfermidade|condicao|virus|caso|casos|paciente|pacientes|"
+    r"obito|obitos|notificacao|notificacoes|recorte|contexto|cenario|levantamento|apuracao|"
+    r"investigacao|analise|estudo|consulta|demanda|solicitacao|pedido|laudo|parecer|oficio|"
+    r"portaria|grupo|coorte|populacao|publico|universo|serie|monitoramento|acompanhamento|"
+    r"local|localidade|municipio|cidade|estado|uf|bairro|regiao|area|territorio|"
+    r"periodo|mes|trimestre|semestre|semana|intervalo|faixa|ponto|topico|assunto|tema|"
+    r"aspecto|criterio|dado|dados|numero|numeros|total|totais|resultado|resultados|"
+    r"valor|valores|indice|taxa|indicador|quadro|situacao|ocorrencia|desfecho|exame|exames|"
+    r"teste|testes|turista|turistas|passageiro|passageiros|gestante|gestantes|crianca|criancas|"
+    r"idoso|idosos|adulto|adultos|individuo|individuos|pessoa|pessoas|trabalhador|trabalhadores|"
+    r"profissional|profissionais|contato|contatos|regra|norma|protocolo|guia|manual|diretriz|"
+    r"diretrizes|esquema|vacina|vacinas|cepa|linhagem|variante|sorotipo|exposicao|projecao|"
+    r"estimativa|previsao|registro|registros|prontuario|prontuarios)"
+)
+
 _RE_MARCADORES_DEPENDENCIA = _compilar((
-    r"\bcom base (?:n|d)\w*", r"\ba partir d\w+", r"\bconsiderando\b", r"\blevando em conta\b", r"\bem seguida\b", r"\bna sequencia\b",
-    r"\be depois\b", r"^(?:e\s+)?depois\b", r"\bdepois d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bpor fim\b", r"\bpor ultimo\b",
-    r"\bcruzando\b", r"\bcombinando\b", r"\bsomando\b", r"\bjuntando\b", r"\breunindo\b",
-    r"\busando (?:ess[ea]s?|amb[oa]s)\b", r"\bdentro d(?:ess[ea]s?)\b",
-    r"\bquanto a (?:el[ea]s?)\b", r"\bsobre (?:tal|tais|ess[ea]s?|est[ea]s?)\b", r"\ba seguir\b",
-    r"\bem funcao d\w+", r"\bpartindo d\w+", r"\bbaseando se\b", r"\bja que\b",
-    r"\bcom isso\b", r"\bdiante d(?:isso|esse|essa|esses|essas|aquilo)\b", r"\bportanto\b",
-    r"\bsendo assim\b", r"\bdesse modo\b", r"\bnesse sentido\b",
-    r"\bconfrontando\b", r"\brelacionando\b", r"\barticulando\b", r"\bquanto a ess[ea]s?\b",
-    r"\bpara (?:isso|ess[ea]s?|est[ea]s?|tal|tais)\b",
-    r"\bvoltando (?:a|ao|as|aos|aquel[ae]s?)\b", r"\bretomando\b",
-    r"\bseguindo (?:ness[ae]|ess[ae]|est[ae]|naquel[ae]|aquel[ae])\b",
-    r"\bem complemento a\b",
-    r"\baproveitando ess[ea]s? (?:tema|agravo|recorte|contexto|cenario|caso|levantamento|ponto|assunto)\b",
-    r"\b(?:sobre|para|quanto a|em relacao a) (?:[oa]s?|aquel[ae]s?) mesm[oa]s?\b",
-    r"\b(?:sobre [oa]s?|(?:em relacao|quanto|referente) (?:ao|a|aos|as)) (?:demanda|investigacao|situacao|consulta|pergunta|levantamento|cenario|caso|tema|recorte|ponto|agravo|doenca|patologia)s? inicia(?:l|is)\b",
-    r"\b(?:mantendo o foco|com foco) (?:ness[ea]s?|nest[ea]s?|naquel[ea]s?|n[oa] mesm[oa]|n[oa] (?:recorte|cenario|tema|ponto|levantamento|agravo) inicia(?:l|is))\b",
-    r"\bmantendo ess[ea]s? mesm[oa]s?\b",
-    r"\b(?:e )?(?:ness[ea]|n[oa]) mesm[oa] (?:recorte|contexto|cenario|levantamento|tema)\b",
-    r"\bainda (?:sobre|ness[ea]) (?:(?:[oa] )?(?:cenario|agravo|tema|serie|monitoramento|levantamento|recorte|ponto|contexto)\s+(?:inicial|original|de origem|anteriores?)|(?:ess[ea]s?|est[ea]s?|mesm[oa]s?|ponto|recorte))\b",
-    r"\b(?:cruz|integr)(?:e|em|emos|ar)\s+(?:ess[ea]s?|amb[oa]s|[oa]s\s+dois|[oa]s\s+duas)\b",
-    r"\bcitad[oa]s? inicialmente\b",
-    r"\breferente (?:ao?|as|aos) (?:ess[ea]s?|est[ea]s?|mesm[oa]s?)\b",
-    r"\bem relacao (?:ao|a|aos|as) mesm[oa]s?\b",
+    # 1. Retomada anafórica direta, demonstrativos preposicionados e encapsuladores referenciais
+    r"\bcom base (?:n|d)\w*",
+    r"\bcom (?:fundamento|apoio|respaldo|lastro) n\w*",
+    r"\ba partir d\w+",
+    r"\bpartindo d\w+",
+    r"\b(?:baseando|fundamentando|apoiando|pautando) se\b",
+    r"\b(?:tomando|tendo) (?:por|como) base\b",
+    r"\b(?:ancorad|pautad|fundamentad|basead)[oa]s? n\w+",
+    r"\bconsiderando\b",
+    r"\blevando em (?:conta|consideracao)\b",
+    r"\btendo em (?:conta|consideracao|vista)\b",
+    r"\bcom iss?o\b",
+    r"\b(?<!\balem )d(?:iss?o|ist[o]|aquil[o]|el[ea]s?)\b",
+    r"\bn(?:iss?o|ist[o]|aquil[o]|el[ea]s?)\b",
+    rf"\b(?:d|n)(?:ess|est|aquel)[ea]s?\s+(?:mesm[oa]s?\s+|propri[oa]s?\s+)?{_RE_NUCLEOS_RETOMADA}\b",
+    rf"\b(?:n[oa]s?\s+)?mesm[oa]s?\s+{_RE_NUCLEOS_RETOMADA}\b",
+    r"\b(?:ness[ea]|n[oa]) mesm[oa] (?:recorte|contexto|cenario|levantamento|tema|ponto|grupo|sentido|linha|direcao|esteira|escopo|universo|caso|periodo|localidade)\b",
+    r"\bdentro d(?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|[oa]s? mesm[oa]s?)\b",
+    r"\busando (?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|amb[oa]s|[oa]s dois|[oa]s duas|[oa]s tres)\b",
+    r"\butilizando (?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|amb[oa]s|[oa]s dois|[oa]s duas|[oa]s tres)\b",
+    r"\b(?:por meio|atraves|no ambito) d(?:iss?o|ist[o]|ess[ea]s?|est[ea]s?|aquel[ea]s?|tal|tais|[oa]s? mesm[oa]s?)\b",
+    r"\b(?:em torno|a respeito|acerca) d(?:iss?o|ist[o]|aquil[o]|el[ea]s?|ess[ea]s?|est[ea]s?|aquel[ea]s?|tal|tais|[oa]s? mesm[oa]s?)\b",
+    # 2. Locuções prepositivas de assunto/tópico e delimitadores referenciais
+    rf"\bquanto {_RE_PREP_A}\b",
+    rf"\bcom relacao {_RE_PREP_A}\b",
+    rf"\bno que (?:se refere|diz respeito|tange|concerne|toca|respeita) {_RE_PREP_A}\b",
+    rf"\bno tocante {_RE_PREP_A}\b",
+    rf"\brelativamente {_RE_PREP_A}\b",
+    r"\btratando se d(?:iss?o|ist[o]|ess[ea]s?|est[ea]s?|aquel[ea]s?|[oa]s? mesm[oa]s?|el[ea]s?)\b",
+    r"\ba (?:ess[ea]|tal) respeito\b",
+    rf"\bem relacao {_RE_PREP_A} (?!ano anterior\b|mesmo periodo\b|ano passado\b|anos? anteriores?\b|semanas? anteriores?\b|meses? anteriores?\b|trimestre anterior\b|periodo anterior\b)(?:\w+\s+){{0,5}}"
+    + _RE_ANCORAS_ANAF
+    + r"\b",
+    rf"\b{_RE_CABECAS_TOPICO_ANCHOR}\s+(?:\w+\s+){{0,5}}{_RE_ANCORAS_ANAF}\b",
+    rf"\bpara\s+(?:[oa]s?\s+)?(?:\w+\s+){{0,3}}{_RE_ANCORAS_ANAF}\b",
+    rf"\bainda (?:sobre|quanto {_RE_PREP_A}|(?:em|com) relacao {_RE_PREP_A}|a respeito d(?:[eo]s?|a|as|iss?o)|acerca d(?:[eo]s?|a|as|iss?o)|referente {_RE_PREP_A}|relativ[oa]s? {_RE_PREP_A}|no que (?:se refere|diz respeito|tange|concerne) {_RE_PREP_A}|no tocante {_RE_PREP_A}|falando d(?:[eo]s?|a|as|iss?o)|ness[ea]s?|nest[ea]s?|naquel[ea]s?|niss?o|nist[o]|nel[ea]s?|n[oa]s?\b)",
+    r"\bfalando (?:niss?o|diss?o|d(?:ess|est|aquel)[ea]s?|sobre (?:iss?o|ess[ea]s?|est[ea]s?|[oa]s? mesm[oa]s?))\b",
+    r"\bpor falar n(?:iss?o|ess[ea]s?|est[ea]s?)\b",
+    rf"\b(?:tambem|alem disso|ademais|adicionalmente|outrossim|igualmente)\s+(?:ainda\s+)?(?:sobre|quanto {_RE_PREP_A}|(?:em|com) relacao {_RE_PREP_A}|a respeito d(?:[eo]s?|a|as|iss?o)|acerca d(?:[eo]s?|a|as|iss?o)|referente {_RE_PREP_A}|relativ[oa]s? {_RE_PREP_A}|no que (?:se refere|diz respeito|tange|concerne) {_RE_PREP_A}|no tocante {_RE_PREP_A}|ness[ea]s?|nest[ea]s?|naquel[ea]s?|n[oa]s?\s+mesm[oa]s?|para\s+(?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|el[ea]s?|[oa]s?\s+mesm[oa]s?))\b",
+    # 3. Retomada discursiva, manutenção de foco e complemento
+    r"\b(?:voltando|retornando|retomando|regressando|reportando se|remetendo)\b",
+    rf"\btornando {_RE_PREP_A}\b",
+    r"\bseguindo (?:ness[ea]|ess[ea]|est[ea]|naquel[ea]|aquel[ae]|n[oa] mesm[oa]|ess[ea] linha|ness[ea] linha|o raciocinio|com (?:ess[ea]|est[ea]|[oa] mesm[oa]))\b",
+    r"\b(?:dando|em|na) (?:sequencia|continuidade|seguimento|prosseguimento)\b",
+    r"\bprosseguindo\b",
+    r"\b(?:mantendo (?:o foco|o recorte|o cenario|o escopo|o tema)|com foco)\s+(?:n\w+|ess[ea]s?|est[ea]s?|sobre)\b",
+    r"\bmantendo (?:ess[ea]s?|est[ea]s?|aquel[ea]s?) mesm[oa]s?\b",
+    r"\baproveitando (?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|tal|tais|[oa]s? mesm[oa]s?)\b",
+    r"\b(?:pegando gancho|nesse gancho|na carona diss?o)\b",
+    rf"\b(?:em complemento|como complemento|para complementar|a titulo de complemento)(?:\s+{_RE_PREP_A})?\b",
+    r"\bcomplementando\s+(?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|[oa]s?\s+(?:anterior(?:es)?|inicial|iniciais|mesm[oa]s?))\b",
+    rf"\b(?:em adicao|em acrescimo|somando se|aliad[oa]s?)\s+{_RE_PREP_A}\b",
+    r"\b(?:junto (?:a(?:os?)?|com)|em conjunto com)\s+(?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|mesm[oa]s?|amb[oa]s)\b",
+    r"\b(?:conforme|como|segundo)\s+(?:ja\s+)?(?:dito|visto|citad[oa]s?|mencionad[oa]s?|referid[oa]s?|apontad[oa]s?|expost[oa]s?|descrit[oa]s?|levantad[oa]s?|solicitad[oa]s?|informad[oa]s?|supracitad[oa]s?|anteriormente)\b",
+    r"\b(?:citad[oa]s?|mencionad[oa]s?|referid[oa]s?|apontad[oa]s?|expost[oa]s?|descrit[oa]s?|levantad[oa]s?|solicitad[oa]s?|informad[oa]s?|pedid[oa]s?)\s+(?:inicialmente|anteriormente|acima|antes|no inicio|primeiro)\b",
+    r"\b(?:supracitad[oa]s?|supramencionad[oa]s?|retrocitad[oa]s?|retromencionad[oa]s?|aludid[oa]s?|ja citad[oa]s?|ja mencionad[oa]s?|ja referid[oa]s?)\b",
+    # 4. Coesão sequencial temporal e sucessão
+    r"\bem seguida(?:\s+a(?:os?)?)?\b",
+    r"\bna sequencia\b",
+    r"\bem sequencia\b",
+    r"\bato continuo\b",
+    r"\blogo (?:em seguida|apos|depois)\b",
+    r"\bimediatamente (?:apos|depois)\b",
+    r"\bpouco depois\b",
+    r"\b(?:mais adiante|posteriormente|ulteriormente|subsequentemente|consecutivamente|a posteriori)\b",
+    r"\b(?:no|na|para o|para a|em)\s+(?:passo|etapa|fase|ponto|momento)\s+(?:seguinte|posterior)\b",
+    r"^(?:e\s+|entao\s+|ai\s+)?depois\b",
+    r"\b(?:e|entao|ai) depois\b",
+    r"\bdepois d(?:iss?o|ist[o]|aquil[o]|ess[ea]s?|est[ea]s?|aquel[ea]s?|tal|tais|el[ea]s?|[oa]s? mesm[oa]s?|o exposto|a analise|o levantamento|a emissao|o laudo|o pedido)\b",
+    r"\bapos (?:iss?o|ist[o]|aquil[o]|ess[ea]s?|est[ea]s?|aquel[ea]s?|tal|tais|el[ea]s?|[oa]s? mesm[oa]s?|o exposto|a analise|o levantamento|a apuracao|a emissao|o laudo|o pedido|a solicitacao)\b",
+    r"\b(?:por fim|por ultimo|por derradeiro|finalmente|para finalizar|para concluir|para fechar|para encerrar|ao final|ao fim)\b",
+    r"\b(?:fechando|encerrando) (?:ess[ea]|est[ea]|a analise|o levantamento|o raciocinio|a consulta)\b",
+    r"\b(?:nesse interim|nesse meio tempo|nesse hiato|enquanto iss?o|ao mesmo tempo|simultaneamente a(?:os?)?|paralelamente a(?:os?)?|concomitantemente a(?:os?)?|ao lado diss?o|em paralelo a(?:os?)?)\b",
+    r"\b(?:ai depois|a partir dai|dai em diante|dai por diante|dai pra frente|dai para frente|daqui em diante)\b",
+    # 5. Consequência, conclusão, causa, condição, finalidade, comparação e proporção
+    r"\b(?:portanto|por conseguinte|consequentemente|por consequencia|como consequencia|em consequencia)\b",
+    r"\b(?:destarte|dessarte|sendo assim|assim sendo|desse modo|dessa forma|dessa maneira|deste modo|desta forma|desta maneira|nesse sentido|com efeito)\b",
+    r"\b(?:na mesma linha|nessa mesma linha|no mesmo sentido|nesse mesmo sentido|nessa mesma direcao|nessa mesma esteira|na esteira diss?o)\b",
+    r"\b(?:por iss?o|por tal motivo|por tal razao|por essa razao|por esse motivo|por tudo iss?o)\b",
+    r"\b(?:diante|ante) do exposto\b",
+    r"\b(?:posto iss?o|isto posto|isso posto|feito iss?o|dito iss?o|visto iss?o|considerando iss?o|tendo iss?o em vista|a vista diss?o)\b",
+    r"\b(?:sob (?:ess[ea]|tal) (?:otica|perspectiva|prisma|vies|angulo|aspecto)|sob ess[ea] ponto de vista)\b",
+    r"\bem funcao d\w+",
+    r"\bem decorrencia d\w+",
+    r"\b(?:em razao|em virtude|por conta|por causa|em face|em vista) d(?:iss?o|ist[o]|ess[ea]s?|est[ea]s?|aquel[ea]s?|tal|tais|o exposto)\b",
+    r"\b(?:devido|gracas) a(?:os?)? (?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|tal|tais|[oa]s? mesm[oa]s?)\b",
+    r"\ba luz d(?:iss?o|ist[o]|ess[ea]s?|est[ea]s?|aquel[ea]s?|o exposto|[oa]s? dados|[oa]s? resultados|[oa]s? informacoes|[oa]s? achados)\b",
+    r"\bmediante (?:iss?o|ist[o]|ess[ea]s?|est[ea]s?|o exposto|tal|tais|[oa]s? mesm[oa]s?)\b",
+    r"\b(?:diante|ante|perante) d?(?:iss?o|ist[o]|aquil[o]|ess[ea]s?|est[ea]s?|aquel[ea]s?|tal|tais)\b",
+    r"\b(?:de modo que|de forma que|de maneira que|de sorte que|por via de consequencia)\b",
+    r"\b(?:em suma|em sintese|em conclusao|em resumo)\b",
+    r"\b(?:ja que|visto que|uma vez que|dado que|posto que|tendo em vista que|haja vista (?:iss?o|ess[ea]s?|est[ea]s?|tal|tais|[oa]s? dados|[oa]s? resultados))\b",
+    r"\b(?:nesse caso|nessa hipotese|sob essa condicao|nessas condicoes|em caso d(?:iss?o|ess[ea]s?|est[ea]s?)|desde que|contanto que|a menos que|a nao ser que|salvo se|exceto se)\b",
+    r"\b(?:para tanto|para ess[ea] fim|com ess[ea] (?:intuito|objetivo|proposito|finalidade)|com tal (?:intuito|objetivo|proposito|finalidade)|a fim de (?:complementar|aprofundar|cruzar|integrar|comparar|verificar ess|apurar ess|detalhar ess))\b",
+    r"\b(?:da mesma forma|do mesmo modo|de igual modo|de maneira semelhante|analogamente|similarmente|por analogia|tal qual|a medida que|a proporcao que|ao passo que|por sua vez)\b",
+    r"\b(?:comparando (?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|amb[oa]s|[oa]s dois|[oa]s duas|[oa]s tres|com)|em comparacao (?:a|com) (?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|amb[oa]s|[oa] anterior|[oa] inicial|[oa] primeiro)|em contraste com (?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?|amb[oa]s)|diferentemente d(?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?)|ao contrario d(?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?)|em (?:oposicao|contrapartida) a(?:os?)? (?:iss?o|ess[ea]s?|est[ea]s?|aquel[ea]s?))\b",
+    # 6. Integração, agregação e cruzamento explícito (convergente/cadeia)
+    r"\b(?:cruzando|combinando|somando|juntando|reunindo|integrando|confrontando|relacionando|articulando|unindo|agregando|associando|vinculando|conectando|alinhando|pareando|conciliando|triangulando|concatenando|sobrepondo|interseccionando|interligando)\b",
+    r"\b(?:cruz|integr|combin|reun|articul|associ|vincul|confront|relacion|alinh|agreg)(?:e|em|emos|ar|ando|ad[oa]s?)\s+(?:ess[ea]s?|est[ea]s?|aquel[ea]s?|amb[oa]s|[oa]s\s+dois|[oa]s\s+duas|[oa]s\s+tres|tud[o]\s+iss?o|[oa]\s+primeiro)\b",
+    r"\b(?:com|a partir do|mediante o?)\s+(?:cruzamento|integracao|combinacao|soma|juncao|confronto|articulacao)\b",
+    # 7. Marcadores catafóricos (ordem reversa)
+    r"\b(?:logo\s+)?a seguir\b",
+    r"\b(?:mais|logo)?\s*adiante\b",
+    r"\b(?:mais|logo)\s+abaixo\b",
+    r"\babaixo(?=\s*$|\s+(?:descrit|apresentad|detalhad|listad|mencionad|citad|informad|solicitad|indicad|expost|referid|especificad|pedid|definid))",
+    r"\b(?:descrit|apresentad|detalhad|listad|mencionad|citad|informad|solicitad|indicad|expost|referid|especificad|pedid|definid)[oa]s?\s+(?:logo\s+|mais\s+)?(?:a seguir|abaixo|adiante|depois|posteriormente)\b",
+    r"\b(?:que segue|que seguem|que vem a seguir|que vira a seguir|seguintes?)\b",
+    r"\b(?:previamente|antecedentemente) a(?:os?)?\b",
+    r"\b(?:mas|e)\s+antes\b",
+    r"\bantes d(?:e|o|a|os|as)\s+(?:\w+\s+){0,4}(?:abaixo|adiante|a seguir|anteriores?)\b",
     r"\b(?:sobre|antes de)$",
 ))
 _RE_MARCADORES_COORDENACAO = _compilar((
     r"\be\b", r"\balem disso\b", r"\badicionalmente\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
-    r"\bpor outro lado\b", r"\bparalelamente\b", r"\bmas\b", r"\bquanto a\b", r"\be sobre\b", r"\bademais\b",
+    r"\bpor outro lado\b", r"\bparalelamente\b", r"\bmas\b", rf"\bquanto {_RE_PREP_A}\b", r"\be sobre\b", r"\bademais\b",
+    r"\boutrossim\b", r"\bigualmente\b",
 ))
 _RE_MARCADORES_COORDENACAO_FORTES = _compilar((
     r"\balem disso\b", r"\badicionalmente\b", r"\btambem\b", r"\baproveitando\b", r"\bainda\b", r"\bbem como\b",
-    r"\bpor outro lado\b", r"\bparalelamente\b", r"\bquanto a\b", r"\be sobre\b", r"\bademais\b",
+    r"\bpor outro lado\b", r"\bparalelamente\b", rf"\bquanto {_RE_PREP_A}\b", r"\be sobre\b", r"\bademais\b",
+    r"\boutrossim\b", r"\bigualmente\b",
 ))
 _RE_ANAFORA = re.compile(
     r"\b(?:dess[aeo]s?|ness[aeo]s?|nest[aeo]s?|dest[aeo]s?|diss[o]|niss[o]|ess[aeo]s?|est[aeo]s?|aquel[ea]s?|"

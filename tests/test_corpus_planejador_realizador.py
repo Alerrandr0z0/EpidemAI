@@ -3142,6 +3142,136 @@ def test_regressoes_falsos_positivos_vazamento_agravo_e_metrica() -> None:
     assert _checar_executar(bp_met_her, anot_met_falta.componentes[1], bp_met_her.componentes[1].slots, CONFIG_VALIDACAO_PILOTO, anot_met_falta) == "SLOT_METRICA_AUSENTE_TEXTO"
 
 
+def test_marcadores_dependencia_ampliados_coesao_portugues_e_negativos() -> None:
+    """Valida a cobertura ampliada de conectivos anafóricos, sequenciais, tópicos e catafóricos sem falsos positivos."""
+    from types import SimpleNamespace
+
+    from dataset_analitico.corpus.planejador_blueprints import BlueprintComponenteV7, BlueprintExemploV7
+    from dataset_analitico.corpus.realizador import (
+        CONFIG_VALIDACAO_PILOTO,
+        _RE_MARCADORES_DEPENDENCIA,
+        _checar_modo_relacao_estrutural,
+        _normalizar_frase,
+    )
+
+    positivos = (
+        "quanto a mesma rubeola em Porciuncula",
+        "quanto a COVID 19 nesse municipio",
+        "com relacao ao agravo desse laudo",
+        "sobre o agravo do laudo",
+        "no que diz respeito a esses casos",
+        "no que tange ao levantamento inicial",
+        "no que concerne aquela demanda",
+        "no tocante ao pedido anterior",
+        "a respeito disso",
+        "acerca desse cenario",
+        "relativamente a tal recorte",
+        "ainda sobre chikungunya",
+        "ainda quanto a febre amarela",
+        "ainda na rubeola",
+        "e ainda falando de malaria",
+        "alem disso sobre a febre amarela",
+        "tambem sobre esse tema",
+        "nesse recorte",
+        "para a rubeola nesse mesmo municipio",
+        "retomando esse ponto",
+        "dando continuidade a essa apuracao",
+        "em complemento as informacoes",
+        "conforme mencionado anteriormente",
+        "empresa supracitada no pedido",
+        "pegando gancho nisso",
+        "aproveitando esse mesmo cenario",
+        "ato continuo",
+        "logo apos",
+        "posteriormente",
+        "dai em diante",
+        "ai depois",
+        "desse modo",
+        "em decorrencia disso",
+        "por conta disso",
+        "em virtude do exposto",
+        "a luz desses dados",
+        "posto isso",
+        "sob essa otica",
+        "nesse caso",
+        "com esse objetivo",
+        "da mesma forma",
+        "em contrapartida a isso",
+        "ao passo que",
+        "comparando ambos os cenarios",
+        "solicitadas adiante",
+        "detalhados abaixo",
+        "antes dos numeros abaixo sobre arboviroses",
+        "mas antes",
+    )
+    for frase in positivos:
+        norm = _normalizar_frase(frase)
+        assert any(rx.search(norm) for rx in _RE_MARCADORES_DEPENDENCIA), frase
+
+    negativos = (
+        "e ademais veja os casos de dengue",
+        "apaga logo os registros",
+        "aproveitando o atendimento liste outro tema",
+        "mostre obitos",
+        "alem disso",
+        "por outro lado",
+        "quanto mudou em relacao ao ano anterior",
+        "Ct abaixo de 30",
+        "quantos casos em 2024",
+    )
+    for frase in negativos:
+        norm = _normalizar_frase(frase)
+        assert not any(rx.search(norm) for rx in _RE_MARCADORES_DEPENDENCIA), frase
+
+    bp_dep = BlueprintExemploV7(
+        blueprint_id="bp_test_amp_dep",
+        papel="holdout_externo",
+        familia_id="fam_amp_dep",
+        raiz_id="raiz_amp_dep",
+        template_id="tpl_amp_dep",
+        cenario_canonico_id="cen_amp_dep",
+        decisao_indice="executar",
+        aridade=2,
+        topologia="linear",
+        estilo="coloquial_tecnico",
+        canal="chat",
+        densidade_slots="media",
+        data_referencia="2026-03-01",
+        tem_preambulo=False,
+        tem_historico=False,
+        modo_relacao="explicita",
+        eh_ordem_reversa=False,
+        par_minimo_id=None,
+        origem_dado="sintetico",
+        componentes=[
+            BlueprintComponenteV7(id="c0", decisao="executar", depende_de=[], ordem_discurso=0, tem_anafora=False, slots={"agravo": "chikungunya"}),
+            BlueprintComponenteV7(id="c1", decisao="executar", depende_de=["c0"], ordem_discurso=1, tem_anafora=True, slots={"agravo": "chikungunya"}),
+        ],
+    )
+    perg_ok = "Quantos casos de chikungunya em 2026? Ainda sobre chikungunya, quanto mudou em relação ao ano anterior?"
+    ini_ok = perg_ok.index("quanto mudou")
+    anot_ok = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=perg_ok, historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=36, texto="Quantos casos de chikungunya em 2026")),
+            SimpleNamespace(id="c1", trecho=SimpleNamespace(fonte="pergunta", inicio=ini_ok, fim=len(perg_ok) - 1, texto=perg_ok[ini_ok:-1])),
+        ],
+    )
+    assert _checar_modo_relacao_estrutural(bp_dep, anot_ok, CONFIG_VALIDACAO_PILOTO) is None
+
+    perg_fail = "Quantos casos de chikungunya em 2026? Quanto mudou em relação ao ano anterior?"
+    ini_fail = perg_fail.index("Quanto mudou")
+    anot_fail = SimpleNamespace(
+        entrada=SimpleNamespace(pergunta=perg_fail, historico=[]),
+        componentes=[
+            SimpleNamespace(id="c0", trecho=SimpleNamespace(fonte="pergunta", inicio=0, fim=36, texto="Quantos casos de chikungunya em 2026")),
+            SimpleNamespace(id="c1", trecho=SimpleNamespace(fonte="pergunta", inicio=ini_fail, fim=len(perg_fail) - 1, texto=perg_fail[ini_fail:-1])),
+        ],
+    )
+    assert _checar_modo_relacao_estrutural(bp_dep, anot_fail, CONFIG_VALIDACAO_PILOTO) == "CONECTIVO_EXPLICITO_AUSENTE"
+
+
+
 
 
 
