@@ -88,3 +88,29 @@ modelos e os hashes de seus respectivos prompts ao UUID da nova tentativa.
 O coletor registra ambos os modelos na seleção. Um diagnóstico anterior
 sem esse vínculo fica separado: não crie autorizações ou recibos retroativos
 para incorporá-lo.
+
+### Reprocessar os 15 pendentes do baseline 135/150
+
+`reprocessamento.py` é separado do `collect`. Use `--baseline` apontando para
+uma **cópia externa** de `holdout_externo` com suas tentativas, plano e cobertura,
+`--source` para o diagnóstico externo que contém `evidence/`, `runs/`,
+`summary.json` e `tier1-summary.json`, e `--out` para um diretório novo.
+O fluxo foi delimitado ao replay com o validador `5f9186e`, não é um importador
+genérico.
+
+1. `freeze` reproduz a validação determinística, confere os registros do
+   Tier 1 salvo, registra as tentativas e congela as primeiras unidades completas
+   por ordem de tentativa, sem olhar os julgamentos. Guarde o SHA-256 de
+   `frozen.json` fora dessa pasta e passe-o em `--sha` nas fases seguintes.
+   O Tier 1 local não é executado novamente nessa etapa; seus resultados
+   revistos são uma entrada do protocolo.
+2. Só após revisão, execute `judge --key bNNNN-tN --sha ... --allow-model
+   --standalone-profile ...`, uma origem de cada vez, sob os guards de memória
+   operacionais. O UUID vale apenas para o juiz cego Sol 6.2 Low. `reuse`
+   (mesmos `--key` e `--sha`, sem modelo) só registra uma auditoria histórica
+   favorável com os mesmos registros Tier 1 e o mesmo prompt cego byte a byte.
+   Não selecione outra origem se o julgamento for desfavorável.
+3. `reconcile --sha ...` grava `derived/` uma única vez. Preserva os bytes
+   históricos e acrescenta somente unidades ou pares completos aprovados.
+   O gate de primeira passada é uma métrica, não um veto para microlotes.
+   Não altera a cobertura do baseline nem promove dados.
