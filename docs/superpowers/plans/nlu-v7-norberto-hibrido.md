@@ -569,6 +569,82 @@ Até aqui, **zero pares novos de treino** têm evidência de fonte e
 disjunção aprovadas; os três pares diagnósticos permanecem excluídos.
 Não fixar uma cota revisada até cruzar os dois lados.
 
+##### E4.1 — Retomada orientada a ganho medido (plano ativo)
+
+Esta seção substitui **a ordem de execução** das tentativas C1, do painel
+de transferência de 150 pedidos e dos pilotos posteriores. Preserva seus
+registros como histórico: C1 continua bloqueada e não houve candidata treinada,
+novo painel selado ou promoção. Não exige terminar esse painel para fazer
+um experimento diagnóstico com o treino existente. As metas de qualidade,
+as regras de custódia e a separação da confirmação permanecem vigentes.
+
+**Problema e correção de rumo.** O replay e as ablações já demonstraram
+falhas da classificação, inclusive com trechos de referência. A busca por
+novas fontes, âncoras livres e contrabalanço não produziu uma comparação entre
+modelos. Trinta alvos não exigem trinta famílias; várias realizações de uma
+família são permitidas, mas não contam como observações independentes.
+Não reabrir a C1, procurar novos PDFs ou realizar a sondagem de três casos
+como pré-requisito desta retomada.
+
+**Evidência que amplia a prioridade.** Nos registros locais do oracle:
+
+| Painel diagnóstico | Pedidos errados no baseline | Errados sem `não respondível` no gabarito | Teto de cadeia exata corrigindo apenas pedidos que contêm essa classe |
+|---|---:|---:|---:|
+| Holdout 150 | 94 | 29 | 121/150 = 80,7% |
+| Reserva 970 | 617 | 224 | 746/970 = 76,9% |
+
+O teto é contrafactual sobre essas previsões, não estimativa populacional.
+Dos 224 erros da reserva sem essa classe no gabarito, 150 continuam errados
+com trechos ouro e ficam corretos com trechos e decisões ouro. Nesse
+subconjunto, a cabeça de decisão com trechos ouro também confunde 64
+componentes `fora_escopo → documental` e 24 `executar → não respondível`.
+Logo, corrigir só o recall de `não respondível` não basta; aumentar seu peso
+indiscriminadamente pode piorar a falsa rejeição de pedidos executáveis.
+Essas ablações localizam perdas, não demonstram causalidade de um gerador.
+
+Evidência privada já calculada, com manifestos SHA-256:
+`~/.local/state/epidemai/e41-oracle.43tj0Y26/holdout_150.3k1imrk7/` e
+`reserva_970.j9azx6h5/`. Não repetir inferência para reproduzir agregados.
+
+**Meta conjunta:** F1 canônico de trechos e arestas ≥90%; recall de cada
+uma das cinco decisões ≥90%, no índice e em todos os componentes; cadeia
+exata e operacional ≥90%; cobertura ≥90% no mesmo ponto em que o erro
+indevido estrito entre aceitos seja ≤5%. Não excluir omissões ou abstenções
+dos denominadores, nem usar apenas acurácia condicional com trechos ouro.
+As metas não são promessa de atingir 90% em um treino ou em duas horas.
+
+| Etapa | Trabalho delimitado | Entrega / decisão |
+|---|---|---|
+| 1 — Auditoria útil, orçamento-alvo 30 min | Ler somente os 4.000 itens efetivos do `s42` e o cache de treino, unindo por ID com paridade integral das anotações. Contar famílias, cenários, moldes e concentração por assunto nas fronteiras `não respondível × documental`, `fora_escopo × documental` e `executar × não respondível`. Assunto compartilhado não prova par mínimo. | Tabela verificável e decisão: há contraste suficiente para B1 ou falta um lado específico de uma fronteira? Não gerar texto nem repetir baseline. |
+| 2 — Uma candidata B1 | Hipótese preferida, condicional à etapa 1: variar somente a composição dos lotes para aproximar assuntos comparáveis com decisões diferentes. Preservar os mesmos IDs e frequência por época, inicialização, semente, tokenizer, backbone, perda, decoder e número de atualizações. | Antes de gastar GPU, provar que a ordem chega ao otimizador, não é desfeita por shuffle e tem efeito plausível com o microbatch/acumulação reais. Se for um no-op ou não houver contraste, não treinar B1; registrar a lacuna concreta, sem substituir por outra mudança silenciosamente. |
+| 3 — Comparativo, orçamento-alvo 20 min após inferência | Escolher época só no `dev_interno`. Comparar baseline e candidata nas mesmas entradas e no mesmo ambiente. Publicar erro→acerto, acerto→erro, recalls, cadeia, F1 e curva risco×cobertura. | Painéis externos já observados são diagnóstico de engenharia; não promovem nem certificam transferência. Gate de exploração: ganho-alvo de ≥10 p.p. de recall na fronteira declarada e melhora de cadeia; perdas máximas de 2 p.p. nas métricas estruturais/de cadeia e 5 p.p. nos demais recalls. |
+| 4 — Uma adaptação condicionada | Se faltar contraste no dado, uma revisão dirigida dessa lacuna, dos dois lados e com revisão cega, sem copiar casos dos painéis. Se argmax melhora mas decoder apaga ganho, ablação offline de calibração em dev separado, não novos textos. Se classificação melhora sem cadeia, medir arestas antes de mudar DAG. | No máximo duas candidatas nesta rodada; uma hipótese e uma mudança por comparação. Se a segunda não produzir ganho material, encerrar a rodada com diagnóstico e limitação, sem terceira variação sobre os mesmos painéis. |
+| 5 — Calibrar e confirmar | Só após ganho real, congelar checkpoint e calibrar em dev dedicado. Dimensionar e selar avaliação limpa antes de medir. Preservar a reserva histórica Gemini e não reutilizar famílias diagnósticas como confirmação inédita. | Escolher maior cobertura sob erro estrito ≤5%; confirmar uma vez. Sem cumprimento das metas, publicar distância e não promover. Não baixar `τ` para mascarar erros. |
+
+No gate da etapa 3, em `τ=0,75`, não avançar com erro estrito maior,
+cobertura mais de 2 p.p. menor ou sem aceitos comparáveis. Registrar contagens,
+suporte e incerteza por família. O ganho de 10 p.p. nos painéis observados
+autoriza apenas investigação; não substitui o gate independente da antiga C1
+nem equivale a confirmação. Congelar fronteira primária antes do treino,
+sem escolher a classe que melhorou depois de ver os resultados.
+
+**Prazo e recurso.** O `status.json` histórico registra `tempo_s=3111.95`
+(cerca de 52 min), não uma previsão garantida do próximo treino. Orçamento-alvo
+do primeiro comparativo: aproximadamente duas horas, condicionado a GPU,
+paridade do ambiente e prontidão dos dados. Verificar hardware no início.
+Não instalar CUDA, trocar dependências CPU do projeto ou iniciar treino
+prolongado em CPU como substituto silencioso. Se precisar de execução manual
+no Colab, entregar artefatos e comandos verificados, indicar o bloqueio e
+pedir essa ação concreta. O tempo aguardando GPU deve ser separado do tempo
+de trabalho; não preenchê-lo com novos pilotos.
+
+**Autoaperfeiçoamento limitado.** Cada treino registra hipótese, variável
+alterada, resultado esperado, insumos, orçamento, resultado e decisão de
+seguir/parar. A adaptação só escolhe entre os ramos da etapa 4 com base em
+erros medidos; não muda meta, gate, conjunto confirmatório ou orçamento após
+ver a nota. Progresso significa pedidos corrigidos, regressões e risco,
+não quantidade de matrizes ou documentos.
+
 ### E5 — Avaliação final e decisão de promoção
 
 - [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
