@@ -459,6 +459,86 @@ omissões/abstenções no denominador e a concordância por etapa entre membros.
 Esses resultados orientam a escolha da fatia de treino; não demonstram
 generalização nem autorizam mudança de `τ` ou do fluxo de execução.
 
+##### E4.1 — Pré-registro da candidata Gemini C1
+
+**Hipótese única:** ensinar a distinguir pedidos de dados que uma fonte
+explicitamente delimitada não permite obter de perguntas de conceito que o
+manual responde. Com trechos de referência, o `s42` chamou de `documental`
+os três pedidos impossíveis do microlote inédito: duração exata em horas e
+subtipo não atribuído no SIVEP-Gripe, e valor anterior ao descarte no Sinan
+Online. São três observações diagnósticas, não uma estimativa de frequência.
+Não testar simultaneamente ampliação temporal, novos redatores, temperatura,
+decoder ou política seletiva.
+
+**Orçamento fixo: 60 pares, 120 substituições (3% de 4.000).** Três mecanismos
+novos sustentados por fontes autorizadas, **20 pares por mecanismo**, pelo
+menos duas fontes independentes, no máximo 40 pares por fonte. Mecanismo
+significa uma razão distinta de indisponibilidade, não outro agravo ou uma
+paráfrase. Cada par tem dois pedidos independentes: mesmo componente
+documental de fundo, mesmo perfil e ordem; no alvo, um membro pede dado
+indisponível mesmo com recorte completo e o outro pede explicação que o guia
+sustenta. Contrabalançar a posição do alvo (10 primeiro e 10 segundo por
+mecanismo) e manter pontuação, canal e histórico estáveis dentro de cada par.
+Não usar ano, sigla, formato ou verbo obrigatório como marca de classe.
+
+**Antes de redigir:** o Gemini devolve somente a matriz fonte → limitação →
+evidência → âncora positiva → par, com versão, página/campo e contraexemplo
+quando a limitação for não identificabilidade. O orquestrador valida o recorte
+e congela o mapa dos 120 itens substituídos. Escolher a remoção sem escores
+do modelo, preservando famílias e pares originais inteiros, e exigir que os
+4.000 itens finais preservem exatamente os totais por decisão de índice,
+decisão de componente e aridade. Se não houver matriz ou substituição
+factível, **bloquear C1 antes da redação**, sem preencher a cota com casos
+fracos nem reduzir a cota após ver dados ou métricas. Categorias fora do
+catálogo só podem entrar por contrato candidato versionado, restrito às
+evidências aprovadas e sem alterar o catálogo de produção.
+
+**Custódia e aceitação:** excluir os três pares diagnósticos e seus
+mecanismos específicos (não apenas os seis textos), os controles já medidos
+e os demais conjuntos de avaliação. Aplicar as oito chaves vigentes por
+unidade e a checagem textual normalizada após redação. Exigir
+120/120 aprovados em realização, Tier 1 e revisão cega de rótulo, spans e
+DAG, com pares indivisíveis. Rodar uma vez os gates de Shortcut Probe
+vigentes, com proveniência explícita e sem ajuste por resultado. Selar mapa
+de substituições, pacote, insumos, exclusões e recibos antes do treino;
+o corpus original permanece intocado.
+
+**Avaliação pré-definida:** um treino candidato, mesma inicialização,
+semente 42, orçamento, tokenizer, seleção de época no `dev_interno` e
+configuração do `s42`. Usar o `s42` existente como controle no mesmo
+ambiente de inferência. Antes de treinar, um custodiante sela um dev de
+transferência de 150 pedidos (30 por decisão do primeiro componente), com
+pelo menos 30 alvos `não respondível` em pelo menos três mecanismos que não
+entrem no treino candidato, e pelo menos 30 alvos `documental`. Não usar o
+dev para escolher época ou limiar; os painéis externos já observados não
+substituem esse dev. Reportar suporte, transições pareadas e intervalos de
+95% por bootstrap de família (10.000 réplicas, semente 42). Métrica
+primária: recall canônico de `não respondível` após o decoder, contando
+omissões como erro. Reportar também `não respondível → documental`,
+argmax, margem e fallback em trechos de referência, sem trocar a métrica
+primária pela condição com gabarito.
+
+**Regra de avanço:** ganho de pelo menos 10 p.p. no recall primário e queda
+na taxa `não respondível → documental`, sem perda acima de 2 p.p. em F1
+canônico de trechos/arestas ou cadeia exata/operacional, nem acima de 5 p.p.
+no recall de outra classe. Reportar cobertura e erro estrito em `τ=0` e
+`0,75`; em `0,75`, não avançar se o erro estrito entre aceitos subir, se a
+cobertura perder mais de 2 p.p. ou se não houver aceitos para comparar.
+Esse é um gate de desenvolvimento, não certificação. A calibração separada
+e a confirmação independente continuam nos passos 4 e 5. Sem ganho ou
+com regressão, registrar C1 reprovada, sem escolher uma segunda variante
+sobre esse mesmo dev.
+
+**Selo prospectivo:** treino original
+`493937a3b8387747aa4c39b905985545f41b1975fd97cbab92885cd665d726c0`;
+configuração `1cb70f3c8ad2297a1332af7c1c270fb85de783f46ff5fdbe512ba78411a7f5d6`.
+Entradas dos três pares excluídos, em ordem SIVEP-duração, SIVEP-subtipo e Sinan:
+`12dc49772367b511367ad3d5b7789b18017864675290a56b693f9cac61890c41`,
+`991323661a3f68ce44e12156770b5e19f0e274548052b3dd10fa75363dbac136`,
+`deb9199263299b527f7eb18eed2302a0151d3eed5b6ae390f384d2d54a2643fb`.
+Estado: **pré-registro, sem redação nem treino**. A próxima entrega do Gemini
+é somente a matriz de viabilidade C1; a matriz anterior fica como histórico.
+
 ### E5 — Avaliação final e decisão de promoção
 
 - [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
