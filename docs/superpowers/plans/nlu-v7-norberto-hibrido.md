@@ -554,6 +554,21 @@ Assim, nem uma matriz de fontes completa liberaria a redação da C1.
 Manter o pré-registro, sem reduzir a cota nem modificar as marginais nesta
 versão. Qualquer revisão de desenho exige novo pré-registro prospectivo.
 
+**Capacidade para um eventual redesenho, não uma nova cota.** A enumeração
+exata dos totais alcançáveis, agrupando o treino por componentes conexos
+de `familia_id` e `par_minimo_id`, encontrou 185 registros elegíveis,
+dos quais 51 são `documental + documental`. Com o alvo igualmente
+distribuído entre as duas posições, o máximo é **50 pares (100
+substituições)**. Exigindo também três mecanismos com cotas iguais e
+equilíbrio de posição em cada mecanismo, o máximo é **48 pares (96
+substituições), 16 por mecanismo**. Uma testemunha para 48 remove 24
+`não respondível + documental`, 24 na ordem inversa e 48
+`documental + documental`, de 96 famílias unitárias, sem tocar os pares
+originais. A testemunha cobre só a remoção, não a viabilidade de inserção.
+Até aqui, **zero pares novos de treino** têm evidência de fonte e
+disjunção aprovadas; os três pares diagnósticos permanecem excluídos.
+Não fixar uma cota revisada até cruzar os dois lados.
+
 ### E5 — Avaliação final e decisão de promoção
 
 - [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
