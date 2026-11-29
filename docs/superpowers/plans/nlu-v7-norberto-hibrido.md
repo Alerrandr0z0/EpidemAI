@@ -416,6 +416,49 @@ microlote diagnóstico e no máximo um treino candidato antes de revisar
 ganho/custo. A próxima ação concreta é o **passo 1**, sem geração externa
 nem mudança de configuração do produto.
 
+##### Retomada: do baseline à revisão do microlote
+
+O replay em CPU dos três painéis terminou com código `0`. Calibração e
+holdout reproduziram as métricas canônicas, operacionais e seletivas
+históricas. Na reserva de 970, a política em `τ=0,75` também coincidiu
+(`328` aceitos, `72` indevidos estritos), mas a CPU contou um falso positivo
+adicional de trecho e outro de aresta (`353/970` cadeias exatas contra
+`354/970`). O avaliador histórico `eval_cross.py` não gravava previsões por
+ID para esses painéis; a origem da diferença não foi demonstrada. Usar a
+execução em CPU como baseline **local** para os novos contrastes. Não
+combinar seus registros por ID com os números do Colab nem repetir a
+reserva para tentar igualar o agregado. Evidências privadas:
+`~/.local/state/epidemai/e41-s42.v3yQMWDc/`.
+
+**Próxima entrega do Gemini:** matriz de desenho, ainda sem textos, com até
+20 pares por bloco (120 textos no total caso materializados): mudança só de
+ano em períodos igualmente válidos para a mesma fonte; mudança só de
+redação com gabarito invariável; e mudança da condição de respondibilidade
+(`clarificar` × `não respondível`) com os demais elementos fixos. Registrar
+por par a família, o fator, as invariantes, o gabarito esperado, a condição
+que invalidaria o contraste e qualquer evidência ainda pendente. Não
+completar cotas com pares inválidos. Nenhum acesso do Gemini aos painéis
+externos, nenhuma alteração do treino e nenhuma chamada para o juiz nesta
+fatia.
+
+**Gate do orquestrador, antes de redigir:** rejeitar pares em que o ano
+também muda cobertura ou disponibilidade da fonte; em que a paráfrase muda
+o pedido ou o DAG; ou em que os dois membros dependem apenas de o usuário
+preencher um slot. Verificar disjunção de família/molde com o filtro
+vigente. Após a redação, repetir disjunção literal e validar spans e
+rótulos independentemente das previsões. Selar pares, gabarito e rubrica
+antes da inferência; registrar pendências sem substituir casos após ver
+escores.
+
+**Leitura pré-fixada:** usar o par como unidade de contraste. Para ano
+e redação, contar perdas e ganhos discordantes de acerto em cada direção;
+para respondibilidade, contar quantos pares acertam **os dois membros** e
+publicar a confusão dos dois rótulos. Em cada bloco, separar argmax, margem
+entre as duas primeiras classes e decisão após o decoder; publicar
+omissões/abstenções no denominador e a concordância por etapa entre membros.
+Esses resultados orientam a escolha da fatia de treino; não demonstram
+generalização nem autorizam mudança de `τ` ou do fluxo de execução.
+
 ### E5 — Avaliação final e decisão de promoção
 
 - [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
