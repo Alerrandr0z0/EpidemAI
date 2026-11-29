@@ -333,9 +333,12 @@ mudança de arquitetura ou alteração dos splits históricos nesta rodada.
 `~/opencode-auditoria-nlu/colab_v7_teste/resultados/`, checkpoint
 `melhor_fp16.pt` (`sha256:6ae81d9b1a9f43edd8c1e4e6976aeb3aae9b7989d61591dee0a5eed6032c549c`),
 `resumo_v7.json` e `diagnostico_{holdout_150_cross,reserva_970_cross}.json`.
-A reserva avaliada pelo modelo tem **970** itens, não os 1.000 da variante
-posterior. Ambos os testes externos já foram observados e servem a diagnóstico,
-não a uma nova confirmação independente.
+A reserva Terra/Sol avaliada pelo modelo tem **970** itens, não os 1.000 da
+variante posterior. Ela e o holdout Terra/Sol de 150 itens são painéis
+diagnósticos já observados e não promovidos. A reserva histórica Gemini
+`data/dataset_analitico/nlu_unificado/v7/reserva_confirmatoria.jsonl` permanece
+intocada e fora desta etapa. Se os painéis orientarem o candidato, a
+confirmação final exigirá um conjunto limpo e não observado.
 
 | Métrica | Dev calibração (150) | Holdout (150) | Reserva diagnóstica (970) |
 |---|---:|---:|---:|
@@ -394,6 +397,15 @@ realmente novas continuam úteis como estresse. Misturar geradores no treino
 só se o contraste de redação justificar; diversificar a calibração desde o
 desenho. Não tentar compensar um atalho ajustando pontuação ou conectivos
 diretamente para obter a nota desejada no probe.
+
+Na auditoria inicial do harness Gemini, ler apenas o `dados_v7/treino.jsonl`
+efetivo do `s42` e `data/dataset_analitico/nlu_unificado/v7/cache_treino.jsonl`,
+em modo somente leitura. Usar o primeiro como fonte das anotações e o segundo
+apenas para anexar `cenario_canonico_id`, `template_id`, `estilo` e
+`origem_dado` via `treino.id = cache.anotacao.id`. Antes de cruzar as métricas,
+registrar os dois SHA-256 e exigir 4.000 IDs distintos em cada fonte, junção
+1:1 e igualdade integral das anotações; qualquer divergência bloqueia a
+auditoria. Sem leitura de outros splits, geração ou retreino nessa etapa.
 
 **Governança de execução.** O orquestrador verifica os selos, reconcilia a
 tabela e aplica as regras de parada; uma segunda revisão confere gabarito
