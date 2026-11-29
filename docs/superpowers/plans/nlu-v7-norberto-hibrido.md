@@ -4,7 +4,9 @@
 
 **Estado:** E0, E1 e E1.2 concluídas; E2 em andamento (hardening v1.1.9 congelado, Piloto 2-A Lote 0 validado; próxima ação: fechar Onda 1 de `dev_interno` 40/40).
 Contrato K5 implementado (`2.0.0`), solver exato de 543 DAGs integrado (`dfa9371`) e pipeline ADR-007 endurecido em `v1.1.9` (`51041b9`).
-Treino NorBERTo real (`E3`) ainda não realizado; métricas v7 de treino/avaliação do modelo permanecem pendentes da conclusão de E2.
+**Atualização experimental:** o NorBERTo v7 `s42` já foi treinado e avaliado em
+modo diagnóstico. Isso não fecha E2 nem promove o modelo. O percurso de
+retomada, com critérios de parada, está em [E4.1](#e41--percurso-de-retomada-após-o-s42).
 
 **Prioridade determinada pelo usuário:** treinar o NorBERTo para atacar o
 roteamento e a decomposição, não ampliar rotas temporárias descartáveis.
@@ -319,6 +321,88 @@ ordem textual ou remover arestas para evitar HTTP duplicado.
 **Aceite:** tabela comparável de variantes, falhas e custo; escolher no dev e
 congelar antes do holdout/reserva. Melhoria não demonstrada não entra no runtime.
 **Commit por ablação encerrada:** `experiment(nlu): evaluate <variant> on v7`.
+
+#### E4.1 — Percurso de retomada após o `s42`
+
+**Decisão de trabalho:** melhorar o NLU sem mudar o fluxo do produto. Preservar o
+roteamento atual, o fallback por pergunta, a proposta e a confirmação humana
+assinada antes da execução. Nenhum atendimento parcial, execução automática,
+mudança de arquitetura ou alteração dos splits históricos nesta rodada.
+
+**Ponto de partida.** Evidência local:
+`~/opencode-auditoria-nlu/colab_v7_teste/resultados/`, checkpoint
+`melhor_fp16.pt` (`sha256:6ae81d9b1a9f43edd8c1e4e6976aeb3aae9b7989d61591dee0a5eed6032c549c`),
+`resumo_v7.json` e `diagnostico_{holdout_150_cross,reserva_970_cross}.json`.
+A reserva avaliada pelo modelo tem **970** itens, não os 1.000 da variante
+posterior. Ambos os testes externos já foram observados e servem a diagnóstico,
+não a uma nova confirmação independente.
+
+| Métrica | Dev calibração (150) | Holdout (150) | Reserva diagnóstica (970) |
+|---|---:|---:|---:|
+| F1 canônico de trechos | 97,0% | 95,0% | 91,9% |
+| F1 canônico de arestas | 91,0% | 77,0% | 76,2% |
+| Cadeia exata | 86,7% | 37,3% | 36,5% |
+| Cadeia operacional | 91,3% | 40,0% | 38,8% |
+| Recall de `não respondível` por componente, incluindo omissões | 82/84 | 6/89 | 26/486 |
+| Cobertura seletiva em `τ=0,75` | 125/150 | 54/150 | 328/970 |
+| Erro indevido estrito entre aceitos em `τ=0,75` | 6/125 | 8/54 | 72/328 |
+
+**Meta de qualidade, não promessa.** Buscar ≥90% de F1 canônico de trechos e
+arestas, ≥90% de recall **em cada uma das cinco decisões** (publicar tanto o
+componente-índice quanto todos os componentes), ≥90% de cadeia exata e
+operacional por pedido e ≥90% de cobertura seletiva **no mesmo ponto em que o
+erro indevido estrito entre aceitos seja ≤5%**. Preservar os denominadores:
+abstenções e omissões não viram acerto, e publicar também precisão de cadeia
+entre aceitos, risco operacional, suporte por classe/aridade e incerteza por
+família. Latência, risco e Shortcut Probe mantêm seus tetos; não são métricas a
+maximizar. Estes são alvos da iteração de melhoria, não uma nova regra de
+promoção aplicada retroativamente. Os critérios vigentes estão na seção 5;
+eventuais novos critérios devem ser congelados antes da avaliação final.
+
+**O papel de `τ`.** O limiar seletivo é aplicado **depois** do decoder. `τ=0`
+tira só a rejeição por confiança; não muda logits, arestas, o limiar de decisão
+do decoder (`0,60` no `s42`), a rejeição por excesso de componentes nem a
+abstenção do modelo. É um controle offline de cobertura, não uma correção de
+acurácia. Com a contagem atual, mantendo o máximo de quatro componentes,
+teríamos `141/150` (94,0%) e `874/970` (90,1%) **aceitos**, não corretos.
+Há **32/150** e **313/970** pedidos com erro indevido estrito antes do filtro.
+Mesmo se um seletor perfeito descartasse apenas erros, aceitar 90% deixaria
+ao menos `17/135` (12,6%) e `216/873` (24,7%) de erros estritos,
+respectivamente. É um limite aritmético sobre **estas previsões**, não uma
+estimativa populacional: para atingir simultaneamente 90% e 5%, é preciso
+melhorar o parser no domínio avaliado, não apenas trocar `τ`.
+
+| Passo, em ordem | Trabalho e evidência para avançar | Regra de parada |
+|---|---|---|
+| **1. Fixar e reproduzir o baseline** | Selar código, checkpoint, tokenizer, config e entradas por SHA. Reexecutar o `s42` offline uma vez por split diagnóstico, sem chamadas a LLM. Salvar, por ID e em área privada, pareamento dos componentes, classe bruta e margem, classe após decoder, fallback, escore de cada cabeça e decisão seletiva. Reconciliar contagens com os relatórios e obter a curva risco × cobertura para `τ=0`, `0,75` e a grade vigente, sempre com o mesmo limite de aridade. | Se houver divergência não explicada, corrigir a reprodução antes de interpretar efeito. Nenhum `τ` é escolhido nos testes externos. |
+| **2. Isolar as falhas antes de gerar dados** | A mesma inferência deve mostrar `argmax → decoder → política`, inclusive `não respondível → clarificar` por baixa margem versus erro bruto da cabeça. Rodar diagnóstico com spans ouro e, separadamente, spans e decisões ouro para estimar perda por segmentação e decisão antes da perda de DAG. Usar um único microlote novo de desenvolvimento, com até 120 textos no total, gabarito e critérios selados antes da inferência: pares válidos variando só ano com disponibilidade da fonte preservada, só redação mantendo o mesmo pedido, e contraste `usuário pode completar` × `fonte não pode responder`. Reportar transições e suportes, sem chamar isso de estimativa confirmatória. | Não repetir ensaios exploratórios se o controle estiver no teto ou o contraste não isolar o fator. Se o problema não aparecer, registrar resultado inconclusivo e não encomendar dados com base nele. |
+| **3. Testar uma intervenção no dado** | Comparar o `s42` de referência e **uma** candidata com treino Gemini revisado, mesmo backbone, decoder, tamanho, semente e orçamento no primeiro contraste. Reutilizar o material íntegro; substituir apenas no pacote candidato uma fatia pré-fixada por casos representativos dos erros reproduzidos. Versionar a composição, manter os originais, rodar gates de conteúdo, disjunção, pares, acervo, revisão cega e Shortcut Probe sem ajuste por item. Escolher época no dev interno; comparar métricas brutas e de risco no mesmo dev para ambas as variantes. | Sem ganho na falha-alvo ou com regressão material nas demais classes/risco, não escalar. Critério proposto para congelar antes do ensaio: ganho de ≥10 pontos de recall em `não respondível` no dev de transferência, sem perda >2 pontos nas métricas globais de estrutura/cadeia ou >5 pontos de recall em outra classe. Mostrar contagens, suporte e intervalos; um microlote não basta para decidir. |
+| **4. Calibrar, sem mudar a execução** | Com o checkpoint escolhido, calibrar `τ` só em dev dedicado, disjunto do treino e da seleção de época; incluir estilos/fontes de redação e subfamílias novas. Publicar ponto fixo `0,75`, controle `0` e ponto de maior cobertura sob risco estrito ≤5%, se existir. Só testar temperatura ou confiança por margem de DAG como ablação offline se a curva justificar; comparar no mesmo dev e medir mudanças nas decisões e na aceitação, não apenas nas margens. | Se nenhum ponto cumprir o teto de risco, retornar **sem política apta**. Se o teto for cumprido mas a cobertura ficar abaixo da meta, registrar a lacuna; não baixar critério, não mudar fallback e não usar o teste externo para selecionar `τ`. |
+| **5. Confirmar ou encerrar sem promoção** | Congelar pacote, avaliação por família, critérios e tamanho conforme suporte e incerteza **antes** de custódia externa. Comparar baseline e candidata nas mesmas entradas cegas. Preservar, como avaliações distintas, transferência em distribuição representativa e estresse temporal/conceitual. Aplicar E5 uma vez ao pacote congelado e publicar resultado, inclusive se negativo. | Não gerar nova reserva em escala antes de passar pelos passos 1–4. Se a avaliação final falhar, não ajustar e rodar de novo sobre ela; comunicar a falha e manter o fluxo vigente. |
+
+**O que mudar no corpus Gemini.** Sim, a hipótese prioritária é mudar **o desenho
+dos dados**, não o fornecedor. No treino candidato, distribuir períodos
+historicamente válidos e formatos entre classes sem usar ano fixo como
+assinatura de rótulo; respeitar data de referência, cobertura da fonte e
+disponibilidade real. Ampliar subfamílias de impossibilidade estrutural,
+contrastar `clarificar` com `não respondível` e `fora_escopo`, e aumentar a
+variação de redação sem mudar a semântica. Não copiar textos, famílias ou
+casos específicos dos testes consumidos; disjunção por família e molde,
+com faixas comparáveis de anos para a métrica principal, permite separar
+validade temporal de transferência. Um bloco temporal futuro e subfamílias
+realmente novas continuam úteis como estresse. Misturar geradores no treino
+só se o contraste de redação justificar; diversificar a calibração desde o
+desenho. Não tentar compensar um atalho ajustando pontuação ou conectivos
+diretamente para obter a nota desejada no probe.
+
+**Governança de execução.** O orquestrador verifica os selos, reconcilia a
+tabela e aplica as regras de parada; uma segunda revisão confere gabarito
+dos contrastes sem acesso às previsões. O custodiante detém a prova externa.
+Um relatório verificável por passo (comandos, `exit`, digests, contagens e
+limitações); orçamento inicial: uma inferência do baseline por split, um
+microlote diagnóstico e no máximo um treino candidato antes de revisar
+ganho/custo. A próxima ação concreta é o **passo 1**, sem geração externa
+nem mudança de configuração do produto.
 
 ### E5 — Avaliação final e decisão de promoção
 
