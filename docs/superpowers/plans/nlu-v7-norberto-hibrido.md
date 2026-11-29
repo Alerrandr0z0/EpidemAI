@@ -539,6 +539,21 @@ Entradas dos três pares excluídos, em ordem SIVEP-duração, SIVEP-subtipo e S
 Estado: **pré-registro, sem redação nem treino**. A próxima entrega do Gemini
 é somente a matriz de viabilidade C1; a matriz anterior fica como histórico.
 
+**Resultado do pré-voo das substituições: C1 bloqueada.** Os 60 pares
+propostos inseririam 120 itens de aridade 2, com 60 componentes
+`não respondível` e 180 `documental`. Para preservar as marginais, a remoção
+precisaria ter a mesma composição. Logo, pelo menos 60 dos itens removidos
+teriam de conter dois componentes `documental`: cada item de outro tipo
+consumiria ao menos um dos 60 componentes `não respondível`. O treino
+selado tem apenas **56** itens `documental + documental` de aridade 2.
+Nas outras combinações elegíveis há 48 `não respondível + documental`,
+55 `documental + não respondível` e 45 com os dois componentes
+`não respondível`. O limite já falha antes de exigir famílias e pares
+inteiros; a busca inteira sobre esses grupos também retornou inviável.
+Assim, nem uma matriz de fontes completa liberaria a redação da C1.
+Manter o pré-registro, sem reduzir a cota nem modificar as marginais nesta
+versão. Qualquer revisão de desenho exige novo pré-registro prospectivo.
+
 ### E5 — Avaliação final e decisão de promoção
 
 - [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
