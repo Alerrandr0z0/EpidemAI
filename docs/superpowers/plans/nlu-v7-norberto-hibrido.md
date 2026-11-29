@@ -645,6 +645,50 @@ erros medidos; não muda meta, gate, conjunto confirmatório ou orçamento após
 ver a nota. Progresso significa pedidos corrigidos, regressões e risco,
 não quantidade de matrizes ou documentos.
 
+**Resultado da etapa 1: B1 não selecionada para o primeiro treino.**
+Auditoria e conferência independente, com Python 3.12, confirmaram:
+
+- 4.000 IDs únicos, paridade integral das anotações treino/cache e hashes
+  `493937a3…` / `317027c9…`, respectivamente.
+- 402 pares mínimos registrados: 134 `documental × executar`, 134
+  `fora_escopo × não respondível`, 134 `clarificar × executar`. Nenhum
+  registrado nas três fronteiras prioritárias. Isso não prova ausência de
+  todo contraste semântico entre os exemplos nem explica sozinho o erro.
+- Há 2.912 exemplos com mais de uma decisão; coocorrência no mesmo pedido:
+  591 `não respondível/documental`, 551 `fora_escopo/documental`, 614
+  `executar/não respondível`. Coocorrência não equivale a um contraste
+  controlado no componente-alvo.
+- Lote 16, acumulação 1: 250 atualizações por época. B1 não seria um no-op:
+  a ordem mudaria os gradientes médios e a trajetória do otimizador.
+  Porém, a perda supervisiona exemplos independentemente; aproximá-los no
+  lote não adiciona uma função de perda contrastiva. Não houve treino para
+  medir sua eficácia. A decisão de não priorizar B1 é de orçamento e
+  adequação da hipótese, não um resultado negativo de desempenho.
+- Na entrada integral normalizada, incluindo histórico: 3.999 entradas
+  distintas, um grupo repetido e nenhum grupo com sequência de decisões
+  divergente. Essa checagem não valida todos os gabaritos.
+
+**Próxima intervenção:** revisão dirigida do dado, condicionada a exemplos
+dos dois lados das fronteiras acima, não simplesmente aumentar o peso de
+`não respondível`. Antes de gerar em escala, exigir uma primeira amostra
+curta com gabarito verificável e mudança semântica explícita; manter assuntos
+comparáveis e rejeitar controles que apenas troquem de tema. Não exigir
+uma família nova por realização ou reutilizar a restrição inviável de
+substituições da C1. Qualquer tamanho/composição de candidata deve ser
+pré-registrado antes de gerar o restante e de treinar, com os originais
+preservados e uma única alteração experimental declarada. Essa revisão
+continua sendo candidata a testar, não correção comprovada.
+
+**Ambiente:** nenhum dispositivo/driver NVIDIA disponível localmente;
+`.venv/bin/python` aponta para Python 3.14, não para o Python 3.12 exigido.
+A auditoria stdlib foi executada com o Python 3.12 gerenciado, sem alterar
+o ambiente. O bundle antigo `colab-k5-s42` não é configuração de controle:
+troca o peso de `documental` de 1,15 para 1,0 e omite
+`decodificacao_global_dag` e o campo explícito `acao_fallback` da calibração.
+Preparar a futura comparação a partir de `config_v7_s42.json` /
+`pacote_v7_s42/config_treino.json`, cuja igualdade byte a byte foi conferida.
+Não iniciar GPU nem reutilizar o bundle divergente sem verificar a paridade.
+
 ### E5 — Avaliação final e decisão de promoção
 
 - [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
