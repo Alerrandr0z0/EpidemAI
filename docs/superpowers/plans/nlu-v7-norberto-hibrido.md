@@ -724,7 +724,7 @@ com base na hipótese de contaminação por vizinho.
 ##### E4.1 — Pré-registro D1: interpretação versus reconstrução (candidata)
 
 **Estado:** preparação autorizada; quatro pares-piloto redigidos, revisão
-cega em andamento. Fonte suplementar Sinan Net com custódia conferida para
+cega reconciliada. Fonte suplementar Sinan Net com custódia conferida para
 o piloto; admissão em treino ainda pendente. Geração em escala e treino
 dependem dos gates abaixo. D1 não reabre C1 e não usa as fichas rejeitadas.
 
@@ -798,6 +798,21 @@ a função original `trecho_saneado_v6` em 16/16 spans. Resultado selado em
 `~/.local/state/epidemai/e41-d1-canon.Rm3sWVRV/resultado.json`.
 Isso valida estrutura e canonização, não equivale ao Tier 1 integral,
 ao julgamento cego ou à aprovação para treino. Não houve inferência.
+
+**Julgamento cego reconciliado:** quatro pares completos, oito pedidos,
+16/16 spans e 16/16 dependências concordantes, sem ambiguidades.
+O arquivo bruto usou `nao_respondivel` em quatro componentes, em vez do
+token contratual `nao_respondível`: 12/16 rótulos eram literalmente iguais.
+O mesmo revisor produziu um arquivo derivado por essa substituição
+determinística, sem reler gabarito nem rejulgar; o bruto foi preservado.
+Após a correção formal, 16/16 decisões concordam. Não apresentar a
+normalização como melhora de julgamento nem como resultado do `s42`.
+Revisor em sessão separada, sem acesso ao ouro; independência entre
+provedores não demonstrada. Recibo e hashes em
+`~/.local/state/epidemai/e41-d1-juizo.r77aa52fb/`; reconciliação em
+`~/.local/state/epidemai/e41-d1-reconciliacao.iMoAUCcT/resultado.json`.
+Tier 1 completo sobre as evidências da candidata permanece pendente;
+nenhuma geração em escala, substituição ou treino foi liberada.
 
 **Uma mudança no pacote, não nos originais.** Substituir 96 registros,
 mantendo 4.000 e 250 atualizações por época. A contagem independente
