@@ -122,3 +122,44 @@ Script e resultado preservados em
 não impediu a execução de concluir com código 0. Nenhum par foi selecionado
 nem texto ou inferência executados. Os gates da tabela anterior permanecem
 pendentes.
+
+## Auditoria crítica de controles candidatos — sem aprovação de pares
+
+A viabilidade SIVEP em `~/.local/state/epidemai/e41-sivep-feas.tQwtLjBh/`
+foi repetida até `verificar.v5.exit=0`; as tentativas anteriores terminaram
+com falhas de asserção e não são tratadas como evidência positiva. O resultado
+v5 informou 4 itens livres, 2 famílias, dois grupos, zero cruzamento entre os
+grupos e zero colisão de chave nos 16 inventários carregados; cobriu as oito
+chaves do auditor. O manifesto fixa o dicionário SIVEP-Gripe em SHA-256
+`6b92d438cf1cab28cd3719a7bcc48df3c269cf271f7c8181e334db2e849a0e35`, páginas
+13–14. A testemunha sintética preserva `VACINA=1` e `DT_UT_DOSE` nos dois
+mundos, mas o total de doses anteriores muda de 0 para 1.
+
+Esse passe estrutural **não aprova o controle semântico**. No contrato
+inspecionado, o alvo negativo pede o total anterior, enquanto o componente
+positivo usa uma âncora sobre notificação individual no Sivep-Gripe; ambos
+incluem ainda uma âncora sobre reservatório de *Cryptococcus*. Essas passagens
+não definem `DT_UT_DOSE` nem respondem qual grandeza vacinal o campo conserva.
+Além disso, o próprio verificador recusou a categoria
+`e41_sivep_total_doses_anteriores` como inválida para `treino × nao_respondível`.
+Portanto, o candidato não é um par fundamentado elegível: o resultado comprova
+somente a testemunha de projeção e a ausência de colisões estruturais para
+aquelas especificações, não a validade documental, a atomicidade semântica,
+Tier 1 ou a admissibilidade canônica. Não reutilizar esses quatro itens nem
+ampliar o catálogo para fazê-los passar.
+
+A pré-análise SIM em
+`~/.local/state/epidemai/e41-sim-causas-preflight-v1/resultado.json` tem hashes
+válidos em `SHA256SUMS`. Ela fixa somente `CAUSABAS`: o controle de causa básica
+permanece igual nos dois mundos (1, 1), enquanto a condição contribuinte muda
+(1, 0). O artefato declara explicitamente `prova_abstrata_nao_admitida` e não
+estabelece coerência clínica, regras do seletor de causa básica, ausência de
+`LINHAII` no SIM completo, capacidade operacional, novidade ou disjunção.
+Logo, também não constitui par de transferência aprovado nem controle elegível
+para treino.
+
+**Conclusão desta rodada:** há uma testemunha matemática SIVEP e uma testemunha
+abstrata SIM, mas **zero pares novos qualificados** para aprendizagem ou
+transferência após exigir conjuntamente fonte que sustente o controle, rótulo,
+atomicidade e disjunção. A intervenção e o pré-registro executável continuam
+bloqueados; não houve geração de textos, chamada de juiz ou treino.
