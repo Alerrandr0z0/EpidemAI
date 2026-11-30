@@ -78,9 +78,22 @@ das ondas de reparo da reserva, que não transferiram para a métrica alvo.
 Nenhum limiar, decoder, política seletiva ou fluxo de aplicação foi mudado
 com base nestes dados.
 
-## 5. Gates ainda pendentes na data deste relatório
+## 5. Revisão cega da A1 — concordância integral
 
-A revisão cega dos 88 pedidos da A1 estava em execução em sessão separada;
-seu resultado deve ser reconciliado e arquivado antes de qualquer conclusão
-sobre concordância de spans. Mesmo concordância integral não revogaria o
-bloqueio do Tier 1 acima. Não foi iniciado treino.
+A revisão cega dos 88 pedidos novos foi executada em sessão separada e
+congelada antes da leitura pelo autor:
+`~/.local/state/epidemai/e41-d1-a1-juizo.blind/` (`judge.jsonl`,
+`result.log`, `commands+status`, `SHA256SUMS`, todos os arquivos somente
+leitura). Reconciliação pelo autor:
+
+| Métrica | Resultado |
+| --- | --- |
+| Pedidos | 88/88 |
+| Rótulos (`documental` / `nao_respondível`) | 88/88 |
+| Spans exatos (início, fim, texto) | 88/88 |
+| Dependências e ausência de ambiguidade | 88/88 |
+
+A divergência de spans da revisão rev1 (88/88 alvos) foi, portanto,
+eliminada pela correção sintática única da A1. Isso **não** revoga o bloqueio
+do Tier 1: os 15 pares seguem sem sustentação documental no cruzador local.
+Não foi iniciado treino e não foi aberta nova rodada de reescrita.

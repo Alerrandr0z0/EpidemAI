@@ -939,8 +939,21 @@ colisões nos inventários externos opacos; linhagem própria continua
 intencional. O exportador literal somente-máquina reaplicado aos mesmos
 44 arquivos pinados (1.781 registros, 1.646 hashes opacos) encontrou zero
 colisões para os 96 itens da A1. Artefatos `a1_*` e `SHA256SUMS-a1` no
-diretório do adaptador. Isso não é revisão cega, Tier 1, inferência ou
-aprovação para treino; esses gates seguem pendentes e a cota de 96 é fixa.
+diretório do adaptador. Isso não é inferência nem aprovação para treino; a
+cota de 96 é fixa.
+
+**Gates posteriores da A1.** O Tier 1 da candidata rodou uma vez com filtro e
+modelos originais, limiares inalterados: 66 aprovados, 30 em quarentena,
+33 pares íntegros e 15 quarentenados (15 `doc_sem_sustentacao_manual` e 15
+`par_minimo_incompleto`). Os oito itens do piloto continuam aprovados e
+byte-exatos; o veto determinístico da revisão anterior não apareceu.
+A revisão cega em sessão separada concordou em **88/88 rótulos, 88/88 spans e
+88/88 dependências**, eliminando a divergência de spans da revisão rev1;
+recibo congelado em `~/.local/state/epidemai/e41-d1-a1-juizo.blind/`.
+Ainda assim, 15 pares não têm sustentação documental no cruzador local.
+O pré-registro proíbe descarte, redução da cota e nova rodada de paráfrases;
+a candidata não foi promovida e nenhum treino foi feito. Relatório de
+fechamento: `docs/superpowers/reports/nlu-v7-d1-a1-fechamento.md`.
 
 **Uma mudança no pacote, não nos originais.** Substituir 96 registros,
 mantendo 4.000 e 250 atualizações por época. A contagem independente
