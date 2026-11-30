@@ -120,3 +120,26 @@ por avaliar.
 
 Script, resultado e hashes: `~/.local/state/epidemai/e41-missingness-preflight-v1/`.
 O replay foi idêntico; nenhum texto de dataset ou chamada ao modelo foi feito.
+
+## Alternativa de dado ignorado: suporte ventilatório
+
+Para não depender da classificação racial da testemunha anterior, foi
+verificado o campo `SUPORT_VEN` do mesmo dicionário, página física 17:
+1 indica suporte invasivo, 2 não invasivo, 3 não e 9 ignorado.
+Em um universo sintético fixo, os dois mundos têm projeção `[1, 9]`:
+a contagem do **código registrado** 1 é 1 em ambos, enquanto a contagem
+hipotética de ocorrências reais de suporte invasivo é 2 ou 1. A distinção
+depende de assumir fidelidade dos códigos conhecidos e de restringir a
+informação disponível à coluna indicada; não provar que outras fontes
+ignoram o fato. Um controle sem 9 passa sob a mesma hipótese.
+
+O contraste proposto é entre contagem do código e contagem real incluindo
+registros ignorados. Ainda não há blueprint, controle textual ou afirmação
+de que a fonte operacional suporte essa consulta; `EPIDEMAI_CAPACIDADES`
+não estava definido no ambiente auditado. O mecanismo é a mesma classe
+abstrata de ausência de informação do preflight anterior e não conta como
+réplica independente só por mudar o campo. Não é candidato de avaliação
+aprovado; seguem pendentes revisão semântica e ética, catálogo, disjunção
+inclusive dos protótipos, atomicidade, Tier 1 e juiz cego.
+Script e resultado em `~/.local/state/epidemai/e41-suporte-preflight-v1/`
+tiveram SHA-256 e replay idêntico verificados.
