@@ -58,3 +58,22 @@ falharam Tier 1. Não reaproveitar os painéis já observados para seleção,
 não alterar limiares e não criar novo conjunto confirmatório até haver
 protocolo prospectivo. O projeto mantém limite prévio de duas candidatas:
 verificar formalmente como a próxima proposta se enquadra antes de treiná-la.
+
+## Viabilidade inicial de substituição no treino existente
+
+Recontagem direta do `cache_treino.jsonl` de 4.000 registros, sem editar ou
+selecionar doadores: 402 pares registrados, cada um com dois itens. Excluindo
+pares, famílias não unitárias, histórico e dependências, restam 393 registros
+com exatamente dois componentes independentes: 135 formais, 139 coloquiais
+e 119 de chat. Essa é capacidade **estrutural**, não autorização ou prova de
+viabilidade semântica. As contagens por decisão dos componentes no treino
+integral são: executar 2.030, clarificar 1.982, fora de escopo 1.994,
+não respondível 2.065 e documental 1.929.
+
+Entre os 393 doadores estruturais, 38 têm NR+documental, 36
+clarificar+NR, 34 executar+NR, e 20 documental+documental. As categorias
+descrevem componentes de um mesmo pedido, não pares mínimos contrastivos.
+Substituir registros desses grupos poderia remover supervisão já existente:
+exige mapa prospectivo, balanço de decisões, famílias e mecanismos, e avaliação
+dos efeitos antes de fixar qualquer cota. A contagem não estabelece capacidade
+de inserção, validade da fonte, revisão cega ou disjunção do desenvolvimento.
