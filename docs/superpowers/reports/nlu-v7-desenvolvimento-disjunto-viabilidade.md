@@ -202,3 +202,23 @@ aviso de conteúdo opcional; a extração e os asserts terminaram com código 0.
 O contraste continua **não admitido** até fonte e universo verificáveis,
 definição de rótulo e eventual extensão prospectiva de catálogo serem
 resolvidos; não criar automaticamente essa extensão.
+
+## Categoria oficial de futuro: teste estrutural bloqueado
+
+Foi testada a categoria oficial `projecao_futura_deterministica` no papel
+`dev_cal_limiares`, com controle de métrica admitida `proporção de internações
+em UTI`. Ambos os slots passaram no validador abstrato e o auditor de par
+aceitou os dois membros, rejeitando ausência de membro. O gate estrutural
+considerou 43 inventários, incluindo as duas matrizes anteriores e a projeção
+do preflight UTI: bloqueou o par completo, **0/1 família e 0/2 itens livres**.
+Houve colisões de `cenario` com `dev`, `dev_historico`, `treino_integral`
+e `uti_preflight`; essas colisões não autorizam trocar nomes para ocultá-las.
+`ancora` é inaplicável pois não há componente documental.
+
+O PDF SIVEP apenas sustenta a codificação de UTI. A testemunha de valores
+ignorados reutilizada nesse script **não prova a semântica de previsão futura**;
+não há período futuro realizado, prova de disponibilidade do controle,
+disjunção textual ou revisão cega. Logo este ensaio não demonstra um contraste
+com fonte e realização válidas, mesmo com validação estrutural dos slots.
+Artefatos em `~/.local/state/epidemai/e41-futuro-gate-preflight-v1/` têm
+manifesto SHA-256; nenhum texto ou modelo foi executado.
