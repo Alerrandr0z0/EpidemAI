@@ -277,3 +277,28 @@ PDFs, script e resultado estão isolados em
 `~/.local/state/epidemai/e41-sim-causas-preflight-v1/`: hashes e replay
 idêntico verificados. Fonte de cada arquivo está nos links acima; nenhum
 manifesto do corpus foi alterado e nenhum texto final ou modelo foi executado.
+
+### Gate de compatibilidade do contraste SIM
+
+Consulta direta a `combinacao_executar_compativel` aceita `influenza A` com
+`número de óbitos confirmados` no catálogo **abstrato** do corpus. Isso não
+prova que essa métrica signifique óbitos SIM com determinada causa básica,
+que tenha o mesmo universo do alvo ou que uma operação HTTP suporte o filtro.
+O ambiente auditado não tinha `EPIDEMAI_CAPACIDADES` definido; não foi feita
+consulta ao provedor.
+
+O validador oficial rejeitou o código proposto
+`sim_causa_basica_sem_contribuinte` como categoria OOD inválida para
+`dev_cal_limiares`. As quatro categorias admitidas nesse papel tratam de
+população oculta não testada, variável privada, identificação nominal ou
+previsão futura; nenhuma descreve perda da condição contribuinte por projeção
+da causa básica. Reutilizar uma delas mascararia o mecanismo. A testemunha
+abstrata não preenche os contratos, nem demonstra coerência da codificação
+clínica ou que a restrição à coluna corresponda ao escopo de uma API.
+
+Logo **não há dois membros semanticamente validados** para um blueprint
+admissível. Atomicidade e disjunção estrutural dos oito tipos — inclusive
+protótipos — estão **não executadas** para este candidato. A busca literal
+anterior não se converte em disjunção semântica. Não criar categoria,
+inventar operação nem testar um par rotulado como se já estivesse autorizado;
+qualquer extensão deve ser prospectiva, isolada e revista antes de uso.
