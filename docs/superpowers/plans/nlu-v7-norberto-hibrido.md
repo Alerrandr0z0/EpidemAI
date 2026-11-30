@@ -689,6 +689,38 @@ Preparar a futura comparação a partir de `config_v7_s42.json` /
 `pacote_v7_s42/config_treino.json`, cuja igualdade byte a byte foi conferida.
 Não iniciar GPU nem reutilizar o bundle divergente sem verificar a paridade.
 
+**Revisão das primeiras fichas: nenhuma aprovada para autoria.** As três
+fichas propostas apenas combinavam intenções já presentes no mesmo exemplo
+de treino: futuro determinístico, prova causal e controles documentais de
+outro pedido. Não demonstraram um novo contraste nem trouxeram conferência
+direta da fonte documental. Permanecem referência, sem corpus, inferência
+ou treino; não as contar como cumprimento da amostra curta. Artefatos
+privados persistidos em `~/.local/state/epidemai/e41-b1-editcards.Wq7s4m2p/`.
+
+A revisão do código confirmou igualdade byte a byte entre os arquivos
+atuais de modelo, inferência e perda e os correspondentes congelados no
+pacote `s42`. Não apareceu nesses caminhos uma mudança de código que
+explique a perda de transferência. Isso não é prova de ausência de bug.
+No relatório histórico pós-calibração, o `dev_interno` tem 140/150 cadeias
+exatas e recall por classe de 92,2% a 97,6%; assim, simplesmente elevar
+a perda de decisão não tem eficácia demonstrada para a transferência.
+
+Os registros já calculados também contradizem a explicação de que a
+presença de um trecho documental vizinho seja necessária para a confusão.
+Com spans de referência e argmax, na reserva diagnóstica:
+
+- 17/40 componentes `não respondível` em pedidos de um único componente
+  foram previstos como `documental`;
+- 177/343 componentes dessa classe em pedidos sem qualquer componente
+  `documental` no gabarito foram previstos como `documental`.
+
+São diagnósticos condicionados a trechos ouro, não métricas de produção
+nem estimativas confirmatórias. A contagem foi reproduzida sem nova
+inferência e selada em
+`~/.local/state/epidemai/e41-revisao-decisao.Ry3xYydI/agregado.json`.
+Não iniciar uma ablação de pooling ou aumentar pesos de classe apenas
+com base na hipótese de contaminação por vizinho.
+
 ### E5 — Avaliação final e decisão de promoção
 
 - [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
