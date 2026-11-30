@@ -723,9 +723,9 @@ com base na hipótese de contaminação por vizinho.
 
 ##### E4.1 — Pré-registro D1: interpretação versus reconstrução (candidata)
 
-**Estado:** preparação autorizada; quatro pares-piloto ainda não redigidos
-nem revisados às cegas. Fonte suplementar Sinan Net em verificação de
-custódia; nenhuma admissão canônica presumida. Geração em escala e treino
+**Estado:** preparação autorizada; quatro pares-piloto redigidos, revisão
+cega em andamento. Fonte suplementar Sinan Net com custódia conferida para
+o piloto; admissão em treino ainda pendente. Geração em escala e treino
 dependem dos gates abaixo. D1 não reabre C1 e não usa as fichas rejeitadas.
 
 **Hipótese única.** Uma revisão dirigida de 2,4% do treino pode melhorar a
@@ -783,6 +783,21 @@ permanece limitada aos campos declarados acima. Essa separação não
 autoriza acrescentar vínculos, identificadores ou histórico vacinal.
 A revisão cega é dos itens novos; não requer acesso a gold/holdout
 históricos nem descongelamento da C1.
+
+**Piloto materializado e checado estruturalmente.**
+`~/.local/state/epidemai/e41-d1-piloto.Q2OLyw9T/` contém quatro pares,
+oito perguntas e 16 spans; replay idêntico e quatro mutações inválidas
+rejeitadas. `perguntas.jsonl` e `fontes_juiz.json` formam o pacote cego;
+`ouro.jsonl`, pares e testemunhas não são entregues ao juiz.
+Nenhum placeholder XML de PII consta das perguntas no disco.
+
+O ambiente Python 3.12 já existente em
+`~/.local/state/epidemai/reserva-reparo/runtime-py312.VcaIUm/venv/bin/python`
+permitiu checar, sem instalação, o contrato `AnotacaoNLU` em 8/8 itens e
+a função original `trecho_saneado_v6` em 16/16 spans. Resultado selado em
+`~/.local/state/epidemai/e41-d1-canon.Rm3sWVRV/resultado.json`.
+Isso valida estrutura e canonização, não equivale ao Tier 1 integral,
+ao julgamento cego ou à aprovação para treino. Não houve inferência.
 
 **Uma mudança no pacote, não nos originais.** Substituir 96 registros,
 mantendo 4.000 e 250 atualizações por época. A contagem independente
