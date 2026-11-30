@@ -913,6 +913,35 @@ por esta checagem. Não declarar cobertura universal de conjuntos fechados.
 A revisão D1-A1 precisa passar novamente no mesmo contrato e nos hashes
 opacos já exportados, sem ampliar esse escopo ou renomear linhagens.
 
+**Primeira execução da emenda D1-A1 (concluída, gates pendentes).**
+Gerador determinístico isolado em
+`~/.local/state/epidemai/e41-d1-a1.D7xeJA76/`: 88 pedidos novos reescritos
+com o contexto observável integrado ao próprio pedido, após vírgula; os
+oito pedidos do piloto permanecem byte a byte idênticos. Fundo, projeções
+estruturadas, testemunhas, decisões, famílias, posições, estilos e pares
+foram preservados. Nenhum nome de classe foi acrescentado. Um sufixo
+neutro declarado (`no extrato`/`na ficha`) aparece apenas quando a borda
+do span terminaria em pontuação; a frase vetada `registros do Sinan` não
+aparece em componente documental.
+
+Verificações locais: 96 pedidos, 88 novos, 48 pares, 192 spans canônicos e
+saneados, cobertura 4+4 por sistema/estilo/posição, 144 componentes
+`documental` e 48 `nao_respondível`, 96 entradas únicas, zero colisões
+literais com os 4.000 registros de treino. O replay refez os bytes exatos;
+oito testes (sete mutações: contexto solto, decisão, projeção, fundo,
+duplicata, par incompleto e validade) passaram. Isso não reavalia a
+licença da fonte nem os gates. Registros, hashes e comandos em
+`gerar.log`, `replay.log`, `testes.log` e `SHA256SUMS`.
+
+Reexecução da custódia no mesmo contrato pinado: adaptador v2 reparado para
+a A1 deu 96/96 itens com oito tipos de chave, pares de dois membros e zero
+colisões nos inventários externos opacos; linhagem própria continua
+intencional. O exportador literal somente-máquina reaplicado aos mesmos
+44 arquivos pinados (1.781 registros, 1.646 hashes opacos) encontrou zero
+colisões para os 96 itens da A1. Artefatos `a1_*` e `SHA256SUMS-a1` no
+diretório do adaptador. Isso não é revisão cega, Tier 1, inferência ou
+aprovação para treino; esses gates seguem pendentes e a cota de 96 é fixa.
+
 **Uma mudança no pacote, não nos originais.** Substituir 96 registros,
 mantendo 4.000 e 250 atualizações por época. A contagem independente
 confirmou 393 doadores: dois componentes independentes, sem histórico,
