@@ -302,3 +302,28 @@ protótipos — estão **não executadas** para este candidato. A busca literal
 anterior não se converte em disjunção semântica. Não criar categoria,
 inventar operação nem testar um par rotulado como se já estivesse autorizado;
 qualquer extensão deve ser prospectiva, isolada e revista antes de uso.
+
+## Controle temporal: slots admitidos, grupo bloqueado
+
+Foi testado, sem presumir API, um par `clarificar × executar` de um componente
+sobre `mediana de dias entre sintomas e coleta` para influenza A. O dicionário
+SIVEP fixado por hash documenta `DT_SIN_PRI` e `DT_COLETA` nas páginas físicas
+2 e 18; isso não comprova completude, dados para o município/período nem uma
+operação do provedor. Os slots compartilham agravo, métrica, local, granularidade
+e data de referência; o período está ausente no primeiro membro e informado no
+segundo. Não foram geradas perguntas. O tratamento de período omitido também
+precisa ser revisto contra eventuais defaults operacionais.
+
+O catálogo abstrato aceitou **2/2 slots** e o auditor de pares aceitou os dois
+membros, rejeitando a ausência de um. O gate contra **45 inventários** bloqueou
+a família atômica: **0/2 itens livres**, com colisões de cenário em treino,
+holdout, reserva e dois preflights anteriores. Isso não depende de consultar
+textos dos painéis. O par, portanto, não comprova desenvolvimento independente
+e foi mantido `nao_admitido`. Ademais, mesmo se aprovado, ele não testa a
+fronteira de decisão `não respondível` prioritária.
+
+Artefatos e projeção anterior preservados em
+`~/.local/state/epidemai/e41-tempo-coleta-preflight-v1/`; os três hashes foram
+verificados. Um aviso de conteúdo opcional do `pdftotext` veio de dependência
+anterior; extração, verificações e processo concluíram com código 0. Não houve
+Tier 1, juiz, geração, alteração de catálogo ou treinamento.
