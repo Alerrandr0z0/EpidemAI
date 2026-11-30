@@ -245,3 +245,35 @@ validou o contraste temporal nem o rótulo. Script, projeções e resultado
 selados: `~/.local/state/epidemai/e41-futuro-duplo-preflight-v1/`; os quatro
 arquivos passaram em `sha256sum -c SHA256SUMS`. A chave `ancora` é
 inaplicável neste desenho sem componente documental.
+
+## Fonte candidata SIM: causa básica versus condição contribuinte
+
+Foi investigada uma fonte adicional, ainda **não admitida no corpus**:
+o [dicionário da tabela DO do SIM](https://svs.aids.gov.br/download/Dicionario_de_Dados_SIM_tabela_DO.pdf)
+documenta `CAUSABAS` e `LINHAII` na página física 4; o
+[manual de preenchimento da declaração de óbito](https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/svsa/vigilancia/declaracao-de-obito-manual-de-instrucoes-para-preenchimento.pdf),
+página física 43, distingue a causa básica na parte I das condições
+contribuintes na parte II.
+
+Uma testemunha abstrata com um único registro sintético compara dois mundos
+com a mesma causa básica A e condição contribuinte B presente versus ausente.
+Sob projeção **somente** da causa básica, a contagem de A é 1 em ambos e a
+contagem de B contribuinte é 1 versus 0. Letras são marcadores, não CIDs nem
+exemplos clínicos. O dicionário também lista `LINHAII`: não afirmar que o SIM
+completo perde essa informação ou que uma API forneça apenas `CAUSABAS`.
+A testemunha não valida as regras de seleção da causa básica ou coerência
+clínica de qualquer declaração concreta.
+
+Foi verificada apenas a ausência de strings `causabas`, `linhaii` e `causas
+contribuintes` em 4.000 identificadores de cenário e perguntas do treino;
+`causa básica` ocorreu em uma pergunta. Busca literal **não prova** que o
+mecanismo ou fonte sejam novos, nem substitui os inventários, revisão das
+famílias ou a validação independente. O contraste não tem categoria aprovada,
+par atômico, disjunção ou controle operacional verificados; permanece
+pré-blueprint não admitido. O catálogo confiável do provedor permanece
+necessário para qualquer afirmação de execução.
+
+PDFs, script e resultado estão isolados em
+`~/.local/state/epidemai/e41-sim-causas-preflight-v1/`: hashes e replay
+idêntico verificados. Fonte de cada arquivo está nos links acima; nenhum
+manifesto do corpus foi alterado e nenhum texto final ou modelo foi executado.
