@@ -80,3 +80,36 @@ projeções unitárias já ocupadas. Definir com antecedência como admitir um n
 mecanismo experimental sem modificar ou fingir compatibilidade com o catálogo
 canônico é uma decisão de protocolo; não fazê-lo pela mera renomeação de
 cenário. Nenhuma nova execução, dado ou limite foi alterado por esta revisão.
+
+## Auditoria retrospectiva de viabilidade, não seleção de pares
+
+Uma junção por ID dos arquivos selados `e41-d1-a1.D7xeJA76/ouro.jsonl` e
+`e41-d1-tier1-a1.F8wL2cQ/relatorio.json` verificou 96 IDs, 48 pares completos,
+concordância de sistema e estilo dentro de cada par, e exclusividade entre
+os estados aprovado e quarentena. Distribuição por par:
+
+| Sistema | Estilo | Aprovados | Quarentena |
+|---|---|---:|---:|
+| SIVEP-Gripe | coloquial técnico | 5 | 3 |
+| SIVEP-Gripe | formal institucional | 4 | 4 |
+| SIVEP-Gripe | telegráfico chat | 8 | 0 |
+| Sinan Net | coloquial técnico | 4 | 4 |
+| Sinan Net | formal institucional | 4 | 4 |
+| Sinan Net | telegráfico chat | 8 | 0 |
+
+Os totais reproduzem 33 pares aprovados e 15 em quarentena. Essa amostra
+contém os oito itens do piloto preservados; ela não é amostra aleatória e não
+autoriza generalizar sobre estilos ou causa de reprovação. Mostra, porém, que
+uma redução posterior aos aprovados alteraria o equilíbrio: telegráfico
+passaria de 16/48 para 16/33 pares. Reforça a proibição pré-registrada de
+reaproveitar D1-A1 como lote reduzido. Não houve seleção, inferência, mudança
+no juiz ou reabertura da candidata.
+
+Quanto à transferência, os três mecanismos reservados têm testemunhas
+parciais, mas a matriz com controles bloqueou 3/3 famílias; o contraste SIM
+não teve categoria admitida nem controle operacional. Portanto, a evidência
+atual demonstra **capacidade zero de pares completos aprovados** para aquele
+painel investigado, não um limite universal. Para aprendizagem, não há ainda
+par novo simultaneamente validado e disjunto reservado por papel. O próximo
+planejamento precisa demonstrar esses pares antes de fixar tamanho ou compor
+treino; não se pode derivar uma cota de 33 da tabela acima.
