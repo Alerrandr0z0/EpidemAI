@@ -81,3 +81,18 @@ foi somente estrutural: sem textos, inferência, promoção ou alteração do
 catálogo. A mensagem `pdftotext` sobre conteúdo opcional foi emitida, mas
 os asserts e a execução concluíram com código 0. Permanecem pendentes fontes
 e controles que justifiquem o contraste e uma nova linhagem disjunta.
+
+## Inventário complementar dos protótipos
+
+O verificador privado `~/.local/state/epidemai/e41-inventario-prototipos-v1/`
+fixa os hashes das duas matrizes, verifica quatro membros por família e dois
+por par, e compara todas as oito classes de chaves. No controle negativo, os
+três grupos derivados colidem com o inventário anterior; o grupo surto colide
+em todos os oito tipos. O resultado e o script têm manifesto SHA-256 e o replay
+foi idêntico. É um gate complementar, não substituto dos 40 inventários,
+validação semântica, disjunção literal ou aprovação do corpus.
+
+A sucessão de trocas de âncora não estabeleceu um controle sobre o mesmo
+mecanismo. Antes de outra variação, projetar a distinção de informação com
+fonte e controles verificáveis; uma âncora apenas tematicamente relacionada
+ou uma chave nova não valida transferência. Nenhum novo grupo foi aprovado.
