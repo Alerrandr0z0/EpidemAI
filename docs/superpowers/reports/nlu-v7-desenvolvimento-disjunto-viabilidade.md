@@ -56,3 +56,28 @@ independentes com evidência e controles, incluindo o escopo exato das oito
 chaves e a atomicidade; uma projeção parcial ou uma identidade nova não
 substitui esse gate. A eventual nova rodada exige protocolo prospectivo
 separado da rodada já encerrada, avaliação própria e confirmação limpa.
+
+## Preflight: âncora temática livre não resolve o contraste
+
+Em um protótipo isolado, trocou-se a âncora documental de controle da família
+de surtos pela âncora `guia_vigilancia_integrada_2024_34b867e70295b6e7`,
+sobre transmissão indireta de influenza; o fundo documental e o alvo negativo
+foram mantidos. O gate do protótipo contra os mesmos 40 inventários acusou
+1/3 famílias e 4/12 itens livres; outras duas famílias continuaram
+bloqueadas. Os quatro itens da primeira família permanecem atômicos no teste.
+
+**Não é um contraste validado nem um novo grupo independente.** Transmissão de
+influenza é apenas controle temático e não explica a regra de contagem dos
+casos conhecidos no surto. Além disso, a comparação adicional com a matriz
+anterior revelou 14 chaves compartilhadas, abrangendo todos os oito tipos:
+esse protótipo reusa a linhagem anterior, que não estava entre aqueles
+40 inventários. Assim, a contagem do gate anterior não comprova disjunção
+contra essa matriz. Nem mudanças de IDs nem o uso de outra âncora podem
+consertar a equivalência semântica ou apagar essa linhagem.
+
+O código e o resultado do preflight foram preservados, com `SHA256SUMS`,
+em `~/.local/state/epidemai/e41-controle-tematico-preflight/`. A execução
+foi somente estrutural: sem textos, inferência, promoção ou alteração do
+catálogo. A mensagem `pdftotext` sobre conteúdo opcional foi emitida, mas
+os asserts e a execução concluíram com código 0. Permanecem pendentes fontes
+e controles que justifiquem o contraste e uma nova linhagem disjunta.
