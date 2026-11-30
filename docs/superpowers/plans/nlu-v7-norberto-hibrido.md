@@ -765,6 +765,25 @@ manifesto canônico para contornar uma colisão. Preservar fora do treino os
 diagnósticos de hora de UTI, subtipo não atribuído e local apagado após
 descarte, além de `SURTO_SG`, SCZ `Inconclusivo` e motivo de descarte GAL.
 
+**Custódia conferida para preparação do piloto.** Os hashes dos dois PDFs
+coincidem com as evidências prévias; o SIVEP coincide com `fontes.json`.
+O recibo Sinan registra 23 páginas de texto normalizado iguais à cópia do
+portal oficial, mas bytes distintos: não afirmar identidade binária entre
+os PDFs. Páginas físicas 9 (Sinan) e 13–14 (SIVEP) foram renderizadas;
+as tabelas confirmam categorias de duplicidade, última dose e restrição
+dos campos pediátricos. Manifesto e imagens persistidos em
+`~/.local/state/epidemai/e41-d1-prereg.pNurLYuy/fontes_candidata.json`
+e `SHA256SUMS-fontes`. O manifesto canônico não foi alterado.
+Estado: preparação/revisão do piloto autorizadas; admissão futura da
+fonte Sinan no treino candidato ainda pendente.
+
+O background pode perguntar o significado de `DT_NOTIFIC` no dicionário
+sem fornecer valor individual ao alvo. A projeção observada do alvo
+permanece limitada aos campos declarados acima. Essa separação não
+autoriza acrescentar vínculos, identificadores ou histórico vacinal.
+A revisão cega é dos itens novos; não requer acesso a gold/holdout
+históricos nem descongelamento da C1.
+
 **Uma mudança no pacote, não nos originais.** Substituir 96 registros,
 mantendo 4.000 e 250 atualizações por época. A contagem independente
 confirmou 393 doadores: dois componentes independentes, sem histórico,
