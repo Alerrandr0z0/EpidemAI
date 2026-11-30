@@ -837,6 +837,82 @@ validar e revisar os 96 pedidos, conferir disjunção externa e todos os
 gates do pacote candidato. Não confundir conclusão do piloto com ganho
 de acurácia do modelo; nenhuma inferência do `s42` foi feita nestes itens.
 
+**Resultado da primeira escala, antes de qualquer treino.** A versão
+`e41-d1-completo-rev1.YzD9kfy2` tem 48 pares/96 pedidos; os oito pedidos
+do piloto foram preservados. Sete testes estruturais passaram, incluindo
+spans, projeção, fundo idêntico, pares inteiros e ausência de nomes de
+classe nas perguntas. Um único adjetivo `documental` foi retirado antes
+de revisão, com nova versão e sem modificar o piloto.
+
+O Tier 1 dessa versão aprovou 31 pares (62 pedidos) e quarentenou
+17 pares (34 pedidos): 16 rejeições documentais do CE, um veto de ato de
+fala e 17 parceiros propagados atomicamente. Os excertos próprios estavam
+nos três resultados recuperados em todos os 16 casos e foram pontuados;
+não foi falta de recuperação ou citação. O veto determinístico casou a
+expressão `registros do Sinan` num pedido de significado de código.
+Nenhum limiar foi alterado. Evidência:
+`~/.local/state/epidemai/e41-d1-tier1-completo.HGoGwkkM/`,
+incluindo `diagnostico_causas.json`.
+
+A revisão cega independente dos 88 pedidos novos concordou com todos os
+rótulos e DAGs e com os 88 spans de fundo, mas **nenhum dos 88 spans-alvo
+foi idêntico**: o revisor deixou fora o contexto declarativo destacado
+antes de `;` ou `:`, enquanto o autor o incluiu. Essa divergência não pode
+ser convertida em aprovação só pela canonização mecânica nem resolvida
+copiando os spans do juiz para o ouro. Julgamento preservado em
+`~/.local/state/epidemai/e41-d1-juizo-completo.K9wR4tZ1/`.
+
+**Emenda prospectiva D1-A1: uma rodada de correção de autoria.**
+Antes de qualquer exposição ao `s42`, integrar os mesmos campos/valores
+observados numa oração restritiva da pergunta-alvo, iniciada pelo pedido,
+sem contexto declarativo solto separado por `;` ou `:`. Preservar o
+contexto observável equivalente e literal dentro de cada par, posição,
+estilo, fonte, gabarito semântico e fundo; oito pedidos do piloto continuam
+byte a byte intactos. Não acrescentar uma palavra-senha de classe.
+A correção não afirma que o CE deva aprovar uma pergunta só porque o
+revisor a aceitou; seu efeito será medido sem mudar limiares/excertos.
+
+Após selar a revisão: repetir estrutura/canonização, revisão cega em
+sessão nova apenas para textos alterados, Tier 1 da revisão completa e
+disjunção externa no mesmo escopo declarado. Não aproveitar 31 pares
+para reduzir a cota, descartar 17 nem gerar outros mecanismos. Se D1-A1
+não satisfizer os gates, não iniciar treino nem abrir nova rodada de
+paráfrases para perseguir a nota. Não houve treino candidato.
+
+**Contrato do adaptador de custódia, antes de exposição ao modelo.**
+As anotações D1 não são blueprints legados. O adaptador limitado
+`~/.local/state/epidemai/e41-d1-custodia-adaptador.H3kL9p/v2_adaptador_reparo.py`
+(SHA-256 `d66cbb75deacef9651c32f79c2131f4d7ac245e6b7b329deb28a319516a017db`,
+planejador `v7.1.7`) emite os metadados para o algoritmo original de
+oito chaves, sem alegar registro canônico dos dicionários:
+
+- cenário NR, família e raiz mantêm a linhagem dos contratos de viabilidade;
+  novo `par_minimo_id` representa cada par D1 real com dois membros,
+  enquanto `par_ancestral` fica separado como proveniência;
+- família documental candidata é `<fonte_id>|<campo>`, cenário é
+  `doc|<família>`, âncora declara SHA da fonte e campo e não é
+  equivalente presumido a parágrafo do acervo canônico;
+- template deriva da aridade, estilo, fonte, campo e posição do alvo,
+  compartilhado pelos dois membros; canal deriva do perfil oficial,
+  com semente no ID real do par; `spec_hash` usa o dataclass original.
+
+Na revisão anterior à D1-A1, 96/96 itens tinham as oito categorias de chave
+e zero colisões nos inventários externos opacos declarados. Colisões com
+família/raiz da própria linhagem de treino são intencionais, não evasão.
+Isso não prova novidade semântica entre fontes distintas. A adaptação não
+afirma aprovação pelo auditor legado que só admite alvo na primeira posição.
+
+O exportador literal somente-máquina, com allowlist e SHA antes da leitura,
+calculou 1.646 hashes opacos de 1.781 registros em 44 fontes pinadas e
+não encontrou duplicatas de entrada para os 96 itens daquela revisão.
+O modelo/revisor não recebeu textos externos. Cobertura e exclusões
+constam de `v2_literal_export.json`: reserva histórica Gemini fora da
+allowlist permaneceu fechada; os mecanismos reservados SURTO/SCZ/GAL
+continuam excluídos semanticamente e não ganharam inventário literal
+por esta checagem. Não declarar cobertura universal de conjuntos fechados.
+A revisão D1-A1 precisa passar novamente no mesmo contrato e nos hashes
+opacos já exportados, sem ampliar esse escopo ou renomear linhagens.
+
 **Uma mudança no pacote, não nos originais.** Substituir 96 registros,
 mantendo 4.000 e 250 atualizações por época. A contagem independente
 confirmou 393 doadores: dois componentes independentes, sem histórico,
