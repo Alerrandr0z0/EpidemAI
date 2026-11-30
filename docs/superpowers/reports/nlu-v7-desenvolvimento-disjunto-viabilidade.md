@@ -327,3 +327,30 @@ Artefatos e projeção anterior preservados em
 verificados. Um aviso de conteúdo opcional do `pdftotext` veio de dependência
 anterior; extração, verificações e processo concluíram com código 0. Não houve
 Tier 1, juiz, geração, alteração de catálogo ou treinamento.
+
+## População oculta: contraste prioritário já ocupado
+
+Foi testado offline um par de um componente entre notificações registradas
+de influenza A e casos assintomáticos na comunidade que nunca foram atendidos
+ou testados. A categoria `populacao_oculta_nao_testada` é admitida no catálogo
+de `dev_cal_limiares`; a métrica `total absoluto de notificações` também.
+O PDF SIVEP descreve a ficha de casos de SRAG hospitalizados, não um censo
+comunitário. Dois mundos sintéticos têm os mesmos dois registros e zero versus
+um caso comunitário oculto; isso é argumento conceitual sobre a projeção,
+não demonstra acesso à operação ou rotulagem definitiva. Não foram gerados
+textos; o auditor estrutural de pares não prova minimalidade semântica.
+
+Ambos os slots foram validados; o auditor de pares aceitou dois membros e
+rejeitou um par incompleto. O gate de **45 inventários** bloqueou os dois
+itens por cenário, com colisões em `dev`, `treino_integral`, `uti` e `futuro`.
+Uma verificação separada dos quatro cenários NR de componente único admitidos
+no papel também encontrou os quatro em `dev` e `treino_integral`; futuro
+apareceu ainda em `dev_historico`. Esses resultados são específicos das
+projeções unitárias testadas; não demonstram impossibilidade de todos os
+desenhos, nem provam disjunção semântica de composições.
+
+O grupo permanece **não admitido**, sem alteração do catálogo, revisão cega
+ou treino. Os três arquivos em
+`~/.local/state/epidemai/e41-ocultos-preflight-v1/` passaram no manifesto
+SHA-256. Aviso de extração de conteúdo opcional não impediu os asserts nem
+a conclusão do processo com código 0.
