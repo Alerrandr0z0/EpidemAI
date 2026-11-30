@@ -90,3 +90,35 @@ Até que esses gates e o pré-registro estejam fechados: **não gerar em escala,
 não treinar e não chamar o desenho de avaliação confirmatória**. A continuidade
 é demonstrar capacidade de pares com fontes e disjunção, não criar novas
 tentativas sobre os painéis observados.
+
+## Triagem de âncoras para aprendizagem — não é capacidade de pares
+
+Uma triagem literal dos blocos dos manuais destinados a `dev_cal_limiares`
+comparou a chave de família documental com os **40 inventários** já carregados
+pelo auditor anterior, sem pontuação de modelo. Encontrou:
+
+| Termo literal | Blocos encontrados | Famílias livres |
+|---|---:|---:|
+| vacinação | 13 | 2 |
+| vacina | 19 | 3 |
+| dose | 14 | 7 |
+| influenza | 21 | 2 |
+| última dose / ultima dose | 0 | 0 |
+| doses anteriores | 1 | 0 |
+| DT_UT_DOSE | 0 | 0 |
+
+O bloco ocupado com `doses anteriores` descreve eventos adversos e não
+estabelece, por si só, o significado de `DT_UT_DOSE`. Âncoras gerais sobre
+vacinação ou transmissão não são controles equivalentes ao campo. A busca é
+literal e incompleta: zero correspondências **não prova** que não exista uma
+passagem semanticamente equivalente, e uma família livre não prova validade,
+Tier 1, disjunção por componente, disponibilidade operacional ou capacidade
+de pares. Os protótipos posteriores não foram explicitamente incluídos nessa
+triagem; deverão ser incluídos no gate de qualquer proposta concreta.
+
+Script e resultado preservados em
+`~/.local/state/epidemai/e41-aprendizagem-ancoras-v1/`; ambos passaram em
+`sha256sum -c SHA256SUMS`. O aviso de conteúdo opcional na extração de PDF
+não impediu a execução de concluir com código 0. Nenhum par foi selecionado
+nem texto ou inferência executados. Os gates da tabela anterior permanecem
+pendentes.
