@@ -724,9 +724,10 @@ com base na hipótese de contaminação por vizinho.
 ##### E4.1 — Pré-registro D1: interpretação versus reconstrução (candidata)
 
 **Estado:** preparação autorizada; quatro pares-piloto redigidos, revisão
-cega reconciliada. Fonte suplementar Sinan Net com custódia conferida para
-o piloto; admissão em treino ainda pendente. Geração em escala e treino
-dependem dos gates abaixo. D1 não reabre C1 e não usa as fichas rejeitadas.
+cega reconciliada e Tier 1 da candidata aprovado. Usuário autorizou a fonte
+suplementar Sinan exclusivamente para D1; os 44 pares restantes estão em
+preparação, com todos os demais gates preservados. Treino ainda não
+liberado. D1 não reabre C1 e não usa as fichas rejeitadas.
 
 **Hipótese única.** Uma revisão dirigida de 2,4% do treino pode melhorar a
 distinção entre interpretar normativamente um campo e reconstruir uma
@@ -775,7 +776,13 @@ dos campos pediátricos. Manifesto e imagens persistidos em
 `~/.local/state/epidemai/e41-d1-prereg.pNurLYuy/fontes_candidata.json`
 e `SHA256SUMS-fontes`. O manifesto canônico não foi alterado.
 Estado: preparação/revisão do piloto autorizadas; admissão futura da
-fonte Sinan no treino candidato ainda pendente.
+fonte Sinan no treino candidato inicialmente pendente. Posteriormente,
+o usuário respondeu **“Autorizar na D1 (Recommended)”** à pergunta de
+admissão exclusiva no pacote candidato isolado, sem alterar manifesto
+canônico ou treino original e mantendo os demais gates. Recibo anexado,
+sem reescrever o estado inicial, em
+`~/.local/state/epidemai/e41-d1-prereg.pNurLYuy/autorizacao_fonte_suplementar.json`.
+Essa autorização de fonte não é aprovação do corpus ou do modelo.
 
 O background pode perguntar o significado de `DT_NOTIFIC` no dicionário
 sem fornecer valor individual ao alvo. A projeção observada do alvo
@@ -811,8 +818,24 @@ Revisor em sessão separada, sem acesso ao ouro; independência entre
 provedores não demonstrada. Recibo e hashes em
 `~/.local/state/epidemai/e41-d1-juizo.r77aa52fb/`; reconciliação em
 `~/.local/state/epidemai/e41-d1-reconciliacao.iMoAUCcT/resultado.json`.
-Tier 1 completo sobre as evidências da candidata permanece pendente;
-nenhuma geração em escala, substituição ou treino foi liberada.
+**Tier 1 executado sobre as evidências da candidata:** 8/8 aprovados,
+zero quarentena, quatro pares íntegros. Filtro e modelos locais originais,
+`limiar_b=0,50`, `limiar_nli=0,0` (sem NLI, como no perfil do runner),
+41 pares consulta/evidência pontuados; os 12 componentes documentais
+obtiveram ≥0,50 em ao menos uma evidência própria citada.
+O acervo isolado contém cinco excertos dos campos dos dicionários;
+não é o índice canônico dos quatro guias, nem aprovação do corpus inteiro.
+Um erro inicial do adaptador foi detectado antes de carregar modelos:
+referências do componente negativo não deviam ser tratadas como citações
+documentais. A correção preservou os metadados e foi revalidada; falha e
+execução final estão registradas. Perguntas, ouro e recibos cegos intactos.
+Artefatos em `~/.local/state/epidemai/e41-d1-tier1.ZruQBFrj/`.
+
+Com piloto e autorização de fonte reconciliados, completar os 44 pares
+restantes, preservando os oito pedidos originais. Antes do treino:
+validar e revisar os 96 pedidos, conferir disjunção externa e todos os
+gates do pacote candidato. Não confundir conclusão do piloto com ganho
+de acurácia do modelo; nenhuma inferência do `s42` foi feita nestes itens.
 
 **Uma mudança no pacote, não nos originais.** Substituir 96 registros,
 mantendo 4.000 e 250 atualizações por época. A contagem independente
