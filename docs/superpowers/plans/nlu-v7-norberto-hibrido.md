@@ -955,6 +955,30 @@ O pré-registro proíbe descarte, redução da cota e nova rodada de paráfrases
 a candidata não foi promovida e nenhum treino foi feito. Relatório de
 fechamento: `docs/superpowers/reports/nlu-v7-d1-a1-fechamento.md`.
 
+**E4.1 — Pré-registro D2 (candidata de treino, uma variável).**
+A candidata de dado D1/A1 não passou no gate do Tier 1 (33/48 pares) e
+não foi promovida. Como há CLI Colab com GPU disponível, a segunda e última
+candidata desta rodada é uma mudança **somente de configuração**:
+`label_smoothing_decisao` de `0,05` para `0,00`. Nenhum outro campo muda:
+mesmo `config_v7_s42.json` byte a byte fora dessa chave, mesmos 4.000
+registros, manifestos, tokenizer, backbone, seed 42, 15 épocas, lote 16,
+acumulação 1, taxa, pesos de perda/classe, decoder e política seletiva.
+Não há nova fonte, novo texto, novo limiar nem mudança no fluxo da aplicação.
+
+**Hipótese única.** O alisamento de rótulo na cabeça de decisão penaliza
+previsões confiantes mesmo quando corretas; em classes raras e difíceis
+(`nao_respondível`, `fora_escopo`) isso pode contribuir para a confusão com
+`documental` medida com spans ouro. Retirar o alisamento deve aumentar o
+recall dessas classes sem alterar a segmentação. Não é promessa de 90%.
+
+**Gate pré-definido.** Escolher época apenas em `dev_interno`. Comparar a
+candidata com o baseline `s42` nas mesmas entradas e ambiente. Avanço
+somente se houver ganho de ≥10 p.p. de recall na fronteira
+`não respondível × documental` **e** melhora de cadeia exata, com perdas
+≤2 p.p. nas métricas estruturais/de cadeia e ≤5 p.p. nos demais recalls.
+Painéis já observados são diagnóstico de engenharia, não confirmação.
+Se o gate falhar, encerrar a rodada sem terceira variação e sem promoção.
+
 **Uma mudança no pacote, não nos originais.** Substituir 96 registros,
 mantendo 4.000 e 250 atualizações por época. A contagem independente
 confirmou 393 doadores: dois componentes independentes, sem histórico,
