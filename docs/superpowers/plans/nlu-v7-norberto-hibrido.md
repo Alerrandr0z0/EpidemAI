@@ -721,6 +721,88 @@ inferência e selada em
 Não iniciar uma ablação de pooling ou aumentar pesos de classe apenas
 com base na hipótese de contaminação por vizinho.
 
+##### E4.1 — Pré-registro D1: interpretação versus reconstrução (candidata)
+
+**Estado:** preparação autorizada; quatro pares-piloto ainda não redigidos
+nem revisados às cegas. Fonte suplementar Sinan Net em verificação de
+custódia; nenhuma admissão canônica presumida. Geração em escala e treino
+dependem dos gates abaixo. D1 não reabre C1 e não usa as fichas rejeitadas.
+
+**Hipótese única.** Uma revisão dirigida de 2,4% do treino pode melhorar a
+distinção entre interpretar normativamente um campo e reconstruir uma
+quantidade que sua projeção não conserva. Usar exclusivamente os mecanismos
+de `NDUPLIC_N` (sinalização sem vínculo entre registros) e SIVEP
+`VACINA`/`DT_UT_DOSE` em adultos (última dose sem histórico completo).
+Mesmo dicionário, campos disponíveis, recorte e contexto em ambos os
+membros; o pedido-alvo muda entre significado documentado e quantidade
+exata não identificável. Não substituir o positivo por outro assunto do
+mesmo agravo nem inferir que esses campos faltam do sistema inteiro.
+
+**Orçamento prospectivo:** 48 pares, 24 por mecanismo, total 96 pedidos
+novos com dois componentes independentes. Cada par preserva um componente
+documental de fundo idêntico. O alvo é `não respondível` num membro e
+`documental` no outro. Por mecanismo: oito pares por estilo
+(`formal_institucional`, `coloquial_tecnico`, `telegrafico_chat`), quatro
+com alvo primeiro e quatro segundo em cada estilo. São dois mecanismos,
+não 48 famílias independentes. A revisão deve impedir palavras-senha,
+redundância entre fundo e alvo e contrastes sustentados apenas pelo ano.
+
+**Primeiro gate: quatro pares-piloto, dois por mecanismo**, cobrindo as
+duas posições antes de gerar os demais. Congelar fontes, páginas,
+projeções e testemunhas de não identificabilidade; conferir visualmente
+tabelas quando necessário. Revisão cega sem previsões do modelo verifica
+as duas decisões, spans exatos, DAG sem dependências, respondibilidade do
+positivo e impossibilidade do negativo no recorte explícito. Se algum par
+falhar, não completar a escala; registrar a causa e não buscar outra fonte
+ou trocar mecanismo para preencher a cota. Preparação não é aprovação.
+
+**Fontes e exclusões.** SIVEP deve coincidir com `fontes.json`; Sinan Net
+usa o PDF já auditado, SHA-256
+`1375f92390050942eac85652f5bb39a8eee449ce67f564743f3a281ca3c546ca`,
+com recibo de procedência oficial e autorização suplementar explícita
+antes de admissão ao pacote candidato. Não alterar ou reparticionar o
+manifesto canônico para contornar uma colisão. Preservar fora do treino os
+diagnósticos de hora de UTI, subtipo não atribuído e local apagado após
+descarte, além de `SURTO_SG`, SCZ `Inconclusivo` e motivo de descarte GAL.
+
+**Uma mudança no pacote, não nos originais.** Substituir 96 registros,
+mantendo 4.000 e 250 atualizações por época. A contagem independente
+confirmou 393 doadores: dois componentes independentes, sem histórico,
+sem par registrado e família unitária (135 formais, 139 coloquiais,
+119 chat). Antes de gerar em escala, selar 32 doadores por estilo por
+ordem SHA-256 de `D1|42|id`, sem escores do modelo. Publicar IDs e deltas
+de classes; não exigir marginais de decisão exatamente iguais às antigas.
+Os 96 itens novos têm 48 componentes `não respondível` e 144 `documental`.
+Essa mudança de composição faz parte da intervenção declarada e limita
+atribuições causais a "pares" isoladamente.
+
+**Mapa de doadores selado antes do piloto:**
+`~/.local/state/epidemai/e41-d1-prereg.pNurLYuy/preregistro.json`,
+com sidecar SHA-256. Selecionados 96 IDs, 32 por estilo. A remoção prevista
+tem 30 componentes `executar`, 41 `clarificar`, 40 `fora_escopo`,
+40 `não respondível` e 41 `documental`. Assim, os deltas previstos são,
+respectivamente, −30, −41, −40, +8 e +103. Não é aumento genérico do peso
+de `não respondível`; é mudança da composição semântica. Nenhum registro
+foi removido e nenhum texto novo foi gerado ao selar esse mapa.
+
+As oito chaves continuam agrupando linhagens dentro do treino. Uma
+derivação de treino pode compartilhar âncora/família com o próprio treino;
+isso não libera duplicação literal, renomeação para esconder origem ou
+cruzamento com qualquer papel de avaliação. Selar mapa de substituições,
+grupos atômicos, checagem textual, Tier 1 e recibos cegos. Pares históricos
+permanecem inteiros, e os dados originais não são sobrescritos.
+
+**Treino e decisão.** Manter código/configuração efetivos do `s42`,
+inicialização, semente 42, backbone, loss, decoder e orçamento. Selecionar
+época só no `dev_interno`; comparar com baseline no mesmo ambiente,
+decoder e limiares fixos. Primária diagnóstica: recall ponta a ponta de
+`não respondível`; exigir ganho ≥10 p.p., melhora de cadeia e redução
+`não respondível → documental` com spans ouro como diagnóstico auxiliar,
+sem substituir a primária. Aplicar limites de regressão, cobertura e risco
+da etapa 3. Reprovação encerra esta hipótese, sem retunar nos painéis
+consumidos. Aprovação é ganho diagnóstico, não promoção nem evidência de
+≥90% em todas as decisões. O gargalo das outras classes continua explícito.
+
 ### E5 — Avaliação final e decisão de promoção
 
 - [ ] Custodiante verifica manifesto/protocolo e executa o checkpoint congelado.
