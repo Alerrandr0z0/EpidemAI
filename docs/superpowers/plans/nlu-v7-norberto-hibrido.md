@@ -959,7 +959,11 @@ fechamento: `docs/superpowers/reports/nlu-v7-d1-a1-fechamento.md`.
 A candidata de dado D1/A1 não passou no gate do Tier 1 (33/48 pares) e
 não foi promovida. Como há CLI Colab com GPU disponível, a segunda e última
 candidata desta rodada é uma mudança **somente de configuração**:
-`label_smoothing_decisao` de `0,05` para `0,00`. Nenhum outro campo muda:
+`label_smoothing_decisao` de `0,05` para `0,00`. **Emenda explícita do
+usuário durante a execução:** `paciencia_epocas` de `5` para `2`, para
+encurtar o treino. Isso introduce uma segunda variável e enfraquece a
+comparação direta com o baseline `s42`; fica registrado como desvio
+autorizado, não como mudança silenciosa. Nenhum outro campo muda:
 mesmo `config_v7_s42.json` byte a byte fora dessa chave, mesmos 4.000
 registros, manifestos, tokenizer, backbone, seed 42, 15 épocas, lote 16,
 acumulação 1, taxa, pesos de perda/classe, decoder e política seletiva.
