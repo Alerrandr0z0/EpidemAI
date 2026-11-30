@@ -222,3 +222,26 @@ disjunção textual ou revisão cega. Logo este ensaio não demonstra um contras
 com fonte e realização válidas, mesmo com validação estrutural dos slots.
 Artefatos em `~/.local/state/epidemai/e41-futuro-gate-preflight-v1/` têm
 manifesto SHA-256; nenhum texto ou modelo foi executado.
+
+## Contraste com fundo: gate composto não garante novidade do alvo
+
+Uma variante de dois componentes independentes manteve um fundo `executar`
+idêntico e variou somente o componente-índice entre executar e a categoria
+oficial de futuro. O auditor estrutural aceitou o par, rejeitando a falta
+de membro. O gate de **cenário composto** registrou 1 família/2 itens livres
+contra 44 inventários, incluindo o preflight anterior.
+
+A checagem suplementar projetou os cenários de cada componente isoladamente,
+usando a mesma convenção `unico|...`: o alvo apareceu em `dev`, `dev_historico`,
+`treino_integral` e `futuro_preflight`; o controle apareceu em
+`futuro_preflight` e `uti_preflight`. Esse teste suplementar cobre somente as
+projeções isoladas presentes no inventário, não todos os cenários compostos.
+Logo, acrescentar um fundo muda a chave composta, mas **não torna o mecanismo
+do alvo novo**. O resultado estrutural não prova disjunção semântica e o
+grupo foi mantido `nao_admitido`; não é caminho para contornar a proveniência.
+
+O ensaio não provou disponibilidade da fonte, não produziu textos e não
+validou o contraste temporal nem o rótulo. Script, projeções e resultado
+selados: `~/.local/state/epidemai/e41-futuro-duplo-preflight-v1/`; os quatro
+arquivos passaram em `sha256sum -c SHA256SUMS`. A chave `ancora` é
+inaplicável neste desenho sem componente documental.
