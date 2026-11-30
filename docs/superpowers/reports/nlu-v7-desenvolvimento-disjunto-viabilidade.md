@@ -96,3 +96,27 @@ A sucessão de trocas de âncora não estabeleceu um controle sobre o mesmo
 mecanismo. Antes de outra variação, projetar a distinção de informação com
 fonte e controles verificáveis; uma âncora apenas tematicamente relacionada
 ou uma chave nova não valida transferência. Nenhum novo grupo foi aprovado.
+
+## Testemunha prospectiva de campo ignorado
+
+Um preflight adicional examinou apenas o campo exportado `CS_RACA` do
+dicionário SIVEP-Gripe (PDF fixado por SHA-256; páginas físicas 4–5),
+que documenta os códigos 1, 2 e 9 (ignorado). Em dois mundos **sintéticos**
+com a mesma projeção `[1, 9]`, tanto a contagem de valores registrados como 1
+quanto a contagem de ignorados é 1; uma atribuição adicional hipotética aos
+ignorados produziria contagens 2 versus 1. Um controle sem ignorados passou
+sob a hipótese explícita de fidelidade dos códigos conhecidos.
+
+Trata-se de prova matemática condicional de identificação a partir daquela
+única coluna, não da existência de uma identidade racial objetiva, de uma
+declaração anterior ou de uma fonte operacional acessível. Raça/cor é
+autodeclarada: não presumir rótulo latente verdadeiro para pessoas reais.
+Não afirmar ausência do dado em outras colunas, ligação ou sistemas. A
+hipótese **não é um par ou grupo aceito**, não passou pelas oito chaves,
+catálogo, revisão ética/semântica, disjunção literal nem revisão cega, e pode
+ser inadequada para autoria. Não redigir nem usar exemplos sensíveis com base
+nesse ensaio. Sua distinção de outros mecanismos já reservados permanece
+por avaliar.
+
+Script, resultado e hashes: `~/.local/state/epidemai/e41-missingness-preflight-v1/`.
+O replay foi idêntico; nenhum texto de dataset ou chamada ao modelo foi feito.
