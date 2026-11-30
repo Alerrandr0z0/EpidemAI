@@ -169,3 +169,36 @@ ao inventário complementar; esses gates permanecem **não executados**, e não
 aprovados. Não renomear a métrica para outra suportada apenas para atravessar
 o gate. O raciocínio matemático segue útil como hipótese, não como intervenção
 pronta para treino.
+
+## Preflight UTI: métrica admitida, mas alvo sem categoria admitida
+
+O dicionário SIVEP-Gripe fixado por hash documenta na página física 16
+`UTI`: 1 sim, 2 não, 9 ignorado. Em universo sintético de dois registros
+hospitalizados, a mesma projeção `[1,9]` produz proporção registrada de
+1/2 nos dois mundos, enquanto a proporção efetiva pode ser 2/2 ou 1/2.
+Isso exige escopo de informação limitado à coluna, universo fixo, ao menos
+um 9 e hipótese de fidelidade dos códigos conhecidos. Não comprova que
+essa condição ocorra numa base ou que a API ofereça tal recorte.
+
+Foi produzido **somente um pré-blueprint** de duas posições alternativas:
+controle `executar` com `proporção de internações em UTI` e alvo
+`não respondível` para a proporção efetiva incluindo ignorados. O controle
+passou no validador de slots do catálogo abstrato; a categoria de
+não respondível `uti_ignorado_contagem_efetiva` foi rejeitada pelo catálogo
+oficial. A existência de uma métrica não prova que ela distinga a proporção
+registrada da efetiva ou permita condicionar a presença de ignorados.
+
+O auditor de pares mínimos aceitou dois membros e rejeitou a ausência de um;
+o gate estrutural projetou um único grupo atômico livre contra **42 inventários**
+(os 40 anteriores e ambas as matrizes de protótipos). Como nenhum membro é
+documental, a chave `ancora` não é aplicável. Isso não comprova validade
+semântica, disjunção literal ou um grupo utilizável: a especificação NR foi
+rejeitada, e não houve realização, Tier 1, revisão cega ou consulta real.
+O gate não deve ser confundido com aprovação do par.
+
+Código e resultado com manifesto SHA-256:
+`~/.local/state/epidemai/e41-uti-gate-preflight-v1/`. `pdftotext` emitiu
+aviso de conteúdo opcional; a extração e os asserts terminaram com código 0.
+O contraste continua **não admitido** até fonte e universo verificáveis,
+definição de rótulo e eventual extensão prospectiva de catálogo serem
+resolvidos; não criar automaticamente essa extensão.
