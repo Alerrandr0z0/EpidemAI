@@ -148,6 +148,19 @@ aquelas especificações, não a validade documental, a atomicidade semântica,
 Tier 1 ou a admissibilidade canônica. Não reutilizar esses quatro itens nem
 ampliar o catálogo para fazê-los passar.
 
+Uma busca direcionada no `cache_treino.jsonl` (SHA-256
+`317027c9715b80b2c3d7935f0283e2aeb7d3e61c52d25ef5bab53ce34ef8d0a2`)
+encontrou um precedente próximo, mas não equivalente: `bp_treino_02114` pede
+a duração da proteção após a última dose de vacina e cita o trecho do manual
+sobre imunidade da coqueluche; `bp_treino_00193` pede se deve repetir a dose da
+vacina contra rotavírus após regurgitação. O primeiro compartilha o enquadramento
+linguístico “última dose da vacina”, embora não trate de `DT_UT_DOSE`, contagem
+histórica de doses nem influenza. Isso não é colisão pelas chaves canônicas e
+não prova identidade de mecanismo, mas impede alegar que a formulação lexical
+adjacente seja inédita no treino. O dev de aprendizagem deverá medir a fronteira
+em novas famílias sem confundir transferência de mecanismo com generalização de
+frase; essa proximidade precisa ser explicitada no pré-registro.
+
 A pré-análise SIM em
 `~/.local/state/epidemai/e41-sim-causas-preflight-v1/resultado.json` tem hashes
 válidos em `SHA256SUMS`. Ela fixa somente `CAUSABAS`: o controle de causa básica
