@@ -143,3 +143,29 @@ aprovado; seguem pendentes revisão semântica e ética, catálogo, disjunção
 inclusive dos protótipos, atomicidade, Tier 1 e juiz cego.
 Script e resultado em `~/.local/state/epidemai/e41-suporte-preflight-v1/`
 tiveram SHA-256 e replay idêntico verificados.
+
+### Controle e compatibilidade com o catálogo
+
+O controle conceitual é contar, no mesmo universo fixo e a partir da mesma
+coluna, os registros cujo valor **registrado** é 1. O alvo contrastivo é a
+contagem de ocorrências efetivas, incluindo os registros com valor 9. A
+testemunha exige explicitamente ao menos um valor 9; sem essa condição o
+rótulo de não identificável não é garantido. O dicionário demonstra os
+códigos, não que uma extração concreta tenha algum valor 9, que os demais
+valores sejam fiéis ou que uma API permita o filtro.
+
+Uma consulta direta ao catálogo de métricas do corpus e a
+`combinacao_executar_compativel` para `influenza A` rejeitou tanto `total de
+registros com suporte ventilatório invasivo` quanto `total de casos com suporte
+ventilatório invasivo`: ambas estão fora de `METRICAS_EXECUCAO`. Como controle
+da verificação, `proporção de internações em UTI` é admitida, mas **não é
+equivalente** a suporte invasivo. O catálogo operacional do provedor também
+não estava configurado no processo auditado. Uma extensão hipotética do catálogo
+não demonstraria capacidade da aplicação e não deve ser usada como passe.
+
+Assim, o controle está **bloqueado antes do blueprint**. Sem especificação
+válida para os dois membros não há grupo atômico a submeter às oito chaves ou
+ao inventário complementar; esses gates permanecem **não executados**, e não
+aprovados. Não renomear a métrica para outra suportada apenas para atravessar
+o gate. O raciocínio matemático segue útil como hipótese, não como intervenção
+pronta para treino.
