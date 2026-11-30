@@ -176,3 +176,29 @@ abstrata SIM, mas **zero pares novos qualificados** para aprendizagem ou
 transferência após exigir conjuntamente fonte que sustente o controle, rótulo,
 atomicidade e disjunção. A intervenção e o pré-registro executável continuam
 bloqueados; não houve geração de textos, chamada de juiz ou treino.
+
+## Compatibilidade do catálogo com transferência mecanística
+
+A leitura AST do catálogo atual confirmou que não existe papel
+`dev_transferencia`. As quatro categorias OOD base de `nao_respondível` e as
+quatro de `fora_escopo` autorizam `dev_cal_limiares`; categorias OOD
+adicionais autorizam somente `holdout_externo` ou `reserva_confirmatoria` e não
+podem ser deslocadas para um desenvolvimento de transferência. Isso deixa uma
+lacuna de contrato: o plano exige mecanismos não vistos na autoria/treino, mas
+o catálogo de papéis não oferece uma partição para testá-los prospectivamente.
+
+O relatório `../reports/nlu-v7-desenvolvimento-disjunto-viabilidade.md`
+registra que os candidatos concretos já examinados não resolvem a lacuna:
+0/3 grupos completos de transferência ficaram livres (12/12 itens bloqueados);
+o contraste SIM não tem categoria admitida; o contraste futuro colidiu nos
+cenários e carece de semântica-fonte; e os desenhos com UTI/população oculta
+foram bloqueados por categoria ou cenário. Esses resultados não provam
+impossibilidade universal, mas impedem declarar capacidade no contrato atual.
+
+**Decisão necessária antes de avançar:** ou se autoriza desenhar uma extensão
+experimental isolada, com papel e categorias versionados fora do catálogo
+canônico, seu próprio auditor e gates equivalentes; ou se redefine a pergunta
+para transferência de fonte com mecanismos já conhecidos, sem alegar
+transferência mecanística. Nenhuma das opções foi aplicada. Até haver decisão,
+não criar novas categorias, não atribuir dados ao holdout/reserva e não iniciar
+a intervenção.
