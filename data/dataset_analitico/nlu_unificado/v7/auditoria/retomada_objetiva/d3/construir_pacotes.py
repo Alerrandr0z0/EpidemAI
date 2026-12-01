@@ -32,7 +32,12 @@ def main() -> None:
     with zipfile.ZipFile(D2) as zf:
         entradas = {n: zf.read(n) for n in zf.namelist()}
     cfg_d2 = json.loads(entradas[f"{RAIZ_ANTIGA}/config_treino.json"])
+    # Emenda autorizada pelo usuario: paciencia 3 em AMBOS os bracos.
+    # A comparacao controle/candidata continua com uma unica variavel.
+    cfg_d2["paciencia_epocas"] = 3
+    cfg_d3["paciencia_epocas"] = 3
     assert [k for k in set(cfg_d2) | set(cfg_d3) if cfg_d2.get(k) != cfg_d3.get(k)] == ["pesos_perda"]
+    assert cfg_d2["paciencia_epocas"] == cfg_d3["paciencia_epocas"] == 3
 
     dados_dev = [json.loads(l) for l in entradas[f"{RAIZ_ANTIGA}/dados/desenvolvimento.jsonl"].decode().splitlines() if l.strip()]
     ids_dev = [r["id"] for r in dados_dev]
@@ -57,6 +62,7 @@ def main() -> None:
         )
         man_dev = json.loads(bytes(arquivos[f"{RAIZ_NOVA}/manifesto_desenvolvimento.json"]))
         man_dev["arquivos"][0]["ids"] = [r["id"] for r in mantidos]
+        man_dev["arquivos"][0]["familias"] = sorted({r["familia_id"] for r in mantidos})
         man_dev["arquivos"][0]["sha256"] = sha(bytes(arquivos[f"{RAIZ_NOVA}/dados/desenvolvimento.jsonl"]))
         arquivos[f"{RAIZ_NOVA}/manifesto_desenvolvimento.json"] = bytearray(
             (json.dumps(man_dev, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
