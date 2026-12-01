@@ -1,6 +1,6 @@
 {
   "versao": "E0.2",
-  "versao_desenho": "1.1.6",
+  "versao_desenho": "1.1.7",
   "ano_referencia": 2026,
   "estado": "congelado_para_implementacao_e1_e_construcao_e2",
   "natureza_holdout": "sintetico_mono_familia_llm_verificado_local_v7",
@@ -101,7 +101,7 @@
     "politica": "nao_iniciar_GPU_ou_servico_pago_sem_gate_de_orcamento_e_ambiente"
   },
   "selecao": {
-    "epoca": "dev_interno_somente",
+    "epoca": "dev_interno_menos_dev_aprendizagem",
     "pesos_k5": "derivados_apenas_do_treino_apos_E2",
     "limiares": "dev_calibracao_somente",
     "holdout": "uma_verificacao_do_candidato_congelado_sem_ajuste",
@@ -231,6 +231,13 @@
         "versao_nova": "1.1.6",
         "data": "2026-11-21",
         "motivo": "Disciplina de RAM 8 GB (max_seq_length=384, descarga sequencial, mMiniLM-pt-v2 + mDeBERTa-ONNX) e 5 alavancas + 4 metricas de diversidade anti-mode-collapse."
+      },
+      {
+        "versao_anterior": "1.1.6",
+        "sha256_anterior": "ba651524ec8a5312bb6887a309b2e68ff0a4aae2998dc762c97e14c7710bfcec",
+        "versao_nova": "1.1.7",
+        "data": "Nov 30 2026",
+        "motivo": "Emenda prospectiva autorizada: papel experimental isolado dev_aprendizagem com 40 IDs de dev_interno; epoca passa a ser escolhida nos 110 IDs restantes; limiares permanecem em dev_calibracao. Sem geracao de dados, categorias ou promocao."
       }
     ]
 }
