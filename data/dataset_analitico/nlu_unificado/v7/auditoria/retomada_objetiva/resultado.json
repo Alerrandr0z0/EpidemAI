@@ -1,0 +1,679 @@
+{
+  "selecao_sha256": "0676b894056e4290e9409648f5457015e46998fa47587a5d2877670134868491",
+  "hash_treino_sha256": "317027c9715b80b2c3d7935f0283e2aeb7d3e61c52d25ef5bab53ce34ef8d0a2",
+  "resultado_sha256": "096c1eeb0ba89e88a54274c68a94ff047b334609842103d75606fcbf2a4209b5",
+  "total": 60,
+  "com_falha": 0,
+  "com_aviso": 0,
+  "falhas_por_tipo": {},
+  "avisos_por_tipo": {},
+  "resultados": [
+    {
+      "blueprint_id": "bp_treino_00519",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03798",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02949",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 3,
+      "decisoes": [
+        "executar",
+        "fora_escopo",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01407",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 3,
+      "decisoes": [
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01885",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 3,
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00309",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00535",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03504",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 4,
+      "decisoes": [
+        "documental",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00968",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00233",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01075",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 4,
+      "decisoes": [
+        "documental",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02826",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 4,
+      "decisoes": [
+        "executar",
+        "fora_escopo",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00337",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00423",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01606",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "clarificar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02284",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01125",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00351",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "clarificar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00921",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 4,
+      "decisoes": [
+        "documental",
+        "executar",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02416",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "documental",
+        "executar",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01648",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01468",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 2,
+      "decisoes": [
+        "documental",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01566",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "documental",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02620",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "documental",
+        "fora_escopo",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01157",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "documental",
+        "fora_escopo",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01546",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00558",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 4,
+      "decisoes": [
+        "documental",
+        "executar",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00362",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "documental",
+        "fora_escopo",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00111",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "executar",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01182",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02213",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 2,
+      "decisoes": [
+        "documental",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00112",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 3,
+      "decisoes": [
+        "documental",
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03552",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "executar"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00439",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "executar"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00705",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "executar"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01214",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "clarificar"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03993",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "clarificar"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02881",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "clarificar"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03349",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02050",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03242",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01238",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00144",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 2,
+      "decisoes": [
+        "documental"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02353",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 1,
+      "decisoes": [
+        "documental"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03591",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 3,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_00170",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03540",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03876",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01093",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03370",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01211",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "clarificar"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01537",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 2,
+      "decisoes": [
+        "clarificar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02384",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "fora_escopo",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02584",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": true,
+      "n_componentes": 2,
+      "decisoes": [
+        "documental"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01944",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 4,
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "fora_escopo",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_01544",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 3,
+      "decisoes": [
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02305",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_03593",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 1,
+      "decisoes": [
+        "fora_escopo"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02624",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 3,
+      "decisoes": [
+        "executar",
+        "nao_respondível"
+      ]
+    },
+    {
+      "blueprint_id": "bp_treino_02557",
+      "falhas": [],
+      "avisos": [],
+      "tem_documental": false,
+      "n_componentes": 3,
+      "decisoes": [
+        "clarificar",
+        "nao_respondível"
+      ]
+    }
+  ]
+}
