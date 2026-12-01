@@ -30,14 +30,14 @@ ZIP_REMOTO = Path(f"/content/pacote_v7_d3_{VARIANTE}.zip")
 PACOTES_DIR = Path(f"/content/pacotes_v7_d3_{VARIANTE}")
 TRAB_ROOT = Path(f"/content/exec_v7_d3_{VARIANTE}")
 SAIDA_DST = Path(f"/content/resultados_v7/v7_d3_{VARIANTE}")
-DRIVE_DST = Path(f"/content/drive/MyDrive/epidemai/e41-d3/{VARIANTE}")
+DRIVE_DST = Path(os.environ.get("D3_DRIVE_ROOT", "/content/drive/MyDrive/epidemai/e41-d3")) / VARIANTE
 LOG_TREINO = Path(f"/content/v7_d3_{VARIANTE}_treino.log")
 
 INVENTARIO_SHA256 = os.environ["D3_INVENTARIO_SHA256"]
 MODELO_HF = "Itau-Unibanco/NorBERTo-base"
 REVISAO_HF = "db73446f89c96044863ea05a39f680524b84bccb"
 
-RUN_TIMEOUT_S = 5400
+RUN_TIMEOUT_S = 21600
 HEARTBEAT_SILENCE_S = 600
 
 
@@ -60,8 +60,8 @@ def _sha_arquivo(arquivo: Path) -> str:
 
 
 def _copiar_atomico(origem: Path, destino: Path) -> None:
-    import tempfile
     import stat
+    import tempfile
     with tempfile.NamedTemporaryFile(dir=destino.parent, prefix=".d3-", delete=False) as f:
         temporario = Path(f.name)
     try:
@@ -105,39 +105,62 @@ def _comando_preflight(comando: list[str], retomando: bool) -> list[str]:
     return [*comando, *(["--retomar"] if retomando else [])]
 
 
+def _publicar_resultados(origem: Path) -> None:
+    """O resumo final e o marcador de conclusao, nunca publicado antes dos dados."""
+    for arquivo in sorted(origem.iterdir(), key=lambda p: (p.name == "resumo_v7.json", p.name)):
+        if not arquivo.is_file():
+            continue
+        destino = DRIVE_DST / arquivo.name
+        if destino.is_file() and _sha_arquivo(arquivo) == _sha_arquivo(destino):
+            continue
+        _copiar_atomico(arquivo, destino)
+
+
 def _espelhar_parcial(saida_trab: Path, destino: Path, log_src: Path, ultimo_mt: float | None,
                       cache: dict | None = None) -> float | None:
-    """Espelha TODO checkpoint a cada epoca, inclusive melhor.pt atualizado.
-
-    O cache registra a identidade da origem e do destino apos copia verificada,
-    inclusive quando o Drive arredonda timestamps. Mudancas em qualquer lado
-    exigem nova copia; um novo processo recomeca com o cache vazio.
-    """
+    """Snapshot imutavel; publica status somente apos os checkpoints verificados."""
+    import tempfile
     status_src = saida_trab / "status.json"
     if not status_src.is_file():
         return ultimo_mt
-    mt = status_src.stat().st_mtime
+    status_stat = status_src.stat()
+    mt = status_stat.st_mtime_ns
+    if mt == ultimo_mt:
+        return ultimo_mt
     destino.mkdir(parents=True, exist_ok=True)
     _validar_drive()
     alvos = [destino, DRIVE_DST]
-    for arq in ("status.json", "metricas.json", "calibracao_reprovada.json", "melhor.pt", "ultimo.pt"):
-        src = saida_trab / arq
-        if not src.is_file():
-            continue
-        stat_src = src.stat()
-        identidade = (stat_src.st_dev, stat_src.st_ino, stat_src.st_size,
-                      stat_src.st_mtime_ns, stat_src.st_ctime_ns)
-        for pasta in alvos:
-            dst = pasta / arq
-            if dst.is_file():
+    with tempfile.TemporaryDirectory(dir=saida_trab.parent, prefix=".d3-snapshot-") as tmp:
+        snapshot = Path(tmp)
+        arquivos = ("ultimo.pt", "melhor.pt", "metricas.json", "calibracao_reprovada.json", "status.json")
+        # O treino publica cada arquivo por os.replace. Hardlinks preservam
+        # os inodes desta geracao enquanto a proxima epoca escreve outros.
+        for arq in arquivos:
+            src = saida_trab / arq
+            if src.is_file():
+                os.link(src, snapshot / arq)
+                if (snapshot / arq).stat().st_mtime_ns > mt:
+                    return ultimo_mt  # checkpoint novo, status ainda nao publicado
+        atual = status_src.stat()
+        if (atual.st_ino, atual.st_mtime_ns) != (status_stat.st_ino, mt):
+            return ultimo_mt
+        for arq in arquivos:
+            src = snapshot / arq
+            if not src.is_file():
+                continue
+            st = src.stat()
+            identidade = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+            for pasta in alvos:
+                dst = pasta / arq
+                if dst.is_file():
+                    st = dst.stat()
+                    identidade_dst = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                    if cache is not None and cache.get(dst) == (identidade, identidade_dst):
+                        continue
+                _copiar_atomico(src, dst)
                 st = dst.stat()
-                identidade_dst = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
-                if cache is not None and cache.get(dst) == (identidade, identidade_dst):
-                    continue
-            _copiar_atomico(src, dst)
-            st = dst.stat()
-            if cache is not None:
-                cache[dst] = (identidade, (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
+                if cache is not None:
+                    cache[dst] = (identidade, (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
     if log_src.is_file():
         identidade = (log_src.stat().st_size, log_src.stat().st_mtime_ns)
         for pasta in alvos:
@@ -155,6 +178,8 @@ def _executar_com_watchdog(cmd: list[str], env: dict, log_path: Path, status_pat
     ultimo_sync_mt = None
     cache_espelho = {}
     fila: queue.Queue[str | None] = queue.Queue()
+    erros_sync: queue.Queue[Exception] = queue.Queue()
+    parar_sync = threading.Event()
 
     proc = subprocess.Popen(
         _forcar_python_u(cmd), env=env, text=True,
@@ -169,48 +194,72 @@ def _executar_com_watchdog(cmd: list[str], env: dict, log_path: Path, status_pat
         fila.put(None)
 
     threading.Thread(target=_leitor, daemon=True).start()
+
+    def _sincronizar() -> None:
+        nonlocal ultimo_sync_mt
+        while not parar_sync.is_set():
+            try:
+                ultimo_sync_mt = _espelhar_parcial(
+                    status_path.parent, destino, log_path, ultimo_sync_mt, cache_espelho,
+                )
+            except Exception as erro:
+                erros_sync.put(erro)
+                return
+            parar_sync.wait(5.0)
+
+    sincronizador = threading.Thread(target=_sincronizar, daemon=True)
+    sincronizador.start()
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    with log_path.open("w", encoding="utf-8") as flog:
-        while True:
-            try:
-                item = fila.get(timeout=5.0)
-            except queue.Empty:
-                item = "__TICK__"
-            agora = time.monotonic()
-            if status_path.exists():
-                mt = status_path.stat().st_mtime
-                if ultimo_status_mt is None or mt > ultimo_status_mt:
-                    ultimo_status_mt = mt
+    try:
+        with log_path.open("w", encoding="utf-8") as flog:
+            while True:
+                try:
+                    item = fila.get(timeout=5.0)
+                except queue.Empty:
+                    item = "__TICK__"
+                agora = time.monotonic()
+                if not erros_sync.empty():
+                    raise erros_sync.get_nowait()
+                if status_path.exists():
+                    mt = status_path.stat().st_mtime
+                    if ultimo_status_mt is None or mt > ultimo_status_mt:
+                        ultimo_status_mt = mt
+                        ultimo_evento = agora
+                if item is None:
+                    break
+                if item != "__TICK__":
+                    flog.write(item)
+                    flog.flush()
                     ultimo_evento = agora
-            try:
-                ultimo_sync_mt = _espelhar_parcial(status_path.parent, destino, log_path, ultimo_sync_mt, cache_espelho)
-            except Exception:
-                if proc.poll() is None:
+                    txt = item.rstrip()
+                    if "[nlu]" in txt or "Traceback" in txt or "Error" in txt:
+                        print(txt, flush=True)
+                if agora - t0 > RUN_TIMEOUT_S:
                     os.killpg(proc.pid, signal.SIGKILL)
-                proc.wait()
-                raise
-            if item is None:
-                break
-            if item != "__TICK__":
-                flog.write(item)
-                flog.flush()
-                ultimo_evento = agora
-                txt = item.rstrip()
-                if "[nlu]" in txt or "Traceback" in txt or "Error" in txt:
-                    print(txt, flush=True)
-            if agora - t0 > RUN_TIMEOUT_S:
-                os.killpg(proc.pid, signal.SIGKILL)
-                raise TimeoutError(f"timeout total ({RUN_TIMEOUT_S}s)")
-            if agora - ultimo_evento > HEARTBEAT_SILENCE_S:
-                os.killpg(proc.pid, signal.SIGKILL)
-                raise TimeoutError(f"watchdog silencio ({HEARTBEAT_SILENCE_S}s)")
+                    raise TimeoutError(f"timeout total ({RUN_TIMEOUT_S}s)")
+                if agora - ultimo_evento > HEARTBEAT_SILENCE_S:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    raise TimeoutError(f"watchdog silencio ({HEARTBEAT_SILENCE_S}s)")
+    except BaseException:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+        raise
+    finally:
+        parar_sync.set()
+        sincronizador.join(timeout=1800)
+    if sincronizador.is_alive():
+        raise TimeoutError("Espelhamento nao terminou em 1800s; nao relancar treino")
+    if not erros_sync.empty():
+        raise erros_sync.get_nowait()
     rc = proc.wait()
-    _espelhar_parcial(status_path.parent, destino, log_path, None)
+    _espelhar_parcial(status_path.parent, destino, log_path, ultimo_sync_mt, cache_espelho)
     return rc
 
 
 def _carregar_modelo(pacote: Path, ckpt_path: Path):
     from transformers import AutoConfig, AutoModel, AutoTokenizer
+
     from epidemai.nlu.modelo_nlu import ModeloNLU
 
     cfg = json.loads((pacote / "config_treino.json").read_text(encoding="utf-8"))
@@ -331,6 +380,10 @@ def resumir_split(refs, preds, confs, ckpt, limiares_dict: dict, politica_sel, *
 
 def main() -> None:
     _validar_drive()
+    if os.environ.get("D3_EXIGIR_RETOMADA") == "1" and not all(
+        (DRIVE_DST / nome).is_file() for nome in ("ultimo.pt", "melhor.pt")
+    ):
+        raise RuntimeError("Retomada obrigatoria sem checkpoints; nao iniciar do zero")
     gpu = subprocess.check_output(
         ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], text=True
     ).strip()
@@ -476,6 +529,7 @@ def main() -> None:
             if p.is_file() and p.suffix in {".json", ".jsonl", ".log"}:
                 zf.write(p, str(p.relative_to(SAIDA_DST)))
 
+    _publicar_resultados(SAIDA_DST)
     print(
         f"[v7 DONE] ep={ckpt.get('epoca')} dt={dt}s cal_ok={calibracao_aprovada} | "
         f"dev_cal spans={rel_cal['canonico']['spans']['f1']:.4f} "
