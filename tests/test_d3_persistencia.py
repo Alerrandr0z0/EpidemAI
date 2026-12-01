@@ -71,6 +71,44 @@ def test_checkpoint_melhor_atualizado(tmp_path, monkeypatch):
     assert (drive / "melhor.pt").read_bytes() == b"epoca 8 diferente"
 
 
+def test_copia_atomica_preserva_identidade_para_evitar_recopia(tmp_path, monkeypatch):
+    ns = carregar_funcoes(monkeypatch, tmp_path / "drive")
+    origem, destino = tmp_path / "origem", tmp_path / "destino"
+    origem.write_bytes(b"checkpoint")
+    os.utime(origem, ns=(1_600_000_000_000_000_000,) * 2)
+    ns["_copiar_atomico"](origem, destino)
+    assert destino.read_bytes() == origem.read_bytes()
+    assert destino.stat().st_mtime_ns == origem.stat().st_mtime_ns
+
+
+def test_nao_recopia_quando_drive_arredonda_mtime(tmp_path, monkeypatch):
+    monkeypatch.setattr(os.path, "ismount", lambda _: True)
+    drive = tmp_path / "drive"
+    ns = carregar_funcoes(monkeypatch, drive)
+    origem = tmp_path / "origem"
+    origem.mkdir()
+    (origem / "status.json").write_text("{}")
+    (origem / "ultimo.pt").write_bytes(b"checkpoint")
+    copiar = ns["_copiar_atomico"]
+    chamadas = []
+
+    def copiar_com_arredondamento(src, dst):
+        chamadas.append(dst)
+        copiar(src, dst)
+        mt = dst.stat().st_mtime_ns
+        os.utime(dst, ns=(mt // 1_000_000_000 * 1_000_000_000,) * 2)
+
+    ns["_copiar_atomico"] = copiar_com_arredondamento
+    cache = {}
+    ns["_espelhar_parcial"](origem, tmp_path / "local", tmp_path / "log", None, cache)
+    total = len(chamadas)
+    ns["_espelhar_parcial"](origem, tmp_path / "local", tmp_path / "log", None, cache)
+    assert len(chamadas) == total
+    (origem / "ultimo.pt").write_bytes(b"alterado!!")
+    ns["_espelhar_parcial"](origem, tmp_path / "local", tmp_path / "log", None, cache)
+    assert (drive / "ultimo.pt").read_bytes() == b"alterado!!"
+
+
 def test_preflight_recebe_retomar_quando_checkpoint_foi_recuperado():
     ns = carregar_funcoes(None, Path("/tmp/drive"))
     comando = ["python", "-m", "treinar", "--preflight"]

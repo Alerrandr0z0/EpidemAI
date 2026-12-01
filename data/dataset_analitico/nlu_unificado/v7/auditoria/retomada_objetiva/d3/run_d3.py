@@ -81,6 +81,7 @@ def _copiar_atomico(origem: Path, destino: Path) -> None:
         if digest.hexdigest() != _sha_arquivo(temporario):
             raise OSError("Cópia do checkpoint diverge da origem")
         os.chmod(temporario, stat.S_IMODE(antes.st_mode))
+        os.utime(temporario, ns=(antes.st_atime_ns, antes.st_mtime_ns))
         os.replace(temporario, destino)
     finally:
         temporario.unlink(missing_ok=True)
@@ -104,13 +105,13 @@ def _comando_preflight(comando: list[str], retomando: bool) -> list[str]:
     return [*comando, *(["--retomar"] if retomando else [])]
 
 
-def _espelhar_parcial(saida_trab: Path, destino: Path, log_src: Path, ultimo_mt: float | None) -> float | None:
+def _espelhar_parcial(saida_trab: Path, destino: Path, log_src: Path, ultimo_mt: float | None,
+                      cache: dict | None = None) -> float | None:
     """Espelha TODO checkpoint a cada epoca, inclusive melhor.pt atualizado.
 
-    A versao D2 pulava melhor.pt quando o destino ja existia, congelando no
-    Drive o checkpoint da primeira epoca. Aqui a comparacao e por
-    (tamanho, mtime_ns) de cada arquivo, entao uma melhora posterior sempre
-    substitui o espelho local e o do Drive.
+    O cache registra a identidade da origem e do destino apos copia verificada,
+    inclusive quando o Drive arredonda timestamps. Mudancas em qualquer lado
+    exigem nova copia; um novo processo recomeca com o cache vazio.
     """
     status_src = saida_trab / "status.json"
     if not status_src.is_file():
@@ -123,12 +124,20 @@ def _espelhar_parcial(saida_trab: Path, destino: Path, log_src: Path, ultimo_mt:
         src = saida_trab / arq
         if not src.is_file():
             continue
-        identidade = (src.stat().st_size, src.stat().st_mtime_ns)
+        stat_src = src.stat()
+        identidade = (stat_src.st_dev, stat_src.st_ino, stat_src.st_size,
+                      stat_src.st_mtime_ns, stat_src.st_ctime_ns)
         for pasta in alvos:
             dst = pasta / arq
-            if dst.is_file() and (dst.stat().st_size, dst.stat().st_mtime_ns) == identidade:
-                continue
+            if dst.is_file():
+                st = dst.stat()
+                identidade_dst = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                if cache is not None and cache.get(dst) == (identidade, identidade_dst):
+                    continue
             _copiar_atomico(src, dst)
+            st = dst.stat()
+            if cache is not None:
+                cache[dst] = (identidade, (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
     if log_src.is_file():
         identidade = (log_src.stat().st_size, log_src.stat().st_mtime_ns)
         for pasta in alvos:
@@ -144,6 +153,7 @@ def _executar_com_watchdog(cmd: list[str], env: dict, log_path: Path, status_pat
     ultimo_evento = t0
     ultimo_status_mt = None
     ultimo_sync_mt = None
+    cache_espelho = {}
     fila: queue.Queue[str | None] = queue.Queue()
 
     proc = subprocess.Popen(
@@ -173,7 +183,7 @@ def _executar_com_watchdog(cmd: list[str], env: dict, log_path: Path, status_pat
                     ultimo_status_mt = mt
                     ultimo_evento = agora
             try:
-                ultimo_sync_mt = _espelhar_parcial(status_path.parent, destino, log_path, ultimo_sync_mt)
+                ultimo_sync_mt = _espelhar_parcial(status_path.parent, destino, log_path, ultimo_sync_mt, cache_espelho)
             except Exception:
                 if proc.poll() is None:
                     os.killpg(proc.pid, signal.SIGKILL)
