@@ -606,6 +606,44 @@ Evidência privada já calculada, com manifestos SHA-256:
 `~/.local/state/epidemai/e41-oracle.43tj0Y26/holdout_150.3k1imrk7/` e
 `reserva_970.j9azx6h5/`. Não repetir inferência para reproduzir agregados.
 
+##### E4.1 — Reavaliação de direção (ponto de parada)
+
+Após D2, três desenhos de contraste foram propostos e revisados de forma
+independente: par SIM (`LINHAII` fora da projeção), projeção parcial de
+`CAUSABAS` e mesmo predicado com projeções distintas. Os três foram recusados
+pela mesma exigência contratual: a indisponibilidade é criada pela projeção
+sintética, e a regra R12 pede evidência verificável de ausência na fonte
+permitida. Trocar o mecanismo, juntar outro PDF ou realocar o confundidor não
+remove essa exigência; não há catálogo operacional (`EPIDEMAI_CAPACIDADES`)
+fixado que permita verificar disponibilidade alguma.
+
+Isso aciona a regra de parada pré-registrada na etapa 4 acima: no máximo duas
+candidatas por rodada, sem terceira variação sobre os mesmos painéis. D1 e D2
+são as duas candidatas e nenhuma entregou o ganho-alvo. Seguir inventando
+variações seria exatamente a terceira variação vetada pelo próprio plano.
+
+O teto contrafactual com spans e decisões ouro é 121/150 = 80,7% no holdout e
+746/970 = 76,9% na reserva ao corrigir somente pedidos com `não respondível`.
+A meta de ≥90% de cadeia exata exige melhorar a cabeça de decisão em todas as
+classes, inclusive `fora_escopo → documental` (64 componentes na reserva) e
+`executar → não respondível` (24), não apenas o recall dessa classe. As
+ablações localizam perdas, não demonstram causalidade de um gerador.
+
+**Estado desta retomada:** nenhum par aprovado, nenhuma intervenção treinada,
+nenhuma confirmação de ≥90%. Três pontos exigem decisão ou recurso externo:
+(1) fixar/fornecer catálogo operacional para qualquer alegação de
+disponibilidade; (2) decidir entre encerrar a rodada com diagnóstico, conforme
+a regra pré-registrada, ou revisar escopo/meta; (3) GPU/Colab para qualquer
+treino candidato, indisponível neste host.
+
+**Decisão do usuário (2026-11-30):** encerrar a rodada com diagnóstico. Aplica-se
+a regra da etapa 4: sem terceira variação sobre os mesmos painéis, sem
+promoção e sem novos textos. O pedido de esclarecimento sobre "catálogo
+operacional" fica respondido em separado; nenhum catálogo está configurado
+(`EPIDEMAI_CAPACIDADES` ausente do ambiente e de `.env*`), logo a via de
+disponibilidade verificável permanece fechada. Reabrir a rodada exige decisão
+explícita nova, com fonte operacional e GPU/Colab definidos.
+
 **Meta conjunta:** F1 canônico de trechos e arestas ≥90%; recall de cada
 uma das cinco decisões ≥90%, no índice e em todos os componentes; cadeia
 exata e operacional ≥90%; cobertura ≥90% no mesmo ponto em que o erro
