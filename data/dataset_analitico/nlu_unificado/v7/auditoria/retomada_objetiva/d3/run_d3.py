@@ -51,6 +51,48 @@ def _forcar_python_u(cmd: list[str]) -> list[str]:
     return list(cmd)
 
 
+def _sha_arquivo(arquivo: Path) -> str:
+    h = hashlib.sha256()
+    with arquivo.open("rb") as f:
+        for bloco in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(bloco)
+    return h.hexdigest()
+
+
+def _copiar_atomico(origem: Path, destino: Path) -> None:
+    import tempfile
+    with tempfile.NamedTemporaryFile(dir=destino.parent, prefix=".d3-", delete=False) as f:
+        temporario = Path(f.name)
+    try:
+        with origem.open("rb") as fonte:
+            antes = os.fstat(fonte.fileno())
+            shutil.copy2(origem, temporario)
+            depois = os.fstat(fonte.fileno())
+            if (antes.st_ino, antes.st_size, antes.st_mtime_ns) != (
+                depois.st_ino, depois.st_size, depois.st_mtime_ns
+            ):
+                raise OSError("Checkpoint alterado durante cópia")
+        if _sha_arquivo(origem) != _sha_arquivo(temporario):
+            raise OSError("Cópia do checkpoint diverge da origem")
+        os.replace(temporario, destino)
+    finally:
+        temporario.unlink(missing_ok=True)
+
+
+def _validar_drive() -> None:
+    if not os.path.ismount("/content/drive"):
+        raise RuntimeError("Drive não montado; treino não pode prosseguir")
+    DRIVE_DST.mkdir(parents=True, exist_ok=True)
+    import tempfile
+    with tempfile.NamedTemporaryFile(dir=DRIVE_DST) as teste:
+        teste.write(b"epidemai-drive-check")
+        teste.flush()
+        os.fsync(teste.fileno())
+        teste.seek(0)
+        if teste.read() != b"epidemai-drive-check":
+            raise OSError("Falha ao verificar escrita no Drive")
+
+
 def _espelhar_parcial(saida_trab: Path, destino: Path, log_src: Path, ultimo_mt: float | None) -> float | None:
     """Espelha TODO checkpoint a cada epoca, inclusive melhor.pt atualizado.
 
@@ -64,9 +106,8 @@ def _espelhar_parcial(saida_trab: Path, destino: Path, log_src: Path, ultimo_mt:
         return ultimo_mt
     mt = status_src.stat().st_mtime
     destino.mkdir(parents=True, exist_ok=True)
-    if DRIVE_DST.parent.is_dir():
-        DRIVE_DST.mkdir(parents=True, exist_ok=True)
-    alvos = [destino] + ([DRIVE_DST] if DRIVE_DST.is_dir() else [])
+    _validar_drive()
+    alvos = [destino, DRIVE_DST]
     for arq in ("status.json", "metricas.json", "calibracao_reprovada.json", "melhor.pt", "ultimo.pt"):
         src = saida_trab / arq
         if not src.is_file():
@@ -76,7 +117,7 @@ def _espelhar_parcial(saida_trab: Path, destino: Path, log_src: Path, ultimo_mt:
             dst = pasta / arq
             if dst.is_file() and (dst.stat().st_size, dst.stat().st_mtime_ns) == identidade:
                 continue
-            shutil.copy2(src, dst)
+            _copiar_atomico(src, dst)
     if log_src.is_file():
         identidade = (log_src.stat().st_size, log_src.stat().st_mtime_ns)
         for pasta in alvos:
@@ -120,7 +161,13 @@ def _executar_com_watchdog(cmd: list[str], env: dict, log_path: Path, status_pat
                 if ultimo_status_mt is None or mt > ultimo_status_mt:
                     ultimo_status_mt = mt
                     ultimo_evento = agora
-            ultimo_sync_mt = _espelhar_parcial(status_path.parent, destino, log_path, ultimo_sync_mt)
+            try:
+                ultimo_sync_mt = _espelhar_parcial(status_path.parent, destino, log_path, ultimo_sync_mt)
+            except Exception:
+                if proc.poll() is None:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                raise
             if item is None:
                 break
             if item != "__TICK__":
@@ -262,6 +309,7 @@ def resumir_split(refs, preds, confs, ckpt, limiares_dict: dict, politica_sel, *
 
 
 def main() -> None:
+    _validar_drive()
     gpu = subprocess.check_output(
         ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], text=True
     ).strip()

@@ -3,7 +3,7 @@
 set -u
 d="$HOME/.local/state/epidemai/e41-d3-par1"
 runner="$HOME/Projects/EpidemAI/data/dataset_analitico/nlu_unificado/v7/auditoria/retomada_objetiva/d3/run_d3.py"
-s="nlu-v7-d3-par1"
+s="nlu-v7-d3-par2"
 
 run_variant() {
   variante="$1"
@@ -38,5 +38,5 @@ PY
   return 1
 }
 
-run_variant controle 61040f581f75a8bf24a62823ede29ef161c04cf9dc89ee91178566441a7544ee
+run_variant controle 61040f581f75a8bf24a62823ede29ef161c04cf9dc89ee91178566441a7544ee || exit 1
 run_variant candidata 518b882905769d413e2b501eab47cbe88187efe8d2c325c80858204644e02ea1
