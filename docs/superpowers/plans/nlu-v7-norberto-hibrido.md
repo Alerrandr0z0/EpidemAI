@@ -611,38 +611,38 @@ Evidência privada já calculada, com manifestos SHA-256:
 Após D2, três desenhos de contraste foram propostos e revisados de forma
 independente: par SIM (`LINHAII` fora da projeção), projeção parcial de
 `CAUSABAS` e mesmo predicado com projeções distintas. Os três foram recusados
-pela mesma exigência contratual: a indisponibilidade é criada pela projeção
-sintética, e a regra R12 pede evidência verificável de ausência na fonte
-permitida. Trocar o mecanismo, juntar outro PDF ou realocar o confundidor não
-remove essa exigência; não há catálogo operacional (`EPIDEMAI_CAPACIDADES`)
-fixado que permita verificar disponibilidade alguma.
+com limitações contratuais: a indisponibilidade foi estipulada na projeção
+sintética, sem resolver rótulos, controles e representação. R12 pede evidência
+verificável de ausência na fonte permitida. A falta de
+`EPIDEMAI_CAPACIDADES` não impede toda investigação offline: esse catálogo
+descreve operações HTTP da aplicação, não todas as evidências possíveis de
+disponibilidade em fontes documentadas.
 
 Isso aciona a regra de parada pré-registrada na etapa 4 acima: no máximo duas
 candidatas por rodada, sem terceira variação sobre os mesmos painéis. D1 e D2
-são as duas candidatas e nenhuma entregou o ganho-alvo. Seguir inventando
-variações seria exatamente a terceira variação vetada pelo próprio plano.
+são as duas candidatas; D1 não passou integralmente e D2 teve ganho
+diagnóstico real, sem atingir a meta nem ser promovida. Os pré-voos seguintes
+não foram candidatas treinadas; não os converter em terceira candidata
+silenciosamente sobre os mesmos painéis.
 
-O teto contrafactual com spans e decisões ouro é 121/150 = 80,7% no holdout e
-746/970 = 76,9% na reserva ao corrigir somente pedidos com `não respondível`.
-A meta de ≥90% de cadeia exata exige melhorar a cabeça de decisão em todas as
-classes, inclusive `fora_escopo → documental` (64 componentes na reserva) e
-`executar → não respondível` (24), não apenas o recall dessa classe. As
-ablações localizam perdas, não demonstram causalidade de um gerador.
+Os tetos 121/150 e 746/970 da seção anterior referem-se ao baseline ao
+corrigir apenas pedidos com NR; não são o oracle de spans e decisões.
+Para D2, esse contrafactual restrito a NR é 137/150 (91,33%) e 867/970
+(89,38%). Com spans e decisões ouro, D2 chega a 142/150 e 895/970.
+As ablações localizam perdas, não demonstram causalidade de um gerador.
 
-**Estado desta retomada:** nenhum par aprovado, nenhuma intervenção treinada,
-nenhuma confirmação de ≥90%. Três pontos exigem decisão ou recurso externo:
-(1) fixar/fornecer catálogo operacional para qualquer alegação de
-disponibilidade; (2) decidir entre encerrar a rodada com diagnóstico, conforme
-a regra pré-registrada, ou revisar escopo/meta; (3) GPU/Colab para qualquer
-treino candidato, indisponível neste host.
+**Estado dos novos pré-voos:** nenhum par aprovado, nenhuma nova intervenção
+treinada e nenhuma confirmação de ≥90%. D2 já foi treinada no Colab; não
+confundir esse resultado histórico com os novos pré-voos bloqueados.
 
-**Decisão do usuário (2026-11-30):** encerrar a rodada com diagnóstico. Aplica-se
+**Decisão do usuário:** encerrar a rodada com diagnóstico. Aplica-se
 a regra da etapa 4: sem terceira variação sobre os mesmos painéis, sem
 promoção e sem novos textos. O pedido de esclarecimento sobre "catálogo
-operacional" fica respondido em separado; nenhum catálogo está configurado
-(`EPIDEMAI_CAPACIDADES` ausente do ambiente e de `.env*`), logo a via de
-disponibilidade verificável permanece fechada. Reabrir a rodada exige decisão
-explícita nova, com fonte operacional e GPU/Colab definidos.
+operacional" fica respondido em separado. A ausência dessa configuração não
+é veto universal a rótulos offline. Reabrir experimentos exige protocolo
+prospectivo e recursos definidos. A proposta solicitada posteriormente está
+em [retomada objetiva](nlu-v7-retomada-objetiva.md): começa em D2, separa
+aprendizagem de transferência e não autoriza geração ou treino por si só.
 
 **Meta conjunta:** F1 canônico de trechos e arestas ≥90%; recall de cada
 uma das cinco decisões ≥90%, no índice e em todos os componentes; cadeia
