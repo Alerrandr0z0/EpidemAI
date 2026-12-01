@@ -12,7 +12,10 @@ RUNNER = Path("data/dataset_analitico/nlu_unificado/v7/auditoria/retomada_objeti
 
 def carregar_funcoes(monkeypatch, drive):
     arvore = ast.parse(RUNNER.read_text())
-    nomes = {"_espelhar_parcial", "_validar_drive", "_copiar_atomico", "_sha_arquivo"}
+    nomes = {
+        "_espelhar_parcial", "_validar_drive", "_copiar_atomico",
+        "_sha_arquivo", "_comando_preflight",
+    }
     funcoes = [n for n in arvore.body if isinstance(n, ast.FunctionDef) and n.name in nomes]
     namespace = {"Path": Path, "os": os, "shutil": shutil, "hashlib": hashlib, "DRIVE_DST": drive}
     exec(compile(ast.Module(body=funcoes, type_ignores=[]), str(RUNNER), "exec"), namespace)
@@ -47,7 +50,7 @@ def test_copia_interrompida_preserva_checkpoint_anterior(tmp_path, monkeypatch):
     def interromper(*args, **kwargs):
         raise OSError("interrupcao")
 
-    monkeypatch.setattr(shutil, "copy2", interromper)
+    monkeypatch.setattr(os, "replace", interromper)
     with pytest.raises(OSError):
         ns["_copiar_atomico"](origem, destino)
     assert destino.read_bytes() == b"epoca 1"
@@ -66,3 +69,12 @@ def test_checkpoint_melhor_atualizado(tmp_path, monkeypatch):
     melhor.write_bytes(b"epoca 8 diferente")
     ns["_espelhar_parcial"](origem, tmp_path / "local", tmp_path / "log", None)
     assert (drive / "melhor.pt").read_bytes() == b"epoca 8 diferente"
+
+
+def test_preflight_recebe_retomar_quando_checkpoint_foi_recuperado():
+    ns = carregar_funcoes(None, Path("/tmp/drive"))
+    comando = ["python", "-m", "treinar", "--preflight"]
+    assert ns["_comando_preflight"](comando, True) == [
+        "python", "-m", "treinar", "--preflight", "--retomar",
+    ]
+    assert ns["_comando_preflight"](comando, False) == comando

@@ -61,19 +61,26 @@ def _sha_arquivo(arquivo: Path) -> str:
 
 def _copiar_atomico(origem: Path, destino: Path) -> None:
     import tempfile
+    import stat
     with tempfile.NamedTemporaryFile(dir=destino.parent, prefix=".d3-", delete=False) as f:
         temporario = Path(f.name)
     try:
-        with origem.open("rb") as fonte:
+        digest = hashlib.sha256()
+        with origem.open("rb") as fonte, temporario.open("wb") as saida:
             antes = os.fstat(fonte.fileno())
-            shutil.copy2(origem, temporario)
+            for bloco in iter(lambda: fonte.read(1024 * 1024), b""):
+                digest.update(bloco)
+                saida.write(bloco)
+            saida.flush()
+            os.fsync(saida.fileno())
             depois = os.fstat(fonte.fileno())
             if (antes.st_ino, antes.st_size, antes.st_mtime_ns) != (
                 depois.st_ino, depois.st_size, depois.st_mtime_ns
             ):
                 raise OSError("Checkpoint alterado durante cópia")
-        if _sha_arquivo(origem) != _sha_arquivo(temporario):
+        if digest.hexdigest() != _sha_arquivo(temporario):
             raise OSError("Cópia do checkpoint diverge da origem")
+        os.chmod(temporario, stat.S_IMODE(antes.st_mode))
         os.replace(temporario, destino)
     finally:
         temporario.unlink(missing_ok=True)
@@ -91,6 +98,10 @@ def _validar_drive() -> None:
         teste.seek(0)
         if teste.read() != b"epidemai-drive-check":
             raise OSError("Falha ao verificar escrita no Drive")
+
+
+def _comando_preflight(comando: list[str], retomando: bool) -> list[str]:
+    return [*comando, *(["--retomar"] if retomando else [])]
 
 
 def _espelhar_parcial(saida_trab: Path, destino: Path, log_src: Path, ultimo_mt: float | None) -> float | None:
@@ -356,7 +367,8 @@ def main() -> None:
     # Retomada opcional: o espelho local guarda ultimo.pt + melhor.pt a cada época.
     origem = DRIVE_DST if (DRIVE_DST / "ultimo.pt").is_file() and (DRIVE_DST / "melhor.pt").is_file() else SAIDA_DST
     cp = origem / "ultimo.pt"
-    if cp.is_file() and (origem / "melhor.pt").is_file():
+    retomando = cp.is_file() and (origem / "melhor.pt").is_file()
+    if retomando:
         ret = TRAB_ROOT / "saida"
         ret.mkdir(parents=True, exist_ok=True)
         shutil.copy2(cp, ret / "ultimo.pt")
@@ -369,7 +381,7 @@ def main() -> None:
         print(f"[v7] Retomando de checkpoint espelhado: {cp.stat().st_size} bytes", flush=True)
 
     pre = subprocess.run(
-        _forcar_python_u(ponte["comando_preflight"]),
+        _forcar_python_u(_comando_preflight(ponte["comando_preflight"], retomando)),
         env=env, text=True, check=True, capture_output=True, timeout=180,
     )
     print(f"[v7] Preflight OK ({len(pre.stdout)} bytes). Iniciando treino K5...", flush=True)
