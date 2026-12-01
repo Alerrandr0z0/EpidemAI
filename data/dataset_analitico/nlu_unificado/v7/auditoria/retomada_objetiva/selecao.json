@@ -1,0 +1,1189 @@
+{
+  "semente": "20261201",
+  "alvo": 60,
+  "por_fronteira": 12,
+  "por_controle": 12,
+  "regra": "ordem por sha256(semente|blueprint_id); 12 por fronteira; 12 controles por classe; preenchimento determinístico até 60",
+  "fronteiras": {
+    "nr_documental": [
+      "documental",
+      "nao_respondível"
+    ],
+    "fora_documental": [
+      "documental",
+      "fora_escopo"
+    ],
+    "executar_nr": [
+      "executar",
+      "nao_respondível"
+    ],
+    "nr_clarificar": [
+      "clarificar",
+      "nao_respondível"
+    ]
+  },
+  "classes": [
+    "executar",
+    "clarificar",
+    "fora_escopo",
+    "nao_respondível",
+    "documental"
+  ],
+  "controles_por_classe": {
+    "executar": 3,
+    "clarificar": 3,
+    "fora_escopo": 2,
+    "nao_respondível": 2,
+    "documental": 2
+  },
+  "fronteiras_por_id": {
+    "executar_nr": [
+      "bp_treino_00519",
+      "bp_treino_03798",
+      "bp_treino_02949",
+      "bp_treino_01407",
+      "bp_treino_01885",
+      "bp_treino_00309",
+      "bp_treino_00535",
+      "bp_treino_03504",
+      "bp_treino_00968",
+      "bp_treino_00233",
+      "bp_treino_01075",
+      "bp_treino_02826"
+    ],
+    "nr_clarificar": [
+      "bp_treino_00519",
+      "bp_treino_00337",
+      "bp_treino_01885",
+      "bp_treino_00423",
+      "bp_treino_00309",
+      "bp_treino_01606",
+      "bp_treino_00535",
+      "bp_treino_00968",
+      "bp_treino_02284",
+      "bp_treino_00233",
+      "bp_treino_01125",
+      "bp_treino_00351"
+    ],
+    "fora_documental": [
+      "bp_treino_00921",
+      "bp_treino_02416",
+      "bp_treino_01648",
+      "bp_treino_01468",
+      "bp_treino_01566",
+      "bp_treino_02620",
+      "bp_treino_01157",
+      "bp_treino_01546",
+      "bp_treino_00558",
+      "bp_treino_00362",
+      "bp_treino_00111",
+      "bp_treino_01182"
+    ],
+    "nr_documental": [
+      "bp_treino_00337",
+      "bp_treino_00423",
+      "bp_treino_03504",
+      "bp_treino_02284",
+      "bp_treino_02213",
+      "bp_treino_02620",
+      "bp_treino_01157",
+      "bp_treino_00233",
+      "bp_treino_01125",
+      "bp_treino_01075",
+      "bp_treino_00362",
+      "bp_treino_00112"
+    ]
+  },
+  "controles_por_id": {
+    "executar": [
+      "bp_treino_03552",
+      "bp_treino_00439",
+      "bp_treino_00705"
+    ],
+    "clarificar": [
+      "bp_treino_01214",
+      "bp_treino_03993",
+      "bp_treino_02881"
+    ],
+    "fora_escopo": [
+      "bp_treino_03349",
+      "bp_treino_02050"
+    ],
+    "nao_respondível": [
+      "bp_treino_03242",
+      "bp_treino_01238"
+    ],
+    "documental": [
+      "bp_treino_00144",
+      "bp_treino_02353"
+    ]
+  },
+  "total": 60,
+  "sobreposicao": {
+    "itens_em_mais_de_uma_fronteira": 17,
+    "itens_em_fronteira_e_controle": 0
+  },
+  "detalhes": [
+    {
+      "blueprint_id": "bp_treino_00519",
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0077",
+      "raiz_id": "raiz_treino_00519",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0077",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_03798",
+      "decisoes": [
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_03798",
+      "raiz_id": "raiz_treino_03798",
+      "estilo": "formal_institucional",
+      "canal": "email_cievs",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_02949",
+      "decisoes": [
+        "executar",
+        "fora_escopo",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02949",
+      "raiz_id": "raiz_treino_02949",
+      "estilo": "formal_institucional",
+      "canal": "relatorio_boletim_ses",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_01407",
+      "decisoes": [
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0163",
+      "raiz_id": "raiz_treino_01407",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "acompanhamento_analitico",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0163",
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_01885",
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01885",
+      "raiz_id": "raiz_treino_01885",
+      "estilo": "coloquial_tecnico",
+      "canal": "chat_tecnico_vigilancia",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_00309",
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0329",
+      "raiz_id": "raiz_treino_00309",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0329",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_00535",
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0207",
+      "raiz_id": "raiz_treino_00535",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "dialogo_multiturno",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0207",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_03504",
+      "decisoes": [
+        "documental",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_03504",
+      "raiz_id": "raiz_treino_03504",
+      "estilo": "formal_institucional",
+      "canal": "relatorio_boletim_ses",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_00968",
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0237",
+      "raiz_id": "raiz_treino_00968",
+      "estilo": "coloquial_tecnico",
+      "canal": "chat_tecnico_vigilancia",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0237",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_00233",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_clarificar",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0011",
+      "raiz_id": "raiz_treino_00233",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "dialogo_multiturno",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0011",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_01075",
+      "decisoes": [
+        "documental",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0144",
+      "raiz_id": "raiz_treino_01075",
+      "estilo": "telegrafico_chat",
+      "canal": "whatsapp_plantao",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0144",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_02826",
+      "decisoes": [
+        "executar",
+        "fora_escopo",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02826",
+      "raiz_id": "raiz_treino_02826",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "acompanhamento_analitico",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_00337",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0062",
+      "raiz_id": "raiz_treino_00337",
+      "estilo": "formal_institucional",
+      "canal": "relatorio_boletim_ses",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0062",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_00423",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0164",
+      "raiz_id": "raiz_treino_00423",
+      "estilo": "telegrafico_chat",
+      "canal": "barra_busca_bi",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0164",
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_01606",
+      "decisoes": [
+        "clarificar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01606",
+      "raiz_id": "raiz_treino_01606",
+      "estilo": "formal_institucional",
+      "canal": "email_cievs",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_02284",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02284",
+      "raiz_id": "raiz_treino_02284",
+      "estilo": "formal_institucional",
+      "canal": "email_cievs",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_01125",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01125",
+      "raiz_id": "raiz_treino_01125",
+      "estilo": "telegrafico_chat",
+      "canal": "barra_busca_bi",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_00351",
+      "decisoes": [
+        "clarificar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_00351",
+      "raiz_id": "raiz_treino_00351",
+      "estilo": "telegrafico_chat",
+      "canal": "whatsapp_plantao",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_00921",
+      "decisoes": [
+        "documental",
+        "executar",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0382",
+      "raiz_id": "raiz_treino_00921",
+      "estilo": "formal_institucional",
+      "canal": "email_cievs",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0382",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_02416",
+      "decisoes": [
+        "documental",
+        "executar",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02416",
+      "raiz_id": "raiz_treino_02416",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "dialogo_multiturno",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_01648",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01648",
+      "raiz_id": "raiz_treino_01648",
+      "estilo": "telegrafico_chat",
+      "canal": "barra_busca_bi",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_01468",
+      "decisoes": [
+        "documental",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01468",
+      "raiz_id": "raiz_treino_01468",
+      "estilo": "formal_institucional",
+      "canal": "relatorio_boletim_ses",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_01566",
+      "decisoes": [
+        "documental",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01566",
+      "raiz_id": "raiz_treino_01566",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "dialogo_multiturno",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_02620",
+      "decisoes": [
+        "documental",
+        "fora_escopo",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "fora_documental",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02620",
+      "raiz_id": "raiz_treino_02620",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "dialogo_multiturno",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_01157",
+      "decisoes": [
+        "documental",
+        "fora_escopo",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "fora_documental",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01157",
+      "raiz_id": "raiz_treino_01157",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_01546",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01546",
+      "raiz_id": "raiz_treino_01546",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "dialogo_multiturno",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_00558",
+      "decisoes": [
+        "documental",
+        "executar",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0086",
+      "raiz_id": "raiz_treino_00558",
+      "estilo": "formal_institucional",
+      "canal": "relatorio_boletim_ses",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0086",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_00362",
+      "decisoes": [
+        "documental",
+        "fora_escopo",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "fora_documental",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0365",
+      "raiz_id": "raiz_treino_00362",
+      "estilo": "coloquial_tecnico",
+      "canal": "chat_tecnico_vigilancia",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0365",
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_00111",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "executar",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0292",
+      "raiz_id": "raiz_treino_00111",
+      "estilo": "telegrafico_chat",
+      "canal": "barra_busca_bi",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0292",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_01182",
+      "decisoes": [
+        "clarificar",
+        "documental",
+        "fora_escopo"
+      ],
+      "fronteiras": [
+        "fora_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01182",
+      "raiz_id": "raiz_treino_01182",
+      "estilo": "coloquial_tecnico",
+      "canal": "chat_tecnico_vigilancia",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_02213",
+      "decisoes": [
+        "documental",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02213",
+      "raiz_id": "raiz_treino_02213",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "acompanhamento_analitico",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_00112",
+      "decisoes": [
+        "documental",
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_documental"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0301",
+      "raiz_id": "raiz_treino_00112",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0301",
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_03552",
+      "decisoes": [
+        "executar"
+      ],
+      "fronteiras": [],
+      "controle_classe": "executar",
+      "familia_id": "fam_treino_03552",
+      "raiz_id": "raiz_treino_03552",
+      "estilo": "telegrafico_chat",
+      "canal": "whatsapp_plantao",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_00439",
+      "decisoes": [
+        "executar"
+      ],
+      "fronteiras": [],
+      "controle_classe": "executar",
+      "familia_id": "fam_treino_00439",
+      "raiz_id": "raiz_treino_00439",
+      "estilo": "formal_institucional",
+      "canal": "email_cievs",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_00705",
+      "decisoes": [
+        "executar"
+      ],
+      "fronteiras": [],
+      "controle_classe": "executar",
+      "familia_id": "fam_treino_00705",
+      "raiz_id": "raiz_treino_00705",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_01214",
+      "decisoes": [
+        "clarificar"
+      ],
+      "fronteiras": [],
+      "controle_classe": "clarificar",
+      "familia_id": "fam_treino_01214",
+      "raiz_id": "raiz_treino_01214",
+      "estilo": "telegrafico_chat",
+      "canal": "barra_busca_bi",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_03993",
+      "decisoes": [
+        "clarificar"
+      ],
+      "fronteiras": [],
+      "controle_classe": "clarificar",
+      "familia_id": "fam_treino_03993",
+      "raiz_id": "raiz_treino_03993",
+      "estilo": "formal_institucional",
+      "canal": "relatorio_boletim_ses",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_02881",
+      "decisoes": [
+        "clarificar"
+      ],
+      "fronteiras": [],
+      "controle_classe": "clarificar",
+      "familia_id": "fam_treino_02881",
+      "raiz_id": "raiz_treino_02881",
+      "estilo": "coloquial_tecnico",
+      "canal": "chat_tecnico_vigilancia",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_03349",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_treino_03349",
+      "raiz_id": "raiz_treino_03349",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "acompanhamento_analitico",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_02050",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_treino_02050",
+      "raiz_id": "raiz_treino_02050",
+      "estilo": "coloquial_tecnico",
+      "canal": "chat_tecnico_vigilancia",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_03242",
+      "decisoes": [
+        "nao_respondível"
+      ],
+      "fronteiras": [],
+      "controle_classe": "nao_respondível",
+      "familia_id": "fam_treino_03242",
+      "raiz_id": "raiz_treino_03242",
+      "estilo": "formal_institucional",
+      "canal": "email_cievs",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_01238",
+      "decisoes": [
+        "nao_respondível"
+      ],
+      "fronteiras": [],
+      "controle_classe": "nao_respondível",
+      "familia_id": "fam_treino_01238",
+      "raiz_id": "raiz_treino_01238",
+      "estilo": "telegrafico_chat",
+      "canal": "whatsapp_plantao",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_00144",
+      "decisoes": [
+        "documental"
+      ],
+      "fronteiras": [],
+      "controle_classe": "documental",
+      "familia_id": "fam_pm_treino_0118",
+      "raiz_id": "raiz_treino_00144",
+      "estilo": "formal_institucional",
+      "canal": "relatorio_boletim_ses",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0118",
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_02353",
+      "decisoes": [
+        "documental"
+      ],
+      "fronteiras": [],
+      "controle_classe": "documental",
+      "familia_id": "fam_treino_02353",
+      "raiz_id": "raiz_treino_02353",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "acompanhamento_analitico",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_03591",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_treino_03591",
+      "raiz_id": "raiz_treino_03591",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_00170",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_pm_treino_0333",
+      "raiz_id": "raiz_treino_00170",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0333",
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_03540",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_treino_03540",
+      "raiz_id": "raiz_treino_03540",
+      "estilo": "coloquial_tecnico",
+      "canal": "chat_tecnico_vigilancia",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_03876",
+      "decisoes": [
+        "nao_respondível"
+      ],
+      "fronteiras": [],
+      "controle_classe": "nao_respondível",
+      "familia_id": "fam_treino_03876",
+      "raiz_id": "raiz_treino_03876",
+      "estilo": "telegrafico_chat",
+      "canal": "barra_busca_bi",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_01093",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_treino_01093",
+      "raiz_id": "raiz_treino_01093",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_03370",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_treino_03370",
+      "raiz_id": "raiz_treino_03370",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_01211",
+      "decisoes": [
+        "clarificar"
+      ],
+      "fronteiras": [],
+      "controle_classe": "clarificar",
+      "familia_id": "fam_treino_01211",
+      "raiz_id": "raiz_treino_01211",
+      "estilo": "formal_institucional",
+      "canal": "email_cievs",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_01537",
+      "decisoes": [
+        "clarificar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_01537",
+      "raiz_id": "raiz_treino_01537",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_02384",
+      "decisoes": [
+        "clarificar",
+        "fora_escopo",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02384",
+      "raiz_id": "raiz_treino_02384",
+      "estilo": "telegrafico_chat",
+      "canal": "whatsapp_plantao",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_02584",
+      "decisoes": [
+        "documental"
+      ],
+      "fronteiras": [],
+      "controle_classe": "documental",
+      "familia_id": "fam_treino_02584",
+      "raiz_id": "raiz_treino_02584",
+      "estilo": "coloquial_tecnico",
+      "canal": "chat_tecnico_vigilancia",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 2
+    },
+    {
+      "blueprint_id": "bp_treino_01944",
+      "decisoes": [
+        "clarificar",
+        "executar",
+        "fora_escopo",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr",
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_pm_treino_0211",
+      "raiz_id": "raiz_treino_01944",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "acompanhamento_analitico",
+      "origem_dado": "v7_par_minimo",
+      "par_minimo_id": "pm_treino_0211",
+      "n_componentes": 4
+    },
+    {
+      "blueprint_id": "bp_treino_01544",
+      "decisoes": [
+        "nao_respondível"
+      ],
+      "fronteiras": [],
+      "controle_classe": "nao_respondível",
+      "familia_id": "fam_treino_01544",
+      "raiz_id": "raiz_treino_01544",
+      "estilo": "indireto_eliptico_historico",
+      "canal": "acompanhamento_analitico",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_02305",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_treino_02305",
+      "raiz_id": "raiz_treino_02305",
+      "estilo": "telegrafico_chat",
+      "canal": "barra_busca_bi",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_03593",
+      "decisoes": [
+        "fora_escopo"
+      ],
+      "fronteiras": [],
+      "controle_classe": "fora_escopo",
+      "familia_id": "fam_treino_03593",
+      "raiz_id": "raiz_treino_03593",
+      "estilo": "formal_institucional",
+      "canal": "relatorio_boletim_ses",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 1
+    },
+    {
+      "blueprint_id": "bp_treino_02624",
+      "decisoes": [
+        "executar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "executar_nr"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02624",
+      "raiz_id": "raiz_treino_02624",
+      "estilo": "formal_institucional",
+      "canal": "email_cievs",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    },
+    {
+      "blueprint_id": "bp_treino_02557",
+      "decisoes": [
+        "clarificar",
+        "nao_respondível"
+      ],
+      "fronteiras": [
+        "nr_clarificar"
+      ],
+      "controle_classe": null,
+      "familia_id": "fam_treino_02557",
+      "raiz_id": "raiz_treino_02557",
+      "estilo": "coloquial_tecnico",
+      "canal": "mensagem_equipe_upa",
+      "origem_dado": "v7_sintese_manual",
+      "par_minimo_id": null,
+      "n_componentes": 3
+    }
+  ],
+  "hash_treino_sha256": "317027c9715b80b2c3d7935f0283e2aeb7d3e61c52d25ef5bab53ce34ef8d0a2",
+  "selecao_sha256": "0676b894056e4290e9409648f5457015e46998fa47587a5d2877670134868491"
+}
