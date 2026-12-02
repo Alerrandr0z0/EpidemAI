@@ -1,0 +1,192 @@
+"""Testes de persistência local/Drive do executor da etapa 5."""
+
+from pathlib import Path
+import runpy
+
+import pytest
+
+
+RUNNER = Path("experiments/nlu_caminho_b/run_etapa5_colab.py")
+
+
+def carregar_runner():
+    return runpy.run_path(str(RUNNER.resolve()))
+
+
+def test_copia_atomica_preserva_checkpoint_anterior_em_falha(tmp_path, monkeypatch):
+    runner = carregar_runner()
+    origem = tmp_path / "origem.pt"
+    destino = tmp_path / "drive" / "ultimo.pt"
+    origem.write_bytes(b"checkpoint novo")
+    destino.parent.mkdir()
+    destino.write_bytes(b"checkpoint anterior")
+
+    def interromper(*args, **kwargs):
+        raise OSError("falha simulada durante publicação")
+
+    monkeypatch.setattr(runner["os"], "replace", interromper)
+    with pytest.raises(OSError, match="falha simulada"):
+        runner["_copiar_atomico"](origem, destino)
+
+    assert destino.read_bytes() == b"checkpoint anterior"
+    assert list(destino.parent.iterdir()) == [destino]
+
+
+def test_preflight_bloqueia_treino_se_drive_nao_estiver_montado(tmp_path, monkeypatch):
+    runner = carregar_runner()
+    monkeypatch.setattr(runner["os"].path, "ismount", lambda _: False)
+
+    with pytest.raises(RuntimeError, match="Drive não montado"):
+        runner["_validar_drive"](tmp_path / "drive-mount", tmp_path / "drive-output")
+
+    assert not (tmp_path / "drive-output").exists()
+
+
+def test_espelhamento_publica_checkpoints_antes_do_status(tmp_path):
+    runner = carregar_runner()
+    origem = tmp_path / "saida"
+    destino = tmp_path / "drive"
+    origem.mkdir()
+    (origem / "ultimo.pt").write_bytes(b"ultimo")
+    (origem / "melhor.pt").write_bytes(b"melhor")
+    (origem / "metricas.json").write_text('{"epoca": 1}\n', encoding="utf-8")
+    (origem / "treino.log").write_bytes(b"treinamento em andamento\n")
+    (origem / "status.json").write_text('{"epoca": 1}\n', encoding="utf-8")
+
+    publicados = []
+    copiar = runner["_copiar_atomico"]
+
+    def registrar_copia(fonte, alvo):
+        publicados.append(alvo.name)
+        return copiar(fonte, alvo)
+
+    runner["_espelhar_resultados"](origem, destino, copiar=registrar_copia)
+
+    assert publicados[-1] == "status.json"
+    assert publicados[:2] == ["ultimo.pt", "melhor.pt"]
+    assert (destino / "ultimo.pt").read_bytes() == b"ultimo"
+    assert (destino / "melhor.pt").read_bytes() == b"melhor"
+    assert (destino / "treino.log").read_bytes() == b"treinamento em andamento\n"
+    assert (destino / "status.json").read_text(encoding="utf-8") == '{"epoca": 1}\n'
+
+
+def test_espelhamento_nao_publica_epoca_sem_checkpoint_completo(tmp_path):
+    runner = carregar_runner()
+    origem = tmp_path / "saida"
+    destino = tmp_path / "drive"
+    origem.mkdir()
+    (origem / "ultimo.pt").write_bytes(b"ultimo")
+    (origem / "status.json").write_text('{"epoca": 2}\n', encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="checkpoints"):
+        runner["_espelhar_resultados"](origem, destino)
+
+    assert not (destino / "status.json").exists()
+
+
+def test_espelhamento_bloqueia_checkpoint_por_symlink(tmp_path):
+    runner = carregar_runner()
+    origem = tmp_path / "saida"
+    destino = tmp_path / "drive"
+    origem.mkdir()
+    (origem / "checkpoint-real.pt").write_bytes(b"ultimo")
+    (origem / "ultimo.pt").symlink_to(origem / "checkpoint-real.pt")
+    (origem / "melhor.pt").write_bytes(b"melhor")
+    (origem / "status.json").write_text('{"epoca": 1}\n', encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="checkpoints"):
+        runner["_espelhar_resultados"](origem, destino)
+
+    assert not (destino / "status.json").exists()
+
+
+def test_retoma_checkpoints_do_drive_antes_de_usar_saida_local(tmp_path):
+    runner = carregar_runner()
+    drive = tmp_path / "drive"
+    local = tmp_path / "saida"
+    drive.mkdir()
+    local.mkdir()
+    (drive / "ultimo.pt").write_bytes(b"checkpoint drive epoch 4")
+    (drive / "melhor.pt").write_bytes(b"melhor drive epoch 3")
+    (drive / "status.json").write_text('{"epoca": 4}\n', encoding="utf-8")
+    (local / "ultimo.pt").write_bytes(b"checkpoint efemero")
+
+    runner["_restaurar_checkpoints"](drive, local)
+
+    assert (local / "ultimo.pt").read_bytes() == b"checkpoint drive epoch 4"
+    assert (local / "melhor.pt").read_bytes() == b"melhor drive epoch 3"
+    assert (local / "status.json").read_text(encoding="utf-8") == '{"epoca": 4}\n'
+
+
+def test_retoma_bloqueia_drive_com_estado_incompleto(tmp_path):
+    runner = carregar_runner()
+    drive = tmp_path / "drive"
+    local = tmp_path / "saida"
+    drive.mkdir()
+    local.mkdir()
+    (drive / "ultimo.pt").write_bytes(b"ultimo")
+    (drive / "status.json").write_text('{"epoca": 4}\n', encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="incompleto"):
+        runner["_restaurar_checkpoints"](drive, local)
+
+    assert not (local / "ultimo.pt").exists()
+
+
+def test_executor_espelha_saida_antes_de_retornar(tmp_path, monkeypatch):
+    runner = carregar_runner()
+    origem = tmp_path / "saida"
+    destino = tmp_path / "drive"
+    origem.mkdir()
+    (origem / "ultimo.pt").write_bytes(b"ultimo")
+    (origem / "melhor.pt").write_bytes(b"melhor")
+    (origem / "status.json").write_text('{"epoca": 1}\n', encoding="utf-8")
+
+    class Processo:
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(runner["subprocess"], "Popen", lambda *a, **kw: Processo())
+
+    rc = runner["_executar_com_espelhamento"](
+        ["treinar"], env={}, cwd=tmp_path, saida=origem, destino=destino, intervalo=0
+    )
+
+    assert rc == 0
+    assert (destino / "ultimo.pt").read_bytes() == b"ultimo"
+    assert (destino / "melhor.pt").read_bytes() == b"melhor"
+    assert (destino / "status.json").exists()
+
+
+def test_manifestos_separam_selecao_de_epoca_e_transferencia(tmp_path):
+    runner = carregar_runner()
+    nomes = (
+        "manifesto_treino_cb.json",
+        "manifesto_dev_epoca.json",
+        "manifesto_dev_calibracao.json",
+        "manifesto_dev_transferencia_b.json",
+    )
+    for nome in nomes:
+        (tmp_path / nome).write_text("{}", encoding="utf-8")
+
+    manifestos = runner["_resolver_manifestos_etapa5"](tmp_path)
+
+    assert manifestos["treino"].name == "manifesto_treino_cb.json"
+    assert manifestos["dev_epoca"].name == "manifesto_dev_epoca.json"
+    assert manifestos["dev_calibracao"].name == "manifesto_dev_calibracao.json"
+    assert manifestos["transferencia"].name == "manifesto_dev_transferencia_b.json"
+
+
+def test_manifesto_transferencia_nao_substitui_dev_de_epoca(tmp_path):
+    runner = carregar_runner()
+    (tmp_path / "manifesto_treino_cb.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "manifesto_dev_transferencia_b.json").write_text("{}", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="dev_epoca"):
+        runner["_resolver_manifestos_etapa5"](tmp_path)
+
+
+def test_runner_etapa5_nao_oferece_modelos_fora_do_norberto():
+    runner = carregar_runner()
+
+    assert tuple(runner["MODELOS"]) == ("norberto",)
