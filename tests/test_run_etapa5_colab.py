@@ -216,3 +216,29 @@ def test_executor_inicia_com_saida_vazia_e_publica_log(tmp_path):
     assert rc == 0
     assert (destino / "ultimo.pt").read_bytes() == b"ultimo"
     assert "treino iniciou" in (destino / "treino.log").read_text()
+
+
+def test_base_do_runner_resolve_dados_no_preflight_real(tmp_path):
+    from experiments.dataset_analitico.treinar_nlu_cli import preflight
+    from test_treinar_nlu_cli import preparar
+
+    args = preparar(tmp_path)
+    runner = carregar_runner()
+    args.base = runner["_base_dados"]({
+        "treino": args.manifesto_treino,
+        "dev_epoca": args.manifesto_dev,
+    })
+    assert preflight(args)["preflight"] is True
+    args.saida.mkdir()
+    (args.saida / "ultimo.pt").write_bytes(b"checkpoint")
+    args.retomar = True
+    assert preflight(args)["retomar"] is True
+
+
+def test_base_do_runner_recusa_manifestos_em_diretorios_distintos(tmp_path):
+    runner = carregar_runner()
+    with pytest.raises(ValueError, match="mesmo diretório"):
+        runner["_base_dados"]({
+            "treino": tmp_path / "treino" / "manifesto.json",
+            "dev_epoca": tmp_path / "dev" / "manifesto.json",
+        })

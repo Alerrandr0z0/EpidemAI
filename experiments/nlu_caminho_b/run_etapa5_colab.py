@@ -228,6 +228,14 @@ def _resolver_manifestos_etapa5(dados_dir: Path) -> dict[str, Path]:
     return manifestos
 
 
+def _base_dados(manifestos: dict[str, Path]) -> Path:
+    """Resolve os caminhos relativos dos manifestos na pasta dos dados."""
+    diretorios = {caminho.parent.resolve() for caminho in manifestos.values()}
+    if len(diretorios) != 1:
+        raise ValueError("manifestos devem estar no mesmo diretório de dados")
+    return diretorios.pop()
+
+
 def _executar_com_espelhamento(
     cmd: list[str],
     *,
@@ -352,7 +360,7 @@ def main() -> int:
         "-m",
         "experiments.dataset_analitico.treinar_nlu_cli",
         "--base",
-        str(modelo_local),
+        str(_base_dados(manifestos)),
         "--manifesto-treino",
         str(m_trn),
         "--manifesto-dev",
