@@ -543,6 +543,12 @@ def _salvar_jsonl_e_manifesto(
 
 def main() -> int:
     SAIDA_DIR.mkdir(parents=True, exist_ok=True)
+    for nome in (
+        "treino_caminho_b.jsonl", "manifesto_treino_cb.json",
+        "dev_transferencia_b.jsonl", "manifesto_dev_transferencia_b.json",
+    ):
+        if (SAIDA_DIR / nome).exists():
+            raise FileExistsError(f"Saída já existe; preservar artefato: {SAIDA_DIR / nome}")
     base_treino = [
         AnotacaoNLU.model_validate(json.loads(ln))
         for ln in (DADOS_V7 / "treino.jsonl").read_text(encoding="utf-8").splitlines()

@@ -111,3 +111,16 @@ def test_manifesto_gerado_e_aceito_pelo_validador_oficial(tmp_path):
     manifesto = tmp_path / "manifesto.json"
     _salvar_jsonl_e_manifesto(itens, dados, manifesto, "treino")
     assert verificar_manifesto(tmp_path, json.loads(manifesto.read_text()), papel="treino") == [dados]
+
+
+def test_gerador_nao_sobrescreve_dados_existentes(tmp_path, monkeypatch):
+    import pytest
+
+    from experiments.nlu_caminho_b import gerar_dados_etapa5 as gerador
+
+    existente = tmp_path / "treino_caminho_b.jsonl"
+    existente.write_text("dados preservados", encoding="utf-8")
+    monkeypatch.setattr(gerador, "SAIDA_DIR", tmp_path)
+    with pytest.raises(FileExistsError):
+        gerador.main()
+    assert existente.read_text(encoding="utf-8") == "dados preservados"
