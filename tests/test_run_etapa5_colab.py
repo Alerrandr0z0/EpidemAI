@@ -192,6 +192,17 @@ def test_runner_etapa5_nao_oferece_modelos_fora_do_norberto():
     assert tuple(runner["MODELOS"]) == ("norberto",)
 
 
+def test_caminhos_do_par_isolam_controle_e_candidata(tmp_path):
+    runner = carregar_runner()
+    controle = runner["_caminhos_braco"](tmp_path / "local", tmp_path / "drive", "controle", 42)
+    candidata = runner["_caminhos_braco"](tmp_path / "local", tmp_path / "drive", "candidata", 42)
+    assert controle[0] != candidata[0]
+    assert controle[1] != candidata[1]
+    assert "controle" in controle[0].name and "candidata" in candidata[0].name
+    with pytest.raises(ValueError):
+        runner["_caminhos_braco"](tmp_path / "local", tmp_path / "drive", "../outro", 42)
+
+
 def test_executor_inicia_com_saida_vazia_e_publica_log(tmp_path):
     import os
     import sys

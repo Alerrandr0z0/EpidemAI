@@ -236,6 +236,13 @@ def _base_dados(manifestos: dict[str, Path]) -> Path:
     return diretorios.pop()
 
 
+def _caminhos_braco(local: Path, drive: Path, braco: str, seed: int) -> tuple[Path, Path]:
+    if braco not in ("controle", "candidata"):
+        raise ValueError("braço inválido")
+    nome = f"cb_{braco}_s{seed}"
+    return local / nome, drive / nome
+
+
 def _executar_com_espelhamento(
     cmd: list[str],
     *,
@@ -291,29 +298,33 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--modelo", choices=tuple(MODELOS), default="norberto")
     parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--braco", choices=("controle", "candidata"), required=True)
     parser.add_argument("--retomar", action="store_true")
     args = parser.parse_args()
 
     spec = MODELOS[args.modelo]
     modelo_local: Path = spec["local_dir"]  # type: ignore[assignment]
-    saida_dir = Path(f"/content/resultados_cb/cb_{args.modelo}_s{args.seed}")
     drive_raiz = Path(os.environ.get(
         "EPIDEMAI_ETAPA5_DRIVE",
         "/content/drive/MyDrive/epidemai/caminho-b/etapa5",
     ))
-    drive_dir = drive_raiz / f"cb_{args.modelo}_s{args.seed}"
+    saida_dir, drive_dir = _caminhos_braco(
+        Path("/content/resultados_cb"), drive_raiz, args.braco, args.seed,
+    )
     _validar_drive(Path("/content/drive"), drive_dir)
     if not args.retomar and any(drive_dir.iterdir()):
         raise RuntimeError(f"saída no Drive já existe; use --retomar: {drive_dir}")
     if not args.retomar and saida_dir.exists() and any(saida_dir.iterdir()):
         raise RuntimeError(f"saída local já existe; use --retomar: {saida_dir}")
 
-    if not TRAB_DIR.exists():
-        TRAB_DIR.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(PACOTE_ZIP) as zf:
-            zf.extractall(TRAB_DIR)
+    trab_dir = TRAB_DIR.with_name(f"{TRAB_DIR.name}_{args.braco}")
+    pacote_zip = PACOTE_ZIP.with_name(f"{PACOTE_ZIP.stem}_{args.braco}.zip")
+    if not trab_dir.exists():
+        trab_dir.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(pacote_zip) as zf:
+            zf.extractall(trab_dir)
 
-    dados_dir = TRAB_DIR / "experiments" / "nlu_caminho_b" / "dados_etapa5"
+    dados_dir = trab_dir / "experiments" / "nlu_caminho_b" / "dados_etapa5"
     manifestos = _resolver_manifestos_etapa5(dados_dir)
     m_trn = manifestos["treino"]
     m_dev_epoca = manifestos["dev_epoca"]
@@ -326,11 +337,11 @@ def main() -> int:
             local_dir=str(modelo_local),
         )
 
-    cfg = json.loads((TRAB_DIR / "config_cb.json").read_text(encoding="utf-8"))
+    cfg = json.loads((trab_dir / "config_cb.json").read_text(encoding="utf-8"))
     cfg["modelo"] = str(spec["repo"])
     cfg["revisao"] = str(spec["revisao"])
     cfg["semente"] = args.seed
-    cfg_path = TRAB_DIR / f"config_cb_{args.modelo}_s{args.seed}.json"
+    cfg_path = trab_dir / f"config_cb_{args.modelo}_s{args.seed}.json"
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
 
     saida_dir.mkdir(parents=True, exist_ok=True)
@@ -351,7 +362,7 @@ def main() -> int:
         _copiar_atomico(cfg_path, drive_dir / "config_treino.json")
 
     env = dict(os.environ)
-    env["PYTHONPATH"] = f"{TRAB_DIR / 'src'}:{TRAB_DIR}"
+    env["PYTHONPATH"] = f"{trab_dir / 'src'}:{trab_dir}"
     env["PYTHONUNBUFFERED"] = "1"
 
     cmd = [
@@ -386,7 +397,7 @@ def main() -> int:
     rc = _executar_com_espelhamento(
         cmd,
         env=env,
-        cwd=TRAB_DIR,
+        cwd=trab_dir,
         saida=saida_dir,
         destino=drive_dir,
         identidades=identidades,
@@ -398,8 +409,8 @@ def main() -> int:
     sha_fp16 = _exportar_fp16(saida_dir / "melhor.pt", fp16_path)
     _copiar_atomico(fp16_path, drive_dir / fp16_path.name)
 
-    sys.path.insert(0, str(TRAB_DIR / "src"))
-    sys.path.insert(0, str(TRAB_DIR))
+    sys.path.insert(0, str(trab_dir / "src"))
+    sys.path.insert(0, str(trab_dir))
     from experiments.nlu_caminho_b.avaliar_nlu_split import avaliar_split
 
     res_dev_b = avaliar_split(
@@ -413,6 +424,7 @@ def main() -> int:
         "repo": spec["repo"],
         "revisao": spec["revisao"],
         "seed": args.seed,
+        "braco": args.braco,
         "sha256_fp16": sha_fp16,
         "sha256_manifesto_dev_transferencia_b": _sha256(manifestos["transferencia"]),
         "dev_transferencia_b": res_dev_b,
