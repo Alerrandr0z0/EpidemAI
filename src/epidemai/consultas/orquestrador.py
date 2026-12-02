@@ -29,7 +29,7 @@ from .catalogo import (
     executar,
     planejar,
 )
-from .contratos import ClienteChatConsulta
+from .contratos import ClienteChatConsulta, PlanejadorConsultas
 
 
 def _documental_direto(pergunta: str) -> bool:
@@ -109,16 +109,20 @@ class ServicoConsultas:
     def __init__(
         self,
         catalogo: Catalogo,
-        llm: ClienteChatConsulta,
+        llm: ClienteChatConsulta | None = None,
         *,
         client: httpx.Client | None = None,
         segredo: bytes | None = None,
         relogio: Callable[[], int | float] = time.time,
+        planejador: PlanejadorConsultas | None = None,
     ) -> None:
         if segredo is not None and (not isinstance(segredo, bytes) or len(segredo) < 32):
             raise ValueError("segredo deve conter ao menos 32 bytes")
+        if llm is None and planejador is None:
+            raise ValueError("llm ou planejador deve ser informado")
         self.catalogo = catalogo
         self.llm = llm
+        self._planejador = planejador
         self.client = client
         self._segredo = segredo if segredo is not None else secrets.token_bytes(32)
         self._relogio = relogio
@@ -166,6 +170,76 @@ class ServicoConsultas:
                  if confirmacao else "Não foi possível concluir a consulta. Esclareça o pedido.")
         return _envelope(texto, "SEM_RESPOSTA", "CLARIFICAR", codigo)
 
+    @staticmethod
+    def _recusar_nao_suportado(
+        codigo: str,
+        catalogo: Catalogo,
+        restricoes: Iterable[str] = (),
+    ) -> dict[str, Any]:
+        if not catalogo.operacoes:
+            texto = "Não há operações analíticas disponíveis no catálogo configurado."
+        else:
+            recortes = "; ".join(f"{op.id}: {op.recorte_publico}" for op in catalogo.operacoes[:3])
+            detalhe = ", ".join(list(restricoes)[:3])
+            sufixo = f" Restrições não suportadas: {detalhe}." if detalhe else ""
+            texto = (
+                "Não é possível atender a esse pedido com o catálogo disponível."
+                f"{sufixo} Escopos disponíveis: {recortes}."
+            )
+        return _envelope(texto, "SEM_RESPOSTA", "NAO_RESPONDIVEL", codigo)
+
+    def _planejar_interno(
+        self,
+        pergunta: str,
+        historico: Iterable[dict[str, Any]],
+    ) -> Any:
+        if self._planejador is not None:
+            return self._planejador.planejar(pergunta, list(historico))
+        assert self.llm is not None
+        return planejar(pergunta, historico, self.catalogo, self.llm)
+
+    def _montar_proposta(self, plano: Any) -> dict[str, Any]:
+        if plano.acao == "nao_suportado":
+            restricoes = getattr(plano, "restricoes_nao_mapeadas", ())
+            codigo = "catalog_empty" if "catalog_empty" in restricoes else "unsupported_by_catalog"
+            return self._recusar_nao_suportado(codigo, self.catalogo, restricoes)
+        if plano.acao != "consultar":
+            return self._recusar("clarification_required")
+        try:
+            op = next(op for op in self.catalogo.operacoes if op.id == plano.operacao)
+            op.validar_argumentos(plano.argumentos)
+            token, expira = self._assinar(op.id, plano.argumentos)
+        except (ValueError, TypeError, StopIteration, OverflowError):
+            return self._recusar("contract_invalid")
+        texto = (
+            f"Proposta de consulta. Fonte: {op.fonte}.\n"
+            f"Operação: {op.id} — {op.descricao}.\n"
+            f"Restrições fixas do provedor: {op.recorte_publico};\n"
+            f"Parâmetros desta consulta: {html.escape(_json(plano.argumentos))};\n"
+            "Outros filtros mencionados na pergunta NÃO foram validados; "
+            "confirme somente se o escopo mostrado corresponde ao pedido."
+        )
+        resposta = _envelope(texto, "SEM_RESPOSTA", "CONFIRMAR", "confirmation_required",
+                             fonte=op.fonte)
+        resposta["proposta_consulta"] = {
+            "token": token, "operacao": op.id, "descricao": op.descricao,
+            "argumentos": dict(plano.argumentos), "fonte": op.fonte,
+            "rotulo": op.rotulo, "unidade": op.unidade, "expira_em": expira,
+            "recorte_publico": op.recorte_publico,
+        }
+        return resposta
+
+    def responder_analitico(
+        self,
+        pergunta: str,
+        historico: Iterable[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Planeja pedido já roteado como analítico, sem fallback para documental."""
+        plano = self._planejar_interno(pergunta, historico)
+        if plano.acao == "documental":
+            return self._recusar("clarification_required")
+        return self._montar_proposta(plano)
+
     def responder(
         self,
         pergunta: str,
@@ -197,31 +271,7 @@ class ServicoConsultas:
         if not historico and _documental_direto(pergunta):
             return None
 
-        plano = planejar(pergunta, historico, self.catalogo, self.llm)
+        plano = self._planejar_interno(pergunta, historico)
         if plano.acao == "documental":
             return None
-        if plano.acao != "consultar":
-            return self._recusar("clarification_required")
-        try:
-            op = next(op for op in self.catalogo.operacoes if op.id == plano.operacao)
-            op.validar_argumentos(plano.argumentos)
-            token, expira = self._assinar(op.id, plano.argumentos)
-        except (ValueError, TypeError, StopIteration, OverflowError):
-            return self._recusar("contract_invalid")
-        texto = (
-            f"Proposta de consulta. Fonte: {op.fonte}.\n"
-            f"Operação: {op.id} — {op.descricao}.\n"
-            f"Restrições fixas do provedor: {op.recorte_publico};\n"
-            f"Parâmetros desta consulta: {html.escape(_json(plano.argumentos))};\n"
-            "Outros filtros mencionados na pergunta NÃO foram validados; "
-            "confirme somente se o escopo mostrado corresponde ao pedido."
-        )
-        resposta = _envelope(texto, "SEM_RESPOSTA", "CONFIRMAR", "confirmation_required",
-                             fonte=op.fonte)
-        resposta["proposta_consulta"] = {
-            "token": token, "operacao": op.id, "descricao": op.descricao,
-            "argumentos": dict(plano.argumentos), "fonte": op.fonte,
-            "rotulo": op.rotulo, "unidade": op.unidade, "expira_em": expira,
-            "recorte_publico": op.recorte_publico,
-        }
-        return resposta
+        return self._montar_proposta(plano)

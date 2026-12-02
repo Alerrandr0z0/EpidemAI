@@ -10,7 +10,7 @@ from typing import Any, Literal, cast
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .contratos import ClienteChatConsulta
 
@@ -30,9 +30,12 @@ class Parametro(Fechado):
     minimo: int | float | None = None
     maximo: int | float | None = None
     enum: list[Primitivo] | None = None
+    descricao: str | None = None
 
     @model_validator(mode="after")
     def validar(self) -> Parametro:
+        if self.descricao is not None and len(self.descricao) > 500:
+            raise ValueError("descrição do parâmetro excede 500 caracteres")
         if not self.nome_http or not self.nome_http.strip():
             raise ValueError("nome_http inválido")
         for limite in (self.minimo, self.maximo):
@@ -124,6 +127,13 @@ class Operacao(Fechado):
     unidade: str
     fonte: str
     campos_qualidade: dict[str, str] = {}
+    metricas_suportadas: list[str] = Field(default_factory=list)
+    dimensoes_suportadas: list[str] = Field(default_factory=list)
+    escopo_fixo_aceito: list[str] = Field(default_factory=list)
+    granularidade_temporal: Literal["ano", "mes", "semana_epidemiologica", "dia"] | None = None
+    granularidade_geografica: Literal["pais", "uf", "municipio", "bairro", "fixo"] | None = None
+    permite_comparacao: bool = False
+    permite_serie: bool = False
 
     @model_validator(mode="after")
     def validar(self) -> Operacao:
@@ -161,19 +171,22 @@ class Catalogo(Fechado):
 
 
 class Planejamento(Fechado):
-    acao: Literal["consultar", "clarificar", "documental"]
+    acao: Literal["consultar", "clarificar", "documental", "nao_suportado"]
     operacao: str | None
     argumentos: dict[str, Primitivo]
     esclarecimento: str | None
+    restricoes_nao_mapeadas: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validar(self) -> Planejamento:
         if self.acao == "consultar":
             if self.operacao is None or self.esclarecimento is not None:
                 raise ValueError("consulta inconsistente")
+            if self.restricoes_nao_mapeadas:
+                raise ValueError("consulta não pode conter restrições não mapeadas")
         elif self.operacao is not None or self.argumentos:
             raise ValueError("ação sem execução inconsistente")
-        if self.acao == "clarificar" and not self.esclarecimento:
+        if self.acao in ("clarificar", "nao_suportado") and not self.esclarecimento:
             raise ValueError("esclarecimento obrigatório")
         return self
 

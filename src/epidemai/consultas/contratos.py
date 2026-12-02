@@ -15,6 +15,24 @@ class PropostaConsulta:
     token: str
 
 
+@dataclass(frozen=True, slots=True)
+class SpanExtraido:
+    """Span textual extraído por um modelo encoder-only."""
+
+    texto: str
+    rotulo: str
+    inicio: int
+    fim: int
+    score: float
+
+
+@runtime_checkable
+class ExtratorSpans(Protocol):
+    """Extrator zero-shot de spans para slots e rótulos de guarda."""
+
+    def extrair(self, pergunta: str, rotulos: list[str]) -> list[SpanExtraido]: ...
+
+
 @runtime_checkable
 class ClienteChatConsulta(Protocol):
     def chat(self, mensagens: list[dict[str, Any]], max_tokens: int = ...) -> str: ...
@@ -37,7 +55,9 @@ class OrquestradorConsultas(Protocol):
 
 __all__ = [
     "ClienteChatConsulta",
+    "ExtratorSpans",
     "OrquestradorConsultas",
     "PlanejadorConsultas",
     "PropostaConsulta",
+    "SpanExtraido",
 ]

@@ -148,4 +148,11 @@ não expor publicamente sem um desenho de segurança próprio.
 
 Testes offline principais: `test_consultas_externas.py`,
 `test_confirmacao_consulta.py`, `test_api_consultas_externas.py`,
+`test_escopo_consultas.py`, `test_planejador_encoder.py`,
 `test_fabrica_nlu.py` e `test_pipeline_independente.py`.
+
+## Metadados opcionais do catálogo, `PlanejadorEncoder` e rota `NAO_RESPONDIVEL`
+
+- `Parametro` aceita `descricao` opcional; `Operacao` aceita `metricas_suportadas`, `dimensoes_suportadas`, `escopo_fixo_aceito`, `granularidade_temporal`, `granularidade_geografica`, `permite_comparacao` e `permite_serie` (todos cobertos pela assinatura HMAC).
+- `PlanejadorEncoder` (`src/epidemai/consultas/planejador_encoder.py`) executa seleção de operação e extração de argumentos 100% em encoders CPU (zero chamadas ao LLM no binding), protegido pelo `Scope-Faithfulness Gate` (`src/epidemai/consultas/escopo.py`).
+- Pedidos analíticos com catálogo vazio ou com recortes/métricas fora do catálogo retornam `selo=SEM_RESPOSTA`, `rota=NAO_RESPONDIVEL` (`motivo=catalog_empty` ou `unsupported_by_catalog`), sem token assinável.
