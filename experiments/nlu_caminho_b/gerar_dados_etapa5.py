@@ -347,7 +347,7 @@ def _gerar_adicionais_treino() -> list[AnotacaoNLU]:
         q_doc = tpl_d.format(**kw).rstrip(".?")
         if "{uf}" not in tpl_e:
             q_exec += f" em {kw['uf']}"
-        if "{a}" not in tpl_e:
+        if "{a}" not in tpl_e and nome_v != "comparacao":
             q_exec += f" no ano de {kw['a']}"
         if "{uf}" not in tpl_d:
             q_doc += f" em {kw['uf']}"
@@ -368,13 +368,11 @@ def _gerar_adicionais_treino() -> list[AnotacaoNLU]:
         template = tpl_clar[i % len(tpl_clar)]
         q = template.format(
             d=doencas[i % len(doencas)],
-            uf=ufs[(i * 3) % len(ufs)],
+            uf=ufs[i // len(tpl_clar)],
             a=anos[(i * 2) % len(anos)],
         )
         if "{uf}" not in template:
-            q = q.rstrip(".?") + f" em {ufs[(i * 3) % len(ufs)]}"
-        if "{a}" not in template:
-            q = q.rstrip(".?") + f" no ano de {anos[(i * 2) % len(anos)]}"
+            q = q.rstrip(".?") + f" em {ufs[i // len(tpl_clar)]}"
         add1("trn_clar", q, "clarificar")
 
     # 100 nao_respondível (3 universal epistemics across 4 styles)

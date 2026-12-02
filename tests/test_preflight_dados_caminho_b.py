@@ -77,3 +77,24 @@ def test_adicionais_treino_tem_200_pares_contrastivos_sem_textos_duplicados():
     assert sum(por_familia_decisao.values()) == 400
     assert len(por_familia_decisao) == 20
     assert set(por_familia_decisao.values()) == {20}
+
+
+def test_clarificacoes_geradas_nao_preenchem_periodo_ausente():
+    itens = _gerar_adicionais_treino()
+    clarificacoes = [item for item in itens if item.familia_id == "trn_clar"]
+    assert len(clarificacoes) == 100
+    assert all("ano de" not in item.entrada.pergunta for item in clarificacoes)
+
+
+def test_comparacoes_geradas_nao_adicionam_terceiro_ano():
+    import re
+
+    itens = _gerar_adicionais_treino()
+    comparacoes = [
+        item for item in itens
+        if item.familia_id == "trn_contr_comparacao"
+        and item.componentes[0].decisao == "executar"
+    ]
+    assert len(comparacoes) == 20
+    assert all(re.findall(r"\b20\d{2}\b", item.entrada.pergunta) == ["2021", "2023"]
+               for item in comparacoes)
