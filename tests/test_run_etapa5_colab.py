@@ -242,3 +242,59 @@ def test_base_do_runner_recusa_manifestos_em_diretorios_distintos(tmp_path):
             "treino": tmp_path / "treino" / "manifesto.json",
             "dev_epoca": tmp_path / "dev" / "manifesto.json",
         })
+
+
+def test_checkpoint_real_espelhado_permite_continuar_na_epoca_seguinte(tmp_path, monkeypatch):
+    import torch
+
+    from epidemai.nlu.modelo_nlu import ModeloNLU
+    from experiments.dataset_analitico import ciclo_nlu
+    from experiments.dataset_analitico.treino_nlu import montar_exemplo
+    from test_contrato_nlu_unificado import anotacao, componente
+    from test_modelo_nlu import EncoderFalso
+    from test_tokens_nlu import TokenizerFalso
+
+    runner = carregar_runner()
+    ouro = anotacao(
+        [componente("a", "Óbito", 0, 5, decisao="executar")],
+        pergunta="Óbito em SP", historico=[],
+    )
+    exemplo = montar_exemplo(ouro, TokenizerFalso(), limite=32, orcamento_tokens=100)
+    config = {
+        "epocas": 2, "taxa": 0.001, "acumulacao": 1, "semente": 42,
+        "candidatos_limiares": [
+            {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.1},
+        ],
+    }
+    original = ciclo_nlu.treinar_epoca_nlu
+    chamadas = []
+
+    def interromper(*args, **kwargs):
+        chamadas.append(1)
+        if len(chamadas) == 2:
+            raise TimeoutError("interrupção simulada")
+        return original(*args, **kwargs)
+
+    origem, drive, retomada = (tmp_path / nome for nome in ("origem", "drive", "retomada"))
+    monkeypatch.setattr(ciclo_nlu, "treinar_epoca_nlu", interromper)
+    with pytest.raises(TimeoutError, match="interrupção simulada"):
+        ciclo_nlu.ajustar_nlu(
+            ModeloNLU(EncoderFalso(dimensao=8), dimensao=8), [exemplo], [exemplo],
+            config=config, saida=origem, hashes={"config": "h1"},
+        )
+    assert runner["_espelhar_resultados"](origem, drive)
+    assert runner["_restaurar_checkpoints"](drive, retomada) == 1
+    assert torch.load(retomada / "ultimo.pt", weights_only=False)["epoca"] == 1
+
+    monkeypatch.setattr(ciclo_nlu, "treinar_epoca_nlu", original)
+    with pytest.raises(ValueError, match="incompatível"):
+        ciclo_nlu.ajustar_nlu(
+            ModeloNLU(EncoderFalso(dimensao=8), dimensao=8), [exemplo], [exemplo],
+            config=config, saida=retomada, hashes={"config": "outro"}, retomar=True,
+        )
+    resultado = ciclo_nlu.ajustar_nlu(
+        ModeloNLU(EncoderFalso(dimensao=8), dimensao=8), [exemplo], [exemplo],
+        config=config, saida=retomada, hashes={"config": "h1"}, retomar=True,
+    )
+    assert [item["epoca"] for item in resultado["historico"]] == [1, 2]
+    assert torch.load(retomada / "ultimo.pt", weights_only=False)["epoca"] == 2
