@@ -56,17 +56,45 @@ def _verificar(raiz: Path, braco: str, seed: int) -> dict:
         raise RuntimeError(f"resultado persistido inválido para {braco}") from erro
 
 
-def supervisionar(raiz: Path, seed: int, executar) -> None:
+def supervisionar(raiz: Path, seed: int, executar, *, retomar: bool = False) -> None:
     raiz.mkdir(parents=True, exist_ok=True)
     status = raiz / f"supervisor_s{seed}.json"
-    # Um novo supervisor nunca se apropria de uma execução anterior.
-    with status.open("x", encoding="utf-8") as arquivo:
-        json.dump({"estado": "iniciado", "seed": seed}, arquivo)
+    trava = raiz / f"supervisor_s{seed}.lock"
+    with trava.open("x", encoding="utf-8") as arquivo:
+        arquivo.write(str(os.getpid()))
         arquivo.flush()
         os.fsync(arquivo.fileno())
+    try:
+        _supervisionar_com_trava(raiz, seed, executar, status, retomar)
+    finally:
+        trava.unlink()
+
+
+def _supervisionar_com_trava(raiz: Path, seed: int, executar, status: Path, retomar: bool) -> None:
     resultados = {}
+    if retomar:
+        try:
+            anterior = json.loads(status.read_text(encoding="utf-8"))
+            if anterior["seed"] != seed or anterior["estado"] != "falhou":
+                raise RuntimeError("estado incerto; retomada bloqueada")
+            resultados = anterior["resultados"]
+            if set(resultados) != {"controle"}:
+                raise RuntimeError("estado incerto; controle não verificado")
+            if _verificar(raiz, "controle", seed) != resultados["controle"]:
+                raise RuntimeError("resultado do controle diverge do registro")
+            if (raiz / f"cb_candidata_s{seed}").exists():
+                raise RuntimeError("estado incerto; candidata já possui artefatos")
+        except (OSError, KeyError, TypeError, ValueError) as erro:
+            raise RuntimeError("estado incerto; retomada bloqueada") from erro
+    else:
+        with status.open("x", encoding="utf-8") as arquivo:
+            json.dump({"estado": "iniciado", "seed": seed}, arquivo)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
     try:
         for braco in ("controle", "candidata"):
+            if braco in resultados:
+                continue
             _publicar(status, {"estado": "executando", "braco": braco, "seed": seed,
                                "resultados": resultados})
             if executar(braco) != 0:
@@ -82,6 +110,7 @@ def supervisionar(raiz: Path, seed: int, executar) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--retomar", action="store_true")
     args = parser.parse_args()
     raiz = Path(os.environ.get("EPIDEMAI_ETAPA5_DRIVE", "/content/drive/MyDrive/epidemai/caminho-b/etapa5"))
     if not os.path.ismount("/content/drive"):
@@ -93,6 +122,7 @@ def main() -> None:
             [sys.executable, "-u", str(runner), "--seed", str(args.seed), "--braco", braco],
             check=False,
         ).returncode,
+        retomar=args.retomar,
     )
 
 
