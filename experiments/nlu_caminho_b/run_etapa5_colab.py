@@ -240,7 +240,7 @@ def _executar_com_espelhamento(
 ) -> int:
     """Supervisiona treino e persiste cada atualização de status/checkpoint."""
     saida.mkdir(parents=True, exist_ok=True)
-    log_path = saida / "treino.log"
+    log_path = saida.parent / f"{saida.name}.treino.log"
     cache = identidades if identidades is not None else {}
     with log_path.open("ab") as log:
         processo = subprocess.Popen(
@@ -253,6 +253,7 @@ def _executar_com_espelhamento(
         try:
             while True:
                 _espelhar_resultados(saida, destino, identidades=cache)
+                _copiar_log_snapshot(log_path, destino / "treino.log")
                 retorno = processo.poll()
                 if retorno is not None:
                     break
@@ -325,22 +326,21 @@ def main() -> int:
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
 
     saida_dir.mkdir(parents=True, exist_ok=True)
-    (saida_dir / "config_treino.json").write_text(cfg_path.read_text(encoding="utf-8"), encoding="utf-8")
     identidades: dict[str, tuple[int, int, int]] = {}
     if args.retomar:
         config_drive = drive_dir / "config_treino.json"
-        if not config_drive.is_file() or _sha256(config_drive) != _sha256(saida_dir / "config_treino.json"):
+        if not config_drive.is_file() or _sha256(config_drive) != _sha256(cfg_path):
             raise RuntimeError("configuração local diverge da execução persistida no Drive")
         _restaurar_checkpoints(drive_dir, saida_dir)
+        if (drive_dir / "treino.log").is_file() and not (drive_dir / "treino.log").is_symlink():
+            _copiar_atomico(drive_dir / "treino.log", saida_dir.parent / f"{saida_dir.name}.treino.log")
         for nome in ("ultimo.pt", "melhor.pt", "metricas.json", "status.json", "treino.log"):
             caminho = saida_dir / nome
             if caminho.is_file():
                 stat = caminho.stat()
                 identidades[nome] = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
     else:
-        _copiar_atomico(saida_dir / "config_treino.json", drive_dir / "config_treino.json")
-        stat = (saida_dir / "config_treino.json").stat()
-        identidades["config_treino.json"] = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        _copiar_atomico(cfg_path, drive_dir / "config_treino.json")
 
     env = dict(os.environ)
     env["PYTHONPATH"] = f"{TRAB_DIR / 'src'}:{TRAB_DIR}"

@@ -190,3 +190,29 @@ def test_runner_etapa5_nao_oferece_modelos_fora_do_norberto():
     runner = carregar_runner()
 
     assert tuple(runner["MODELOS"]) == ("norberto",)
+
+
+def test_executor_inicia_com_saida_vazia_e_publica_log(tmp_path):
+    import os
+    import sys
+
+    runner = carregar_runner()
+    saida = tmp_path / "saida"
+    destino = tmp_path / "drive"
+    script = (
+        "from pathlib import Path\n"
+        f"p = Path({str(saida)!r})\n"
+        "assert not p.exists() or not list(p.iterdir()), 'saida nao esta vazia'\n"
+        "p.mkdir(exist_ok=True)\n"
+        "(p / 'ultimo.pt').write_bytes(b'ultimo')\n"
+        "(p / 'melhor.pt').write_bytes(b'melhor')\n"
+        "(p / 'status.json').write_text('{\"epoca\": 1}')\n"
+        "print('treino iniciou')\n"
+    )
+    rc = runner["_executar_com_espelhamento"](
+        [sys.executable, "-c", script], env=dict(os.environ), cwd=tmp_path,
+        saida=saida, destino=destino, intervalo=0.01,
+    )
+    assert rc == 0
+    assert (destino / "ultimo.pt").read_bytes() == b"ultimo"
+    assert "treino iniciou" in (destino / "treino.log").read_text()
