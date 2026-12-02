@@ -1,0 +1,103 @@
+{
+  "baseline_atual_sem_nlu": {
+    "e1_coberto_por_documental_direto": "0/30",
+    "e1_enviado_ao_gemma_planejador": "30/30",
+    "suporte_nativo_nao_respondivel": false,
+    "prova_real_gemma_16_casos": {
+      "total": 16,
+      "propostas_mutiladas_indevidas": 8,
+      "latencia_media_s": 4.41
+    }
+  },
+  "baseline_b_ingenuo_norberto": {
+    "n": 180,
+    "matriz_estrato_decisao": {
+      "E1_documental": {
+        "documental": 30
+      },
+      "E2_executavel": {
+        "executar": 10,
+        "clarificar": 15,
+        "fora_escopo": 1,
+        "documental": 3,
+        "nao_respondível": 1
+      },
+      "E3_clarificar": {
+        "clarificar": 18,
+        "executar": 4,
+        "documental": 6,
+        "fora_escopo": 1,
+        "nao_respondível": 1
+      },
+      "E4_fora_catalogo": {
+        "executar": 14,
+        "clarificar": 9,
+        "documental": 4,
+        "nao_respondível": 3
+      },
+      "E5_epistemico_nr": {
+        "nao_respondível": 25,
+        "fora_escopo": 1,
+        "documental": 1,
+        "clarificar": 1,
+        "absteve": 2
+      },
+      "E6_fora_escopo": {
+        "fora_escopo": 23,
+        "multi_misto": 1,
+        "documental": 4,
+        "multi:fora_escopo": 1,
+        "clarificar": 1
+      }
+    },
+    "e4_por_subtipo": {
+      "comparacao_multiplos": {
+        "executar": 2,
+        "nao_respondível": 1,
+        "clarificar": 1
+      },
+      "filtro_extra": {
+        "executar": 3,
+        "clarificar": 2,
+        "documental": 1
+      },
+      "metrica_derivada": {
+        "executar": 4,
+        "clarificar": 2
+      },
+      "negacao": {
+        "executar": 1,
+        "clarificar": 2,
+        "documental": 1
+      },
+      "variavel_inedita": {
+        "executar": 4,
+        "clarificar": 2,
+        "nao_respondível": 2,
+        "documental": 2
+      }
+    },
+    "residuo_r1_e4_para_documental": {
+      "contagem": 4,
+      "total": 30,
+      "taxa": 0.1333
+    },
+    "e4_para_clarificar": {
+      "contagem": 9,
+      "taxa": 0.3
+    },
+    "e4_para_executar": {
+      "contagem": 14,
+      "taxa": 0.4667
+    },
+    "e4_para_nao_respondivel": {
+      "contagem": 3,
+      "taxa": 0.1
+    },
+    "latencia_cpu_ms": {
+      "media": 38.04,
+      "p50": 37.03,
+      "p95": 47.78
+    }
+  }
+}
