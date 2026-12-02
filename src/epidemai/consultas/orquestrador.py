@@ -240,6 +240,16 @@ class ServicoConsultas:
             return self._recusar("clarification_required")
         return self._montar_proposta(plano)
 
+    def verificar_fora_catalogo(self, pergunta: str) -> dict[str, Any] | None:
+        """Retorna recusa NAO_RESPONDIVEL quando há restrição fora do catálogo."""
+        if self._planejador is not None and hasattr(self._planejador, "verificar_fora_catalogo"):
+            restricoes = self._planejador.verificar_fora_catalogo(pergunta)
+            if restricoes:
+                return self._recusar_nao_suportado(
+                    "unsupported_by_catalog", self.catalogo, restricoes
+                )
+        return None
+
     def responder(
         self,
         pergunta: str,

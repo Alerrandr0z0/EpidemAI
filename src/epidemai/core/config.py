@@ -43,6 +43,14 @@ def _float(name: str, default: float) -> float:
     return float(v) if v else default
 
 
+def _float_ou_none(name: str) -> float | None:
+    v = os.environ.get(name)
+    if v is None:
+        return None
+    v = v.strip()
+    return float(v) if v else None
+
+
 def _path_ou_none(name: str, default: str) -> Path | None:
     """Caminho por env — com forma de DESLIGAR: "", "0", "off" ou "none"."""
     v = os.environ.get(name)
@@ -80,6 +88,21 @@ class Settings:
     nlu_config: Path | None = field(default_factory=lambda: (
         Path(os.environ["EPIDEMAI_NLU_CONFIG"]) if os.environ.get("EPIDEMAI_NLU_CONFIG") else None))
     nlu_timeout: float = field(default_factory=lambda: _float("EPIDEMAI_NLU_TIMEOUT", 30.0))
+    nlu_ativo: bool = field(default_factory=lambda: _bool("EPIDEMAI_NLU_ATIVO", False))
+    nlu_limiar_confianca: float | None = field(
+        default_factory=lambda: _float_ou_none("EPIDEMAI_NLU_LIMIAR_CONFIANCA")
+    )
+    planejador_modo: str = field(
+        default_factory=lambda: os.environ.get("EPIDEMAI_PLANEJADOR_MODO", "llm").strip().lower()
+    )
+    planejador_encoder_modelo: str = field(
+        default_factory=lambda: os.environ.get(
+            "EPIDEMAI_PLANEJADOR_ENCODER_MODELO", "fastino/gliner2-multi-v1"
+        )
+    )
+    planejador_encoder_sha256: str = field(
+        default_factory=lambda: os.environ.get("EPIDEMAI_PLANEJADOR_ENCODER_SHA256", "")
+    )
     # --- corpus
     docs_dir: Path = field(default_factory=lambda: Path(
         os.environ.get("EPIDEMAI_DOCS", str(RAIZ / "docs"))))
@@ -316,6 +339,13 @@ class Settings:
             raise ValueError("rerank_batch deve ser positivo")
         if self.top_k_pool < 0:
             raise ValueError("top_k_pool não pode ser negativo")
+        if self.planejador_modo not in {"llm", "encoder"}:
+            raise ValueError(f"planejador_modo inválido: {self.planejador_modo!r}")
+        if self.nlu_limiar_confianca is not None and (
+            not math.isfinite(self.nlu_limiar_confianca)
+            or not 0.0 <= self.nlu_limiar_confianca <= 1.0
+        ):
+            raise ValueError("nlu_limiar_confianca deve ser finito e estar em [0, 1]")
 
 
     def garantir_dirs(self) -> None:

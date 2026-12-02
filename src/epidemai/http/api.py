@@ -37,7 +37,9 @@ from epidemai.aplicacao.orquestrador_chat import (
     ConsultasIndisponiveis,
     IndiceRagIndisponivel,
     ProvedorConsultasConfig,
+    RoteamentoNluIndisponivel,
 )
+from epidemai.aplicacao.roteador_nlu import RoteadorHibridoNLU
 from epidemai.core import telemetria
 from epidemai.core.config import settings
 from epidemai.rag.deepsearch import (
@@ -94,12 +96,22 @@ class _ProvedorConsultasCompat:
             raise
 
 
+def obter_servico_nlu():
+    """Carrega o serviço NLU sob demanda (lazy para evitar import de torch no boot)."""
+    from epidemai.nlu.fabrica import obter_servico_nlu as _obter
+
+    return _obter()
+
+
 def _criar_container_padrao() -> ContainerApp:
+    provedor = _ProvedorConsultasCompat()
     return ContainerApp(
         obter_settings=lambda: settings,
         obter_pipeline=lambda: pipeline(),
         obter_deepsearch=lambda: deepsearch(),
-        provedor_consultas=_ProvedorConsultasCompat(),
+        provedor_consultas=provedor,
+        decisor=RoteadorHibridoNLU(lambda: obter_servico_nlu(), provedor_consultas=provedor),
+        decisor_ativo=lambda: bool(getattr(settings, "nlu_ativo", False)),
     )
 
 
@@ -265,9 +277,20 @@ def exige_indice(request: Request, req: Requisicao | None = None):
             status_code=503,
             detail=f"índice RAG indisponível; rode `python -m epidemai.indexar`: {exc.erro_indice}",
         ) from exc
+    except RoteamentoNluIndisponivel as exc:
+        if req is not None:
+            telemetria.registrar(
+                **_reg_base(request.url.path.strip("/"), req),
+                erro="nlu",
+                concluiu=False,
+                total_s=round(time.perf_counter() - request.state.inicio_requisicao, 2),
+            )
+        raise HTTPException(503, "serviço NLU indisponível") from exc
     request.state.preparo = preparo
     if preparo.modo == "consulta" and preparo.resposta_consulta is not None:
         request.state.resposta_consulta = dict(preparo.resposta_consulta)
+        return None
+    if preparo.modo == "resposta_direta":
         return None
     return preparo.pipeline
 
@@ -289,9 +312,11 @@ def perguntar(req: Requisicao, request: Request, p=Depends(exige_indice)) -> dic
     reg = _reg_base("perguntar", req)
     hist = [m.model_dump() for m in req.historico]
     preparo = _preparo_requisicao(request, p)
+    if preparo.telemetria_nlu:
+        reg.update(preparo.telemetria_nlu)
     orquestrador = _obter_container(request).orquestrador_chat
 
-    if preparo.modo == "consulta":
+    if preparo.modo in ("consulta", "resposta_direta"):
         resultado = orquestrador.responder(preparo, req.mensagem, hist)
         return _registrar_consulta_ok(reg, resultado, t0)
 
@@ -396,9 +421,13 @@ async def perguntar_stream(req: Requisicao, request: Request, p=Depends(exige_in
     reg = _reg_base("perguntar-stream", req)
     concluiu = False
     preparo = _preparo_requisicao(request, p)
+    if preparo.telemetria_nlu:
+        reg.update(preparo.telemetria_nlu)
     orquestrador = _obter_container(request).orquestrador_chat
     latencia_consulta = (
-        round(time.perf_counter() - t0, 2) if preparo.modo == "consulta" else None
+        round(time.perf_counter() - t0, 2)
+        if preparo.modo in ("consulta", "resposta_direta")
+        else None
     )
     iterador = orquestrador.responder_stream(
         preparo,

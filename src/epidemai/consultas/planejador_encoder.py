@@ -103,11 +103,13 @@ class PlanejadorEncoder:
         *,
         pareador: PareadorOperacao | None = None,
         extrator: ExtratorSpans | None = None,
+        modelo_extrator: str = "fastino/gliner2-multi-v1",
+        modelo_embedding: str = "hotchpotch/bekko-embedding-v1-a25m",
         score_shadow_min: float = 0.35,
     ) -> None:
         self.catalogo = catalogo
-        self._pareador: PareadorOperacao = pareador or _PareadorBekkoLazy()
-        self._extrator: ExtratorSpans = extrator or _ExtratorGLiNER2Lazy()
+        self._pareador: PareadorOperacao = pareador or _PareadorBekkoLazy(modelo_embedding)
+        self._extrator: ExtratorSpans = extrator or _ExtratorGLiNER2Lazy(modelo_extrator)
         self._score_shadow_min = score_shadow_min
         self._lock = threading.Lock()
 

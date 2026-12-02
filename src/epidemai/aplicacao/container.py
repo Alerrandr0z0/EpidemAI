@@ -11,8 +11,15 @@ from epidemai.rag.deepsearch import deepsearch
 from epidemai.rag.geracao.llm_client import LlmClient
 from epidemai.rag.pipeline import pipeline
 
-from .contratos import ProvedorConsultas
+from .contratos import DecisorRota, ProvedorConsultas
 from .orquestrador_chat import OrquestradorChat, ProvedorConsultasConfig
+from .roteador_nlu import RoteadorHibridoNLU
+
+
+def _obter_servico_nlu_padrao() -> Any:
+    from epidemai.nlu.fabrica import obter_servico_nlu
+
+    return obter_servico_nlu()
 
 
 class ContainerApp:
@@ -26,6 +33,8 @@ class ContainerApp:
         obter_deepsearch: Callable[[], PesquisadorWeb],
         provedor_consultas: ProvedorConsultas,
         orquestrador_chat: OrquestradorChat | None = None,
+        decisor: DecisorRota | None = None,
+        decisor_ativo: Callable[[], bool] | None = None,
     ) -> None:
         self.obter_settings = obter_settings
         self.obter_pipeline = obter_pipeline
@@ -34,7 +43,12 @@ class ContainerApp:
         self.orquestrador_chat = (
             orquestrador_chat
             if orquestrador_chat is not None
-            else OrquestradorChat(obter_pipeline, provedor_consultas)
+            else OrquestradorChat(
+                obter_pipeline,
+                provedor_consultas,
+                decisor=decisor,
+                decisor_ativo=decisor_ativo,
+            )
         )
 
     @classmethod
@@ -49,6 +63,8 @@ class ContainerApp:
             obter_pipeline=pipeline,
             obter_deepsearch=deepsearch,
             provedor_consultas=provedor,
+            decisor=RoteadorHibridoNLU(_obter_servico_nlu_padrao, provedor_consultas=provedor),
+            decisor_ativo=lambda: bool(getattr(settings, "nlu_ativo", False)),
         )
 
     def status(self) -> dict[str, Any]:

@@ -361,3 +361,156 @@ def test_mudanca_recorte_invalida_confirmacao_assinada(monkeypatch, cliente, tmp
         assert nova["proposta_consulta"]["recorte_publico"] == op["recorte_publico"]
         assert op["recorte_publico"] in nova["resposta"]
         assert chamadas == ["llm", "llm"]
+
+
+def _extrair_fim_sse(resposta_texto: str) -> dict:
+    eventos = [
+        json.loads(linha[6:])
+        for linha in resposta_texto.splitlines()
+        if linha.startswith("data: ")
+    ]
+    assert eventos[0]["tipo"] == "inicio"
+    assert eventos[-1]["tipo"] == "latencia_total_s"
+    fim = next(e for e in eventos if e.get("tipo") == "fim")
+    fim.pop("tipo", None)
+    fim.pop("latencia_total_s", None)
+    return fim
+
+
+@pytest.mark.parametrize(
+    ("decisao", "rota_esperada"),
+    [
+        ("fora_escopo", "FORA_ESCOPO"),
+        ("nao_respondível", "NAO_RESPONDIVEL"),
+        ("clarificar", "CLARIFICAR"),
+    ],
+)
+def test_paridade_rest_sse_nlu_respostas_diretas_zero_llm(
+    monkeypatch, decisao: str, rota_esperada: str
+) -> None:
+    from epidemai.nlu.contrato_nlu_unificado import (
+        AnotacaoNLU,
+        ComponenteNLU,
+        EntradaNLU,
+        Trecho,
+    )
+    from epidemai.nlu.servico import ResultadoNLU
+
+    chamadas_llm = 0
+    monkeypatch.setattr(
+        api,
+        "settings",
+        SimpleNamespace(capacidades_path=None, nlu_ativo=True, planejador_modo="encoder"),
+    )
+    monkeypatch.setattr(
+        api,
+        "LlmClient",
+        lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError("LLM não pode ser chamado")),
+    )
+    monkeypatch.setattr(
+        api,
+        "pipeline",
+        lambda: SimpleNamespace(
+            indice_ok=True,
+            responder=lambda *a, **kw: (_ for _ in ()).throw(
+                AssertionError("RAG não pode ser chamado")
+            ),
+        ),
+    )
+
+    def predizer(pergunta: str, _hist: list[str]) -> ResultadoNLU:
+        anot = AnotacaoNLU(
+            versao="2.0.0",
+            id="id1",
+            familia_id="f1",
+            entrada=EntradaNLU(pergunta=pergunta, historico=[]),
+            componentes=[
+                ComponenteNLU(
+                    id="c0",
+                    trecho=Trecho(fonte="pergunta", inicio=0, fim=len(pergunta), texto=pergunta),
+                    decisao=decisao,  # type: ignore[arg-type]
+                    depende_de=[],
+                )
+            ],
+            esclarecimento=None,
+        )
+        return ResultadoNLU(
+            anotacao=anot,
+            confianca=0.95,
+            seletiva={"aceito_seletivo": True, "motivo_roteamento": "aceito"},
+        )
+
+    monkeypatch.setattr(api, "obter_servico_nlu", lambda: SimpleNamespace(predizer=predizer))
+    app_cliente = TestClient(api.criar_app())
+    resp_http = app_cliente.post("/perguntar", json={"mensagem": "teste nlu"})
+    resp_sse = app_cliente.post("/perguntar-stream", json={"mensagem": "teste nlu"})
+    assert resp_http.status_code == 200
+    assert resp_sse.status_code == 200
+    corpo_http = resp_http.json()
+    corpo_http.pop("latencia_total_s", None)
+    corpo_sse = _extrair_fim_sse(resp_sse.text)
+    assert corpo_http == corpo_sse
+    assert corpo_http["rota"] == rota_esperada
+    assert chamadas_llm == 0
+
+
+def test_nlu_desligado_para_confirmacao_imagem_e_buscar(monkeypatch) -> None:
+    chamadas_nlu = 0
+
+    def nlu_proibido():
+        nonlocal chamadas_nlu
+        chamadas_nlu += 1
+        raise AssertionError("NLU não pode ser chamado")
+
+    monkeypatch.setattr(api, "settings", SimpleNamespace(capacidades_path=None, nlu_ativo=True))
+    monkeypatch.setattr(api, "obter_servico_nlu", nlu_proibido)
+    instalar(monkeypatch, lambda *a, **kw: payload(rota="CONSULTAR"))
+    monkeypatch.setattr(
+        api,
+        "pipeline",
+        lambda: SimpleNamespace(
+            indice_ok=True,
+            responder=lambda *a, **kw: {
+                "resposta": "ok",
+                "selo": "DOCUMENTAL",
+                "fontes": [],
+                "guard": {"aprovado": True},
+                "recuperacao": {"n_hits": 0},
+            },
+            buscar=lambda *a, **kw: {"hits": []},
+        ),
+    )
+    app_cliente = TestClient(api.criar_app())
+    assert (
+        app_cliente.post(
+            "/perguntar", json={"mensagem": "sim", "confirmacao_consulta": "tok"}
+        ).status_code
+        == 200
+    )
+    assert (
+        app_cliente.post(
+            "/perguntar",
+            json={"mensagem": "o que é isso?", "imagens": [{"dados": "a" * 16}]},
+        ).status_code
+        == 200
+    )
+    assert app_cliente.post("/buscar", json={"mensagem": "dengue"}).status_code == 200
+    assert chamadas_nlu == 0
+
+
+@pytest.mark.parametrize("endpoint", ["/perguntar", "/perguntar-stream"])
+def test_falha_nlu_retorna_503_sem_vazar_detalhe_e_health_ok(monkeypatch, endpoint: str) -> None:
+    monkeypatch.setattr(api, "settings", SimpleNamespace(capacidades_path=None, nlu_ativo=True))
+    monkeypatch.setattr(
+        api,
+        "obter_servico_nlu",
+        lambda: SimpleNamespace(
+            predizer=lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("erro interno"))
+        ),
+    )
+    app_cliente = TestClient(api.criar_app())
+    resp = app_cliente.post(endpoint, json={"mensagem": "quantos casos?"})
+    assert resp.status_code == 503
+    assert resp.json() == {"detail": "serviço NLU indisponível"}
+    assert "text/event-stream" not in resp.headers["content-type"]
+    assert app_cliente.get("/health").status_code == 200

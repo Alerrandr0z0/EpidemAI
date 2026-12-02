@@ -8,7 +8,16 @@ from typing import Any, Literal, Protocol, runtime_checkable
 from epidemai.consultas.contratos import OrquestradorConsultas
 from epidemai.rag.contratos import PipelineDocumental
 
-ModoAtendimento = Literal["consulta", "rag"]
+ModoAtendimento = Literal["consulta", "rag", "resposta_direta"]
+
+
+@dataclass(frozen=True, slots=True)
+class DecisaoRoteamento:
+    """Resultado tipado da decisão de roteamento antes da execução."""
+
+    modo: ModoAtendimento
+    resposta_direta: dict[str, Any] | None = None
+    telemetria_nlu: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,6 +27,8 @@ class PreparoAtendimento:
     modo: ModoAtendimento
     resposta_consulta: dict[str, Any] | None = None
     pipeline: PipelineDocumental | None = None
+    resposta_direta: dict[str, Any] | None = None
+    telemetria_nlu: dict[str, Any] | None = None
 
 
 @runtime_checkable
@@ -29,9 +40,11 @@ class ProvedorConsultas(Protocol):
 
 @runtime_checkable
 class DecisorRota(Protocol):
-    """Ponto de extensão futuro para acoplamento do roteador NLU v7."""
+    """Contrato de roteamento entre atendimento documental, consulta e resposta direta."""
 
-    def decidir(self, pergunta: str, historico: list[dict[str, Any]]) -> ModoAtendimento: ...
+    def decidir(
+        self, pergunta: str, historico: list[dict[str, Any]]
+    ) -> ModoAtendimento | DecisaoRoteamento: ...
 
 
 @runtime_checkable
@@ -65,6 +78,7 @@ class OrquestradorChatProtocol(Protocol):
 
 
 __all__ = [
+    "DecisaoRoteamento",
     "DecisorRota",
     "ModoAtendimento",
     "OrquestradorChatProtocol",

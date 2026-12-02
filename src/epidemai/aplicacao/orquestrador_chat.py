@@ -10,9 +10,11 @@ from typing import Any, cast
 from epidemai.consultas import orquestrador as orquestrador_mod
 from epidemai.consultas.catalogo import Catalogo
 from epidemai.consultas.contratos import OrquestradorConsultas
+from epidemai.consultas.planejador_encoder import PlanejadorEncoder
 from epidemai.rag.contratos import PipelineDocumental
 
 from .contratos import (
+    DecisaoRoteamento,
     DecisorRota,
     PreparoAtendimento,
     ProvedorConsultas,
@@ -27,6 +29,10 @@ class ConfiguracaoConsultasIndisponivel(RuntimeError):
 
 class ConsultasIndisponiveis(RuntimeError):
     """Falha durante o planejamento ou execução do serviço de consultas."""
+
+
+class RoteamentoNluIndisponivel(RuntimeError):
+    """Falha durante a inferência ou despacho do roteador NLU."""
 
 
 class IndiceRagIndisponivel(RuntimeError):
@@ -72,10 +78,15 @@ class ProvedorConsultasConfig:
                         conteudo = arquivo.read(_LIMITE_CATALOGO_BYTES + 1)
                     if len(conteudo) > _LIMITE_CATALOGO_BYTES:
                         raise ValueError("catálogo excede limite")
+                modo_planejador = getattr(cfg, "planejador_modo", "llm")
+                modelo_encoder = getattr(
+                    cfg, "planejador_encoder_modelo", "fastino/gliner2-multi-v1"
+                )
                 chave: tuple[Any, ...] = (
                     str(path),
                     hashlib.sha256(conteudo).digest(),
                     tuple((k, repr(v)) for k, v in vars(cfg).items() if k.startswith("llm_")),
+                    (modo_planejador, modelo_encoder),
                 )
                 if chave != self.chave or self.servico is None:
                     # Não reutilizar segredo de uma configuração anterior.
@@ -86,13 +97,25 @@ class ProvedorConsultasConfig:
                         if path is not None
                         else Catalogo(operacoes=[])
                     )
-                    llm = self._criar_llm(cfg)
-                    fabrica = (
-                        self._criar_servico
-                        if self._criar_servico is not None
-                        else orquestrador_mod.ServicoConsultas
-                    )
-                    self.servico = fabrica(catalogo, llm)
+                    if modo_planejador == "encoder" and self._criar_servico is None:
+                        planejador = PlanejadorEncoder(
+                            catalogo,
+                            modelo_extrator=modelo_encoder,
+                            modelo_embedding=getattr(
+                                cfg, "embedding_model", "hotchpotch/bekko-embedding-v1-a25m"
+                            ),
+                        )
+                        self.servico = orquestrador_mod.ServicoConsultas(
+                            catalogo, planejador=planejador
+                        )
+                    else:
+                        llm = self._criar_llm(cfg)
+                        fabrica = (
+                            self._criar_servico
+                            if self._criar_servico is not None
+                            else orquestrador_mod.ServicoConsultas
+                        )
+                        self.servico = fabrica(catalogo, llm)
                     self.chave = chave
                 return self.servico
             except Exception as exc:
@@ -128,10 +151,67 @@ class OrquestradorChat:
         provedor_consultas: ProvedorConsultas,
         *,
         decisor: DecisorRota | None = None,
+        decisor_ativo: Callable[[], bool] | None = None,
     ) -> None:
         self._obter_pipeline = obter_pipeline
         self._provedor_consultas = provedor_consultas
         self._decisor = decisor
+        self._decisor_ativo = decisor_ativo
+
+    def _deve_usar_decisor(self) -> bool:
+        return self._decisor is not None and (
+            self._decisor_ativo is None or bool(self._decisor_ativo())
+        )
+
+    def _decidir_rota(
+        self,
+        pergunta: str,
+        historico: list[dict[str, Any]],
+    ) -> DecisaoRoteamento:
+        assert self._decisor is not None
+        try:
+            decisao = self._decisor.decidir(pergunta, historico)
+            if isinstance(decisao, DecisaoRoteamento):
+                return decisao
+            return DecisaoRoteamento(modo=decisao)
+        except ConfiguracaoConsultasIndisponivel:
+            raise
+        except Exception as exc:
+            raise RoteamentoNluIndisponivel("serviço NLU indisponível") from exc
+
+    def _tentar_consulta_analitica(
+        self,
+        pergunta: str,
+        historico: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        try:
+            servico = self._provedor_consultas.obter()
+            if servico is None:
+                return {
+                    "resposta": "Não há operações analíticas disponíveis no catálogo configurado.",
+                    "selo": "SEM_RESPOSTA",
+                    "fontes": [],
+                    "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                    "rota": "NAO_RESPONDIVEL",
+                    "motivo": "catalog_empty",
+                }
+            if hasattr(servico, "responder_analitico"):
+                return cast(dict[str, Any], servico.responder_analitico(pergunta, historico))
+            resultado = servico.responder(pergunta, historico, confirmacao=None)
+            if resultado is None:
+                return {
+                    "resposta": "Não foi possível concluir a consulta. Esclareça o pedido.",
+                    "selo": "SEM_RESPOSTA",
+                    "fontes": [],
+                    "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                    "rota": "CLARIFICAR",
+                    "motivo": "clarification_required",
+                }
+            return cast(dict[str, Any], resultado)
+        except ConfiguracaoConsultasIndisponivel:
+            raise
+        except Exception as exc:
+            raise ConsultasIndisponiveis("serviço de consultas indisponível") from exc
 
     def _tentar_consulta(
         self,
@@ -161,15 +241,37 @@ class OrquestradorChat:
         confirmacao_consulta: str | None = None,
         permitir_consultas: bool = True,
     ) -> PreparoAtendimento:
-        """Resolve se a requisição vai para consultas externas ou pipeline documental."""
+        """Resolve se a requisição vai para consultas externas, resposta direta ou RAG."""
+        telemetria_nlu: dict[str, Any] | None = None
         if permitir_consultas and not tem_imagem:
-            resultado = self._tentar_consulta(pergunta, historico, confirmacao_consulta)
-            if resultado is not None:
-                return PreparoAtendimento(modo="consulta", resposta_consulta=dict(resultado))
+            if confirmacao_consulta is not None:
+                resultado = self._tentar_consulta(pergunta, historico, confirmacao_consulta)
+                if resultado is not None:
+                    return PreparoAtendimento(modo="consulta", resposta_consulta=dict(resultado))
+            elif self._deve_usar_decisor():
+                decisao = self._decidir_rota(pergunta, historico)
+                telemetria_nlu = decisao.telemetria_nlu
+                if decisao.modo == "resposta_direta":
+                    return PreparoAtendimento(
+                        modo="resposta_direta",
+                        resposta_direta=dict(decisao.resposta_direta or {}),
+                        telemetria_nlu=telemetria_nlu,
+                    )
+                if decisao.modo == "consulta":
+                    resultado = self._tentar_consulta_analitica(pergunta, historico)
+                    return PreparoAtendimento(
+                        modo="consulta",
+                        resposta_consulta=dict(resultado),
+                        telemetria_nlu=telemetria_nlu,
+                    )
+            else:
+                resultado = self._tentar_consulta(pergunta, historico, None)
+                if resultado is not None:
+                    return PreparoAtendimento(modo="consulta", resposta_consulta=dict(resultado))
         pipe = self._obter_pipeline()
         if not pipe.indice_ok:
             raise IndiceRagIndisponivel(pipe.erro_indice)
-        return PreparoAtendimento(modo="rag", pipeline=pipe)
+        return PreparoAtendimento(modo="rag", pipeline=pipe, telemetria_nlu=telemetria_nlu)
 
     def responder(
         self,
@@ -182,6 +284,8 @@ class OrquestradorChat:
         """Executa a resposta síncrona correspondente ao preparo selecionado."""
         if preparo.modo == "consulta":
             return dict(preparo.resposta_consulta or {})
+        if preparo.modo == "resposta_direta":
+            return dict(preparo.resposta_direta or {})
         pipe = preparo.pipeline if preparo.pipeline is not None else self._obter_pipeline()
         return cast(dict[str, Any], pipe.responder(pergunta, historico, midia=midia))
 
@@ -198,6 +302,11 @@ class OrquestradorChat:
         if preparo.modo == "consulta":
             return eventos_consulta_stream(
                 preparo.resposta_consulta or {},
+                latencia_total_s=latencia_consulta_s,
+            )
+        if preparo.modo == "resposta_direta":
+            return eventos_consulta_stream(
+                preparo.resposta_direta or {},
                 latencia_total_s=latencia_consulta_s,
             )
         pipe = preparo.pipeline if preparo.pipeline is not None else self._obter_pipeline()

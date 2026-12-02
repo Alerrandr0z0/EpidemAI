@@ -108,6 +108,7 @@ module = [
     "epidemai.consultas.orquestrador",
     "epidemai.aplicacao.contratos",
     "epidemai.aplicacao.orquestrador_chat",
+    "epidemai.aplicacao.roteador_nlu",
     "epidemai.aplicacao.container",
 ]
 disallow_untyped_defs = true
