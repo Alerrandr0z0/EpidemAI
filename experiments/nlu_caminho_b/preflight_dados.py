@@ -14,6 +14,8 @@ def _normalizar(texto: str) -> str:
 
 def verificar_dados(treino: list[dict], dev: list[dict]) -> list[str]:
     erros = []
+    if len(dev) != 150:
+        erros.append("dev_tamanho_incorreto")
     todos = treino + dev
     ids = [item["id"] for item in todos]
     if len(ids) != len(set(ids)):
@@ -28,7 +30,15 @@ def verificar_dados(treino: list[dict], dev: list[dict]) -> list[str]:
         erros.append("adicoes_texto_duplicado")
     if set(textos_treino) & set(textos_dev):
         erros.append("treino_dev_texto_compartilhado")
-    if sum(item["familia_id"] == "dev_b_exec_inedito" for item in dev) < 40:
+    quantitativos = [
+        item
+        for item in dev
+        if item.get("familia_id") == "dev_b_exec_inedito"
+        and len(item.get("componentes", [])) == 1
+        and item["componentes"][0].get("decisao") == "executar"
+        and item.get("entrada", {}).get("pergunta", "").strip()
+    ]
+    if len(quantitativos) < 40:
         erros.append("dev_quantitativo_insuficiente")
     return erros
 
