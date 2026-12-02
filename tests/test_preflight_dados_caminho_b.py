@@ -98,3 +98,16 @@ def test_comparacoes_geradas_nao_adicionam_terceiro_ano():
     assert len(comparacoes) == 20
     assert all(re.findall(r"\b20\d{2}\b", item.entrada.pergunta) == ["2021", "2023"]
                for item in comparacoes)
+
+
+def test_manifesto_gerado_e_aceito_pelo_validador_oficial(tmp_path):
+    import json
+
+    from experiments.dataset_analitico.reserva_nlu import verificar_manifesto
+    from experiments.nlu_caminho_b.gerar_dados_etapa5 import _salvar_jsonl_e_manifesto
+
+    itens = _gerar_adicionais_treino()[:4]
+    dados = tmp_path / "treino.jsonl"
+    manifesto = tmp_path / "manifesto.json"
+    _salvar_jsonl_e_manifesto(itens, dados, manifesto, "treino")
+    assert verificar_manifesto(tmp_path, json.loads(manifesto.read_text()), papel="treino") == [dados]

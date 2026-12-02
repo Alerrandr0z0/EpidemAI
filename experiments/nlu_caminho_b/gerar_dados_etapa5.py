@@ -533,6 +533,7 @@ def _salvar_jsonl_e_manifesto(
                 "caminho": jsonl_path.name,
                 "sha256": sha,
                 "ids": [a.id for a in itens],
+                "familias": sorted({a.familia_id for a in itens}),
             }
         ],
     }
