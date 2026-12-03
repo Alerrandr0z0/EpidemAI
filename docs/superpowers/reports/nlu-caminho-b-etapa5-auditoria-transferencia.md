@@ -62,3 +62,36 @@ Reprodução da identificação das famílias de treino: carregar os JSONL, filt
 por `familia_id` e conferir os exemplos por ID. Os hashes dos arquivos devem
 ser calculados novamente ao congelar qualquer versão derivada, não inferidos
 do nome do arquivo.
+
+## Triagem complementar dos candidatos Terra
+
+No treino candidato de 5.000 registros, foram examinados separadamente os
+componentes e incluídos sinônimos adicionais para TQ05–TQ10. Resultado é
+triagem, não prova de ausência semântica:
+
+| Candidato | Testemunhas encontradas | Interpretação limitada |
+|---|---|---|
+| TQ05, peso ao nascer | Seis componentes sobre prematuros, todos documentais | Não equivalem necessariamente a percentual por peso; sem aprovação de novidade |
+| TQ06, óbito em gravidez/parto/puerpério | `v7_bp_treino_01169`, vacinação no puerpério | Mesmo contexto, não a medida solicitada |
+| TQ07, local da violência | Nenhuma ocorrência pelas expressões usadas | Ausência lexical não exclui paráfrases |
+| TQ08, incapacidade no diagnóstico | `v7_bp_treino_02750`, definição de deficiência motora | Mesmo campo semântico amplo, não a medida solicitada |
+| TQ09, pré-natal materno | `v7_bp_treino_01648`, ação de vigilância e pré-natal | Mesmo tema, não a medida solicitada |
+| TQ10, imóveis com formas imaturas de Aedes | Seis componentes documentais sobre criadouros ou larvas, de outros vetores | Não equivalem à proporção solicitada |
+
+TQ02 tem testemunha direta de positividade de RT-PCR para sarampo no treino
+(`v7_bp_treino_00001`); diferenças de população e teste não foram resolvidas
+como uma nova variável. TQ01 tem confirmação laboratorial como filtro em
+componentes quantitativos, mas o percentual desse critério como resultado
+continua em análise. TQ03 tem três correspondências sobre cultura/escarro
+recuperadas como componentes documentais; isso não prova ausência de outras
+formulações. TQ04 compartilha o conceito de gravidade com muitos itens,
+principalmente `clarificar`, e a equivalência com o percentual permanece uma
+decisão de granularidade, não um resultado de busca.
+
+Apenas como limite do **subconjunto marcado**: dos 30 itens com a família
+`dev_b_exec_inedito`, seis têm exposição registrada neste relatório; mesmo
+tratando os outros 24 e os dez candidatos Terra como inéditos (hipótese ainda
+não validada), esse subconjunto chegaria no máximo a 34. Outros componentes
+do dev podem conter variáveis elegíveis e não foram contabilizados aqui; não
+se pode inferir um teto para o dev inteiro. A contagem final exige auditoria
+de todos os componentes elegíveis e uma seleção rastreável.
