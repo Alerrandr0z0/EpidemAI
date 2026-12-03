@@ -27,9 +27,11 @@ class Fechado(BaseModel):
 class Parametro(Fechado):
     tipo: Literal["inteiro", "texto", "numero", "booleano"]
     nome_http: str
+    obrigatorio: bool = True
     minimo: int | float | None = None
     maximo: int | float | None = None
     enum: list[Primitivo] | None = None
+    aliases: dict[str, list[str]] | None = None
     descricao: str | None = None
 
     @model_validator(mode="after")
@@ -52,6 +54,13 @@ class Parametro(Fechado):
                 raise ValueError("enum vazio")
             for valor in self.enum:
                 self.validar_valor(valor, verificar_enum=False)
+        if self.aliases is not None:
+            if self.enum is None:
+                raise ValueError("aliases exigem enum")
+            valores_enum = {str(valor) for valor in self.enum}
+            for chave, sinonimos in self.aliases.items():
+                if chave not in valores_enum or not sinonimos or any(not s.strip() for s in sinonimos):
+                    raise ValueError("aliases inválidos")
         return self
 
     def validar_valor(self, valor: Any, *, verificar_enum: bool = True) -> None:
@@ -146,10 +155,15 @@ class Operacao(Fechado):
         return self
 
     def validar_argumentos(self, argumentos: Any) -> None:
-        if type(argumentos) is not dict or argumentos.keys() != self.parametros.keys():
+        if type(argumentos) is not dict:
             raise ValueError("argumentos incompletos ou extras")
-        for nome, parametro in self.parametros.items():
-            parametro.validar_valor(argumentos[nome])
+        if argumentos.keys() - self.parametros.keys():
+            raise ValueError("argumentos incompletos ou extras")
+        obrigatorios = {nome for nome, param in self.parametros.items() if param.obrigatorio}
+        if obrigatorios - argumentos.keys():
+            raise ValueError("argumentos incompletos ou extras")
+        for nome, valor in argumentos.items():
+            self.parametros[nome].validar_valor(valor)
 
 
 class Catalogo(Fechado):

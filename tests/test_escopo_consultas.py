@@ -124,3 +124,117 @@ def test_escopo_aceita_metricas_suportadas_mesmo_apos_sem_recortes() -> None:
     assert pl.acao == "consultar"
     assert pl.operacao == "letalidade_acumulada"
     assert pl.argumentos == {}
+
+
+def _cat_srag_filtros() -> Catalogo:
+    return Catalogo.model_validate(
+        {
+            "operacoes": [
+                {
+                    "id": "total_notificacoes",
+                    "descricao": "Total de notificações de SRAG em Mossoró.",
+                    "recorte_publico": "Notificações de SRAG relacionadas a Mossoró; sem sexo ou faixa etária.",
+                    "url": "http://127.0.0.1:9999/summary",
+                    "parametros": {
+                        "ano": {"tipo": "inteiro", "nome_http": "years", "minimo": 2019, "maximo": 2030, "obrigatorio": False},
+                        "bairro": {
+                            "tipo": "texto",
+                            "nome_http": "bairros",
+                            "enum": ["CENTRO", "ABOLICOES", "ALTO DE SAO MANOEL"],
+                            "obrigatorio": False,
+                        },
+                        "agente": {
+                            "tipo": "texto",
+                            "nome_http": "agents",
+                            "enum": ["COVID-19", "Influenza", "VSR"],
+                            "aliases": {"COVID-19": ["covid", "coronavirus"]},
+                            "obrigatorio": False,
+                        },
+                        "gravidade": {
+                            "tipo": "texto",
+                            "nome_http": "gravidade",
+                            "enum": ["uti", "internacao", "ventilacao"],
+                            "aliases": {
+                                "uti": ["em uti", "internados em uti", "terapia intensiva"],
+                                "internacao": ["internados", "hospitalizados"],
+                                "ventilacao": ["ventilacao mecanica", "intubados"],
+                            },
+                            "obrigatorio": False,
+                        },
+                        "sintoma": {
+                            "tipo": "texto",
+                            "nome_http": "sintomas",
+                            "enum": ["febre", "garganta", "dispneia"],
+                            "aliases": {"garganta": ["dor de garganta"], "dispneia": ["falta de ar"]},
+                            "obrigatorio": False,
+                        },
+                    },
+                    "campo_resultado": "total",
+                    "rotulo": "Notificações de SRAG",
+                    "unidade": "casos",
+                    "fonte": "SRAGBack",
+                    "escopo_fixo_aceito": ["SRAG", "Mossoró", "acumulada"],
+                }
+            ]
+        }
+    )
+
+
+def test_escopo_extrai_filtros_opcionais_combinados_com_acentos_e_aliases() -> None:
+    cat = _cat_srag_filtros()
+    op = cat.operacoes[0]
+    q = "Quantos casos de COVID-19 internados em UTI com dor de garganta em Abolições em 2024?"
+    shadows = [
+        SpanExtraido("Abolições", "localidade", q.index("Abolições"), q.index("Abolições") + len("Abolições"), 0.9),
+        SpanExtraido("UTI", "condicao", q.index("UTI"), q.index("UTI") + 3, 0.9),
+    ]
+    pl = avaliar_escopo_e_planejar(q, cat, op, [], shadows, {})
+    assert pl.acao == "consultar"
+    assert pl.argumentos == {
+        "ano": 2024,
+        "bairro": "ABOLICOES",
+        "agente": "COVID-19",
+        "gravidade": "uti",
+        "sintoma": "garganta",
+    }
+
+
+def test_escopo_rejeita_negacao_em_filtro_opcional() -> None:
+    cat = _cat_srag_filtros()
+    op = cat.operacoes[0]
+    pl = avaliar_escopo_e_planejar(
+        "Quantos casos sem febre no bairro Centro em 2024?",
+        cat,
+        op,
+        [],
+        [],
+        {},
+    )
+    assert pl.acao == "nao_suportado"
+    assert any(r.startswith("negacao:") for r in pl.restricoes_nao_mapeadas)
+
+    pl_idade = avaliar_escopo_e_planejar(
+        "Quantos casos de pessoas acima de 60 anos no bairro Centro?",
+        cat,
+        op,
+        [],
+        [],
+        {},
+    )
+    assert pl_idade.acao == "nao_suportado"
+    assert any(r.startswith("recorte_demografico:") for r in pl_idade.restricoes_nao_mapeadas)
+
+
+def test_verificar_consulta_pronta_distingue_filtros_e_acumulado_de_ambigua() -> None:
+    cat = _cat_srag_filtros()
+    op = cat.operacoes[0]
+
+    class _FakePlanejador:
+        def planejar(self, pergunta: str, historico: object) -> Planejamento:
+            _ = historico
+            return avaliar_escopo_e_planejar(pergunta, cat, op, [], [], {})
+
+    srv = ServicoConsultas(cat, planejador=_FakePlanejador())  # type: ignore[arg-type]
+    assert srv.verificar_consulta_pronta("Quais casos no bairro Centro?") is True
+    assert srv.verificar_consulta_pronta("Quantos casos acumulados de SRAG em Mossoró?") is True
+    assert srv.verificar_consulta_pronta("Quantos casos de SRAG em Mossoró foram registrados?") is False

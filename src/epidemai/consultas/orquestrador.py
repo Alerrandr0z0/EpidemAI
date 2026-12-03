@@ -32,6 +32,17 @@ from .catalogo import (
 from .contratos import ClienteChatConsulta, PlanejadorConsultas
 
 
+_RE_ESCOPO_ACUMULADO = re.compile(
+    r"\b(acumulad[oa]s?|todos\s+os\s+anos|serie\s+historica|historico\s+completo|no\s+geral|ao\s+todo|desde\s+o\s+inicio)\b"
+)
+
+
+def _norm_pergunta_sem_acentos(texto: str) -> str:
+    txt = unicodedata.normalize("NFKD", texto)
+    txt = "".join(ch for ch in txt if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", txt).strip().lower()
+
+
 def _documental_direto(pergunta: str) -> bool:
     """Reconhece só definições de uma palavra; não é classificador geral.
 
@@ -251,11 +262,15 @@ class ServicoConsultas:
         return None
 
     def verificar_consulta_pronta(self, pergunta: str) -> bool:
-        """Indica se o planejador já resolve uma operação sem parâmetros faltantes."""
+        """Indica se o planejador já resolve uma operação com parâmetros explícitos ou acumulada."""
         if self._planejador is None:
             return False
         plano = self._planejador.planejar(pergunta, [])
-        return getattr(plano, "acao", None) == "consultar"
+        if getattr(plano, "acao", None) != "consultar":
+            return False
+        if getattr(plano, "argumentos", None):
+            return True
+        return bool(_RE_ESCOPO_ACUMULADO.search(_norm_pergunta_sem_acentos(pergunta)))
 
     def responder(
         self,

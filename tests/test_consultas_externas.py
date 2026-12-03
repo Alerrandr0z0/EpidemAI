@@ -271,3 +271,38 @@ def test_tipo_resultado_numero_aceita_decimal_e_rejeita_invalidos():
             with pytest.raises(ConsultaExternaIndisponivel) as exc:
                 executar(op, {"ano": 2020}, client=client)
         assert exc.value.codigo == "contract_invalid"
+
+
+def test_parametros_opcionais_e_aliases_validacao():
+    from pydantic import ValidationError
+    from epidemai.consultas.catalogo import Parametro
+
+    p_ok = Parametro(
+        tipo="texto",
+        nome_http="sintomas",
+        obrigatorio=False,
+        enum=["febre", "garganta"],
+        aliases={"garganta": ["dor de garganta"]},
+    )
+    assert p_ok.obrigatorio is False
+
+    with pytest.raises(ValidationError):
+        Parametro(tipo="texto", nome_http="x", aliases={"a": ["b"]})
+
+    with pytest.raises(ValidationError):
+        Parametro(tipo="texto", nome_http="x", enum=["febre"], aliases={"inexistente": ["febre"]})
+
+    data = catalogo().model_dump()
+    data["operacoes"][0]["parametros"]["bairro"] = {
+        "tipo": "texto",
+        "nome_http": "bairros",
+        "obrigatorio": False,
+        "enum": ["CENTRO", "ABOLICOES"],
+    }
+    op = Catalogo.model_validate(data).operacoes[0]
+    op.validar_argumentos({"ano": 2024})
+    op.validar_argumentos({"ano": 2024, "bairro": "CENTRO"})
+    with pytest.raises(ValueError):
+        op.validar_argumentos({"bairro": "CENTRO"})
+    with pytest.raises(ValueError):
+        op.validar_argumentos({"ano": 2024, "desconhecido": "x"})

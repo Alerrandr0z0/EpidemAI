@@ -50,13 +50,26 @@ _RE_VARIAVEL_QUANTITATIVA_EXTRA = re.compile(
     flags=re.IGNORECASE,
 )
 
+_RE_RECORTE_DEMOGRAFICO = re.compile(
+    r"\b("
+    r"(?:acima|abaixo|menores?|maiores?|mais|menos)\s+de\s+\d+\s+anos|"
+    r"faixa\s+et[áa]ria|idos[oa]s?|crian[çc]as?|adolescentes?|rec[ée]m-nascid\w*|"
+    r"beb[êe]s?|gestantes?|gr[áa]vidas?|pu[ée]rperas?|mulheres|homens|"
+    r"sexo\s+(?:masculino|feminino)|masculino|feminino|escolaridade|"
+    r"ra[çc]a|cor\s+(?:branca|preta|parda|amarela)|ind[íi]gena\w*|vacinad[oa]s?"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+
 _RE_TEMPO_RELATIVO = re.compile(
     r"\b(ano\s+passado|[úu]ltimo\s+ano|m[êe]s\s+passado|neste\s+ano|"
     r"recentemente|ultimamente|este\s+ano\s+ou\s+o\s+anterior)\b",
     flags=re.IGNORECASE,
 )
 
-_MARCADORES_NEGACAO_JANELA = ("sem ", "não ", "nao ", "exceto ", "fora d", "menos ", "excluindo ")
+_RE_NEGACAO_JANELA = re.compile(
+    r"(?:^|\s)(?:sem|nao|exceto|fora\s+d[eoa]?|menos|excluindo)(?=\s|$)"
+)
 
 
 def _norm(texto: str) -> str:
@@ -105,7 +118,80 @@ def _coberto_por_escopo_fixo(span_texto: str, escopo_norm: str) -> bool:
 
 def _tem_negacao_antes(pergunta: str, inicio: int) -> bool:
     janela = _norm(pergunta[max(0, inicio - 25) : inicio])
-    return any(m in janela for m in _MARCADORES_NEGACAO_JANELA)
+    return bool(_RE_NEGACAO_JANELA.search(janela))
+
+
+def _normalizar_com_indices(texto: str) -> tuple[str, list[tuple[int, int]]]:
+    chars: list[str] = []
+    spans: list[tuple[int, int]] = []
+    ultimo_espaco = False
+    for idx, ch in enumerate(texto):
+        decomposed = unicodedata.normalize("NFKD", ch)
+        sem_marca = "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+        for c in sem_marca:
+            if c.isspace():
+                if not chars or ultimo_espaco:
+                    continue
+                chars.append(" ")
+                spans.append((idx, idx + 1))
+                ultimo_espaco = True
+            else:
+                chars.append(c)
+                spans.append((idx, idx + 1))
+                ultimo_espaco = False
+    if chars and chars[-1] == " ":
+        chars.pop()
+        spans.pop()
+    return "".join(chars), spans
+
+
+def _formas_canonicas_parametro(param: Parametro) -> list[tuple[str, Primitivo]]:
+    if not param.enum:
+        return []
+    pares: list[tuple[str, Primitivo]] = []
+    vistos: set[tuple[str, str]] = set()
+    for item in param.enum:
+        candidatos_texto: list[str] = []
+        if isinstance(item, str):
+            candidatos_texto.append(item)
+        if param.aliases:
+            candidatos_texto.extend(param.aliases.get(str(item), []))
+        for bruto in candidatos_texto:
+            norm_forma = _norm(bruto)
+            chave = (norm_forma, str(item))
+            if norm_forma and chave not in vistos:
+                vistos.add(chave)
+                pares.append((norm_forma, item))
+    pares.sort(key=lambda par: len(par[0]), reverse=True)
+    return pares
+
+
+def _encontrar_ocorrencias_parametro(
+    pergunta: str,
+    param: Parametro,
+) -> tuple[list[tuple[Primitivo, int, int]], list[str]]:
+    formas = _formas_canonicas_parametro(param)
+    if not formas:
+        return [], []
+    norm_txt, idx_map = _normalizar_com_indices(pergunta)
+    if not norm_txt:
+        return [], []
+    positivos: list[tuple[Primitivo, int, int]] = []
+    negados: list[str] = []
+    spans_ocupados: list[tuple[int, int]] = []
+    for forma_norm, valor in formas:
+        padrao = rf"(?<![a-z0-9]){re.escape(forma_norm)}(?![a-z0-9])"
+        for m in re.finditer(padrao, norm_txt):
+            orig_ini = idx_map[m.start()][0]
+            orig_fim = idx_map[m.end() - 1][1]
+            if any(_sobrepoe(orig_ini, orig_fim, o_ini, o_fim) for o_ini, o_fim in spans_ocupados):
+                continue
+            spans_ocupados.append((orig_ini, orig_fim))
+            if _tem_negacao_antes(pergunta, orig_ini):
+                negados.append(pergunta[orig_ini:orig_fim])
+            else:
+                positivos.append((valor, orig_ini, orig_fim))
+    return positivos, negados
 
 
 def _converter_numero(bruto: str, param: Parametro) -> Primitivo | None:
@@ -124,7 +210,9 @@ def _converter_numero(bruto: str, param: Parametro) -> Primitivo | None:
 def _converter_valor(texto: str, param: Parametro, pergunta: str, inicio: int, fim: int) -> Primitivo | None:
     bruto = texto.strip()
     if param.tipo in ("inteiro", "numero"):
-        return _converter_numero(bruto, param)
+        num = _converter_numero(bruto, param)
+        if num is not None or not param.aliases:
+            return num
     if param.tipo == "booleano":
         low = _norm(bruto)
         if low in ("true", "verdadeiro"):
@@ -139,8 +227,12 @@ def _converter_valor(texto: str, param: Parametro, pergunta: str, inicio: int, f
         return None
     if param.enum:
         bn = _norm(bruto)
-        for item in param.enum:
-            if isinstance(item, str) and (_norm(item) == bn or _norm(item) in bn):
+        formas = _formas_canonicas_parametro(param)
+        for forma_norm, item in formas:
+            if forma_norm == bn:
+                return item
+        for forma_norm, item in formas:
+            if re.search(rf"(?<![a-z0-9]){re.escape(forma_norm)}(?![a-z0-9])", bn):
                 return item
         return None
     return bruto or None
@@ -157,22 +249,35 @@ def _coletar_candidatos(
         nome = mapa_rotulo_param.get(sp.rotulo)
         if nome is None or nome not in op.parametros:
             continue
+        if _tem_negacao_antes(pergunta, sp.inicio):
+            continue
         val = _converter_valor(sp.texto, op.parametros[nome], pergunta, sp.inicio, sp.fim)
         if val is not None:
             candidatos[nome].append((val, sp.inicio, sp.fim))
 
     for nome, param in op.parametros.items():
+        if param.enum:
+            positivos, _ = _encontrar_ocorrencias_parametro(pergunta, param)
+            for val, ini, fim in positivos:
+                if not any(_sobrepoe(ini, fim, c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]):
+                    candidatos[nome].append((val, ini, fim))
+            continue
         if candidatos[nome]:
             continue
         if param.tipo == "booleano":
             for m in re.finditer(r"\b(true|false)\b", pergunta, flags=re.IGNORECASE):
-                candidatos[nome].append((m.group(1).lower() == "true", m.start(), m.end()))
-        elif param.tipo == "texto" and param.enum:
-            for item in param.enum:
-                if isinstance(item, str):
-                    m = re.search(rf"(?<!\w){re.escape(item)}(?!\w)", pergunta, flags=re.IGNORECASE)
-                    if m:
-                        candidatos[nome].append((item, m.start(), m.end()))
+                if not _tem_negacao_antes(pergunta, m.start()):
+                    candidatos[nome].append((m.group(1).lower() == "true", m.start(), m.end()))
+        elif param.tipo == "inteiro" and nome == "ano":
+            for m in re.finditer(r"\b(19\d{2}|20[0-3]\d)\b", pergunta):
+                if _tem_negacao_antes(pergunta, m.start()):
+                    continue
+                ano = int(m.group(0))
+                try:
+                    param.validar_valor(ano)
+                except ValueError:
+                    continue
+                candidatos[nome].append((ano, m.start(), m.end()))
     return candidatos
 
 
@@ -209,7 +314,8 @@ def extrair_argumentos_fechados(
         if len(distintos) >= 2:
             multiplicidade = True
         if not distintos:
-            faltantes.append(nome)
+            if param.obrigatorio:
+                faltantes.append(nome)
         else:
             args[nome] = distintos[0][0]
             spans_usados.append((distintos[0][1], distintos[0][2]))
@@ -234,6 +340,11 @@ def _coletar_restricoes(
                 restricoes.append(f"metrica_derivada:{m.group(0)}")
     for m in _RE_NEGACAO_EXPLICITA.finditer(pergunta):
         restricoes.append(f"negacao_explicita:{m.group(0)}")
+    for param in op.parametros.values():
+        if param.enum:
+            _, negados = _encontrar_ocorrencias_parametro(pergunta, param)
+            for trecho in negados:
+                restricoes.append(f"negacao:{trecho}")
 
     escopo_pos = escopo_positivo_operacao(op)
     for m in _RE_VARIAVEL_QUANTITATIVA_EXTRA.finditer(pergunta):
@@ -250,6 +361,15 @@ def _coletar_restricoes(
             continue
         if not _coberto_por_escopo_fixo(sp.texto, escopo_pos):
             restricoes.append(f"shadow:{sp.texto}")
+
+    shadows_ativos = [(sp.inicio, sp.fim) for sp in spans_shadow if sp.score >= score_shadow_min]
+    for m in _RE_RECORTE_DEMOGRAFICO.finditer(pergunta):
+        if any(_sobrepoe(m.start(), m.end(), u_ini, u_fim) for u_ini, u_fim in spans_usados):
+            continue
+        if any(_sobrepoe(m.start(), m.end(), s_ini, s_fim) for s_ini, s_fim in shadows_ativos):
+            continue
+        if not _coberto_por_escopo_fixo(m.group(0), escopo_pos):
+            restricoes.append(f"recorte_demografico:{m.group(0)}")
     return list(dict.fromkeys(restricoes))
 
 

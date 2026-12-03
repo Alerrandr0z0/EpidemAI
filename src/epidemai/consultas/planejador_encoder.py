@@ -11,6 +11,7 @@ from .catalogo import Catalogo, Operacao, Planejamento
 from .contratos import ExtratorSpans, SpanExtraido
 from .escopo import (
     SHADOW_LABELS_PADRAO,
+    _norm,
     avaliar_escopo_e_planejar,
     rotulos_para_operacao,
 )
@@ -23,6 +24,8 @@ class PareadorOperacao(Protocol):
 
 
 def _texto_operacao(op: Operacao) -> str:
+    if op.metricas_suportadas:
+        return f"{op.rotulo}. Métricas: {', '.join(op.metricas_suportadas)}. {op.descricao}"
     recorte_pos = re.split(
         r"\bsem\s+(?:recortes?|estratifica[çc][ãa]o|detalhe)\b",
         op.recorte_publico,
@@ -65,6 +68,7 @@ class _PareadorBekkoLazy:
                 p_norm,
             )
         )
+        p_ascii = _norm(pergunta)
         ajustados = []
         for sc, op in zip(scores, ops, strict=True):
             bonus = 0.0
@@ -74,6 +78,16 @@ class _PareadorBekkoLazy:
                 bonus = 0.15
             elif not tem_ano and not tem_acumulado and "ano" in op.parametros:
                 bonus = 0.08
+            matched_len = max(
+                (
+                    len(mn)
+                    for mn in (_norm(m) for m in op.metricas_suportadas)
+                    if mn and re.search(rf"(?<![a-z0-9]){re.escape(mn)}(?![a-z0-9])", p_ascii)
+                ),
+                default=0,
+            )
+            if matched_len:
+                bonus += 0.10 + 0.004 * min(30, matched_len)
             ajustados.append(sc + bonus)
         best_idx = max(range(len(ajustados)), key=ajustados.__getitem__)
         return ops[best_idx]
