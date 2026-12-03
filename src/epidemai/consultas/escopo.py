@@ -68,7 +68,8 @@ _RE_TEMPO_RELATIVO = re.compile(
 )
 
 _RE_NEGACAO_JANELA = re.compile(
-    r"(?:^|\s)(?:sem|nao|exceto|fora\s+d[eoa]?|menos|excluindo)(?=\s|$)"
+    r"(?:^|\s)(?:sem|nao|exceto|fora\s+d[eoa]?|menos|excluindo)"
+    r"(?:\s+(?:os?|as?|um|uma|d[eoa]s?))*$"
 )
 
 
@@ -166,10 +167,18 @@ def _formas_canonicas_parametro(param: Parametro) -> list[tuple[str, Primitivo]]
     return pares
 
 
+def _inicio_com_negacao(pergunta: str, orig_ini: int) -> int:
+    recorte = pergunta[max(0, orig_ini - 25) : orig_ini]
+    ultimo = orig_ini
+    for m in re.finditer(r"\b(?:sem|n[ãa]o|nao|exceto|menos|excluindo)\b", recorte, flags=re.IGNORECASE):
+        ultimo = max(0, orig_ini - 25) + m.start()
+    return ultimo
+
+
 def _encontrar_ocorrencias_parametro(
     pergunta: str,
     param: Parametro,
-) -> tuple[list[tuple[Primitivo, int, int]], list[str]]:
+) -> tuple[list[tuple[Primitivo, int, int]], list[tuple[Primitivo, int, int, str]]]:
     formas = _formas_canonicas_parametro(param)
     if not formas:
         return [], []
@@ -177,7 +186,7 @@ def _encontrar_ocorrencias_parametro(
     if not norm_txt:
         return [], []
     positivos: list[tuple[Primitivo, int, int]] = []
-    negados: list[str] = []
+    negados: list[tuple[Primitivo, int, int, str]] = []
     spans_ocupados: list[tuple[int, int]] = []
     for forma_norm, valor in formas:
         padrao = rf"(?<![a-z0-9]){re.escape(forma_norm)}(?![a-z0-9])"
@@ -188,7 +197,7 @@ def _encontrar_ocorrencias_parametro(
                 continue
             spans_ocupados.append((orig_ini, orig_fim))
             if _tem_negacao_antes(pergunta, orig_ini):
-                negados.append(pergunta[orig_ini:orig_fim])
+                negados.append((valor, _inicio_com_negacao(pergunta, orig_ini), orig_fim, pergunta[orig_ini:orig_fim]))
             else:
                 positivos.append((valor, orig_ini, orig_fim))
     return positivos, negados
@@ -238,6 +247,79 @@ def _converter_valor(texto: str, param: Parametro, pergunta: str, inicio: int, f
     return bruto or None
 
 
+def _preencher_limites_idade(
+    pergunta: str,
+    op: Operacao,
+    candidatos: dict[str, list[tuple[Primitivo, int, int]]],
+) -> None:
+    p_min = op.parametros.get("idade_min")
+    p_max = op.parametros.get("idade_max")
+    if (p_min is None or p_min.tipo != "inteiro") and (p_max is None or p_max.tipo != "inteiro"):
+        return
+
+    def _adicionar(nome: str, param: Parametro | None, valor: int, ini: int, fim: int) -> None:
+        if param is None or param.tipo != "inteiro" or _tem_negacao_antes(pergunta, ini):
+            return
+        try:
+            param.validar_valor(valor)
+        except ValueError:
+            return
+        if not any(_sobrepoe(ini, fim, c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]):
+            candidatos[nome].append((valor, ini, fim))
+
+    for m in re.finditer(
+        r"\b(?:(?:pessoas?|pacientes?)\s+)?(?:entre|de)\s+(\d{1,3})\s+(?:e|a)\s+(\d{1,3})\s+anos?\b",
+        pergunta,
+        flags=re.IGNORECASE,
+    ):
+        _adicionar("idade_min", p_min, int(m.group(1)), m.start(), m.end())
+        _adicionar("idade_max", p_max, int(m.group(2)), m.start(), m.end())
+
+    spans_min_exclusivos: list[tuple[int, int]] = []
+    spans_max_exclusivos: list[tuple[int, int]] = []
+
+    for m in re.finditer(
+        r"\b(?:(?:pessoas?|pacientes?)\s+)?(?:(?:acima|maiores?|mais|a\s+partir)\s+de\s+(\d{1,3})\s+anos?|(\d{1,3})\s*(?:anos?\s+ou\s+mais|\+\s*anos?))\b",
+        pergunta,
+        flags=re.IGNORECASE,
+    ):
+        val = int(m.group(1) or m.group(2))
+        spans_min_exclusivos.append((m.start(), m.end()))
+        _adicionar("idade_min", p_min, val, m.start(), m.end())
+
+    for m in re.finditer(
+        r"\b(?:(?:pessoas?|pacientes?)\s+)?(?:(abaixo|menores?|menos)\s+de\s+(\d{1,3})\s+anos?|at[ée]\s+(\d{1,3})\s+anos?|(\d{1,3})\s+anos?\s+ou\s+menos)\b",
+        pergunta,
+        flags=re.IGNORECASE,
+    ):
+        estrito = m.group(1) is not None
+        bruto_num = int(m.group(2) or m.group(3) or m.group(4))
+        val = max(0, bruto_num - 1) if estrito else bruto_num
+        spans_max_exclusivos.append((m.start(), m.end()))
+        _adicionar("idade_max", p_max, val, m.start(), m.end())
+
+    if spans_min_exclusivos and "idade_max" in candidatos:
+        candidatos["idade_max"] = [
+            it
+            for it in candidatos["idade_max"]
+            if not any(_sobrepoe(it[1], it[2], s_ini, s_fim) for s_ini, s_fim in spans_min_exclusivos)
+        ]
+    if spans_max_exclusivos and "idade_min" in candidatos:
+        candidatos["idade_min"] = [
+            it
+            for it in candidatos["idade_min"]
+            if not any(_sobrepoe(it[1], it[2], s_ini, s_fim) for s_ini, s_fim in spans_max_exclusivos)
+        ]
+
+    if p_min is not None and not candidatos["idade_min"]:
+        for m in re.finditer(r"\bidos[oa]s?\b", pergunta, flags=re.IGNORECASE):
+            _adicionar("idade_min", p_min, 60, m.start(), m.end())
+
+    if p_max is not None and not candidatos["idade_max"]:
+        for m in re.finditer(r"\bcrian[çc]as?\b", pergunta, flags=re.IGNORECASE):
+            _adicionar("idade_max", p_max, 11, m.start(), m.end())
+
+
 def _coletar_candidatos(
     pergunta: str,
     op: Operacao,
@@ -249,18 +331,26 @@ def _coletar_candidatos(
         nome = mapa_rotulo_param.get(sp.rotulo)
         if nome is None or nome not in op.parametros:
             continue
-        if _tem_negacao_antes(pergunta, sp.inicio):
+        param = op.parametros[nome]
+        eh_neg = _tem_negacao_antes(pergunta, sp.inicio)
+        if param.apenas_negacao != eh_neg:
             continue
-        val = _converter_valor(sp.texto, op.parametros[nome], pergunta, sp.inicio, sp.fim)
+        val = _converter_valor(sp.texto, param, pergunta, sp.inicio, sp.fim)
         if val is not None:
-            candidatos[nome].append((val, sp.inicio, sp.fim))
+            ini = _inicio_com_negacao(pergunta, sp.inicio) if param.apenas_negacao else sp.inicio
+            candidatos[nome].append((val, ini, sp.fim))
 
     for nome, param in op.parametros.items():
         if param.enum:
-            positivos, _ = _encontrar_ocorrencias_parametro(pergunta, param)
-            for val, ini, fim in positivos:
-                if not any(_sobrepoe(ini, fim, c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]):
-                    candidatos[nome].append((val, ini, fim))
+            positivos, negados = _encontrar_ocorrencias_parametro(pergunta, param)
+            if param.apenas_negacao:
+                for val, neg_ini, fim, _ in negados:
+                    if not any(_sobrepoe(neg_ini, fim, c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]):
+                        candidatos[nome].append((val, neg_ini, fim))
+            else:
+                for val, ini, fim in positivos:
+                    if not any(_sobrepoe(ini, fim, c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]):
+                        candidatos[nome].append((val, ini, fim))
             continue
         if candidatos[nome]:
             continue
@@ -278,6 +368,7 @@ def _coletar_candidatos(
                 except ValueError:
                     continue
                 candidatos[nome].append((ano, m.start(), m.end()))
+    _preencher_limites_idade(pergunta, op, candidatos)
     return candidatos
 
 
@@ -341,9 +432,11 @@ def _coletar_restricoes(
     for m in _RE_NEGACAO_EXPLICITA.finditer(pergunta):
         restricoes.append(f"negacao_explicita:{m.group(0)}")
     for param in op.parametros.values():
-        if param.enum:
+        if param.enum and not param.apenas_negacao:
             _, negados = _encontrar_ocorrencias_parametro(pergunta, param)
-            for trecho in negados:
+            for _, neg_ini, neg_fim, trecho in negados:
+                if any(_sobrepoe(neg_ini, neg_fim, u_ini, u_fim) for u_ini, u_fim in spans_usados):
+                    continue
                 restricoes.append(f"negacao:{trecho}")
 
     escopo_pos = escopo_positivo_operacao(op)

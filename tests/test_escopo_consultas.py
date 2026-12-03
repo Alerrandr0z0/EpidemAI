@@ -238,3 +238,80 @@ def test_verificar_consulta_pronta_distingue_filtros_e_acumulado_de_ambigua() ->
     assert srv.verificar_consulta_pronta("Quais casos no bairro Centro?") is True
     assert srv.verificar_consulta_pronta("Quantos casos acumulados de SRAG em Mossoró?") is True
     assert srv.verificar_consulta_pronta("Quantos casos de SRAG em Mossoró foram registrados?") is False
+
+
+def test_escopo_extrai_sem_sintoma_sexo_e_faixa_etaria_quando_suportados() -> None:
+    cat = Catalogo.model_validate(
+        {
+            "operacoes": [
+                {
+                    "id": "total_notificacoes",
+                    "descricao": "Total de notificações de SRAG.",
+                    "recorte_publico": "Mossoró; sem recortes por gestação ou raça/cor.",
+                    "url": "http://127.0.0.1:9999/summary",
+                    "parametros": {
+                        "ano": {"tipo": "inteiro", "nome_http": "years", "minimo": 2019, "maximo": 2030, "obrigatorio": False},
+                        "bairro": {"tipo": "texto", "nome_http": "bairros", "enum": ["CENTRO"], "obrigatorio": False},
+                        "sem_sintoma": {
+                            "tipo": "texto",
+                            "nome_http": "sem_sintomas",
+                            "enum": ["febre", "tosse"],
+                            "apenas_negacao": True,
+                            "obrigatorio": False,
+                        },
+                        "sexo": {
+                            "tipo": "texto",
+                            "nome_http": "sexo",
+                            "enum": ["F", "M"],
+                            "aliases": {"F": ["mulheres"], "M": ["homens"]},
+                            "obrigatorio": False,
+                        },
+                        "idade_min": {"tipo": "inteiro", "nome_http": "idade_min", "minimo": 0, "maximo": 130, "obrigatorio": False},
+                        "idade_max": {"tipo": "inteiro", "nome_http": "idade_max", "minimo": 0, "maximo": 130, "obrigatorio": False},
+                    },
+                    "campo_resultado": "total",
+                    "rotulo": "Notificações de SRAG",
+                    "unidade": "casos",
+                    "fonte": "SRAGBack",
+                    "escopo_fixo_aceito": ["casos", "pessoas"],
+                }
+            ]
+        }
+    )
+    op = cat.operacoes[0]
+
+    pl_neg = avaliar_escopo_e_planejar("Quantos casos sem febre em 2024?", cat, op, [], [], {})
+    assert pl_neg.acao == "consultar"
+    assert pl_neg.argumentos == {"ano": 2024, "sem_sintoma": "febre"}
+
+    pl_sexo = avaliar_escopo_e_planejar("Quantos casos em mulheres em 2024?", cat, op, [], [], {})
+    assert pl_sexo.acao == "consultar"
+    assert pl_sexo.argumentos == {"ano": 2024, "sexo": "F"}
+
+    _, mapa_idade = rotulos_para_operacao(op)
+    rot_min = next(k for k, v in mapa_idade.items() if v == "idade_min")
+    rot_max = next(k for k, v in mapa_idade.items() if v == "idade_max")
+    q_60 = "Quantos casos de pessoas acima de 60 anos no bairro Centro?"
+    pl_idade = avaliar_escopo_e_planejar(
+        q_60,
+        cat,
+        op,
+        [
+            SpanExtraido("60", rot_min, q_60.index("60"), q_60.index("60") + 2, 0.8),
+            SpanExtraido("60", rot_max, q_60.index("60"), q_60.index("60") + 2, 0.7),
+        ],
+        [],
+        mapa_idade,
+    )
+    assert pl_idade.acao == "consultar"
+    assert pl_idade.argumentos == {"bairro": "CENTRO", "idade_min": 60}
+
+    pl_gest = avaliar_escopo_e_planejar(
+        "Quantos casos em gestantes no bairro Centro?",
+        cat,
+        op,
+        [],
+        [],
+        {},
+    )
+    assert pl_gest.acao == "nao_suportado"

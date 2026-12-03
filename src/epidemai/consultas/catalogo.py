@@ -28,6 +28,7 @@ class Parametro(Fechado):
     tipo: Literal["inteiro", "texto", "numero", "booleano"]
     nome_http: str
     obrigatorio: bool = True
+    apenas_negacao: bool = False
     minimo: int | float | None = None
     maximo: int | float | None = None
     enum: list[Primitivo] | None = None
