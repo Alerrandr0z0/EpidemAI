@@ -1,0 +1,137 @@
+"""Avalia um checkpoint NLU em um split AnotacaoNLU (Spans F1, Arestas F1, Cadeia exata, 5 classes, R1)."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import torch
+from transformers import AutoConfig, AutoModel, AutoTokenizer
+
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU
+from epidemai.nlu.inferencia_nlu import inferir_lote_preparado
+from epidemai.nlu.modelo_nlu import ModeloNLU
+from epidemai.nlu.tokens_nlu import preparar_entrada
+from experiments.dataset_analitico.avaliacao_nlu_unificado import avaliar_pedidos
+
+
+def avaliar_split(
+    ckpt_path: Path,
+    modelo_dir: Path,
+    config_path: Path,
+    split_path: Path,
+    *,
+    tamanho_lote: int = 32,
+) -> dict[str, Any]:
+    cfg = json.loads(config_path.read_text(encoding="utf-8"))
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    enc_cfg = AutoConfig.from_pretrained(modelo_dir, local_files_only=True)
+    encoder = AutoModel.from_config(enc_cfg)
+    tokenizer = AutoTokenizer.from_pretrained(modelo_dir, local_files_only=True, use_fast=True)
+    modelo = ModeloNLU(
+        encoder,
+        versao_contrato=cfg.get("versao_contrato", "2.0.0"),
+        dimensao=encoder.config.hidden_size,
+        cabecas_v5=bool(cfg.get("cabecas_v5", False)),
+        cabecas_v6=bool(cfg.get("cabecas_v6", False)),
+        usar_crf=cfg.get("usar_crf"),
+    )
+    modelo.load_state_dict(ckpt["modelo"], strict=True)
+    dispositivo = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if dispositivo.type == "cpu":
+        modelo.float()
+    modelo.to(dispositivo).eval()
+    lim = LimiaresNLU.model_validate(ckpt["limiares"])
+
+    refs = [
+        AnotacaoNLU.model_validate(json.loads(ln))
+        for ln in split_path.read_text(encoding="utf-8").splitlines()
+        if ln.strip()
+    ]
+    entradas = [r.entrada for r in refs]
+    tokens = [
+        preparar_entrada(e, tokenizer, limite=cfg["limite"], orcamento_tokens=cfg["orcamento_tokens"])
+        for e in entradas
+    ]
+    with torch.inference_mode():
+        resultados = inferir_lote_preparado(
+            modelo,
+            entradas,
+            tokens,
+            lim,
+            decodificacao_dag=bool(cfg.get("decodificacao_dag", False)),
+            decodificacao_global_dag=bool(cfg.get("decodificacao_global_dag", False)),
+            absorver_spans_ponte=bool(cfg.get("absorver_spans_ponte", False)),
+            fallback_por_componente=bool(cfg.get("fallback_por_componente", False)),
+            tamanho_lote=tamanho_lote,
+        )
+    preds = [r[0] for r in resultados]
+    metricas = avaliar_pedidos(refs, preds)
+
+    # Recalls das 5 classes (1-comp + componentes) e R1 (executar -> documental em familia_id inedito)
+    matriz_1comp: dict[str, Counter[str]] = defaultdict(Counter)
+    r1_tot = 0
+    r1_doc = 0
+    for ref, pred in zip(refs, preds, strict=True):
+        if len(ref.componentes) == 1:
+            esp = ref.componentes[0].decisao
+            if pred.esclarecimento is not None or not pred.componentes:
+                obt = "absteve"
+            elif len(pred.componentes) > 1:
+                obt = "multi"
+            else:
+                obt = pred.componentes[0].decisao
+            matriz_1comp[esp][obt] += 1
+            if "inedito" in ref.familia_id:
+                r1_tot += 1
+                if obt == "documental":
+                    r1_doc += 1
+
+    recalls_5 = {}
+    for cls in ("executar", "clarificar", "fora_escopo", "nao_respondível", "documental"):
+        tot = sum(matriz_1comp[cls].values())
+        recalls_5[cls] = round(100.0 * matriz_1comp[cls].get(cls, 0) / tot, 2) if tot else 0.0
+
+    can = metricas["canonico"]
+    return {
+        "n": len(refs),
+        "sha256_ckpt": hashlib.sha256(ckpt_path.read_bytes()).hexdigest(),
+        "sha256_config": hashlib.sha256(config_path.read_bytes()).hexdigest(),
+        "sha256_split": hashlib.sha256(split_path.read_bytes()).hexdigest(),
+        "spans_f1_pct": round(100.0 * float(can["spans"]["f1"]), 2),
+        "arestas_f1_pct": round(100.0 * float(can["arestas"]["f1"]), 2),
+        "cadeia_exata_pct": round(100.0 * float(can["cadeia_exata"]["taxa"]), 2),
+        "cadeia_tolerante_pct": round(100.0 * float(metricas["cadeia_tolerante"]["taxa"]), 2),
+        "recalls_5_classes_pct": recalls_5,
+        "r1_inedito_para_documental": {
+            "contagem": r1_doc,
+            "total": r1_tot,
+            "taxa_pct": round(100.0 * r1_doc / r1_tot, 2) if r1_tot else 0.0,
+        },
+        "matriz_1comp": {k: dict(v) for k, v in sorted(matriz_1comp.items())},
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Avalia checkpoint NLU em split AnotacaoNLU.")
+    parser.add_argument("--ckpt", type=Path, required=True)
+    parser.add_argument("--modelo-dir", type=Path, required=True)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--split", type=Path, required=True)
+    parser.add_argument("--saida", type=Path, default=None)
+    args = parser.parse_args()
+
+    res = avaliar_split(args.ckpt, args.modelo_dir, args.config, args.split)
+    if args.saida is not None:
+        args.saida.write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

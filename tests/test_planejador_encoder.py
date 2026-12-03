@@ -87,3 +87,45 @@ def test_servico_consultas_com_planejador_encoder_zero_llm() -> None:
     r_vazio = servico_vazio.responder_analitico(p_ok, [])
     assert r_vazio["rota"] == "NAO_RESPONDIVEL"
     assert r_vazio["motivo"] == "catalog_empty"
+
+
+def test_verificar_fora_catalogo_ignora_slot_valido_do_catalogo() -> None:
+    cat = Catalogo.model_validate(
+        {
+            "operacoes": [
+                {
+                    "id": "dengue_uf",
+                    "descricao": "Casos de dengue por UF e ano.",
+                    "recorte_publico": "Casos notificados de dengue por UF e ano.",
+                    "url": "http://127.0.0.1:9999/dengue",
+                    "parametros": {
+                        "uf": {"tipo": "texto", "nome_http": "uf"},
+                        "ano": {"tipo": "inteiro", "nome_http": "ano", "minimo": 2019, "maximo": 2025},
+                    },
+                    "campo_resultado": "total",
+                    "rotulo": "Casos de dengue",
+                    "unidade": "casos",
+                    "fonte": "Painel Dengue",
+                }
+            ]
+        }
+    )
+    _, mapa = rotulos_para_operacao(cat.operacoes[0])
+    rot_uf = next(k for k, v in mapa.items() if v == "uf")
+    p_faltante = "Me mostra os casos de dengue no RN."
+    p_fora = "Me mostra os casos de dengue em gestantes no RN."
+    extrator = _ExtratorFake(
+        {
+            p_faltante: [
+                SpanExtraido("RN", rot_uf, p_faltante.index("RN"), p_faltante.index("RN") + 2, 0.95),
+                SpanExtraido("RN", "localidade_ou_uf", p_faltante.index("RN"), p_faltante.index("RN") + 2, 0.90),
+            ],
+            p_fora: [
+                SpanExtraido("RN", rot_uf, p_fora.index("RN"), p_fora.index("RN") + 2, 0.95),
+                SpanExtraido("gestantes", "filtro_demografico", p_fora.index("gestantes"), p_fora.index("gestantes") + 9, 0.90),
+            ],
+        }
+    )
+    planejador = PlanejadorEncoder(cat, pareador=_PareadorFake(), extrator=extrator)
+    assert planejador.verificar_fora_catalogo(p_faltante) == ()
+    assert planejador.verificar_fora_catalogo(p_fora) == ("shadow:gestantes",)

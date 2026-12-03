@@ -25,6 +25,11 @@ MODELOS = {
         "revisao": "db73446f89c96044863ea05a39f680524b84bccb",
         "local_dir": Path("/content/modelo_norberto"),
     },
+    "debertinha": {
+        "repo": "sagui-nlp/debertinha-ptbr-xsmall",
+        "revisao": "f15ef7e1998ba249d1ec5e52a70a59903f984baa",
+        "local_dir": Path("/content/modelo_debertinha"),
+    },
 }
 
 
@@ -261,10 +266,20 @@ def _validar_transferencia(manifestos: dict[str, Path]) -> Path:
     return esperado
 
 
-def _caminhos_braco(local: Path, drive: Path, braco: str, seed: int) -> tuple[Path, Path]:
+def _caminhos_braco(
+    local: Path,
+    drive: Path,
+    braco: str,
+    seed: int,
+    *,
+    modelo: str = "norberto",
+) -> tuple[Path, Path]:
     if braco not in ("controle", "candidata"):
         raise ValueError("braço inválido")
-    nome = f"cb_{braco}_s{seed}"
+    if modelo not in MODELOS:
+        raise ValueError("modelo inválido")
+    prefixo = "cb" if modelo == "norberto" else f"cb_{modelo}"
+    nome = f"{prefixo}_{braco}_s{seed}"
     return local / nome, drive / nome
 
 
@@ -334,7 +349,7 @@ def main() -> int:
         "/content/drive/MyDrive/epidemai/caminho-b/etapa5",
     ))
     saida_dir, drive_dir = _caminhos_braco(
-        Path("/content/resultados_cb"), drive_raiz, args.braco, args.seed,
+        Path("/content/resultados_cb"), drive_raiz, args.braco, args.seed, modelo=args.modelo,
     )
     _validar_drive(Path("/content/drive"), drive_dir)
     if not args.retomar and any(drive_dir.iterdir()):
@@ -368,6 +383,7 @@ def main() -> int:
     cfg = json.loads((trab_dir / "config_cb.json").read_text(encoding="utf-8"))
     cfg["modelo"] = str(spec["repo"])
     cfg["revisao"] = str(spec["revisao"])
+    cfg["revisao_tokenizer"] = str(spec["revisao"])
     cfg["semente"] = args.seed
     cfg_path = trab_dir / f"config_cb_{args.modelo}_s{args.seed}.json"
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")

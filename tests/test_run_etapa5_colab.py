@@ -186,10 +186,15 @@ def test_manifesto_transferencia_nao_substitui_dev_de_epoca(tmp_path):
         runner["_resolver_manifestos_etapa5"](tmp_path)
 
 
-def test_runner_etapa5_nao_oferece_modelos_fora_do_norberto():
+def test_runner_etapa5_suporta_norberto_e_debertinha():
     runner = carregar_runner()
 
-    assert tuple(runner["MODELOS"]) == ("norberto",)
+    assert tuple(runner["MODELOS"]) == ("norberto", "debertinha")
+    c_nor = runner["_caminhos_braco"](Path("/l"), Path("/d"), "candidata", 42, modelo="norberto")
+    c_deb = runner["_caminhos_braco"](Path("/l"), Path("/d"), "candidata", 42, modelo="debertinha")
+    assert c_nor[0].name == "cb_candidata_s42"
+    assert c_deb[0].name == "cb_debertinha_candidata_s42"
+    assert c_nor[0] != c_deb[0] and c_nor[1] != c_deb[1]
 
 
 def test_caminhos_do_par_isolam_controle_e_candidata(tmp_path):

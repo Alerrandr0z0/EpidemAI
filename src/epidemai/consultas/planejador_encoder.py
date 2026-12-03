@@ -12,7 +12,6 @@ from .contratos import ExtratorSpans, SpanExtraido
 from .escopo import (
     SHADOW_LABELS_PADRAO,
     avaliar_escopo_e_planejar,
-    detectar_restricao_fora_catalogo,
     rotulos_para_operacao,
 )
 
@@ -149,9 +148,7 @@ class PlanejadorEncoder:
         """Guarda leve para distinguir clarificação legítima de variável fora do catálogo."""
         if not self.catalogo.operacoes:
             return ()
-        shadow_vals = list(SHADOW_LABELS_PADRAO.values())
-        with self._lock:
-            spans = self._extrator.extrair(pergunta, shadow_vals)
-        return detectar_restricao_fora_catalogo(
-            pergunta, self.catalogo, spans, score_min=self._score_shadow_min
-        )
+        plano = self.planejar(pergunta, [])
+        if plano.acao == "nao_suportado":
+            return tuple(plano.restricoes_nao_mapeadas)
+        return ()

@@ -124,3 +124,35 @@ def test_gerador_nao_sobrescreve_dados_existentes(tmp_path, monkeypatch):
     with pytest.raises(FileExistsError):
         gerador.main()
     assert existente.read_text(encoding="utf-8") == "dados preservados"
+
+
+def test_adicionais_nao_corrompem_documental_ou_fora_escopo_com_ano():
+    import re
+
+    itens = _gerar_adicionais_treino()
+    for item in itens:
+        q = item.entrada.pergunta
+        if item.familia_id == "trn_clar":
+            assert not re.search(r"\b20\d{2}\b", q)
+        if item.familia_id.startswith("trn_contr_") and item.componentes[0].decisao == "documental":
+            assert "no ano de" not in q
+        if item.familia_id == "trn_fe_clin_db":
+            assert "no ano de" not in q
+
+
+def test_dev_transferencia_b_passa_preflight_e_nao_sobrepoe_variaveis_contrastivas():
+    from experiments.nlu_caminho_b.gerar_dados_etapa5 import _gerar_dev_transferencia_b
+
+    dev = _gerar_dev_transferencia_b()
+    dev_dicts = [item.model_dump() for item in dev]
+    assert verificar_dados([], dev_dicts) == []
+    ineditos = [item for item in dev if item.familia_id == "dev_b_exec_inedito"]
+    assert len(ineditos) == 40
+    termos_contrastivos = (
+        "custo hospitalar", "diária hospitalar", "tempo mediano de espera", "triagem",
+        "leitos uti", "leitos clinicos", "rt-pcr", "exceto obitos", "sem obitos",
+        "letalidade", "sequela neurologica", "reinternac", "escolaridade",
+    )
+    for item in ineditos:
+        q = item.entrada.pergunta.lower()
+        assert not any(t in q for t in termos_contrastivos), f"Sobreposição em {item.id}: {q}"

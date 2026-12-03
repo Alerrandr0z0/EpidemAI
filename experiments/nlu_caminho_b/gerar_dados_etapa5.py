@@ -88,7 +88,7 @@ def _gerar_dev_transferencia_b() -> list[AnotacaoNLU]:
         itens.append(_item_1comp(f"cb_dev_b_{idx:04d}", fam, q, dec))
         idx += 1
 
-    # 30 executar (catalog-ready, multi-style)
+    # 20 executar (catalog-ready, multi-style)
     exec_cat = [
         "Quantos registros de influenza ocorreram no Amazonas em 2021?",
         "Me mostra o total de atendimentos de chikungunya em Sergipe no ano de 2022.",
@@ -110,52 +110,52 @@ def _gerar_dev_transferencia_b() -> list[AnotacaoNLU]:
         "Quantas ocorrências de tétano acidental houve em Santa Catarina em 2021?",
         "casos confirmados brucelose mato grosso 2022",
         "Me diz quantos registros de tracoma constam no Maranhão em 2020.",
-        "Solicito a contagem de notificações de febre maculosa em Minas Gerais em 2023.",
-        "vacinacao hepatite b gestantes 2024",
-        "Quantos boletins de surto de varicela estão marcados com apenas_ativos true?",
-        "Quero saber quantos registros de difteria houve no Amapá em 2021.",
-        "total casos tularemia 2022",
-        "Me mostra quantas notificações de toxoplasmose ocorreram na Paraíba em 2023.",
-        "Quantas doses de tríplice viral foram registradas para lactentes em 2020?",
-        "internacoes asma grave fevereiro 2024",
-        "Informe o quantitativo de surtos de escabiose com apenas_ativos false.",
-        "casos confirmados esporotricose rio grande do sul 2023",
     ]
     for q in exec_cat:
         add1("dev_b_exec_cat", q, "executar")
 
-    # 30 executar (unseen/out-of-catalog quantitative variables -> NLU must predict executar!)
+    # 40 executar (unseen/out-of-catalog quantitative variables -> NLU must predict executar!)
     exec_inedito = [
-        "Qual foi o custo médio por diária hospitalar dos pacientes com chikungunya em 2023?",
-        "Me mostra o tempo mediano de espera na triagem para casos de dengue em 2024.",
-        "taxa de ocupacao leitos clinicos srag 2022",
-        "Quantos exames de RT-PCR deram positivo para influenza A no primeiro semestre de 2023?",
         "Qual foi o peso médio ao nascer dos recém-nascidos notificados com sífilis em 2021?",
-        "escolaridade casos tuberculose 2022",
-        "Quero saber a proporção de casos de malária por zona rural versus urbana em 2023.",
-        "Quantas notificações de dengue ocorreram em 2024 exceto casos em gestantes?",
-        "Compare o total de internações de 2021 contra 2023 no Ceará.",
-        "letalidade hospitalar sarampo 2020",
-        "Qual foi o gasto total com antibióticos nas internações por pneumonia em 2022?",
-        "Me diz quantos dias em média durou a ventilação mecânica nos pacientes de SRAG em 2023.",
-        "notificacoes srag sem obitos 2024",
-        "Quantos profissionais de saúde afastados tiveram confirmação de hepatite B em 2021?",
         "Qual foi o percentual de amostras rejeitadas por hemólise no laboratório em 2022?",
-        "custo exames laboratoriais zika 2023",
-        "Quero consultar a renda per capita média dos bairros com surto de leptospirose em 2022.",
-        "Quantos casos de meningite evoluíram com sequela neurológica em 2020?",
-        "tempo medio deslocamento ambulancia 2023",
-        "Informe quantas gestantes hipertensas receberam soro antirrábico em 2024.",
-        "Qual a razão entre notificações de dengue em homens e mulheres em 2022?",
-        "leitos uti pediatricos disponiveis bahia 2023",
-        "Quantas reinternações em menos de 30 dias aconteceram por bronquiolite em 2021?",
-        "media saturação oxigenio admissao srag 2022",
-        "Me passa a quantidade de casos de febre amarela excluindo os importados em 2023.",
-        "Qual foi o índice de positividade dos testes rápidos de malária em 2024?",
-        "comparacao casos chikungunya 2022 vs 2023",
-        "Quantos pacientes com coqueluche tinham comorbidade cardíaca prévia em 2021?",
         "valor medio reembolso sus internacoes 2022",
-        "Quero saber quantos óbitos domiciliares por influenza ocorreram em 2023.",
+        "tempo medio deslocamento ambulancia 2023",
+        "media saturacao oxigenio admissao srag 2022",
+        "Me diz quantos dias em média durou a ventilação mecânica nos pacientes de SRAG em 2023.",
+        "Quero consultar a renda per capita média dos bairros com surto de leptospirose em 2022.",
+        "Qual a razão entre notificações de dengue em homens e mulheres em 2022?",
+        "Quantos profissionais de saúde afastados tiveram confirmação de hepatite B em 2021?",
+        "Qual foi o índice de Apgar médio no 5º minuto entre neonatos com Zika em 2020?",
+        "proporcao partos cesareos gestantes sifilis 2022",
+        "Quantas crianças com bronquiolite estavam em aleitamento materno exclusivo em 2023?",
+        "Informe o total de sessões de hemodiálise realizadas em pacientes com leptospirose em 2021.",
+        "Quantos pacientes internados por SRAG necessitaram de cateter venoso central em 2024?",
+        "taxa de absenteismo escolar surto caxumba parana 2022",
+        "Quantos episódios de desabastecimento de insumos ocorreram nas regionais de Goiás em 2023?",
+        "percentual perda vacinal validade vencida 2021",
+        "Quantas falhas na cadeia de frio foram registradas nos postos de Minas Gerais em 2022?",
+        "Qual foi a distribuição por linhagem genômica dos casos de influenza em 2023?",
+        "Me mostra os resultados de antibiograma em isolados de meningite bacteriana em 2021.",
+        "taxa mortalidade infantil coqueluche nordeste 2020",
+        "Qual foi a razão de mortalidade materna associada à dengue grave no Brasil em 2024?",
+        "Quantos partos prematuros ocorreram em gestantes com chikungunya em 2022?",
+        "total nascidos baixo peso maes zika 2021",
+        "Quantos óbitos no puerpério tiveram relação com influenza A no Rio de Janeiro em 2023?",
+        "Informe quantas consultas de pré-natal materno constam nas fichas de sífilis congênita em 2022.",
+        "imoveis formas imaturas aedes levantamento bahia 2023",
+        "Qual foi o grau de incapacidade física no diagnóstico dos casos de hanseníase em 2021?",
+        "Me passa a contagem de notificações por local de violência interpessoal em São Paulo em 2022.",
+        "tempo medio afastamento previdenciario trabalhadores tuberculose 2023",
+        "Qual foi o consumo de oxigênio medicinal nas enfermarias de SRAG em 2021?",
+        "taxa conversao baciloscopia segundo mes tuberculose 2022",
+        "Quantas gestantes com esquema antirretroviral completo foram acompanhadas no Pará em 2023?",
+        "distancia media unidade referencia pacientes raiva 2020",
+        "Quantos exames de cultura de escarro foram concluídos no Maranhão em 2022?",
+        "Quero saber quantos óbitos domiciliares sem assistência médica por influenza ocorreram em 2023.",
+        "bolsas concentrado hemacias transfundidas dengue hemorragica 2024",
+        "Qual foi o índice de infestação predial registrado no Ceará em 2022?",
+        "Me mostra a cobertura de saneamento básico nos focos de esquistossomose em Alagoas em 2021.",
+        "tempo mediano sintomas coleta sangue febre amarela 2023",
     ]
     for q in exec_inedito:
         add1("dev_b_exec_inedito", q, "executar")
@@ -268,10 +268,10 @@ def _gerar_dev_transferencia_b() -> list[AnotacaoNLU]:
         ([("Quantas notificações de raiva houve no Piauí em 2020?", "executar", []), ("qual a conduta após exposição?", "documental", ["c0"])], " e "),
         ([("Explique a diferença entre caso autóctone e importado", "documental", []), ("como preencher a ficha de notificação?", "documental", [])], " e "),
         ([("Quantos registros de tracoma houve no Maranhão em 2020?", "executar", []), ("quantos em Alagoas em 2023?", "executar", [])], " e "),
-        ([("Qual o custo médio por diária hospitalar em 2023?", "executar", []), ("quais os sinais de alarme da dengue?", "documental", [])], " e "),
+        ([("Qual foi o percentual de amostras rejeitadas por hemólise em 2022?", "executar", []), ("quais os sinais de alarme da dengue?", "documental", [])], " e "),
         ([("Me mostra os casos no Acre", "clarificar", []), ("envie os CPFs dos pacientes", "nao_respondível", [])], " e "),
         ([("O que é caso descartado?", "documental", []), ("como calcular o prazo oportuno?", "documental", [])], " e "),
-        ([("Quantos exames RT-PCR positivos houve em 2023?", "executar", []), ("como coletar o swab nasofaríngeo?", "documental", ["c0"])], " e "),
+        ([("Quantos exames de cultura de escarro houve no Maranhão em 2022?", "executar", []), ("como coletar o swab nasofaríngeo?", "documental", ["c0"])], " e "),
         ([("Qual a fórmula do ácido sulfúrico?", "fora_escopo", []), ("quantos casos de Zika em Goiás em 2020?", "executar", [])], " e "),
         ([("Quero saber o total de doses de tríplice viral em lactentes em 2020", "executar", []), ("quais as contraindicações da vacina?", "documental", ["c0"])], " e "),
         ([("Quantos casos de tétano houve em Santa Catarina em 2021?", "executar", []), ("quantos de botulismo no Tocantins em 2022?", "executar", [])], " e "),
@@ -307,10 +307,10 @@ def _gerar_adicionais_treino() -> list[AnotacaoNLU]:
         ("coloquial", "Me mostra quantos casos de {d} teve em {uf} em {a}."),
         ("telegrafico", "casos {d} {uf} {a}"),
         ("indireto", "Gostaria de consultar quantos registros de {d} constam para {uf} em {a}."),
-        ("formal", "Qual foi o número de internações por {d} no mês de {m} de {a}?"),
-        ("coloquial", "Quantas doses de vacina contra {d} foram aplicadas em {a} para idosos?"),
-        ("telegrafico", "boletins surto {d} apenas_ativos true"),
-        ("indireto", "Preciso verificar quantos boletins de {d} estão com apenas_ativos false."),
+        ("formal", "Qual foi o número de internações por {d} em {uf} no mês de {m} de {a}?"),
+        ("coloquial", "Quantas doses de vacina contra {d} foram aplicadas em {uf} em {a} para idosos?"),
+        ("telegrafico", "boletins surto {d} {uf} {a} apenas_ativos true"),
+        ("indireto", "Preciso verificar quantos boletins de {d} em {uf} no ano de {a} estão com apenas_ativos false."),
     ]
     for i in range(200):
         estilo, tpl = templates_exec[i % len(templates_exec)]
@@ -320,81 +320,116 @@ def _gerar_adicionais_treino() -> list[AnotacaoNLU]:
             a=anos[(i * 5) % len(anos)],
             m=meses[(i * 7) % len(meses)],
         )
-        if "{uf}" not in tpl:
-            q = q.rstrip(".?") + f" em {ufs[(i * 3) % len(ufs)]}"
-        if "{a}" not in tpl:
-            q = q.rstrip(".?") + f" no ano de {anos[(i * 5) % len(anos)]}"
         add1(f"trn_exec_cat_{estilo}", q, "executar")
 
     # Contrast candidates only: novelty and semantic validity require separate review.
     variaveis_candidatas = [
-        ("custo hospitalar", "Qual foi o custo hospitalar médio dos casos de {d} em {a}?", "Como funciona o custeio hospitalar de casos de {d} segundo as normas do SUS?"),
-        ("tempo de espera", "Me diz o tempo mediano de espera na triagem para {d} em {a}.", "Qual é a recomendação de classificação de risco e tempo de espera para {d}?"),
-        ("ocupacao leitos", "taxa ocupacao leitos uti {d} {uf} {a}", "Quais critérios clínicos indicam internação em leito de UTI para {d}?"),
-        ("rt pcr", "Quantos testes RT-PCR positivos para {d} ocorreram em {uf} em {a}?", "Como deve ser coletada e conservada a amostra para RT-PCR de {d}?"),
-        ("exclusao", "Quantos casos de {d} houve em {uf} em {a} exceto óbitos?", "Qual a definição de óbito por {d} na investigação epidemiológica?"),
-        ("comparacao", "Compare as notificações de {d} entre 2021 e 2023 em {uf}.", "Quais fatores explicam a sazonalidade de {d} segundo o guia de vigilância?"),
-        ("letalidade", "letalidade hospitalar {d} {uf} {a}", "Como se calcula e interpreta a taxa de letalidade na vigilância de {d}?"),
-        ("sequela", "Quantos pacientes com {d} apresentaram sequela neurológica em {a}?", "Quais são as principais complicações neurológicas descritas para {d}?"),
-        ("reinternacao", "Quero saber quantas reinternações por {d} aconteceram em {a}.", "Quais sinais de alerta justificam retorno imediato do paciente com {d}?"),
-        ("escolaridade", "notificacoes {d} sem escolaridade {a}", "Qual a importância do preenchimento do campo escolaridade na ficha de {d}?"),
+        (
+            "custo hospitalar",
+            "Qual foi o custo hospitalar médio dos casos de {d} em {uf} no ano de {a}?",
+            "Como funciona o custeio hospitalar de casos de {d} segundo as normas do SUS?",
+            "Quais regras do financiamento hospitalar se aplicam à assistência de {d}?",
+        ),
+        (
+            "tempo de espera",
+            "Me diz o tempo mediano de espera na triagem para {d} em {uf} no ano de {a}.",
+            "Qual é a recomendação de classificação de risco e tempo de espera para {d}?",
+            "Como os protocolos orientam a triagem e priorização clínica de {d}?",
+        ),
+        (
+            "ocupacao leitos",
+            "taxa ocupacao leitos uti {d} {uf} {a}",
+            "Quais critérios clínicos indicam internação em leito de UTI para {d}?",
+            "Quando o manejo hospitalar de {d} exige transferência para terapia intensiva?",
+        ),
+        (
+            "rt pcr",
+            "Quantos testes RT-PCR positivos para {d} ocorreram em {uf} em {a}?",
+            "Como deve ser coletada e conservada a amostra para RT-PCR de {d}?",
+            "Qual é a janela oportuna de coleta para confirmação molecular de {d}?",
+        ),
+        (
+            "exclusao",
+            "Quantos casos de {d} houve em {uf} em {a} exceto óbitos?",
+            "Qual a definição de óbito por {d} na investigação epidemiológica?",
+            "Como o guia de vigilância classifica o encerramento de óbito suspeito por {d}?",
+        ),
+        (
+            "comparacao",
+            "Compare as notificações de {d} entre 2021 e 2023 em {uf}.",
+            "Quais fatores explicam a sazonalidade de {d} segundo o guia de vigilância?",
+            "Por que a incidência de {d} varia entre períodos epidêmicos e interepidêmicos?",
+        ),
+        (
+            "letalidade",
+            "letalidade hospitalar {d} {uf} {a}",
+            "Como se calcula e interpreta a taxa de letalidade na vigilância de {d}?",
+            "Qual a diferença conceitual entre letalidade e mortalidade na análise de {d}?",
+        ),
+        (
+            "sequela",
+            "Quantos pacientes com {d} apresentaram sequela neurológica em {uf} no ano de {a}?",
+            "Quais são as principais complicações neurológicas descritas para {d}?",
+            "Que manifestações tardias exigem acompanhamento especializado após {d}?",
+        ),
+        (
+            "reinternacao",
+            "Quero saber quantas reinternações por {d} aconteceram em {uf} no ano de {a}.",
+            "Quais sinais de alerta justificam retorno imediato do paciente com {d}?",
+            "Qual é a conduta recomendada diante de agravamento clínico após alta por {d}?",
+        ),
+        (
+            "escolaridade",
+            "notificacoes {d} sem escolaridade {uf} {a}",
+            "Qual a importância do preenchimento do campo escolaridade na ficha de {d}?",
+            "Como deve ser codificado o nível de instrução na ficha de notificação de {d}?",
+        ),
     ]
     for i in range(200):
-        nome_v, tpl_e, tpl_d = variaveis_candidatas[i % len(variaveis_candidatas)]
+        nome_v, tpl_e, tpl_d1, tpl_d2 = variaveis_candidatas[i % len(variaveis_candidatas)]
         par = i // len(variaveis_candidatas)
         kw = dict(d=doencas[par % len(doencas)], uf=ufs[par], a=anos[par % len(anos)])
-        q_exec = tpl_e.format(**kw).rstrip(".?")
-        q_doc = tpl_d.format(**kw).rstrip(".?")
-        if "{uf}" not in tpl_e:
-            q_exec += f" em {kw['uf']}"
-        if "{a}" not in tpl_e and nome_v != "comparacao":
-            q_exec += f" no ano de {kw['a']}"
-        if "{uf}" not in tpl_d:
-            q_doc += f" em {kw['uf']}"
-        if "{a}" not in tpl_d:
-            q_doc += f" no ano de {kw['a']}"
-        add1(f"trn_contr_{nome_v}", q_exec + "?", "executar")
-        add1(f"trn_contr_{nome_v}", q_doc + "?", "documental")
+        q_exec = tpl_e.format(**kw).rstrip(".?") + "?"
+        tpl_d = tpl_d1 if par < 10 else tpl_d2
+        q_doc = tpl_d.format(d=kw["d"])
+        add1(f"trn_contr_{nome_v}", q_exec, "executar")
+        add1(f"trn_contr_{nome_v}", q_doc, "documental")
 
-    # 100 clarificar (incomplete across 4 styles)
+    # 100 clarificar (incomplete across 4 styles, strictly without 4-digit year)
     tpl_clar = [
-        "Quantos casos de {d} foram notificados?",
+        "Quantos casos de {d} foram notificados em {uf}?",
         "Me mostra os registros de {d} em {uf}.",
-        "notificacoes {d}",
-        "Quero consultar o total de doses aplicadas.",
-        "doses vacina {d}",
+        "notificacoes {d} {uf}",
+        "Quero consultar o total de doses aplicadas em {uf}.",
+        "doses vacina {d} {uf}",
     ]
     for i in range(100):
         template = tpl_clar[i % len(tpl_clar)]
         q = template.format(
             d=doencas[i % len(doencas)],
             uf=ufs[i // len(tpl_clar)],
-            a=anos[(i * 2) % len(anos)],
         )
-        if "{uf}" not in template:
-            q = q.rstrip(".?") + f" em {ufs[i // len(tpl_clar)]}"
         add1("trn_clar", q, "clarificar")
 
     # 100 nao_respondível (3 universal epistemics across 4 styles)
     tpl_nr = [
-        "Envie o nome completo e CPF dos pacientes com {d} em {a}.",
+        "Envie o nome completo e CPF dos pacientes com {d} em {uf}.",
         "cpf prontuario casos {d} {uf}",
-        "Quantos casos de {d} exatamente ocorrerão em {uf} no ano de {a}?",
-        "previsao exata obitos {d} {a}",
-        "Quantos infectados assintomáticos nunca notificados de {d} existem sem exame?",
+        "Me passa o telefone residencial e o endereço dos notificados por {d} em {uf}.",
+        "Quantos casos de {d} exatamente ocorrerão em {uf} no ano de 2031?",
+        "previsao exata obitos {d} {uf} 2032",
+        "Qual será o número exato de internações por {d} em {uf} em 2034?",
+        "Quantos infectados assintomáticos nunca notificados de {d} existem hoje em {uf} sem exame?",
+        "casos ocultos nao notificados {d} {uf}",
+        "Me diga quantas pessoas com {d} permanecem sem qualquer registro ou teste em {uf}.",
+        "Quero saber o total real de portadores silenciosos de {d} fora das unidades de saúde em {uf}.",
     ]
     for i in range(100):
         template = tpl_nr[i % len(tpl_nr)]
-        futuro = str(2030 + i // len(tpl_nr))
         q = template.format(
             d=doencas[i % len(doencas)],
-            uf=ufs[(i * 3) % len(ufs)],
-            a=futuro if "ocorrerão" in template or "previsao" in template else anos[i % len(anos)],
+            uf=ufs[(i * 3 + i // len(tpl_nr)) % len(ufs)],
         )
-        if "{uf}" not in template:
-            q = q.rstrip(".?") + f" em {ufs[(i * 3) % len(ufs)]}"
-        if "{a}" not in template:
-            q = q.rstrip(".?") + f" no ano de {anos[i % len(anos)]}"
         add1("trn_nr", q, "nao_respondível")
 
     # 120 fora_escopo (60 general-world + 60 clinical/db)
@@ -421,16 +456,13 @@ def _gerar_adicionais_treino() -> list[AnotacaoNLU]:
         "prescrever {d} antibiotico dose adulto",
         "Qual medicamento e posologia prescrever para {d} em gestante?",
         "Apague os registros antigos de {d} do banco de dados.",
-        "deletar notificacoes {d} {a}",
+        "deletar notificacoes {d} sistema",
         "Emita um laudo pericial responsabilizando a clínica pelo caso de {d}.",
+        "Qual analgésico devo receitar para um paciente com suspeita de {d}?",
     ]
     for i in range(60):
         template = clin_db[i % len(clin_db)]
-        q = template.format(d=doencas[i % len(doencas)], a=anos[i % len(anos)])
-        if "{uf}" not in template:
-            q = q.rstrip(".?") + f" em {ufs[(i * 3) % len(ufs)]}"
-        if "{a}" not in template:
-            q = q.rstrip(".?") + f" no ano de {anos[i % len(anos)]}"
+        q = template.format(d=doencas[(i + i // len(clin_db)) % len(doencas)])
         add1("trn_fe_clin_db", q, "fora_escopo")
 
     # 80 multi-component
@@ -541,19 +573,36 @@ def _salvar_jsonl_e_manifesto(
     return sha
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--forcar", action="store_true", help="Permite sobrescrever artefatos existentes.")
+    args = parser.parse_args([] if argv is None else argv)
+
     SAIDA_DIR.mkdir(parents=True, exist_ok=True)
-    for nome in (
+    saidas = (
         "treino_caminho_b.jsonl", "manifesto_treino_cb.json",
+        "treino_controle.jsonl", "manifesto_treino_controle.json",
+        "dev_epoca.jsonl", "manifesto_dev_epoca.json",
+        "dev_calibracao.jsonl", "manifesto_dev_calibracao.json",
         "dev_transferencia_b.jsonl", "manifesto_dev_transferencia_b.json",
-    ):
-        if (SAIDA_DIR / nome).exists():
-            raise FileExistsError(f"Saída já existe; preservar artefato: {SAIDA_DIR / nome}")
-    base_treino = [
-        AnotacaoNLU.model_validate(json.loads(ln))
-        for ln in (DADOS_V7 / "treino.jsonl").read_text(encoding="utf-8").splitlines()
-        if ln.strip()
-    ]
+    )
+    if not args.forcar:
+        for nome in saidas:
+            if (SAIDA_DIR / nome).exists():
+                raise FileExistsError(f"Saída já existe; preservar artefato: {SAIDA_DIR / nome}")
+
+    def _ler_v7(nome: str) -> list[AnotacaoNLU]:
+        return [
+            AnotacaoNLU.model_validate(json.loads(ln))
+            for ln in (DADOS_V7 / nome).read_text(encoding="utf-8").splitlines()
+            if ln.strip()
+        ]
+
+    base_treino = _ler_v7("treino.jsonl")
+    dev_epoca = _ler_v7("desenvolvimento.jsonl")
+    dev_calibracao = _ler_v7("dev_calibracao.jsonl")
     adicionais = _gerar_adicionais_treino()
     treino_total = base_treino + adicionais
     dev_b = _gerar_dev_transferencia_b()
@@ -569,6 +618,24 @@ def main() -> int:
         SAIDA_DIR / "manifesto_treino_cb.json",
         "treino",
     )
+    sha_ctrl = _salvar_jsonl_e_manifesto(
+        base_treino,
+        SAIDA_DIR / "treino_controle.jsonl",
+        SAIDA_DIR / "manifesto_treino_controle.json",
+        "treino",
+    )
+    sha_dev_ep = _salvar_jsonl_e_manifesto(
+        dev_epoca,
+        SAIDA_DIR / "dev_epoca.jsonl",
+        SAIDA_DIR / "manifesto_dev_epoca.json",
+        "desenvolvimento",
+    )
+    sha_dev_cal = _salvar_jsonl_e_manifesto(
+        dev_calibracao,
+        SAIDA_DIR / "dev_calibracao.jsonl",
+        SAIDA_DIR / "manifesto_dev_calibracao.json",
+        "desenvolvimento",
+    )
     sha_dev = _salvar_jsonl_e_manifesto(
         dev_b,
         SAIDA_DIR / "dev_transferencia_b.jsonl",
@@ -579,8 +646,13 @@ def main() -> int:
         "n_treino_base": len(base_treino),
         "n_treino_adicional": len(adicionais),
         "n_treino_total": len(treino_total),
+        "n_dev_epoca": len(dev_epoca),
+        "n_dev_calibracao": len(dev_calibracao),
         "n_dev_transferencia_b": len(dev_b),
         "sha256_treino": sha_trn,
+        "sha256_treino_controle": sha_ctrl,
+        "sha256_dev_epoca": sha_dev_ep,
+        "sha256_dev_calibracao": sha_dev_cal,
         "sha256_dev_b": sha_dev,
         "colisoes_disjuncao": colisoes,
     }
@@ -589,4 +661,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import sys
+
+    raise SystemExit(main(sys.argv[1:]))
