@@ -236,6 +236,31 @@ def _base_dados(manifestos: dict[str, Path]) -> Path:
     return diretorios.pop()
 
 
+def _validar_transferencia(manifestos: dict[str, Path]) -> Path:
+    """Valida os quatro conjuntos e não confia só nos nomes dos manifestos."""
+    from experiments.dataset_analitico.reserva_nlu import verificar_manifesto
+    from experiments.dataset_analitico.treinar_nlu_cli import (
+        _carregar_anotacoes_manifestos,
+        _papeis,
+        _validar_separacao_manifestos,
+    )
+
+    base = _base_dados(manifestos)
+    dados = {nome: json.loads(caminho.read_bytes()) for nome, caminho in manifestos.items()}
+    caminhos = {}
+    for nome, manifesto in dados.items():
+        papel = "treino" if nome == "treino" else "desenvolvimento"
+        if _papeis(manifesto) != {papel}:
+            raise ValueError(f"papel incompatível em {nome}")
+        caminhos[nome] = verificar_manifesto(base, manifesto, papel=papel)
+    _validar_separacao_manifestos(dados)
+    _carregar_anotacoes_manifestos(caminhos, dados)
+    esperado = base / "dev_transferencia_b.jsonl"
+    if caminhos["transferencia"] != [esperado]:
+        raise ValueError("manifesto de transferência não corresponde ao arquivo avaliado")
+    return esperado
+
+
 def _caminhos_braco(local: Path, drive: Path, braco: str, seed: int) -> tuple[Path, Path]:
     if braco not in ("controle", "candidata"):
         raise ValueError("braço inválido")
@@ -329,6 +354,9 @@ def main() -> int:
     m_trn = manifestos["treino"]
     m_dev_epoca = manifestos["dev_epoca"]
     m_dev_calibracao = manifestos["dev_calibracao"]
+    sys.path.insert(0, str(trab_dir / "src"))
+    sys.path.insert(0, str(trab_dir))
+    dev_transferencia = _validar_transferencia(manifestos)
 
     if not modelo_local.exists():
         snapshot_download(
@@ -417,7 +445,7 @@ def main() -> int:
         fp16_path,
         modelo_local,
         cfg_path,
-        dados_dir / "dev_transferencia_b.jsonl",
+        dev_transferencia,
     )
     resumo = {
         "modelo": args.modelo,

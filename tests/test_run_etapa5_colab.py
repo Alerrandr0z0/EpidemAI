@@ -255,6 +255,43 @@ def test_base_do_runner_recusa_manifestos_em_diretorios_distintos(tmp_path):
         })
 
 
+def test_validacao_de_transferencia_recusa_familia_compartilhada(tmp_path):
+    import hashlib
+    import json
+
+    from test_treinar_nlu_cli import anotacao
+
+    runner = carregar_runner()
+    manifestos = {}
+    for nome, papel in (("treino", "treino"), ("dev_epoca", "desenvolvimento"),
+                        ("dev_calibracao", "desenvolvimento"),
+                        ("transferencia", "desenvolvimento")):
+        familia = "familia_treino" if nome in ("treino", "transferencia") else f"familia_{nome}"
+        item = anotacao(f"id_{nome}", familia)
+        caminho = tmp_path / ("dev_transferencia_b.jsonl" if nome == "transferencia" else f"{nome}.jsonl")
+        caminho.write_text(item.model_dump_json() + "\n", encoding="utf-8")
+        manifesto = tmp_path / f"{nome}.json"
+        manifesto.write_text(json.dumps({"arquivos": [{
+            "papel": papel, "caminho": caminho.name,
+            "sha256": hashlib.sha256(caminho.read_bytes()).hexdigest(),
+            "ids": [item.id], "familias": [item.familia_id],
+        }]}), encoding="utf-8")
+        manifestos[nome] = manifesto
+    with pytest.raises(ValueError, match="família cruza"):
+        runner["_validar_transferencia"](manifestos)
+    item = anotacao("id_transferencia", "familia_transferencia")
+    caminho = tmp_path / "dev_transferencia_b.jsonl"
+    caminho.write_text(item.model_dump_json() + "\n", encoding="utf-8")
+    manifesto = json.loads(manifestos["transferencia"].read_text())
+    manifesto["arquivos"][0]["familias"] = [item.familia_id]
+    manifesto["arquivos"][0]["sha256"] = hashlib.sha256(caminho.read_bytes()).hexdigest()
+    manifestos["transferencia"].write_text(json.dumps(manifesto))
+    assert runner["_validar_transferencia"](manifestos) == caminho
+    caminho.write_text("dados alterados", encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256 divergente"):
+        runner["_validar_transferencia"](manifestos)
+
+
 def test_checkpoint_real_espelhado_permite_continuar_na_epoca_seguinte(tmp_path, monkeypatch):
     import torch
 
