@@ -89,6 +89,10 @@ class Settings:
         Path(os.environ["EPIDEMAI_NLU_CONFIG"]) if os.environ.get("EPIDEMAI_NLU_CONFIG") else None))
     nlu_timeout: float = field(default_factory=lambda: _float("EPIDEMAI_NLU_TIMEOUT", 30.0))
     nlu_ativo: bool = field(default_factory=lambda: _bool("EPIDEMAI_NLU_ATIVO", False))
+    nlu_multi_ativo: bool = field(default_factory=lambda: _bool("EPIDEMAI_NLU_MULTI_ATIVO", False))
+    consulta_auto_confirmar: bool = field(
+        default_factory=lambda: _bool("EPIDEMAI_CONSULTA_AUTO_CONFIRMAR", False)
+    )
     nlu_limiar_confianca: float | None = field(
         default_factory=lambda: _float_ou_none("EPIDEMAI_NLU_LIMIAR_CONFIANCA")
     )

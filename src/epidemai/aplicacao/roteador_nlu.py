@@ -7,7 +7,12 @@ from typing import Any
 
 from epidemai.nlu.contratos import AnalisadorNLU
 
-from .contratos import DecisaoRoteamento, ModoAtendimento, ProvedorConsultas
+from .contratos import (
+    DecisaoRoteamento,
+    ModoAtendimento,
+    ProvedorConsultas,
+    SubpedidoRoteamento,
+)
 
 _MSG_FORA_ESCOPO = (
     "Esse pedido está fora do escopo de vigilância epidemiológica atendido pelo EpidemAI."
@@ -69,9 +74,14 @@ class RoteadorHibridoNLU:
         obter_nlu: Callable[[], AnalisadorNLU],
         *,
         provedor_consultas: ProvedorConsultas | None = None,
+        multi_ativo: Callable[[], bool] | None = None,
     ) -> None:
         self._obter_nlu = obter_nlu
         self._provedor_consultas = provedor_consultas
+        self._multi_ativo = multi_ativo
+
+    def _deve_executar_multi(self) -> bool:
+        return self._multi_ativo is not None and bool(self._multi_ativo())
 
     def _verificar_fora_catalogo(self, pergunta: str) -> dict[str, Any] | None:
         if self._provedor_consultas is None:
@@ -116,10 +126,11 @@ class RoteadorHibridoNLU:
 
     def _despachar_multi(
         self,
-        decisoes: list[str],
+        componentes: list[Any],
         latencia_ms: float,
         confianca: float,
     ) -> DecisaoRoteamento:
+        decisoes = [str(c.decisao) for c in componentes]
         n_comp = len(decisoes)
         if all(d == "documental" for d in decisoes):
             return self._decidir_direto(
@@ -130,6 +141,59 @@ class RoteadorHibridoNLU:
                 confianca=confianca,
                 aceito=True,
                 n_componentes=n_comp,
+            )
+        if self._deve_executar_multi():
+            if all(d == "fora_escopo" for d in decisoes):
+                return self._decidir_direto(
+                    modo="resposta_direta",
+                    rota_final="FORA_ESCOPO",
+                    decisao_nlu="multi",
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=n_comp,
+                    resposta_direta=_envelope_direto(
+                        _MSG_FORA_ESCOPO, "FORA_ESCOPO", "out_of_scope"
+                    ),
+                )
+            if all(d == "nao_respondível" for d in decisoes):
+                return self._decidir_direto(
+                    modo="resposta_direta",
+                    rota_final="NAO_RESPONDIVEL",
+                    decisao_nlu="multi",
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=n_comp,
+                    resposta_direta=_envelope_direto(
+                        _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
+                    ),
+                )
+            subpedidos = tuple(
+                SubpedidoRoteamento(
+                    id=str(c.id),
+                    texto=str(c.trecho.texto),
+                    decisao=str(c.decisao),
+                    depende_de=tuple(str(d) for d in c.depende_de),
+                )
+                for c in componentes
+            )
+            rota_final = (
+                "CONSULTAR"
+                if any(d in ("executar", "clarificar") for d in decisoes)
+                else "RAG"
+            )
+            return DecisaoRoteamento(
+                modo="multi",
+                subpedidos=subpedidos,
+                telemetria_nlu=_telemetria(
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=n_comp,
+                    decisao_nlu="multi",
+                    rota_final=rota_final,
+                ),
             )
         if "fora_escopo" in decisoes:
             return self._decidir_direto(
@@ -280,9 +344,7 @@ class RoteadorHibridoNLU:
                 resposta_direta=_envelope_direto(msg, "CLARIFICAR", motivo),
             )
         if len(componentes) > 1:
-            return self._despachar_multi(
-                [c.decisao for c in componentes], latencia_ms, confianca
-            )
+            return self._despachar_multi(componentes, latencia_ms, confianca)
         return self._despachar_unico(
             pergunta, componentes[0].decisao, latencia_ms, confianca
         )

@@ -8,7 +8,17 @@ from typing import Any, Literal, Protocol, runtime_checkable
 from epidemai.consultas.contratos import OrquestradorConsultas
 from epidemai.rag.contratos import PipelineDocumental
 
-ModoAtendimento = Literal["consulta", "rag", "resposta_direta"]
+ModoAtendimento = Literal["consulta", "rag", "resposta_direta", "multi"]
+
+
+@dataclass(frozen=True, slots=True)
+class SubpedidoRoteamento:
+    """Subpedido segmentado pelo NLU para atendimento composto."""
+
+    id: str
+    texto: str
+    decisao: str
+    depende_de: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,6 +28,7 @@ class DecisaoRoteamento:
     modo: ModoAtendimento
     resposta_direta: dict[str, Any] | None = None
     telemetria_nlu: dict[str, Any] | None = None
+    subpedidos: tuple[SubpedidoRoteamento, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +40,7 @@ class PreparoAtendimento:
     pipeline: PipelineDocumental | None = None
     resposta_direta: dict[str, Any] | None = None
     telemetria_nlu: dict[str, Any] | None = None
+    subpedidos: tuple[SubpedidoRoteamento, ...] = ()
 
 
 @runtime_checkable

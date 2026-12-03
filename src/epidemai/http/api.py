@@ -110,8 +110,13 @@ def _criar_container_padrao() -> ContainerApp:
         obter_pipeline=lambda: pipeline(),
         obter_deepsearch=lambda: deepsearch(),
         provedor_consultas=provedor,
-        decisor=RoteadorHibridoNLU(lambda: obter_servico_nlu(), provedor_consultas=provedor),
+        decisor=RoteadorHibridoNLU(
+            lambda: obter_servico_nlu(),
+            provedor_consultas=provedor,
+            multi_ativo=lambda: bool(getattr(settings, "nlu_multi_ativo", False)),
+        ),
         decisor_ativo=lambda: bool(getattr(settings, "nlu_ativo", False)),
+        auto_confirmar=lambda: bool(getattr(settings, "consulta_auto_confirmar", False)),
     )
 
 

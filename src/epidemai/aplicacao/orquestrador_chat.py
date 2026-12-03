@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 import hashlib
+import json
 from pathlib import Path
 import threading
 from typing import Any, cast
@@ -18,9 +19,16 @@ from .contratos import (
     DecisorRota,
     PreparoAtendimento,
     ProvedorConsultas,
+    SubpedidoRoteamento,
 )
 
 _LIMITE_CATALOGO_BYTES = 256 * 1024
+_MSG_FORA_ESCOPO_SUB = (
+    "Fora do escopo de vigilância epidemiológica atendido pelo EpidemAI."
+)
+_MSG_EPISTEMICO_SUB = (
+    "Informação estruturalmente indisponível ou envolve dados individuais/futuros não observáveis."
+)
 
 
 class ConfiguracaoConsultasIndisponivel(RuntimeError):
@@ -142,6 +150,39 @@ def eventos_consulta_stream(
     yield {**dados, "tipo": "fim"}
 
 
+def _ordenar_subpedidos(
+    subpedidos: tuple[SubpedidoRoteamento, ...],
+) -> list[SubpedidoRoteamento]:
+    pendentes = list(subpedidos)
+    ordenados: list[SubpedidoRoteamento] = []
+    resolvidos: set[str] = set()
+    ids_presentes = {s.id for s in subpedidos}
+    while pendentes:
+        pronto = next(
+            (
+                s
+                for s in pendentes
+                if all((d in resolvidos) or (d not in ids_presentes) for d in s.depende_de)
+            ),
+            pendentes[0],
+        )
+        pendentes.remove(pronto)
+        ordenados.append(pronto)
+        resolvidos.add(pronto.id)
+    return ordenados
+
+
+def _resumir_subresposta(res: dict[str, Any]) -> str:
+    rc = res.get("resultado_consulta")
+    if isinstance(rc, dict):
+        args_txt = json.dumps(rc.get("argumentos", {}), ensure_ascii=False)
+        return (
+            f"{rc.get('rotulo')}: **{rc.get('valor')} {rc.get('unidade')}** "
+            f"(parâmetros: `{args_txt}`)."
+        )
+    return str(res.get("resposta", "")).strip() or "Sem resposta disponível."
+
+
 class OrquestradorChat:
     """Coordena o roteamento consulta externa <-> RAG documental."""
 
@@ -152,11 +193,33 @@ class OrquestradorChat:
         *,
         decisor: DecisorRota | None = None,
         decisor_ativo: Callable[[], bool] | None = None,
+        auto_confirmar: Callable[[], bool] | None = None,
     ) -> None:
         self._obter_pipeline = obter_pipeline
         self._provedor_consultas = provedor_consultas
         self._decisor = decisor
         self._decisor_ativo = decisor_ativo
+        self._auto_confirmar = auto_confirmar
+
+    def _deve_auto_confirmar(self) -> bool:
+        return self._auto_confirmar is not None and bool(self._auto_confirmar())
+
+    def _auto_executar_se_aplicavel(
+        self,
+        servico: Any,
+        pergunta: str,
+        historico: list[dict[str, Any]],
+        resposta: dict[str, Any],
+    ) -> dict[str, Any]:
+        if not self._deve_auto_confirmar():
+            return resposta
+        proposta = resposta.get("proposta_consulta")
+        token = proposta.get("token") if isinstance(proposta, dict) else None
+        if isinstance(token, str) and token:
+            executada = servico.responder(pergunta, historico, confirmacao=token)
+            if isinstance(executada, dict):
+                return executada
+        return resposta
 
     def _deve_usar_decisor(self) -> bool:
         return self._decisor is not None and (
@@ -196,7 +259,8 @@ class OrquestradorChat:
                     "motivo": "catalog_empty",
                 }
             if hasattr(servico, "responder_analitico"):
-                return cast(dict[str, Any], servico.responder_analitico(pergunta, historico))
+                resp = cast(dict[str, Any], servico.responder_analitico(pergunta, historico))
+                return self._auto_executar_se_aplicavel(servico, pergunta, historico, resp)
             resultado = servico.responder(pergunta, historico, confirmacao=None)
             if resultado is None:
                 return {
@@ -207,7 +271,9 @@ class OrquestradorChat:
                     "rota": "CLARIFICAR",
                     "motivo": "clarification_required",
                 }
-            return cast(dict[str, Any], resultado)
+            return self._auto_executar_se_aplicavel(
+                servico, pergunta, historico, cast(dict[str, Any], resultado)
+            )
         except ConfiguracaoConsultasIndisponivel:
             raise
         except Exception as exc:
@@ -223,14 +289,199 @@ class OrquestradorChat:
             servico = self._provedor_consultas.obter()
             if servico is None:
                 return None
-            return cast(
+            resp = cast(
                 dict[str, Any] | None,
                 servico.responder(pergunta, historico, confirmacao=confirmacao_consulta),
             )
+            if confirmacao_consulta is None and resp is not None:
+                return self._auto_executar_se_aplicavel(servico, pergunta, historico, resp)
+            return resp
         except ConfiguracaoConsultasIndisponivel:
             raise
         except Exception as exc:
             raise ConsultasIndisponiveis("serviço de consultas indisponível") from exc
+
+    def _executar_subpedido_analitico(
+        self,
+        servico: Any,
+        texto: str,
+        *,
+        verificar_clarificar: bool,
+    ) -> dict[str, Any]:
+        if servico is None:
+            return {
+                "resposta": "Não há operações analíticas disponíveis no catálogo configurado.",
+                "selo": "SEM_RESPOSTA",
+                "fontes": [],
+                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                "rota": "NAO_RESPONDIVEL",
+                "motivo": "catalog_empty",
+            }
+        if verificar_clarificar:
+            if hasattr(servico, "verificar_fora_catalogo"):
+                fora = servico.verificar_fora_catalogo(texto)
+                if fora is not None:
+                    return cast(dict[str, Any], fora)
+            if hasattr(servico, "verificar_consulta_pronta") and not servico.verificar_consulta_pronta(
+                texto
+            ):
+                return {
+                    "resposta": "Não foi possível concluir este subpedido. Esclareça ou informe o recorte.",
+                    "selo": "SEM_RESPOSTA",
+                    "fontes": [],
+                    "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                    "rota": "CLARIFICAR",
+                    "motivo": "clarification_required",
+                }
+        resp = (
+            cast(dict[str, Any], servico.responder_analitico(texto, []))
+            if hasattr(servico, "responder_analitico")
+            else cast(dict[str, Any] | None, servico.responder(texto, [], confirmacao=None))
+        )
+        if resp is None:
+            return {
+                "resposta": "Não foi possível concluir este subpedido. Esclareça o pedido.",
+                "selo": "SEM_RESPOSTA",
+                "fontes": [],
+                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                "rota": "CLARIFICAR",
+                "motivo": "clarification_required",
+            }
+        return self._auto_executar_se_aplicavel(servico, texto, [], resp)
+
+    def _executar_multi(
+        self,
+        subpedidos: tuple[SubpedidoRoteamento, ...],
+    ) -> dict[str, Any]:
+        ordenados = _ordenar_subpedidos(subpedidos)
+        precisa_consultas = any(s.decisao in ("executar", "clarificar") for s in ordenados)
+        servico = self._provedor_consultas.obter() if precisa_consultas else None
+        pipe: PipelineDocumental | None = None
+
+        secoes: list[str] = []
+        resultados_consultas: list[dict[str, Any]] = []
+        propostas: list[dict[str, Any]] = []
+        fontes: list[Any] = []
+        rotas_recusa: list[tuple[str, str]] = []
+        por_id: dict[str, dict[str, Any]] = {}
+        documentais_ok = 0
+
+        for idx, sub in enumerate(ordenados, 1):
+            if sub.decisao == "fora_escopo":
+                res: dict[str, Any] = {
+                    "resposta": _MSG_FORA_ESCOPO_SUB,
+                    "selo": "SEM_RESPOSTA",
+                    "fontes": [],
+                    "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                    "rota": "FORA_ESCOPO",
+                    "motivo": "out_of_scope",
+                }
+            elif sub.decisao == "nao_respondível":
+                res = {
+                    "resposta": _MSG_EPISTEMICO_SUB,
+                    "selo": "SEM_RESPOSTA",
+                    "fontes": [],
+                    "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                    "rota": "NAO_RESPONDIVEL",
+                    "motivo": "epistemic_unanswerable",
+                }
+            elif sub.decisao == "documental":
+                if pipe is None:
+                    pipe = self._obter_pipeline()
+                    if not pipe.indice_ok:
+                        raise IndiceRagIndisponivel(pipe.erro_indice)
+                res = dict(pipe.responder(sub.texto, []))
+                if res.get("selo") != "SEM_RESPOSTA":
+                    documentais_ok += 1
+            else:
+                if any(por_id.get(dep, {}).get("selo") == "SEM_RESPOSTA" for dep in sub.depende_de):
+                    res = {
+                        "resposta": "Não foi possível resolver este item porque a parte anterior não foi atendida.",
+                        "selo": "SEM_RESPOSTA",
+                        "fontes": [],
+                        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                        "rota": "CLARIFICAR",
+                        "motivo": "clarification_required",
+                    }
+                else:
+                    try:
+                        res = self._executar_subpedido_analitico(
+                            servico,
+                            sub.texto,
+                            verificar_clarificar=(sub.decisao == "clarificar"),
+                        )
+                        if res.get("rota") == "CLARIFICAR" and sub.depende_de:
+                            args_pai = next(
+                                (
+                                    por_id[d]["resultado_consulta"]["argumentos"]
+                                    for d in sub.depende_de
+                                    if isinstance(por_id.get(d, {}).get("resultado_consulta"), dict)
+                                ),
+                                None,
+                            )
+                            if isinstance(args_pai, dict) and args_pai:
+                                contexto_args = ", ".join(f"{k}: {v}" for k, v in args_pai.items())
+                                res = self._executar_subpedido_analitico(
+                                    servico,
+                                    f"{sub.texto} ({contexto_args})",
+                                    verificar_clarificar=True,
+                                )
+                    except ConfiguracaoConsultasIndisponivel:
+                        raise
+                    except Exception as exc:
+                        raise ConsultasIndisponiveis("serviço de consultas indisponível") from exc
+
+            por_id[sub.id] = res
+            titulo = sub.texto.strip().rstrip("?!.,;:") + "?"
+            secoes.append(f"**{idx}. {titulo}**\n{_resumir_subresposta(res)}")
+            if isinstance(res.get("resultado_consulta"), dict):
+                resultados_consultas.append(res["resultado_consulta"])
+            if isinstance(res.get("proposta_consulta"), dict):
+                propostas.append(res["proposta_consulta"])
+            if res.get("selo") == "SEM_RESPOSTA" and res.get("rota"):
+                rotas_recusa.append((str(res["rota"]), str(res.get("motivo") or "")))
+            for f in res.get("fontes", ()):
+                if f not in fontes:
+                    fontes.append(f)
+
+        if len(propostas) > 1:
+            return {
+                "resposta": "Seu pedido combina múltiplas partes analíticas ou mistas. Por favor, envie uma pergunta por vez.",
+                "selo": "SEM_RESPOSTA",
+                "fontes": [],
+                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                "rota": "CLARIFICAR",
+                "motivo": "multi_component_requires_split",
+            }
+
+        if len(propostas) == 1 and not resultados_consultas and documentais_ok == 0:
+            unica = por_id[next(iter(por_id))]
+            if len(ordenados) == 1:
+                return unica
+
+        if resultados_consultas or documentais_ok > 0:
+            selo = "DADO_PARCIAL"
+            rota = "CONSULTAR" if resultados_consultas else "RAG"
+            motivo = "consulta_confirmada" if resultados_consultas else "multi_rag"
+        else:
+            selo = "SEM_RESPOSTA"
+            rota, motivo = rotas_recusa[0] if rotas_recusa else ("CLARIFICAR", "clarification_required")
+
+        saida: dict[str, Any] = {
+            "resposta": "\n\n".join(secoes),
+            "selo": selo,
+            "fontes": fontes,
+            "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+            "rota": rota,
+            "motivo": motivo,
+        }
+        if len(propostas) == 1:
+            saida["proposta_consulta"] = propostas[0]
+            saida["rota"] = "CONFIRMAR"
+            saida["motivo"] = "confirmation_required"
+        if resultados_consultas:
+            saida["resultados_consultas"] = resultados_consultas
+        return saida
 
     def preparar(
         self,
@@ -263,6 +514,14 @@ class OrquestradorChat:
                         modo="consulta",
                         resposta_consulta=dict(resultado),
                         telemetria_nlu=telemetria_nlu,
+                    )
+                if decisao.modo == "multi":
+                    resultado = self._executar_multi(decisao.subpedidos)
+                    return PreparoAtendimento(
+                        modo="consulta",
+                        resposta_consulta=dict(resultado),
+                        telemetria_nlu=telemetria_nlu,
+                        subpedidos=decisao.subpedidos,
                     )
             else:
                 resultado = self._tentar_consulta(pergunta, historico, None)

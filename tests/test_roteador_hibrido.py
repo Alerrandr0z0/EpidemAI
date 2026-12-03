@@ -266,8 +266,151 @@ def test_provedor_consultas_modo_encoder_zero_chamadas_llm(tmp_path) -> None:
 
 def test_settings_validacao_nlu_e_planejador() -> None:
     assert Settings().nlu_ativo is False
+    assert Settings().nlu_multi_ativo is False
+    assert Settings().consulta_auto_confirmar is False
     assert Settings().planejador_modo == "llm"
     with pytest.raises(ValueError, match="planejador_modo inválido"):
         Settings(planejador_modo="invalido")
     with pytest.raises(ValueError, match="nlu_limiar_confianca"):
         Settings(nlu_limiar_confianca=1.5)
+
+
+def test_orquestrador_auto_confirmar_executa_direto_sem_botao() -> None:
+    import httpx
+    from epidemai.aplicacao.orquestrador_chat import OrquestradorChat
+    from epidemai.consultas.catalogo import Catalogo
+    from epidemai.consultas.orquestrador import ServicoConsultas
+    from epidemai.consultas.planejador_encoder import PlanejadorEncoder
+
+    cat = Catalogo.model_validate(
+        {
+            "operacoes": [
+                {
+                    "id": "total",
+                    "descricao": "Total de casos de SRAG em Mossoró.",
+                    "recorte_publico": "Mossoró; sem gestação.",
+                    "url": "http://127.0.0.1:9999/summary",
+                    "parametros": {"ano": {"tipo": "inteiro", "nome_http": "years", "obrigatorio": False}},
+                    "campo_resultado": "total",
+                    "rotulo": "Total de casos",
+                    "unidade": "casos",
+                    "fonte": "SRAGBack",
+                    "escopo_fixo_aceito": ["SRAG", "Mossoró", "casos"],
+                }
+            ]
+        }
+    )
+    planejador = PlanejadorEncoder(
+        cat,
+        pareador=SimpleNamespace(selecionar=lambda q, c: c.operacoes[0]),
+        extrator=SimpleNamespace(extrair=lambda q, r: []),
+    )
+    client = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"total": 42})))
+    servico = ServicoConsultas(cat, planejador=planejador, client=client)
+    nlu = SimpleNamespace(predizer=lambda q, h: _resultado_nlu(q, ["executar"]))
+    provedor = SimpleNamespace(obter=lambda: servico)
+    pipe = SimpleNamespace(indice_ok=True, erro_indice=None)
+    orq = OrquestradorChat(
+        lambda: pipe,  # type: ignore[arg-type]
+        provedor,  # type: ignore[arg-type]
+        decisor=RoteadorHibridoNLU(lambda: nlu, provedor_consultas=provedor),
+        decisor_ativo=lambda: True,
+        auto_confirmar=lambda: True,
+    )
+    prep = orq.preparar("Quantos casos em 2024?", [], tem_imagem=False)
+    resp = orq.responder(prep, "Quantos casos em 2024?", [])
+    assert resp["rota"] == "CONSULTAR"
+    assert resp["motivo"] == "consulta_confirmada"
+    assert "proposta_consulta" not in resp
+    assert resp["resultado_consulta"]["valor"] == 42
+
+
+def test_orquestrador_multi_pergunta_executa_subpedidos_combinados() -> None:
+    import httpx
+    from epidemai.aplicacao.orquestrador_chat import OrquestradorChat
+    from epidemai.consultas.catalogo import Catalogo
+    from epidemai.consultas.orquestrador import ServicoConsultas
+    from epidemai.consultas.planejador_encoder import PlanejadorEncoder
+
+    cat = Catalogo.model_validate(
+        {
+            "operacoes": [
+                {
+                    "id": "total",
+                    "descricao": "Total de casos de SRAG em Mossoró.",
+                    "recorte_publico": "Mossoró; sem gestação.",
+                    "url": "http://127.0.0.1:9999/summary",
+                    "parametros": {
+                        "ano": {"tipo": "inteiro", "nome_http": "years", "obrigatorio": False},
+                        "bairro": {"tipo": "texto", "nome_http": "bairros", "enum": ["CENTRO"], "obrigatorio": False},
+                        "sexo": {
+                            "tipo": "texto",
+                            "nome_http": "sexo",
+                            "enum": ["F", "M"],
+                            "aliases": {"F": ["mulheres"]},
+                            "obrigatorio": False,
+                        },
+                    },
+                    "campo_resultado": "total",
+                    "rotulo": "Total de casos",
+                    "unidade": "casos",
+                    "fonte": "SRAGBack",
+                    "escopo_fixo_aceito": ["SRAG", "Mossoró", "casos"],
+                }
+            ]
+        }
+    )
+    q1 = "Quantos casos em mulheres em 2024?"
+    q2 = "Quantos casos no bairro Centro?"
+    pergunta = f"{q1} {q2}"
+
+    def _predizer(q: str, _h: list[str]) -> ResultadoNLU:
+        entrada = EntradaNLU(pergunta=q, historico=[])
+        comps = [
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=0, fim=len(q1), texto=q1),
+                decisao="executar",
+                depende_de=[],
+            ),
+            ComponenteNLU(
+                id="c1",
+                trecho=Trecho(fonte="pergunta", inicio=len(q1) + 1, fim=len(pergunta), texto=q2),
+                decisao="clarificar",
+                depende_de=[],
+            ),
+        ]
+        return ResultadoNLU(
+            anotacao=AnotacaoNLU(versao="2.0.0", id="m1", familia_id="fm", entrada=entrada, componentes=comps, esclarecimento=None),
+            confianca=0.9,
+            seletiva={"aceito_seletivo": True, "motivo_roteamento": "aceito"},
+        )
+
+    def _responder_http(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"total": 79 if "sexo=F" in str(req.url) else 85})
+
+    planejador = PlanejadorEncoder(
+        cat,
+        pareador=SimpleNamespace(selecionar=lambda q, c: c.operacoes[0]),
+        extrator=SimpleNamespace(extrair=lambda q, r: []),
+    )
+    servico = ServicoConsultas(cat, planejador=planejador, client=httpx.Client(transport=httpx.MockTransport(_responder_http)))
+    provedor = SimpleNamespace(obter=lambda: servico)
+    pipe = SimpleNamespace(indice_ok=True, erro_indice=None)
+    orq = OrquestradorChat(
+        lambda: pipe,  # type: ignore[arg-type]
+        provedor,  # type: ignore[arg-type]
+        decisor=RoteadorHibridoNLU(
+            lambda: SimpleNamespace(predizer=_predizer),
+            provedor_consultas=provedor,
+            multi_ativo=lambda: True,
+        ),
+        decisor_ativo=lambda: True,
+        auto_confirmar=lambda: True,
+    )
+    prep = orq.preparar(pergunta, [], tem_imagem=False)
+    resp = orq.responder(prep, pergunta, [])
+    assert resp["rota"] == "CONSULTAR"
+    assert resp["selo"] == "DADO_PARCIAL"
+    assert [r["valor"] for r in resp["resultados_consultas"]] == [79, 85]
+    assert "79 casos" in resp["resposta"] and "85 casos" in resp["resposta"]
