@@ -81,6 +81,14 @@ class RoteadorHibridoNLU:
             return servico.verificar_fora_catalogo(pergunta)  # type: ignore[no-any-return]
         return None
 
+    def _consulta_autossuficiente(self, pergunta: str) -> bool:
+        if self._provedor_consultas is None:
+            return False
+        servico = self._provedor_consultas.obter()
+        if servico is not None and hasattr(servico, "verificar_consulta_pronta"):
+            return bool(servico.verificar_consulta_pronta(pergunta))
+        return False
+
     def _decidir_direto(
         self,
         *,
@@ -222,6 +230,16 @@ class RoteadorHibridoNLU:
                 aceito=True,
                 n_componentes=1,
                 resposta_direta=fora_cat,
+            )
+        if self._consulta_autossuficiente(pergunta):
+            return self._decidir_direto(
+                modo="consulta",
+                rota_final="CONFIRMAR",
+                decisao_nlu=decisao,
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=1,
             )
         return self._decidir_direto(
             modo="resposta_direta",

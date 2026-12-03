@@ -57,7 +57,25 @@ class _PareadorBekkoLazy:
         ops, op_embs = self._cache[chave]
         q_emb = np.asarray(self._modelo.encode([pergunta], normalize_embeddings=True), dtype=np.float32)
         scores = (op_embs @ q_emb[0]).tolist()
-        best_idx = max(range(len(scores)), key=scores.__getitem__)
+        tem_ano = bool(re.search(r"\b(?:19\d{2}|20[0-3]\d)\b", pergunta))
+        p_norm = pergunta.lower()
+        tem_acumulado = bool(
+            re.search(
+                r"\b(acumulad[oa]s?|todos\s+os\s+anos|s[eé]rie\s+hist[oó]rica|hist[oó]rico\s+completo)\b",
+                p_norm,
+            )
+        )
+        ajustados = []
+        for sc, op in zip(scores, ops, strict=True):
+            bonus = 0.0
+            if tem_ano and "ano" in op.parametros:
+                bonus = 0.15
+            elif tem_acumulado and "ano" not in op.parametros:
+                bonus = 0.15
+            elif not tem_ano and not tem_acumulado and "ano" in op.parametros:
+                bonus = 0.08
+            ajustados.append(sc + bonus)
+        best_idx = max(range(len(ajustados)), key=ajustados.__getitem__)
         return ops[best_idx]
 
 

@@ -85,15 +85,17 @@ def _sobrepoe(a_ini: int, a_fim: int, b_ini: int, b_fim: int) -> bool:
 
 def escopo_positivo_operacao(op: Operacao) -> str:
     """Extrai a parte positiva da descrição/recorte, removendo cláusulas 'sem recortes...'."""
-    extras = " ".join([*op.escopo_fixo_aceito, *op.dimensoes_suportadas, *op.parametros.keys()])
-    bruto = f"{op.rotulo}. {op.descricao}. {op.recorte_publico}. {extras}"
+    bruto = f"{op.rotulo}. {op.descricao}. {op.recorte_publico}."
     cortado = re.split(
         r"\bsem\s+(?:recortes?|estratifica[çc][ãa]o|detalhe)\b",
         bruto,
         maxsplit=1,
         flags=re.IGNORECASE,
     )[0]
-    return _norm(cortado)
+    extras = " ".join(
+        [*op.metricas_suportadas, *op.escopo_fixo_aceito, *op.dimensoes_suportadas, *op.parametros.keys()]
+    )
+    return _norm(f"{cortado} {extras}")
 
 
 def _coberto_por_escopo_fixo(span_texto: str, escopo_norm: str) -> bool:

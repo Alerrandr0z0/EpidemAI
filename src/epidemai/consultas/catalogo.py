@@ -123,6 +123,7 @@ class Operacao(Fechado):
     parametros: dict[str, Parametro]
     fixos: dict[str, str] = {}
     campo_resultado: str
+    tipo_resultado: Literal["inteiro", "numero"] = "inteiro"
     rotulo: str
     unidade: str
     fonte: str
@@ -300,10 +301,14 @@ def _item_qualidade_valido(nome: str, item: Any) -> bool:
     return False
 
 
-def _extrair_payload_sucesso(operacao: Operacao, dados: Any) -> tuple[int, dict[str, Any]]:
+def _extrair_payload_sucesso(operacao: Operacao, dados: Any) -> tuple[int | float, dict[str, Any]]:
     valor = dados.get(operacao.campo_resultado) if isinstance(dados, dict) else None
-    if type(valor) is not int or valor < 0:
+    if operacao.tipo_resultado == "numero":
+        if type(valor) not in (int, float) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or valor < 0:
+            raise ConsultaExternaIndisponivel("contract_invalid")
+    elif not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
         raise ConsultaExternaIndisponivel("contract_invalid")
+    numero_valido: int | float = valor
     qualidade: dict[str, Any] = {}
     for nome, campo in operacao.campos_qualidade.items():
         if campo not in dados:
@@ -312,7 +317,7 @@ def _extrair_payload_sucesso(operacao: Operacao, dados: Any) -> tuple[int, dict[
         if not _item_qualidade_valido(nome, item):
             raise ConsultaExternaIndisponivel("contract_invalid")
         qualidade[nome] = item
-    return valor, qualidade
+    return numero_valido, qualidade
 
 
 def executar(operacao: Operacao, argumentos: Any, *, client: httpx.Client | None = None) -> dict[str, Any]:

@@ -125,6 +125,22 @@ def test_roteador_clarificar_com_shadow_fora_catalogo_vira_nao_respondivel() -> 
     assert dec.resposta_direta["motivo"] == "unsupported_by_catalog"
 
 
+def test_roteador_clarificar_com_operacao_autossuficiente_vira_confirmar() -> None:
+    pergunta = "Qual é a letalidade acumulada de SRAG em Mossoró?"
+    nlu = SimpleNamespace(predizer=lambda q, h: _resultado_nlu(q, ["clarificar"]))
+    servico = SimpleNamespace(
+        verificar_fora_catalogo=lambda q: None,
+        verificar_consulta_pronta=lambda q: True,
+    )
+    roteador = RoteadorHibridoNLU(
+        lambda: nlu, provedor_consultas=SimpleNamespace(obter=lambda: servico)
+    )
+    dec = roteador.decidir(pergunta, [])
+    assert dec.modo == "consulta"
+    assert dec.telemetria_nlu is not None
+    assert dec.telemetria_nlu["nlu_rota_final"] == "CONFIRMAR"
+
+
 def test_roteador_multi_componente_incremento_1() -> None:
     pergunta = "O que é dengue e qual o tratamento?"
     nlu_doc = SimpleNamespace(

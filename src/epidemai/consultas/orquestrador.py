@@ -250,6 +250,13 @@ class ServicoConsultas:
                 )
         return None
 
+    def verificar_consulta_pronta(self, pergunta: str) -> bool:
+        """Indica se o planejador já resolve uma operação sem parâmetros faltantes."""
+        if self._planejador is None:
+            return False
+        plano = self._planejador.planejar(pergunta, [])
+        return getattr(plano, "acao", None) == "consultar"
+
     def responder(
         self,
         pergunta: str,

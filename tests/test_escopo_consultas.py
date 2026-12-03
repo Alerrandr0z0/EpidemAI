@@ -88,3 +88,39 @@ def test_escopo_bloqueia_filtros_negacoes_variaveis_e_aceita_escopo_fixo() -> No
     pl_empty = avaliar_escopo_e_planejar("Quantas notificações em 2024?", Catalogo(operacoes=[]), None, [], [], {})
     assert pl_empty.acao == "nao_suportado"
     assert "catalog_empty" in pl_empty.restricoes_nao_mapeadas
+
+
+def test_escopo_aceita_metricas_suportadas_mesmo_apos_sem_recortes() -> None:
+    cat = Catalogo.model_validate(
+        {
+            "operacoes": [
+                {
+                    "id": "letalidade_acumulada",
+                    "descricao": "Taxa de letalidade acumulada de SRAG em Mossoró.",
+                    "recorte_publico": "Letalidade acumulada em Mossoró; sem recortes por sexo ou bairro.",
+                    "url": "http://127.0.0.1:9999/summary",
+                    "parametros": {},
+                    "campo_resultado": "death_rate",
+                    "tipo_resultado": "numero",
+                    "rotulo": "Letalidade acumulada",
+                    "unidade": "%",
+                    "fonte": "SRAGBack",
+                    "metricas_suportadas": ["letalidade"],
+                    "escopo_fixo_aceito": ["letalidade", "acumulada", "SRAG", "Mossoró"],
+                }
+            ]
+        }
+    )
+    op = cat.operacoes[0]
+    q = "Qual é a letalidade acumulada de SRAG em Mossoró?"
+    pl = avaliar_escopo_e_planejar(
+        q,
+        cat,
+        op,
+        [],
+        [SpanExtraido("letalidade acumulada", "metrica_ou_comparacao", q.index("letalidade"), q.index("acumulada") + 9, 0.9)],
+        {},
+    )
+    assert pl.acao == "consultar"
+    assert pl.operacao == "letalidade_acumulada"
+    assert pl.argumentos == {}

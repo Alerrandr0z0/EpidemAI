@@ -251,3 +251,23 @@ def test_mapeamento_qualidade_fechado(mapping):
     data["operacoes"][0]["campos_qualidade"] = mapping
     with pytest.raises(ValidationError):
         Catalogo.model_validate(data)
+
+
+def test_tipo_resultado_numero_aceita_decimal_e_rejeita_invalidos():
+    data = catalogo().model_dump()
+    data["operacoes"][0]["tipo_resultado"] = "numero"
+    data["operacoes"][0]["campo_resultado"] = "death_rate"
+    op = Catalogo.model_validate(data).operacoes[0]
+    with httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"death_rate": 29.15})
+    )) as client:
+        res = executar(op, {"ano": 2020}, client=client)
+    assert res["valor"] == 29.15
+
+    for invalido in (True, -0.1, None, "29.15"):
+        with httpx.Client(transport=httpx.MockTransport(
+            lambda r, v=invalido: httpx.Response(200, json={"death_rate": v})
+        )) as client:
+            with pytest.raises(ConsultaExternaIndisponivel) as exc:
+                executar(op, {"ano": 2020}, client=client)
+        assert exc.value.codigo == "contract_invalid"
