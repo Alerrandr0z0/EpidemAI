@@ -21,8 +21,10 @@ conclusiva de todas as variáveis nem um critério automático de equivalência.
 | `cb_dev_b_0033` | Quantidade de testes RT-PCR positivos | `cb_trn_0426`, mesma medida e técnica, com outro agravo e período |
 | `cb_dev_b_0039` | Letalidade hospitalar | `cb_trn_0392`, mesma medida, com outro agravo e recorte |
 | `cb_dev_b_0047` | Pacientes com sequela neurológica | `cb_trn_0354`, mesma variável, com outro agravo e recorte |
+| `cb_dev_b_0042` | Notificações excluindo óbitos | `cb_trn_0428`, contagem de casos exceto óbitos, com outro agravo e recorte |
+| `cb_dev_b_0056` | Comparação temporal de casos/notificações | `cb_trn_0450`, comparação de notificações entre anos; o exemplo de treino contém um ano adicional contraditório |
 
-Esses quatro não devem ser contados como evidência de variável inédita apenas
+Esses seis não devem ser contados como evidência de variável inédita apenas
 por mudar o recorte. A verificação da validade da anotação é separada da
 novidade; não foi concluída aqui.
 
@@ -35,6 +37,15 @@ novidade; não foi concluída aqui.
 - `cb_dev_b_0052`: reinternações em menos de 30 dias versus reinternações sem
   janela especificada; exige definição prévia do nível de granularidade da
   novidade.
+- `cb_dev_b_0032`: ocupação de leitos clínicos versus ocupação de UTI; partilham
+  medida, mas o tipo de leito difere.
+- `cb_dev_b_0037` e `cb_dev_b_0054`: contagens com exclusão, mas o predicado
+  excluído difere dos óbitos presentes no treino.
+
+Uma triagem lexical sobre os outros itens foi executada contra os 5.000
+registros: os vizinhos recuperados, sozinhos, não comprovam que os itens
+restantes sejam inéditos. É necessária revisão semântica abrangente, inclusive
+de sinônimos, antes de fechar a auditoria ou selecionar candidatos.
 
 Esses casos não foram aprovados nem rejeitados como inéditos nesta etapa.
 Ausência de correspondência literal também não demonstra novidade.
