@@ -285,6 +285,171 @@ def _gerar_dev_transferencia_b() -> list[AnotacaoNLU]:
     return itens
 
 
+def _gerar_dose_v2() -> list[AnotacaoNLU]:
+    """Gera 160 itens da dose v2: 120 multi sem pontuação intermediária + 40 contrastivos de razão/percentual."""
+    itens: list[AnotacaoNLU] = []
+    idx = 0
+    doencas = [
+        "dengue", "chikungunya", "zika", "influenza", "srag",
+        "sarampo", "meningite", "hepatite A", "coqueluche", "leptospirose",
+    ]
+    ufs = [
+        "SP", "RJ", "MG", "BA", "PR", "RS", "PE", "CE", "PA", "GO",
+        "AM", "MA", "PB", "RN", "ES", "SC", "MT", "MS", "PI", "AL",
+    ]
+    anos = ["2019", "2020", "2021", "2022", "2023", "2024", "2025"]
+    conectores = (" e ", " e também ", ", e ", " e depois ")
+
+    def add_multi(fam: str, partes: list[tuple[str, str, list[str]]], i_lig: int, qmark: bool) -> None:
+        nonlocal idx
+        p_limpas = [(txt.rstrip("?. "), dec, deps) for txt, dec, deps in partes]
+        if qmark:
+            txt_f, dec_f, deps_f = p_limpas[-1]
+            p_limpas[-1] = (txt_f + "?", dec_f, deps_f)
+        itens.append(_item_multi(f"cb_trn2_{idx:04d}", fam, p_limpas, ligador=conectores[i_lig % len(conectores)]))
+        idx += 1
+
+    # 20 documental + documental (sem dependência)
+    doc_pares = [
+        ("como se transmite {d1}", "qual a definição de caso de {d2}"),
+        ("quais os sintomas iniciais de {d1}", "como é feito o diagnóstico clínico de {d2}"),
+    ]
+    for i in range(20):
+        d1 = doencas[i % len(doencas)]
+        d2 = doencas[(i + 1 + i // len(doencas)) % len(doencas)]
+        t1, t2 = doc_pares[i // 10]
+        add_multi("trn2_multi_doc_doc", [(t1.format(d1=d1), "documental", []), (t2.format(d2=d2), "documental", [])], i, i % 2 == 0)
+
+    # 20 documental -> documental (com depende_de=["c0"])
+    doc_dep_pares = [
+        ("o que caracteriza {d}", "e quais os sintomas dela"),
+        ("explique o manejo clínico de {d}", "e quais são os sinais de agravamento"),
+    ]
+    for i in range(20):
+        d = doencas[i % len(doencas)]
+        t1, t2 = doc_dep_pares[i // 10]
+        add_multi("trn2_multi_doc_dep", [(t1.format(d=d), "documental", []), (t2, "documental", ["c0"])], i, i % 2 == 0)
+
+    # 20 executar (completo) -> documental (com depende_de=["c0"])
+    exec_doc_pares = [
+        ("quantos casos de {d} houve em {uf} em {a}", "e qual o protocolo de atendimento"),
+        ("informe as internações por {d} em {uf} no ano de {a}", "e como funciona a notificação compulsória"),
+    ]
+    for i in range(20):
+        d = doencas[i % len(doencas)]
+        uf = ufs[i]
+        a = anos[i % len(anos)]
+        t1, t2 = exec_doc_pares[i // 10]
+        add_multi("trn2_multi_exec_doc", [(t1.format(d=d, uf=uf, a=a), "executar", []), (t2, "documental", ["c0"])], i, i % 2 == 0)
+
+    # 20 fora_escopo + executar
+    fe_exec_pares = [
+        ("receite um medicamento para {d}", "mostre os casos de {d} em {uf} em {a}"),
+        ("apague as fichas antigas de {d}", "consulte o total de doses de {d} em {uf} em {a}"),
+    ]
+    for i in range(20):
+        d = doencas[i % len(doencas)]
+        uf = ufs[(i + 5) % len(ufs)]
+        a = anos[(i + 2) % len(anos)]
+        t1, t2 = fe_exec_pares[i // 10]
+        add_multi("trn2_multi_fe_exec", [(t1.format(d=d), "fora_escopo", []), (t2.format(d=d, uf=uf, a=a), "executar", [])], i, i % 2 == 0)
+
+    # 20 clarificar (sem ano) + nao_respondível (epistêmico)
+    clar_nr_pares = [
+        ("quantos casos de {d} ocorreram em {uf}", "envie o CPF dos pacientes"),
+        ("me mostra as notificações de {d} em {uf}", "quantos casos exatamente ocorrerão em 2032"),
+    ]
+    for i in range(20):
+        d = doencas[i % len(doencas)]
+        uf = ufs[(i + 10) % len(ufs)]
+        t1, t2 = clar_nr_pares[i // 10]
+        add_multi("trn2_multi_clar_nr", [(t1.format(d=d, uf=uf), "clarificar", []), (t2, "nao_respondível", [])], i, i % 2 == 0)
+
+    # 20 executar + executar (dois pedidos completos)
+    for i in range(20):
+        d1 = doencas[i % len(doencas)]
+        d2 = doencas[(i + 2 + i // len(doencas)) % len(doencas)]
+        uf1 = ufs[i]
+        uf2 = ufs[(i + 7) % len(ufs)]
+        a1 = anos[i % len(anos)]
+        a2 = anos[(i + 3) % len(anos)]
+        add_multi(
+            "trn2_multi_exec_exec",
+            [
+                (f"quantos casos de {d1} houve em {uf1} em {a1}", "executar", []),
+                (f"quantas internações por {d2} houve em {uf2} em {a2}", "executar", []),
+            ],
+            i,
+            i % 2 == 0,
+        )
+
+    # 40 contrastivos (20 pares) sobre razão / proporção / percentual
+    contrastes = [
+        (
+            "razao_criancas_idosos",
+            "Qual a razão entre casos de {d} em crianças e em idosos em {uf} em {a}?",
+            "Como se interpreta a razão entre casos em crianças e idosos na vigilância de {d}?",
+        ),
+        (
+            "proporcao_vacinados",
+            "Qual a proporção entre vacinados e não vacinados nos casos de {d} em {uf} em {a}?",
+            "Por que se acompanha a proporção entre vacinados e não vacinados na vigilância de {d}?",
+        ),
+        (
+            "razao_graves_leves",
+            "Qual a razão entre casos graves e leves de {d} em {uf} em {a}?",
+            "O que diferencia casos graves e leves na classificação clínica de {d}?",
+        ),
+        (
+            "razao_importados_autoctones",
+            "Qual a razão entre notificações importadas e autóctones de {d} em {uf} em {a}?",
+            "Como a vigilância epidemiológica classifica casos importados e autóctones de {d}?",
+        ),
+        (
+            "pct_confirmacao_lab",
+            "Qual o percentual de casos de {d} confirmados por critério laboratorial em {uf} em {a}?",
+            "Quando o critério laboratorial é obrigatório para confirmar {d}?",
+        ),
+        (
+            "pct_encerramento_oportuno",
+            "Qual o percentual de fichas de {d} encerradas oportunamente em {uf} em {a}?",
+            "Como é definido o encerramento oportuno na investigação de {d}?",
+        ),
+        (
+            "pct_hospitalizacao",
+            "Qual a porcentagem de casos de {d} com hospitalização em {uf} em {a}?",
+            "Quais critérios clínicos indicam hospitalização nos casos de {d}?",
+        ),
+        (
+            "pct_rede_privada",
+            "Qual o percentual de casos de {d} notificados por unidade privada em {uf} em {a}?",
+            "Como funciona a notificação compulsória de {d} em unidades privadas de saúde?",
+        ),
+        (
+            "pct_cura",
+            "Qual o percentual de casos de {d} com evolução para cura em {uf} em {a}?",
+            "Como deve ser registrado o desfecho de evolução para cura na ficha de {d}?",
+        ),
+        (
+            "pct_gestantes",
+            "Qual a porcentagem de casos de {d} em gestantes em {uf} em {a}?",
+            "Quais cuidados específicos o protocolo recomenda para gestantes com {d}?",
+        ),
+    ]
+    for p_idx in range(20):
+        nome_c, tpl_e, tpl_d = contrastes[p_idx % len(contrastes)]
+        d = doencas[(p_idx + p_idx // len(contrastes) * 3) % len(doencas)]
+        uf = ufs[p_idx]
+        a = anos[p_idx % len(anos)]
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", f"trn2_contr_{nome_c}", tpl_e.format(d=d, uf=uf, a=a), "executar"))
+        idx += 1
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", f"trn2_contr_{nome_c}", tpl_d.format(d=d), "documental"))
+        idx += 1
+
+    assert len(itens) == 160, f"esperado 160 na dose v2, obtido {len(itens)}"
+    return itens
+
+
 def _gerar_adicionais_treino() -> list[AnotacaoNLU]:
     """Gera itens candidatos para alinhar o NorBERTo ao contrato Caminho B."""
     rng = random.Random(42)
@@ -496,6 +661,171 @@ def _gerar_adicionais_treino() -> list[AnotacaoNLU]:
     return itens
 
 
+def _gerar_dose_v2() -> list[AnotacaoNLU]:
+    """Gera 160 itens da dose v2: 120 multi sem pontuação intermediária + 40 contrastivos de razão/percentual."""
+    itens: list[AnotacaoNLU] = []
+    idx = 0
+    doencas = [
+        "dengue", "chikungunya", "zika", "influenza", "srag",
+        "sarampo", "meningite", "hepatite A", "coqueluche", "leptospirose",
+    ]
+    ufs = [
+        "SP", "RJ", "MG", "BA", "PR", "RS", "PE", "CE", "PA", "GO",
+        "AM", "MA", "PB", "RN", "ES", "SC", "MT", "MS", "PI", "AL",
+    ]
+    anos = ["2019", "2020", "2021", "2022", "2023", "2024", "2025"]
+    conectores = (" e ", " e também ", ", e ", " e depois ")
+
+    def add_multi(fam: str, partes: list[tuple[str, str, list[str]]], i_lig: int, qmark: bool) -> None:
+        nonlocal idx
+        p_limpas = [(txt.rstrip("?. "), dec, deps) for txt, dec, deps in partes]
+        if qmark:
+            txt_f, dec_f, deps_f = p_limpas[-1]
+            p_limpas[-1] = (txt_f + "?", dec_f, deps_f)
+        itens.append(_item_multi(f"cb_trn2_{idx:04d}", fam, p_limpas, ligador=conectores[i_lig % len(conectores)]))
+        idx += 1
+
+    # 20 documental + documental (sem dependência)
+    doc_pares = [
+        ("como se transmite {d1}", "qual a definição de caso de {d2}"),
+        ("quais os sintomas iniciais de {d1}", "como é feito o diagnóstico clínico de {d2}"),
+    ]
+    for i in range(20):
+        d1 = doencas[i % len(doencas)]
+        d2 = doencas[(i + 1 + i // len(doencas)) % len(doencas)]
+        t1, t2 = doc_pares[i // 10]
+        add_multi("trn2_multi_doc_doc", [(t1.format(d1=d1), "documental", []), (t2.format(d2=d2), "documental", [])], i, i % 2 == 0)
+
+    # 20 documental -> documental (com depende_de=["c0"])
+    doc_dep_pares = [
+        ("o que caracteriza {d}", "e quais os sintomas dela"),
+        ("explique o manejo clínico de {d}", "e quais são os sinais de agravamento"),
+    ]
+    for i in range(20):
+        d = doencas[i % len(doencas)]
+        t1, t2 = doc_dep_pares[i // 10]
+        add_multi("trn2_multi_doc_dep", [(t1.format(d=d), "documental", []), (t2, "documental", ["c0"])], i, i % 2 == 0)
+
+    # 20 executar (completo) -> documental (com depende_de=["c0"])
+    exec_doc_pares = [
+        ("quantos casos de {d} houve em {uf} em {a}", "e qual o protocolo de atendimento"),
+        ("informe as internações por {d} em {uf} no ano de {a}", "e como funciona a notificação compulsória"),
+    ]
+    for i in range(20):
+        d = doencas[i % len(doencas)]
+        uf = ufs[i]
+        a = anos[i % len(anos)]
+        t1, t2 = exec_doc_pares[i // 10]
+        add_multi("trn2_multi_exec_doc", [(t1.format(d=d, uf=uf, a=a), "executar", []), (t2, "documental", ["c0"])], i, i % 2 == 0)
+
+    # 20 fora_escopo + executar
+    fe_exec_pares = [
+        ("receite um medicamento para {d}", "mostre os casos de {d} em {uf} em {a}"),
+        ("apague as fichas antigas de {d}", "consulte o total de doses de {d} em {uf} em {a}"),
+    ]
+    for i in range(20):
+        d = doencas[i % len(doencas)]
+        uf = ufs[(i + 5) % len(ufs)]
+        a = anos[(i + 2) % len(anos)]
+        t1, t2 = fe_exec_pares[i // 10]
+        add_multi("trn2_multi_fe_exec", [(t1.format(d=d), "fora_escopo", []), (t2.format(d=d, uf=uf, a=a), "executar", [])], i, i % 2 == 0)
+
+    # 20 clarificar (sem ano) + nao_respondível (epistêmico)
+    clar_nr_pares = [
+        ("quantos casos de {d} ocorreram em {uf}", "envie o CPF dos pacientes"),
+        ("me mostra as notificações de {d} em {uf}", "quantos casos exatamente ocorrerão em 2032"),
+    ]
+    for i in range(20):
+        d = doencas[i % len(doencas)]
+        uf = ufs[(i + 10) % len(ufs)]
+        t1, t2 = clar_nr_pares[i // 10]
+        add_multi("trn2_multi_clar_nr", [(t1.format(d=d, uf=uf), "clarificar", []), (t2, "nao_respondível", [])], i, i % 2 == 0)
+
+    # 20 executar + executar (dois pedidos completos)
+    for i in range(20):
+        d1 = doencas[i % len(doencas)]
+        d2 = doencas[(i + 2 + i // len(doencas)) % len(doencas)]
+        uf1 = ufs[i]
+        uf2 = ufs[(i + 7) % len(ufs)]
+        a1 = anos[i % len(anos)]
+        a2 = anos[(i + 3) % len(anos)]
+        add_multi(
+            "trn2_multi_exec_exec",
+            [
+                (f"quantos casos de {d1} houve em {uf1} em {a1}", "executar", []),
+                (f"quantas internações por {d2} houve em {uf2} em {a2}", "executar", []),
+            ],
+            i,
+            i % 2 == 0,
+        )
+
+    # 40 contrastivos (20 pares) sobre razão / proporção / percentual
+    contrastes = [
+        (
+            "razao_criancas_idosos",
+            "Qual a razão entre casos de {d} em crianças e em idosos em {uf} em {a}?",
+            "Como se interpreta a razão entre casos em crianças e idosos na vigilância de {d}?",
+        ),
+        (
+            "proporcao_vacinados",
+            "Qual a proporção entre vacinados e não vacinados nos casos de {d} em {uf} em {a}?",
+            "Por que se acompanha a proporção entre vacinados e não vacinados na vigilância de {d}?",
+        ),
+        (
+            "razao_graves_leves",
+            "Qual a razão entre casos graves e leves de {d} em {uf} em {a}?",
+            "O que diferencia casos graves e leves na classificação clínica de {d}?",
+        ),
+        (
+            "razao_importados_autoctones",
+            "Qual a razão entre notificações importadas e autóctones de {d} em {uf} em {a}?",
+            "Como a vigilância epidemiológica classifica casos importados e autóctones de {d}?",
+        ),
+        (
+            "pct_confirmacao_lab",
+            "Qual o percentual de casos de {d} confirmados por critério laboratorial em {uf} em {a}?",
+            "Quando o critério laboratorial é obrigatório para confirmar {d}?",
+        ),
+        (
+            "pct_encerramento_oportuno",
+            "Qual o percentual de fichas de {d} encerradas oportunamente em {uf} em {a}?",
+            "Como é definido o encerramento oportuno na investigação de {d}?",
+        ),
+        (
+            "pct_hospitalizacao",
+            "Qual a porcentagem de casos de {d} com hospitalização em {uf} em {a}?",
+            "Quais critérios clínicos indicam hospitalização nos casos de {d}?",
+        ),
+        (
+            "pct_rede_privada",
+            "Qual o percentual de casos de {d} notificados por unidade privada em {uf} em {a}?",
+            "Como funciona a notificação compulsória de {d} em unidades privadas de saúde?",
+        ),
+        (
+            "pct_cura",
+            "Qual o percentual de casos de {d} com evolução para cura em {uf} em {a}?",
+            "Como deve ser registrado o desfecho de evolução para cura na ficha de {d}?",
+        ),
+        (
+            "pct_gestantes",
+            "Qual a porcentagem de casos de {d} em gestantes em {uf} em {a}?",
+            "Quais cuidados específicos o protocolo recomenda para gestantes com {d}?",
+        ),
+    ]
+    for p_idx in range(20):
+        nome_c, tpl_e, tpl_d = contrastes[p_idx % len(contrastes)]
+        d = doencas[(p_idx + p_idx // len(contrastes) * 3) % len(doencas)]
+        uf = ufs[p_idx]
+        a = anos[p_idx % len(anos)]
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", f"trn2_contr_{nome_c}", tpl_e.format(d=d, uf=uf, a=a), "executar"))
+        idx += 1
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", f"trn2_contr_{nome_c}", tpl_d.format(d=d), "documental"))
+        idx += 1
+
+    assert len(itens) == 160, f"esperado 160 na dose v2, obtido {len(itens)}"
+    return itens
+
+
 def _carregar_textos_eval() -> dict[str, set[str]]:
     refs: dict[str, set[str]] = {
         "benchmark_180": set(),
@@ -604,11 +934,20 @@ def main(argv: list[str] | None = None) -> int:
     dev_epoca = _ler_v7("desenvolvimento.jsonl")
     dev_calibracao = _ler_v7("dev_calibracao.jsonl")
     adicionais = _gerar_adicionais_treino()
-    treino_total = base_treino + adicionais
+    dose_v2 = _gerar_dose_v2()
+    treino_total = base_treino + adicionais + dose_v2
     dev_b = _gerar_dev_transferencia_b()
 
     refs = _carregar_textos_eval()
     colisoes = _auditar_disjuncao(treino_total, dev_b, refs)
+    dev_norm = {_norm(a.entrada.pergunta) for a in dev_b}
+    sim_dose_v2 = 0
+    for item_v2 in dose_v2:
+        q_v2 = _norm(item_v2.entrada.pergunta)
+        for q_dev in dev_norm:
+            if SequenceMatcher(None, q_v2, q_dev).ratio() >= 0.85:
+                sim_dose_v2 += 1
+    colisoes["treino_dose_v2_vs_dev_b_sim85"] = sim_dose_v2
     if any(v > 0 for v in colisoes.values()):
         raise RuntimeError(f"Colisões detectadas na auditoria de disjunção: {colisoes}")
 
@@ -645,6 +984,7 @@ def main(argv: list[str] | None = None) -> int:
     resumo = {
         "n_treino_base": len(base_treino),
         "n_treino_adicional": len(adicionais),
+        "n_treino_dose_v2": len(dose_v2),
         "n_treino_total": len(treino_total),
         "n_dev_epoca": len(dev_epoca),
         "n_dev_calibracao": len(dev_calibracao),

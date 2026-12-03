@@ -326,6 +326,8 @@ def _executar_com_espelhamento(
 
 def _exportar_fp16(melhor_pt: Path, destino_fp16: Path) -> str:
     ckpt = torch.load(melhor_pt, map_location="cpu", weights_only=False)
+    for chave in ("otimizador", "scheduler", "rng_cpu", "rng_python", "rng_cuda"):
+        ckpt.pop(chave, None)
     ckpt["modelo"] = {
         k: v.half() if torch.is_floating_point(v) else v
         for k, v in ckpt["modelo"].items()
@@ -340,18 +342,25 @@ def main() -> int:
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--braco", choices=("controle", "candidata"), required=True)
     parser.add_argument("--retomar", action="store_true")
+    parser.add_argument("--sem-drive", action="store_true")
     args = parser.parse_args()
 
     spec = MODELOS[args.modelo]
     modelo_local: Path = spec["local_dir"]  # type: ignore[assignment]
-    drive_raiz = Path(os.environ.get(
-        "EPIDEMAI_ETAPA5_DRIVE",
-        "/content/drive/MyDrive/epidemai/caminho-b/etapa5",
-    ))
+    if args.sem_drive:
+        drive_raiz = Path(os.environ.get("EPIDEMAI_ETAPA5_DRIVE", "/content/persist_cb"))
+    else:
+        drive_raiz = Path(os.environ.get(
+            "EPIDEMAI_ETAPA5_DRIVE",
+            "/content/drive/MyDrive/epidemai/caminho-b/etapa5",
+        ))
     saida_dir, drive_dir = _caminhos_braco(
         Path("/content/resultados_cb"), drive_raiz, args.braco, args.seed, modelo=args.modelo,
     )
-    _validar_drive(Path("/content/drive"), drive_dir)
+    if args.sem_drive:
+        drive_dir.mkdir(parents=True, exist_ok=True)
+    else:
+        _validar_drive(Path("/content/drive"), drive_dir)
     if not args.retomar and any(drive_dir.iterdir()):
         raise RuntimeError(f"saída no Drive já existe; use --retomar: {drive_dir}")
     if not args.retomar and saida_dir.exists() and any(saida_dir.iterdir()):

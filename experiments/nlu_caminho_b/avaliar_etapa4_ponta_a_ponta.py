@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import gc
 import hashlib
 import json
 from pathlib import Path
@@ -156,6 +157,7 @@ def main() -> int:
     parser.add_argument("--ckpt", type=Path, default=CKPT_PADRAO)
     parser.add_argument("--modelo-dir", type=Path, default=MODELO_DIR_PADRAO)
     parser.add_argument("--config", type=Path, default=CONFIG_PADRAO)
+    parser.add_argument("--revisao", type=str, default=REVISAO_NORBERTO)
     parser.add_argument("--eval-cross-zip", type=Path, default=EVAL_CROSS_PADRAO)
     parser.add_argument("--saida", type=Path, default=SAIDA_PADRAO)
     args = parser.parse_args()
@@ -168,12 +170,14 @@ def main() -> int:
     sha256 = hashlib.sha256(ckpt_bytes).hexdigest()
     ckpt_meta = torch.load(args.ckpt, map_location="cpu", weights_only=False)
     limiares = LimiaresNLU.model_validate(ckpt_meta["limiares"])
+    del ckpt_meta
+    gc.collect()
     politica = PoliticaSeletivaNLU(limiar_confianca=0.0, max_componentes_aceitos=4, acao_fallback="clarificar")
 
     servico_nlu = ServicoNLU(
         checkpoint=args.ckpt,
         base=args.modelo_dir,
-        revisao=REVISAO_NORBERTO,
+        revisao=args.revisao,
         config=cfg,
         sha256_checkpoint=sha256,
         limiares=limiares,

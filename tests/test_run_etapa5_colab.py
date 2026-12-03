@@ -351,3 +351,46 @@ def test_checkpoint_real_espelhado_permite_continuar_na_epoca_seguinte(tmp_path,
     )
     assert [item["epoca"] for item in resultado["historico"]] == [1, 2]
     assert torch.load(retomada / "ultimo.pt", weights_only=False)["epoca"] == 2
+
+
+def test_exportar_fp16_remove_otimizador_e_rng_e_converte_pesos(tmp_path):
+    import torch
+
+    runner = carregar_runner()
+    origem = tmp_path / "melhor.pt"
+    destino = tmp_path / "melhor_fp16.pt"
+    torch.save(
+        {
+            "epoca": 4,
+            "modelo": {"w": torch.ones(2, 2, dtype=torch.float32), "idx": torch.tensor([1, 2])},
+            "otimizador": {"state": {}},
+            "scheduler": {"last_epoch": 4},
+            "rng_cpu": torch.tensor([1]),
+            "rng_python": (1,),
+            "rng_cuda": [],
+            "limiares": {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.1},
+            "config": {"modelo": "norberto"},
+        },
+        origem,
+    )
+    sha = runner["_exportar_fp16"](origem, destino)
+    assert len(sha) == 64
+    carregado = torch.load(destino, map_location="cpu", weights_only=False)
+    for chave in ("otimizador", "scheduler", "rng_cpu", "rng_python", "rng_cuda"):
+        assert chave not in carregado
+    assert carregado["limiares"]["bio"] == 0.5
+    assert carregado["config"]["modelo"] == "norberto"
+    assert carregado["modelo"]["w"].dtype == torch.float16
+    assert carregado["modelo"]["idx"].dtype == torch.int64
+
+
+def test_runner_aceita_flag_sem_drive(tmp_path, monkeypatch):
+    runner = carregar_runner()
+    monkeypatch.setenv("EPIDEMAI_ETAPA5_DRIVE", str(tmp_path / "persist"))
+    monkeypatch.setattr(runner["sys"], "argv", [
+        "run_etapa5_colab.py", "--modelo", "norberto", "--seed", "42", "--braco", "candidata", "--sem-drive",
+    ])
+    # _validar_drive não deve ser chamado com --sem-drive; falha esperada só por ausência de arquivos após criar persist
+    monkeypatch.setitem(runner, "_validar_drive", lambda *a, **kw: pytest.fail("não deve validar Drive"))
+    with pytest.raises((RuntimeError, FileNotFoundError, PermissionError)):
+        runner["main"]()

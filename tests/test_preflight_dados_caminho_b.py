@@ -156,3 +156,43 @@ def test_dev_transferencia_b_passa_preflight_e_nao_sobrepoe_variaveis_contrastiv
     for item in ineditos:
         q = item.entrada.pergunta.lower()
         assert not any(t in q for t in termos_contrastivos), f"Sobreposição em {item.id}: {q}"
+
+
+def test_dose_v2_especificacao_completa_e_disjuncao():
+    from difflib import SequenceMatcher
+    import re
+    from experiments.nlu_caminho_b.gerar_dados_etapa5 import (
+        _gerar_dev_transferencia_b,
+        _gerar_dose_v2,
+        _norm,
+    )
+
+    dose_v2 = _gerar_dose_v2()
+    assert len(dose_v2) == 160
+    assert all(item.id.startswith("cb_trn2_") and item.familia_id.startswith("trn2_") for item in dose_v2)
+    textos_norm = [_norm(item.entrada.pergunta) for item in dose_v2]
+    assert len(textos_norm) == len(set(textos_norm))
+
+    multis = [item for item in dose_v2 if item.familia_id.startswith("trn2_multi_")]
+    assert len(multis) == 120
+    fams_multi = Counter(item.familia_id for item in multis)
+    assert len(fams_multi) == 6 and set(fams_multi.values()) == {20}
+    for item in multis:
+        for comp in item.componentes[:-1]:
+            assert not comp.trecho.texto.rstrip().endswith(("?", "."))
+        for comp in item.componentes:
+            if comp.decisao == "clarificar":
+                assert not re.search(r"\b20\d{2}\b", comp.trecho.texto)
+
+    contr = [item for item in dose_v2 if item.familia_id.startswith("trn2_contr_")]
+    assert len(contr) == 40
+    termos_dev_inedito = ("homens e mulheres", "hemólise", "apgar", "cesáreo", "mortalidade infantil", "mortalidade materna", "baixo peso")
+    for item in contr:
+        if item.componentes[0].decisao == "executar":
+            q = item.entrada.pergunta.lower()
+            assert not any(t in q for t in termos_dev_inedito)
+
+    dev_norm = [_norm(d.entrada.pergunta) for d in _gerar_dev_transferencia_b()]
+    for q_v2 in textos_norm:
+        for q_dev in dev_norm:
+            assert SequenceMatcher(None, q_v2, q_dev).ratio() < 0.85
