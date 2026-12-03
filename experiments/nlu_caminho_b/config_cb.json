@@ -2,7 +2,7 @@
   "modelo": "Itau-Unibanco/NorBERTo-base",
   "revisao": "db73446f89c96044863ea05a39f680524b84bccb",
   "epocas": 15,
-  "paciencia_epocas": 5,
+  "paciencia_epocas": 3,
   "tamanho_lote": 16,
   "acumulacao": 1,
   "amp": true,
