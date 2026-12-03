@@ -641,8 +641,10 @@ def calibrar_limiares(
 
 
 def _mapear_tokens_componentes(
-    componentes: list, preparado: dict,
+    componentes: list, preparado: dict, *, pontuacao_terminal: bool = False,
 ) -> tuple[list[int], list[tuple[int, int]]]:
+    import unicodedata
+
     mapa = sorted(
         (item for bloco in preparado["mapa_tokens"] for item in bloco if item is not None),
         key=lambda item: item["global"],
@@ -653,12 +655,24 @@ def _mapear_tokens_componentes(
     spans: list[tuple[int, int]] = []
     for componente in componentes:
         inicio, fim = componente.trecho.inicio, componente.trecho.fim
+        fim_token = fim
+        if pontuacao_terminal:
+            for item in pergunta:
+                if inicio <= item["inicio"] < fim < item["fim"]:
+                    sufixo = item["texto"][fim - item["inicio"]:]
+                    if sufixo and all(unicodedata.category(c).startswith("P") for c in sufixo):
+                        fim_token = item["fim"]
         indices = [item["global"] for item in pergunta if item["inicio"] >= inicio and item["fim"] <= fim]
+        if fim_token != fim:
+            indices = [item["global"] for item in pergunta if item["inicio"] >= inicio and item["fim"] <= fim_token]
+            if any(c is not componente and c.trecho.inicio < fim_token and c.trecho.fim > fim
+                   for c in componentes):
+                raise ValueError(f"pontuação sobrepõe componente: {componente.id}")
         if not indices:
             raise ValueError(f"componente sem token alinhado: {componente.id}")
         if por_global[indices[0]]["inicio"] != inicio:
             raise ValueError(f"início desalinhado: {componente.id}")
-        if por_global[indices[-1]]["fim"] != fim:
+        if por_global[indices[-1]]["fim"] != fim_token:
             raise ValueError(f"fim desalinhado: {componente.id}")
         if indices != list(range(indices[0], indices[-1] + 1)):
             raise ValueError(f"tokens não contíguos: {componente.id}")
@@ -690,7 +704,10 @@ def montar_exemplo(
         raise ValueError("exemplo excede o orçamento de tokens")
 
     componentes = sorted(anotacao.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
-    rotulos, spans = _mapear_tokens_componentes(componentes, preparado)
+    rotulos, spans = _mapear_tokens_componentes(
+        componentes, preparado,
+        pontuacao_terminal=getattr(tokenizer, "epidemai_pontuacao_terminal", False),
+    )
     alvos = {
         "bio": torch.tensor(rotulos, dtype=torch.long),
         "decisoes": torch.tensor([decisoes_para_versao(anotacao.versao).index(c.decisao) for c in componentes], dtype=torch.long),

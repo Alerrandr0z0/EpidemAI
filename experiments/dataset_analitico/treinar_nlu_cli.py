@@ -414,6 +414,9 @@ def _carregar_modelo(config: dict):
     )
     if not getattr(tokenizer, "is_fast", False):
         raise ValueError("tokenizer fast com offsets é obrigatório")
+    tokenizer.epidemai_pontuacao_terminal = config["modelo"] == "sagui-nlp/debertinha-ptbr-xsmall" or Path(
+        config["modelo"]
+    ).name == "modelo_debertinha"
     encoder = AutoModel.from_pretrained(
         config["modelo"], revision=config["revisao"], trust_remote_code=False,
     )
