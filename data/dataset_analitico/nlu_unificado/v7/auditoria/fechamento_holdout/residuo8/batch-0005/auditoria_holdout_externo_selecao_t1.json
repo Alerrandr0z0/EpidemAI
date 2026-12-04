@@ -1,0 +1,50 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 1,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-sol#low",
+  "worker_id": "residue8",
+  "prompt_file": "/tmp/opencode/holdout-residue8.n78JNy/batch-0005/holdout_externo_prompt_selecao_t1.txt",
+  "prompt_sha256": "ba104e87de12fab68eb88411964d103f2b4755c9067ab0591ac4bfc1b5ebf694",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/holdout-residue8.n78JNy/batch-0005/responses.json",
+  "response_sha256": "884beddb5522d8431c927771cbef8d62a59b8f0f11a677d2256d0608fe597383",
+  "n_esperados": 1,
+  "n_aprovados": 1,
+  "taxa_aprovacao": 1.0,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": true,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 1
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 0
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 0
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 0.0
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.25
+    },
+    "razao_max_min_estilo": 1.0,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {}
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00026"
+  ],
+  "rejeitados_detalhe": {},
+  "auditado_em": "2026-11-28T00:45:33.412520+00:00"
+}

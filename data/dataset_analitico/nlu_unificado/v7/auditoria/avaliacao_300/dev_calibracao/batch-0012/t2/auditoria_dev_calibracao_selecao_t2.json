@@ -1,0 +1,64 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0012",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0012/t2/dev_calibracao_prompt_selecao_t2.txt",
+  "prompt_sha256": "d6a4dc27bd0d914065c0579968affb84c4d30012dfb3f5d637420987dee37742",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0012/t2/responses.json",
+  "response_sha256": "46c619e1ecaefd40886a2e2b4f2968e6d7d2d1ef366059110d49bd1b5e9a43b2",
+  "n_esperados": 2,
+  "n_aprovados": 0,
+  "taxa_aprovacao": 0.0,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 1.0,
+      "indireto_eliptico_historico": 1.0
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.75,
+      "indireto_eliptico_historico": 0.75
+    },
+    "razao_max_min_estilo": 1.0,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "indireto_eliptico_historico": {
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1
+      },
+      "telegrafico_chat": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1
+      }
+    }
+  },
+  "aprovados_ids": [],
+  "rejeitados_detalhe": {
+    "bp_dev_calibracao_00113": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT",
+    "bp_dev_calibracao_00116": "SLOT_PERIODO_AUSENTE_TEXTO"
+  },
+  "auditado_em": "2026-11-26T12:41:39.995639+00:00"
+}

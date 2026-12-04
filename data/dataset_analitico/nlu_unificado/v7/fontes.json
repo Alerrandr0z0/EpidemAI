@@ -1,0 +1,209 @@
+{
+  "schema_versao": 1,
+  "finalidade": "Inventário documental de fontes para o corpus NLUv7, etapa E0; não contém exemplos de treinamento.",
+  "ressalvas": [
+    "Documento institucional oficial não equivale a certificação clínica do corpus ou das respostas.",
+    "Alinhamento parcial_editorial verifica apenas identidade, título, edição e ano nos trechos indicados; não certifica conversão integral, completude do Markdown ou correspondência página a página.",
+    "Páginas PDF são posições físicas 1-based; linhas Markdown são 1-based e intervalos inclusivos.",
+    "Nenhum PDF foi baixado ou reconvertido para Markdown; os caches existentes foram apenas lidos.",
+    "Ano editorial não é inferido do nome do arquivo, da data de criação do PDF nem do copyright de outra edição."
+  ],
+  "metodo": {
+    "python": "CPython 3.12.13; biblioteca padrão pathlib, hashlib, json e subprocess",
+    "comandos_executados": [
+      "uv python list --only-installed",
+      "command -v pdfinfo; command -v pdftotext",
+      "find docs -maxdepth 1 -type f -name '*.pdf' -printf '%f\\n'",
+      "find data/cache/md -maxdepth 1 -type f -printf '%f\\n'",
+      "pdfinfo '<pdf.path>'",
+      "pdftotext -f 1 -l 5 -layout '<pdf.path>' -",
+      "pdftotext -layout docs/dicionario-de-dados-2019-a-2025.pdf -"
+    ],
+    "calculo_metadados": "Para cada caminho listado: pathlib.Path(path).stat().st_size e hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest(); linhas obtidas com read_text().splitlines().",
+    "limite_busca_markdown": "Arquivos diretamente em data/cache/md; quatro arquivos encontrados, nenhum dicionário."
+  },
+  "fontes": [
+    {
+      "fonte_id": "gvs_v1_2024",
+      "titulo": "Guia de vigilância em saúde : volume 1",
+      "editor": "Ministério da Saúde",
+      "edicao": "6ª edição revisada",
+      "ano": 2024,
+      "volume": 1,
+      "pdf": {
+        "path": "docs/Guia de vigilância em saúde - vol. 1.pdf",
+        "tamanho_bytes": 4351482,
+        "sha256": "ee919eb7952019ddd205f5be0bd193a37f4b03d0d921c3c26b4aa86673077330",
+        "paginas": 456
+      },
+      "markdown": {
+        "path": "data/cache/md/Guia de vigilância em saúde - vol. 1.md",
+        "tamanho_bytes": 1219882,
+        "sha256": "e18e4a3e26c8ad2808410316ba806c66674e35ff68faa51db487d0e27d9f3b79"
+      },
+      "status_alinhamento": "parcial_editorial",
+      "evidencias": [
+        {
+          "pagina_pdf": 3,
+          "linhas_md": [29, 29],
+          "trecho_pdf": "Tiragem: 6ª edição revisada – 2024 – versão eletrônica",
+          "trecho_md": "Tiragem: 6ª edição revisada - 2024 - versão eletrônica"
+        },
+        {
+          "pagina_pdf": 3,
+          "linhas_md": [73, 73],
+          "trecho_pdf": "Guia de vigilância em saúde : volume 1 [recurso eletrônico]",
+          "trecho_md": "Guia de vigilância em saúde : volume 1 [recurso eletrônico]",
+          "contexto": "Ficha catalográfica: 6. ed. rev.; Brasília : Ministério da Saúde, 2024."
+        }
+      ]
+    },
+    {
+      "fonte_id": "gvs_v2_2024",
+      "titulo": "Guia de vigilância em saúde : volume 2",
+      "editor": "Ministério da Saúde",
+      "edicao": "6ª edição revisada",
+      "ano": 2024,
+      "volume": 2,
+      "pdf": {
+        "path": "docs/Guia de vigilância em saúde - vol. 2.pdf",
+        "tamanho_bytes": 4171174,
+        "sha256": "93329dd1de090aaebfe0630a4077110b4dcf65b6107b074a41f606812cfed80c",
+        "paginas": 560
+      },
+      "markdown": {
+        "path": "data/cache/md/Guia de vigilância em saúde - vol. 2.md",
+        "tamanho_bytes": 1515772,
+        "sha256": "755ad7342f9e8ff64afeb19da2ba8fea755cc293acd90a296e3eb17e2e0edcf5"
+      },
+      "status_alinhamento": "parcial_editorial",
+      "evidencias": [
+        {
+          "pagina_pdf": 3,
+          "linhas_md": [27, 27],
+          "trecho_pdf": "Tiragem: 6ª edição revisada – 2024 – versão eletrônica",
+          "trecho_md": "Tiragem: 6ª edição revisada - 2024 - versão eletrônica"
+        },
+        {
+          "pagina_pdf": 3,
+          "linhas_md": [65, 65],
+          "trecho_pdf": "Guia de vigilância em saúde : volume 2 [recurso eletrônico]",
+          "trecho_md": "Guia de vigilância em saúde : volume 2 [recurso eletrônico]",
+          "contexto": "Ficha catalográfica: 6. ed. rev.; Brasília: Ministério da Saúde, 2024."
+        }
+      ]
+    },
+    {
+      "fonte_id": "gvs_v3_2024",
+      "titulo": "Guia de vigilância em saúde : volume 3",
+      "editor": "Ministério da Saúde",
+      "edicao": "6ª edição revisada",
+      "ano": 2024,
+      "volume": 3,
+      "pdf": {
+        "path": "docs/Guia de vigilância em saúde - vol. 3.pdf",
+        "tamanho_bytes": 1251457,
+        "sha256": "ddf5aec5f7067a1b3236deea140e4f521e34861faa446cd12358002349b79fe0",
+        "paginas": 238
+      },
+      "markdown": {
+        "path": "data/cache/md/Guia de vigilância em saúde - vol. 3.md",
+        "tamanho_bytes": 601853,
+        "sha256": "1d665468b694feed64e90fa66d158547b69ae581d828e451abde90849080ad97"
+      },
+      "status_alinhamento": "parcial_editorial",
+      "evidencias": [
+        {
+          "pagina_pdf": 3,
+          "linhas_md": [27, 27],
+          "trecho_pdf": "Tiragem: 6ª edição revisada – 2024 – versão eletrônica",
+          "trecho_md": "Tiragem: 6ª edição revisada - 2024 - versão eletrônica"
+        },
+        {
+          "pagina_pdf": 3,
+          "linhas_md": [47, 47],
+          "trecho_pdf": "Guia de vigilância em saúde : volume 3 [recurso eletrônico]",
+          "trecho_md": "Guia de vigilância em saúde : volume 3 [recurso eletrônico]",
+          "contexto": "Ficha catalográfica: 6. ed. rev.; Brasília : Ministério da Saúde, 2024."
+        }
+      ]
+    },
+    {
+      "fonte_id": "guia_vigilancia_integrada_2024",
+      "titulo": "Guia de vigilância integrada da covid-19, influenza e outros vírus respiratórios de importância em saúde pública",
+      "editor": "Ministério da Saúde",
+      "edicao": "1ª edição",
+      "ano": 2024,
+      "volume": null,
+      "pdf": {
+        "path": "docs/Guia - Vigilância integrada da Covid-19, influenza e outros vírus respiratórios de importância em saúde pública.pdf",
+        "tamanho_bytes": 4491260,
+        "sha256": "a6f1d556e6fb80049fb590627921e07a87c26e6d6a1deee723b087cfcc1d30dd",
+        "paginas": 148
+      },
+      "markdown": {
+        "path": "data/cache/md/Guia - Vigilância integrada da Covid-19, influenza e outros vírus respiratórios de importância em saúde pública.md",
+        "tamanho_bytes": 403840,
+        "sha256": "940ac6945354c8b5c9627b98e717dbc6dfcf333a26897d16cb347f7760be5249"
+      },
+      "status_alinhamento": "parcial_editorial",
+      "evidencias": [
+        {
+          "pagina_pdf": 3,
+          "linhas_md": [23, 23],
+          "trecho_pdf": "Tiragem: 1ª edição – 2024 – versão eletrônica",
+          "trecho_md": "Tiragem: 1ª edição - 2024 - versão eletrônica"
+        },
+        {
+          "pagina_pdf": 3,
+          "linhas_md": [147, 147],
+          "trecho_pdf": "Guia de vigilância integrada da covid-19, influenza e outros vírus respiratórios de importância em saúde pública",
+          "trecho_md": "Guia de vigilância integrada da covid-19, influenza e outros vírus respiratórios de importância em saúde pública",
+          "contexto": "Ficha catalográfica: Brasília : Ministério da Saúde, 2024. As 146 páginas bibliográficas não equivalem às 148 páginas físicas do PDF."
+        }
+      ]
+    },
+    {
+      "fonte_id": "sivep_gripe_dicionario_srag",
+      "titulo": "Dicionário de Dados",
+      "subtitulo": "FICHA DE REGISTRO INDIVIDUAL – CASOS DE SÍNDROME RESPIRATÓRIA AGUDA GRAVE HOSPITALIZADOS",
+      "editor": "Ministério da Saúde",
+      "edicao": null,
+      "ano": null,
+      "volume": null,
+      "pdf": {
+        "path": "docs/dicionario-de-dados-2019-a-2025.pdf",
+        "tamanho_bytes": 1052922,
+        "sha256": "6b92d438cf1cab28cd3719a7bcc48df3c269cf271f7c8181e334db2e849a0e35",
+        "paginas": 28
+      },
+      "markdown": null,
+      "motivo_markdown_ausente": "Nenhum Markdown correspondente encontrado entre os quatro arquivos diretamente em data/cache/md; nenhuma conversão foi realizada.",
+      "status_alinhamento": "markdown_ausente",
+      "verificacao_conteudo": {
+        "resultado": "É efetivamente um dicionário de dados SIVEP-Gripe para SRAG hospitalizada, com tabelas de campos, tipos, categorias, descrições, características e nomes DBF.",
+        "limite": "O intervalo 2019 a 2025 consta apenas do nome do arquivo nesta verificação; não é tratado como cobertura temporal certificada, ano editorial ou edição. Não foi localizada ficha catalográfica ou declaração de edição no texto extraído. Cabeçalho datado não é tomado como ano de edição."
+      },
+      "evidencias": [
+        {
+          "pagina_pdf": 1,
+          "linhas_md": null,
+          "trecho_pdf": "Dicionário de Dados",
+          "trecho_md": null
+        },
+        {
+          "pagina_pdf": 1,
+          "linhas_md": null,
+          "trecho_pdf": "Este documento tem como finalidade descrever as variáveis exportadas para o banco de dados em DBF.",
+          "trecho_md": null
+        },
+        {
+          "pagina_pdf": 1,
+          "linhas_md": null,
+          "trecho_pdf": "SISTEMA DE INFORMAÇÃO DA VIGILÂNCIA EPIDEMIOLÓGICA DA GRIPE",
+          "trecho_md": null
+        }
+      ]
+    }
+  ]
+}

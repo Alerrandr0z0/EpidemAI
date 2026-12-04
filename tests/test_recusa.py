@@ -7,7 +7,7 @@ começa com "não" não pode ser engolida pela recusa.
 """
 from __future__ import annotations
 
-from epidemai.recusa import eh_recusa
+from epidemai.rag.geracao.recusa import eh_recusa
 
 
 class TestEhRecusa:

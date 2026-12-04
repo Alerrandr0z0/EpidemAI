@@ -1,0 +1,12 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00014",
+      "historico": [
+        "Estamos acompanhando a leptospirose no bairro São Cristóvão, em Humaitá/AM."
+      ],
+      "pergunta_marcada": "[[c0|Quantas notificações desse agravo houve nessa localidade de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>]]? Além disso, [[c1|informe o valor de Ct registrado em prontuário para febre amarela]]. Também [[c2|apure o percentual de casos de Zika encerrados em até 60 dias em Caiçara do Norte, de <PII type=\"DATE\" id=\"15\"/> a <PII type=\"DATE\" id=\"16\"/>]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

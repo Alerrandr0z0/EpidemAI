@@ -1,0 +1,1176 @@
+{
+  "role": "holdout_externo",
+  "goal": 150,
+  "accepted": 107,
+  "missing_count": 43,
+  "missing_units": [
+    {
+      "batch": 1,
+      "pair": "pm_holdout_externo_0001",
+      "ids": [
+        "bp_holdout_externo_00035",
+        "bp_holdout_externo_00052"
+      ]
+    },
+    {
+      "batch": 1,
+      "pair": "pm_holdout_externo_0003",
+      "ids": [
+        "bp_holdout_externo_00002",
+        "bp_holdout_externo_00012"
+      ]
+    },
+    {
+      "batch": 1,
+      "pair": "pm_holdout_externo_0004",
+      "ids": [
+        "bp_holdout_externo_00089",
+        "bp_holdout_externo_00003"
+      ]
+    },
+    {
+      "batch": 2,
+      "pair": "pm_holdout_externo_0009",
+      "ids": [
+        "bp_holdout_externo_00090",
+        "bp_holdout_externo_00083"
+      ]
+    },
+    {
+      "batch": 3,
+      "pair": "pm_holdout_externo_0011",
+      "ids": [
+        "bp_holdout_externo_00001",
+        "bp_holdout_externo_00051"
+      ]
+    },
+    {
+      "batch": 3,
+      "pair": "pm_holdout_externo_0013",
+      "ids": [
+        "bp_holdout_externo_00000",
+        "bp_holdout_externo_00023"
+      ]
+    },
+    {
+      "batch": 3,
+      "pair": "pm_holdout_externo_0014",
+      "ids": [
+        "bp_holdout_externo_00044",
+        "bp_holdout_externo_00031"
+      ]
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00014"
+      ]
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00026"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00039"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00040"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00043"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00046"
+      ]
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00049"
+      ]
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00054"
+      ]
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00057"
+      ]
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00066"
+      ]
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00070"
+      ]
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00073"
+      ]
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00080"
+      ]
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00092"
+      ]
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00095"
+      ]
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00096"
+      ]
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00099"
+      ]
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00101"
+      ]
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00103"
+      ]
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00105"
+      ]
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00115"
+      ]
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00117"
+      ]
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00118"
+      ]
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00124"
+      ]
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00125"
+      ]
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00137"
+      ]
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00142"
+      ]
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00144"
+      ]
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00148"
+      ]
+    }
+  ],
+  "selected_units": [
+    {
+      "batch": 1,
+      "pair": "pm_holdout_externo_0000",
+      "ids": [
+        "bp_holdout_externo_00020",
+        "bp_holdout_externo_00007"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 1,
+      "pair": "pm_holdout_externo_0002",
+      "ids": [
+        "bp_holdout_externo_00071",
+        "bp_holdout_externo_00019"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 2,
+      "pair": "pm_holdout_externo_0005",
+      "ids": [
+        "bp_holdout_externo_00074",
+        "bp_holdout_externo_00008"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 2,
+      "pair": "pm_holdout_externo_0006",
+      "ids": [
+        "bp_holdout_externo_00065",
+        "bp_holdout_externo_00028"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 2,
+      "pair": "pm_holdout_externo_0007",
+      "ids": [
+        "bp_holdout_externo_00131",
+        "bp_holdout_externo_00029"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 2,
+      "pair": "pm_holdout_externo_0008",
+      "ids": [
+        "bp_holdout_externo_00006",
+        "bp_holdout_externo_00009"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 3,
+      "pair": "pm_holdout_externo_0010",
+      "ids": [
+        "bp_holdout_externo_00016",
+        "bp_holdout_externo_00064"
+      ],
+      "attempt": 3
+    },
+    {
+      "batch": 3,
+      "pair": "pm_holdout_externo_0012",
+      "ids": [
+        "bp_holdout_externo_00005",
+        "bp_holdout_externo_00004"
+      ],
+      "attempt": 3
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00010"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00011"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00013"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00015"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00017"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00018"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00021"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00022"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 4,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00024"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00025"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00027"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00030"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00032"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00033"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00034"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00036"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00037"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 5,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00038"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00041"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00042"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00045"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00047"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 6,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00048"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00050"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00053"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00055"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00056"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00058"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00059"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00060"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 7,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00061"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00062"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00063"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00067"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00068"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00069"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00072"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 8,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00075"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00076"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00077"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00078"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00079"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00081"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00082"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00084"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00085"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 9,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00086"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00087"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00088"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00091"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00093"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00094"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00097"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 10,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00098"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00100"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00102"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00104"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00106"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00107"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 11,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00108"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00109"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00110"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00111"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00112"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00113"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00114"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 12,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00116"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00119"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00120"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00121"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00122"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00123"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00126"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00127"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 13,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00128"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00129"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00130"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00132"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00133"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00134"
+      ],
+      "attempt": 2
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00135"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00136"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00138"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 14,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00139"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00140"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00141"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00143"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00145"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00146"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00147"
+      ],
+      "attempt": 1
+    },
+    {
+      "batch": 15,
+      "pair": null,
+      "ids": [
+        "bp_holdout_externo_00149"
+      ],
+      "attempt": 1
+    }
+  ],
+  "batches": [
+    {
+      "batch": 1,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 2,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 3,
+      "audited_attempts": [
+        3
+      ]
+    },
+    {
+      "batch": 4,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 5,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 6,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 7,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 8,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 9,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 10,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 11,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 12,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 13,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 14,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    },
+    {
+      "batch": 15,
+      "audited_attempts": [
+        1,
+        2
+      ]
+    }
+  ],
+  "complete": false
+}

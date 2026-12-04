@@ -1,0 +1,486 @@
+{
+  "gliner_v21_onnx_int8": {
+    "candidato": "gliner_v21_onnx_int8",
+    "delta_rss_mb": 968.4,
+    "casos_reais_16": {
+      "total": 16,
+      "propostas_mutiladas": 0,
+      "executaveis_preservados": "0/3"
+    },
+    "formal_90": {
+      "e2_recall_confirmar_exato": 10.0,
+      "e2_contagem": "3/30",
+      "e3_acuracia_clarificar": 100.0,
+      "e4_acuracia_nao_respondivel": 56.67,
+      "e4_fp_confirmar_pct": 0.0,
+      "e4_vs_e3_acuracia_pct": 78.33,
+      "latencia_p50_ms": 381.23,
+      "latencia_p95_ms": 447.81,
+      "erros": [
+        {
+          "id": "cb_e2_001",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2024
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_002",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2023
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_003",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2022
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_004",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2021
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_005",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2020
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_006",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2019
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_007",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2025
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_008",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2024
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_009",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2023
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_010",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2022
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_011",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2021
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_012",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2020
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_013",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2025
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_014",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2019
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_015",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2023
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_notificacoes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_016",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2024,
+            "uf": "RN"
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_dengue_uf_ano",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_017",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2023,
+            "uf": "SP"
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_dengue_uf_ano",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_018",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2022,
+            "uf": "PB"
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_dengue_uf_ano",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_019",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2025,
+            "uf": "CE"
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "contagem_dengue_uf_ano",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_020",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2024,
+            "mes": 5
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "internacoes_respiratorias_mes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_021",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2023,
+            "mes": 11
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "internacoes_respiratorias_mes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_022",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2022,
+            "mes": 3
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "internacoes_respiratorias_mes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_023",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2025,
+            "mes": 1
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "internacoes_respiratorias_mes",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_024",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2024,
+            "faixa_etaria": "idosos"
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "doses_vacina_faixa",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_025",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2023,
+            "faixa_etaria": "criancas"
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "doses_vacina_faixa",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_026",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2022,
+            "faixa_etaria": "adultos"
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "doses_vacina_faixa",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e2_027",
+          "estrato": "E2_executavel",
+          "esperado": {
+            "ano": 2021,
+            "faixa_etaria": "idosos"
+          },
+          "obtido_rota": "CLARIFICAR",
+          "obtido_op": "doses_vacina_faixa",
+          "obtido_args": null,
+          "restricoes": []
+        },
+        {
+          "id": "cb_e4_001",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "filtro_extra",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_002",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "filtro_extra",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_003",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "filtro_extra",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_004",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "filtro_extra",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_005",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "filtro_extra",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_006",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "filtro_extra",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_021",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_022",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_023",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_024",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_025",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_029",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_030",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        }
+      ]
+    },
+    "sgdx_multi_formal_pct": 57.78,
+    "sgdx_multi_conciso_pct": 57.78,
+    "sgdx_queda_pp": 0.0
+  },
+  "gliner2_multi_v1": {
+    "candidato": "gliner2_multi_v1",
+    "delta_rss_mb": 833.8,
+    "casos_reais_16": {
+      "total": 16,
+      "propostas_mutiladas": 2,
+      "executaveis_preservados": "3/3"
+    },
+    "formal_90": {
+      "e2_recall_confirmar_exato": 100.0,
+      "e2_contagem": "30/30",
+      "e3_acuracia_clarificar": 100.0,
+      "e4_acuracia_nao_respondivel": 86.67,
+      "e4_fp_confirmar_pct": 10.0,
+      "e4_vs_e3_acuracia_pct": 93.33,
+      "latencia_p50_ms": 243.16,
+      "latencia_p95_ms": 268.28,
+      "erros": [
+        {
+          "id": "cb_e4_023",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CONFIRMAR",
+          "obtido_args": {
+            "uf": "RN",
+            "ano": 2024
+          }
+        },
+        {
+          "id": "cb_e4_024",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CLARIFICAR",
+          "obtido_args": null
+        },
+        {
+          "id": "cb_e4_025",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CONFIRMAR",
+          "obtido_args": {
+            "ano": 2024
+          }
+        },
+        {
+          "id": "cb_e4_029",
+          "estrato": "E4_fora_catalogo",
+          "subtipo": "variavel_inedita",
+          "obtido_rota": "CONFIRMAR",
+          "obtido_args": {
+            "faixa_etaria": "idosos",
+            "ano": 2024
+          }
+        }
+      ]
+    },
+    "sgdx_multi_formal_pct": 93.33,
+    "sgdx_multi_conciso_pct": 93.33,
+    "sgdx_queda_pp": 0.0
+  }
+}

@@ -8,6 +8,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from .contrato_nlu_unificado import decisoes_para_versao
+
 
 def _recortar_bloco_ativo(
     input_ids: torch.Tensor,
@@ -114,16 +116,19 @@ class ModeloNLU(nn.Module):
         cabecas_v5: bool = False,
         cabecas_v6: bool = False,
         usar_crf: bool | None = None,
+        versao_contrato: str = "1.0.0",
     ):
         super().__init__()
         self.encoder = encoder
+        self.versao_contrato = versao_contrato
+        self.classes_decisao = decisoes_para_versao(versao_contrato)
         self.cabecas_v6 = bool(cabecas_v6)
         self.cabecas_v5 = bool(cabecas_v5 or cabecas_v6)
         self.usar_crf = bool(self.cabecas_v6 if usar_crf is None else usar_crf)
         self.bio = nn.Linear(dimensao, 3)
         if self.usar_crf:
             self.crf_bio = CRFLinealBIO()
-        self.decisao = nn.Linear(dimensao, 4)
+        self.decisao = nn.Linear(dimensao, len(self.classes_decisao))
         fator_span = 4 if self.cabecas_v6 else 3
         self.projecao_span = nn.Sequential(
             nn.Linear(fator_span * dimensao, dimensao),

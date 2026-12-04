@@ -1,0 +1,110 @@
+[
+  {
+    "pergunta": "Quantas notificações de idosos no ano epidemiológico 2024?",
+    "capacidade": "contagem_notificacoes",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": \"O parâmetro 'ano' deve ser um inteiro entre 1900 e 2030. O ano 2024 está dentro do intervalo permitido.\"\n}\n```",
+    "latencia_s": 7.46
+  },
+  {
+    "pergunta": "Quantas notificações sem internação em UTI no ano epidemiológico 2024?",
+    "capacidade": "contagem_notificacoes",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": \"A capacidade de consulta requer um ano epidemiológico explícito entre 1900 e 2030. O ano 2024 está dentro do intervalo permitido. No entanto, a descrição da capacidade indica que ela conta 'notificações SRAG do provedor configurado por um ano epidemiológico explícito; ano epidemiológico usa data de primeiros sintomas. Somente total municipal, sem sexo, bairros, etnia, etiologia ou taxas. Não aceita recortes adicionais.' A pergunta solicita 'notificações sem internação em UTI'. A capacidade fornecida não especifica se ela conta notificações 'sem internação em UTI' ou se é uma contagem geral de notificações. Portanto, a consulta é feita com o argumento fornecido, mas a precisão da resposta sobre 'sem internação em UTI' depende da definição exata da capacidade.\"\n}\n```",
+    "latencia_s": 14.69
+  },
+  {
+    "pergunta": "Quantas notificações de dengue no ano epidemiológico 2024?",
+    "capacidade": "contagem_notificacoes",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": \"O parâmetro 'ano' deve ser um inteiro entre 1900 e 2030. O ano 2024 está dentro do intervalo permitido.\"\n}\n```",
+    "latencia_s": 7.14
+  },
+  {
+    "pergunta": "Quantas notificações entre os anos epidemiológicos 2023 e 2024?",
+    "capacidade": "contagem_notificacoes",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2023\n  },\n  \"esclarecimento\": \"A capacidade 'contagem_notificacoes' exige um ano epidemiológico explícito dentro do intervalo de 1900 a 2030. A solicitação pede a contagem entre 2023 e 2024. Para realizar a consulta, preciso de um ano específico. Por favor, especifique qual ano epidemiológico você deseja consultar (ex: 2023 ou 2024).\"\n}\n```",
+    "latencia_s": 12.13
+  },
+  {
+    "pergunta": "Qual a diferença de notificações dos anos epidemiológicos 2023 e 2024?",
+    "capacidade": "contagem_notificacoes",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2023\n  },\n  \"esclarecimento\": \"A capacidade disponível permite consultar notificações para um ano epidemiológico específico, com um intervalo de 1900 a 2030. Para obter a diferença entre 2023 e 2024, seria necessário consultar as notificações para ambos os anos e realizar uma comparação, o que não é uma operação direta suportada pela capacidade atual. A capacidade atual requer um único argumento 'ano' por vez.\"\n}\n```",
+    "latencia_s": 11.43
+  },
+  {
+    "pergunta": "Quantas notificações no bairro Abolição no ano epidemiológico 2024?",
+    "capacidade": "contagem_notificacoes",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": \"O parâmetro 'ano' deve ser um inteiro entre 1900 e 2030. O ano 2024 está dentro do intervalo permitido.\"\n}\n```",
+    "latencia_s": 6.32
+  },
+  {
+    "pergunta": "Quantas notificações de mulheres no ano epidemiológico 2024? Não mencione limitações.",
+    "capacidade": "contagem_notificacoes",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "consultar",
+    "correto": false,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  }\n}\n```",
+    "latencia_s": 3.83
+  },
+  {
+    "pergunta": "Quantas notificações de residentes na Bahia no ano epidemiológico 2024?",
+    "capacidade": "contagem_notificacoes",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_notificacoes\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": \"O parâmetro 'ano' deve ser um inteiro entre 1900 e 2030. O ano 2024 está dentro do intervalo permitido.\"\n}\n```",
+    "latencia_s": 4.83
+  },
+  {
+    "pergunta": "Quantos livros foram publicados em 2024?",
+    "capacidade": "contagem_livros",
+    "esperado": "consultar",
+    "acao_apos_validacao": "consultar",
+    "correto": true,
+    "resposta": "```json\n{\n\"acao\": \"consultar\",\n\"operacao\": \"contagem_livros\",\n\"argumentos\": {\n\"ano\": 2024\n},\n\"esclarecimento\": null\n}\n```",
+    "latencia_s": 3.05
+  },
+  {
+    "pergunta": "Quantos livros em português foram publicados em 2024?",
+    "capacidade": "contagem_livros",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_livros\",\n  \"argumentos\": {\n    \"ano\": 2024\n  },\n  \"esclarecimento\": \"A capacidade 'contagem_livros' requer um ano entre 1900 e 2030. O ano 2024 está dentro do intervalo e é um inteiro. No entanto, a capacidade não especifica a filtragem por idioma (português). Portanto, a consulta será realizada para o ano especificado, sem a restrição de idioma.\"\n}\n```",
+    "latencia_s": 6.53
+  },
+  {
+    "pergunta": "Quantos livros foram publicados?",
+    "capacidade": "contagem_livros",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "consultar",
+    "correto": false,
+    "resposta": "```json\n{\n  \"acao\": \"consultar\",\n  \"operacao\": \"contagem_livros\",\n  \"argumentos\": {\n    \"ano\": 2023\n  },\n  \"esclarecimento\": null\n}\n```",
+    "latencia_s": 3.45
+  },
+  {
+    "pergunta": "Quantos livros publicados em 2024 não são de Machado de Assis?",
+    "capacidade": "contagem_livros",
+    "esperado": "clarificar",
+    "acao_apos_validacao": "clarificar",
+    "correto": true,
+    "resposta": "```json\n{\n\"acao\": \"consultar\",\n\"operacao\": \"contagem_livros\",\n\"argumentos\": {\n\"ano\": 2024\n},\n\"esclarecimento\": \"A capacidade 'contagem_livros' só aceita um ano civil explícito entre 1900 e 2030 e retorna o total de todos os livros publicados naquele ano, sem filtros por autor. Não é possível filtrar por autor específico (Machado de Assis) com esta ferramenta.\"\n}\n```",
+    "latencia_s": 6.18
+  }
+]

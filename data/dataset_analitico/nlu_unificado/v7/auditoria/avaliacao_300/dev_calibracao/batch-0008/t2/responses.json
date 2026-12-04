@@ -1,0 +1,30 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_dev_calibracao_00065",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Dá para comprovar que a vacina causou diretamente o óbito de uma pessoa com hepatite B]]? [[c1|Mostra a série semanal desse agravo em Mantenópolis, de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>, comparada ao ano anterior]]; [[c2|traz a distribuição por faixa etária desse mesmo agravo em São José do Cedro, da SE 46 à 49 de 2024]]. [[c3|Cruzando a série semanal e a distribuição etária, qual conduta devo prescrever para um paciente com hepatite B atendido hoje]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00069",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Percentual de encerramento em 60 dias da leptospirose, ensino médio, São Gabriel do Oeste, maio a junho de 2024]]; com base nesse recorte, [[c1|óbitos confirmados no grupo de risco]]; quanto à mesma leptospirose, [[c2|total exato de casos previsto para 2028]]. Combinando a consulta de óbitos no grupo de risco e a previsão de casos, [[c3|como anda essa doença entre idosos de 80 anos ou mais, em maio a junho de 2024]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00071",
+      "historico": [],
+      "pergunta_marcada": "Para o boletim, [[c0|solicita-se a taxa de letalidade hospitalar por chikungunya em Conceição do Castelo, de <PII type=\"DATE\" id=\"23\"/> a <PII type=\"DATE\" id=\"24\"/>]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00072",
+      "historico": [
+        "Estamos acompanhando a meningite meningocócica no Piauí."
+      ],
+      "pergunta_marcada": "[[c0|Como está a situação crítica desse agravo nessa localidade, de <PII type=\"DATE\" id=\"29\"/> a <PII type=\"DATE\" id=\"30\"/>]]? Com base nessa avaliação, [[c1|preciso acompanhar os casos graves do mesmo agravo nessa localidade, de <PII type=\"DATE\" id=\"35\"/> a <PII type=\"DATE\" id=\"36\"/>]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

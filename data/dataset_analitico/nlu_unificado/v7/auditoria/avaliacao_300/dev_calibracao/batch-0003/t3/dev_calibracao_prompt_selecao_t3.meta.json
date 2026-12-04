@@ -1,0 +1,19 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 3,
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0003/t3/dev_calibracao_prompt_selecao_t3.txt",
+  "prompt_sha256": "d4d5dcc8060cb881dd44e2e8dfca22a62e8487f75f0a8aec527447290fa5a745",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "n_blueprints": 2,
+  "blueprint_ids": [
+    "bp_dev_calibracao_00085",
+    "bp_dev_calibracao_00112"
+  ],
+  "spec_hashes": {
+    "bp_dev_calibracao_00085": "1b7e8dc373acfb91e358ff79a858dccaa9c0c9d2c3a208d38b74388a39d14dee",
+    "bp_dev_calibracao_00112": "7fae88888633e193b7166f0cc0b7d688ae536d0f3a01066ffe3f63c429ee30da"
+  },
+  "aberturas_proibidas_herdadas": [],
+  "gerado_em": "2026-11-26T12:52:40.398525+00:00"
+}

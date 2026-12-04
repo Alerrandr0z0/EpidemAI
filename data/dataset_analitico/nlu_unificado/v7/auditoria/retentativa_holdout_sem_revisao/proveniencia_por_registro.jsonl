@@ -1,0 +1,2 @@
+{"blueprint_id": "bp_holdout_externo_00066", "anotacao_id": "v7_bp_holdout_externo_00066", "origem_dado": "v7_sintese_manual", "writer": "openai/gpt-6.1-sol#low", "judge": "openai/gpt-6.2-sol#low", "authorization_id": "d983a79d-9ae6-4a60-b9a6-4ffd339c8157", "source": "batch-0008"}
+{"blueprint_id": "bp_holdout_externo_00070", "anotacao_id": "v7_bp_holdout_externo_00070", "origem_dado": "v7_sintese_manual", "writer": "openai/gpt-6.1-sol#low", "judge": "openai/gpt-6.2-sol#low", "authorization_id": "d983a79d-9ae6-4a60-b9a6-4ffd339c8157", "source": "batch-0008"}

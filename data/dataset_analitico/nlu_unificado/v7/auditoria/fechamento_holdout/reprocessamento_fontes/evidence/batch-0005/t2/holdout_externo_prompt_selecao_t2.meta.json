@@ -1,0 +1,17 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 2,
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0005/t2/holdout_externo_prompt_selecao_t2.txt",
+  "prompt_sha256": "618b0c44aa769c33bfa5ee507e99c6e6be8c228c8385366f5fca4a2894d1c021",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "n_blueprints": 1,
+  "blueprint_ids": [
+    "bp_holdout_externo_00026"
+  ],
+  "spec_hashes": {
+    "bp_holdout_externo_00026": "047b4acd7fe6958eee58dfc4d96d231f632de98a06046a2aeeebcec353339ec9"
+  },
+  "aberturas_proibidas_herdadas": [],
+  "gerado_em": "2026-11-26T12:34:20.043144+00:00"
+}

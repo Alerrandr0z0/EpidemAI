@@ -1,0 +1,86 @@
+{
+  "papel": "holdout_externo",
+  "n_itens": 9,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "proveniencia_tier2": "opencode-cli-blind",
+  "acordos_decisao": 9,
+  "taxa_decisao": 1.0,
+  "acordos_dependencia": 9,
+  "taxa_dependencia": 1.0,
+  "concordancia_decisao": 1.0,
+  "concordancia_arestas": 1.0,
+  "concordancia_conjunta": 1.0,
+  "rejeitados_round_trip": 0,
+  "quarentena_blueprint_ids": [],
+  "motivos": {},
+  "divergencias_decisao_ids": [],
+  "divergencias_arestas_ids": [],
+  "falhas_dependencia": [],
+  "falhas_decisao": [],
+  "detalhes": [
+    {
+      "id": "v7_bp_holdout_externo_00076",
+      "blueprint_id": "bp_holdout_externo_00076",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00077",
+      "blueprint_id": "bp_holdout_externo_00077",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00078",
+      "blueprint_id": "bp_holdout_externo_00078",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00079",
+      "blueprint_id": "bp_holdout_externo_00079",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00081",
+      "blueprint_id": "bp_holdout_externo_00081",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00082",
+      "blueprint_id": "bp_holdout_externo_00082",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00084",
+      "blueprint_id": "bp_holdout_externo_00084",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00085",
+      "blueprint_id": "bp_holdout_externo_00085",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    },
+    {
+      "id": "v7_bp_holdout_externo_00086",
+      "blueprint_id": "bp_holdout_externo_00086",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    }
+  ]
+}

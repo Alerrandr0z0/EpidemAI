@@ -1,0 +1,350 @@
+"""Roteador híbrido NLU + Catálogo na camada de aplicação (Caminho B)."""
+from __future__ import annotations
+
+from collections.abc import Callable
+import time
+from typing import Any
+
+from epidemai.nlu.contratos import AnalisadorNLU
+
+from .contratos import (
+    DecisaoRoteamento,
+    ModoAtendimento,
+    ProvedorConsultas,
+    SubpedidoRoteamento,
+)
+
+_MSG_FORA_ESCOPO = (
+    "Esse pedido está fora do escopo de vigilância epidemiológica atendido pelo EpidemAI."
+)
+_MSG_EPISTEMICO = (
+    "Não é possível responder a esse pedido porque a informação exigida é "
+    "estruturalmente indisponível ou envolve dados individuais/futuros não observáveis."
+)
+_MSG_CLARIFICAR = "Não foi possível concluir o pedido com segurança. Esclareça ou reformule."
+_MSG_MULTI_ANALITICO = (
+    "Seu pedido combina múltiplas partes analíticas ou mistas. "
+    "Por favor, envie uma pergunta por vez."
+)
+
+
+def _envelope_direto(resposta: str, rota: str, motivo: str) -> dict[str, Any]:
+    return {
+        "resposta": resposta,
+        "selo": "SEM_RESPOSTA",
+        "fontes": [],
+        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+        "rota": rota,
+        "motivo": motivo,
+    }
+
+
+def _historico_texto(historico: list[dict[str, Any]]) -> list[str]:
+    return [
+        str(m["content"]).strip()
+        for m in historico
+        if isinstance(m, dict) and str(m.get("content", "")).strip()
+    ]
+
+
+def _telemetria(
+    *,
+    latencia_ms: float,
+    confianca: float,
+    aceito: bool,
+    n_componentes: int,
+    decisao_nlu: str,
+    rota_final: str,
+) -> dict[str, Any]:
+    return {
+        "nlu_latencia_ms": round(latencia_ms, 2),
+        "nlu_confianca": round(confianca, 4),
+        "nlu_aceito": aceito,
+        "nlu_n_componentes": n_componentes,
+        "nlu_decisao": decisao_nlu,
+        "nlu_rota_final": rota_final,
+    }
+
+
+class RoteadorHibridoNLU:
+    """Despacha pedidos usando NLU (intenção/escopo) + guarda leve de catálogo."""
+
+    def __init__(
+        self,
+        obter_nlu: Callable[[], AnalisadorNLU],
+        *,
+        provedor_consultas: ProvedorConsultas | None = None,
+        multi_ativo: Callable[[], bool] | None = None,
+    ) -> None:
+        self._obter_nlu = obter_nlu
+        self._provedor_consultas = provedor_consultas
+        self._multi_ativo = multi_ativo
+
+    def _deve_executar_multi(self) -> bool:
+        return self._multi_ativo is not None and bool(self._multi_ativo())
+
+    def _verificar_fora_catalogo(self, pergunta: str) -> dict[str, Any] | None:
+        if self._provedor_consultas is None:
+            return None
+        servico = self._provedor_consultas.obter()
+        if servico is not None and hasattr(servico, "verificar_fora_catalogo"):
+            return servico.verificar_fora_catalogo(pergunta)  # type: ignore[no-any-return]
+        return None
+
+    def _consulta_autossuficiente(self, pergunta: str) -> bool:
+        if self._provedor_consultas is None:
+            return False
+        servico = self._provedor_consultas.obter()
+        if servico is not None and hasattr(servico, "verificar_consulta_pronta"):
+            return bool(servico.verificar_consulta_pronta(pergunta))
+        return False
+
+    def _decidir_direto(
+        self,
+        *,
+        modo: ModoAtendimento,
+        rota_final: str,
+        decisao_nlu: str,
+        latencia_ms: float,
+        confianca: float,
+        aceito: bool,
+        n_componentes: int,
+        resposta_direta: dict[str, Any] | None = None,
+    ) -> DecisaoRoteamento:
+        return DecisaoRoteamento(
+            modo=modo,
+            resposta_direta=resposta_direta,
+            telemetria_nlu=_telemetria(
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=aceito,
+                n_componentes=n_componentes,
+                decisao_nlu=decisao_nlu,
+                rota_final=rota_final,
+            ),
+        )
+
+    def _despachar_multi(
+        self,
+        componentes: list[Any],
+        latencia_ms: float,
+        confianca: float,
+    ) -> DecisaoRoteamento:
+        decisoes = [str(c.decisao) for c in componentes]
+        n_comp = len(decisoes)
+        if all(d == "documental" for d in decisoes):
+            return self._decidir_direto(
+                modo="rag",
+                rota_final="RAG",
+                decisao_nlu="multi",
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=n_comp,
+            )
+        if self._deve_executar_multi():
+            if all(d == "fora_escopo" for d in decisoes):
+                return self._decidir_direto(
+                    modo="resposta_direta",
+                    rota_final="FORA_ESCOPO",
+                    decisao_nlu="multi",
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=n_comp,
+                    resposta_direta=_envelope_direto(
+                        _MSG_FORA_ESCOPO, "FORA_ESCOPO", "out_of_scope"
+                    ),
+                )
+            if all(d == "nao_respondível" for d in decisoes):
+                return self._decidir_direto(
+                    modo="resposta_direta",
+                    rota_final="NAO_RESPONDIVEL",
+                    decisao_nlu="multi",
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=n_comp,
+                    resposta_direta=_envelope_direto(
+                        _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
+                    ),
+                )
+            subpedidos = tuple(
+                SubpedidoRoteamento(
+                    id=str(c.id),
+                    texto=str(c.trecho.texto),
+                    decisao=str(c.decisao),
+                    depende_de=tuple(str(d) for d in c.depende_de),
+                )
+                for c in componentes
+            )
+            rota_final = (
+                "CONSULTAR"
+                if any(d in ("executar", "clarificar") for d in decisoes)
+                else "RAG"
+            )
+            return DecisaoRoteamento(
+                modo="multi",
+                subpedidos=subpedidos,
+                telemetria_nlu=_telemetria(
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=n_comp,
+                    decisao_nlu="multi",
+                    rota_final=rota_final,
+                ),
+            )
+        if "fora_escopo" in decisoes:
+            return self._decidir_direto(
+                modo="resposta_direta",
+                rota_final="FORA_ESCOPO",
+                decisao_nlu="multi",
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=n_comp,
+                resposta_direta=_envelope_direto(_MSG_FORA_ESCOPO, "FORA_ESCOPO", "out_of_scope"),
+            )
+        if "nao_respondível" in decisoes:
+            return self._decidir_direto(
+                modo="resposta_direta",
+                rota_final="NAO_RESPONDIVEL",
+                decisao_nlu="multi",
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=n_comp,
+                resposta_direta=_envelope_direto(
+                    _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
+                ),
+            )
+        return self._decidir_direto(
+            modo="resposta_direta",
+            rota_final="CLARIFICAR",
+            decisao_nlu="multi",
+            latencia_ms=latencia_ms,
+            confianca=confianca,
+            aceito=True,
+            n_componentes=n_comp,
+            resposta_direta=_envelope_direto(
+                _MSG_MULTI_ANALITICO, "CLARIFICAR", "multi_component_requires_split"
+            ),
+        )
+
+    def _despachar_unico(
+        self,
+        pergunta: str,
+        decisao: str,
+        latencia_ms: float,
+        confianca: float,
+    ) -> DecisaoRoteamento:
+        if decisao == "documental":
+            return self._decidir_direto(
+                modo="rag",
+                rota_final="RAG",
+                decisao_nlu=decisao,
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=1,
+            )
+        if decisao == "executar":
+            return self._decidir_direto(
+                modo="consulta",
+                rota_final="CONFIRMAR",
+                decisao_nlu=decisao,
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=1,
+            )
+        if decisao == "fora_escopo":
+            return self._decidir_direto(
+                modo="resposta_direta",
+                rota_final="FORA_ESCOPO",
+                decisao_nlu=decisao,
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=1,
+                resposta_direta=_envelope_direto(_MSG_FORA_ESCOPO, "FORA_ESCOPO", "out_of_scope"),
+            )
+        if decisao == "nao_respondível":
+            return self._decidir_direto(
+                modo="resposta_direta",
+                rota_final="NAO_RESPONDIVEL",
+                decisao_nlu=decisao,
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=1,
+                resposta_direta=_envelope_direto(
+                    _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
+                ),
+            )
+        fora_cat = self._verificar_fora_catalogo(pergunta)
+        if fora_cat is not None:
+            return self._decidir_direto(
+                modo="resposta_direta",
+                rota_final="NAO_RESPONDIVEL",
+                decisao_nlu=decisao,
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=1,
+                resposta_direta=fora_cat,
+            )
+        if self._consulta_autossuficiente(pergunta):
+            return self._decidir_direto(
+                modo="consulta",
+                rota_final="CONFIRMAR",
+                decisao_nlu=decisao,
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=True,
+                n_componentes=1,
+            )
+        return self._decidir_direto(
+            modo="resposta_direta",
+            rota_final="CLARIFICAR",
+            decisao_nlu=decisao,
+            latencia_ms=latencia_ms,
+            confianca=confianca,
+            aceito=True,
+            n_componentes=1,
+            resposta_direta=_envelope_direto(_MSG_CLARIFICAR, "CLARIFICAR", "clarification_required"),
+        )
+
+    def decidir(self, pergunta: str, historico: list[dict[str, Any]]) -> DecisaoRoteamento:
+        """Executa NLU e retorna a decisão de roteamento tipada (fail-closed)."""
+        t0 = time.perf_counter()
+        resultado = self._obter_nlu().predizer(pergunta, _historico_texto(historico))
+        latencia_ms = (time.perf_counter() - t0) * 1000.0
+        anotacao = resultado.anotacao
+        seletiva = resultado.seletiva if isinstance(resultado.seletiva, dict) else {}
+        aceito = bool(seletiva.get("aceito_seletivo", True))
+        confianca = float(resultado.confianca)
+        componentes = list(anotacao.componentes)
+        if not aceito or anotacao.esclarecimento is not None or not componentes:
+            motivo = (
+                "nlu_low_confidence"
+                if seletiva.get("motivo_roteamento") == "baixa_confianca"
+                else "nlu_abstention"
+            )
+            msg = anotacao.esclarecimento or _MSG_CLARIFICAR
+            return self._decidir_direto(
+                modo="resposta_direta",
+                rota_final="CLARIFICAR",
+                decisao_nlu="abstencao",
+                latencia_ms=latencia_ms,
+                confianca=confianca,
+                aceito=False,
+                n_componentes=len(componentes),
+                resposta_direta=_envelope_direto(msg, "CLARIFICAR", motivo),
+            )
+        if len(componentes) > 1:
+            return self._despachar_multi(componentes, latencia_ms, confianca)
+        return self._despachar_unico(
+            pergunta, componentes[0].decisao, latencia_ms, confianca
+        )

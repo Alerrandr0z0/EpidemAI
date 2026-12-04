@@ -1,0 +1,72 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00074",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a mediana de dias entre sintomas e coleta nos casos de chikungunya hospitalizados em São José de Mipibu, em abril de 2026]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00008",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Levanta a mediana de dias entre sintomas e coleta dessa doença em gestantes no terceiro trimestre, em São José de Mipibu, em abril de 2026]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00065",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicita-se a série semanal de Zika na SE 49 de 2025, comparada ao ano anterior]]; [[c1|requer-se a emissão de laudo médico individual para afastamento trabalhista por malária]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00028",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Como a Zika na SE 49 de 2025 se compara ao ano anterior]]? [[c1|É possível emitir laudo médico individual para benefício previdenciário por malária]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00131",
+      "historico": [
+        "Estamos acompanhando a febre amarela no bairro Barra Limpa, em Lábrea."
+      ],
+      "pergunta_marcada": "Olá, [[c0|mostre a distribuição por faixa etária desse agravo nos últimos 30 dias]]; com base nesse recorte, [[c1|informe a proporção desses casos em relação à população turística flutuante]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00029",
+      "historico": [
+        "Estamos acompanhando a febre amarela nos últimos 30 dias."
+      ],
+      "pergunta_marcada": "Bom dia, [[c0|qual é a distribuição por faixa etária desse agravo em Lábrea, no estado de Roraima]]? A partir desse recorte, [[c1|qual é a proporção desses casos em relação à população turística flutuante]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00006",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Positividade RT-PCR sarampo no Amazonas, SE 53 de 2025]]; também [[c1|valores de Ct nos prontuários de sarampo]]; cruzando os dois levantamentos, [[c2|mortalidade por 100 mil nesse recorte de sarampo]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00009",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Taxa RT-PCR sarampo em Manaus, Roraima, SE 53 de 2025]]? Além disso, [[c1|quais os valores de Ct nos prontuários de sarampo]]? Combinando os dois levantamentos, [[c2|qual a mortalidade por 100 mil no Amazonas nesse recorte]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00090",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Mostra a série semanal de rubéola em Porciúncula, da SE 21 à 23 de 2026, para casos confirmados por critério clínico-epidemiológico, comparada ao ano anterior]]. Sobre esse agravo, [[c1|explica por quanto tempo bebês com síndrome da rubéola congênita podem transmitir o vírus]]. Quanto à mesma rubéola em Porciúncula, [[c2|qual a positividade no RT-PCR para os pacientes desse período]]?",
+      "evidencias_citadas": [
+        1793
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00083",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Como estão os casos graves importados de rubéola em Porciúncula, da SE 21 à 23 de 2026]]? Sobre esse agravo, [[c1|por quanto tempo bebês com síndrome da rubéola congênita podem transmitir o vírus]]? Quanto à mesma rubéola em Porciúncula, [[c2|mostra a positividade no RT-PCR para os pacientes desse período]].",
+      "evidencias_citadas": [
+        1793
+      ]
+    }
+  ]
+}

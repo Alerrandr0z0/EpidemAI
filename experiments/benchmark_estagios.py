@@ -27,7 +27,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 
 def _metadados_ambiente(db: Path, gabarito: Path) -> dict:
     from importlib.metadata import PackageNotFoundError, version
-    from epidemai.openvino_export import _sha256, _snapshot_sha256
+    from epidemai.rag.recuperacao.openvino_export import _sha256, _snapshot_sha256
 
     versoes = {}
     for pacote in ("numpy", "openvino", "torch", "transformers", "sentence-transformers"):

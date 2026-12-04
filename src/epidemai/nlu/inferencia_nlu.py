@@ -2,7 +2,7 @@
 
 import torch
 
-from .contrato_nlu_unificado import EntradaNLU
+from .contrato_nlu_unificado import EntradaNLU, decisoes_para_versao
 from .decodificacao_nlu import LimiaresNLU, decodificar, extrair_spans
 from .tokens_nlu import preparar_entrada
 
@@ -15,13 +15,22 @@ def inferir_preparado(
     limiares: LimiaresNLU,
     *,
     decodificacao_dag: bool = False,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
+    versao_contrato: str | None = None,
 ):
     """Retorna anotação e logits; reutiliza estados do encoder quando o modelo suporta."""
+    versao_modelo = getattr(modelo, "versao_contrato", "1.0.0")
+    versao = versao_modelo if versao_contrato is None else versao_contrato
+    decisoes_para_versao(versao)
+    if versao != versao_modelo:
+        raise ValueError("versão do modelo incompatível com inferência")
     opcoes = {
+        "versao_contrato": versao,
         "decodificacao_dag": decodificacao_dag,
+        "decodificacao_global_dag": decodificacao_global_dag,
         "absorver_spans_ponte": absorver_spans_ponte,
         "fallback_por_componente": fallback_por_componente,
     }
@@ -64,6 +73,7 @@ def prever_entrada(
     orcamento_tokens: int,
     limiares: LimiaresNLU,
     decodificacao_dag: bool = False,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
 ):
@@ -74,6 +84,7 @@ def prever_entrada(
         tokens,
         limiares,
         decodificacao_dag=decodificacao_dag,
+        decodificacao_global_dag=decodificacao_global_dag,
         absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
     )[0]
@@ -87,6 +98,7 @@ def inferir_lote_preparado(
     limiares: LimiaresNLU,
     *,
     decodificacao_dag: bool = False,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     tamanho_lote: int = 32,
@@ -122,6 +134,7 @@ def inferir_lote_preparado(
                 tok,
                 limiares,
                 decodificacao_dag=decodificacao_dag,
+                decodificacao_global_dag=decodificacao_global_dag,
                 absorver_spans_ponte=absorver_spans_ponte,
                 fallback_por_componente=fallback_por_componente,
                 codificado=cod,

@@ -1,0 +1,12 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00137",
+      "historico": [
+        "Estou analisando coqueluche em Belford Roxo, da SE 41 à 49 de 2025."
+      ],
+      "pergunta_marcada": "[[c0|Qual é a taxa de positividade em RT-PCR desse agravo nesse período e município]]? A partir desse levantamento, [[c1|calcule a proporção desses casos entre os passageiros em trânsito]]. Além disso, quanto ao mesmo agravo no recorte inicial, [[c2|extraia os valores de Ct dos prontuários]]. Por fim, combinando a proporção entre passageiros e os valores de Ct, [[c3|calcule a proporção de casos com cada valor de Ct entre os passageiros em trânsito]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

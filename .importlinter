@@ -1,5 +1,6 @@
 [importlinter]
 root_package = epidemai
+include_external_packages = True
 
 [importlinter:contract:1]
 name = Acyclic siblings
@@ -8,19 +9,85 @@ ancestors =
     epidemai
 
 [importlinter:contract:2]
-name = Forbidden edge: roteador -> pipeline
-type = forbidden
-source_modules = epidemai.roteador
-forbidden_modules = epidemai.pipeline
+name = Arquitetura em camadas de aplicacao
+type = layers
+layers =
+    epidemai.http
+    epidemai.aplicacao
+    epidemai.rag | epidemai.consultas | epidemai.nlu
+    epidemai.core
 
 [importlinter:contract:3]
-name = Forbidden edge: estado_conversacional -> roteador
-type = forbidden
-source_modules = epidemai.estado_conversacional
-forbidden_modules = epidemai.roteador
+name = Independencia entre dominios centrais
+type = independence
+modules =
+    epidemai.rag
+    epidemai.consultas
+    epidemai.nlu
 
 [importlinter:contract:4]
-name = Forbidden edge: index_contract -> indexar
+name = Nucleo puro livre de web, ML e dominios superiores
 type = forbidden
-source_modules = epidemai.index_contract
-forbidden_modules = epidemai.indexar
+source_modules =
+    epidemai.core
+forbidden_modules =
+    fastapi
+    starlette
+    torch
+    transformers
+    sentence_transformers
+    litert_lm
+    epidemai.nlu
+    epidemai.rag
+    epidemai.consultas
+    epidemai.aplicacao
+    epidemai.http
+
+[importlinter:contract:5]
+name = Dependencias internas aciclicas no NLU
+type = acyclic_siblings
+ancestors =
+    epidemai.nlu
+
+[importlinter:contract:6]
+name = Contrato de indice isolado dos subpacotes do RAG
+type = forbidden
+source_modules = epidemai.rag.contrato_indice
+forbidden_modules =
+    epidemai.rag.indexacao
+    epidemai.rag.recuperacao
+    epidemai.rag.geracao
+    epidemai.rag.pipeline
+    epidemai.rag.deepsearch
+
+[importlinter:contract:7]
+name = Indexacao RAG isolada da geracao, pipeline e deepsearch
+type = forbidden
+source_modules =
+    epidemai.rag.indexacao
+forbidden_modules =
+    epidemai.rag.geracao
+    epidemai.rag.pipeline
+    epidemai.rag.deepsearch
+
+[importlinter:contract:8]
+name = Recuperacao RAG isolada da geracao, pipeline e deepsearch
+type = forbidden
+source_modules =
+    epidemai.rag.recuperacao
+forbidden_modules =
+    epidemai.rag.geracao
+    epidemai.rag.pipeline
+    epidemai.rag.deepsearch
+
+[importlinter:contract:9]
+name = Aplicacao e consultas livres de FastAPI, Starlette e adaptador HTTP
+type = forbidden
+source_modules =
+    epidemai.aplicacao
+    epidemai.consultas
+forbidden_modules =
+    fastapi
+    starlette
+    epidemai.http
+    epidemai.api

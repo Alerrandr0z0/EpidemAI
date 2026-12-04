@@ -1,0 +1,103 @@
+[
+  {
+    "pergunta": "Quantas notificações no ano epidemiológico 2024?",
+    "resposta": {
+      "id": "chatcmpl_20261120004712659547",
+      "object": "chat.completion",
+      "created": 1795135632,
+      "model": "gemma-4-E2B-it.litertlm",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_20261120004712659547_0",
+                "type": "function",
+                "function": {
+                  "name": "contagem_notificacoes",
+                  "arguments": "{\"ano\": 2024}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 135,
+        "completion_tokens": 18,
+        "total_tokens": 153,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      }
+    }
+  },
+  {
+    "pergunta": "Quantas notificações houve?",
+    "resposta": {
+      "id": "chatcmpl_20261120004714843659",
+      "object": "chat.completion",
+      "created": 1795135634,
+      "model": "gemma-4-E2B-it.litertlm",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "Por favor, especifique a qual ano você gostaria de saber o número de notificações."
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 127,
+        "completion_tokens": 17,
+        "total_tokens": 144,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      }
+    }
+  },
+  {
+    "pergunta": "Quantas notificações de mulheres no ano epidemiológico 2024?",
+    "resposta": {
+      "id": "chatcmpl_20261120004716768757",
+      "object": "chat.completion",
+      "created": 1795135636,
+      "model": "gemma-4-E2B-it.litertlm",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_20261120004716768757_0",
+                "type": "function",
+                "function": {
+                  "name": "contagem_notificacoes",
+                  "arguments": "{\"ano\": 2024}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 137,
+        "completion_tokens": 18,
+        "total_tokens": 155,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      }
+    }
+  }
+]

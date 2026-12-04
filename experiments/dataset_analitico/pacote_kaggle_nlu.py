@@ -7,7 +7,14 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from .treinar_nlu_cli import _ler_manifesto, _papeis, preflight, validar_config
+from .treinar_nlu_cli import (
+    CAMPOS_CONFIG_OBRIGATORIOS,
+    CAMPOS_CONFIG_OPCIONAIS,
+    _ler_manifesto,
+    _papeis,
+    preflight,
+    validar_config,
+)
 
 _RUNTIME = (
     "__init__.py", "contrato_nlu_unificado.py", "canon_trecho_nlu.py", "grafos_nlu.py",
@@ -21,34 +28,8 @@ _CODIGO = (
 )
 _MODELO = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
            "vocab.txt", "spm.model", "model.safetensors", "pytorch_model.bin")
-_CONFIG = {"modelo", "revisao", "epocas", "taxa", "acumulacao", "limite", "orcamento_tokens",
-           "semente", "candidatos_limiares"}
-_CONFIG_OPCIONAL = {
-    "taxa_cabecas",
-    "weight_decay",
-    "jitter_spans",
-    "pesos_perda",
-    "pesos_classes_bio",
-    "pesos_classes_decisao",
-    "label_smoothing_decisao",
-    "label_smoothing_dependencia",
-    "pos_weight_dependencia",
-    "clip_grad_norm",
-    "warmup_proporcao",
-    "decaimento_cosseno",
-    "cabecas_v5",
-    "cabecas_v6",
-    "usar_crf",
-    "decodificacao_dag",
-    "absorver_spans_ponte",
-    "fallback_por_componente",
-    "p_spans_previstos",
-    "epoca_inicio_spans_previstos",
-    "paciencia_epocas",
-    "encoder_dropout",
-    "tamanho_lote",
-    "amp",
-}
+_CONFIG = CAMPOS_CONFIG_OBRIGATORIOS
+_CONFIG_OPCIONAL = CAMPOS_CONFIG_OPCIONAIS
 
 
 def _sha(dados: bytes) -> str:
@@ -85,13 +66,24 @@ def _validar_manifestos_pacote(
     sha256_manifesto_treino: str,
     manifesto_dev: Path,
     sha256_manifesto_dev: str,
+    *,
+    manifesto_dev_calibracao: Path | None = None,
+    sha256_manifesto_dev_calibracao: str | None = None,
 ) -> dict[str, tuple[dict, Path]]:
     manifests = {
         "treino": (_ler_manifesto(Path(manifesto_treino), sha256_manifesto_treino), Path(manifesto_treino)),
         "desenvolvimento": (_ler_manifesto(Path(manifesto_dev), sha256_manifesto_dev), Path(manifesto_dev)),
     }
+    if manifesto_dev_calibracao is not None or sha256_manifesto_dev_calibracao is not None:
+        if manifesto_dev_calibracao is None or sha256_manifesto_dev_calibracao is None:
+            raise ValueError("manifesto_dev_calibracao e sha256_manifesto_dev_calibracao devem ser fornecidos juntos")
+        manifests["dev_calibracao"] = (
+            _ler_manifesto(Path(manifesto_dev_calibracao), sha256_manifesto_dev_calibracao),
+            Path(manifesto_dev_calibracao),
+        )
     for papel, (manifesto, _) in manifests.items():
-        if set(manifesto) != {"versao", "arquivos"} or _papeis(manifesto) != {papel}:
+        papel_esperado = "desenvolvimento" if papel == "dev_calibracao" else papel
+        if set(manifesto) != {"versao", "arquivos"} or _papeis(manifesto) != {papel_esperado}:
             raise ValueError("manifesto contém papel ou metadados incompatíveis")
         for entrada in manifesto["arquivos"]:
             _validar_entrada_dados_manifesto(base, entrada)
@@ -104,12 +96,18 @@ def _coletar_arquivos_dados(
     *,
     sha256_manifesto_treino: str,
     sha256_manifesto_dev: str,
+    sha256_manifesto_dev_calibracao: str | None = None,
 ) -> dict[str, bytes]:
+    hashes = {
+        "treino": sha256_manifesto_treino,
+        "desenvolvimento": sha256_manifesto_dev,
+    }
+    if sha256_manifesto_dev_calibracao is not None:
+        hashes["dev_calibracao"] = sha256_manifesto_dev_calibracao
     arquivos: dict[str, bytes] = {}
     for papel, (manifesto, origem) in manifests.items():
         mbytes = _ler_regular(origem)
-        sha_esperado = sha256_manifesto_treino if papel == "treino" else sha256_manifesto_dev
-        if _sha(mbytes) != sha_esperado:
+        if _sha(mbytes) != hashes[papel]:
             raise ValueError("hash do manifesto alterado")
         arquivos[f"manifesto_{papel}.json"] = mbytes
         for entrada in manifesto["arquivos"]:
@@ -144,7 +142,9 @@ def _coletar_arquivos_modelo_e_codigo(modelo: Path) -> dict[str, bytes]:
 
 def preparar_pacote_nlu(base: Path, *, manifesto_treino: Path, sha256_manifesto_treino: str,
                          manifesto_dev: Path, sha256_manifesto_dev: str, config: Path,
-                         modelo: Path, destino: Path) -> dict:
+                         modelo: Path, destino: Path,
+                         manifesto_dev_calibracao: Path | None = None,
+                         sha256_manifesto_dev_calibracao: str | None = None) -> dict:
     """Empacota somente entradas declaradas e verifica preflight antes de gravar.
 
     O inventário detecta alterações, mas não autentica pesos, revisão, conteúdo
@@ -157,6 +157,8 @@ def preparar_pacote_nlu(base: Path, *, manifesto_treino: Path, sha256_manifesto_
         raise ValueError("destino deve ficar fora da base")
     manifests = _validar_manifestos_pacote(
         base, manifesto_treino, sha256_manifesto_treino, manifesto_dev, sha256_manifesto_dev,
+        manifesto_dev_calibracao=manifesto_dev_calibracao,
+        sha256_manifesto_dev_calibracao=sha256_manifesto_dev_calibracao,
     )
     config_bytes = _ler_regular(Path(config))
     config_obj = json.loads(config_bytes)
@@ -166,6 +168,8 @@ def preparar_pacote_nlu(base: Path, *, manifesto_treino: Path, sha256_manifesto_
     resumo = preflight(SimpleNamespace(
         base=base, manifesto_treino=manifesto_treino, manifesto_dev=manifesto_dev,
         sha256_manifesto_treino=sha256_manifesto_treino, sha256_manifesto_dev=sha256_manifesto_dev,
+        manifesto_dev_calibracao=manifesto_dev_calibracao,
+        sha256_manifesto_dev_calibracao=sha256_manifesto_dev_calibracao,
         config=config, saida=destino / "_saida_preflight", preflight=True,
         autorizacao_treino=None, autoriza_gpu=False,
     ))
@@ -177,11 +181,16 @@ def preparar_pacote_nlu(base: Path, *, manifesto_treino: Path, sha256_manifesto_
         base, manifests,
         sha256_manifesto_treino=sha256_manifesto_treino,
         sha256_manifesto_dev=sha256_manifesto_dev,
+        sha256_manifesto_dev_calibracao=sha256_manifesto_dev_calibracao,
     ))
     arquivos.update(_coletar_arquivos_modelo_e_codigo(modelo))
     inventario = {
         "manifesto_treino": "manifesto_treino.json", "manifesto_treino_sha256": sha256_manifesto_treino,
         "manifesto_dev": "manifesto_desenvolvimento.json", "manifesto_dev_sha256": sha256_manifesto_dev,
+        **({
+            "manifesto_dev_calibracao": "manifesto_dev_calibracao.json",
+            "manifesto_dev_calibracao_sha256": sha256_manifesto_dev_calibracao,
+        } if manifesto_dev_calibracao is not None else {}),
         "arquivos": {nome: _sha(dados) for nome, dados in sorted(arquivos.items())},
         "limite": "preflight local; não autentica modelo nem autoriza upload ou treino",
     }

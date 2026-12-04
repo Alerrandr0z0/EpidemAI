@@ -1,0 +1,165 @@
+{
+  "julgamentos": [
+    {
+      "id": "v7_bp_holdout_externo_00129",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "clarificar",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00130",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "clarificar",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00132",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "clarificar",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00133",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00134",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "clarificar",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "executar",
+          "depende_de": [
+            "c1"
+          ]
+        },
+        {
+          "id": "c3",
+          "decisao": "documental",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00135",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "clarificar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "clarificar",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00136",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "clarificar",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00138",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00139",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        }
+      ]
+    }
+  ]
+}

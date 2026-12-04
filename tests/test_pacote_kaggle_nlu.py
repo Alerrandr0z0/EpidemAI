@@ -259,3 +259,100 @@ def test_ponte_offline_configura_ambiente_anti_deadlock(tmp_path):
     )
     assert ponte_gpu["ambiente"]["CUDA_VISIBLE_DEVICES"] == "0"
     assert "-u" in ponte_gpu["comando_treino"]
+
+
+def test_pacote_e_ponte_k5_com_dev_calibracao_e_opcoes(tmp_path):
+    from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho, decisoes_para_versao
+
+    args, kwargs = preparar_pacote_fixture(tmp_path)
+    base = args.base
+
+    def gravar_jsonl(nome: str, id_: str, familia: str) -> str:
+        registro = AnotacaoNLU(
+            versao="2.0.0", id=id_, familia_id=familia,
+            entrada=EntradaNLU(pergunta="Óbito em SP", historico=[]),
+            componentes=[ComponenteNLU(
+                id="c0", trecho=Trecho(fonte="pergunta", inicio=0, fim=5, texto="Óbito"),
+                decisao="executar", depende_de=[],
+            )],
+            esclarecimento=None,
+        )
+        caminho = base / nome
+        caminho.write_text(registro.model_dump_json() + "\n", encoding="utf-8")
+        return hashlib.sha256(caminho.read_bytes()).hexdigest()
+
+    arquivos_meta = [
+        ("treino.jsonl", "treino", "e1", "fam-1", args.manifesto_treino),
+        ("dev.jsonl", "desenvolvimento", "e2", "fam-2", args.manifesto_dev),
+        ("dev_calibracao.jsonl", "desenvolvimento", "e3", "fam-3", base / "manifesto_dev_calibracao.json"),
+    ]
+    hashes_man = {}
+    for arq, papel, id_, fam, destino_man in arquivos_meta:
+        sha_dados = gravar_jsonl(arq, id_, fam)
+        destino_man.write_text(json.dumps({
+            "versao": "2.0.0",
+            "arquivos": [{
+                "papel": papel, "caminho": arq, "sha256": sha_dados,
+                "ids": [id_], "familias": [fam],
+            }],
+        }), encoding="utf-8")
+        hashes_man[arq] = hashlib.sha256(destino_man.read_bytes()).hexdigest()
+
+    kwargs["sha256_manifesto_treino"] = hashes_man["treino.jsonl"]
+    kwargs["sha256_manifesto_dev"] = hashes_man["dev.jsonl"]
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    config.update({
+        "versao_contrato": "2.0.0",
+        "classes_decisao": list(decisoes_para_versao("2.0.0")),
+        "calibracao_seletiva": {"cobertura_minima": 0.6},
+        "revisao_tokenizer": "f15ef7e1998ba249d1ec5e52a70a59903f984baa",
+    })
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="dev_calibracao"):
+        preparar_pacote_nlu(base, **kwargs)
+
+    kwargs["destino"] = tmp_path / "pacote_k5"
+    kwargs["manifesto_dev_calibracao"] = base / "manifesto_dev_calibracao.json"
+    kwargs["sha256_manifesto_dev_calibracao"] = hashes_man["dev_calibracao.jsonl"]
+    resultado = preparar_pacote_nlu(base, **kwargs)
+    assert resultado["manifesto_dev_calibracao"] == "manifesto_dev_calibracao.json"
+    assert resultado["manifesto_dev_calibracao_sha256"] == hashes_man["dev_calibracao.jsonl"]
+    assert "manifesto_dev_calibracao.json" in resultado["arquivos"]
+    assert "dados/dev_calibracao.jsonl" in resultado["arquivos"]
+
+    pacote = kwargs["destino"]
+    sha_inv = hashlib.sha256((pacote / "inventario.json").read_bytes()).hexdigest()
+    ponte = preparar_execucao_offline(pacote, tmp_path / "exec_k5", sha256_inventario=sha_inv)
+    assert "--manifesto-dev-calibracao" in ponte["comando_preflight"]
+    processo = subprocess.run(
+        ponte["comando_preflight"], cwd=tmp_path,
+        env={**os.environ, **ponte["ambiente"]},
+        capture_output=True, text=True, check=False,
+    )
+    assert processo.returncode == 0, processo.stderr
+    assert '"preflight": true' in processo.stdout
+    assert '"manifesto_dev_calibracao"' in processo.stdout
+
+
+def test_pacote_compartilha_schema_com_cli_e_aceita_opcoes_dag_global(tmp_path):
+    from experiments.dataset_analitico import pacote_kaggle_nlu, treinar_nlu_cli
+
+    assert pacote_kaggle_nlu._CONFIG is treinar_nlu_cli.CAMPOS_CONFIG_OBRIGATORIOS
+    assert pacote_kaggle_nlu._CONFIG_OPCIONAL is treinar_nlu_cli.CAMPOS_CONFIG_OPCIONAIS
+
+    args, kwargs = preparar_pacote_fixture(tmp_path)
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    config.update({"decodificacao_global_dag": True, "modo_confianca_seletiva": "margem_dag"})
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+    resultado = preparar_pacote_nlu(args.base, **kwargs)
+    pacote_cfg = json.loads((kwargs["destino"] / "config_treino.json").read_text(encoding="utf-8"))
+    assert pacote_cfg["decodificacao_global_dag"] is True
+    assert pacote_cfg["modo_confianca_seletiva"] == "margem_dag"
+    assert "config_treino.json" in resultado["arquivos"]
+
+    config["modo_confianca_seletiva"] = "modo_desconhecido"
+    args.config.write_text(json.dumps(config), encoding="utf-8")
+    kwargs["destino"] = tmp_path / "pacote_modo_invalido"
+    with pytest.raises(ValueError, match="modo_confianca_seletiva"):
+        preparar_pacote_nlu(args.base, **kwargs)

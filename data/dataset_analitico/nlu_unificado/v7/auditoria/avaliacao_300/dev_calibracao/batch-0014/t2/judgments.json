@@ -1,0 +1,24 @@
+{
+  "julgamentos": [
+    {
+      "id": "v7_bp_dev_calibracao_00139",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "documental",
+          "depende_de": []
+        }
+      ]
+    }
+  ]
+}

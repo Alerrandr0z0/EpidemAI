@@ -18,6 +18,15 @@ DECISOES = ("executar", "clarificar", "fora_escopo", "nao_respondível")
 _FONTE = re.compile(r"^(pergunta|historico:\d+)$")
 
 
+def decisoes_para_versao(versao: str = "1.0.0") -> tuple[str, ...]:
+    """Ordem imutável das colunas de decisão de cada contrato suportado."""
+    if versao == "1.0.0":
+        return DECISOES
+    if versao == "2.0.0":
+        return DECISOES + ("documental",)
+    raise ValueError(f"versão de contrato NLU não suportada: {versao}")
+
+
 class Fechado(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
@@ -80,7 +89,7 @@ class Trecho(Fechado):
 class ComponenteNLU(Fechado):
     id: str
     trecho: Trecho
-    decisao: Literal["executar", "clarificar", "fora_escopo", "nao_respondível"]
+    decisao: Literal["executar", "clarificar", "fora_escopo", "nao_respondível", "documental"]
     depende_de: list[str]
 
     @field_validator("id")
@@ -101,7 +110,7 @@ class ComponenteNLU(Fechado):
 
 
 class AnotacaoNLU(Fechado):
-    versao: Literal["1.0.0"]
+    versao: Literal["1.0.0", "2.0.0"]
     id: str
     familia_id: str
     entrada: EntradaNLU
@@ -136,6 +145,8 @@ class AnotacaoNLU(Fechado):
 
         spans = []
         for componente in self.componentes:
+            if componente.decisao not in decisoes_para_versao(self.versao):
+                raise ValueError(f"decisão {componente.decisao} incompatível com versão {self.versao}")
             trecho = componente.trecho
             if trecho.fonte != "pergunta":
                 raise ValueError("componentes desta versão são ancorados na pergunta")

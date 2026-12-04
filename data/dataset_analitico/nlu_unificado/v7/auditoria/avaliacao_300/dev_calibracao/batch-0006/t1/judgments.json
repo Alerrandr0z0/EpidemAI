@@ -1,0 +1,111 @@
+{
+  "julgamentos": [
+    {
+      "id": "v7_bp_dev_calibracao_00037",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c3",
+          "decisao": "executar",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00040",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "documental",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "documental",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c3",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c1",
+            "c2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00043",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00046",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "clarificar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "executar",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00047",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "clarificar",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00048",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        }
+      ]
+    }
+  ]
+}

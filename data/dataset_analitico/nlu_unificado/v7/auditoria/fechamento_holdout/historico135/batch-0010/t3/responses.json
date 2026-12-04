@@ -1,0 +1,26 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00092",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Apresente a série semanal de hepatite A no bairro João Medeiros Campelo, de 07/11/2025 a 20/11/2025, comparada ao ano anterior, restrita a pessoas menores de 5 anos que tenham simultaneamente 60 anos ou mais]]; [[c1|informe a carga viral exata, em cópias/mL, dos casos de dengue em São Fidélis]]; [[c2|providencie a recuperação da senha corporativa]]; [[c3|calcule a proporção de casos de vírus sincicial respiratório entre turistas no bairro Da Liberdade, em Ipixuna]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00095",
+      "historico": [],
+      "pergunta_marcada": "Prezados, [[c0|solicito a taxa de mortalidade por SRAG por 100 mil habitantes no Amazonas, de 18/05/2026 a 14/06/2026]]; além disso, [[c1|qual é a proporção de casos de COVID-19 entre passageiros em trânsito]]? Também [[c2|informe o total de notificações de malária no bairro Andrade Araújo, em Belford Roxo, de 20/04/2026 a 19/05/2026]]; por fim, [[c3|providencie a correção do erro de acesso à conta corporativa]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00096",
+      "historico": [
+        "Estamos analisando tuberculose pulmonar em Caicó no 1º trimestre de 2026."
+      ],
+      "pergunta_marcada": "[[c0|Quanto foi o percentual de encerramento oportuno em 60 dias nesse recorte]]? Sobre esse agravo, [[c1|o que o guia orienta quanto à priorização de pacientes com tuberculose para tratamento antiviral precoce em caso de síndrome gripal]]? Além disso, quanto ao agravo inicial, [[c2|informe a carga viral exata, em cópias/mL, registrada nos prontuários dos casos]]. Cruzando a orientação do guia e as cargas virais solicitadas, [[c3|calcule a proporção de pessoas com tuberculose pulmonar entre os turistas]].",
+      "evidencias_citadas": [
+        7697
+      ]
+    }
+  ]
+}

@@ -20,12 +20,16 @@ from .avaliacao_nlu_unificado import (
     _fecho_transitivo_indices,
     avaliar_pedidos,
 )
-from epidemai.nlu.decodificacao_nlu import LimiaresNLU
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU, calcular_confianca_saidas
+from epidemai.nlu.contrato_nlu_unificado import decisoes_para_versao
 from epidemai.nlu.inferencia_nlu import inferir_preparado
 from .treino_nlu import calibrar_limiares, perda_multitarefa, treinar_epoca_nlu
 
 
 def _contar_desbloqueios_indevidos(anotacao, previsto) -> int:
+    if anotacao.versao == "2.0.0":
+        from .avaliacao_nlu_unificado import _eh_execucao_indevida
+        return int(_eh_execucao_indevida(anotacao, previsto))
     referencia = {_chave(c): c for c in anotacao.componentes}
     reais_por_id = {c.id: _chave(c) for c in anotacao.componentes}
     previstos_por_id = {c.id: _chave(c) for c in previsto.componentes}
@@ -46,6 +50,9 @@ def _contar_desbloqueios_indevidos(anotacao, previsto) -> int:
 
 
 def _contar_desbloqueios_indevidos_operacional(anotacao, previsto, *, limiar_iou: float = 0.5) -> int:
+    if anotacao.versao == "2.0.0":
+        from .avaliacao_nlu_unificado import _eh_execucao_indevida_operacional
+        return int(_eh_execucao_indevida_operacional(anotacao, previsto, limiar_iou=limiar_iou))
     if not previsto.componentes or previsto.esclarecimento is not None:
         return 0
     mapa_o_para_p = _associar_tolerante(anotacao.componentes, previsto.componentes, limiar_iou=limiar_iou)
@@ -74,6 +81,7 @@ def _avaliar_item_desenvolvimento(
     *,
     pesos_perda: dict[str, float] | None,
     decodificacao_dag: bool,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
@@ -85,6 +93,7 @@ def _avaliar_item_desenvolvimento(
         exemplo["tokens"],
         limiares,
         decodificacao_dag=decodificacao_dag,
+        decodificacao_global_dag=decodificacao_global_dag,
         absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
         codificado=codificado,
@@ -107,15 +116,19 @@ def _avaliar_item_desenvolvimento(
             alvos_dep[i, j] = exemplo["alvos"]["dependencias"][real_i, real_j]
     # Primeira passagem pode não ter cabeças caso BIO seja inválido.
     n = len(spans)
+    versao = getattr(modelo, "versao_contrato", "1.0.0")
+    k = len(decisoes_para_versao(versao))
+    if anotacao.versao != versao:
+        raise ValueError("versão dos alvos incompatível com modelo")
     completas = {
         "bio": saidas["bio"],
-        "decisoes": saidas["decisoes"] if n else saidas["bio"].new_empty((0, 4)),
+        "decisoes": saidas["decisoes"] if n else saidas["bio"].new_empty((0, k)),
         "dependencias": saidas["dependencias"] if n else saidas["bio"].new_empty((0, 0)),
     }
     alvos = {"bio": exemplo["alvos"]["bio"].to(device), "decisoes": alvos_decisao, "dependencias": alvos_dep}
-    loss = float(perda_multitarefa(completas, alvos, pesos=pesos_perda))
+    loss = float(perda_multitarefa(completas, alvos, pesos=pesos_perda, versao_contrato=versao))
     faltas = len(por_span) + len(spans) - 2 * len(associados)
-    loss += faltas * math.log(4) / max(1, len(por_span))
+    loss += faltas * math.log(k) / max(1, len(por_span))
     if not math.isfinite(loss):
         raise ValueError("loss de desenvolvimento não finita")
     return previsto, anotacao, loss, indevidas, indevidas_op
@@ -129,6 +142,7 @@ def _avaliar_desenvolvimento_impl(
     *,
     pesos_perda: dict[str, float] | None = None,
     decodificacao_dag: bool = False,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     codificados: list[tuple[torch.Tensor, torch.Tensor] | None] | None = None,
@@ -145,6 +159,7 @@ def _avaliar_desenvolvimento_impl(
             limiares,
             pesos_perda=pesos_perda,
             decodificacao_dag=decodificacao_dag,
+            decodificacao_global_dag=decodificacao_global_dag,
             absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
             codificado=cod,
@@ -155,6 +170,7 @@ def _avaliar_desenvolvimento_impl(
         indevidas += ind
         indevidas_op += ind_op
     metricas = avaliar_pedidos(ouro, previsoes)
+    metricas["versao_contrato"] = getattr(modelo, "versao_contrato", "1.0.0")
     metricas["loss"] = sum(perdas) / len(perdas)
     metricas["execucoes_indevidas"] = indevidas
     metricas["execucoes_indevidas_operacionais"] = indevidas_op
@@ -169,6 +185,7 @@ def avaliar_desenvolvimento(
     *,
     pesos_perda: dict[str, float] | None = None,
     decodificacao_dag: bool = False,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
 ) -> dict:
@@ -185,6 +202,7 @@ def avaliar_desenvolvimento(
         limiares,
         pesos_perda=pesos_perda,
         decodificacao_dag=decodificacao_dag,
+        decodificacao_global_dag=decodificacao_global_dag,
         absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
     )
@@ -197,8 +215,15 @@ def _chave(componente):
     return (componente.trecho.fonte, componente.trecho.inicio, componente.trecho.fim)
 
 
-def _chave_selecao_epoca(dev: dict) -> tuple[float, float, float, float, float]:
-    """Prioriza score estrutural composto (cadeia, arestas, spans, recall) e -loss."""
+def _chave_selecao_epoca(dev: dict) -> tuple[float, ...]:
+    """Prioriza estrutura; K5 desempata por risco estrito antes da loss.
+
+    Omissões/abstenção não melhoram a seleção por terem risco zero. A política
+    final é calibrada separadamente sob teto de risco, não por esta chave.
+    """
+    if dev.get("versao_contrato") == "2.0.0":
+        legado = _chave_selecao_epoca({**dev, "versao_contrato": "1.0.0"})
+        return (*legado[:-1], -float(dev["execucoes_indevidas"]), legado[-1])
     decisoes = dev.get("decisoes")
     spans = dev.get("spans")
     if isinstance(decisoes, dict) and isinstance(spans, dict):
@@ -528,7 +553,8 @@ def _calibrar_limiares_cacheado(
                 f"[nlu] calibracao {indice_atual}/{total_candidatos} | "
                 f"indevidas={dev['execucoes_indevidas']} | cadeia={dev['cadeia_exata']['taxa']:.4f}"
             )
-        indev = dev.get("execucoes_indevidas_operacionais")
+        indev = (dev["execucoes_indevidas"] if getattr(modelo, "versao_contrato", "1.0.0") == "2.0.0"
+                 else dev.get("execucoes_indevidas_operacionais"))
         if indev is None:
             indev = dev["execucoes_indevidas"]
         return {
@@ -565,10 +591,21 @@ def _registrar_checkpoint_epoca(
         "rng_python": random.getstate(),
         "rng_cuda": _rng_cuda_ativo(dispositivo_atual),
         "config": config,
+        "versao_contrato": config.get("versao_contrato", "1.0.0"),
+        "classes_decisao": list(decisoes_para_versao(config.get("versao_contrato", "1.0.0"))),
+        "revisao_tokenizer": config.get("revisao_tokenizer", config.get("revisao")),
+        "limiares_epoca": config["candidatos_limiares"][0],
+        "origem_limiares_epoca": {"papel": "desenvolvimento", "hash": hashes.get("manifesto_dev"),
+                                   "config": hashes.get("config")},
         "hashes": hashes,
         "versoes": versoes,
         "desenvolvimento": dev,
         "supervisao": "spans_ouro_apenas_no_treino",
+        "criterio_selecao_epoca": (
+            "estrutura_composta; desempate_risco_estrito_por_pergunta; loss"
+            if config.get("versao_contrato", "1.0.0") == "2.0.0"
+            else "estrutura_composta; loss"
+        ),
     }
     _salvar_torch_atomico(checkpoint, saida / "ultimo.pt")
     if melhor is None or _chave_selecao_epoca(dev) > _chave_selecao_epoca(melhor["desenvolvimento"]):
@@ -592,7 +629,7 @@ def _inicializar_ajuste(
     kwargs_dev: dict = {}
     if config.get("pesos_perda") is not None:
         kwargs_dev["pesos_perda"] = config["pesos_perda"]
-    for flag in ("decodificacao_dag", "absorver_spans_ponte", "fallback_por_componente"):
+    for flag in ("decodificacao_dag", "decodificacao_global_dag", "absorver_spans_ponte", "fallback_por_componente"):
         if bool(config.get(flag, False)):
             kwargs_dev[flag] = True
 
@@ -617,9 +654,22 @@ def ajustar_nlu(
     prazo_monotonic: float | None = None,
     ao_progresso=None,
     retomar: bool = False,
+    dev_calibracao: list[dict] | None = None,
 ) -> dict:
     if not treino or not desenvolvimento:
         raise ValueError("treino e desenvolvimento devem ser não vazios")
+    versao = config.get("versao_contrato", "1.0.0")
+    if versao == "2.0.0" and (not dev_calibracao or not hashes.get("manifesto_dev_calibracao")):
+        raise ValueError("K5 exige dev_calibracao separado com hash")
+    if getattr(modelo, "versao_contrato", "1.0.0") != versao:
+        raise ValueError("modelo e config têm versao_contrato incompatível")
+    if dev_calibracao is not None:
+        conjuntos = [treino, desenvolvimento, dev_calibracao]
+        from itertools import combinations
+        for a, b in combinations(conjuntos, 2):
+            for campo in ("id", "familia_id"):
+                if {getattr(e["ouro"], campo) for e in a} & {getattr(e["ouro"], campo) for e in b}:
+                    raise ValueError(f"{campo} cruza papéis de treino/desenvolvimento/calibração")
     saida.mkdir(parents=True, exist_ok=True)
     if any(saida.iterdir()) and not retomar:
         raise ValueError("saída não está vazia")
@@ -700,10 +750,50 @@ def ajustar_nlu(
     )
     _log_progresso(f"[nlu] calibrando {len(candidatos)} limiares (melhor_epoca={melhor['epoca']})...")
     limiares, avaliacoes = _calibrar_limiares_cacheado(
-        modelo, desenvolvimento, candidatos, kwargs_dev=kwargs_dev,
+        modelo, dev_calibracao if dev_calibracao is not None else desenvolvimento, candidatos, kwargs_dev=kwargs_dev,
         prazo_monotonic=prazo_monotonic, ao_progresso=ao_progresso,
     )
+    if versao == "2.0.0":
+        from .avaliacao_nlu_unificado import calibrar_politica_seletiva
+        ouro_cal, previsoes_cal, confiancas_cal = [], [], []
+        modo_conf = config.get("modo_confianca_seletiva", "minimo")
+        modelo.eval()
+        with torch.no_grad():
+            for exemplo in dev_calibracao:
+                previsto, saidas, spans_cal = inferir_preparado(
+                    modelo, exemplo["ouro"].entrada, exemplo["tokens"], limiares,
+                    **{k: v for k, v in kwargs_dev.items() if k != "pesos_perda"},
+                )
+                ouro_cal.append(exemplo["ouro"])
+                previsoes_cal.append(previsto)
+                confiancas_cal.append(
+                    calcular_confianca_saidas(saidas, spans_cal, limiares=limiares, modo_confianca=modo_conf)
+                    if saidas is not None
+                    else 0.0
+                )
+        seletiva = calibrar_politica_seletiva(
+            ouro_cal, previsoes_cal, confiancas_cal, **config.get("calibracao_seletiva", {}))
+        if not seletiva["criterios_atendidos"] or seletiva["politica_selecionada"] is None:
+            _escrever_json_atomico(
+                {
+                    **seletiva,
+                    "melhor_epoca": melhor["epoca"],
+                    "limiares_calibrados": limiares.model_dump(),
+                    "calibracao_limiares": avaliacoes,
+                    "historico": historico,
+                },
+                saida / "calibracao_reprovada.json",
+            )
+            raise ValueError("calibração seletiva K5 sem política elegível; checkpoint não promovido")
+        melhor["politica_seletiva"] = seletiva["politica_selecionada"]
+        melhor["calibracao_seletiva"] = seletiva
     melhor["limiares"] = limiares.model_dump()
+    melhor["origem_limiares"] = {
+        "papel": "dev_calibracao" if dev_calibracao is not None else "desenvolvimento",
+        "hash": hashes.get("manifesto_dev_calibracao" if dev_calibracao is not None else "manifesto_dev"),
+        "config": hashes.get("config"),
+        "epoca": melhor["epoca"],
+    }
     melhor["calibracao"] = avaliacoes
     _salvar_torch_atomico(melhor, saida / "melhor.pt")
     relatorio = {

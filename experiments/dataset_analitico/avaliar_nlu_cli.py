@@ -284,10 +284,7 @@ def avaliar_fixtures_congelado(
         )["finito"]
     if congelado["versao_protocolo"] == "1.3.0":
         previsoes_totais = [
-            pred if pred is not None else AnotacaoNLU(
-                versao="1.0.0", id="falha-tecnica", familia_id="nao-atribuida",
-                entrada=ref.entrada, componentes=[], esclarecimento="Falha técnica de inferência.",
-            )
+            pred if pred is not None else _previsao_falha_tecnica(ref)
             for ref, pred in zip(referencias, previsoes, strict=True)
         ]
         resultado["seletivo_e_estratos"] = avaliar_seletivo_e_estratos(
@@ -299,12 +296,46 @@ def avaliar_fixtures_congelado(
     return resultado
 
 
+def _previsao_falha_tecnica(ref: AnotacaoNLU) -> AnotacaoNLU:
+    return AnotacaoNLU(
+        versao=ref.versao, id="falha-tecnica", familia_id="nao-atribuida",
+        entrada=ref.entrada, componentes=[], esclarecimento="Falha técnica de inferência.",
+    )
+
+
 _ARQUIVOS_SNAPSHOT_MODELO = {
     "modelo_config": "config.json",
     "tokenizer": "tokenizer.json",
     "tokenizer_config": "tokenizer_config.json",
     "special_tokens_map": "special_tokens_map.json",
 }
+
+
+def _validar_metadata_consumidor(checkpoint: dict, config: dict) -> str:
+    from epidemai.nlu.contrato_nlu_unificado import decisoes_para_versao
+    from epidemai.nlu.servico import validar_metadata_checkpoint
+    versao = config.get("versao_contrato", "1.0.0")
+    embedded = checkpoint.get("config", {})
+    if not isinstance(embedded, dict):
+        raise ValueError("config do checkpoint deve ser dicionário")
+    if versao == "2.0.0":
+        validar_metadata_checkpoint(checkpoint, config, config["revisao"])
+    for metadata in (checkpoint, embedded):
+        for campo, esperado in (("versao_contrato", versao), ("revisao", config["revisao"])):
+            if campo in metadata and metadata[campo] != esperado:
+                raise ValueError(f"{campo} do checkpoint divergente")
+        if "classes_decisao" in metadata and tuple(metadata["classes_decisao"]) != decisoes_para_versao(versao):
+            raise ValueError("classes_decisao do checkpoint divergentes")
+    # Localizadores (HF ID ou caminho) e seleção podem diferir; revisão e
+    # arquitetura não. A integridade dos assets é verificada pelos snapshots.
+    for campo in ("cabecas_v5", "cabecas_v6", "usar_crf"):
+        if campo in embedded and campo in config and embedded[campo] != config[campo]:
+            raise ValueError(f"arquitetura do checkpoint divergente: {campo}")
+    for chave in ("decisao.weight", "decisao.bias"):
+        peso = checkpoint["modelo"].get(chave)
+        if peso is not None and (peso.ndim < 1 or peso.shape[0] != len(decisoes_para_versao(versao))):
+            raise ValueError("cabeça de decisão incompatível com versao_contrato")
+    return versao
 
 
 def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
@@ -320,6 +351,10 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
 
     config_treino = json.loads(snapshots["config"])
     validar_config(config_treino)
+    checkpoint = torch.load(io.BytesIO(snapshots["checkpoint"]), map_location="cpu", weights_only=True)
+    if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("modelo"), dict):
+        raise ValueError("checkpoint inválido: dicionário de pesos ausente")
+    versao = _validar_metadata_consumidor(checkpoint, config_treino)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         base_tmp = Path(tmpdir)
@@ -334,10 +369,6 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
         if not getattr(tokenizer, "is_fast", False):
             raise ValueError("tokenizer fast com offsets é obrigatório")
 
-    checkpoint = torch.load(io.BytesIO(snapshots["checkpoint"]), map_location="cpu", weights_only=True)
-    if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("modelo"), dict):
-        raise ValueError("checkpoint inválido: dicionário de pesos ausente")
-
     cabecas_v6 = bool(config_treino.get("cabecas_v6", False)) or "emb_sem_gap" in checkpoint["modelo"]
     cabecas_v5 = (
         bool(config_treino.get("cabecas_v5", False))
@@ -351,6 +382,7 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     )
     modelo = ModeloNLU(
         encoder,
+        versao_contrato=versao,
         dimensao=encoder.config.hidden_size,
         cabecas_v5=cabecas_v5,
         cabecas_v6=cabecas_v6,
@@ -365,8 +397,10 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     limite = config_treino["limite"]
     orcamento_tokens = config_treino["orcamento_tokens"]
     decodificacao_dag = bool(config_treino.get("decodificacao_dag", False))
+    decodificacao_global_dag = bool(config_treino.get("decodificacao_global_dag", False))
     absorver_spans_ponte = bool(config_treino.get("absorver_spans_ponte", False))
     fallback_por_componente = bool(config_treino.get("fallback_por_componente", False))
+    modo_confianca = config_treino.get("modo_confianca_seletiva", "minimo")
 
     def _limiares_de_chamada(modelo_ou_limiares=None, limiares=None) -> LimiaresNLU:
         alvo_limiares = limiares if limiares is not None else modelo_ou_limiares
@@ -387,11 +421,12 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             tokens,
             limiares_validados,
             decodificacao_dag=decodificacao_dag,
+            decodificacao_global_dag=decodificacao_global_dag,
             absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
         )
         conf = (
-            float(calcular_confianca_saidas(saidas, spans))
+            float(calcular_confianca_saidas(saidas, spans, limiares=limiares_validados, modo_confianca=modo_confianca))
             if (anotacao.esclarecimento is None and saidas is not None and spans)
             else 0.0
         )
@@ -407,6 +442,7 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             orcamento_tokens=orcamento_tokens,
             limiares=limiares_validados,
             decodificacao_dag=decodificacao_dag,
+            decodificacao_global_dag=decodificacao_global_dag,
             absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
         )

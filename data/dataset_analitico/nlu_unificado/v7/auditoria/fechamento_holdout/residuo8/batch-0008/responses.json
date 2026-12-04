@@ -1,0 +1,18 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00066",
+      "historico": [],
+      "pergunta_marcada": "[[c1|Como ficou esse agravo frente ao ano anterior, tomando como referência o levantamento pedido a seguir]]: [[c0|levante a série semanal de hanseníase de 28/05/2026 a 14/06/2026, comparada ao ano anterior]]? A partir dessa comparação, [[c2|explica quais casos de hanseníase devem ser notificados no Sinan e quando atualizar o boletim de acompanhamento]]. Além dessa orientação, [[c3|quero saber o número de óbitos confirmados pelo agravo tratado nela, em uma consulta separada]].",
+      "evidencias_citadas": [
+        3096
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00070",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Faça laudo individual por hepatite B para afastamento pelo INSS]]. Além disso, [[c1|como estão os casos graves dessa doença no RN, dezembro/2025]]? Nesse recorte, [[c2|levante os óbitos confirmados dessa doença no RN, dezembro/2025]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

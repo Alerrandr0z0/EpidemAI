@@ -8,6 +8,9 @@ from epidemai import api
 
 
 def test_stream_timeout_e_evento_sem_detalhes_da_excecao(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(api, "obter_servico_consultas", lambda: SimpleNamespace(
+        responder=lambda *args, **kwargs: None))
     app = FastAPI()
     app.include_router(api.router)
     pipeline = MagicMock()

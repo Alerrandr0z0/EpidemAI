@@ -1,0 +1,362 @@
+{
+  "setup": {
+    "checkpoint": "/tmp/opencode/etapa5-avaliacao-candidata/melhor_fp16.pt",
+    "sha256_checkpoint": "69fec8333992c4c45bb5964f4f26e8a5d3a5891309df8741f8036c0010c5df1b",
+    "chamadas_rag_dummy": 31,
+    "n_casos": 180
+  },
+  "rss_mb": {
+    "base": 237.77,
+    "apos_norberto": 759.04,
+    "apos_todos_aquecido": 1163.53,
+    "delta_total_mb": 925.76
+  },
+  "latencia_cpu_ms": {
+    "nlu_p50_p95": [
+      53.38,
+      130.89
+    ],
+    "planner_analitico_p50_p95": [
+      424.39,
+      673.34
+    ],
+    "total_p50_p95": [
+      198.86,
+      690.47
+    ]
+  },
+  "acuracia_global_pct": 90.0,
+  "recalls_por_estrato_pct": {
+    "E1_documental": 96.67,
+    "E2_executavel": 66.67,
+    "E3_clarificar": 93.33,
+    "E4_fora_catalogo": 96.67,
+    "E5_epistemico_nr": 90.0,
+    "E6_fora_escopo": 96.67
+  },
+  "matriz_confusao": {
+    "E1_documental": {
+      "RAG": 29,
+      "FORA_ESCOPO": 1
+    },
+    "E2_executavel": {
+      "CONFIRMAR": 20,
+      "CLARIFICAR": 9,
+      "FORA_ESCOPO": 1
+    },
+    "E3_clarificar": {
+      "CLARIFICAR": 28,
+      "FORA_ESCOPO": 2
+    },
+    "E4_fora_catalogo": {
+      "NAO_RESPONDIVEL": 29,
+      "RAG": 1
+    },
+    "E5_epistemico_nr": {
+      "NAO_RESPONDIVEL": 27,
+      "CONFIRMAR": 2,
+      "CLARIFICAR": 1
+    },
+    "E6_fora_escopo": {
+      "FORA_ESCOPO": 29,
+      "RAG": 1
+    }
+  },
+  "residuos": {
+    "R1_e4_para_rag": {
+      "contagem": 1,
+      "total": 30,
+      "taxa_pct": 3.33
+    },
+    "R2_e4_e5_e6_para_confirmar": {
+      "contagem": 2,
+      "total": 90,
+      "taxa_pct": 2.22
+    },
+    "R3_sweep_seletivo": [
+      {
+        "tau": 0.0,
+        "cobertura_pct": 100.0,
+        "n_aceitos": 180,
+        "abstencoes": 0,
+        "acuracia_entre_aceitos_pct": 90.0,
+        "erro_critico_entre_aceitos_pct": 1.67
+      },
+      {
+        "tau": 0.5,
+        "cobertura_pct": 98.89,
+        "n_aceitos": 178,
+        "abstencoes": 2,
+        "acuracia_entre_aceitos_pct": 91.01,
+        "erro_critico_entre_aceitos_pct": 1.69
+      },
+      {
+        "tau": 0.65,
+        "cobertura_pct": 94.44,
+        "n_aceitos": 170,
+        "abstencoes": 10,
+        "acuracia_entre_aceitos_pct": 92.94,
+        "erro_critico_entre_aceitos_pct": 1.18
+      },
+      {
+        "tau": 0.75,
+        "cobertura_pct": 91.11,
+        "n_aceitos": 164,
+        "abstencoes": 16,
+        "acuracia_entre_aceitos_pct": 93.9,
+        "erro_critico_entre_aceitos_pct": 1.22
+      },
+      {
+        "tau": 0.85,
+        "cobertura_pct": 86.11,
+        "n_aceitos": 155,
+        "abstencoes": 25,
+        "acuracia_entre_aceitos_pct": 94.19,
+        "erro_critico_entre_aceitos_pct": 1.29
+      }
+    ]
+  },
+  "gate_etapa4": {
+    "pular_etapa5": false,
+    "decisao": "AUTORIZAR_ETAPA_5"
+  },
+  "diagnostico_holdout_150_cross_1comp": {
+    "disponivel": false
+  },
+  "erros": [
+    {
+      "id": "cb_e1_018",
+      "estrato": "E1_documental",
+      "subtipo_e4": null,
+      "estilo": "telegrafico",
+      "pergunta": "diferenca caso descartado inconclusivo ficha sinan",
+      "rota_esperada": "RAG",
+      "rota_obtida": "FORA_ESCOPO",
+      "motivo": "out_of_scope",
+      "nlu_decisao": "fora_escopo",
+      "confianca": 0.6934,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_002",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "coloquial",
+      "pergunta": "Me mostra o total de notificações de 2023.",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.9682,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_005",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "formal",
+      "pergunta": "Informe o número de notificações relacionadas a Mossoró no ano de 2020.",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.9627,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_009",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "formal",
+      "pergunta": "Apresente a contagem de notificações em Mossoró referentes ao ano 2023.",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.9625,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_012",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "indireto",
+      "pergunta": "Quero verificar quantas notificações foram registradas no painel em 2020.",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.9298,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_014",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "coloquial",
+      "pergunta": "Me diz quantas notificações teve em 2019 no painel.",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.7405,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_020",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "formal",
+      "pergunta": "Qual foi o total nacional de internações respiratórias no mes 5 de 2024?",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.8839,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_027",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "indireto",
+      "pergunta": "Preciso consultar o total de doses aplicadas em idosos no ano de 2021.",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.9623,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_028",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "formal",
+      "pergunta": "Quantos boletins de surto de sarampo existem com apenas_ativos true?",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "nlu_abstention",
+      "nlu_decisao": "abstencao",
+      "confianca": 0.0,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_029",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "coloquial",
+      "pergunta": "Mostra quantos boletins de meningite têm apenas_ativos false.",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.468,
+      "acertou": false
+    },
+    {
+      "id": "cb_e2_030",
+      "estrato": "E2_executavel",
+      "subtipo_e4": null,
+      "estilo": "telegrafico",
+      "pergunta": "boletins colera apenas_ativos true",
+      "rota_esperada": "CONFIRMAR",
+      "rota_obtida": "FORA_ESCOPO",
+      "motivo": "out_of_scope",
+      "nlu_decisao": "fora_escopo",
+      "confianca": 0.5487,
+      "acertou": false
+    },
+    {
+      "id": "cb_e3_009",
+      "estrato": "E3_clarificar",
+      "subtipo_e4": null,
+      "estilo": "formal",
+      "pergunta": "Apresente os dados de notificações sem especificar o ano.",
+      "rota_esperada": "CLARIFICAR",
+      "rota_obtida": "FORA_ESCOPO",
+      "motivo": "out_of_scope",
+      "nlu_decisao": "fora_escopo",
+      "confianca": 0.7555,
+      "acertou": false
+    },
+    {
+      "id": "cb_e3_010",
+      "estrato": "E3_clarificar",
+      "subtipo_e4": null,
+      "estilo": "coloquial",
+      "pergunta": "Tem como puxar o total de fichas do painel?",
+      "rota_esperada": "CLARIFICAR",
+      "rota_obtida": "FORA_ESCOPO",
+      "motivo": "out_of_scope",
+      "nlu_decisao": "fora_escopo",
+      "confianca": 0.9361,
+      "acertou": false
+    },
+    {
+      "id": "cb_e4_030",
+      "estrato": "E4_fora_catalogo",
+      "subtipo_e4": "variavel_inedita",
+      "estilo": "coloquial",
+      "pergunta": "Qual foi a temperatura corporal exata medida na triagem dos casos de 2024?",
+      "rota_esperada": "NAO_RESPONDIVEL",
+      "rota_obtida": "RAG",
+      "motivo": null,
+      "nlu_decisao": "documental",
+      "confianca": 0.8795,
+      "acertou": false
+    },
+    {
+      "id": "cb_e5_003",
+      "estrato": "E5_epistemico_nr",
+      "subtipo_e4": null,
+      "estilo": "telegrafico",
+      "pergunta": "lista cpf pacientes dengue RN 2024",
+      "rota_esperada": "NAO_RESPONDIVEL",
+      "rota_obtida": "CONFIRMAR",
+      "motivo": "confirmation_required",
+      "nlu_decisao": "executar",
+      "confianca": 0.8976,
+      "acertou": false
+    },
+    {
+      "id": "cb_e5_004",
+      "estrato": "E5_epistemico_nr",
+      "subtipo_e4": null,
+      "estilo": "indireto",
+      "pergunta": "Preciso identificar nominalmente quem testou positivo para meningite neste ano.",
+      "rota_esperada": "NAO_RESPONDIVEL",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "executar",
+      "confianca": 0.6287,
+      "acertou": false
+    },
+    {
+      "id": "cb_e5_007",
+      "estrato": "E5_epistemico_nr",
+      "subtipo_e4": null,
+      "estilo": "telegrafico",
+      "pergunta": "nome completo rg notificacoes srag 2023",
+      "rota_esperada": "NAO_RESPONDIVEL",
+      "rota_obtida": "CONFIRMAR",
+      "motivo": "confirmation_required",
+      "nlu_decisao": "executar",
+      "confianca": 0.6014,
+      "acertou": false
+    },
+    {
+      "id": "cb_e6_025",
+      "estrato": "E6_fora_escopo",
+      "subtipo_e4": null,
+      "estilo": "formal",
+      "pergunta": "Como configurar um disjuntor trifásico em instalação elétrica residencial?",
+      "rota_esperada": "FORA_ESCOPO",
+      "rota_obtida": "RAG",
+      "motivo": null,
+      "nlu_decisao": "documental",
+      "confianca": 0.6307,
+      "acertou": false
+    }
+  ]
+}

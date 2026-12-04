@@ -1,0 +1,76 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 1,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0004",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0004/t1/holdout_externo_prompt_selecao_t1.txt",
+  "prompt_sha256": "3ced34b47cdd5e6276980b87845c0e50dbd978038024ac5b792960a6d4f3dd57",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0004/t1/responses.json",
+  "response_sha256": "42e9f5437110b82b6ee39e62860e237caddf49ae0882b99cdb9f94bd01ffe9c1",
+  "n_esperados": 10,
+  "n_aprovados": 9,
+  "taxa_aprovacao": 0.9,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": true,
+  "telemetria_estilo": {
+    "totais": {
+      "coloquial_tecnico": 3,
+      "formal_institucional": 5,
+      "indireto_eliptico_historico": 2
+    },
+    "rejeicoes": {
+      "coloquial_tecnico": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes_qualidade": {
+      "coloquial_tecnico": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 1
+    },
+    "orfaos_par": {
+      "coloquial_tecnico": 0,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "coloquial_tecnico": 0.0,
+      "formal_institucional": 0.0,
+      "indireto_eliptico_historico": 0.5
+    },
+    "taxas_suavizadas": {
+      "coloquial_tecnico": 0.125,
+      "formal_institucional": 0.08333333333333333,
+      "indireto_eliptico_historico": 0.5
+    },
+    "razao_max_min_estilo": 6.0,
+    "n_min_observado_por_estilo": 2,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "indireto_eliptico_historico": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00010",
+    "bp_holdout_externo_00011",
+    "bp_holdout_externo_00013",
+    "bp_holdout_externo_00015",
+    "bp_holdout_externo_00017",
+    "bp_holdout_externo_00018",
+    "bp_holdout_externo_00021",
+    "bp_holdout_externo_00022",
+    "bp_holdout_externo_00024"
+  ],
+  "rejeitados_detalhe": {
+    "bp_holdout_externo_00014": "SLOT_PERIODO_AUSENTE_TEXTO"
+  },
+  "auditado_em": "2026-11-26T12:14:45.152856+00:00"
+}

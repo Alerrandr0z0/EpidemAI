@@ -1,0 +1,76 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0014",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0014/t2/dev_calibracao_prompt_selecao_t2.txt",
+  "prompt_sha256": "c2a10565cd8225e38722b4f4b070e0a2d7142e18070ccaa8193a736a66d24dfa",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0014/t2/responses.json",
+  "response_sha256": "81fc3e4ee719f85f2c5971f55875098de75988ccb2f201c22b49a9053cb0582f",
+  "n_esperados": 5,
+  "n_aprovados": 1,
+  "taxa_aprovacao": 0.2,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 1,
+      "coloquial_tecnico": 2,
+      "indireto_eliptico_historico": 2
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 2,
+      "indireto_eliptico_historico": 2
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 2,
+      "indireto_eliptico_historico": 2
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 0.0,
+      "coloquial_tecnico": 1.0,
+      "indireto_eliptico_historico": 1.0
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.25,
+      "coloquial_tecnico": 0.8333333333333334,
+      "indireto_eliptico_historico": 0.8333333333333334
+    },
+    "razao_max_min_estilo": 3.3333333333333335,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "coloquial_tecnico": {
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1,
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1
+      },
+      "indireto_eliptico_historico": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1,
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_dev_calibracao_00139"
+  ],
+  "rejeitados_detalhe": {
+    "bp_dev_calibracao_00131": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT",
+    "bp_dev_calibracao_00136": "SLOT_PERIODO_AUSENTE_TEXTO",
+    "bp_dev_calibracao_00137": "SLOT_PERIODO_AUSENTE_TEXTO",
+    "bp_dev_calibracao_00138": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
+  },
+  "auditado_em": "2026-11-26T12:42:52.607478+00:00"
+}

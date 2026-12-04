@@ -75,6 +75,10 @@ class Duble:
 
 @pytest.fixture
 def cliente(monkeypatch):
+    # Estes contratos exercitam o ramo documental; o planejador é outra fronteira.
+    from types import SimpleNamespace
+    monkeypatch.setattr(api, "obter_servico_consultas", lambda: SimpleNamespace(
+        responder=lambda *args, **kwargs: None))
     def _monta(duble):
         monkeypatch.setattr(api, "pipeline", lambda: duble)
         return TestClient(criar_app())

@@ -1,0 +1,26 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00115",
+      "historico": [
+        "Estamos acompanhando a rubéola no Acre."
+      ],
+      "pergunta_marcada": "[[c0|Quantos óbitos por esse agravo foram confirmados de 10/10/2025 a 30/10/2025]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00117",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicito a emissão de laudo médico individual para afastamento trabalhista por influenza A]]; [[c1|como está a situação dos casos graves desse agravo em Amaturá, de 30/03/2026 a 02/05/2026]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00118",
+      "historico": [
+        "Estamos tratando de malária."
+      ],
+      "pergunta_marcada": "[[c0|Faça um laudo individual para afastamento do trabalho por esse agravo]]; com relação ao agravo desse laudo, [[c1|calcule a proporção de casos entre turistas em trânsito]]; além disso, quanto ao mesmo agravo do laudo, [[c2|emita um parecer médico individual para pedido de benefício no INSS]]; por fim, sobre o agravo do laudo, [[c3|mostre a série semanal no Rio Grande do Norte, da SE 52 à 53 de 2025, comparada ao ano anterior]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

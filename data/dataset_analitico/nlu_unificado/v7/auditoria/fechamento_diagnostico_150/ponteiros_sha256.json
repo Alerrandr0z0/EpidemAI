@@ -1,0 +1,60 @@
+{
+  "descricao": "Ponteiros somente-leitura para os artefatos do consolidado 150. Nenhum arquivo foi copiado, renomeado ou alterado.",
+  "base": "data/dataset_analitico/nlu_unificado/v7/auditoria/",
+  "referencias": [
+    {
+      "arquivo": "retentativa_holdout_sem_revisao/anotacoes_candidatas_nao_oficiais.jsonl",
+      "sha256": "97d69af93e32627859d51c19d957f22589aeef4c7e01f9e16863f9c957e26a6c",
+      "bytes": 145643,
+      "papel": "consolidado candidato de 150 anotacoes"
+    },
+    {
+      "arquivo": "retentativa_holdout_sem_revisao/checagens.json",
+      "sha256": "fe31097e679da54fd2f2b11a574ac9fd5b3c236bc823d8a041177e7c182508cc",
+      "bytes": 1367,
+      "papel": "disjuncao, pares completos e pii=0 (levados ao RELATORIO.md)"
+    },
+    {
+      "arquivo": "retentativa_holdout_sem_revisao/shortcut_probe_oficial.json",
+      "sha256": "ea723e054a52574c483000dcc427ab46b74f7054ea29138da5dff6b18f9ac888",
+      "bytes": 1353,
+      "papel": "V=0.16666666666666669, NAO_PROMOVIDO, hashes de entrada e tabela origem x decisao"
+    },
+    {
+      "arquivo": "retentativa_holdout_sem_revisao/RELATORIO.md",
+      "sha256": "eb01836a9c0564c9379fb75aa8bedc789f3ba430d0cc002955cf0c8eb591601d",
+      "bytes": 1770,
+      "papel": "narrativa da retentativa dos 2 pendentes e gates 85%/90%"
+    },
+    {
+      "arquivo": "retentativa_holdout_sem_revisao/proveniencia_gate_por_anotacao_id.json",
+      "sha256": "88c43c8aa2f0c2f31b0df490d28b3e3381e7cce83a44e49d31901f55f8448b24",
+      "bytes": 11733,
+      "papel": "proveniencia canonica indexada por anotacao.id usada no probe oficial"
+    },
+    {
+      "arquivo": "retentativa_holdout_sem_revisao/result.json",
+      "sha256": "900a3686ca99a18f6654853b51340788a122a3635beffc324757f5184534f26c",
+      "bytes": 1042,
+      "papel": "135 historico + 148 baseline + 2 aprovados = 150; pendentes vazios"
+    },
+    {
+      "arquivo": "retentativa_holdout_sem_revisao/manifesto_sha256.json",
+      "sha256": "b2842388a33cb0b755347f8febc43dcde4b6667eb48544f4e7b75031d2b29966",
+      "bytes": 6114,
+      "papel": "manifesto da lane retentativa (nao reescrito)"
+    },
+    {
+      "arquivo": "fechamento_holdout/anotacoes_candidatas_nao_oficiais.jsonl",
+      "sha256": "1f0da7b8df602d4ee67a17f42231f8d3e91f7a8adb95019224fa6470f5a6c28b",
+      "bytes": 143087,
+      "papel": "baseline de 148 preservado byte a byte"
+    },
+    {
+      "arquivo": "fechamento_holdout/checagens.json",
+      "sha256": "a7e7c298dbdd58560459d77a88759b9469369db15c6d70108c9c7cce5ae5cba3",
+      "bytes": 2168,
+      "papel": "checagens do fechamento original de 148"
+    }
+  ]
+}

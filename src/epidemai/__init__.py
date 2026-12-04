@@ -14,7 +14,8 @@ O LLM (gemma-4-E2B via LiteRT-LM) NÃO é responsabilidade desta lib. O
 serviço fala com ele em :8081 por HTTP. Aqui só entra texto já recuperado.
 
 Rodar o serviço:
-    python -m uvicorn epidemai.api:app --port 8002
+    python -m uvicorn epidemai.http.api:app --port 8002
+    # ou pelo alias público compatível: python -m uvicorn epidemai.api:app --port 8002
 """
 
 __version__ = "0.2.0"
@@ -22,17 +23,17 @@ __version__ = "0.2.0"
 from importlib import import_module
 
 _EXPORTS = {
-    "Settings": "config",
-    "settings": "config",
-    "ContextBlock": "context",
-    "build_context": "context",
-    "CitationGuard": "guard",
-    "GuardVerdict": "guard",
-    "LlmClient": "llm_client",
-    "LlmIndisponivel": "llm_client",
-    "RagPipeline": "pipeline",
-    "Retriever": "retrieval",
-    "SearchHit": "retrieval",
+    "Settings": "core.config",
+    "settings": "core.config",
+    "ContextBlock": "rag.geracao.contexto",
+    "build_context": "rag.geracao.contexto",
+    "CitationGuard": "rag.geracao.guard",
+    "GuardVerdict": "rag.geracao.guard",
+    "LlmClient": "rag.geracao.llm_client",
+    "LlmIndisponivel": "rag.geracao.llm_client",
+    "RagPipeline": "rag.pipeline",
+    "Retriever": "rag.recuperacao.retriever",
+    "SearchHit": "rag.recuperacao.retriever",
 }
 
 

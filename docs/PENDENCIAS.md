@@ -9,7 +9,72 @@
 
 ## Índice de decisões
 
+### NLU v7 — prioridade ativa: treinamento do NorBERTo
+
+- [Plano executável](superpowers/plans/nlu-v7-norberto-hibrido.md):
+  contrato K5, corpus revisado/segregado, treino conjunto e avaliação congelada.
+- [Fundamentação e auditoria v6](superpowers/specs/nlu-v7-fundamentacao.md):
+  fontes locais, déficits medidos, lacunas e pesquisa primária de 2022–2025.
+- [E0 concluída (emenda E0.2)](superpowers/reports/nlu-v7-e0-congelamento.md):
+  fontes/guia/desenho congelados, perda e casos de conformidade registrados;
+  emenda E0.2 restaura ontologia epidemiológica (`fora_escopo` / `nao_respondível`),
+  zera globais artificiais (`800`/`30`/`200` por decisão), exige distribuição
+  20/30/30/20% e topologias em `dev_interno`/`dev_calibracao`/`holdout_externo`
+  e autoriza migração direta `v6_treino_migrado_k5` com invariância `canon_trecho_nlu`.
+  Grade 54+2 reconciliada; origem do limiar posterior v6 permanece não demonstrada.
+  Revisão externa registrada em 180/300; não alegar cobertura integral.
+- [E1 concluída](superpowers/reports/nlu-v7-e1-k5.md):
+  contrato K5 `2.0.0`, treino/decoder/loss e avaliação versionados; K4 preservado.
+  Após patch pós-E1: `make test-fast` 1.747 passed + 1 xfailed; audit/build aprovados;
+  `make complexidade` passa (`exit 0`, rank <= C); validadores `particoes_nlu_v7.py` e
+  `cobertura_nlu_v7.py` integrados para E2.
+- Próxima etapa: E2, revisão cega K5 do corpus; v7 ainda não treinado.
+  Não ampliar o roteador temporário, implementar DAG runtime ou integrar PET-SAUDE.
+  Cada etapa concluída/verificada terá seu commit.
+- [Decisão registrada — gate de origem no holdout](../data/dataset_analitico/nlu_unificado/v7/auditoria/diagnostico_origem_holdout/PROPOSTA_FRONTEIRAS.md#8-decisão-registrada-aceita-pelo-usuário--quarta-fronteira-encerrada):
+  quarta fronteira `documental×clarificar` encerrada como remédio; bug de medição
+  confirmado, conflito desenho/gate comprovado, dano à NLU não demonstrado.
+  150 permanece diagnóstico `NAO_PROMOVIDO`; `E0.3` não é próxima ação aprovada.
+
+### Correção do roteamento — primeira fatia documental
+
+- [Implementação e avaliação NLU](superpowers/reports/roteamento-documental-primeira-fatia.md):
+  definições completas de uma palavra, sem histórico, seguem diretamente
+  ao RAG, sem planejamento generativo e independentemente do catálogo.
+- A NLU v6 foi exercitada offline em 16 casos: inferência média de 35,99 ms,
+  mas sem rótulo DOCUMENTAL no contrato. Não remapear `fora_escopo` para
+  documental nem presumir que `executar` autoriza uma operação externa.
+- Esta fatia não resolve todas as formulações nem o atrito da confirmação
+  obrigatória nas consultas de dados; esses limites permanecem explícitos.
+- Sua ampliação está congelada: a prioridade seguinte é treinar a NLU v7.
+
+### Separação de responsabilidades — plano aceito
+
+- Plano aceito: [desacoplamento dos serviços](superpowers/plans/2026-11-19-desacoplamento-servicos.md).
+  Primeiro corte: uma consulta externa de leitura, sem SQL SRAG no EpidemAI.
+  Fluxo alterado com autorização: **propor → confirmar recorte → executar**.
+  [Contrato e evidências da primeira contagem](superpowers/reports/desacoplamento-etapa-0-contagem.md):
+  correção autorizada no SRAGBack distingue zero de falha de fonte/cache vencido;
+  validação local inicial: 487 testes não lentos passaram. Não implantado; vinculação
+  linguagem → argumentos falhou na prova real: oito consultas indevidas em 16
+  casos. Confirmação explícita substitui a execução automática, sem alegar que
+  o modelo passou a preservar restrições. REST/SSE e proxy usam o plano assinado;
+  o chat mostra fonte, restrições fixas e argumentos antes do clique.
+  [Configuração e limites](integracoes-consultas.md).
+  Verificação final: EpidemAI **1603 passed, 1 xfailed**; SRAGBack **142 passed**
+  no escopo afetado; SRAGFront **173 passed**, typecheck/build e smoke
+  desktop/mobile. Etapas registradas em commits, sem implantação ou push.
+  PET-SAUDE está fora do escopo atual e não será alterado.
+  Validação seguinte: [LLM real e fonte local configurada](superpowers/reports/desacoplamento-validacao-local-real.md),
+  **53 verificações**; REST/SSE iguais ao `/summary` para 2024 e zero em 1900.
+  Sem consulta antes da confirmação ou nova inferência ao confirmar.
+  A proveniência do acervo local não foi comprovada: não é homologação de produção.
+
 ### Fechamento da revisão arquitetural
+
+Os itens analíticos abaixo caracterizam a implementação histórica standalone.
+Após o desacoplamento, não descrevem o caminho HTTP de consultas externas:
+este não executa `QuerySpec`, SQL local ou síntese analítica com `ClaimsGuard`.
 
 - **Apuração/síntese:** o SSE analítico entrega `inicio` e os cartões antes
   da síntese. O JSON compõe as mesmas fases; o `fim` preserva resposta, selo

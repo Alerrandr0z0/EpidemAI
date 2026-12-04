@@ -1,0 +1,55 @@
+{
+  "n": 150,
+  "disjuncao": {
+    "treino": {
+      "blueprint_id": 0,
+      "pergunta": 0,
+      "familia_id": 0,
+      "raiz_id": 0,
+      "raiz_id_plano": 0,
+      "n_referencias": 4000,
+      "n_com_raiz": 4000
+    },
+    "dev_interno": {
+      "blueprint_id": 0,
+      "pergunta": 0,
+      "familia_id": 0,
+      "raiz_id": 0,
+      "raiz_id_plano": 0,
+      "n_referencias": 150,
+      "n_com_raiz": 150
+    },
+    "dev_calibracao": {
+      "blueprint_id": 0,
+      "pergunta": 0,
+      "familia_id": 0,
+      "raiz_id": 0,
+      "raiz_id_plano": 0,
+      "n_referencias": 150,
+      "n_com_raiz": 150
+    },
+    "dev_cal_limiares": {
+      "blueprint_id": 0,
+      "pergunta": 0,
+      "familia_id": 0,
+      "raiz_id": 0,
+      "raiz_id_plano": 0,
+      "n_referencias": 100,
+      "n_com_raiz": 100
+    },
+    "reserva_confirmatoria": {
+      "blueprint_id": 0,
+      "pergunta": 0,
+      "familia_id": 0,
+      "raiz_id": 0,
+      "raiz_id_plano": 0,
+      "n_referencias": 1000,
+      "n_com_raiz": 1000
+    }
+  },
+  "pares_completos": true,
+  "pii": 0,
+  "baseline_anotacoes_sha256": "1f0da7b8df602d4ee67a17f42231f8d3e91f7a8adb95019224fa6470f5a6c28b",
+  "baseline_proveniencia_sha256": "e43fab5a0661f747d813e0753c91db87ac1463276db46bf488dfefa7bf300df2",
+  "baseline_manifesto_sha256": "f4c4ec13fd781f4546dc7d3ae95d2a266f580154e18a917f6d845ed2bc982ee7"
+}

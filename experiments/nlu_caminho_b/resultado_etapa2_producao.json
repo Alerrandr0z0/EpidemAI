@@ -1,0 +1,19 @@
+{
+  "casos_reais_16": {
+    "total": 16,
+    "propostas_mutiladas": 1,
+    "executaveis_preservados": "3/3"
+  },
+  "formal_90": {
+    "e2_recall_confirmar_exato": 100.0,
+    "e3_acuracia_clarificar": 100.0,
+    "e4_acuracia_nao_respondivel": 100.0,
+    "e4_fp_confirmar_pct": 0.0,
+    "e4_vs_e3_acuracia_pct": 100.0,
+    "latencia_p50_ms": 306.51,
+    "latencia_p95_ms": 344.19
+  },
+  "sgdx_multi_formal_pct": 100.0,
+  "sgdx_multi_conciso_pct": 100.0,
+  "sgdx_queda_pp": 0.0
+}

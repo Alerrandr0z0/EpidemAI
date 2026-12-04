@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from epidemai import indexar
-from epidemai.index_contract import IndexIdentity, calcular_corpus_hash, gravar_identidade
+from epidemai.rag.contrato_indice import IndexIdentity, calcular_corpus_hash, gravar_identidade
 
 
 def _candidato(path: Path):

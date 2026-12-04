@@ -1,0 +1,35 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 1,
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0008/t1/holdout_externo_prompt_selecao_t1.txt",
+  "prompt_sha256": "95117b06d7d4e59e42f6c9894f0efc574e8e4ba3c352151c4b7868be908c6ff9",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "n_blueprints": 10,
+  "blueprint_ids": [
+    "bp_holdout_externo_00062",
+    "bp_holdout_externo_00063",
+    "bp_holdout_externo_00066",
+    "bp_holdout_externo_00067",
+    "bp_holdout_externo_00068",
+    "bp_holdout_externo_00069",
+    "bp_holdout_externo_00070",
+    "bp_holdout_externo_00072",
+    "bp_holdout_externo_00073",
+    "bp_holdout_externo_00075"
+  ],
+  "spec_hashes": {
+    "bp_holdout_externo_00062": "89a2f2ffd555c5ba5b0a7eba2558b0d7962388b1f9e5bef53bcfeacb4170afa2",
+    "bp_holdout_externo_00063": "502d13b6bd1b0ea9df12160a46254ae7c63ed0f67aca5cdf311d6a9789bd7eb4",
+    "bp_holdout_externo_00066": "16e35acafd5ed5dbe28da153a8f06960e85f6e04df0ad72b115d14833a2795d6",
+    "bp_holdout_externo_00067": "995683b0f013f2ae4026b9919e6c05f52c57e5e7156348fd694b70265e1d5cca",
+    "bp_holdout_externo_00068": "121a764b11bd4de514d11ff3635890fa5a267215fc60047bb5d8551ee444856a",
+    "bp_holdout_externo_00069": "c2475ee5ff4029d74097e58b57f835dc4340802e6766b90bcaaf97ac09db6584",
+    "bp_holdout_externo_00070": "ba0b69bb0b6df30afa16b3b0215a1d79f447be1651f80d3e0d83c94fa0586e62",
+    "bp_holdout_externo_00072": "920bed98fb3ca3be0aaa538a7edb4ccd25e6c4b55d67cd5545015f614b410f8a",
+    "bp_holdout_externo_00073": "51b0c52d0e8202e60e1aedd39c61b6004707097adb696192d7fb24733906fd45",
+    "bp_holdout_externo_00075": "f9e103cdec2b4655a9b7a236683a96e6364a912116dd785e04d0aaf26c5eb88b"
+  },
+  "aberturas_proibidas_herdadas": [],
+  "gerado_em": "2026-11-26T12:19:54.740123+00:00"
+}

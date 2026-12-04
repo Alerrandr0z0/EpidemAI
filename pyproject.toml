@@ -33,6 +33,7 @@ dependencies = [
 # no caminho de toda pergunta), então um extra "opcional" para ela era
 # documentação enganosa — ninguém em `grep` instala esse extra.
 openvino = ["openvino>=2024.0"]
+encoder = ["gliner2>=2.2"]
 observability = ["opentelemetry-api>=1.25", "opentelemetry-sdk>=1.25"]
 profile = ["memray>=1.12; sys_platform == 'linux'"]
 # Suíte de caracterização (tests/, 149 testes coletados, ~1,5 s). Não precisa
@@ -92,20 +93,29 @@ module = [
     "epidemai.context",
     "epidemai.config",
     "epidemai.telemetria",
-    "epidemai.index_contract",
-    "epidemai.db_utils",
-    "epidemai.registro_campos",
-    "epidemai.campos_ativos",
-    "epidemai.query_spec",
-    "epidemai.compat",
-    "epidemai.reranker",
-    "epidemai.padroes_consulta",
+    "epidemai.core.config",
+    "epidemai.core.telemetria",
+    "epidemai.core.contratos",
+    "epidemai.nlu.contratos",
+    "epidemai.rag.contratos",
+    "epidemai.rag.contrato_indice",
+    "epidemai.rag.recuperacao.compat",
+    "epidemai.rag.recuperacao.reranker",
+    "epidemai.rag.geracao.guard",
+    "epidemai.rag.geracao.contexto",
+    "epidemai.consultas.contratos",
+    "epidemai.consultas.catalogo",
+    "epidemai.consultas.orquestrador",
+    "epidemai.aplicacao.contratos",
+    "epidemai.aplicacao.orquestrador_chat",
+    "epidemai.aplicacao.roteador_nlu",
+    "epidemai.aplicacao.container",
 ]
 disallow_untyped_defs = true
 
 [project.scripts]
-# `epidemai-serve` é atalho para `uvicorn epidemai.api:app`
-epidemai-serve = "epidemai.api:servir"
+# `epidemai-serve` é atalho para `uvicorn epidemai.http.api:app`
+epidemai-serve = "epidemai.http.api:servir"
 
 [build-system]
 requires = ["hatchling"]

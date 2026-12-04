@@ -1,0 +1,44 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00001",
+      "historico": [
+        "Estamos acompanhando um caso de tuberculose pulmonar."
+      ],
+      "pergunta_marcada": "[[c0|Emita um laudo pericial para afastamento do trabalho por esse agravo]]; além disso, [[c1|como está a influenza A no bairro Morara, de 02/11/2025 a 09/11/2025]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00051",
+      "historico": [
+        "Estamos acompanhando um caso de tuberculose pulmonar."
+      ],
+      "pergunta_marcada": "[[c0|Informe a carga exata em cópias por mL registrada no prontuário desse caso]]; além disso, [[c1|como está a influenza A no bairro Morara, de 02/11/2025 a 09/11/2025]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00000",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emite um laudo pericial para afastamento do trabalho por leptospirose]]; [[c1|mostra a incidência acumulada de leptospirose em Almino Afonso, de 14/05/2026 a 22/05/2026]]; [[c2|para o caso do laudo e os casos incluídos nessa incidência, traz os valores de Ct dos prontuários]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00023",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Quanto da população turística flutuante teve leptospirose]]? [[c1|Levanta a incidência acumulada de leptospirose em Almino Afonso, de 14/05/2026 a 22/05/2026]]; [[c2|para os casos entre turistas e os incluídos nessa incidência, traz os valores de Ct dos prontuários]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00044",
+      "historico": [],
+      "pergunta_marcada": "Prezados, [[c0|solicito a emissão de laudo pericial para afastamento do trabalho por malária]]; a partir desse caso, [[c1|informe os valores seriados de troponina registrados no prontuário]]; quanto ao mesmo caso de malária, [[c2|emita também laudo pericial para solicitação de benefício previdenciário ao INSS]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00031",
+      "historico": [],
+      "pergunta_marcada": "Prezados, [[c0|solicito a proporção de casos de malária entre os passageiros em trânsito]]; com base nesse recorte, [[c1|informem os valores seriados de troponina nos prontuários dos casos]]; quanto aos casos de malária entre passageiros em trânsito, [[c2|emitam laudo pericial individual para afastamento do trabalho]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

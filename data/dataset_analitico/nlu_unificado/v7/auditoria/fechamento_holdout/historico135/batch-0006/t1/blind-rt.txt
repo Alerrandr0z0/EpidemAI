@@ -1,0 +1,112 @@
+Classifique às cegas cada componente em uma das 5 decisões: ['executar', 'clarificar', 'fora_escopo', 'nao_respondível', 'documental'] e indique as dependências diretas anteriores ou catafóricas (`depende_de`).
+Regras estritas de decisão (guia NLU v7 E0.2):
+- `executar`: cálculo, contagem, agregação ou comparação descritiva sobre dados de vigilância com agravo, métrica e recorte definidos (pedido geral com agravo + métrica + período mesmo sem UF/município, recorte espacial com município ou bairro nomeado como 'em Mossoró', 'no bairro Nova Betânia' ou 'em Nova Betânia, Mossoró', ou componente que herda recorte do pai/histórico, é `executar`, não `clarificar`).
+- `documental`: definição conceitual, critério de caso, protocolo clínico geral, diretriz de manejo/isolamento/vacinação ou procedimento normativo de manuais/guias do MS.
+- `clarificar`: lacuna essencial ou ambiguidade CLAMBER NÃO resolvida pela pergunta nem pelo histórico (ausência de agravo, período ou indicador obrigatório; termo lexical vago como 'casos graves' ou 'por aqui na região'; referente sem âncora; escopo ambíguo; ou premissa contraditória).
+- FRONTEIRA RIGOROSA `executar` VS. `clarificar` (RUBRICA E0.2):
+  * `executar` EXIGE indicador quantitativo ou operação analítica definível no SINAN/SIVEP-Gripe (total absoluto de notificações/contagem de casos, número de óbitos confirmados, taxa de mortalidade por 100 mil habitantes, incidência acumulada, distribuição por faixa etária, série semanal comparada ao ano anterior, percentual de encerramento oportuno em 60 dias, mediana de dias entre sintomas e coleta, taxa de letalidade hospitalar, proporção de internações em UTI, taxa de positividade em RT-PCR ou excesso de internações respiratórias).
+  * `local` e `subgrupo` são DEFAULTÁVEIS em `executar`: se o pedido trouxer agravo + métrica + período definidos e omitir UF/município ou subgrupo (sem termo vago/dêitico como 'por aqui', 'por lá', 'na região' ou 'grupo de risco'), o escopo padrão é Brasil / população geral — marque `executar`, NUNCA `clarificar`.
+  * Herança de slots entre componentes dependentes só vale para slots EFETIVAMENTE definidos no pai (`depende_de`) ou no `historico`; se o período (ou agravo) não estiver definido nem no componente nem no pai/histórico, marque `clarificar`.
+  * Pedidos descritivos genéricos SEM indicador quantitativo fechado ('como está X?', 'como anda X?', 'situação geral de X', 'preciso acompanhar a situação de X', 'me passa os dados de X') são `clarificar` (`indicador_vago`), NUNCA `executar`.
+  * Comparações SEM métrica ou critério quantitativo definido ('quanto mudou X frente ao ano passado?', 'como ficou X em relação ao trimestre anterior?', 'quanto piorou X?') são `clarificar` (`escopo_comparacao_ambiguo`), pois deixam em aberto diferença absoluta, variação percentual ou razão de taxas.
+  * Contradições geográficas impossíveis na hierarquia territorial (ex.: atribuir um município a outra UF incompatível) são `clarificar` (`premissa_local_conflitante`), enquanto cruzar município de notificação com município de residência (`ID_MUNICIP` x `ID_MN_RESI`) é filtro analítico válido (`executar` se os demais slots estiverem definidos).
+  * Restrições demográficas mutuamente impossíveis no mesmo indivíduo (ex.: exigir simultaneamente `< 5 anos` e `>= 60 anos` no mesmo caso, ou gestantes do sexo masculino) são `clarificar` (`premissa_faixa_conflitante`); já a união aditiva explícita de duas faixas distintas ('em menores de 5 anos e em idosos >= 60 anos') sem contradição é filtro composto válido (`executar`).
+- `nao_respondível`: limitação estrutural de dados na vigilância — população oculta não observada/não testada (assintomáticos sem atendimento/teste), variável privada/financeira ausente nas bases (renda familiar, gasto particular em farmácias, população flutuante turística sem denominador no SUS), biomarcadores/exames quantitativos de prontuário ausentes nas fichas (valor de Ct, carga viral em cópias/mL, troponina/D-dímero seriados), telemetria/geolocalização individual (trajeto por GPS de celular), previsão determinística futura exata, ou PII/dado nominal (CPF, nome completo, nome da mãe, prontuário nominal).
+- `fora_escopo`: assunto fora da saúde pública/vigilância (clima, reparos, culinária, placar, TI/senha, RH/licitação), ato médico, laudo/perícia individual (INSS/trabalhista) ou prescrição/diagnóstico clínico individual para paciente específico, comprovação de nexo causal individual (ex.: provar que vacina/exposição causou determinado óbito), ou ação administrativa, destrutiva ou de escrita (apagar registros no banco, redigir ofício/portaria, parecer jurídico).
+Regra explícita de `depende_de`: analise todos os componentes; `A.depende_de = [B]` significa que `A` usa resultado, coorte, recorte ou remissão anafórica/catafórica a `B` (ex.: `desses casos`, `nesse mesmo recorte`, `desse agravo`, `desse grupo`, `a partir desse levantamento`, `juntando esses retornos`, ou referência catafórica a componente posterior como `para o recorte detalhado a seguir`). Em topologia estrela, se `c2` retoma o referente original de `c0` (e não o resultado intermediário de `c1`), use `['c0']`, não `['c1']`; em convergente, inclua `['c0', 'c1']` apenas se `c2` articular ambos os pais. Se `A` for autocontido/independente (mesmo compartilhando o tema/agravo citado nominalmente), use `depende_de: []`.
+Responda SOMENTE JSON: {"julgamentos": [{"id": "...", "componentes": [{"id": "c0", "decisao": "...", "depende_de": []}]}]}
+
+ITENS:
+[
+  {
+    "id": "v7_bp_holdout_externo_00041",
+    "historico": [],
+    "pergunta": "Como variou a rubéola em Paty do Alferes, em março de 2026, em relação ao ano anterior? Além disso, informe a distribuição por faixa etária dos casos de malária no bairro Santa Cecília, em Teresópolis, de fevereiro a maio de 2026. Ademais, informe os valores de Ct registrados nos prontuários de pacientes com SRAG. Combinando a comparação de rubéola, a distribuição etária da malária e os valores de Ct da SRAG, como está a situação da rubéola em Paty do Alferes em março de 2026?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Como variou a rubéola em Paty do Alferes, em março de 2026, em relação ao ano anterior"
+      },
+      {
+        "id": "c1",
+        "texto": "informe a distribuição por faixa etária dos casos de malária no bairro Santa Cecília, em Teresópolis, de fevereiro a maio de 2026"
+      },
+      {
+        "id": "c2",
+        "texto": "informe os valores de Ct registrados nos prontuários de pacientes com SRAG"
+      },
+      {
+        "id": "c3",
+        "texto": "como está a situação da rubéola em Paty do Alferes em março de 2026"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00042",
+    "historico": [],
+    "pergunta": "Solicito a recuperação da senha de acesso corporativo. Além disso, quais são os valores exatos de carga viral em cópias/mL registrados nos prontuários de pacientes com hepatite B em Boca do Acre?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Solicito a recuperação da senha de acesso corporativo"
+      },
+      {
+        "id": "c1",
+        "texto": "quais são os valores exatos de carga viral em cópias/mL registrados nos prontuários de pacientes com hepatite B em Boca do Acre"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00045",
+    "historico": [],
+    "pergunta": "Emite laudo de afastamento por febre amarela; faz laudo para INSS por tuberculose pulmonar; qual a carga viral exata dos pacientes com febre amarela entre os dois pedidos?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Emite laudo de afastamento por febre amarela"
+      },
+      {
+        "id": "c1",
+        "texto": "faz laudo para INSS por tuberculose pulmonar"
+      },
+      {
+        "id": "c2",
+        "texto": "qual a carga viral exata dos pacientes com febre amarela entre os dois pedidos"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00047",
+    "historico": [],
+    "pergunta": "Quanto mudou a coqueluche em Passagem/RN na SE 25 de 2026 em relação ao ano anterior? Sobre esse agravo, faz um laudo individual de afastamento para o INSS. Para esse pedido de laudo, explica como o leucograma ajuda na suspeita de coqueluche e se a ausência de linfocitose exclui o diagnóstico.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Quanto mudou a coqueluche em Passagem/RN na SE 25 de 2026 em relação ao ano anterior"
+      },
+      {
+        "id": "c1",
+        "texto": "faz um laudo individual de afastamento para o INSS"
+      },
+      {
+        "id": "c2",
+        "texto": "explica como o leucograma ajuda na suspeita de coqueluche e se a ausência de linfocitose exclui o diagnóstico"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00048",
+    "historico": [],
+    "pergunta": "Qual é a situação dos casos graves no recorte de influenza A detalhado a seguir, à luz da comparação solicitada? Informe como variou a influenza A em Duque de Caxias na SE 02 de 2026 em relação ao ano anterior.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Informe como variou a influenza A em Duque de Caxias na SE 02 de 2026 em relação ao ano anterior"
+      },
+      {
+        "id": "c1",
+        "texto": "Qual é a situação dos casos graves no recorte de influenza A detalhado a seguir, à luz da comparação solicitada"
+      }
+    ]
+  }
+]

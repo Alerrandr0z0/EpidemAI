@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 _RAIZ = Path(__file__).resolve().parents[1]
-_ESPEC = _RAIZ / "src" / "epidemai" / "wrapper_litert.py"
+_ESPEC = _RAIZ / "src" / "epidemai" / "http" / "wrapper_litert.py"
 
 
 def _carregar():

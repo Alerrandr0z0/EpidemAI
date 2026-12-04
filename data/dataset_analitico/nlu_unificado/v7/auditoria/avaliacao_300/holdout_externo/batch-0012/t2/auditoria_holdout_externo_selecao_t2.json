@@ -1,0 +1,66 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 2,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0012",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0012/t2/holdout_externo_prompt_selecao_t2.txt",
+  "prompt_sha256": "64717abc10e13f33919a843a023b2d9dd4037f79d18d79ce5d48c65d2d54cf1e",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/holdout_externo/batch-0012/t2/responses.json",
+  "response_sha256": "eb7af266919675bd0165c956d9f991681cd3cb3008a77f7e6d118fcfbb5d3382",
+  "n_esperados": 3,
+  "n_aprovados": 1,
+  "taxa_aprovacao": 0.3333333333333333,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 2
+    },
+    "rejeicoes": {
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes_qualidade": {
+      "formal_institucional": 1,
+      "indireto_eliptico_historico": 1
+    },
+    "orfaos_par": {
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "formal_institucional": 1.0,
+      "indireto_eliptico_historico": 0.5
+    },
+    "taxas_suavizadas": {
+      "formal_institucional": 0.75,
+      "indireto_eliptico_historico": 0.5
+    },
+    "razao_max_min_estilo": 1.5,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "indireto_eliptico_historico": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1
+      },
+      "formal_institucional": {
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00118"
+  ],
+  "rejeitados_detalhe": {
+    "bp_holdout_externo_00115": "SLOT_PERIODO_AUSENTE_TEXTO",
+    "bp_holdout_externo_00117": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT"
+  },
+  "auditado_em": "2026-11-26T12:41:01.787700+00:00"
+}

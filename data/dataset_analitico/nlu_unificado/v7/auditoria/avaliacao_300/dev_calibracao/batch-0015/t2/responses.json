@@ -1,0 +1,30 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_dev_calibracao_00140",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual exame e transporte para pesquisa de bactérias]]? Além disso, [[c1|mediana sintomas-coleta da chikungunya autóctone em Teresina, SC, de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>]].",
+      "evidencias_citadas": [
+        2383
+      ]
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00141",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Levanta o total de notificações de hepatite A no mês anterior, entre residentes da zona periurbana do Piauí]]. [[c1|Como anda a coqueluche entre residentes da zona urbana do bairro Vila José Mustafá, em Batayporã, de <PII type=\"DATE\" id=\"20\"/> a <PII type=\"DATE\" id=\"21\"/>]]? [[c2|Comprova que a vacina causou diretamente o óbito por meningite meningocócica]]. [[c3|Cruzando o levantamento de hepatite A, a situação da coqueluche e a investigação do óbito por meningite, como ficou a gravidade dos casos importados de hepatite A no Piauí no mês anterior]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00142",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicita-se a elaboração de ofício sobre febre amarela]]. [[c1|Informe o total de notificações por vírus sincicial respiratório em Palmitos, de agosto a outubro de 2024, na população atendida]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00144",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Mostra a série semanal de febre amarela comparada ao ano anterior]]. [[c1|Quantas pessoas tiveram chikungunya sem sintomas na comunidade, nunca procuraram atendimento e não foram testadas]]?",
+      "evidencias_citadas": []
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00066",
+      "historico": [],
+      "pergunta_marcada": "[[c1|Quanto mudou a hanseníase frente ao ano anterior, segundo a série semanal que vem a seguir]], considerando [[c0|a série semanal de hanseníase de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>, comparada ao ano anterior]]? Sobre essa comparação, [[c2|como deve ser feita a notificação de hanseníase no Sinan]]? Quanto a esse agravo, [[c3|levante também o número de óbitos confirmados]].",
+      "evidencias_citadas": [
+        3096
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00070",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emita laudo de afastamento por hepatite B]]. Sobre essa doença, [[c1|como estão os casos graves no RN em dezembro de 2025]]? Nesse recorte, [[c2|quantos óbitos confirmados houve]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00073",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Preciso de um laudo de afastamento do trabalho por rubéola]]. Além disso, [[c1|qual a taxa de positividade em RT-PCR para chikungunya em Roraima, de <PII type=\"DATE\" id=\"27\"/> a <PII type=\"DATE\" id=\"28\"/>]]?",
+      "evidencias_citadas": []
+    }
+  ]
+}

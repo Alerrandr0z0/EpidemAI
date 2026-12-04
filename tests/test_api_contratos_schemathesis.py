@@ -34,9 +34,12 @@ def test_timeout_recuperacao_em_buscar_retorna_504(cliente, monkeypatch):
     assert "timeout na recuperação RAG" in resp.json()["detail"]
 
 
-@pytest.mark.usefixtures("nlu_componentes_independentes")
 def test_timeout_recuperacao_em_perguntar_retorna_504(cliente, monkeypatch):
     from epidemai import api
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(api, "obter_servico_consultas",
+                        lambda: SimpleNamespace(responder=lambda *a, **kw: None))
 
     duble_pipeline = MagicMock(spec=RagPipeline)
     duble_pipeline.indice_ok = True
@@ -78,7 +81,6 @@ def test_contrato_schemathesis_buscar_sem_500_ou_nao_tratado(case):
 @schema.include(path="/perguntar").parametrize()
 def test_contrato_schemathesis_perguntar_sem_erro_interno(case):
     from types import SimpleNamespace
-    from epidemai.roteador import RotaIntencao
 
     pipeline = MagicMock(spec=RagPipeline)
     pipeline.indice_ok = True
@@ -87,8 +89,8 @@ def test_contrato_schemathesis_perguntar_sem_erro_interno(case):
         "guard": {"aprovado": True}, "recuperacao": {"n_hits": 0}, "fontes": [],
     }
     with patch("epidemai.api.pipeline", return_value=pipeline), patch(
-        "epidemai.composicao_nlu.compor_plano",
-        return_value=SimpleNamespace(decisao=SimpleNamespace(rota=RotaIntencao.DOCUMENTAL)),
+        "epidemai.api.obter_servico_consultas",
+        return_value=SimpleNamespace(responder=lambda *a, **kw: None),
     ):
         response = case.call()
         assert response.status_code != 500

@@ -1,0 +1,165 @@
+{
+  "julgamentos": [
+    {
+      "id": "v7_bp_dev_calibracao_00004",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00005",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "documental",
+          "depende_de": []
+        },
+        {
+          "id": "c3",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0",
+            "c1",
+            "c2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00009",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c3",
+          "decisao": "nao_respondível",
+          "depende_de": [
+            "c0",
+            "c1",
+            "c2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00010",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "nao_respondível",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00012",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "documental",
+          "depende_de": []
+        },
+        {
+          "id": "c2",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00015",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "fora_escopo",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "executar",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "nao_respondível",
+          "depende_de": [
+            "c1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7_bp_dev_calibracao_00017",
+      "componentes": [
+        {
+          "id": "c0",
+          "decisao": "executar",
+          "depende_de": []
+        },
+        {
+          "id": "c1",
+          "decisao": "fora_escopo",
+          "depende_de": [
+            "c0"
+          ]
+        },
+        {
+          "id": "c2",
+          "decisao": "documental",
+          "depende_de": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_dev_calibracao_00036",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Incidência acumulada em outubro de 2024]]; [[c1|distribuição etária da coqueluche de <PII type=\"DATE\" id=\"11\"/> a <PII type=\"DATE\" id=\"12\"/>]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00039",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual foi a taxa de positividade em RT-PCR para coqueluche no bairro Belchior Central, de <PII type=\"DATE\" id=\"17\"/> a <PII type=\"DATE\" id=\"18\"/>, na população-alvo, incluindo os pacientes internados nessa faixa]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00041",
+      "historico": [
+        "Estamos analisando dengue."
+      ],
+      "pergunta_marcada": "[[c0|Qual é a renda familiar líquida dos pacientes desse agravo]]? [[c1|Informe a taxa de letalidade hospitalar por dengue em Mato Grosso do Sul, de <PII type=\"DATE\" id=\"23\"/> a <PII type=\"DATE\" id=\"24\"/>]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_dev_calibracao_00045",
+      "historico": [
+        "Estamos acompanhando a COVID-19."
+      ],
+      "pergunta_marcada": "[[c0|Quantos óbitos confirmados desse agravo houve em Vitória, Santa Catarina, nas últimas 4 semanas, tendo como referência <PII type=\"DATE\" id=\"29\"/>]]? Sobre esse agravo, [[c1|explique como a melhora do cenário epidemiológico e o avanço da vacinação influenciaram a atualização das recomendações para contatos assintomáticos de casos confirmados]]. Para esse mesmo agravo, [[c2|informe a proporção de internações em UTI no bairro Catavento nas últimas 4 semanas, tendo como referência <PII type=\"DATE\" id=\"35\"/>]]. Quanto aos pacientes desse agravo, [[c3|informe também a renda familiar líquida de cada um]].",
+      "evidencias_citadas": [
+        7462
+      ]
+    }
+  ]
+}

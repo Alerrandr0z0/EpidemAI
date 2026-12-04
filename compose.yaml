@@ -95,6 +95,17 @@ services:
       # (rede rag). No host o default do config já aponta para a mesma
       # instância publicada em 127.0.0.1:8888.
       EPIDEMAI_SEARXNG: http://searxng:8080
+      EPIDEMAI_NLU_ATIVO: ${EPIDEMAI_NLU_ATIVO:-false}
+      EPIDEMAI_NLU_MULTI_ATIVO: ${EPIDEMAI_NLU_MULTI_ATIVO:-false}
+      EPIDEMAI_CONSULTA_AUTO_CONFIRMAR: ${EPIDEMAI_CONSULTA_AUTO_CONFIRMAR:-false}
+      EPIDEMAI_PLANEJADOR_MODO: ${EPIDEMAI_PLANEJADOR_MODO:-llm}
+      EPIDEMAI_NLU_CHECKPOINT: ${EPIDEMAI_NLU_CHECKPOINT:-/srv/data/models/nlu-v6/melhor_fp16.pt}
+      EPIDEMAI_NLU_CONFIG: ${EPIDEMAI_NLU_CONFIG:-}
+      EPIDEMAI_NLU_SHA256: ${EPIDEMAI_NLU_SHA256:-}
+      EPIDEMAI_NLU_BASE: ${EPIDEMAI_NLU_BASE:-Itau-Unibanco/NorBERTo-base}
+      EPIDEMAI_NLU_REVISAO: ${EPIDEMAI_NLU_REVISAO:-db73446f89c96044863ea05a39f680524b84bccb}
+      EPIDEMAI_NLU_LIMIAR_CONFIANCA: ${EPIDEMAI_NLU_LIMIAR_CONFIANCA:-}
+      EPIDEMAI_CAPACIDADES: ${EPIDEMAI_CAPACIDADES:-}
     volumes:
       # Código em desenvolvimento montado direto no container
       - ./src:/srv/src

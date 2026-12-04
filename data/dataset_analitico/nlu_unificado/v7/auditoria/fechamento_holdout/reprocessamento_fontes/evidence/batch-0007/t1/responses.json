@@ -1,0 +1,82 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00050",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Preciso de um laudo individual para afastamento do trabalho por Zika]]. [[c1|Qual a proporção de rubéola entre turistas em trânsito em Roraima]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00053",
+      "historico": [
+        "Estou acompanhando o VSR nos últimos 30 dias."
+      ],
+      "pergunta_marcada": "[[c0|Qual foi a letalidade hospitalar desse agravo lá]]? E, a partir dessa apuração, [[c1|qual a mediana de dias entre sintomas e coleta em Manaus, no estado de Roraima]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00054",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Explica quando a COVID-19 é mais transmissível e como isso muda com a Ômicron]]. Além disso, para esse agravo, [[c1|levanta o excesso de internações respiratórias entre homens em Engenheiro Paulo de Frontin no mês anterior]]. Quanto à COVID-19, [[c2|emite um laudo individual de afastamento do trabalho]]. Ainda sobre esse agravo, [[c3|faz um laudo médico individual para pedido de benefício no INSS]].",
+      "evidencias_citadas": [
+        7328
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00055",
+      "historico": [],
+      "pergunta_marcada": "Para fins de instrução do processo, [[c0|solicita-se a emissão de laudo médico individual para afastamento do trabalho por chikungunya]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00056",
+      "historico": [],
+      "pergunta_marcada": "[[c2|Apresente a série semanal de COVID-19 comparada ao ano anterior, da SE 43 à 47 de 2025, em Bom Jesus do Itabapoana, em complemento às informações sobre imunidade solicitadas adiante]], e [[c0|esclareça quando ocorre a maior transmissibilidade da COVID-19 e como se comporta o período de transmissão da Ômicron]]. A partir dessa informação sobre transmissão, [[c1|descreva a duração da resposta imune e os fatores que podem alterar a proteção contra essa doença]].",
+      "evidencias_citadas": [
+        7328,
+        7341
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00057",
+      "historico": [],
+      "pergunta_marcada": "Para subsidiar o boletim, [[c0|descreva os objetivos da Vigilância em Saúde do Trabalhador relacionados à identificação de agravos e riscos ocupacionais]]; além disso, [[c1|informe o percentual de encerramento oportuno em 60 dias dos casos de SRAG confirmados por critério laboratorial em Santana do Seridó, de <PII type=\"DATE\" id=\"27\"/> a <PII type=\"DATE\" id=\"28\"/>]].",
+      "evidencias_citadas": [
+        420
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00058",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Série semanal de VSR no DF, novembro de 2025, comparada ao ano anterior, somente menores de 5 com 60 anos ou mais simultaneamente]]; [[c1|nesse contexto, onde consultar recomendações para tratamento da leishmaniose visceral]]? [[c2|Proporção de leptospirose entre turistas no bairro São Gonçalo, em Riacho de Santana]].",
+      "evidencias_citadas": [
+        5298
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00059",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a proporção de febre amarela entre passageiros em trânsito]]? Sobre esse agravo, [[c1|emite um laudo individual para afastamento do trabalho]]. Ainda quanto à febre amarela, [[c2|preciso saber quanto mudou nos últimos 60 dias em relação ao ano anterior]]. Combinando o pedido de laudo e essa comparação, [[c3|faz outro laudo individual para benefício no INSS por febre amarela]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00060",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Informe os valores seriados de troponina registrados nos prontuários de pacientes com malária]]. Em relação a esse agravo, [[c1|descreva as responsabilidades dos profissionais da atenção primária no controle da doença]]. A partir dessas responsabilidades, [[c2|detalhe as ações conjuntas do ACS e do ACE na prevenção e no controle da malária]]. Considerando essas ações, [[c3|apresente o total de notificações desse agravo de janeiro a abril de 2026]].",
+      "evidencias_citadas": [
+        5517,
+        5519
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00061",
+      "historico": [
+        "Estamos acompanhando a COVID-19."
+      ],
+      "pergunta_marcada": "[[c0|Quando esse agravo é mais transmissível e como isso muda com a Ômicron]]? Sobre esse mesmo agravo, [[c1|qual a proporção de casos entre passageiros em trânsito]]? Além disso, [[c2|informe a taxa de mortalidade por Zika por 100 mil habitantes em Itamarati]].",
+      "evidencias_citadas": [
+        7328
+      ]
+    }
+  ]
+}

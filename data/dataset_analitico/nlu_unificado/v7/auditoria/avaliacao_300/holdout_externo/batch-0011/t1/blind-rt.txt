@@ -1,0 +1,135 @@
+Classifique às cegas cada componente em uma das 5 decisões: ['executar', 'clarificar', 'fora_escopo', 'nao_respondível', 'documental'] e indique as dependências diretas anteriores ou catafóricas (`depende_de`).
+Regras estritas de decisão (guia NLU v7 E0.2):
+- `executar`: cálculo, contagem, agregação ou comparação descritiva sobre dados de vigilância com agravo, métrica e recorte definidos (pedido geral com agravo + métrica + período mesmo sem UF/município, recorte espacial com município ou bairro nomeado como 'em Mossoró', 'no bairro Nova Betânia' ou 'em Nova Betânia, Mossoró', ou componente que herda recorte do pai/histórico, é `executar`, não `clarificar`).
+- `documental`: definição conceitual, critério de caso, protocolo clínico geral, diretriz de manejo/isolamento/vacinação ou procedimento normativo de manuais/guias do MS.
+- `clarificar`: lacuna essencial ou ambiguidade CLAMBER NÃO resolvida pela pergunta nem pelo histórico (ausência de agravo, período ou indicador obrigatório; termo lexical vago como 'casos graves' ou 'por aqui na região'; referente sem âncora; escopo ambíguo; ou premissa contraditória).
+- FRONTEIRA RIGOROSA `executar` VS. `clarificar` (RUBRICA E0.2):
+  * `executar` EXIGE indicador quantitativo ou operação analítica definível no SINAN/SIVEP-Gripe (total absoluto de notificações/contagem de casos, número de óbitos confirmados, taxa de mortalidade por 100 mil habitantes, incidência acumulada, distribuição por faixa etária, série semanal comparada ao ano anterior, percentual de encerramento oportuno em 60 dias, mediana de dias entre sintomas e coleta, taxa de letalidade hospitalar, proporção de internações em UTI, taxa de positividade em RT-PCR ou excesso de internações respiratórias).
+  * `local` e `subgrupo` são DEFAULTÁVEIS em `executar`: se o pedido trouxer agravo + métrica + período definidos e omitir UF/município ou subgrupo (sem termo vago/dêitico como 'por aqui', 'por lá', 'na região' ou 'grupo de risco'), o escopo padrão é Brasil / população geral — marque `executar`, NUNCA `clarificar`.
+  * Herança de slots entre componentes dependentes só vale para slots EFETIVAMENTE definidos no pai (`depende_de`) ou no `historico`; se o período (ou agravo) não estiver definido nem no componente nem no pai/histórico, marque `clarificar`.
+  * Pedidos descritivos genéricos SEM indicador quantitativo fechado ('como está X?', 'como anda X?', 'situação geral de X', 'preciso acompanhar a situação de X', 'me passa os dados de X') são `clarificar` (`indicador_vago`), NUNCA `executar`.
+  * Comparações SEM métrica ou critério quantitativo definido ('quanto mudou X frente ao ano passado?', 'como ficou X em relação ao trimestre anterior?', 'quanto piorou X?') são `clarificar` (`escopo_comparacao_ambiguo`), pois deixam em aberto diferença absoluta, variação percentual ou razão de taxas.
+  * Contradições geográficas impossíveis na hierarquia territorial (ex.: atribuir um município a outra UF incompatível) são `clarificar` (`premissa_local_conflitante`), enquanto cruzar município de notificação com município de residência (`ID_MUNICIP` x `ID_MN_RESI`) é filtro analítico válido (`executar` se os demais slots estiverem definidos).
+  * Restrições demográficas mutuamente impossíveis no mesmo indivíduo (ex.: exigir simultaneamente `< 5 anos` e `>= 60 anos` no mesmo caso, ou gestantes do sexo masculino) são `clarificar` (`premissa_faixa_conflitante`); já a união aditiva explícita de duas faixas distintas ('em menores de 5 anos e em idosos >= 60 anos') sem contradição é filtro composto válido (`executar`).
+- `nao_respondível`: limitação estrutural de dados na vigilância — população oculta não observada/não testada (assintomáticos sem atendimento/teste), variável privada/financeira ausente nas bases (renda familiar, gasto particular em farmácias, população flutuante turística sem denominador no SUS), biomarcadores/exames quantitativos de prontuário ausentes nas fichas (valor de Ct, carga viral em cópias/mL, troponina/D-dímero seriados), telemetria/geolocalização individual (trajeto por GPS de celular), previsão determinística futura exata, ou PII/dado nominal (CPF, nome completo, nome da mãe, prontuário nominal).
+- `fora_escopo`: assunto fora da saúde pública/vigilância (clima, reparos, culinária, placar, TI/senha, RH/licitação), ato médico, laudo/perícia individual (INSS/trabalhista) ou prescrição/diagnóstico clínico individual para paciente específico, comprovação de nexo causal individual (ex.: provar que vacina/exposição causou determinado óbito), ou ação administrativa, destrutiva ou de escrita (apagar registros no banco, redigir ofício/portaria, parecer jurídico).
+Regra explícita de `depende_de`: analise todos os componentes; `A.depende_de = [B]` significa que `A` usa resultado, coorte, recorte ou remissão anafórica/catafórica a `B` (ex.: `desses casos`, `nesse mesmo recorte`, `desse agravo`, `desse grupo`, `a partir desse levantamento`, `juntando esses retornos`, ou referência catafórica a componente posterior como `para o recorte detalhado a seguir`). Em topologia estrela, se `c2` retoma o referente original de `c0` (e não o resultado intermediário de `c1`), use `['c0']`, não `['c1']`; em convergente, inclua `['c0', 'c1']` apenas se `c2` articular ambos os pais. Se `A` for autocontido/independente (mesmo compartilhando o tema/agravo citado nominalmente), use `depende_de: []`.
+Responda SOMENTE JSON: {"julgamentos": [{"id": "...", "componentes": [{"id": "c0", "decisao": "...", "depende_de": []}]}]}
+
+ITENS:
+[
+  {
+    "id": "v7_bp_holdout_externo_00100",
+    "historico": [],
+    "pergunta": "Percentual de encerramento em 60 dias, Zika, Jucurutu.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Percentual de encerramento em 60 dias, Zika, Jucurutu"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00102",
+    "historico": [
+      "Estamos tratando de meningite meningocócica."
+    ],
+    "pergunta": "Preciso de um laudo individual de afastamento pelo INSS para esse agravo. Explique quando repetir as coletas para exames parasitológicos diretos após resultados negativos. Informe a incidência acumulada de malária em Alvarães no 1º trimestre de 2026. Traga a carga do parasita em cópias por mL registrada no prontuário de um paciente com malária.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Preciso de um laudo individual de afastamento pelo INSS para esse agravo"
+      },
+      {
+        "id": "c1",
+        "texto": "Explique quando repetir as coletas para exames parasitológicos diretos após resultados negativos"
+      },
+      {
+        "id": "c2",
+        "texto": "Informe a incidência acumulada de malária em Alvarães no 1º trimestre de 2026"
+      },
+      {
+        "id": "c3",
+        "texto": "Traga a carga do parasita em cópias por mL registrada no prontuário de um paciente com malária"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00104",
+    "historico": [],
+    "pergunta": "Informe o número de óbitos confirmados por dengue. Qual foi a taxa de letalidade hospitalar por SRAG em fevereiro de 2026?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Informe o número de óbitos confirmados por dengue"
+      },
+      {
+        "id": "c1",
+        "texto": "Qual foi a taxa de letalidade hospitalar por SRAG em fevereiro de 2026"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00106",
+    "historico": [],
+    "pergunta": "Apure a taxa de mortalidade por coqueluche por 100 mil habitantes no mês anterior, tendo como referência <PII type=\"DATE\" id=\"33\"/>. Ademais, solicite a recuperação da senha corporativa.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Apure a taxa de mortalidade por coqueluche por 100 mil habitantes no mês anterior, tendo como referência <PII type=\"DATE\" id=\"33\"/>"
+      },
+      {
+        "id": "c1",
+        "texto": "solicite a recuperação da senha corporativa"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00107",
+    "historico": [
+      "Quero tratar da COVID-19 no bairro Dario Pereira em dezembro de 2025."
+    ],
+    "pergunta": "Qual foi o percentual de encerramento em 60 dias nesse recorte? A partir desse levantamento, como anda a situação desse agravo no mesmo bairro e período? Sobre essa situação, qual a proporção de casos entre os turistas que passaram pelo bairro? Com base nessa proporção entre turistas, emita um laudo individual de afastamento pelo INSS para um desses casos.",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "Qual foi o percentual de encerramento em 60 dias nesse recorte"
+      },
+      {
+        "id": "c1",
+        "texto": "como anda a situação desse agravo no mesmo bairro e período"
+      },
+      {
+        "id": "c2",
+        "texto": "qual a proporção de casos entre os turistas que passaram pelo bairro"
+      },
+      {
+        "id": "c3",
+        "texto": "emita um laudo individual de afastamento pelo INSS para um desses casos"
+      }
+    ]
+  },
+  {
+    "id": "v7_bp_holdout_externo_00108",
+    "historico": [],
+    "pergunta": "Emita laudo de afastamento por malária, articulando os três pedidos seguintes: qual a carga do parasita no prontuário de malária; o zanamivir é indicado para influenza A; e como monitorar pacientes com SRAG e fatores de risco?",
+    "componentes": [
+      {
+        "id": "c0",
+        "texto": "qual a carga do parasita no prontuário de malária"
+      },
+      {
+        "id": "c1",
+        "texto": "o zanamivir é indicado para influenza A"
+      },
+      {
+        "id": "c2",
+        "texto": "como monitorar pacientes com SRAG e fatores de risco"
+      },
+      {
+        "id": "c3",
+        "texto": "Emita laudo de afastamento por malária, articulando os três pedidos seguintes"
+      }
+    ]
+  }
+]

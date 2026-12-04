@@ -1,0 +1,29 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 3,
+  "prompt_file": "/tmp/opencode/epidemai-reconciliacao.is9VOw/holdout_externo/batch-0013/t3/holdout_externo_prompt_selecao_t3.txt",
+  "prompt_sha256": "d36d4d17de8ce13897fba7a8713bdf451f71f1b93217aad1ad1cc245ce4f8508",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "n_blueprints": 2,
+  "blueprint_ids": [
+    "bp_holdout_externo_00124",
+    "bp_holdout_externo_00125"
+  ],
+  "spec_hashes": {
+    "bp_holdout_externo_00124": "93c5bb2b1ae1810837863711b6f1652eefaad604fd8e6a52e71dd21cbae936f8",
+    "bp_holdout_externo_00125": "bc4d7423ab3efebb607d06953e741bee7b3b270cb4cfacc33ea945abd89c29b7"
+  },
+  "aberturas_proibidas_herdadas": [
+    "qual a",
+    "solicita se",
+    "preciso de",
+    "qual foi",
+    "apresente a",
+    "bom dia",
+    "informe a",
+    "emita um",
+    "solicito a"
+  ],
+  "gerado_em": "2026-11-27T17:51:04.270851+00:00"
+}

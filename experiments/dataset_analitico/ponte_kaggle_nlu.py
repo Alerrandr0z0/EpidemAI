@@ -59,14 +59,21 @@ def preparar_execucao_offline(pacote: Path, trabalho: Path, *, sha256_inventario
         if _sha(conteudo) != esperado:
             raise ValueError(f"arquivo divergente: {nome}")
         verificados[nome] = conteudo
-    for campo, nome in (("manifesto_treino", "manifesto_treino.json"),
-                        ("manifesto_dev", "manifesto_desenvolvimento.json")):
-        if inventario.get(campo) != nome or inventario.get(campo + "_sha256") != arquivos[nome]:
+    esperados = [
+        ("manifesto_treino", "manifesto_treino.json"),
+        ("manifesto_dev", "manifesto_desenvolvimento.json"),
+    ]
+    if "manifesto_dev_calibracao" in inventario or "manifesto_dev_calibracao.json" in arquivos:
+        esperados.append(("manifesto_dev_calibracao", "manifesto_dev_calibracao.json"))
+    for campo, nome in esperados:
+        if nome not in arquivos or inventario.get(campo) != nome or inventario.get(campo + "_sha256") != arquivos[nome]:
             raise ValueError("manifesto divergente no inventário")
     original = verificados.get("config_treino.json")
     if original is None:
         raise ValueError("configuração ausente do inventário")
     config = json.loads(original)
+    if config.get("versao_contrato") == "2.0.0" and "manifesto_dev_calibracao" not in inventario:
+        raise ValueError("K5 exige manifesto dev_calibracao separado")
     modelo_original = config["modelo"]
     snapshot = trabalho.resolve() / "snapshot"
     config["modelo"] = str(snapshot / "modelo")
@@ -87,6 +94,11 @@ def preparar_execucao_offline(pacote: Path, trabalho: Path, *, sha256_inventario
                "--sha256-manifesto-dev", inventario["manifesto_dev_sha256"],
                "--config", str(trabalho.resolve() / "config_offline.json"),
                "--saida", str(trabalho.resolve() / "saida")]
+    if "manifesto_dev_calibracao" in inventario:
+        comando.extend([
+            "--manifesto-dev-calibracao", str(snapshot / "manifesto_dev_calibracao.json"),
+            "--sha256-manifesto-dev-calibracao", inventario["manifesto_dev_calibracao_sha256"],
+        ])
     treino = comando + ["--autorizacao-treino", "SIM", "--autoriza-gpu"] if (
         autorizacao_treino == "SIM" and autoriza_gpu is True
     ) else None

@@ -1,0 +1,68 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00016",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Solicita-se a recuperação da senha de acesso corporativo]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00064",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a proporção de casos de meningite meningocócica entre os turistas em trânsito]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00001",
+      "historico": [
+        "Estamos acompanhando a situação da influenza A."
+      ],
+      "pergunta_marcada": "[[c0|Emita um laudo médico individual de afastamento por tuberculose pulmonar]]; além disso, [[c1|como está a situação desse agravo no bairro Morara de <PII type=\"DATE\" id=\"9\"/> a <PII type=\"DATE\" id=\"10\"/>]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00051",
+      "historico": [
+        "Estamos acompanhando a situação da influenza A."
+      ],
+      "pergunta_marcada": "[[c0|Preciso da carga viral exata em cópias por mL dos pacientes com tuberculose pulmonar]]; além disso, [[c1|como está a situação desse agravo no bairro Morara de <PII type=\"DATE\" id=\"15\"/> a <PII type=\"DATE\" id=\"16\"/>]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00005",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emite laudo de afastamento para paciente com hanseníase]]; com base nesse laudo, [[c1|faz também laudo para o benefício previdenciário dele]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00004",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a carga viral exata da hanseníase em De Olinda]]? A partir desse resultado, [[c1|emite laudo de afastamento para o paciente correspondente]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00000",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emite um laudo individual de afastamento por leptospirose]]; [[c1|qual foi a incidência acumulada de leptospirose em Almino Afonso de <PII type=\"DATE\" id=\"21\"/> a <PII type=\"DATE\" id=\"22\"/>]]? [[c2|Mostra a carga viral exata em cópias por mL do paciente desse laudo entre os casos incluídos nessa incidência]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00023",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a proporção de pessoas com leptospirose entre os turistas em trânsito]]? [[c1|Mostra a incidência acumulada de leptospirose em Almino Afonso de <PII type=\"DATE\" id=\"27\"/> a <PII type=\"DATE\" id=\"28\"/>]]; [[c2|qual a carga viral exata em cópias por mL dos casos que entram tanto nessa proporção quanto nessa incidência]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00044",
+      "historico": [],
+      "pergunta_marcada": "Prezados, [[c0|solicita-se a emissão de laudo médico individual para afastamento por malária]]; com base nesse laudo, [[c1|informe a carga viral exata, em cópias por mL, do paciente]]; quanto ao paciente do laudo inicial, [[c2|emita também laudo médico para requerimento de benefício previdenciário]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00031",
+      "historico": [],
+      "pergunta_marcada": "Bom dia, [[c0|qual a proporção de casos de malária entre os turistas em trânsito]]? Sobre esse grupo de turistas com malária, [[c1|informe a carga viral exata, em cópias por mL]]; quanto a esse mesmo grupo, [[c2|solicita-se a emissão de laudo médico individual para afastamento de um paciente]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

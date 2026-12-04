@@ -1,0 +1,50 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 3,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "diagnostico-5f9186e",
+  "prompt_file": "/tmp/opencode/holdout-connectives.kkXDAq/evidence/batch-0014/t3/holdout_externo_prompt_selecao_t3.txt",
+  "prompt_sha256": "d42d445be6feaa2415f1ba5d0ec9760827f067341898531e7e61197d83696e4d",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/holdout-connectives.kkXDAq/evidence/batch-0014/t3/responses.json",
+  "response_sha256": "a7eadccb70809902fb84e0baad6d118ef88def7c96fad3601210e83772d0d78f",
+  "n_esperados": 1,
+  "n_aprovados": 1,
+  "taxa_aprovacao": 1.0,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": true,
+  "telemetria_estilo": {
+    "totais": {
+      "indireto_eliptico_historico": 1
+    },
+    "rejeicoes": {
+      "indireto_eliptico_historico": 0
+    },
+    "rejeicoes_qualidade": {
+      "indireto_eliptico_historico": 0
+    },
+    "orfaos_par": {
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "indireto_eliptico_historico": 0.0
+    },
+    "taxas_suavizadas": {
+      "indireto_eliptico_historico": 0.25
+    },
+    "razao_max_min_estilo": 1.0,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {}
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00137"
+  ],
+  "rejeitados_detalhe": {},
+  "auditado_em": "2026-11-28T00:20:22.935456+00:00"
+}

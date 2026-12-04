@@ -11,7 +11,7 @@ from collections.abc import Callable
 import torch
 from torch.nn import functional as F
 
-from epidemai.nlu.contrato_nlu_unificado import DECISOES, AnotacaoNLU, validar_anotacao
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao, validar_anotacao
 from epidemai.nlu.decodificacao_nlu import LimiaresNLU, extrair_spans
 from epidemai.nlu.tokens_nlu import preparar_entrada
 
@@ -85,13 +85,18 @@ def _validar_formas_alvos_perda(
     alvo_bio: torch.Tensor,
     alvo_decisao: torch.Tensor,
     alvo_dependencia: torch.Tensor,
+    *,
+    versao_contrato: str = "1.0.0",
 ) -> None:
     if alvo_bio.ndim != 1 or alvo_decisao.ndim != 1 or alvo_dependencia.ndim != 2:
         raise ValueError("alvos devem ter uma dimensão, exceto dependências")
     if bio.ndim != 2 or bio.shape[1] != 3 or bio.shape[0] != alvo_bio.shape[0]:
         raise ValueError("formas incompatíveis em bio")
-    if decisoes.ndim != 2 or decisoes.shape[1] != 4 or decisoes.shape[0] != alvo_decisao.shape[0]:
+    k = len(decisoes_para_versao(versao_contrato))
+    if decisoes.ndim != 2 or decisoes.shape[1] != k or decisoes.shape[0] != alvo_decisao.shape[0]:
         raise ValueError("formas incompatíveis em decisões")
+    if bool(((alvo_decisao != -100) & ((alvo_decisao < 0) | (alvo_decisao >= k))).any()):
+        raise ValueError("alvo de decisão incompatível com versao_contrato")
     if (
         dependencias.ndim != 2
         or dependencias.shape[0] != dependencias.shape[1]
@@ -166,9 +171,10 @@ def perda_multitarefa(
     saidas: dict[str, torch.Tensor],
     alvos: dict[str, torch.Tensor],
     *,
+    versao_contrato: str = "1.0.0",
     pesos: dict[str, float] | None = None,
     pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
-    pesos_classes_decisao: tuple[float, float, float, float] | list[float] | None = None,
+    pesos_classes_decisao: tuple[float, ...] | list[float] | None = None,
     label_smoothing_decisao: float = 0.0,
     label_smoothing_dependencia: float = 0.0,
     pos_weight_dependencia: float | None = None,
@@ -186,9 +192,10 @@ def perda_multitarefa(
         pesos_classes_bio, 3, "pesos_classes_bio", dtype=bio.dtype, device=bio.device,
     )
     peso_decisao_tensor = _validar_pesos_classe(
-        pesos_classes_decisao, 4, "pesos_classes_decisao", dtype=decisoes.dtype, device=decisoes.device,
+        pesos_classes_decisao, len(decisoes_para_versao(versao_contrato)), "pesos_classes_decisao", dtype=decisoes.dtype, device=decisoes.device,
     )
-    _validar_formas_alvos_perda(bio, decisoes, dependencias, alvo_bio, alvo_decisao, alvo_dependencia)
+    _validar_formas_alvos_perda(bio, decisoes, dependencias, alvo_bio, alvo_decisao, alvo_dependencia,
+                              versao_contrato=versao_contrato)
     termo_bio, termo_decisao, termo_dependencia = _acumular_perdas_cabecas(
         bio,
         decisoes,
@@ -401,6 +408,8 @@ def _calcular_perda_exemplo_nlu(
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
     preparado: tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]] | None = None,
 ) -> torch.Tensor:
+    if "ouro" in exemplo and exemplo["ouro"].versao != getattr(modelo, "versao_contrato", "1.0.0"):
+        raise ValueError("versão dos alvos incompatível com modelo")
     entradas, alvos = preparado if preparado is not None else _preparar_supervisao_passo(exemplo, dispositivo)
     estados = None
     if codificado is not None:
@@ -504,7 +513,7 @@ def treinar_epoca_nlu(
     usar_amp: bool = False,
     pesos_perda: dict[str, float] | None = None,
     pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
-    pesos_classes_decisao: tuple[float, float, float, float] | list[float] | None = None,
+    pesos_classes_decisao: tuple[float, ...] | list[float] | None = None,
     label_smoothing_decisao: float = 0.0,
     label_smoothing_dependencia: float = 0.0,
     pos_weight_dependencia: float | None = None,
@@ -528,6 +537,7 @@ def treinar_epoca_nlu(
     exemplos_vistos = 0
     rng = random.Random(semente_jitter)
     kwargs_perda = {
+        "versao_contrato": getattr(modelo, "versao_contrato", "1.0.0"),
         "pesos": pesos_perda,
         "pesos_classes_bio": pesos_classes_bio,
         "pesos_classes_decisao": pesos_classes_decisao,
@@ -631,8 +641,10 @@ def calibrar_limiares(
 
 
 def _mapear_tokens_componentes(
-    componentes: list, preparado: dict,
+    componentes: list, preparado: dict, *, pontuacao_terminal: bool = False,
 ) -> tuple[list[int], list[tuple[int, int]]]:
+    import unicodedata
+
     mapa = sorted(
         (item for bloco in preparado["mapa_tokens"] for item in bloco if item is not None),
         key=lambda item: item["global"],
@@ -643,12 +655,24 @@ def _mapear_tokens_componentes(
     spans: list[tuple[int, int]] = []
     for componente in componentes:
         inicio, fim = componente.trecho.inicio, componente.trecho.fim
+        fim_token = fim
+        if pontuacao_terminal:
+            for item in pergunta:
+                if inicio <= item["inicio"] < fim < item["fim"]:
+                    sufixo = item["texto"][fim - item["inicio"]:]
+                    if sufixo and all(unicodedata.category(c).startswith("P") for c in sufixo):
+                        fim_token = item["fim"]
         indices = [item["global"] for item in pergunta if item["inicio"] >= inicio and item["fim"] <= fim]
+        if fim_token != fim:
+            indices = [item["global"] for item in pergunta if item["inicio"] >= inicio and item["fim"] <= fim_token]
+            if any(c is not componente and c.trecho.inicio < fim_token and c.trecho.fim > fim
+                   for c in componentes):
+                raise ValueError(f"pontuação sobrepõe componente: {componente.id}")
         if not indices:
             raise ValueError(f"componente sem token alinhado: {componente.id}")
         if por_global[indices[0]]["inicio"] != inicio:
             raise ValueError(f"início desalinhado: {componente.id}")
-        if por_global[indices[-1]]["fim"] != fim:
+        if por_global[indices[-1]]["fim"] != fim_token:
             raise ValueError(f"fim desalinhado: {componente.id}")
         if indices != list(range(indices[0], indices[-1] + 1)):
             raise ValueError(f"tokens não contíguos: {componente.id}")
@@ -680,10 +704,13 @@ def montar_exemplo(
         raise ValueError("exemplo excede o orçamento de tokens")
 
     componentes = sorted(anotacao.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
-    rotulos, spans = _mapear_tokens_componentes(componentes, preparado)
+    rotulos, spans = _mapear_tokens_componentes(
+        componentes, preparado,
+        pontuacao_terminal=getattr(tokenizer, "epidemai_pontuacao_terminal", False),
+    )
     alvos = {
         "bio": torch.tensor(rotulos, dtype=torch.long),
-        "decisoes": torch.tensor([DECISOES.index(c.decisao) for c in componentes], dtype=torch.long),
+        "decisoes": torch.tensor([decisoes_para_versao(anotacao.versao).index(c.decisao) for c in componentes], dtype=torch.long),
         "dependencias": _construir_matriz_dependencias(componentes),
     }
     return {

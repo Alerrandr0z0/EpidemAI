@@ -1,0 +1,411 @@
+{
+  "status": "PASS",
+  "scenarios": [
+    {
+      "label": "2024_rest",
+      "source_real": true,
+      "scope": {
+        "operacao": "srag_mossoro_total_notificacoes_ano",
+        "argumentos": {
+          "ano": 2024
+        },
+        "recorte_publico": "Acervo SRAG Mossoró: registros relacionados a Mossoró/RN pelo município de notificação (ID_MUNICIP) ou de residência (ID_MN_RESI), não exclusivamente residentes. Base fixa base=notificados: mantém todos os registros disponíveis, sem filtro adicional por classificação final ou evolução; não restringe a confirmados nem a óbitos. O único filtro oferecido é um ano epidemiológico da data dos primeiros sintomas (DT_SIN_PRI). Não oferece filtros de sexo, idade, bairro ou outros recortes, nem comparação entre anos. A fonte não informa aqui data de corte ou completude."
+      },
+      "proposal_hash": "55d702ad7b010b55b31fecab0fbd6376092bef333fa5c704d079ab6ef2cde93d",
+      "result_hash": "03311f70d82ad7db610a9b98a6628c795a1b66b991699ccc681f827b36fea50c",
+      "total": 163,
+      "status": "PASS"
+    },
+    {
+      "label": "2024_sse",
+      "source_real": true,
+      "scope": {
+        "operacao": "srag_mossoro_total_notificacoes_ano",
+        "argumentos": {
+          "ano": 2024
+        },
+        "recorte_publico": "Acervo SRAG Mossoró: registros relacionados a Mossoró/RN pelo município de notificação (ID_MUNICIP) ou de residência (ID_MN_RESI), não exclusivamente residentes. Base fixa base=notificados: mantém todos os registros disponíveis, sem filtro adicional por classificação final ou evolução; não restringe a confirmados nem a óbitos. O único filtro oferecido é um ano epidemiológico da data dos primeiros sintomas (DT_SIN_PRI). Não oferece filtros de sexo, idade, bairro ou outros recortes, nem comparação entre anos. A fonte não informa aqui data de corte ou completude."
+      },
+      "proposal_hash": "55d702ad7b010b55b31fecab0fbd6376092bef333fa5c704d079ab6ef2cde93d",
+      "result_hash": "03311f70d82ad7db610a9b98a6628c795a1b66b991699ccc681f827b36fea50c",
+      "total": 163,
+      "status": "PASS"
+    },
+    {
+      "label": "1900_rest",
+      "source_real": true,
+      "scope": {
+        "operacao": "srag_mossoro_total_notificacoes_ano",
+        "argumentos": {
+          "ano": 1900
+        },
+        "recorte_publico": "Acervo SRAG Mossoró: registros relacionados a Mossoró/RN pelo município de notificação (ID_MUNICIP) ou de residência (ID_MN_RESI), não exclusivamente residentes. Base fixa base=notificados: mantém todos os registros disponíveis, sem filtro adicional por classificação final ou evolução; não restringe a confirmados nem a óbitos. O único filtro oferecido é um ano epidemiológico da data dos primeiros sintomas (DT_SIN_PRI). Não oferece filtros de sexo, idade, bairro ou outros recortes, nem comparação entre anos. A fonte não informa aqui data de corte ou completude."
+      },
+      "proposal_hash": "8be2b28fae94faebe99faa653a03eb35ccfe44f5b06f7a37261cc9f9fe37ed9b",
+      "result_hash": "35642314c29efa822df98bb7898b369e8e3a9e1b8a0a61c5a55bcbe650b80a40",
+      "total": 0,
+      "status": "PASS"
+    },
+    {
+      "label": "1900_sse",
+      "source_real": true,
+      "scope": {
+        "operacao": "srag_mossoro_total_notificacoes_ano",
+        "argumentos": {
+          "ano": 1900
+        },
+        "recorte_publico": "Acervo SRAG Mossoró: registros relacionados a Mossoró/RN pelo município de notificação (ID_MUNICIP) ou de residência (ID_MN_RESI), não exclusivamente residentes. Base fixa base=notificados: mantém todos os registros disponíveis, sem filtro adicional por classificação final ou evolução; não restringe a confirmados nem a óbitos. O único filtro oferecido é um ano epidemiológico da data dos primeiros sintomas (DT_SIN_PRI). Não oferece filtros de sexo, idade, bairro ou outros recortes, nem comparação entre anos. A fonte não informa aqui data de corte ou completude."
+      },
+      "proposal_hash": "8be2b28fae94faebe99faa653a03eb35ccfe44f5b06f7a37261cc9f9fe37ed9b",
+      "result_hash": "35642314c29efa822df98bb7898b369e8e3a9e1b8a0a61c5a55bcbe650b80a40",
+      "total": 0,
+      "status": "PASS"
+    },
+    {
+      "label": "controlled_transport_unavailable",
+      "source_real": false,
+      "status": "PASS",
+      "motivo": "unavailable"
+    }
+  ],
+  "asserts": [
+    {
+      "name": "server_ready",
+      "passed": true
+    },
+    {
+      "name": "server_ready",
+      "passed": true
+    },
+    {
+      "name": "production_service_factory",
+      "passed": true
+    },
+    {
+      "name": "baseline_integer_2024",
+      "passed": true
+    },
+    {
+      "name": "baseline_integer_1900",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_proposal_http200",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_no_summary_until_confirmation",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_one_real_llm_call",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_proposal_returned",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_scope_exact",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_confirm_http200",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_exactly_one_summary",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_confirmation_no_llm",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_matches_baseline",
+      "passed": true
+    },
+    {
+      "name": "2024_rest_result_scope_exact",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_proposal_http200",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_no_summary_until_confirmation",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_one_real_llm_call",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_proposal_returned",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_scope_exact",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_confirm_http200",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_exactly_one_summary",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_confirmation_no_llm",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_matches_baseline",
+      "passed": true
+    },
+    {
+      "name": "2024_sse_result_scope_exact",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_proposal_http200",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_no_summary_until_confirmation",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_one_real_llm_call",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_proposal_returned",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_scope_exact",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_confirm_http200",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_exactly_one_summary",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_confirmation_no_llm",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_matches_baseline",
+      "passed": true
+    },
+    {
+      "name": "1900_rest_result_scope_exact",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_proposal_http200",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_no_summary_until_confirmation",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_one_real_llm_call",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_proposal_returned",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_scope_exact",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_confirm_http200",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_exactly_one_summary",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_confirmation_no_llm",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_matches_baseline",
+      "passed": true
+    },
+    {
+      "name": "1900_sse_result_scope_exact",
+      "passed": true
+    },
+    {
+      "name": "rest_sse_equal",
+      "passed": true
+    },
+    {
+      "name": "zero_rest_sse_equal",
+      "passed": true
+    },
+    {
+      "name": "controlled_failure_proposal_http200",
+      "passed": true
+    },
+    {
+      "name": "controlled_failure_scope",
+      "passed": true
+    },
+    {
+      "name": "controlled_failure_confirm_http200",
+      "passed": true
+    },
+    {
+      "name": "controlled_failure_no_zero",
+      "passed": true
+    },
+    {
+      "name": "controlled_failure_no_llm",
+      "passed": true
+    },
+    {
+      "name": "no_pipeline",
+      "passed": true
+    }
+  ],
+  "requests": [
+    {
+      "label": "2024_rest_proposal",
+      "http_status": 200,
+      "latency_s": 4.551
+    },
+    {
+      "label": "2024_rest_confirm",
+      "http_status": 200,
+      "latency_s": 0.03
+    },
+    {
+      "label": "2024_sse_proposal",
+      "http_status": 200,
+      "latency_s": 4.403
+    },
+    {
+      "label": "2024_sse_confirm",
+      "http_status": 200,
+      "latency_s": 0.027
+    },
+    {
+      "label": "1900_rest_proposal",
+      "http_status": 200,
+      "latency_s": 4.098
+    },
+    {
+      "label": "1900_rest_confirm",
+      "http_status": 200,
+      "latency_s": 0.022
+    },
+    {
+      "label": "1900_sse_proposal",
+      "http_status": 200,
+      "latency_s": 4.181
+    },
+    {
+      "label": "1900_sse_confirm",
+      "http_status": 200,
+      "latency_s": 0.028
+    },
+    {
+      "label": "controlled_failure_proposal",
+      "http_status": 200,
+      "latency_s": 4.482
+    },
+    {
+      "label": "controlled_failure_confirm",
+      "http_status": 200,
+      "latency_s": 0.014
+    }
+  ],
+  "startup_lifespan": "off",
+  "tokens_persisted": false,
+  "commits": {
+    "epidemai": "67d97b32cf383e73a91e5fda3d49ac9e9a73f40a",
+    "sragback": "58558639ed99444664008db4dacc7db3c5b44c27",
+    "sragfront": "f49d5541ada42afed551a7e1b0df149f1823c416"
+  },
+  "ports": {
+    "srag": 37913,
+    "epidemai": 51473
+  },
+  "initial_metrics": [
+    {
+      "runtime": "3.14.10",
+      "llm": 0,
+      "summary": 0,
+      "summary_statuses": [],
+      "pipeline": 0
+    },
+    {
+      "runtime": "3.12.13",
+      "llm": 0,
+      "summary": 0,
+      "summary_statuses": [],
+      "pipeline": 0,
+      "model_id": "gemma-4-E2B-it.litertlm",
+      "production_service_factory": true
+    }
+  ],
+  "runtimes": {
+    "srag": "3.14.10",
+    "epidemai": "3.12.13"
+  },
+  "model_id": "gemma-4-E2B-it.litertlm",
+  "source_status": {
+    "http_status": 200,
+    "source_real": true
+  },
+  "baselines": {
+    "2024": 163,
+    "1900": 0
+  },
+  "zero_observed": true,
+  "final_metrics": [
+    {
+      "runtime": "3.14.10",
+      "llm": 0,
+      "summary": 6,
+      "summary_statuses": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "pipeline": 0
+    },
+    {
+      "runtime": "3.12.13",
+      "llm": 5,
+      "summary": 0,
+      "summary_statuses": [],
+      "pipeline": 0,
+      "model_id": "gemma-4-E2B-it.litertlm",
+      "production_service_factory": true
+    }
+  ],
+  "children_stopped": true,
+  "ports_closed": {
+    "srag": true,
+    "epidemai": true
+  },
+  "elapsed_s": 24.112
+}

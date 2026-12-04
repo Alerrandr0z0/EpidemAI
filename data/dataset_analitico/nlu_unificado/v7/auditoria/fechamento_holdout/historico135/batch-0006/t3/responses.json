@@ -1,0 +1,46 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00039",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Descreva o período de transmissibilidade da COVID-19, incluindo a transmissão pré-sintomática e a duração observada com a variante Ômicron]]; com base nessa informação, [[c1|elabore um laudo médico individual para afastamento trabalhista por esse agravo]]; além disso, [[c2|apresente a taxa de mortalidade por Zika por 100 mil habitantes de 23/01/2026 a 05/02/2026]].",
+      "evidencias_citadas": [
+        7328
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00040",
+      "historico": [
+        "Estamos acompanhando a COVID-19."
+      ],
+      "pergunta_marcada": "[[c0|Como se caracteriza o período de transmissibilidade desse agravo, inclusive antes dos sintomas e com a Ômicron]]? A partir dessa orientação, [[c1|informe os valores exatos de carga viral em cópias/mL dos pacientes com esse agravo]]; quanto ao mesmo agravo, [[c2|mostre a proporção de internações em UTI em Careiro, de 30/01/2026 a 06/03/2026]]; e, sobre essa doença, [[c3|elabore um laudo médico individual para afastamento trabalhista]].",
+      "evidencias_citadas": [
+        7328
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00043",
+      "historico": [
+        "Estamos acompanhando a meningite meningocócica."
+      ],
+      "pergunta_marcada": "Olá, [[c0|quanto mudou esse agravo em Paraná/RN, de 11/12/2025 a 20/12/2025, em relação ao ano anterior]]? Sobre esse agravo, [[c1|informe os valores seriados de D-dímero dos pacientes]]; quanto à mesma doença, [[c2|elabore um laudo individual para afastamento do trabalho]]. Combinando os resultados dos exames e o laudo solicitados, [[c3|quanto mudou esse agravo em Caiçara do Rio do Vento, de 08/05/2026 a 21/05/2026, em relação ao ano anterior]]?",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00046",
+      "historico": [],
+      "pergunta_marcada": "[[c2|Quanto mudou a meningite meningocócica de 16/04/2026 a 29/04/2026 ante o ano anterior, considerando o laudo solicitado a seguir]]? [[c0|Mostre o percentual de encerramento em 60 dias da meningite meningocócica no mês anterior]]; sobre esse agravo, [[c1|faça laudo individual para afastamento do trabalho]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00049",
+      "historico": [
+        "Estamos acompanhando a chikungunya."
+      ],
+      "pergunta_marcada": "Olá, [[c0|quero saber a proporção de pessoas com esse agravo entre os turistas em trânsito]]. Sobre esse mesmo agravo, [[c1|mostre a taxa de letalidade hospitalar no município de Amapá, de 16/02/2026 a 01/03/2026]]; ainda sobre a doença, [[c2|explique o preenchimento da ficha de notificação dos demais casos em momentos epidêmicos]].",
+      "evidencias_citadas": [
+        4463
+      ]
+    }
+  ]
+}

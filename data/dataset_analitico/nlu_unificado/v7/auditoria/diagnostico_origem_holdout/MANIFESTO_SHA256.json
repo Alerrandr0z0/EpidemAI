@@ -1,0 +1,36 @@
+{
+  "arquivos": [
+    {
+      "arquivo": "PROPOSTA_FRONTEIRAS.md",
+      "bytes": 16037,
+      "sha256": "e40b935acb6de82d77081b3c216becf21da4d2a94fe54e0e0a8f362551ff6117"
+    },
+    {
+      "arquivo": "RELATORIO.md",
+      "bytes": 10771,
+      "sha256": "7b30132856ba58fb2ab75d5241d334062a99746f2ac19bf4026ca13c4bcf5720"
+    },
+    {
+      "arquivo": "auditoria_origem_holdout.json",
+      "bytes": 7024,
+      "sha256": "a40e5f0bbd61c8ad95584427f9ee9feb2080be68f3b4fa2e34ec01015c71a83a"
+    },
+    {
+      "arquivo": "controles_origem.json",
+      "bytes": 4992,
+      "sha256": "24dd76cd2caec8710477a899c3013fdf7e932f31e712c0899d26cc4b915a9c20"
+    },
+    {
+      "arquivo": "proveniencia_canonical_148.jsonl",
+      "bytes": 146348,
+      "sha256": "9d90ceb165acae166aa9c4dc237f317fd935a9113ab5a14c748c7272bf27f8c3"
+    },
+    {
+      "arquivo": "scripts/reproduzir.py",
+      "bytes": 19991,
+      "sha256": "98271e062ea3cee73d73c571325c69370ce7321b04a9ca4d939fcb3a7593ec11"
+    }
+  ],
+  "descricao": "Hashes dos artefatos gerados neste diretório; caminhos relativos, sem segredos ou diretórios privados.",
+  "escopo": "data/dataset_analitico/nlu_unificado/v7/auditoria/diagnostico_origem_holdout/"
+}

@@ -1,0 +1,74 @@
+{
+  "papel": "holdout_externo",
+  "n_itens": 3,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "judge_model_id": "openai/gpt-6.2-sol#low",
+  "proveniencia_tier2": "opencode-cli-blind",
+  "acordos_decisao": 2,
+  "taxa_decisao": 0.6666666666666666,
+  "acordos_dependencia": 2,
+  "taxa_dependencia": 0.6666666666666666,
+  "concordancia_decisao": 0.6666666666666666,
+  "concordancia_arestas": 0.6666666666666666,
+  "concordancia_conjunta": 0.3333333333333333,
+  "rejeitados_round_trip": 2,
+  "quarentena_blueprint_ids": [
+    "bp_holdout_externo_00066",
+    "bp_holdout_externo_00070"
+  ],
+  "motivos": {
+    "round_trip_divergencia_arestas": 1,
+    "round_trip_divergencia_decisao": 1
+  },
+  "divergencias_decisao_ids": [
+    "v7_bp_holdout_externo_00070"
+  ],
+  "divergencias_arestas_ids": [
+    "v7_bp_holdout_externo_00066"
+  ],
+  "falhas_dependencia": [
+    [
+      "v7_bp_holdout_externo_00066",
+      "bp_holdout_externo_00066",
+      [
+        "c2 depende_de ouro=['c1'] vs prev=['c0']"
+      ]
+    ]
+  ],
+  "falhas_decisao": [
+    [
+      "v7_bp_holdout_externo_00070",
+      "bp_holdout_externo_00070",
+      [
+        "c2 decisao ouro=executar vs prev=clarificar"
+      ]
+    ]
+  ],
+  "detalhes": [
+    {
+      "id": "v7_bp_holdout_externo_00066",
+      "blueprint_id": "bp_holdout_externo_00066",
+      "ok_decisao": true,
+      "ok_dependencia": false,
+      "erros": [
+        "c2 depende_de ouro=['c1'] vs prev=['c0']"
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00070",
+      "blueprint_id": "bp_holdout_externo_00070",
+      "ok_decisao": false,
+      "ok_dependencia": true,
+      "erros": [
+        "c2 decisao ouro=executar vs prev=clarificar"
+      ]
+    },
+    {
+      "id": "v7_bp_holdout_externo_00073",
+      "blueprint_id": "bp_holdout_externo_00073",
+      "ok_decisao": true,
+      "ok_dependencia": true,
+      "erros": []
+    }
+  ]
+}

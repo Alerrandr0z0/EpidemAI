@@ -20,12 +20,31 @@ import threading
 import time
 from pathlib import Path
 
-from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao
 from epidemai.nlu.decodificacao_nlu import LimiaresNLU
 from .reserva_nlu import verificar_manifesto
 from .treino_nlu import validar_pesos_perda
 
 PAPEIS = ("treino", "desenvolvimento", "confirmatorio")
+
+CAMPOS_CONFIG_OBRIGATORIOS = frozenset({
+    "modelo", "revisao", "epocas", "taxa", "acumulacao",
+    "limite", "orcamento_tokens", "semente", "candidatos_limiares",
+})
+CAMPOS_CONFIG_OPCIONAIS = frozenset({
+    "taxa_cabecas", "weight_decay", "jitter_spans", "pesos_perda",
+    "pesos_classes_bio", "pesos_classes_decisao",
+    "label_smoothing_decisao", "label_smoothing_dependencia",
+    "pos_weight_dependencia", "clip_grad_norm", "warmup_proporcao",
+    "decaimento_cosseno", "cabecas_v5", "cabecas_v6", "usar_crf",
+    "decodificacao_dag", "decodificacao_global_dag",
+    "modo_confianca_seletiva", "absorver_spans_ponte",
+    "fallback_por_componente", "p_spans_previstos",
+    "epoca_inicio_spans_previstos", "paciencia_epocas",
+    "encoder_dropout", "tamanho_lote", "amp",
+    "versao_contrato", "classes_decisao",
+    "calibracao_seletiva", "revisao_tokenizer",
+})
 
 
 def _texto(valor) -> bool:
@@ -79,12 +98,17 @@ def _validar_faixas_numericas_config(config: dict) -> None:
 
 
 def _validar_pesos_e_flags_config(config: dict) -> None:
+    classes = decisoes_para_versao(config.get("versao_contrato", "1.0.0"))
+    if config.get("versao_contrato", "1.0.0") == "2.0.0" and "classes_decisao" not in config:
+        raise ValueError("K5 exige classes_decisao canônicas")
+    if "classes_decisao" in config and tuple(config["classes_decisao"]) != classes:
+        raise ValueError("classes_decisao devem seguir a ordem canônica do contrato")
     if "pesos_perda" in config:
         try:
             validar_pesos_perda(config["pesos_perda"], exigir_nao_vazio=True)
         except ValueError as exc:
             raise ValueError("configuração inválida em pesos_perda") from exc
-    for campo, esperado in (("pesos_classes_bio", 3), ("pesos_classes_decisao", 4)):
+    for campo, esperado in (("pesos_classes_bio", 3), ("pesos_classes_decisao", len(classes))):
         if campo not in config:
             continue
         valores = config[campo]
@@ -100,12 +124,15 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
         "cabecas_v6",
         "usar_crf",
         "decodificacao_dag",
+        "decodificacao_global_dag",
         "absorver_spans_ponte",
         "fallback_por_componente",
         "amp",
     ):
         if campo_bool in config and not isinstance(config[campo_bool], bool):
             raise ValueError(f"configuração inválida em {campo_bool}")
+    if "modo_confianca_seletiva" in config and config["modo_confianca_seletiva"] not in ("minimo", "margem_dag"):
+        raise ValueError("configuração inválida em modo_confianca_seletiva")
     for campo_int in ("epoca_inicio_spans_previstos", "paciencia_epocas"):
         if campo_int in config:
             valor = config[campo_int]
@@ -156,16 +183,18 @@ def _papeis(manifesto: dict) -> set[str]:
 
 
 def _validar_separacao_manifestos(manifestos: dict[str, dict]) -> None:
-    familias: dict[str, set[str]] = {"treino": set(), "desenvolvimento": set()}
-    ids: dict[str, set[str]] = {"treino": set(), "desenvolvimento": set()}
+    familias: dict[str, set[str]] = {p: set() for p in manifestos}
+    ids: dict[str, set[str]] = {p: set() for p in manifestos}
     for papel, manifesto in manifestos.items():
         for entrada in manifesto["arquivos"]:
             familias[papel].update(entrada["familias"])
             ids[papel].update(entrada["ids"])
-    if familias["treino"] & familias["desenvolvimento"]:
-        raise ValueError("família cruza treino e desenvolvimento")
-    if ids["treino"] & ids["desenvolvimento"]:
-        raise ValueError("ID cruza treino e desenvolvimento")
+    from itertools import combinations
+    for a, b in combinations(manifestos, 2):
+        if familias[a] & familias[b]:
+            raise ValueError(f"família cruza {a} e {b}")
+        if ids[a] & ids[b]:
+            raise ValueError(f"ID cruza {a} e {b}")
 
 
 def _carregar_anotacoes_manifestos(caminhos: dict[str, list[Path]], manifestos: dict[str, dict]) -> dict[str, list]:
@@ -198,17 +227,27 @@ def preflight(args) -> dict:
         "treino": _ler_manifesto(Path(args.manifesto_treino), args.sha256_manifesto_treino),
         "desenvolvimento": _ler_manifesto(Path(args.manifesto_dev), args.sha256_manifesto_dev),
     }
+    manifesto_cal = getattr(args, "manifesto_dev_calibracao", None)
+    if manifesto_cal:
+        manifestos["dev_calibracao"] = _ler_manifesto(
+            Path(manifesto_cal), getattr(args, "sha256_manifesto_dev_calibracao", None))
+    elif config.get("versao_contrato", "1.0.0") == "2.0.0":
+        raise ValueError("K5 exige manifesto dev_calibracao separado")
     for papel, manifesto in manifestos.items():
-        if _papeis(manifesto) != {papel}:
+        if _papeis(manifesto) != {"desenvolvimento" if papel == "dev_calibracao" else papel}:
             raise ValueError(f"manifesto de {papel} contém papel incompatível")
 
     caminhos = {
-        papel: verificar_manifesto(Path(args.base), manifesto, papel=papel)
+        papel: verificar_manifesto(Path(args.base), manifesto,
+                                  papel="desenvolvimento" if papel == "dev_calibracao" else papel)
         for papel, manifesto in manifestos.items()
     }
     _validar_separacao_manifestos(manifestos)
     # Usar snapshots dos mesmos bytes verificados, não reabrir dados após carregar o modelo.
     anotacoes = _carregar_anotacoes_manifestos(caminhos, manifestos)
+    versao = config.get("versao_contrato", "1.0.0")
+    if any(a.versao != versao for lote in anotacoes.values() for a in lote):
+        raise ValueError("versão das anotações diverge de versao_contrato")
 
     retomar = bool(getattr(args, "retomar", False))
     saida = Path(args.saida)
@@ -228,6 +267,7 @@ def preflight(args) -> dict:
             "manifesto_treino": args.sha256_manifesto_treino,
             "manifesto_dev": args.sha256_manifesto_dev,
             "config": hashlib.sha256(config_bytes).hexdigest(),
+            **({"manifesto_dev_calibracao": args.sha256_manifesto_dev_calibracao} if manifesto_cal else {}),
         },
         "autoriza_gpu": getattr(args, "autoriza_gpu", False) is True,
         "_timeout_segundos": _resolver_float_nao_negativo(
@@ -374,6 +414,9 @@ def _carregar_modelo(config: dict):
     )
     if not getattr(tokenizer, "is_fast", False):
         raise ValueError("tokenizer fast com offsets é obrigatório")
+    tokenizer.epidemai_pontuacao_terminal = config["modelo"] == "sagui-nlp/debertinha-ptbr-xsmall" or Path(
+        config["modelo"]
+    ).name == "modelo_debertinha"
     encoder = AutoModel.from_pretrained(
         config["modelo"], revision=config["revisao"], trust_remote_code=False,
     )
@@ -437,6 +480,7 @@ def _treinar(resumo: dict, carregador) -> dict:
         t_dev = time.monotonic()
         modelo = ModeloNLU(
             encoder,
+            versao_contrato=config.get("versao_contrato", "1.0.0"),
             dimensao=encoder.config.hidden_size,
             cabecas_v5=bool(config.get("cabecas_v5", False)),
             cabecas_v6=bool(config.get("cabecas_v6", False)),
@@ -457,7 +501,7 @@ def _treinar(resumo: dict, carregador) -> dict:
         monitor.marcar("tokenizacao")
         t_tok = time.monotonic()
         exemplos = {}
-        for papel in ("treino", "desenvolvimento"):
+        for papel in resumo["_anotacoes"]:
             anotacoes = resumo["_anotacoes"][papel]
             exemplos[papel] = [
                 montar_exemplo(
@@ -482,6 +526,7 @@ def _treinar(resumo: dict, carregador) -> dict:
             prazo_monotonic=prazo_monotonic,
             ao_progresso=lambda etapa, _dados: monitor.marcar(etapa),
             retomar=bool(resumo.get("retomar", False)),
+            **({"dev_calibracao": exemplos["dev_calibracao"]} if "dev_calibracao" in exemplos else {}),
         )
     finally:
         monitor.parar()
@@ -498,6 +543,8 @@ def main() -> None:
     parser.add_argument("--base", type=Path, required=True)
     parser.add_argument("--manifesto-treino", type=Path, required=True)
     parser.add_argument("--manifesto-dev", type=Path, required=True)
+    parser.add_argument("--manifesto-dev-calibracao", type=Path)
+    parser.add_argument("--sha256-manifesto-dev-calibracao")
     parser.add_argument("--sha256-manifesto-treino", required=True)
     parser.add_argument("--sha256-manifesto-dev", required=True)
     parser.add_argument("--config", type=Path, required=True)

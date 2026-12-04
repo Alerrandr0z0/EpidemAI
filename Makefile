@@ -85,14 +85,14 @@ serve:  ## sobe a API do RAG (:8002) e espera o /health
 	@if ss -lnt 2>/dev/null | grep -q ":$(PORT) "; then \
 	  echo "  EpidemAI já no ar (:$(PORT)) — não subi segundo"; \
 	else \
-	  $(CPU) nohup $(PY) -m uvicorn epidemai.api:app \
+	  $(CPU) nohup $(PY) -m uvicorn epidemai.http.api:app \
 	    --host $(HOST) --port $(PORT) --log-level info > $(LOG) 2>&1 & \
 	  bash scripts/esperar.sh http://$(HOST):$(PORT)/health $(ESPERA_SERV) EpidemAI \
 	    || { echo "  veja: tail -20 $(LOG)"; exit 1; }; \
 	fi
 
 serve-parar:  ## derruba a API do RAG
-	@pids=$$(pgrep -f "uvicorn epidema[i].api:app" 2>/dev/null); \
+	@pids=$$(pgrep -f "uvicorn epidema[i]\.(http\.)?api:app" 2>/dev/null); \
 	for p in $$pids; do kill $$p 2>/dev/null; done; \
 	for p in $$pids; do \
 	  for i in $$(seq 1 20); do kill -0 $$p 2>/dev/null || break; sleep 0.5; done; \
@@ -146,15 +146,15 @@ indexar:  ## constrói candidato, valida, benchmarka e publica atomicamente
 
 indexar-candidato:  ## constrói candidato isolado (exige CANDIDATO)
 	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO no diretório do índice"; exit 1)
-	@$(CPU) $(PY) -m epidemai.indexar build --docs $(DOCS) --output "$(CANDIDATO)"
+	@$(CPU) $(PY) -m epidemai.rag.indexacao.indexar build --docs $(DOCS) --output "$(CANDIDATO)"
 
 validar-indice:  ## valida o candidato (exige CANDIDATO)
 	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO"; exit 1)
-	@$(PY) -m epidemai.indexar validate --db "$(CANDIDATO)"
+	@$(PY) -m epidemai.rag.indexacao.indexar validate --db "$(CANDIDATO)"
 
 publicar-indice:  ## primitva manual: só após benchmark e gates aprovados
 	@test -n "$(CANDIDATO)" || (echo "  defina CANDIDATO"; exit 1)
-	@$(PY) -m epidemai.indexar publish --candidate "$(CANDIDATO)" --db "$(DB)"
+	@$(PY) -m epidemai.rag.indexacao.indexar publish --candidate "$(CANDIDATO)" --db "$(DB)"
 
 embeddings:  ## pré-computa os embeddings do corpus (247 s; 909 s antes do fix)
 	@$(CPU) $(PY) -c "from epidemai import Retriever; \
@@ -182,10 +182,16 @@ format-check:  ## verifica formatação no escopo incremental documentado
 type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	@uv run --locked --all-extras mypy --follow-imports=skip --ignore-missing-imports \
 	  src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py \
-	  src/epidemai/telemetria.py src/epidemai/index_contract.py \
-	  src/epidemai/db_utils.py src/epidemai/registro_campos.py \
-	  src/epidemai/campos_ativos.py src/epidemai/query_spec.py src/epidemai/compat.py \
-	  src/epidemai/reranker.py src/epidemai/padroes_consulta.py
+	  src/epidemai/telemetria.py \
+	  src/epidemai/core/config.py src/epidemai/core/telemetria.py \
+	  src/epidemai/core/contratos.py src/epidemai/nlu/contratos.py \
+	  src/epidemai/rag/contratos.py src/epidemai/consultas/contratos.py \
+	  src/epidemai/aplicacao/contratos.py \
+	  src/epidemai/rag/contrato_indice.py src/epidemai/rag/recuperacao/compat.py \
+	  src/epidemai/rag/recuperacao/reranker.py src/epidemai/rag/geracao/guard.py \
+	  src/epidemai/rag/geracao/contexto.py \
+	  src/epidemai/consultas/catalogo.py src/epidemai/consultas/orquestrador.py \
+	  src/epidemai/aplicacao/orquestrador_chat.py src/epidemai/aplicacao/container.py
 
 audit:  ## audita vulnerabilidades em dependências
 	@uv run --locked --all-extras pip-audit
@@ -223,7 +229,7 @@ profile-memory:  ## executa profiling de memória com memray
 
 export-openvino:  ## exporta INT8 em ambiente uv isolado (exige OUTPUT vazio)
 	@test -n "$(OUTPUT)" || (echo "  defina OUTPUT como diretório vazio"; exit 1)
-	@uv run --project tools/openvino-export --locked python src/epidemai/openvino_export.py --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --output "$(OUTPUT)"
+	@uv run --project tools/openvino-export --locked python src/epidemai/rag/recuperacao/openvino_export.py --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --output "$(OUTPUT)"
 
 sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
 	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"

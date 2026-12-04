@@ -1,0 +1,46 @@
+{
+  "n": 148,
+  "pendentes": [
+    "bp_holdout_externo_00066",
+    "bp_holdout_externo_00070"
+  ],
+  "pares_completos": true,
+  "marcas_pii": 0,
+  "disjuncao_texto_familia_raiz": {
+    "normalizacao_pergunta": "NFC, casefold, whitespace colapsado; sem medida de similaridade",
+    "treino": {"fonte": "cache_treino.jsonl", "anotacoes": 4000, "com_raiz": 4000, "pergunta": 0, "familia_id": 0, "raiz_id": 0, "raiz_id_plano": 0},
+    "dev_interno": {"fonte": "dev_interno.jsonl", "anotacoes": 150, "com_raiz": 150, "pergunta": 0, "familia_id": 0, "raiz_id": 0, "raiz_id_plano": 0},
+    "dev_calibracao": {"fonte": "dev_calibracao.jsonl", "anotacoes": 150, "com_raiz": 150, "pergunta": 0, "familia_id": 0, "raiz_id": 0, "raiz_id_plano": 0},
+    "dev_cal_limiares": {"fonte": "dev_cal_limiares.jsonl", "anotacoes": 100, "com_raiz": 100, "pergunta": 0, "familia_id": 0, "raiz_id": 0, "raiz_id_plano": 0},
+    "reserva_confirmatoria": {"fonte": "reserva_confirmatoria.jsonl", "anotacoes": 1000, "com_raiz": 1000, "pergunta": 0, "familia_id": 0, "raiz_id": 0, "raiz_id_plano": 0}
+  },
+  "shortcut_origem_comparacao": {
+    "incluir_origem": true,
+    "chave_proveniencias": "anotacao.id",
+    "campo": "origem_dado; fallback origem, depois desconhecida",
+    "colunas": ["executar", "documental", "clarificar", "fora_escopo", "nao_respondível"],
+    "147": {"v7_par_minimo": [10, 5, 5, 5, 5], "v7_sintese_manual": [20, 25, 24, 24, 24], "cramers_v_origem": 0.1624881444661495},
+    "148": {"v7_par_minimo": [10, 5, 5, 5, 5], "v7_sintese_manual": [20, 25, 24, 24, 25], "cramers_v_origem": 0.1639660411591957}
+  },
+  "sobreposicao_ids_blueprint": {
+    "treino": 0,
+    "dev_interno": 0,
+    "dev_calibracao": 0,
+    "dev_cal_limiares": 0,
+    "reserva_confirmatoria": 0
+  },
+  "shortcut_probe": {
+    "n_itens": 148,
+    "n_itens_multi_ultimo_comp": 118,
+    "n_familias": 133,
+    "teto_acuracia": 0.28,
+    "cramers_v_max": 0.15,
+    "acuracia_superficie": 0.22297297297297297,
+    "acuracia_hipotese_ultimo_comp": 0.15254237288135594,
+    "cramers_v_origem": 0.1639660411591957,
+    "violacoes": [
+      "cramers_v_origem=0.1640 > 0.1500"
+    ],
+    "aprovado": false
+  }
+}

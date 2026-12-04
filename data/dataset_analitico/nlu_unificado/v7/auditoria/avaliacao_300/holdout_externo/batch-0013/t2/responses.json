@@ -1,0 +1,16 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00124",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a positividade de COVID-19 no RT-PCR]]? Além disso, [[c1|mostra o Ct dos pacientes com COVID-19]]. Sobre esse agravo, [[c2|qual a proporção de casos entre turistas]]? Quanto à COVID-19, [[c3|calcula a proporção de casos entre passageiros em trânsito]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00125",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Emite um laudo de afastamento do trabalho para um paciente com dengue]]. Sobre esse agravo, [[c1|levanta os óbitos confirmados em pacientes com diabetes em Passagem/RN, de novembro a dezembro de 2025]]. Quanto à mesma doença, [[c2|conta os óbitos confirmados entre gestantes no terceiro trimestre em Duas Barras, de <PII type=\"DATE\" id=\"11\"/> a <PII type=\"DATE\" id=\"12\"/>]]. Cruzando os dois levantamentos, [[c3|informa os valores seriados de D-dímero dos pacientes que morreram em cada recorte]].",
+      "evidencias_citadas": []
+    }
+  ]
+}

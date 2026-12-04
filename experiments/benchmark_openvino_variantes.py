@@ -55,7 +55,7 @@ def medir_variantes(pares, criar, cache_dir, repeticoes, ordem_reversa=False):
 
 
 def main():
-    from epidemai.openvino_reranker import OpenVinoReranker
+    from epidemai.rag.recuperacao.openvino_reranker import OpenVinoReranker
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--modelo", required=True, type=Path)

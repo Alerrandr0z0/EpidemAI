@@ -1,0 +1,52 @@
+{
+  "itens": [
+    {
+      "blueprint_id": "bp_holdout_externo_00054",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Como fica a transmissibilidade da COVID-19 antes e no início dos sintomas]]? Sobre esse agravo, [[c1|levante o excesso de internações respiratórias entre homens em Engenheiro Paulo de Frontin no mês anterior]]. Quanto à mesma doença, [[c2|emita um laudo individual para afastamento do trabalho]]; ainda sobre a COVID-19, [[c3|faça um laudo individual para solicitar benefício no INSS]].",
+      "evidencias_citadas": [
+        7328
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00056",
+      "historico": [],
+      "pergunta_marcada": "[[c2|Apresente a série semanal de COVID-19 comparada ao ano anterior, da SE 43 à 47 de 2025, em Bom Jesus do Itabapoana, à luz das informações sobre imunidade solicitadas a seguir]], considerando [[c0|o que o guia informa sobre o período de transmissibilidade da COVID-19]] e, a partir desse tema, [[c1|o que informa sobre a duração da resposta imune e a proteção contra variantes desse agravo]].",
+      "evidencias_citadas": [
+        7328,
+        7341
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00057",
+      "historico": [],
+      "pergunta_marcada": "Para subsidiar o boletim, [[c0|apresente os objetivos da Vigilância em Saúde do Trabalhador quanto à identificação e ao monitoramento de agravos e riscos relacionados ao trabalho]]; além disso, [[c1|informe o percentual de encerramento em até 60 dias dos casos de SRAG confirmados por critério laboratorial em Santana do Seridó, de <PII type=\"DATE\" id=\"18\"/> a <PII type=\"DATE\" id=\"19\"/>]].",
+      "evidencias_citadas": [
+        420
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00058",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Série semanal de VSR no DF, novembro de 2025, comparada ao ano anterior, somente menores de 5 com 60 anos ou mais simultaneamente]]; [[c1|nesse recorte, qual o tratamento da leishmaniose visceral]]? [[c2|Proporção de leptospirose entre turistas em São Gonçalo, Riacho de Santana]].",
+      "evidencias_citadas": [
+        5298
+      ]
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00059",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Qual a proporção de febre amarela entre turistas em trânsito]]? Para esses casos, [[c1|emita um laudo individual de afastamento do trabalho]]. Sobre a mesma febre amarela, [[c2|quanto mudou a situação nos últimos 60 dias em relação ao ano anterior]]? Combinando o laudo e essa comparação, [[c3|faça outro laudo individual para benefício no INSS]].",
+      "evidencias_citadas": []
+    },
+    {
+      "blueprint_id": "bp_holdout_externo_00060",
+      "historico": [],
+      "pergunta_marcada": "[[c0|Informe os valores seriados de troponina dos pacientes com malária]]. Quanto a esse agravo, [[c1|descreva as responsabilidades dos profissionais da atenção primária em seu controle]]; a partir dessas responsabilidades, [[c2|detalhe as atividades conjuntas do ACS e do ACE na prevenção e no controle]]. Considerando essas ações conjuntas, [[c3|apresente o total de notificações de malária de janeiro a abril de 2026]].",
+      "evidencias_citadas": [
+        5517,
+        5519
+      ]
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+[
+  {
+    "path": "orientacao.txt",
+    "sha256": "405ad31dc0b6d9b78f3c22590d65f721f726bb5532a1ff62a61605216ba0798a",
+    "bytes": 471,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/orientacao.txt"
+  },
+  {
+    "path": "run.py",
+    "sha256": "9163bc41e4429b9c70b1cebe1043644c03b49cf737d4f019628a331abcae7ebc",
+    "bytes": 8901,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/run.py"
+  },
+  {
+    "path": "scope.sh",
+    "sha256": "8088f6574608d2936f4e932797dc781c3a595e3bc7d0c8e5d603832ebd83a101",
+    "bytes": 722,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/scope.sh"
+  },
+  {
+    "path": "run.log",
+    "sha256": "c097c92524cc9b00774fe2ddc294d68eb528f34fc3495e396925c9dc4e13b24b",
+    "bytes": 1957,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/run.log"
+  },
+  {
+    "path": "protocol.json",
+    "sha256": "ce413a423f74bf47f2673a528ab8ba11514c26c270be019a14ae469e6f2ed3f6",
+    "bytes": 4071,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/protocol.json"
+  },
+  {
+    "path": "result.json",
+    "sha256": "900a3686ca99a18f6654853b51340788a122a3635beffc324757f5184534f26c",
+    "bytes": 1042,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/result.json"
+  },
+  {
+    "path": "new-accepted.jsonl",
+    "sha256": "c56914754bfcf6424797027767c8ba276cae8dd41c537ae71f9f44cb8048fa6a",
+    "bytes": 4948,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/new-accepted.jsonl"
+  },
+  {
+    "path": "batch-0008/holdout_externo_prompt_selecao_t1.txt",
+    "sha256": "3f49ec7bbf1d9a73b107cfbb223bb6ed136750ef74e370da6d80cf5eb9cd4a1b",
+    "bytes": 18192,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/holdout_externo_prompt_selecao_t1.txt"
+  },
+  {
+    "path": "batch-0008/holdout_externo_prompt_selecao_t1.meta.json",
+    "sha256": "e7d59dca6ea9a020b209e6dde9647abcad0a9d771e35586878dd5555dcdaad6e",
+    "bytes": 1059,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/holdout_externo_prompt_selecao_t1.meta.json"
+  },
+  {
+    "path": "batch-0008/itens.exit.json",
+    "sha256": "f38d32630d8342ffe0de5366fecd3d8cc74b31d4ca4ee3b63e1d404862aab45c",
+    "bytes": 209,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/itens.exit.json"
+  },
+  {
+    "path": "batch-0008/itens.events.jsonl",
+    "sha256": "9adf8e74e20a13c820ce1de6ef68f9fd408f979ddbdb1b842f076d77b729a18b",
+    "bytes": 1934,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/itens.events.jsonl"
+  },
+  {
+    "path": "batch-0008/responses.json",
+    "sha256": "b9040078d5091095d1eb16ab657b607aafbf9f69f21322c68ffea57db10b2f3b",
+    "bytes": 1111,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/responses.json"
+  },
+  {
+    "path": "batch-0008/auditoria_holdout_externo_selecao_t1.json",
+    "sha256": "52e99ad7a1befde6fd6f5ce08add483e3ef85af17524d581925872779ee5f8fe",
+    "bytes": 1666,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/auditoria_holdout_externo_selecao_t1.json"
+  },
+  {
+    "path": "batch-0008/tier1.jsonl",
+    "sha256": "c56914754bfcf6424797027767c8ba276cae8dd41c537ae71f9f44cb8048fa6a",
+    "bytes": 4948,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/tier1.jsonl"
+  },
+  {
+    "path": "batch-0008/quarantine-tier1.jsonl",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/quarantine-tier1.jsonl"
+  },
+  {
+    "path": "batch-0008/result.json",
+    "sha256": "0ab2f87c601cc5304e4a78342ced6b32ccdd349e3171b09a32f63d7d63e80b28",
+    "bytes": 764,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/result.json"
+  },
+  {
+    "path": "batch-0008/isolated.jsonl",
+    "sha256": "c56914754bfcf6424797027767c8ba276cae8dd41c537ae71f9f44cb8048fa6a",
+    "bytes": 4948,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/isolated.jsonl"
+  },
+  {
+    "path": "batch-0008/frozen-judge.json",
+    "sha256": "85f6b236730171c194c0ca867c520e5cf0aa03d2171a3bdc56cdfeebd7a9ffcc",
+    "bytes": 406,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/frozen-judge.json"
+  },
+  {
+    "path": "batch-0008/blind-rt.txt",
+    "sha256": "1e832a3faf56f485b1f201289a51fd677b47b4a48e9b8f897545fc7218914e58",
+    "bytes": 7583,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/blind-rt.txt"
+  },
+  {
+    "path": "batch-0008/julgamentos.exit.json",
+    "sha256": "fecb44abf7c8dc659928e3a485e2249c90b02401d46d4d786bb67c714123e503",
+    "bytes": 209,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/julgamentos.exit.json"
+  },
+  {
+    "path": "batch-0008/julgamentos.events.jsonl",
+    "sha256": "68eee2e67b79b462b3cce9fe1718913dac1936ffa329ea14cf4f4a2c2bf30228",
+    "bytes": 1689,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/julgamentos.events.jsonl"
+  },
+  {
+    "path": "batch-0008/judgments.json",
+    "sha256": "8aa03b7e250316ecbc8e7d1c6393cde4b6be33f498d98aa5c099ba477aa39ce4",
+    "bytes": 1070,
+    "source": "/tmp/opencode/holdout-clean2.TOGpTO/batch-0008/judgments.json"
+  },
+  {
+    "path": "proveniencia_por_registro.jsonl",
+    "sha256": "dd77a2049d3b721dd31db8b9bf2fce853ee0a02765c298f5257dcbd9e4de65b7",
+    "bytes": 564,
+    "source": "derivado"
+  },
+  {
+    "path": "proveniencia_gate_por_anotacao_id.json",
+    "sha256": "88c43c8aa2f0c2f31b0df490d28b3e3381e7cce83a44e49d31901f55f8448b24",
+    "bytes": 11733,
+    "source": "derivado"
+  },
+  {
+    "path": "checagens.json",
+    "sha256": "fe31097e679da54fd2f2b11a574ac9fd5b3c236bc823d8a041177e7c182508cc",
+    "bytes": 1367,
+    "source": "derivado"
+  },
+  {
+    "path": "anotacoes_candidatas_nao_oficiais.jsonl",
+    "sha256": "97d69af93e32627859d51c19d957f22589aeef4c7e01f9e16863f9c957e26a6c",
+    "bytes": 145643,
+    "source": "derivado"
+  },
+  {
+    "path": "RELATORIO.md",
+    "sha256": "eb01836a9c0564c9379fb75aa8bedc789f3ba430d0cc002955cf0c8eb591601d",
+    "bytes": 1770,
+    "source": "derivado"
+  },
+  {
+    "path": "shortcut_probe_oficial.json",
+    "sha256": "ea723e054a52574c483000dcc427ab46b74f7054ea29138da5dff6b18f9ac888",
+    "bytes": 1353,
+    "source": "derivado"
+  }
+]

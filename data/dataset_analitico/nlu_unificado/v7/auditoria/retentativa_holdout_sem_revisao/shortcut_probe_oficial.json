@@ -1,0 +1,55 @@
+{
+  "status": "NAO_PROMOVIDO",
+  "gate_commit": "0ae9c60e130960baf4f13f6758d0970652c8b73a",
+  "config": {
+    "incluir_origem": true,
+    "cramers_v_max": 0.15,
+    "decisao_chance": 0.2,
+    "margem": 0.08
+  },
+  "estimador": "Cramér V de Pearson sem correção",
+  "entradas": {
+    "anotacoes_candidatas_nao_oficiais.jsonl": "97d69af93e32627859d51c19d957f22589aeef4c7e01f9e16863f9c957e26a6c",
+    "proveniencia_gate_por_anotacao_id.json": "88c43c8aa2f0c2f31b0df490d28b3e3381e7cce83a44e49d31901f55f8448b24",
+    "baseline148_sha256": "1f0da7b8df602d4ee67a17f42231f8d3e91f7a8adb95019224fa6470f5a6c28b"
+  },
+  "n_origens": 2,
+  "n_origens_validas": 150,
+  "colunas": [
+    "executar",
+    "clarificar",
+    "fora_escopo",
+    "nao_respondível",
+    "documental"
+  ],
+  "origem_x_decisao": {
+    "v7_par_minimo": [
+      10,
+      5,
+      5,
+      5,
+      5
+    ],
+    "v7_sintese_manual": [
+      20,
+      25,
+      25,
+      25,
+      25
+    ]
+  },
+  "resultado": {
+    "n_itens": 150,
+    "n_itens_multi_ultimo_comp": 120,
+    "n_familias": 135,
+    "teto_acuracia": 0.28,
+    "cramers_v_max": 0.15,
+    "acuracia_superficie": 0.22666666666666666,
+    "acuracia_hipotese_ultimo_comp": 0.15833333333333333,
+    "cramers_v_origem": 0.16666666666666669,
+    "violacoes": [
+      "cramers_v_origem=0.1667 > 0.1500"
+    ],
+    "aprovado": false
+  }
+}

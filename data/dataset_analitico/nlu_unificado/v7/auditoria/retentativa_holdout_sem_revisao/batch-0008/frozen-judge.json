@@ -1,0 +1,12 @@
+{
+  "batch": 8,
+  "ids": [
+    "bp_holdout_externo_00066",
+    "bp_holdout_externo_00070"
+  ],
+  "authorization_id": "d983a79d-9ae6-4a60-b9a6-4ffd339c8157",
+  "writer": "openai/gpt-6.1-sol#low",
+  "judge": "openai/gpt-6.2-sol#low",
+  "prompt_sha256": "1e832a3faf56f485b1f201289a51fd677b47b4a48e9b8f897545fc7218914e58",
+  "tier1_sha256": "c56914754bfcf6424797027767c8ba276cae8dd41c537ae71f9f44cb8048fa6a"
+}

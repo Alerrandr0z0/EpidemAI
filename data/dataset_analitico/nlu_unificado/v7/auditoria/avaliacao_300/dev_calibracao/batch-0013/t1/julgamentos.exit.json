@@ -1,0 +1,5 @@
+{
+  "exit_status": 0,
+  "model": "openai/gpt-6.2-sol#low",
+  "prompt_sha256": "41eb412be80b45c82e6e9ffe54ec5f9d3f076b6c3f8e8e5e76720ae83ac243f4"
+}

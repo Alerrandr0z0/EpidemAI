@@ -1,0 +1,91 @@
+{
+  "papel": "dev_calibracao",
+  "idx_lote": null,
+  "tentativa": 1,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0002",
+  "prompt_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0002/t1/dev_calibracao_prompt_selecao_t1.txt",
+  "prompt_sha256": "a6bb9db756248e174db7e87d918f79310b2ecc92fa556a10aef25a2fd05cee60",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-avaliacao-300/dev_calibracao/batch-0002/t1/responses.json",
+  "response_sha256": "10cd0cde58f97fa235f935371471aad0c168ea02f7e938db40c65d38304e262d",
+  "n_esperados": 10,
+  "n_aprovados": 4,
+  "taxa_aprovacao": 0.4,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": false,
+  "telemetria_estilo": {
+    "totais": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 4,
+      "formal_institucional": 2,
+      "indireto_eliptico_historico": 2
+    },
+    "rejeicoes": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 2,
+      "formal_institucional": 2,
+      "indireto_eliptico_historico": 0
+    },
+    "rejeicoes_qualidade": {
+      "telegrafico_chat": 2,
+      "coloquial_tecnico": 1,
+      "formal_institucional": 2,
+      "indireto_eliptico_historico": 0
+    },
+    "orfaos_par": {
+      "telegrafico_chat": 0,
+      "coloquial_tecnico": 1,
+      "formal_institucional": 0,
+      "indireto_eliptico_historico": 0
+    },
+    "taxas_rejeicao": {
+      "telegrafico_chat": 1.0,
+      "coloquial_tecnico": 0.25,
+      "formal_institucional": 1.0,
+      "indireto_eliptico_historico": 0.0
+    },
+    "taxas_suavizadas": {
+      "telegrafico_chat": 0.8333333333333334,
+      "coloquial_tecnico": 0.3,
+      "formal_institucional": 0.8333333333333334,
+      "indireto_eliptico_historico": 0.16666666666666666
+    },
+    "razao_max_min_estilo": 5.000000000000001,
+    "n_min_observado_por_estilo": 2,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {
+      "formal_institucional": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1,
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1
+      },
+      "telegrafico_chat": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1,
+        "SLOT_PERIODO_DIVERGENTE_BLUEPRINT": 1
+      },
+      "coloquial_tecnico": {
+        "SLOT_PERIODO_AUSENTE_TEXTO": 1,
+        "PAR_MINIMO_INCOMPLETO": 1
+      }
+    }
+  },
+  "aprovados_ids": [
+    "bp_dev_calibracao_00032",
+    "bp_dev_calibracao_00013",
+    "bp_dev_calibracao_00033",
+    "bp_dev_calibracao_00022"
+  ],
+  "rejeitados_detalhe": {
+    "bp_dev_calibracao_00029": "SLOT_PERIODO_AUSENTE_TEXTO",
+    "bp_dev_calibracao_00003": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT",
+    "bp_dev_calibracao_00096": "SLOT_PERIODO_AUSENTE_TEXTO",
+    "bp_dev_calibracao_00038": "SLOT_PERIODO_DIVERGENTE_BLUEPRINT",
+    "bp_dev_calibracao_00100": "PAR_MINIMO_INCOMPLETO",
+    "bp_dev_calibracao_00031": "SLOT_PERIODO_AUSENTE_TEXTO"
+  },
+  "auditado_em": "2026-11-26T12:07:44.234453+00:00"
+}

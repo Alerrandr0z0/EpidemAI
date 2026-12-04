@@ -6,6 +6,7 @@ Nenhum resultado externo, SQL ou autorização é criado aqui.
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from typing import Literal
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from .canon_trecho_nlu import (
     _sanear_regra_ponte,
+    _sanear_regra_preambulo,
     _sanear_regra_verbo,
     normalizar_trecho,
     trecho_canonico,
@@ -26,10 +28,11 @@ from .contrato_nlu_unificado import (
     EntradaNLU,
     Fechado,
     Trecho,
+    decisoes_para_versao,
     validar_anotacao,
 )
-from .pedidos_mistos import Componente, PedidoMisto
 from .grafos_nlu import ordenar_dependencias
+from .pedidos_mistos import Componente, PedidoMisto
 
 MSG_ESTRUTURA = "Não foi possível interpretar a estrutura do pedido; reformule ou detalhe os componentes."
 MSG_EXCESSO = "A entrada excede o orçamento aprovado; reduza o histórico ou detalhe o pedido."
@@ -43,6 +46,7 @@ JUSTIFICATIVAS = {
     "clarificar": "Há lacuna que o usuário pode resolver antes de prosseguir.",
     "fora_escopo": "O pedido está fora do escopo de tarefa.",
     "nao_respondível": "A informação exigida está estruturalmente indisponível na fonte permitida.",
+    "documental": "Interpretação documental; resposta sujeita à recuperação e verificação em fontes normativas.",
 }
 
 
@@ -169,9 +173,9 @@ def aplicar_politica_seletiva(
     }
 
 
-def _clarificar(entrada: EntradaNLU, mensagem: str) -> AnotacaoNLU:
+def _clarificar(entrada: EntradaNLU, mensagem: str, versao_contrato: str = "1.0.0") -> AnotacaoNLU:
     return AnotacaoNLU(
-        versao="1.0.0", id="predicao", familia_id="nao_atribuida",
+        versao=versao_contrato, id="predicao", familia_id="nao_atribuida",
         entrada=entrada, componentes=[], esclarecimento=mensagem,
     )
 
@@ -379,8 +383,99 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
     return _validar_trechos_spans(spans, mapa, entrada)
 
 
-def calcular_confianca_saidas(saidas: dict, spans: list[tuple[int, int]]) -> float:
-    """Escore mínimo de confiança ∈ [0, 1] entre BIO dos spans, decisões e arestas."""
+@functools.lru_cache(maxsize=8)
+def _dags_validos(quantidade: int) -> tuple[tuple[tuple[int, int], ...], ...]:
+    """Enumera todos os DAGs possíveis para 1..4 componentes (1, 3, 25, 543)."""
+    if quantidade < 1 or quantidade > 4:
+        raise ValueError("enumeração exata de DAGs requer 1 a 4 componentes")
+    if quantidade == 1:
+        return ((),)
+    pares = [(dep, pre) for dep in range(quantidade) for pre in range(quantidade) if dep != pre]
+    validos: list[tuple[tuple[int, int], ...]] = []
+    for mascara in range(1 << len(pares)):
+        arestas = [pares[i] for i in range(len(pares)) if (mascara >> i) & 1]
+        if not _tem_ciclo(quantidade, arestas):
+            validos.append(tuple(arestas))
+    return tuple(validos)
+
+
+def _logit_calibrado(prob: float, tau: float) -> float:
+    p = min(max(float(prob), 1e-6), 1.0 - 1e-6)
+    t = min(max(float(tau), 1e-6), 1.0 - 1e-6)
+    return math.log(p / (1.0 - p)) - math.log(t / (1.0 - t))
+
+
+def _melhor_dag_global(probabilidades_dependencia: torch.Tensor, tau: float) -> tuple[tuple[int, int], ...]:
+    quantidade = int(probabilidades_dependencia.shape[0])
+    if quantidade <= 1:
+        return ()
+    pesos = {
+        (dep, pre): _logit_calibrado(float(probabilidades_dependencia[dep, pre].item()), tau)
+        for dep in range(quantidade)
+        for pre in range(quantidade)
+        if dep != pre
+    }
+    return max(
+        _dags_validos(quantidade),
+        key=lambda dag: (round(sum(pesos[aresta] for aresta in dag), 12), -len(dag)),
+    )
+
+
+def _pares_fronteira_dag(quantidade: int, dag: tuple[tuple[int, int], ...]) -> list[tuple[int, int]]:
+    presentes = set(dag)
+    fronteira: list[tuple[int, int]] = []
+    for dep in range(quantidade):
+        for pre in range(quantidade):
+            if dep == pre:
+                continue
+            aresta = (dep, pre)
+            if aresta in presentes or not _tem_ciclo(quantidade, [*dag, aresta]):
+                fronteira.append(aresta)
+    return fronteira
+
+
+def _confianca_arestas_margem_dag(probs_dep: torch.Tensor, tau: float) -> float:
+    n = int(probs_dep.shape[0])
+    if n <= 1:
+        return 1.0
+    if n > 4:
+        off = probs_dep[~torch.eye(n, dtype=torch.bool)]
+        return float((off - tau).abs().min().item()) * 2.0
+    melhor = _melhor_dag_global(probs_dep, tau)
+    margens: list[float] = []
+    for dep, pre in _pares_fronteira_dag(n, melhor):
+        p = float(probs_dep[dep, pre].item())
+        margens.append(((p - tau) / max(1.0 - tau, 1e-6)) if p >= tau else ((tau - p) / max(tau, 1e-6)))
+    return min(margens) if margens else 1.0
+
+
+def _confianca_arestas_saida(
+    dependencias: torch.Tensor,
+    *,
+    limiares: LimiaresNLU | None,
+    modo_confianca: str,
+) -> float:
+    n = int(dependencias.shape[0])
+    if n <= 1:
+        return 1.0
+    probs_dep = torch.sigmoid(dependencias)
+    if modo_confianca == "margem_dag":
+        tau = limiares.dependencia if limiares is not None else 0.5
+        return _confianca_arestas_margem_dag(probs_dep, tau)
+    off = probs_dep[~torch.eye(n, dtype=torch.bool)]
+    return float((off - 0.5).abs().min().item()) * 2.0
+
+
+def calcular_confianca_saidas(
+    saidas: dict,
+    spans: list[tuple[int, int]],
+    *,
+    limiares: LimiaresNLU | None = None,
+    modo_confianca: str = "minimo",
+) -> float:
+    """Escore de confiança ∈ [0, 1] entre BIO dos spans, decisões e arestas."""
+    if modo_confianca not in ("minimo", "margem_dag"):
+        raise ValueError("modo_confianca inválido")
     if not isinstance(saidas, dict) or not spans:
         return 0.0
     bio = _matriz(saidas.get("bio"))
@@ -396,12 +491,7 @@ def calcular_confianca_saidas(saidas: dict, spans: list[tuple[int, int]]) -> flo
     probs_bio = torch.softmax(bio, dim=-1).max(dim=-1).values
     min_bio = min(float(probs_bio[inicio:fim].min().item()) for inicio, fim in spans if 0 <= inicio < fim <= probs_bio.shape[0])
     min_dec = float(torch.softmax(decisoes, dim=-1).max(dim=-1).values.min().item())
-    if len(spans) > 1:
-        probs_dep = torch.sigmoid(dependencias)
-        off = probs_dep[~torch.eye(len(spans), dtype=torch.bool)]
-        min_edge = float((off - 0.5).abs().min().item()) * 2.0
-    else:
-        min_edge = 1.0
+    min_edge = _confianca_arestas_saida(dependencias, limiares=limiares, modo_confianca=modo_confianca)
     return max(0.0, min(1.0, min(min_bio, min_dec, min_edge)))
 
 
@@ -478,6 +568,8 @@ def _pos_sanear_trechos_v6(
         saneado = _sanear_regra_verbo(entrada, tr, prev_fim)
         if saneado == tr:
             saneado = _sanear_regra_ponte(entrada, tr)
+        if saneado == tr and prev_fim == 0:
+            saneado = _sanear_regra_preambulo(entrada, tr, prev_fim)
         if saneado == tr and unico and ini > 0 and entrada.pergunta[:ini].strip().lower() == "para":
             cand = normalizar_trecho(
                 entrada, Trecho(fonte="pergunta", inicio=0, fim=fim, texto=entrada.pergunta[:fim])
@@ -574,8 +666,9 @@ def _decodificar_decisoes(
     *,
     indices_ignorados: set[int],
     fallback_por_componente: bool,
+    versao_contrato: str = "1.0.0",
 ) -> list[int]:
-    if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (quantidade, 4):
+    if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (quantidade, len(decisoes_para_versao(versao_contrato))):
         raise ValueError(MSG_ESTRUTURA)
     probabilidades = torch.softmax(decisoes, dim=-1)
     if not torch.isfinite(probabilidades).all():
@@ -605,7 +698,7 @@ def _deve_checar_margem_aresta(
         return True
     if indices_ignorados and dependente in indices_ignorados:
         return False
-    if classes_decisao is not None and DECISOES[classes_decisao[dependente]] != "executar":
+    if classes_decisao is not None and classes_decisao[dependente] not in (0, 4):
         return False
     return True
 
@@ -649,6 +742,38 @@ def _decodificar_arestas_dag(
         if not _tem_ciclo(quantidade, arestas_dag + [(dep, pre)]):
             arestas_dag.append((dep, pre))
     return arestas_dag
+
+
+def _decodificar_arestas_dag_global(
+    probabilidades_dependencia: torch.Tensor,
+    limiares: LimiaresNLU,
+    *,
+    classes_decisao: list[int] | None = None,
+    indices_ignorados: set[int] | None = None,
+) -> list[tuple[int, int]]:
+    """Seleciona o DAG ótimo dentre os 1/3/25/543 possíveis até 4 componentes."""
+    quantidade = int(probabilidades_dependencia.shape[0])
+    if quantidade > 4:
+        return _decodificar_arestas_dag(
+            probabilidades_dependencia,
+            limiares,
+            decodificacao_dag=True,
+            classes_decisao=classes_decisao,
+            indices_ignorados=indices_ignorados,
+        )
+    melhor = _melhor_dag_global(probabilidades_dependencia, limiares.dependencia)
+    for dep, pre in _pares_fronteira_dag(quantidade, melhor):
+        if not _deve_checar_margem_aresta(
+            dep,
+            decodificacao_dag=True,
+            classes_decisao=classes_decisao,
+            indices_ignorados=indices_ignorados,
+        ):
+            continue
+        probabilidade = float(probabilidades_dependencia[dep, pre].item())
+        if abs(probabilidade - limiares.dependencia) <= limiares.margem_dependencia:
+            raise ValueError(MSG_DEPENDENCIA)
+    return list(melhor)
 
 
 def _alcanca_indireto_dag(adj: dict[int, set[int]], origem: int, destino: int) -> bool:
@@ -742,14 +867,17 @@ def decodificar(
     limiares: LimiaresNLU,
     *,
     decodificacao_dag: bool = False,
+    decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
+    versao_contrato: str = "1.0.0",
 ) -> AnotacaoNLU:
     """Converte saídas do modelo em anotação ou esclarecimento conservador."""
+    decisoes_contrato = decisoes_para_versao(versao_contrato)
     try:
         spans = extrair_spans(entrada, tokens, saidas.get("bio"), limiares)
     except ValueError as erro:
-        return _clarificar(entrada, str(erro))
+        return _clarificar(entrada, str(erro), versao_contrato)
     mapa = sorted((item for bloco in tokens["mapa_tokens"] for item in bloco if item is not None),
                   key=lambda item: item["global"])
     trechos = [(mapa[i]["inicio"], mapa[j - 1]["fim"],
@@ -767,6 +895,7 @@ def decodificar(
             limiares,
             indices_ignorados=indices_ponte,
             fallback_por_componente=fallback_por_componente,
+            versao_contrato=versao_contrato,
         )
         dependencias = _matriz(saidas.get("dependencias"))
         quantidade = len(trechos)
@@ -775,13 +904,21 @@ def decodificar(
         probabilidades_dependencia = torch.sigmoid(dependencias)
         if not torch.isfinite(probabilidades_dependencia).all():
             raise ValueError(MSG_DEPENDENCIA)
-        arestas = _decodificar_arestas_dag(
-            probabilidades_dependencia,
-            limiares,
-            decodificacao_dag=decodificacao_dag,
-            classes_decisao=classes,
-            indices_ignorados=indices_ponte,
-        )
+        if decodificacao_global_dag:
+            arestas = _decodificar_arestas_dag_global(
+                probabilidades_dependencia,
+                limiares,
+                classes_decisao=classes,
+                indices_ignorados=indices_ponte,
+            )
+        else:
+            arestas = _decodificar_arestas_dag(
+                probabilidades_dependencia,
+                limiares,
+                decodificacao_dag=decodificacao_dag,
+                classes_decisao=classes,
+                indices_ignorados=indices_ponte,
+            )
         trechos, classes, arestas = _aplicar_ponte_e_saneamento_v6(
             entrada,
             trechos,
@@ -790,11 +927,11 @@ def decodificar(
             probabilidades_dependencia,
             indices_ponte=indices_ponte,
             fundir_autos=fundir_autos,
-            decodificacao_dag=decodificacao_dag,
+            decodificacao_dag=(decodificacao_dag or decodificacao_global_dag),
             absorver_spans_ponte=absorver_spans_ponte,
         )
     except ValueError as erro:
-        return _clarificar(entrada, str(erro))
+        return _clarificar(entrada, str(erro), versao_contrato)
 
     componentes = []
     for indice, (char_inicio, char_fim, texto) in enumerate(trechos):
@@ -808,12 +945,12 @@ def decodificar(
             trecho=Trecho(
                 fonte="pergunta", inicio=char_inicio, fim=char_fim, texto=texto,
             ),
-            decisao=DECISOES[classes[indice]],
+            decisao=decisoes_contrato[classes[indice]],
             depende_de=depende_de,
         ))
 
     return AnotacaoNLU(
-        versao="1.0.0", id="predicao", familia_id="nao_atribuida",
+        versao=versao_contrato, id="predicao", familia_id="nao_atribuida",
         entrada=entrada, componentes=componentes, esclarecimento=None,
     )
 
@@ -821,6 +958,9 @@ def decodificar(
 def para_pedido_misto(previsao: AnotacaoNLU) -> PedidoMisto:
     if not isinstance(previsao, AnotacaoNLU):
         raise ValueError("previsão deve ser AnotacaoNLU")
+    previsao = validar_anotacao(previsao)
+    if any(c.decisao == "documental" for c in previsao.componentes):
+        raise ValueError("PedidoMisto histórico não suporta decisão documental")
     return PedidoMisto(
         texto=previsao.entrada.pergunta,
         componentes=[

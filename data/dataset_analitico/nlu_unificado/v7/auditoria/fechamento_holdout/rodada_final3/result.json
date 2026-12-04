@@ -1,0 +1,73 @@
+{
+  "historical": 135,
+  "baseline": 147,
+  "approved": 1,
+  "candidate_total": 148,
+  "pending": [
+    "bp_holdout_externo_00066",
+    "bp_holdout_externo_00070"
+  ],
+  "gate90": false,
+  "outcomes": [
+    {
+      "batch": 8,
+      "ids": [
+        "bp_holdout_externo_00066",
+        "bp_holdout_externo_00070"
+      ],
+      "authorization_id": "705034ff-5619-4deb-b801-9b94f06d5111",
+      "writer": "openai/gpt-6.1-sol#low",
+      "judge": "openai/gpt-6.2-sol#low",
+      "process": 2,
+      "gate85": true,
+      "rejected_process": {},
+      "tier1": 2,
+      "rt": [],
+      "details": [
+        {
+          "id": "v7_bp_holdout_externo_00066",
+          "blueprint_id": "bp_holdout_externo_00066",
+          "ok_decisao": false,
+          "ok_dependencia": true,
+          "erros": [
+            "c1 decisao ouro=clarificar vs prev=executar"
+          ]
+        },
+        {
+          "id": "v7_bp_holdout_externo_00070",
+          "blueprint_id": "bp_holdout_externo_00070",
+          "ok_decisao": false,
+          "ok_dependencia": true,
+          "erros": [
+            "c2 decisao ouro=executar vs prev=clarificar"
+          ]
+        }
+      ]
+    },
+    {
+      "batch": 15,
+      "ids": [
+        "bp_holdout_externo_00144"
+      ],
+      "authorization_id": "9c0f6dd9-5f43-4529-bdca-499b81841fb0",
+      "writer": "openai/gpt-6.1-sol#low",
+      "judge": "openai/gpt-6.2-sol#low",
+      "process": 1,
+      "gate85": true,
+      "rejected_process": {},
+      "tier1": 1,
+      "rt": [
+        "bp_holdout_externo_00144"
+      ],
+      "details": [
+        {
+          "id": "v7_bp_holdout_externo_00144",
+          "blueprint_id": "bp_holdout_externo_00144",
+          "ok_decisao": true,
+          "ok_dependencia": true,
+          "erros": []
+        }
+      ]
+    }
+  ]
+}

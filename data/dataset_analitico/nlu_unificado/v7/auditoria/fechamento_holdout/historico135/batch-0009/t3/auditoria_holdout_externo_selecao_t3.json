@@ -1,0 +1,50 @@
+{
+  "papel": "holdout_externo",
+  "idx_lote": null,
+  "tentativa": 3,
+  "tag": null,
+  "model_id": "openai/gpt-6.1-terra#medium",
+  "worker_id": "av300-0009",
+  "prompt_file": "/tmp/opencode/epidemai-reconciliacao.is9VOw/holdout_externo/batch-0009/t3/holdout_externo_prompt_selecao_t3.txt",
+  "prompt_sha256": "331e79c349a51e59eda0b0cdd1220da877c9b60201cd2d73b5def416027650ad",
+  "prompt_hash": "d2609dd1fca233af84fe16d60701d043ce7cff54b34be6e7d860861c90ad24d5",
+  "respostas_file": "/tmp/opencode/epidemai-reconciliacao.is9VOw/holdout_externo/batch-0009/t3/responses.json",
+  "response_sha256": "f3a9c7ba95fabf94ec2be3c0cd635a655cd3d2e155d6c23281121ea3a83ff254",
+  "n_esperados": 1,
+  "n_aprovados": 1,
+  "taxa_aprovacao": 1.0,
+  "gate_min_taxa": 0.85,
+  "passou_gate_1a_passada": true,
+  "telemetria_estilo": {
+    "totais": {
+      "formal_institucional": 1
+    },
+    "rejeicoes": {
+      "formal_institucional": 0
+    },
+    "rejeicoes_qualidade": {
+      "formal_institucional": 0
+    },
+    "orfaos_par": {
+      "formal_institucional": 0
+    },
+    "taxas_rejeicao": {
+      "formal_institucional": 0.0
+    },
+    "taxas_suavizadas": {
+      "formal_institucional": 0.25
+    },
+    "razao_max_min_estilo": 1.0,
+    "n_min_observado_por_estilo": 1,
+    "alerta_vies_sobrevivencia": false,
+    "ausentes": [],
+    "duplicados": [],
+    "desconhecidos": [],
+    "motivos_por_estilo": {}
+  },
+  "aprovados_ids": [
+    "bp_holdout_externo_00080"
+  ],
+  "rejeitados_detalhe": {},
+  "auditado_em": "2026-11-27T17:49:24.554563+00:00"
+}

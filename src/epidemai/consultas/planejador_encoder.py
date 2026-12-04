@@ -1,0 +1,186 @@
+"""Planejador de consultas encoder-only (Schema-Guided + GLiNER2 + Scope Gate)."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+import re
+import threading
+from typing import Any, Protocol
+
+from .catalogo import Catalogo, Operacao, Planejamento
+from .contratos import ExtratorSpans, SpanExtraido
+from .escopo import (
+    SHADOW_LABELS_PADRAO,
+    _norm,
+    avaliar_escopo_e_planejar,
+    rotulos_para_operacao,
+)
+
+
+class PareadorOperacao(Protocol):
+    """Seleciona a operação candidata do catálogo para uma pergunta."""
+
+    def selecionar(self, pergunta: str, catalogo: Catalogo) -> Operacao | None: ...
+
+
+def _texto_operacao(op: Operacao) -> str:
+    if op.metricas_suportadas:
+        return f"{op.rotulo}. Métricas: {', '.join(op.metricas_suportadas)}. {op.descricao}"
+    recorte_pos = re.split(
+        r"\bsem\s+(?:recortes?|estratifica[çc][ãa]o|detalhe)\b",
+        op.recorte_publico,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0].strip()
+    params = ", ".join(op.parametros.keys())
+    return f"{op.rotulo}. {op.descricao} {recorte_pos} Parâmetros: {params}."
+
+
+class _PareadorBekkoLazy:
+    def __init__(self, modelo_nome: str = "hotchpotch/bekko-embedding-v1-a25m") -> None:
+        self._modelo_nome = modelo_nome
+        self._modelo: Any = None
+        self._cache: dict[str, tuple[list[Operacao], Any]] = {}
+
+    def selecionar(self, pergunta: str, catalogo: Catalogo) -> Operacao | None:
+        if not catalogo.operacoes:
+            return None
+        if len(catalogo.operacoes) == 1:
+            return catalogo.operacoes[0]
+        import numpy as np
+        from sentence_transformers import SentenceTransformer
+
+        if self._modelo is None:
+            self._modelo = SentenceTransformer(self._modelo_nome, local_files_only=True)
+        chave = "|".join(f"{o.id}:{o.descricao}" for o in catalogo.operacoes)
+        if chave not in self._cache:
+            textos = [_texto_operacao(o) for o in catalogo.operacoes]
+            embs = np.asarray(self._modelo.encode(textos, normalize_embeddings=True), dtype=np.float32)
+            self._cache[chave] = (list(catalogo.operacoes), embs)
+        ops, op_embs = self._cache[chave]
+        q_emb = np.asarray(self._modelo.encode([pergunta], normalize_embeddings=True), dtype=np.float32)
+        scores = (op_embs @ q_emb[0]).tolist()
+        tem_ano = bool(re.search(r"\b(?:19\d{2}|20[0-3]\d)\b", pergunta))
+        p_norm = pergunta.lower()
+        tem_acumulado = bool(
+            re.search(
+                r"\b(acumulad[oa]s?|todos\s+os\s+anos|s[eé]rie\s+hist[oó]rica|hist[oó]rico\s+completo)\b",
+                p_norm,
+            )
+        )
+        p_ascii = _norm(pergunta)
+        ajustados = []
+        for sc, op in zip(scores, ops, strict=True):
+            bonus = 0.0
+            if tem_ano and "ano" in op.parametros:
+                bonus = 0.15
+            elif tem_acumulado and "ano" not in op.parametros:
+                bonus = 0.15
+            elif not tem_ano and not tem_acumulado and "ano" in op.parametros:
+                bonus = 0.08
+            matched_len = max(
+                (
+                    len(mn)
+                    for mn in (_norm(m) for m in op.metricas_suportadas)
+                    if mn and re.search(rf"(?<![a-z0-9]){re.escape(mn)}(?![a-z0-9])", p_ascii)
+                ),
+                default=0,
+            )
+            if matched_len:
+                bonus += 0.10 + 0.004 * min(30, matched_len)
+            ajustados.append(sc + bonus)
+        best_idx = max(range(len(ajustados)), key=ajustados.__getitem__)
+        return ops[best_idx]
+
+
+class _ExtratorGLiNER2Lazy:
+    def __init__(self, modelo_id: str = "fastino/gliner2-multi-v1") -> None:
+        self._modelo_id = modelo_id
+        self._modelo: Any = None
+
+    def extrair(self, pergunta: str, rotulos: list[str]) -> list[SpanExtraido]:
+        from gliner2 import GLiNER2
+
+        if self._modelo is None:
+            self._modelo = GLiNER2.from_pretrained(self._modelo_id, local_files_only=True)
+        res = self._modelo.extract_entities(
+            pergunta, rotulos, threshold=0.30, include_confidence=True, include_spans=True
+        )
+        out: list[SpanExtraido] = []
+        ents_dict = res.get("entities", {}) if isinstance(res, dict) else {}
+        for rot, itens in ents_dict.items():
+            for it in itens:
+                if isinstance(it, dict):
+                    txt = str(it.get("text", ""))
+                    ini = int(it.get("start", max(0, pergunta.find(txt))))
+                    fim = int(it.get("end", ini + len(txt)))
+                    sc = float(it.get("confidence", it.get("score", 0.5)))
+                else:
+                    txt = str(it)
+                    ini = max(0, pergunta.find(txt))
+                    fim = ini + len(txt)
+                    sc = 0.5
+                if txt:
+                    out.append(SpanExtraido(texto=txt, rotulo=str(rot), inicio=ini, fim=fim, score=sc))
+        return out
+
+
+class PlanejadorEncoder:
+    """Planejador zero-shot encoder-only para catálogos declarativos (sem LLM)."""
+
+    def __init__(
+        self,
+        catalogo: Catalogo,
+        *,
+        pareador: PareadorOperacao | None = None,
+        extrator: ExtratorSpans | None = None,
+        modelo_extrator: str = "fastino/gliner2-multi-v1",
+        modelo_embedding: str = "hotchpotch/bekko-embedding-v1-a25m",
+        score_shadow_min: float = 0.35,
+    ) -> None:
+        self.catalogo = catalogo
+        self._pareador: PareadorOperacao = pareador or _PareadorBekkoLazy(modelo_embedding)
+        self._extrator: ExtratorSpans = extrator or _ExtratorGLiNER2Lazy(modelo_extrator)
+        self._score_shadow_min = score_shadow_min
+        self._lock = threading.Lock()
+
+    def planejar(
+        self,
+        pergunta: str,
+        historico: Iterable[dict[str, Any]],
+    ) -> Planejamento:
+        """Seleciona operação, extrai parâmetros literais e valida escopo deterministicamente."""
+        _ = historico  # contrato não herda argumentos implícitos de histórico
+        if not self.catalogo.operacoes:
+            return avaliar_escopo_e_planejar(
+                pergunta, self.catalogo, None, [], [], {}, score_shadow_min=self._score_shadow_min
+            )
+        with self._lock:
+            op = self._pareador.selecionar(pergunta, self.catalogo)
+            if op is None:
+                return avaliar_escopo_e_planejar(
+                    pergunta, self.catalogo, None, [], [], {}, score_shadow_min=self._score_shadow_min
+                )
+            rotulos_slots, mapa = rotulos_para_operacao(op)
+            shadow_vals = list(SHADOW_LABELS_PADRAO.values())
+            spans = self._extrator.extrair(pergunta, rotulos_slots + shadow_vals)
+        spans_slots = [s for s in spans if s.rotulo in mapa]
+        spans_shadow = [s for s in spans if s.rotulo not in mapa]
+        return avaliar_escopo_e_planejar(
+            pergunta,
+            self.catalogo,
+            op,
+            spans_slots,
+            spans_shadow,
+            mapa,
+            score_shadow_min=self._score_shadow_min,
+        )
+
+    def verificar_fora_catalogo(self, pergunta: str) -> tuple[str, ...]:
+        """Guarda leve para distinguir clarificação legítima de variável fora do catálogo."""
+        if not self.catalogo.operacoes:
+            return ()
+        plano = self.planejar(pergunta, [])
+        if plano.acao == "nao_suportado":
+            return tuple(plano.restricoes_nao_mapeadas)
+        return ()

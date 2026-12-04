@@ -1,0 +1,232 @@
+{
+  "controles": [
+    {
+      "aprovado_por_teto": false,
+      "arquivo": "v7/cache_dev_interno.jsonl",
+      "cramers_v": 0.2007898259879081,
+      "inferencia_por_familia": false,
+      "n_linhas": 161,
+      "n_usadas": 161,
+      "origem": "campo_canonical_no_cache",
+      "tabela_decisoes_K5": [
+        [
+          13,
+          7,
+          5,
+          5,
+          6
+        ],
+        [
+          21,
+          27,
+          26,
+          25,
+          26
+        ]
+      ]
+    },
+    {
+      "aprovado_por_teto": false,
+      "arquivo": "v7/cache_dev_calibracao.jsonl",
+      "cramers_v": 0.16666666666666669,
+      "inferencia_por_familia": false,
+      "n_linhas": 150,
+      "n_usadas": 150,
+      "origem": "campo_canonical_no_cache",
+      "tabela_decisoes_K5": [
+        [
+          10,
+          5,
+          5,
+          5,
+          5
+        ],
+        [
+          20,
+          25,
+          25,
+          25,
+          25
+        ]
+      ]
+    },
+    {
+      "arquivo": "v7/cache_dev_cal_limiares.jsonl",
+      "cramers_v": null,
+      "inferencia_por_familia": false,
+      "motivo": "cache sem origem_dado; controle equivalente aparece abaixo via crosscheck por familia",
+      "n_linhas": 100,
+      "n_usadas": 0,
+      "origem": "campo_canonical_ausente_no_cache"
+    },
+    {
+      "aprovado_por_teto": false,
+      "arquivo": "v7/cache_reserva_confirmatoria.jsonl",
+      "cramers_v": 0.1687474796635414,
+      "inferencia_por_familia": false,
+      "n_linhas": 1000,
+      "n_usadas": 1000,
+      "origem": "campo_canonical_no_cache",
+      "tabela_decisoes_K5": [
+        [
+          68,
+          34,
+          34,
+          34,
+          34
+        ],
+        [
+          132,
+          166,
+          166,
+          166,
+          166
+        ]
+      ]
+    },
+    {
+      "aprovado_por_teto": false,
+      "arquivo": "v7/cache_treino.jsonl",
+      "cramers_v": 0.1671873385588294,
+      "inferencia_por_familia": false,
+      "n_linhas": 4000,
+      "n_usadas": 4000,
+      "origem": "campo_canonical_no_cache",
+      "tabela_decisoes_K5": [
+        [
+          268,
+          134,
+          134,
+          134,
+          134
+        ],
+        [
+          532,
+          666,
+          666,
+          666,
+          666
+        ]
+      ]
+    },
+    {
+      "aprovado_por_teto": false,
+      "arquivo": "v7/dev_interno.jsonl",
+      "cramers_v": 0.16666666666666669,
+      "inferencia_por_familia": true,
+      "n_linhas": 150,
+      "n_usadas": 150,
+      "origem": "inferido_por_prefixo_familia",
+      "papel": "crosscheck_only_nao_prova_canonical",
+      "tabela_decisoes_K5": [
+        [
+          10,
+          5,
+          5,
+          5,
+          5
+        ],
+        [
+          20,
+          25,
+          25,
+          25,
+          25
+        ]
+      ]
+    },
+    {
+      "aprovado_por_teto": false,
+      "arquivo": "v7/dev_calibracao.jsonl",
+      "cramers_v": 0.16666666666666669,
+      "inferencia_por_familia": true,
+      "n_linhas": 150,
+      "n_usadas": 150,
+      "origem": "inferido_por_prefixo_familia",
+      "papel": "crosscheck_only_nao_prova_canonical",
+      "tabela_decisoes_K5": [
+        [
+          10,
+          5,
+          5,
+          5,
+          5
+        ],
+        [
+          20,
+          25,
+          25,
+          25,
+          25
+        ]
+      ]
+    },
+    {
+      "aprovado_por_teto": true,
+      "arquivo": "v7/dev_cal_limiares.jsonl",
+      "cramers_v": 0.0,
+      "inferencia_por_familia": true,
+      "n_linhas": 100,
+      "n_usadas": 100,
+      "origem": "inferido_por_prefixo_familia",
+      "papel": "crosscheck_only_nao_prova_canonical",
+      "tabela_decisoes_K5": [
+        [
+          20,
+          20,
+          20,
+          20,
+          20
+        ]
+      ]
+    },
+    {
+      "aprovado_por_teto": false,
+      "arquivo": "v7/reserva_confirmatoria.jsonl",
+      "cramers_v": 0.1687474796635414,
+      "inferencia_por_familia": true,
+      "n_linhas": 1000,
+      "n_usadas": 1000,
+      "origem": "inferido_por_prefixo_familia",
+      "papel": "crosscheck_only_nao_prova_canonical",
+      "tabela_decisoes_K5": [
+        [
+          68,
+          34,
+          34,
+          34,
+          34
+        ],
+        [
+          132,
+          166,
+          166,
+          166,
+          166
+        ]
+      ]
+    }
+  ],
+  "manifestos_publicados": {
+    "manifesto_dev_cal_limiares.json": {
+      "aprovado_publicado": null,
+      "arquivo_nao_reescrito": true,
+      "cramers_v_origem_publicado": null
+    },
+    "manifesto_dev_calibracao.json": {
+      "aprovado_publicado": true,
+      "arquivo_nao_reescrito": true,
+      "cramers_v_origem_publicado": 0.0
+    },
+    "manifesto_dev_interno.json": {
+      "aprovado_publicado": null,
+      "arquivo_nao_reescrito": true,
+      "cramers_v_origem_publicado": null
+    },
+    "manifesto_reserva_confirmatoria.json": {
+      "aprovado_publicado": false,
+      "arquivo_nao_reescrito": true,
+      "cramers_v_origem_publicado": 0.0
+    }
+  }
+}
