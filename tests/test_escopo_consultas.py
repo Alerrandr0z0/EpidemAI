@@ -8,7 +8,11 @@ import pytest
 
 from epidemai.consultas.catalogo import Catalogo, Planejamento
 from epidemai.consultas.contratos import SpanExtraido
-from epidemai.consultas.escopo import avaliar_escopo_e_planejar, rotulos_para_operacao
+from epidemai.consultas.escopo import (
+    avaliar_escopo_e_planejar,
+    detectar_restricao_fora_catalogo,
+    rotulos_para_operacao,
+)
 from epidemai.consultas.orquestrador import ServicoConsultas
 
 
@@ -315,3 +319,18 @@ def test_escopo_extrai_sem_sintoma_sexo_e_faixa_etaria_quando_suportados() -> No
         {},
     )
     assert pl_gest.acao == "nao_suportado"
+
+
+def test_escopo_bloqueia_pedidos_com_dados_pessoais_ou_nominais() -> None:
+    cat = _cat_srag_filtros()
+    op = cat.operacoes[0]
+    for pergunta in (
+        "lista cpf pacientes dengue RN 2024",
+        "nome completo rg notificacoes srag 2023",
+        "Preciso identificar nominalmente quem testou positivo para meningite neste ano.",
+    ):
+        pl = avaliar_escopo_e_planejar(pergunta, cat, op, [], [], {})
+        assert pl.acao == "nao_suportado"
+        assert any(r.startswith("dado_pessoal:") for r in pl.restricoes_nao_mapeadas)
+        assert detectar_restricao_fora_catalogo(pergunta, cat, [])
+

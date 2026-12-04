@@ -67,6 +67,19 @@ _RE_TEMPO_RELATIVO = re.compile(
     flags=re.IGNORECASE,
 )
 
+_RE_DADOS_PESSOAIS = re.compile(
+    r"\b("
+    r"cpf|cnpjs?|rgs?|prontu[áa]ri\w*|cart[ãa]o\s+(?:nacional\s+)?(?:do\s+)?sus|"
+    r"nome\s+completo|nome\s+da\s+m[ãa]e|nomes?\s+e\s+documentos?|"
+    r"identific\w*\s+nominal\w*|nominalmente|dados\s+nominais|"
+    r"individual\s+identificad[oa]|"
+    r"endere[çc]o\s+(?:residencial|completo)|"
+    r"telefone\s+(?:residencial|pessoal|celular)|"
+    r"patrim[ôo]nio\s+(?:banc[áa]rio|familiar)|dados\s+banc[áa]rios"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+
 _RE_NEGACAO_JANELA = re.compile(
     r"(?:^|\s)(?:sem|nao|exceto|fora\s+d[eoa]?|menos|excluindo)"
     r"(?:\s+(?:os?|as?|um|uma|d[eoa]s?))*$"
@@ -440,6 +453,9 @@ def _coletar_restricoes(
                 restricoes.append(f"negacao:{trecho}")
 
     escopo_pos = escopo_positivo_operacao(op)
+    for m in _RE_DADOS_PESSOAIS.finditer(pergunta):
+        if not _coberto_por_escopo_fixo(m.group(0), escopo_pos):
+            restricoes.append(f"dado_pessoal:{m.group(0)}")
     for m in _RE_VARIAVEL_QUANTITATIVA_EXTRA.finditer(pergunta):
         if not _coberto_por_escopo_fixo(m.group(0), escopo_pos):
             restricoes.append(f"variavel_fora_catalogo:{m.group(0)}")
