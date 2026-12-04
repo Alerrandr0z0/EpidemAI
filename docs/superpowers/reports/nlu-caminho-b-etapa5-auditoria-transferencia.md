@@ -95,3 +95,15 @@ não validada), esse subconjunto chegaria no máximo a 34. Outros componentes
 do dev podem conter variáveis elegíveis e não foram contabilizados aqui; não
 se pode inferir um teto para o dev inteiro. A contagem final exige auditoria
 de todos os componentes elegíveis e uma seleção rastreável.
+
+## Fechamento da auditoria e preparação da rodada v2 (2026-12-03/04)
+
+- **Substituições em `dev_b_exec_inedito` (`40/40` variáveis inéditas):** na varredura dos 40 itens gerados em `experiments/nlu_caminho_b/gerar_dados_etapa5.py` contra os `5.260` registros finais de `treino_caminho_b.jsonl` (incluindo os `4.000` itens de `dados_v7`), foram identificados e substituídos 3 itens com exposição/sobreposição prévia: `cb_dev_b_0026` (*renda per capita média* → *taxa de positividade em armadilhas de ovitrampas*), `cb_dev_b_0028` (*profissionais de saúde afastados* → *pacientes com dengue grave com reposição volêmica com albumina*) e `cb_dev_b_0059` (*tempo mediano sintomas coleta sangue*, 83 ocorrências em `v7` → *volume de litros de soro antiofídico distribuído*).
+- **Hashes auditados (`experiments/nlu_caminho_b/dados_etapa5/`):**
+  - `dev_transferencia_b.jsonl` (`n=150`): SHA-256 `edd1e42afed367fc87cf95b1fea66922c5aaac134316da5459f8640f3b6226fa`.
+  - `treino_caminho_b.jsonl` (`n=5.260`, sendo `4.000` base + `1.000` adicionais + `260` dose v2): SHA-256 `bf415f60c53b6cf49c57d3c84996d297c66feadeab48aa88f53bbfa2f627fbe4`.
+  - Disjunção exata (`treino`, `dev_b`, `benchmark_180`, `v7_dev`, `v7_cal`, `eval_cross`) = `0`; `dev_b_vs_benchmark_180_sim88 = 0`; `treino_dose_v2_vs_dev_b_sim85 = 0`; `dose_v2` vs `benchmark_180` (`sim >= 0.80`) = `0`; `preflight_dados.verificar_dados` = `[]`.
+- **Não saturação do controle e referência `v1` no `dev_transferencia_b` auditado:**
+  - `d3_controle` (CPU): `cadeia_exata = 58,67%`, `spans_f1 = 88,17%`, `arestas_f1 = 22,22%`, `executar = 55,0%`, `R1 = 22,50%` (`9/40`).
+  - `v1` (`data/models/nlu-caminho-b-v1`, CPU): `cadeia_exata = 84,00%`, `spans_f1 = 90,27%`, `arestas_f1 = 66,67%`, `executar = 90,0%`, `R1 = 5,00%` (`2/40`).
+- **Pacote v2 validado para GPU (`empacotar_etapa5.py`):** gerado com sucesso (SHA-256 `d4e89267e7887d00f5fb299451916b52398142201417a4860073092c20f6ec49`), mantendo o foco da rodada `v2` no avanço de multi-componentes (`Arestas F1`), contrastes implícitos (`executar` sem agravo e booleanos sem UF/ano) e PII temporal (`nao_respondível`).

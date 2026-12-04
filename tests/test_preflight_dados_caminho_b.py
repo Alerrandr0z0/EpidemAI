@@ -168,7 +168,7 @@ def test_dose_v2_especificacao_completa_e_disjuncao():
     )
 
     dose_v2 = _gerar_dose_v2()
-    assert len(dose_v2) == 160
+    assert len(dose_v2) == 260
     assert all(item.id.startswith("cb_trn2_") and item.familia_id.startswith("trn2_") for item in dose_v2)
     textos_norm = [_norm(item.entrada.pergunta) for item in dose_v2]
     assert len(textos_norm) == len(set(textos_norm))
@@ -185,7 +185,17 @@ def test_dose_v2_especificacao_completa_e_disjuncao():
                 assert not re.search(r"\b20\d{2}\b", comp.trecho.texto)
 
     contr = [item for item in dose_v2 if item.familia_id.startswith("trn2_contr_")]
-    assert len(contr) == 40
+    assert len(contr) == 50
+    pii_temp = [item for item in dose_v2 if item.familia_id == "trn2_nr_pii_temporal"]
+    assert len(pii_temp) == 40
+    assert all(item.componentes[0].decisao == "nao_respondível" for item in pii_temp)
+    assert all(
+        re.search(r"\b20\d{2}\b", item.entrada.pergunta) or "neste ano" in item.entrada.pergunta
+        for item in pii_temp
+    )
+    clar_sem_agravo = [item for item in dose_v2 if item.familia_id == "trn2_clar_sem_agravo"]
+    assert len(clar_sem_agravo) == 20
+    assert all(not re.search(r"\b20\d{2}\b", item.entrada.pergunta) for item in clar_sem_agravo)
     termos_dev_inedito = ("homens e mulheres", "hemólise", "apgar", "cesáreo", "mortalidade infantil", "mortalidade materna", "baixo peso")
     for item in contr:
         if item.componentes[0].decisao == "executar":

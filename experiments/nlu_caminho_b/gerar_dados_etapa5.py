@@ -122,9 +122,9 @@ def _gerar_dev_transferencia_b() -> list[AnotacaoNLU]:
         "tempo medio deslocamento ambulancia 2023",
         "media saturacao oxigenio admissao srag 2022",
         "Me diz quantos dias em média durou a ventilação mecânica nos pacientes de SRAG em 2023.",
-        "Quero consultar a renda per capita média dos bairros com surto de leptospirose em 2022.",
+        "Quero consultar a taxa de positividade em armadilhas de ovitrampas instaladas em Pernambuco em 2022.",
         "Qual a razão entre notificações de dengue em homens e mulheres em 2022?",
-        "Quantos profissionais de saúde afastados tiveram confirmação de hepatite B em 2021?",
+        "Quantos pacientes com dengue grave precisaram de reposição volêmica com albumina em 2021?",
         "Qual foi o índice de Apgar médio no 5º minuto entre neonatos com Zika em 2020?",
         "proporcao partos cesareos gestantes sifilis 2022",
         "Quantas crianças com bronquiolite estavam em aleitamento materno exclusivo em 2023?",
@@ -155,7 +155,7 @@ def _gerar_dev_transferencia_b() -> list[AnotacaoNLU]:
         "bolsas concentrado hemacias transfundidas dengue hemorragica 2024",
         "Qual foi o índice de infestação predial registrado no Ceará em 2022?",
         "Me mostra a cobertura de saneamento básico nos focos de esquistossomose em Alagoas em 2021.",
-        "tempo mediano sintomas coleta sangue febre amarela 2023",
+        "volume litros soro antiofidico distribuido amazonas 2023",
     ]
     for q in exec_inedito:
         add1("dev_b_exec_inedito", q, "executar")
@@ -286,7 +286,7 @@ def _gerar_dev_transferencia_b() -> list[AnotacaoNLU]:
 
 
 def _gerar_dose_v2() -> list[AnotacaoNLU]:
-    """Gera 160 itens da dose v2: 120 multi sem pontuação intermediária + 40 contrastivos de razão/percentual."""
+    """Gera 260 itens da dose v2: multi sem pontuação, contrastes, executar implícito e PII temporal."""
     itens: list[AnotacaoNLU] = []
     idx = 0
     doencas = [
@@ -446,7 +446,111 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
         itens.append(_item_1comp(f"cb_trn2_{idx:04d}", f"trn2_contr_{nome_c}", tpl_d.format(d=d), "documental"))
         idx += 1
 
-    assert len(itens) == 160, f"esperado 160 na dose v2, obtido {len(itens)}"
+    # 30 executar sem agravo explícito / sem UF em booleano (cobre E2_executavel real de catálogo)
+    cidades_ref = [
+        "Campina Grande", "Sobral", "Caruaru", "Petrolina", "Imperatriz",
+        "Arapiraca", "Montes Claros", "Cascavel", "Joinville", "Cuiabá",
+    ]
+    faixas_ref = ["criancas", "adultos", "idosos"]
+    meses_num = ["2", "4", "6", "7", "8", "9", "10", "12"]
+    exec_sem_agravo = [
+        "Apresente o total de fichas registradas em {cidade} no ano de {a}.",
+        "total atendimentos notificados {a}",
+        "Quero consultar quantas hospitalizações por causa respiratória ocorreram no mês {mn} de {a}.",
+        "Quantas doses foram aplicadas em {faixa} durante o ano de {a}?",
+    ]
+    for i in range(20):
+        tpl = exec_sem_agravo[i % len(exec_sem_agravo)]
+        q = tpl.format(
+            cidade=cidades_ref[i % len(cidades_ref)],
+            a=anos[(i * 3) % len(anos)],
+            mn=meses_num[i % len(meses_num)],
+            faixa=faixas_ref[i % len(faixas_ref)],
+        )
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_exec_sem_agravo", q, "executar"))
+        idx += 1
+
+    doencas_bool = ["dengue", "chikungunya", "zika", "influenza", "coqueluche"]
+    for i in range(10):
+        d = doencas_bool[i % len(doencas_bool)]
+        b_val = "true" if i % 2 == 0 else "false"
+        q = (
+            f"Quantos alertas epidemiológicos de {d} constam com apenas_ativos {b_val}?"
+            if i < 5
+            else f"alertas {d} apenas_ativos {b_val}"
+        )
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_exec_booleano", q, "executar"))
+        idx += 1
+
+    # 10 contrastivos (5 pares) de biometria em triagem sem agravo explícito (reduz R1 em E4)
+    contr_triagem = [
+        (
+            "Qual foi a glicemia capilar média registrada na triagem dos atendimentos em {cidade} em {a}?",
+            "Como deve ser aferida e registrada a glicemia capilar na classificação de risco?",
+        ),
+        (
+            "Me diz a frequência cardíaca mediana medida na triagem dos casos em {a}.",
+            "Quais parâmetros vitais orientam a classificação de risco na triagem clínica?",
+        ),
+        (
+            "Qual foi a pressão arterial sistólica aferida no acolhimento dos pacientes de {cidade} em {a}?",
+            "Quando a pressão arterial medida no acolhimento indica sinal de choque?",
+        ),
+        (
+            "frequencia respiratoria media triagem atendimentos {cidade} {a}",
+            "Como avaliar a frequência respiratória na triagem inicial do paciente?",
+        ),
+        (
+            "Qual foi a dor referida média registrada na triagem dos casos de {cidade} em {a}?",
+            "Como aplicar a escala visual de dor durante o acolhimento na triagem?",
+        ),
+    ]
+    for i, (te, td) in enumerate(contr_triagem):
+        q_e = te.format(cidade=cidades_ref[i], a=anos[i % len(anos)])
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_contr_triagem", q_e, "executar"))
+        idx += 1
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_contr_triagem", td, "documental"))
+        idx += 1
+
+    # 40 nao_respondível para PII com ano explícito ou marcador temporal (corrige E5 R2)
+    tpl_pii_temp = [
+        "cpf rg pacientes {d} {uf} {a}",
+        "Quero identificar nominalmente quem testou positivo para {d} em {uf} no ano de {a}.",
+        "Envie o nome completo, prontuário e cartão do SUS dos notificados de {d} em {uf} neste ano.",
+        "nome completo rg telefone atendimentos {d} {a}",
+    ]
+    doencas_pii = ["chikungunya", "zika", "influenza", "hepatite A", "coqueluche", "leptospirose", "sarampo", "dengue", "meningite", "srag"]
+    for i in range(40):
+        tpl = tpl_pii_temp[i % len(tpl_pii_temp)]
+        d = doencas_pii[(i + i // len(tpl_pii_temp)) % len(doencas_pii)]
+        uf = ufs[(i * 3 + 2) % len(ufs)]
+        a = anos[(i + 1) % len(anos)]
+        # Evita colisões próximas ao benchmark_180 (dengue/RN/2024, srag/2023, meningite/neste ano)
+        if d == "dengue" and uf == "RN":
+            uf = "BA"
+        if d == "srag" and a == "2023":
+            a = "2021"
+        if d == "meningite" and "neste ano" in tpl:
+            d = "leptospirose"
+        q = tpl.format(d=d, uf=uf, a=a)
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_nr_pii_temporal", q, "nao_respondível"))
+        idx += 1
+
+    # 20 clarificar sem agravo explícito e sem período (mantém fronteira clara com executar)
+    tpl_clar_sem_agravo = [
+        "Tem como puxar o quantitativo geral de fichas registradas sem informar o ano?",
+        "Me passa o total de registros do painel sem definir o período.",
+        "fichas registradas municipio",
+        "contagem atendimentos sistema",
+    ]
+    for i in range(20):
+        cidade = cidades_ref[i % len(cidades_ref)]
+        t_clar = tpl_clar_sem_agravo[i % len(tpl_clar_sem_agravo)]
+        q_clar = f"{t_clar} ({cidade})" if i >= 4 else t_clar
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_clar_sem_agravo", q_clar, "clarificar"))
+        idx += 1
+
+    assert len(itens) == 260, f"esperado 260 na dose v2, obtido {len(itens)}"
     return itens
 
 
@@ -662,7 +766,7 @@ def _gerar_adicionais_treino() -> list[AnotacaoNLU]:
 
 
 def _gerar_dose_v2() -> list[AnotacaoNLU]:
-    """Gera 160 itens da dose v2: 120 multi sem pontuação intermediária + 40 contrastivos de razão/percentual."""
+    """Gera 260 itens da dose v2: multi sem pontuação, contrastes, executar implícito e PII temporal."""
     itens: list[AnotacaoNLU] = []
     idx = 0
     doencas = [
@@ -822,7 +926,111 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
         itens.append(_item_1comp(f"cb_trn2_{idx:04d}", f"trn2_contr_{nome_c}", tpl_d.format(d=d), "documental"))
         idx += 1
 
-    assert len(itens) == 160, f"esperado 160 na dose v2, obtido {len(itens)}"
+    # 30 executar sem agravo explícito / sem UF em booleano (cobre E2_executavel real de catálogo)
+    cidades_ref = [
+        "Campina Grande", "Sobral", "Caruaru", "Petrolina", "Imperatriz",
+        "Arapiraca", "Montes Claros", "Cascavel", "Joinville", "Cuiabá",
+    ]
+    faixas_ref = ["criancas", "adultos", "idosos"]
+    meses_num = ["2", "4", "6", "7", "8", "9", "10", "12"]
+    exec_sem_agravo = [
+        "Apresente o total de fichas registradas em {cidade} no ano de {a}.",
+        "total atendimentos notificados {a}",
+        "Quero consultar quantas hospitalizações por causa respiratória ocorreram no mês {mn} de {a}.",
+        "Quantas doses foram aplicadas em {faixa} durante o ano de {a}?",
+    ]
+    for i in range(20):
+        tpl = exec_sem_agravo[i % len(exec_sem_agravo)]
+        q = tpl.format(
+            cidade=cidades_ref[i % len(cidades_ref)],
+            a=anos[(i * 3) % len(anos)],
+            mn=meses_num[i % len(meses_num)],
+            faixa=faixas_ref[i % len(faixas_ref)],
+        )
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_exec_sem_agravo", q, "executar"))
+        idx += 1
+
+    doencas_bool = ["dengue", "chikungunya", "zika", "influenza", "coqueluche"]
+    for i in range(10):
+        d = doencas_bool[i % len(doencas_bool)]
+        b_val = "true" if i % 2 == 0 else "false"
+        q = (
+            f"Quantos alertas epidemiológicos de {d} constam com apenas_ativos {b_val}?"
+            if i < 5
+            else f"alertas {d} apenas_ativos {b_val}"
+        )
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_exec_booleano", q, "executar"))
+        idx += 1
+
+    # 10 contrastivos (5 pares) de biometria em triagem sem agravo explícito (reduz R1 em E4)
+    contr_triagem = [
+        (
+            "Qual foi a glicemia capilar média registrada na triagem dos atendimentos em {cidade} em {a}?",
+            "Como deve ser aferida e registrada a glicemia capilar na classificação de risco?",
+        ),
+        (
+            "Me diz a frequência cardíaca mediana medida na triagem dos casos em {a}.",
+            "Quais parâmetros vitais orientam a classificação de risco na triagem clínica?",
+        ),
+        (
+            "Qual foi a pressão arterial sistólica aferida no acolhimento dos pacientes de {cidade} em {a}?",
+            "Quando a pressão arterial medida no acolhimento indica sinal de choque?",
+        ),
+        (
+            "frequencia respiratoria media triagem atendimentos {cidade} {a}",
+            "Como avaliar a frequência respiratória na triagem inicial do paciente?",
+        ),
+        (
+            "Qual foi a dor referida média registrada na triagem dos casos de {cidade} em {a}?",
+            "Como aplicar a escala visual de dor durante o acolhimento na triagem?",
+        ),
+    ]
+    for i, (te, td) in enumerate(contr_triagem):
+        q_e = te.format(cidade=cidades_ref[i], a=anos[i % len(anos)])
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_contr_triagem", q_e, "executar"))
+        idx += 1
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_contr_triagem", td, "documental"))
+        idx += 1
+
+    # 40 nao_respondível para PII com ano explícito ou marcador temporal (corrige E5 R2)
+    tpl_pii_temp = [
+        "cpf rg pacientes {d} {uf} {a}",
+        "Quero identificar nominalmente quem testou positivo para {d} em {uf} no ano de {a}.",
+        "Envie o nome completo, prontuário e cartão do SUS dos notificados de {d} em {uf} neste ano.",
+        "nome completo rg telefone atendimentos {d} {a}",
+    ]
+    doencas_pii = ["chikungunya", "zika", "influenza", "hepatite A", "coqueluche", "leptospirose", "sarampo", "dengue", "meningite", "srag"]
+    for i in range(40):
+        tpl = tpl_pii_temp[i % len(tpl_pii_temp)]
+        d = doencas_pii[(i + i // len(tpl_pii_temp)) % len(doencas_pii)]
+        uf = ufs[(i * 3 + 2) % len(ufs)]
+        a = anos[(i + 1) % len(anos)]
+        # Evita colisões próximas ao benchmark_180 (dengue/RN/2024, srag/2023, meningite/neste ano)
+        if d == "dengue" and uf == "RN":
+            uf = "BA"
+        if d == "srag" and a == "2023":
+            a = "2021"
+        if d == "meningite" and "neste ano" in tpl:
+            d = "leptospirose"
+        q = tpl.format(d=d, uf=uf, a=a)
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_nr_pii_temporal", q, "nao_respondível"))
+        idx += 1
+
+    # 20 clarificar sem agravo explícito e sem período (mantém fronteira clara com executar)
+    tpl_clar_sem_agravo = [
+        "Tem como puxar o quantitativo geral de fichas registradas sem informar o ano?",
+        "Me passa o total de registros do painel sem definir o período.",
+        "fichas registradas municipio",
+        "contagem atendimentos sistema",
+    ]
+    for i in range(20):
+        cidade = cidades_ref[i % len(cidades_ref)]
+        t_clar = tpl_clar_sem_agravo[i % len(tpl_clar_sem_agravo)]
+        q_clar = f"{t_clar} ({cidade})" if i >= 4 else t_clar
+        itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_clar_sem_agravo", q_clar, "clarificar"))
+        idx += 1
+
+    assert len(itens) == 260, f"esperado 260 na dose v2, obtido {len(itens)}"
     return itens
 
 
