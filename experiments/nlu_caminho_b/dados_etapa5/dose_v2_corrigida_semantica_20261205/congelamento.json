@@ -1,0 +1,29 @@
+{
+  "status": "CONGELADO_PARA_AVALIACAO; NAO_AUTORIZA_TREINO",
+  "source_path": "experiments/nlu_caminho_b/dados_etapa5/treino_caminho_b.jsonl",
+  "source_sha256": "bf415f60c53b6cf49c57d3c84996d297c66feadeab48aa88f53bbfa2f627fbe4",
+  "source_items": 5260,
+  "base_items_preserved": 5000,
+  "dose_before": 260,
+  "dose_after": 250,
+  "removed_ids": [
+    "cb_trn2_0040",
+    "cb_trn2_0041",
+    "cb_trn2_0042",
+    "cb_trn2_0043",
+    "cb_trn2_0044",
+    "cb_trn2_0045",
+    "cb_trn2_0046",
+    "cb_trn2_0047",
+    "cb_trn2_0048",
+    "cb_trn2_0049"
+  ],
+  "reconciliation_sha256": "48cd724af97a916537f30283611db9ee6ceb14ba65c5dc58d2cbc2f7f4cead5a",
+  "dose_sha256": "c3d0cb975d7a1c76335075c1790a8d30942d137ef321df846a829f22709b37a2",
+  "training_sha256": "9c1cde33c20eec0e80ef2d70defa3351b40f56163dfed03676e152d34a2a13ab",
+  "review_tasks": [
+    "a298738f-3646-4744-a03b-e1302c606dc6",
+    "9065c029-e144-41f2-8c42-c642809a365e"
+  ],
+  "limitations": "sem_equivalente_encontrado nao prova novidade; sobreposicoes parciais permanecem; revisao textual por um juiz nao valida rotulos, disjuncao ampla, disponibilidade operacional ou ganho de modelo"
+}
