@@ -206,3 +206,19 @@ def test_dose_v2_especificacao_completa_e_disjuncao():
     for q_v2 in textos_norm:
         for q_dev in dev_norm:
             assert SequenceMatcher(None, q_v2, q_dev).ratio() < 0.85
+
+
+def test_dose_v2_novos_moldes_evitem_ambiguidades_e_pistas_artificiais():
+    from experiments.nlu_caminho_b.gerar_dados_etapa5 import _gerar_dose_v2
+
+    itens = _gerar_dose_v2()
+    por_id = {item.id: item for item in itens}
+    assert "média" in por_id["cb_trn2_0194"].entrada.pergunta
+    executaveis = [x.entrada.pergunta.lower() for x in itens if x.familia_id == "trn2_exec_sem_agravo"]
+    assert all("total de fichas registradas" not in q and "total atendimentos notificados" not in q for q in executaveis)
+    assert all("doses foram aplicadas" not in q for q in executaveis)
+    booleanos = [x.entrada.pergunta.lower() for x in itens if x.familia_id == "trn2_exec_booleano"]
+    assert any("somente ativos" in q for q in booleanos)
+    assert any("incluindo inativos" in q for q in booleanos)
+    clarificar = [x.entrada.pergunta.lower() for x in itens if x.familia_id == "trn2_clar_sem_agravo"]
+    assert all("(" not in q and "sem informar o ano" not in q and "sem definir o período" not in q for q in clarificar)

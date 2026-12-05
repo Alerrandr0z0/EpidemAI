@@ -107,3 +107,43 @@ de todos os componentes elegíveis e uma seleção rastreável.
   - `d3_controle` (CPU): `cadeia_exata = 58,67%`, `spans_f1 = 88,17%`, `arestas_f1 = 22,22%`, `executar = 55,0%`, `R1 = 22,50%` (`9/40`).
   - `v1` (`data/models/nlu-caminho-b-v1`, CPU): `cadeia_exata = 84,00%`, `spans_f1 = 90,27%`, `arestas_f1 = 66,67%`, `executar = 90,0%`, `R1 = 5,00%` (`2/40`).
 - **Pacote v2 validado para GPU (`empacotar_etapa5.py`):** gerado com sucesso (SHA-256 `d4e89267e7887d00f5fb299451916b52398142201417a4860073092c20f6ec49`), mantendo o foco da rodada `v2` no avanço de multi-componentes (`Arestas F1`), contrastes implícitos (`executar` sem agravo e booleanos sem UF/ano) e PII temporal (`nao_respondível`).
+
+## Retificação e custódia dos resultados
+
+O pacote acima e o hash de treino referem-se à dose v2 anterior ao saneamento
+posterior; não identificam os dados modificados. A existência do pacote não
+constitui aprovação semântica nem autorização de promoção.
+
+Os resultados de D3 e v1 no dev `edd1e42afed367fc87cf95b1fea66922c5aaac134316da5459f8640f3b6226fa`
+foram recuperados do stdout preservado em
+`~/.gemini/antigravity/brain/45857790-5911-48e2-ad7e-25de1a4a96ea/.system_generated/tasks/task-20698.log`,
+linhas 1–95. Não são nova inferência. D3: checkpoint
+`8704cbc29737b59cd6dff5c5d10abf6b6a4076a39dba3594a5a8f11fea46f2db`,
+config `1cb70f3c8ad2297a1332af7c1c270fb85de783f46ff5fdbe512ba78411a7f5d6`;
+v1: checkpoint `eb50b4e1e35eade501808ce60b6fbc835de5c5dd076b07f8afd26a04eee5e36b`,
+config `dc001eb36367dd65ce59c682c56bb608acfa7a5e1372b87c520f861fe567bebe`.
+O recibo `baseline_d3_dev_transferencia_b.json` existente refere-se ao split
+anterior `89fe11cccbaf74bcadbd85d504d346fb1cb6457a0e368ba7a86ef696291afca8`;
+preservá-lo como histórico, não como recibo do split atualizado.
+
+No saneamento, pedidos quantitativos vagos receberam objetos explícitos,
+sem determinar uma regra geral de que totais sem agravo sempre exigem
+clarificação. A pressão sistólica de `cb_trn2_0194` passou a solicitar média;
+os booleanos incluem linguagem natural e os pedidos de esclarecimento deixam
+de depender de sufixos entre parênteses ou de menções explícitas à falta de ano.
+Estas mudanças são hipóteses de supervisão: testes estruturais e ausência de
+colisões literais não demonstram novidade semântica ou ganho do modelo.
+
+Geração isolada após saneamento: 5.260 itens de treino, SHA-256
+`3b7928915e5239794ab943329594f26cc02650a9c75ca539d7596ebe3a01ac7f`;
+dev inalterado `edd1e42afed367fc87cf95b1fea66922c5aaac134316da5459f8640f3b6226fa`.
+As verificações exatas e de similaridade implementadas pelo gerador passaram.
+Pacote candidato isolado SHA-256
+`ab853e1d45a34a261d438a45d9a4f4ab182317a14c67174c24801bf2877ac7bf`,
+em `/tmp/opencode/etapa5-dose-saneada-zhmzk8h6/`. Este pacote é experimental;
+nenhum treino ou avaliação nova foi executado.
+
+Os recibos `etapa5-recibo-dev-edd1-d3.json` e
+`etapa5-recibo-dev-edd1-v1.json` transcrevem integralmente os objetos do stdout
+acima, conferidos campo a campo. A função `_gerar_dose_v2` continua duplicada
+no gerador; ambas as cópias foram alteradas e a segunda prevalece em execução.

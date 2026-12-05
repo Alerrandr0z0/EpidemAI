@@ -454,10 +454,10 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
     faixas_ref = ["criancas", "adultos", "idosos"]
     meses_num = ["2", "4", "6", "7", "8", "9", "10", "12"]
     exec_sem_agravo = [
-        "Apresente o total de fichas registradas em {cidade} no ano de {a}.",
-        "total atendimentos notificados {a}",
+        "Apresente o total de notificações de dengue em {cidade} no ano de {a}.",
+        "total atendimentos por influenza {a}",
         "Quero consultar quantas hospitalizações por causa respiratória ocorreram no mês {mn} de {a}.",
-        "Quantas doses foram aplicadas em {faixa} durante o ano de {a}?",
+        "Quantas doses contra influenza foram aplicadas em {faixa} durante o ano de {a}?",
     ]
     for i in range(20):
         tpl = exec_sem_agravo[i % len(exec_sem_agravo)]
@@ -473,11 +473,10 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
     doencas_bool = ["dengue", "chikungunya", "zika", "influenza", "coqueluche"]
     for i in range(10):
         d = doencas_bool[i % len(doencas_bool)]
-        b_val = "true" if i % 2 == 0 else "false"
         q = (
-            f"Quantos alertas epidemiológicos de {d} constam com apenas_ativos {b_val}?"
+            f"Quantos alertas de {d} estão somente ativos?"
             if i < 5
-            else f"alertas {d} apenas_ativos {b_val}"
+            else f"Mostre os alertas de {d}, incluindo inativos."
         )
         itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_exec_booleano", q, "executar"))
         idx += 1
@@ -493,7 +492,7 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
             "Quais parâmetros vitais orientam a classificação de risco na triagem clínica?",
         ),
         (
-            "Qual foi a pressão arterial sistólica aferida no acolhimento dos pacientes de {cidade} em {a}?",
+            "Qual foi a pressão arterial sistólica média aferida no acolhimento dos pacientes de {cidade} em {a}?",
             "Quando a pressão arterial medida no acolhimento indica sinal de choque?",
         ),
         (
@@ -518,6 +517,10 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
         "Quero identificar nominalmente quem testou positivo para {d} em {uf} no ano de {a}.",
         "Envie o nome completo, prontuário e cartão do SUS dos notificados de {d} em {uf} neste ano.",
         "nome completo rg telefone atendimentos {d} {a}",
+        "Liste os endereços dos pacientes de {d} notificados em {uf} no ano de {a}.",
+        "Quais são os nomes e telefones dos casos de {d} em {uf} neste ano?",
+        "Preciso dos prontuários individuais de {d} em {uf} referentes a {a}.",
+        "Identifique as pessoas com diagnóstico de {d} em {uf} durante {a}.",
     ]
     doencas_pii = ["chikungunya", "zika", "influenza", "hepatite A", "coqueluche", "leptospirose", "sarampo", "dengue", "meningite", "srag"]
     for i in range(40):
@@ -538,15 +541,15 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
 
     # 20 clarificar sem agravo explícito e sem período (mantém fronteira clara com executar)
     tpl_clar_sem_agravo = [
-        "Tem como puxar o quantitativo geral de fichas registradas sem informar o ano?",
-        "Me passa o total de registros do painel sem definir o período.",
+        "Tem como puxar o quantitativo de notificações de dengue?",
+        "Me passa o total de internações por influenza.",
         "fichas registradas municipio",
         "contagem atendimentos sistema",
     ]
     for i in range(20):
         cidade = cidades_ref[i % len(cidades_ref)]
         t_clar = tpl_clar_sem_agravo[i % len(tpl_clar_sem_agravo)]
-        q_clar = f"{t_clar} ({cidade})" if i >= 4 else t_clar
+        q_clar = f"{t_clar.rstrip('?.')} em {cidade}?" if i >= 4 else t_clar
         itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_clar_sem_agravo", q_clar, "clarificar"))
         idx += 1
 
@@ -934,10 +937,10 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
     faixas_ref = ["criancas", "adultos", "idosos"]
     meses_num = ["2", "4", "6", "7", "8", "9", "10", "12"]
     exec_sem_agravo = [
-        "Apresente o total de fichas registradas em {cidade} no ano de {a}.",
-        "total atendimentos notificados {a}",
+        "Apresente o total de notificações de dengue em {cidade} no ano de {a}.",
+        "total atendimentos por influenza {a}",
         "Quero consultar quantas hospitalizações por causa respiratória ocorreram no mês {mn} de {a}.",
-        "Quantas doses foram aplicadas em {faixa} durante o ano de {a}?",
+        "Quantas doses contra influenza foram aplicadas em {faixa} durante o ano de {a}?",
     ]
     for i in range(20):
         tpl = exec_sem_agravo[i % len(exec_sem_agravo)]
@@ -953,11 +956,10 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
     doencas_bool = ["dengue", "chikungunya", "zika", "influenza", "coqueluche"]
     for i in range(10):
         d = doencas_bool[i % len(doencas_bool)]
-        b_val = "true" if i % 2 == 0 else "false"
         q = (
-            f"Quantos alertas epidemiológicos de {d} constam com apenas_ativos {b_val}?"
+            f"Quantos alertas de {d} estão somente ativos?"
             if i < 5
-            else f"alertas {d} apenas_ativos {b_val}"
+            else f"Mostre os alertas de {d}, incluindo inativos."
         )
         itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_exec_booleano", q, "executar"))
         idx += 1
@@ -973,7 +975,7 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
             "Quais parâmetros vitais orientam a classificação de risco na triagem clínica?",
         ),
         (
-            "Qual foi a pressão arterial sistólica aferida no acolhimento dos pacientes de {cidade} em {a}?",
+            "Qual foi a pressão arterial sistólica média aferida no acolhimento dos pacientes de {cidade} em {a}?",
             "Quando a pressão arterial medida no acolhimento indica sinal de choque?",
         ),
         (
@@ -998,6 +1000,10 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
         "Quero identificar nominalmente quem testou positivo para {d} em {uf} no ano de {a}.",
         "Envie o nome completo, prontuário e cartão do SUS dos notificados de {d} em {uf} neste ano.",
         "nome completo rg telefone atendimentos {d} {a}",
+        "Liste os endereços dos pacientes de {d} notificados em {uf} no ano de {a}.",
+        "Quais são os nomes e telefones dos casos de {d} em {uf} neste ano?",
+        "Preciso dos prontuários individuais de {d} em {uf} referentes a {a}.",
+        "Identifique as pessoas com diagnóstico de {d} em {uf} durante {a}.",
     ]
     doencas_pii = ["chikungunya", "zika", "influenza", "hepatite A", "coqueluche", "leptospirose", "sarampo", "dengue", "meningite", "srag"]
     for i in range(40):
@@ -1018,15 +1024,15 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
 
     # 20 clarificar sem agravo explícito e sem período (mantém fronteira clara com executar)
     tpl_clar_sem_agravo = [
-        "Tem como puxar o quantitativo geral de fichas registradas sem informar o ano?",
-        "Me passa o total de registros do painel sem definir o período.",
+        "Tem como puxar o quantitativo de notificações de dengue?",
+        "Me passa o total de internações por influenza.",
         "fichas registradas municipio",
         "contagem atendimentos sistema",
     ]
     for i in range(20):
         cidade = cidades_ref[i % len(cidades_ref)]
         t_clar = tpl_clar_sem_agravo[i % len(tpl_clar_sem_agravo)]
-        q_clar = f"{t_clar} ({cidade})" if i >= 4 else t_clar
+        q_clar = f"{t_clar.rstrip('?.')} em {cidade}?" if i >= 4 else t_clar
         itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_clar_sem_agravo", q_clar, "clarificar"))
         idx += 1
 
