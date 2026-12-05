@@ -473,11 +473,12 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
     doencas_bool = ["dengue", "chikungunya", "zika", "influenza", "coqueluche"]
     for i in range(10):
         d = doencas_bool[i % len(doencas_bool)]
-        q = (
-            f"Quantos alertas de {d} estão somente ativos?"
-            if i < 5
-            else f"Mostre os alertas de {d}, incluindo inativos."
-        )
+        if i < 2:
+            q = f"alertas {d} apenas_ativos {'true' if i == 0 else 'false'}"
+        elif i < 6:
+            q = f"Quantos alertas de {d} estão somente ativos?"
+        else:
+            q = f"Mostre os alertas de {d}, incluindo inativos."
         itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_exec_booleano", q, "executar"))
         idx += 1
 
@@ -956,11 +957,12 @@ def _gerar_dose_v2() -> list[AnotacaoNLU]:
     doencas_bool = ["dengue", "chikungunya", "zika", "influenza", "coqueluche"]
     for i in range(10):
         d = doencas_bool[i % len(doencas_bool)]
-        q = (
-            f"Quantos alertas de {d} estão somente ativos?"
-            if i < 5
-            else f"Mostre os alertas de {d}, incluindo inativos."
-        )
+        if i < 2:
+            q = f"alertas {d} apenas_ativos {'true' if i == 0 else 'false'}"
+        elif i < 6:
+            q = f"Quantos alertas de {d} estão somente ativos?"
+        else:
+            q = f"Mostre os alertas de {d}, incluindo inativos."
         itens.append(_item_1comp(f"cb_trn2_{idx:04d}", "trn2_exec_booleano", q, "executar"))
         idx += 1
 

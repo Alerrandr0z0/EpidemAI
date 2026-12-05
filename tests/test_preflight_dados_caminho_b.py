@@ -220,5 +220,7 @@ def test_dose_v2_novos_moldes_evitem_ambiguidades_e_pistas_artificiais():
     booleanos = [x.entrada.pergunta.lower() for x in itens if x.familia_id == "trn2_exec_booleano"]
     assert any("somente ativos" in q for q in booleanos)
     assert any("incluindo inativos" in q for q in booleanos)
+    assert any("apenas_ativos true" in q for q in booleanos)
+    assert any("apenas_ativos false" in q for q in booleanos)
     clarificar = [x.entrada.pergunta.lower() for x in itens if x.familia_id == "trn2_clar_sem_agravo"]
     assert all("(" not in q and "sem informar o ano" not in q and "sem definir o período" not in q for q in clarificar)

@@ -147,3 +147,12 @@ Os recibos `etapa5-recibo-dev-edd1-d3.json` e
 `etapa5-recibo-dev-edd1-v1.json` transcrevem integralmente os objetos do stdout
 acima, conferidos campo a campo. A função `_gerar_dose_v2` continua duplicada
 no gerador; ambas as cópias foram alteradas e a segunda prevalece em execução.
+
+Na revisão seguinte, os dez booleanos passaram a incluir duas formas técnicas
+(`apenas_ativos true` e `false`) e oito naturais; `incluindo inativos` não é
+tratado como sinônimo de `somente inativos`. Geração isolada: treino com
+SHA-256 `37894766eb132fc9adf2b92ae150c1777ac265737dbe06d60dee4ad27ec645e7`,
+dev inalterado e verificações de colisão do gerador aprovadas. Pacote
+experimental em `/tmp/opencode/etapa5-dose-mista-s7hrqjv_/pacote_candidata.zip`,
+SHA-256 `f078540d4f082ddf75a5e1ee003a6d127dbc86e4d0776d656b39de50eaacbe21`.
+Esse pacote substitui o anterior somente para esta avaliação; não houve treino.
