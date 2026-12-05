@@ -168,15 +168,16 @@ def test_dose_v2_especificacao_completa_e_disjuncao():
     )
 
     dose_v2 = _gerar_dose_v2()
-    assert len(dose_v2) == 260
+    assert len(dose_v2) == 250
     assert all(item.id.startswith("cb_trn2_") and item.familia_id.startswith("trn2_") for item in dose_v2)
     textos_norm = [_norm(item.entrada.pergunta) for item in dose_v2]
     assert len(textos_norm) == len(set(textos_norm))
 
     multis = [item for item in dose_v2 if item.familia_id.startswith("trn2_multi_")]
-    assert len(multis) == 120
+    assert len(multis) == 110
     fams_multi = Counter(item.familia_id for item in multis)
-    assert len(fams_multi) == 6 and set(fams_multi.values()) == {20}
+    assert len(fams_multi) == 6 and set(fams_multi.values()) == {10, 20}
+    assert fams_multi["trn2_multi_exec_doc"] == 10
     for item in multis:
         for comp in item.componentes[:-1]:
             assert not comp.trecho.texto.rstrip().endswith(("?", "."))
@@ -208,6 +209,15 @@ def test_dose_v2_especificacao_completa_e_disjuncao():
             assert SequenceMatcher(None, q_v2, q_dev).ratio() < 0.85
 
 
+def test_dose_v2_remove_composicoes_com_equivalencia_semantica_confirmada():
+    from experiments.nlu_caminho_b.gerar_dados_etapa5 import _gerar_dose_v2
+
+    ids = {item.id for item in _gerar_dose_v2()}
+
+    assert all(f"cb_trn2_{i:04d}" not in ids for i in range(40, 50))
+    assert all(f"cb_trn2_{i:04d}" in ids for i in range(50, 60))
+
+
 def test_dose_v2_novos_moldes_evitem_ambiguidades_e_pistas_artificiais():
     from experiments.nlu_caminho_b.gerar_dados_etapa5 import _gerar_dose_v2
 
@@ -237,3 +247,26 @@ def test_gerador_dose_v2_tem_uma_unica_definicao():
         isinstance(no, ast.FunctionDef) and no.name == "_gerar_dose_v2"
         for no in arvore.body
     ) == 1
+
+
+def test_dose_v2_reproduz_snapshot_semantico_congelado():
+    import hashlib
+    import json
+    from pathlib import Path
+
+    from experiments.nlu_caminho_b.gerar_dados_etapa5 import _gerar_dose_v2
+
+    diretorio = (
+        Path(__file__).resolve().parents[1]
+        / "experiments/nlu_caminho_b/dados_etapa5"
+        / "dose_v2_corrigida_semantica_20261205"
+    )
+    manifesto = json.loads(
+        (diretorio / "manifesto_dose_v2_corrigida.json").read_text(encoding="utf-8")
+    )["arquivos"][0]
+    caminho = diretorio / manifesto["caminho"]
+    dados = caminho.read_bytes()
+    esperado = [json.loads(linha) for linha in dados.splitlines() if linha.strip()]
+
+    assert hashlib.sha256(dados).hexdigest() == manifesto["sha256"]
+    assert [item.model_dump() for item in _gerar_dose_v2()] == esperado

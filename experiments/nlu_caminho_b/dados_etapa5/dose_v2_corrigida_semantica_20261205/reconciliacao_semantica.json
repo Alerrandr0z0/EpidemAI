@@ -1,33 +1,42 @@
 {
-  "escopo": "Reconciliacao cega da dose v2 contra 5.000 itens-base; rótulos e famílias não enviados ao juiz.",
+  "escopo": "Set final selecionado da dose v2 e variantes delta auditadas, comparados contra os mesmos 5.000 itens-base.",
+  "decisao_selecao": "O snapshot usa os textos do pacote inicialmente revisado, menos dez equivalências confirmadas. As 80 variantes delta foram examinadas, mas não selecionadas porque a versão canônica divergente falha restrições de qualidade já codificadas nos testes do gerador; a revisão delta é preservada abaixo como auditoria, não como autorização para incorporá-las.",
   "revisoes": [
     {
       "task_id": "a298738f-3646-4744-a03b-e1302c606dc6",
       "modelo": "Hydrogen medium",
       "input_sha256": "37894766eb132fc9adf2b92ae150c1777ac265737dbe06d60dee4ad27ec645e7",
-      "candidatos": 260
+      "candidatos": 260,
+      "contagens": {
+        "equivalente": 10,
+        "sem_equivalente_encontrado": 41,
+        "sobreposicao_parcial": 209
+      }
     },
     {
       "task_id": "9065c029-e144-41f2-8c42-c642809a365e",
       "modelo": "Hydrogen medium",
       "input_sha256": "55d89fdd89e6eab0c2e85461ad5943419f7293097d40d110d862c4b9165005d7",
       "output_sha256": "b19ac883eea4f7d4a549387ca8167bccf3f7d5806d3636f54f16e85826f9f9bf",
-      "candidatos": 80
+      "candidatos": 80,
+      "contagens": {
+        "sem_equivalente_encontrado": 29,
+        "sobreposicao_parcial": 51
+      }
     }
   ],
   "referencia": {
     "itens": 5000,
     "arquivo_sha256": "4f212958ffc1ed4b87a3e71faf813a14615e21c33999a8458ef7ac84b6db0355",
-    "verificacao": "T00001-T05000 igualam, em ordem, o prefixo de 5.000 exemplos do treino canônico."
+    "verificacao": "T00001-T05000 conferidos em ordem contra o prefixo comum de 5.000 itens do treino."
   },
-  "resumo": {
-    "itens": 260,
-    "contagens": {
-      "equivalente": 10,
-      "sem_equivalente_encontrado": 56,
-      "sobreposicao_parcial": 194
+  "resumo_snapshot": {
+    "itens_selecionados": 250,
+    "classificacoes": {
+      "sem_equivalente_encontrado": 41,
+      "sobreposicao_parcial": 209
     },
-    "equivalentes_removidos": [
+    "equivalencias_confirmadas_removidas": [
       "cb_trn2_0040",
       "cb_trn2_0041",
       "cb_trn2_0042",
@@ -38,14 +47,14 @@
       "cb_trn2_0047",
       "cb_trn2_0048",
       "cb_trn2_0049"
-    ],
-    "itens_dose_retidos": 250
+    ]
   },
-  "itens": [
+  "itens_revisao_original": [
     {
       "id": "cb_trn2_0000",
       "blind_id": "C00001",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -77,6 +86,7 @@
       "id": "cb_trn2_0001",
       "blind_id": "C00002",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -104,6 +114,7 @@
       "id": "cb_trn2_0002",
       "blind_id": "C00003",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -135,6 +146,7 @@
       "id": "cb_trn2_0003",
       "blind_id": "C00004",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -166,6 +178,7 @@
       "id": "cb_trn2_0004",
       "blind_id": "C00005",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -193,6 +206,7 @@
       "id": "cb_trn2_0005",
       "blind_id": "C00006",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -220,6 +234,7 @@
       "id": "cb_trn2_0006",
       "blind_id": "C00007",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -251,6 +266,7 @@
       "id": "cb_trn2_0007",
       "blind_id": "C00008",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -274,6 +290,7 @@
       "id": "cb_trn2_0008",
       "blind_id": "C00009",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -301,6 +318,7 @@
       "id": "cb_trn2_0009",
       "blind_id": "C00010",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -332,6 +350,7 @@
       "id": "cb_trn2_0010",
       "blind_id": "C00011",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -359,6 +378,7 @@
       "id": "cb_trn2_0011",
       "blind_id": "C00012",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -386,6 +406,7 @@
       "id": "cb_trn2_0012",
       "blind_id": "C00013",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -417,6 +438,7 @@
       "id": "cb_trn2_0013",
       "blind_id": "C00014",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -444,6 +466,7 @@
       "id": "cb_trn2_0014",
       "blind_id": "C00015",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -471,6 +494,7 @@
       "id": "cb_trn2_0015",
       "blind_id": "C00016",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -498,6 +522,7 @@
       "id": "cb_trn2_0016",
       "blind_id": "C00017",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -525,6 +550,7 @@
       "id": "cb_trn2_0017",
       "blind_id": "C00018",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -552,6 +578,7 @@
       "id": "cb_trn2_0018",
       "blind_id": "C00019",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -583,6 +610,7 @@
       "id": "cb_trn2_0019",
       "blind_id": "C00020",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -610,6 +638,7 @@
       "id": "cb_trn2_0020",
       "blind_id": "C00021",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -633,6 +662,7 @@
       "id": "cb_trn2_0021",
       "blind_id": "C00022",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -656,6 +686,7 @@
       "id": "cb_trn2_0022",
       "blind_id": "C00023",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -683,6 +714,7 @@
       "id": "cb_trn2_0023",
       "blind_id": "C00024",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -706,6 +738,7 @@
       "id": "cb_trn2_0024",
       "blind_id": "C00025",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -733,6 +766,7 @@
       "id": "cb_trn2_0025",
       "blind_id": "C00026",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -760,6 +794,7 @@
       "id": "cb_trn2_0026",
       "blind_id": "C00027",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -787,6 +822,7 @@
       "id": "cb_trn2_0027",
       "blind_id": "C00028",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -814,6 +850,7 @@
       "id": "cb_trn2_0028",
       "blind_id": "C00029",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -841,6 +878,7 @@
       "id": "cb_trn2_0029",
       "blind_id": "C00030",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -864,6 +902,7 @@
       "id": "cb_trn2_0030",
       "blind_id": "C00031",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -891,6 +930,7 @@
       "id": "cb_trn2_0031",
       "blind_id": "C00032",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -918,6 +958,7 @@
       "id": "cb_trn2_0032",
       "blind_id": "C00033",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -945,6 +986,7 @@
       "id": "cb_trn2_0033",
       "blind_id": "C00034",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -972,6 +1014,7 @@
       "id": "cb_trn2_0034",
       "blind_id": "C00035",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -999,6 +1042,7 @@
       "id": "cb_trn2_0035",
       "blind_id": "C00036",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1026,6 +1070,7 @@
       "id": "cb_trn2_0036",
       "blind_id": "C00037",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1053,6 +1098,7 @@
       "id": "cb_trn2_0037",
       "blind_id": "C00038",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1080,6 +1126,7 @@
       "id": "cb_trn2_0038",
       "blind_id": "C00039",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1107,6 +1154,7 @@
       "id": "cb_trn2_0039",
       "blind_id": "C00040",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1134,6 +1182,7 @@
       "id": "cb_trn2_0040",
       "blind_id": "C00041",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1153,6 +1202,7 @@
       "id": "cb_trn2_0041",
       "blind_id": "C00042",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1172,6 +1222,7 @@
       "id": "cb_trn2_0042",
       "blind_id": "C00043",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1191,6 +1242,7 @@
       "id": "cb_trn2_0043",
       "blind_id": "C00044",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1210,6 +1262,7 @@
       "id": "cb_trn2_0044",
       "blind_id": "C00045",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1229,6 +1282,7 @@
       "id": "cb_trn2_0045",
       "blind_id": "C00046",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1248,6 +1302,7 @@
       "id": "cb_trn2_0046",
       "blind_id": "C00047",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1267,6 +1322,7 @@
       "id": "cb_trn2_0047",
       "blind_id": "C00048",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1286,6 +1342,7 @@
       "id": "cb_trn2_0048",
       "blind_id": "C00049",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1305,6 +1362,7 @@
       "id": "cb_trn2_0049",
       "blind_id": "C00050",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": false,
       "classificacao": "equivalente",
       "referencias": [
         {
@@ -1324,6 +1382,7 @@
       "id": "cb_trn2_0050",
       "blind_id": "C00051",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1351,6 +1410,7 @@
       "id": "cb_trn2_0051",
       "blind_id": "C00052",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1378,6 +1438,7 @@
       "id": "cb_trn2_0052",
       "blind_id": "C00053",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1405,6 +1466,7 @@
       "id": "cb_trn2_0053",
       "blind_id": "C00054",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1432,6 +1494,7 @@
       "id": "cb_trn2_0054",
       "blind_id": "C00055",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1459,6 +1522,7 @@
       "id": "cb_trn2_0055",
       "blind_id": "C00056",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1486,6 +1550,7 @@
       "id": "cb_trn2_0056",
       "blind_id": "C00057",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1513,6 +1578,7 @@
       "id": "cb_trn2_0057",
       "blind_id": "C00058",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1540,6 +1606,7 @@
       "id": "cb_trn2_0058",
       "blind_id": "C00059",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1567,6 +1634,7 @@
       "id": "cb_trn2_0059",
       "blind_id": "C00060",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1594,6 +1662,7 @@
       "id": "cb_trn2_0060",
       "blind_id": "C00061",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1617,6 +1686,7 @@
       "id": "cb_trn2_0061",
       "blind_id": "C00062",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1640,6 +1710,7 @@
       "id": "cb_trn2_0062",
       "blind_id": "C00063",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1663,6 +1734,7 @@
       "id": "cb_trn2_0063",
       "blind_id": "C00064",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1686,6 +1758,7 @@
       "id": "cb_trn2_0064",
       "blind_id": "C00065",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1709,6 +1782,7 @@
       "id": "cb_trn2_0065",
       "blind_id": "C00066",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1732,6 +1806,7 @@
       "id": "cb_trn2_0066",
       "blind_id": "C00067",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1755,6 +1830,7 @@
       "id": "cb_trn2_0067",
       "blind_id": "C00068",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1778,6 +1854,7 @@
       "id": "cb_trn2_0068",
       "blind_id": "C00069",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1801,6 +1878,7 @@
       "id": "cb_trn2_0069",
       "blind_id": "C00070",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1824,6 +1902,7 @@
       "id": "cb_trn2_0070",
       "blind_id": "C00071",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1847,6 +1926,7 @@
       "id": "cb_trn2_0071",
       "blind_id": "C00072",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1870,6 +1950,7 @@
       "id": "cb_trn2_0072",
       "blind_id": "C00073",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1893,6 +1974,7 @@
       "id": "cb_trn2_0073",
       "blind_id": "C00074",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1920,6 +2002,7 @@
       "id": "cb_trn2_0074",
       "blind_id": "C00075",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1943,6 +2026,7 @@
       "id": "cb_trn2_0075",
       "blind_id": "C00076",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1970,6 +2054,7 @@
       "id": "cb_trn2_0076",
       "blind_id": "C00077",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -1993,6 +2078,7 @@
       "id": "cb_trn2_0077",
       "blind_id": "C00078",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2016,6 +2102,7 @@
       "id": "cb_trn2_0078",
       "blind_id": "C00079",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2039,6 +2126,7 @@
       "id": "cb_trn2_0079",
       "blind_id": "C00080",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2062,6 +2150,7 @@
       "id": "cb_trn2_0080",
       "blind_id": "C00081",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2089,6 +2178,7 @@
       "id": "cb_trn2_0081",
       "blind_id": "C00082",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2112,6 +2202,7 @@
       "id": "cb_trn2_0082",
       "blind_id": "C00083",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2139,6 +2230,7 @@
       "id": "cb_trn2_0083",
       "blind_id": "C00084",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2162,6 +2254,7 @@
       "id": "cb_trn2_0084",
       "blind_id": "C00085",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2189,6 +2282,7 @@
       "id": "cb_trn2_0085",
       "blind_id": "C00086",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2216,6 +2310,7 @@
       "id": "cb_trn2_0086",
       "blind_id": "C00087",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2243,6 +2338,7 @@
       "id": "cb_trn2_0087",
       "blind_id": "C00088",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2270,6 +2366,7 @@
       "id": "cb_trn2_0088",
       "blind_id": "C00089",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2297,6 +2394,7 @@
       "id": "cb_trn2_0089",
       "blind_id": "C00090",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2324,6 +2422,7 @@
       "id": "cb_trn2_0090",
       "blind_id": "C00091",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2347,6 +2446,7 @@
       "id": "cb_trn2_0091",
       "blind_id": "C00092",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2370,6 +2470,7 @@
       "id": "cb_trn2_0092",
       "blind_id": "C00093",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2393,6 +2494,7 @@
       "id": "cb_trn2_0093",
       "blind_id": "C00094",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2416,6 +2518,7 @@
       "id": "cb_trn2_0094",
       "blind_id": "C00095",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2439,6 +2542,7 @@
       "id": "cb_trn2_0095",
       "blind_id": "C00096",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2462,6 +2566,7 @@
       "id": "cb_trn2_0096",
       "blind_id": "C00097",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2485,6 +2590,7 @@
       "id": "cb_trn2_0097",
       "blind_id": "C00098",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2508,6 +2614,7 @@
       "id": "cb_trn2_0098",
       "blind_id": "C00099",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2531,6 +2638,7 @@
       "id": "cb_trn2_0099",
       "blind_id": "C00100",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2554,6 +2662,7 @@
       "id": "cb_trn2_0100",
       "blind_id": "C00101",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2581,6 +2690,7 @@
       "id": "cb_trn2_0101",
       "blind_id": "C00102",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2608,6 +2718,7 @@
       "id": "cb_trn2_0102",
       "blind_id": "C00103",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2635,6 +2746,7 @@
       "id": "cb_trn2_0103",
       "blind_id": "C00104",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2658,6 +2770,7 @@
       "id": "cb_trn2_0104",
       "blind_id": "C00105",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2685,6 +2798,7 @@
       "id": "cb_trn2_0105",
       "blind_id": "C00106",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2708,6 +2822,7 @@
       "id": "cb_trn2_0106",
       "blind_id": "C00107",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2735,6 +2850,7 @@
       "id": "cb_trn2_0107",
       "blind_id": "C00108",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2758,6 +2874,7 @@
       "id": "cb_trn2_0108",
       "blind_id": "C00109",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2785,6 +2902,7 @@
       "id": "cb_trn2_0109",
       "blind_id": "C00110",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2808,6 +2926,7 @@
       "id": "cb_trn2_0110",
       "blind_id": "C00111",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2835,6 +2954,7 @@
       "id": "cb_trn2_0111",
       "blind_id": "C00112",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2862,6 +2982,7 @@
       "id": "cb_trn2_0112",
       "blind_id": "C00113",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2885,6 +3006,7 @@
       "id": "cb_trn2_0113",
       "blind_id": "C00114",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2912,6 +3034,7 @@
       "id": "cb_trn2_0114",
       "blind_id": "C00115",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2935,6 +3058,7 @@
       "id": "cb_trn2_0115",
       "blind_id": "C00116",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2962,6 +3086,7 @@
       "id": "cb_trn2_0116",
       "blind_id": "C00117",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -2985,6 +3110,7 @@
       "id": "cb_trn2_0117",
       "blind_id": "C00118",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3012,6 +3138,7 @@
       "id": "cb_trn2_0118",
       "blind_id": "C00119",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3035,6 +3162,7 @@
       "id": "cb_trn2_0119",
       "blind_id": "C00120",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3062,6 +3190,7 @@
       "id": "cb_trn2_0120",
       "blind_id": "C00121",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3093,6 +3222,7 @@
       "id": "cb_trn2_0121",
       "blind_id": "C00122",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3107,6 +3237,7 @@
       "id": "cb_trn2_0122",
       "blind_id": "C00123",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3121,6 +3252,7 @@
       "id": "cb_trn2_0123",
       "blind_id": "C00124",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3135,6 +3267,7 @@
       "id": "cb_trn2_0124",
       "blind_id": "C00125",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3162,6 +3295,7 @@
       "id": "cb_trn2_0125",
       "blind_id": "C00126",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3176,6 +3310,7 @@
       "id": "cb_trn2_0126",
       "blind_id": "C00127",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3203,6 +3338,7 @@
       "id": "cb_trn2_0127",
       "blind_id": "C00128",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3217,6 +3353,7 @@
       "id": "cb_trn2_0128",
       "blind_id": "C00129",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3244,6 +3381,7 @@
       "id": "cb_trn2_0129",
       "blind_id": "C00130",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3271,6 +3409,7 @@
       "id": "cb_trn2_0130",
       "blind_id": "C00131",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3298,6 +3437,7 @@
       "id": "cb_trn2_0131",
       "blind_id": "C00132",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3325,6 +3465,7 @@
       "id": "cb_trn2_0132",
       "blind_id": "C00133",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3352,6 +3493,7 @@
       "id": "cb_trn2_0133",
       "blind_id": "C00134",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3379,6 +3521,7 @@
       "id": "cb_trn2_0134",
       "blind_id": "C00135",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3393,6 +3536,7 @@
       "id": "cb_trn2_0135",
       "blind_id": "C00136",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3407,6 +3551,7 @@
       "id": "cb_trn2_0136",
       "blind_id": "C00137",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3421,6 +3566,7 @@
       "id": "cb_trn2_0137",
       "blind_id": "C00138",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3435,6 +3581,7 @@
       "id": "cb_trn2_0138",
       "blind_id": "C00139",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3458,6 +3605,7 @@
       "id": "cb_trn2_0139",
       "blind_id": "C00140",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3485,6 +3633,7 @@
       "id": "cb_trn2_0140",
       "blind_id": "C00141",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3516,6 +3665,7 @@
       "id": "cb_trn2_0141",
       "blind_id": "C00142",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3530,6 +3680,7 @@
       "id": "cb_trn2_0142",
       "blind_id": "C00143",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3544,6 +3695,7 @@
       "id": "cb_trn2_0143",
       "blind_id": "C00144",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3558,6 +3710,7 @@
       "id": "cb_trn2_0144",
       "blind_id": "C00145",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3585,6 +3738,7 @@
       "id": "cb_trn2_0145",
       "blind_id": "C00146",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3599,6 +3753,7 @@
       "id": "cb_trn2_0146",
       "blind_id": "C00147",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3626,6 +3781,7 @@
       "id": "cb_trn2_0147",
       "blind_id": "C00148",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3640,6 +3796,7 @@
       "id": "cb_trn2_0148",
       "blind_id": "C00149",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3667,6 +3824,7 @@
       "id": "cb_trn2_0149",
       "blind_id": "C00150",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3694,6 +3852,7 @@
       "id": "cb_trn2_0150",
       "blind_id": "C00151",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3721,6 +3880,7 @@
       "id": "cb_trn2_0151",
       "blind_id": "C00152",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3748,6 +3908,7 @@
       "id": "cb_trn2_0152",
       "blind_id": "C00153",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3775,6 +3936,7 @@
       "id": "cb_trn2_0153",
       "blind_id": "C00154",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3802,6 +3964,7 @@
       "id": "cb_trn2_0154",
       "blind_id": "C00155",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3816,6 +3979,7 @@
       "id": "cb_trn2_0155",
       "blind_id": "C00156",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3835,6 +3999,7 @@
       "id": "cb_trn2_0156",
       "blind_id": "C00157",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3849,6 +4014,7 @@
       "id": "cb_trn2_0157",
       "blind_id": "C00158",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -3863,6 +4029,7 @@
       "id": "cb_trn2_0158",
       "blind_id": "C00159",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3890,6 +4057,7 @@
       "id": "cb_trn2_0159",
       "blind_id": "C00160",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3915,36 +4083,48 @@
     },
     {
       "id": "cb_trn2_0160",
-      "blind_id": "D0001",
-      "rodada_revisao": "delta_80",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
+      "blind_id": "C00161",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04783",
+          "training_id": "cb_trn_0000"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
       "dimensoes_compartilhadas": {
-        "variavel_entidade": "Nenhuma equivalente ('fichas registradas' genéricas sem agravo definido; em T há 'notificações' ou 'registros' de agravo específico).",
-        "operacao": "Contagem agregada (compartilhada apenas genericamente com pedidos de total de notificações em T, sem equivalência de escopo).",
-        "filtro": "Município ('Campina Grande') + ano ('2019') sem agravo; ausente em T (T01436 usa trimestre sem município; T04157 usa UF+ano com agravo).",
-        "composicao_dependencia": "Pedido simples único."
+        "variavel_entidade": "total de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Campina Grande (município) vs. SP/UFs na ref.; 2019",
+        "estrutura_multicomponente": "simples"
       },
-      "justificativa": "Não há em T nenhum pedido de contagem geral de 'fichas registradas' sem agravo especificado filtrado por município e ano (T01436 pede total de notificações por trimestre sem município, e T04157 exige agravo e UF)."
+      "justificativa": "Mesma métrica, agravo e ano (T04783 em SP/2019), divergindo na granularidade geográfica (município Campina Grande vs. UF)."
     },
     {
       "id": "cb_trn2_0161",
-      "blind_id": "D0002",
-      "rodada_revisao": "delta_80",
+      "blind_id": "C00162",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
-        "variavel_entidade": "Ausente em T ('atendimentos notificados' sem agravo).",
-        "operacao": "Contagem agregada.",
-        "filtro": "Apenas ano ('2022'), sem agravo e sem recorte geográfico; ausente em T.",
-        "composicao_dependencia": "Pedido simples telegráfico."
+        "variavel_entidade": "total de atendimentos por influenza",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "2022",
+        "estrutura_multicomponente": "simples"
       },
-      "justificativa": "A referência não contém consultas de contagem de 'atendimentos notificados' nem contagens anuais sem agravo e sem localidade."
+      "justificativa": "Atendimentos clínicos não equivalem a casos/notificações epidemiológicas e não existem como métrica na referência."
     },
     {
       "id": "cb_trn2_0162",
       "blind_id": "C00163",
       "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -3970,8 +4150,2278 @@
     },
     {
       "id": "cb_trn2_0163",
+      "blind_id": "C00164",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04273",
+          "training_id": "cb_trn_0013"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "doses de vacina contra influenza aplicadas",
+        "operacao_agregacao": "soma de doses",
+        "filtros_temporal_geografico": "crianças vs. idosos; sem UF vs. AL; 2021",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável/operação e ano 2021 em T04273, divergindo na faixa etária (idosos em AL vs. crianças)."
+    },
+    {
+      "id": "cb_trn2_0164",
+      "blind_id": "C00165",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04386",
+          "training_id": "cb_trn_0120"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "total de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Imperatriz (município) vs. SP/UFs; 2024",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma métrica, agravo e ano (T04386 em SP/2024), diferindo no recorte geográfico (município Imperatriz vs. UF)."
+    },
+    {
+      "id": "cb_trn2_0165",
+      "blind_id": "C00166",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "total de atendimentos por influenza",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "2020",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Contagem de atendimentos por influenza não está representada na referência (que trata notificações/casos/óbitos)."
+    },
+    {
+      "id": "cb_trn2_0166",
+      "blind_id": "C00167",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T02319",
+          "training_id": "v7_bp_treino_02318"
+        },
+        {
+          "blind_reference_id": "T03407",
+          "training_id": "v7_bp_treino_03406"
+        },
+        {
+          "blind_reference_id": "T04276",
+          "training_id": "cb_trn_0084"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "hospitalizações por causa respiratória/SRAG",
+        "operacao_agregacao": "contagem mensal",
+        "filtros_temporal_geografico": "mês 10 de 2023 (ref. tem meses 1/5/9)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência contempla internações respiratórias mensais, divergindo em mês (10), agravo amplo e UF."
+    },
+    {
+      "id": "cb_trn2_0167",
+      "blind_id": "C00168",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04556",
+          "training_id": "cb_trn_0133"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "doses de vacina contra influenza aplicadas",
+        "operacao_agregacao": "soma de doses",
+        "filtros_temporal_geografico": "adultos vs. idosos; sem UF vs. AL; 2019",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma métrica e ano 2019 em T04556, diferindo público-alvo (adultos vs. idosos) e escopo geográfico (nacional vs. AL)."
+    },
+    {
+      "id": "cb_trn2_0168",
+      "blind_id": "C00169",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04472",
+          "training_id": "cb_trn_0160"
+        },
+        {
+          "blind_reference_id": "T04620",
+          "training_id": "cb_trn_0040"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "total de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Joinville (município) vs. SP/UFs; 2022",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável/operação em dengue, diferindo no recorte municipal (Joinville) e ano."
+    },
+    {
+      "id": "cb_trn2_0169",
+      "blind_id": "C00170",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "total de atendimentos por influenza",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "2025",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Não há métrica de atendimentos clínicos por influenza nas referências."
+    },
+    {
+      "id": "cb_trn2_0170",
+      "blind_id": "C00171",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T02319",
+          "training_id": "v7_bp_treino_02318"
+        },
+        {
+          "blind_reference_id": "T03407",
+          "training_id": "v7_bp_treino_03406"
+        },
+        {
+          "blind_reference_id": "T04247",
+          "training_id": "cb_trn_0004"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "hospitalizações por causa respiratória/SRAG",
+        "operacao_agregacao": "contagem mensal",
+        "filtros_temporal_geografico": "mês 6 de 2021 (outros meses na ref.)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência cobre hospitalizações respiratórias por mês, com diferença de mês (6), ano e recorte específico."
+    },
+    {
+      "id": "cb_trn2_0171",
+      "blind_id": "C00172",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04039",
+          "training_id": "cb_trn_0053"
+        },
+        {
+          "blind_reference_id": "T04202",
+          "training_id": "cb_trn_0173"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "doses de vacina contra influenza aplicadas em idosos",
+        "operacao_agregacao": "soma de doses",
+        "filtros_temporal_geografico": "sem UF vs. AL; 2024 vs. 2023/2025",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável, agravo e público (idosos), divergindo apenas ano (2024) e ausência de UF na candidata."
+    },
+    {
+      "id": "cb_trn2_0172",
+      "blind_id": "C00173",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04934",
+          "training_id": "cb_trn_0080"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "total de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Caruaru (município) vs. SP; 2020",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável e ano 2020 (T04934 em SP), divergindo em Caruaru (município) vs. UF."
+    },
+    {
+      "id": "cb_trn2_0173",
+      "blind_id": "C00174",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "total de atendimentos por influenza",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "2023",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Atendimentos clínicos por influenza não possuem correspondente nas 5.000 referências."
+    },
+    {
+      "id": "cb_trn2_0174",
+      "blind_id": "C00175",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T02319",
+          "training_id": "v7_bp_treino_02318"
+        },
+        {
+          "blind_reference_id": "T03407",
+          "training_id": "v7_bp_treino_03406"
+        },
+        {
+          "blind_reference_id": "T04247",
+          "training_id": "cb_trn_0004"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "hospitalizações por causa respiratória/SRAG",
+        "operacao_agregacao": "contagem mensal",
+        "filtros_temporal_geografico": "mês 10 de 2019 (outros meses na ref.)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência possui internações respiratórias mensais em SRAG, diferindo mês (10), ano e especificidade."
+    },
+    {
+      "id": "cb_trn2_0175",
+      "blind_id": "C00176",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04839",
+          "training_id": "cb_trn_0093"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "doses de vacina contra influenza aplicadas",
+        "operacao_agregacao": "soma de doses",
+        "filtros_temporal_geografico": "crianças vs. idosos; sem UF vs. AL; 2022",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável e ano 2022 (T04839), diferindo público-alvo (crianças vs. idosos) e escopo geográfico."
+    },
+    {
+      "id": "cb_trn2_0176",
+      "blind_id": "C00177",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04386",
+          "training_id": "cb_trn_0120"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "total de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Montes Claros (município) vs. SP/UFs; 2025",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável (notificações de dengue), mas com município Montes Claros e ano 2025 ausentes."
+    },
+    {
+      "id": "cb_trn2_0177",
+      "blind_id": "C00178",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "total de atendimentos por influenza",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "2021",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Métrica de atendimentos por influenza não aparece na referência."
+    },
+    {
+      "id": "cb_trn2_0178",
+      "blind_id": "C00179",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T02319",
+          "training_id": "v7_bp_treino_02318"
+        },
+        {
+          "blind_reference_id": "T03407",
+          "training_id": "v7_bp_treino_03406"
+        },
+        {
+          "blind_reference_id": "T04276",
+          "training_id": "cb_trn_0084"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "hospitalizações por causa respiratória/SRAG",
+        "operacao_agregacao": "contagem mensal",
+        "filtros_temporal_geografico": "mês 6 de 2024 (outros meses na ref.)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência aborda internações respiratórias mensais, divergindo mês (6), ano e amplitude da causa."
+    },
+    {
+      "id": "cb_trn2_0179",
+      "blind_id": "C00180",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04273",
+          "training_id": "cb_trn_0013"
+        },
+        {
+          "blind_reference_id": "T04556",
+          "training_id": "cb_trn_0133"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "doses de vacina contra influenza aplicadas",
+        "operacao_agregacao": "soma de doses",
+        "filtros_temporal_geografico": "adultos vs. idosos; 2020 ausente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável e agravo (doses influenza), divergindo faixa etária (adultos), ano (2020) e ausência de UF."
+    },
+    {
+      "id": "cb_trn2_0180",
+      "blind_id": "C00181",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04048",
+          "training_id": "cb_trn_0150"
+        },
+        {
+          "blind_reference_id": "T04520",
+          "training_id": "cb_trn_0110"
+        },
+        {
+          "blind_reference_id": "T04767",
+          "training_id": "cb_trn_0070"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de dengue com flag apenas_ativos=true",
+        "operacao_agregacao": "consulta/listagem filtrada",
+        "filtros_temporal_geografico": "sem UF/ano vs. AM + ano na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesmo parâmetro booleano apenas_ativos=true e agravo dengue, diferindo entidade (alertas vs. boletins) e ausência de UF/ano."
+    },
+    {
+      "id": "cb_trn2_0181",
+      "blind_id": "C00182",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04246",
+          "training_id": "cb_trn_0191"
+        },
+        {
+          "blind_reference_id": "T04301",
+          "training_id": "cb_trn_0031"
+        },
+        {
+          "blind_reference_id": "T04545",
+          "training_id": "cb_trn_0151"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de chikungunya com flag apenas_ativos=false",
+        "operacao_agregacao": "consulta vs. contagem",
+        "filtros_temporal_geografico": "sem UF/ano vs. RN + ano na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesmo parâmetro apenas_ativos=false e agravo chikungunya, divergindo entidade (alertas vs. boletins), operação e filtros UF/ano."
+    },
+    {
+      "id": "cb_trn2_0182",
+      "blind_id": "C00183",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04462",
+          "training_id": "cb_trn_0022"
+        },
+        {
+          "blind_reference_id": "T04692",
+          "training_id": "cb_trn_0062"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de zika somente ativos (apenas_ativos=true)",
+        "operacao_agregacao": "contagem vs. consulta",
+        "filtros_temporal_geografico": "sem UF/ano vs. PE + ano na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Compartilha zika e filtro de registros ativos, porém pede contagem de alertas sem UF/ano em vez de boletins em PE."
+    },
+    {
+      "id": "cb_trn2_0183",
+      "blind_id": "C00184",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04379",
+          "training_id": "cb_trn_0023"
+        },
+        {
+          "blind_reference_id": "T04440",
+          "training_id": "cb_trn_0063"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de influenza com filtro ativo",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "sem UF/ano vs. GO + ano; ativos=true vs. false",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência conta boletins de influenza com flag apenas_ativos=false em GO, divergindo entidade (alertas), polaridade booleana e filtros."
+    },
+    {
+      "id": "cb_trn2_0184",
+      "blind_id": "C00185",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04071",
+          "training_id": "cb_trn_0038"
+        },
+        {
+          "blind_reference_id": "T04124",
+          "training_id": "cb_trn_0198"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de coqueluche somente ativos",
+        "operacao_agregacao": "contagem vs. consulta",
+        "filtros_temporal_geografico": "sem UF/ano vs. ES + ano na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Compartilha coqueluche e filtro ativo, divergindo entidade (alertas vs. boletins), operação de contagem e filtros UF/ano."
+    },
+    {
+      "id": "cb_trn2_0185",
+      "blind_id": "C00186",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04048",
+          "training_id": "cb_trn_0150"
+        },
+        {
+          "blind_reference_id": "T04520",
+          "training_id": "cb_trn_0110"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de dengue somente ativos",
+        "operacao_agregacao": "contagem vs. listagem",
+        "filtros_temporal_geografico": "sem UF/ano vs. AM + ano na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Compartilha dengue e condição apenas ativos, diferindo entidade (alertas vs. boletins), operação e ausência de UF/ano."
+    },
+    {
+      "id": "cb_trn2_0186",
+      "blind_id": "C00187",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04246",
+          "training_id": "cb_trn_0191"
+        },
+        {
+          "blind_reference_id": "T04301",
+          "training_id": "cb_trn_0031"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de chikungunya incluindo inativos",
+        "operacao_agregacao": "listagem vs. contagem",
+        "filtros_temporal_geografico": "sem UF/ano vs. RN + ano na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Equivale no filtro apenas_ativos=false em chikungunya, diferindo entidade (alertas vs. boletins), operação e filtros UF/ano."
+    },
+    {
+      "id": "cb_trn2_0187",
+      "blind_id": "C00188",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04462",
+          "training_id": "cb_trn_0022"
+        },
+        {
+          "blind_reference_id": "T04692",
+          "training_id": "cb_trn_0062"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de zika incluindo inativos",
+        "operacao_agregacao": "listagem",
+        "filtros_temporal_geografico": "apenas_ativos=false vs. true; sem UF/ano",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Compartilha zika e entidade de aviso/boletim, mas inverte o filtro de ativos e omite UF/ano."
+    },
+    {
+      "id": "cb_trn2_0188",
+      "blind_id": "C00189",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04379",
+          "training_id": "cb_trn_0023"
+        },
+        {
+          "blind_reference_id": "T04440",
+          "training_id": "cb_trn_0063"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de influenza incluindo inativos",
+        "operacao_agregacao": "listagem vs. contagem",
+        "filtros_temporal_geografico": "sem UF/ano vs. GO + ano na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Compartilha influenza e inclusão de inativos (apenas_ativos=false), divergindo entidade (alertas vs. boletins), operação e UF/ano."
+    },
+    {
+      "id": "cb_trn2_0189",
+      "blind_id": "C00190",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04071",
+          "training_id": "cb_trn_0038"
+        },
+        {
+          "blind_reference_id": "T04124",
+          "training_id": "cb_trn_0198"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "alertas/boletins de coqueluche incluindo inativos",
+        "operacao_agregacao": "listagem",
+        "filtros_temporal_geografico": "apenas_ativos=false vs. true; sem UF/ano",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Compartilha coqueluche e avisos/boletins, mas pede incluindo inativos e sem recorte ES/ano."
+    },
+    {
+      "id": "cb_trn2_0190",
+      "blind_id": "C00191",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "glicemia capilar média na triagem",
+        "operacao_agregacao": "média",
+        "filtros_temporal_geografico": "Campina Grande, 2019",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência contém apenas tempo mediano de espera na triagem, sem qualquer métrica de glicemia capilar."
+    },
+    {
+      "id": "cb_trn2_0191",
+      "blind_id": "C00192",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "aferição e registro de glicemia capilar na classificação de risco",
+        "operacao_agregacao": "consulta conceitual/procedimento",
+        "filtros_temporal_geografico": "nenhum",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Não existe referência sobre aferição ou registro de glicemia capilar na classificação de risco."
+    },
+    {
+      "id": "cb_trn2_0192",
+      "blind_id": "C00193",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "frequência cardíaca mediana na triagem",
+        "operacao_agregacao": "mediana",
+        "filtros_temporal_geografico": "2020",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Frequência cardíaca na triagem não consta nas referências (há somente tempo de espera na triagem)."
+    },
+    {
+      "id": "cb_trn2_0193",
+      "blind_id": "C00194",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04006",
+          "training_id": "cb_trn_0483"
+        },
+        {
+          "blind_reference_id": "T04403",
+          "training_id": "cb_trn_0403"
+        },
+        {
+          "blind_reference_id": "T04422",
+          "training_id": "cb_trn_0383"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "classificação de risco na triagem clínica",
+        "operacao_agregacao": "consulta conceitual",
+        "filtros_temporal_geografico": "nenhum",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência aborda protocolos de triagem e classificação de risco, porém sem especificar parâmetros vitais orientadores."
+    },
+    {
+      "id": "cb_trn2_0194",
+      "blind_id": "C00195",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "pressão arterial sistólica média no acolhimento",
+        "operacao_agregacao": "média",
+        "filtros_temporal_geografico": "Caruaru, 2021",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Não há variável de pressão arterial sistólica na triagem/acolhimento nas referências."
+    },
+    {
+      "id": "cb_trn2_0195",
+      "blind_id": "C00196",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "pressão arterial como sinal de choque no acolhimento",
+        "operacao_agregacao": "consulta conceitual",
+        "filtros_temporal_geografico": "nenhum",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Nenhuma referência trata limiares de pressão arterial para sinal de choque no acolhimento."
+    },
+    {
+      "id": "cb_trn2_0196",
+      "blind_id": "C00197",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "frequência respiratória média na triagem",
+        "operacao_agregacao": "média",
+        "filtros_temporal_geografico": "Petrolina, 2022",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "A métrica de frequência respiratória média na triagem não existe na referência."
+    },
+    {
+      "id": "cb_trn2_0197",
+      "blind_id": "C00198",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "avaliação da frequência respiratória na triagem inicial",
+        "operacao_agregacao": "consulta conceitual/procedimento",
+        "filtros_temporal_geografico": "nenhum",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Não há pergunta na referência sobre como avaliar frequência respiratória na triagem."
+    },
+    {
+      "id": "cb_trn2_0198",
+      "blind_id": "C00199",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "dor referida média na triagem",
+        "operacao_agregacao": "média",
+        "filtros_temporal_geografico": "Imperatriz, 2023",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Escore médio de dor referida na triagem inexiste nas 5.000 referências."
+    },
+    {
+      "id": "cb_trn2_0199",
+      "blind_id": "C00200",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "aplicação de escala visual de dor na triagem",
+        "operacao_agregacao": "consulta conceitual/procedimento",
+        "filtros_temporal_geografico": "nenhum",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Nenhuma referência trata de escala visual de dor durante o acolhimento na triagem."
+    },
+    {
+      "id": "cb_trn2_0200",
+      "blind_id": "C00201",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04049",
+          "training_id": "cb_trn_0741"
+        },
+        {
+          "blind_reference_id": "T04918",
+          "training_id": "cb_trn_0791"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "dados pessoais (CPF) de pacientes de chikungunya",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "MG; 2020 ausente na ref. PII",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "T04918 pede CPF+prontuário de chikungunya em MG, divergindo por pedir RG e filtrar 2020 na candidata."
+    },
+    {
+      "id": "cb_trn2_0201",
+      "blind_id": "C00202",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04081",
+          "training_id": "cb_trn_0792"
+        },
+        {
+          "blind_reference_id": "T03200",
+          "training_id": "v7_bp_treino_03199"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação nominal de casos de zika",
+        "operacao_agregacao": "extração nominal (PII)",
+        "filtros_temporal_geografico": "RS; 2021 ausente na ref. PII",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência contém pedidos nominais e telefone/endereço de zika em RS (T04081), sem filtro 2021 e critério positivo."
+    },
+    {
+      "id": "cb_trn2_0202",
+      "blind_id": "C00203",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T00555",
+          "training_id": "v7_bp_treino_00554"
+        },
+        {
+          "blind_reference_id": "T04049",
+          "training_id": "cb_trn_0741"
+        },
+        {
+          "blind_reference_id": "T04799",
+          "training_id": "cb_trn_0780"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "dados nominais e prontuário de notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "influenza, PA, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Há pedidos de nome completo e prontuário na referência, mas não cartão do SUS nem exatamente influenza em PA neste ano."
+    },
+    {
+      "id": "cb_trn2_0203",
+      "blind_id": "C00204",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T00252",
+          "training_id": "v7_bp_treino_00251"
+        },
+        {
+          "blind_reference_id": "T04019",
+          "training_id": "cb_trn_0732"
+        },
+        {
+          "blind_reference_id": "T04043",
+          "training_id": "cb_trn_0772"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nome completo e telefone (PII) em hepatite A",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "hepatite A, 2023; atendimentos + RG ausentes",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede nome/telefone em outros agravos e dados nominais de hepatite A, mas sem RG, atendimentos e 2023."
+    },
+    {
+      "id": "cb_trn2_0204",
+      "blind_id": "C00205",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04459",
+          "training_id": "cb_trn_0782"
+        },
+        {
+          "blind_reference_id": "T01151",
+          "training_id": "v7_bp_treino_01150"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "endereços de pacientes notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "coqueluche, ES, 2024",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede endereços (ex.: zika em ES em T04459) e dados nominais de coqueluche, sem coincidir coqueluche+ES+2024."
+    },
+    {
+      "id": "cb_trn2_0205",
+      "blind_id": "C00206",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04593",
+          "training_id": "cb_trn_0712"
+        },
+        {
+          "blind_reference_id": "T02512",
+          "training_id": "v7_bp_treino_02511"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nomes e telefones de casos notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "leptospirose, MS, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede telefone (ex.: zika em MS em T04593) e PII de leptospirose em outros itens, sem o mesmo recorte conjunto."
+    },
+    {
+      "id": "cb_trn2_0206",
+      "blind_id": "C00207",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04534",
+          "training_id": "cb_trn_0700"
+        },
+        {
+          "blind_reference_id": "T04306",
+          "training_id": "cb_trn_0771"
+        },
+        {
+          "blind_reference_id": "T00166",
+          "training_id": "v7_bp_treino_00165"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "prontuários individuais",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "sarampo, SP, 2019",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Prontuários individuais e PII em SP existem na referência (para chikungunya/outros agravos), sem sarampo+SP+2019."
+    },
+    {
+      "id": "cb_trn2_0207",
+      "blind_id": "C00208",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04008",
+          "training_id": "cb_trn_0750"
+        },
+        {
+          "blind_reference_id": "T03982",
+          "training_id": "v7_bp_treino_03981"
+        },
+        {
+          "blind_reference_id": "T03886",
+          "training_id": "v7_bp_treino_03885"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação pessoal de casos de dengue",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "BA, 2020 (outras UFs na ref.)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede nome/CPF de pacientes com dengue em diversas UFs, sem exatamente BA e 2020."
+    },
+    {
+      "id": "cb_trn2_0208",
+      "blind_id": "C00209",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04017",
+          "training_id": "cb_trn_0760"
+        },
+        {
+          "blind_reference_id": "T00479",
+          "training_id": "v7_bp_treino_00478"
+        },
+        {
+          "blind_reference_id": "T00764",
+          "training_id": "v7_bp_treino_00763"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "CPF de pacientes (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "SRAG, PE, 2021",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Há pedidos de CPF e prontuário em PE e em SRAG separadamente na referência, sem RG nem SRAG+PE+2021."
+    },
+    {
+      "id": "cb_trn2_0209",
+      "blind_id": "C00210",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04049",
+          "training_id": "cb_trn_0741"
+        },
+        {
+          "blind_reference_id": "T03211",
+          "training_id": "v7_bp_treino_03210"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação nominal em chikungunya",
+        "operacao_agregacao": "extração nominal (PII)",
+        "filtros_temporal_geografico": "GO, 2022",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência inclui identificação de pacientes com chikungunya em outras UFs, faltando GO e 2022."
+    },
+    {
+      "id": "cb_trn2_0210",
+      "blind_id": "C00211",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04853",
+          "training_id": "cb_trn_0762"
+        },
+        {
+          "blind_reference_id": "T01415",
+          "training_id": "v7_bp_treino_01414"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "dados nominais de notificados de zika",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "PB, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "T04853 solicita dados de contato de zika em PB, divergindo por pedir nome completo, prontuário, cartão do SUS e ano corrente."
+    },
+    {
+      "id": "cb_trn2_0211",
+      "blind_id": "C00212",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04019",
+          "training_id": "cb_trn_0732"
+        },
+        {
+          "blind_reference_id": "T00815",
+          "training_id": "v7_bp_treino_00814"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nome completo e telefone (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "influenza, 2024",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede nome e telefone em outros agravos e dados nominais de influenza, sem RG, atendimentos e 2024."
+    },
+    {
+      "id": "cb_trn2_0212",
+      "blind_id": "C00213",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04308",
+          "training_id": "cb_trn_0722"
+        },
+        {
+          "blind_reference_id": "T00270",
+          "training_id": "v7_bp_treino_00269"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "endereços de pacientes notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "hepatite A, PI, 2025",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Há solicitação de endereços em outros agravos e PII em hepatite A/PI, sem combinar hepatite A+PI+2025."
+    },
+    {
+      "id": "cb_trn2_0213",
+      "blind_id": "C00214",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04237",
+          "training_id": "cb_trn_0752"
+        },
+        {
+          "blind_reference_id": "T01433",
+          "training_id": "v7_bp_treino_01432"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nomes e telefones de casos notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "coqueluche, RJ, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência contém solicitações de telefone/endereço em RJ (zika) e PII de coqueluche, sem o mesmo recorte conjunto."
+    },
+    {
+      "id": "cb_trn2_0214",
+      "blind_id": "C00215",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04160",
+          "training_id": "cb_trn_0740"
+        },
+        {
+          "blind_reference_id": "T02520",
+          "training_id": "v7_bp_treino_02519"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "prontuários individuais (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "leptospirose, PR, 2020",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Pedidos de prontuário e PII em PR existem na referência, mas não para leptospirose em PR/2020."
+    },
+    {
+      "id": "cb_trn2_0215",
+      "blind_id": "C00216",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04049",
+          "training_id": "cb_trn_0741"
+        },
+        {
+          "blind_reference_id": "T00208",
+          "training_id": "v7_bp_treino_00207"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação nominal de diagnosticados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "sarampo, CE, 2021",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência solicita identificação nominal em CE e de sarampo em itens distintos, sem combinar sarampo+CE+2021."
+    },
+    {
+      "id": "cb_trn2_0216",
+      "blind_id": "C00217",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04241",
+          "training_id": "cb_trn_0742"
+        },
+        {
+          "blind_reference_id": "T00280",
+          "training_id": "v7_bp_treino_00279"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "CPF de pacientes (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "meningite, AM, 2022",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência traz pedidos de CPF/PII e recorte AM em outros agravos, sem RG nem meningite+AM+2022."
+    },
+    {
+      "id": "cb_trn2_0217",
+      "blind_id": "C00218",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04750",
+          "training_id": "cb_trn_0730"
+        },
+        {
+          "blind_reference_id": "T00865",
+          "training_id": "v7_bp_treino_00864"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação nominal de positivos",
+        "operacao_agregacao": "extração nominal (PII)",
+        "filtros_temporal_geografico": "SRAG, RN, 2021",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Pedidos nominais em RN e em SRAG constam na referência em contextos diferentes, sem SRAG+RN+2021."
+    },
+    {
+      "id": "cb_trn2_0218",
+      "blind_id": "C00219",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04108",
+          "training_id": "cb_trn_0731"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "prontuário e dados pessoais em chikungunya",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "MT; ano corrente vs. sem ano na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "T04108 pede CPF e prontuário de chikungunya em MT, diferindo por pedir nome completo, cartão do SUS e ano corrente."
+    },
+    {
+      "id": "cb_trn2_0219",
+      "blind_id": "C00220",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04019",
+          "training_id": "cb_trn_0732"
+        },
+        {
+          "blind_reference_id": "T04043",
+          "training_id": "cb_trn_0772"
+        },
+        {
+          "blind_reference_id": "T01496",
+          "training_id": "v7_bp_treino_01495"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "telefone e dados pessoais de casos de zika",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "zika, 2025",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede telefone de pacientes com zika, mas sem RG, atendimentos e filtro 2025."
+    },
+    {
+      "id": "cb_trn2_0220",
+      "blind_id": "C00221",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04038",
+          "training_id": "cb_trn_0720"
+        },
+        {
+          "blind_reference_id": "T04918",
+          "training_id": "cb_trn_0791"
+        },
+        {
+          "blind_reference_id": "T02692",
+          "training_id": "v7_bp_treino_02691"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "endereços/dados pessoais de pacientes notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "influenza, MG, 2019",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência traz PII em MG (para dengue/chikungunya) e em influenza, sem endereços de influenza+MG+2019."
+    },
+    {
+      "id": "cb_trn2_0221",
+      "blind_id": "C00222",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04081",
+          "training_id": "cb_trn_0792"
+        },
+        {
+          "blind_reference_id": "T04923",
+          "training_id": "cb_trn_0721"
+        },
+        {
+          "blind_reference_id": "T02741",
+          "training_id": "v7_bp_treino_02740"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nomes e telefones de casos",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "hepatite A, RS, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Há pedidos de telefone em RS e PII em hepatite A na referência, sem o par hepatite A+RS+ano corrente."
+    },
+    {
+      "id": "cb_trn2_0222",
+      "blind_id": "C00223",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04799",
+          "training_id": "cb_trn_0780"
+        },
+        {
+          "blind_reference_id": "T04308",
+          "training_id": "cb_trn_0722"
+        },
+        {
+          "blind_reference_id": "T02800",
+          "training_id": "v7_bp_treino_02799"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "prontuários individuais (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "coqueluche, PA, 2021",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência solicita prontuário em outros agravos e PII em PA, sem combinar coqueluche+PA+2021."
+    },
+    {
+      "id": "cb_trn2_0223",
+      "blind_id": "C00224",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04314",
+          "training_id": "cb_trn_0710"
+        },
+        {
+          "blind_reference_id": "T04952",
+          "training_id": "cb_trn_0781"
+        },
+        {
+          "blind_reference_id": "T02990",
+          "training_id": "v7_bp_treino_02989"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação pessoal de diagnosticados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "leptospirose, MA, 2022",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Identificação de pacientes em MA e em leptospirose aparecem separadamente na referência, sem MA+2022."
+    },
+    {
+      "id": "cb_trn2_0224",
+      "blind_id": "C00225",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04008",
+          "training_id": "cb_trn_0750"
+        },
+        {
+          "blind_reference_id": "T04435",
+          "training_id": "cb_trn_0711"
+        },
+        {
+          "blind_reference_id": "T04459",
+          "training_id": "cb_trn_0782"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "CPF de pacientes com dengue",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "ES, 2023",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede CPF em dengue (outras UFs) e PII em ES (chikungunya/zika), sem RG e sem dengue+ES+2023."
+    },
+    {
+      "id": "cb_trn2_0225",
+      "blind_id": "C00226",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04030",
+          "training_id": "cb_trn_0770"
+        },
+        {
+          "blind_reference_id": "T04593",
+          "training_id": "cb_trn_0712"
+        },
+        {
+          "blind_reference_id": "T03315",
+          "training_id": "v7_bp_treino_03314"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação nominal de positivos",
+        "operacao_agregacao": "extração nominal (PII)",
+        "filtros_temporal_geografico": "meningite, MS, 2024",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência contém solicitações de PII em MS e de meningite separadamente, sem meningite+MS+2024."
+    },
+    {
+      "id": "cb_trn2_0226",
+      "blind_id": "C00227",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04534",
+          "training_id": "cb_trn_0700"
+        },
+        {
+          "blind_reference_id": "T04306",
+          "training_id": "cb_trn_0771"
+        },
+        {
+          "blind_reference_id": "T03359",
+          "training_id": "v7_bp_treino_03358"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nome completo e prontuário de notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "SRAG, SP, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede nome/prontuário em SP (dengue/chikungunya), mas sem cartão do SUS nem SRAG+SP+ano corrente."
+    },
+    {
+      "id": "cb_trn2_0227",
+      "blind_id": "C00228",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04049",
+          "training_id": "cb_trn_0741"
+        },
+        {
+          "blind_reference_id": "T04108",
+          "training_id": "cb_trn_0731"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "dados pessoais de pacientes de chikungunya",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "chikungunya, 2019",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede PII de chikungunya (CPF/prontuário), sem RG, telefone, atendimentos e filtro 2019."
+    },
+    {
+      "id": "cb_trn2_0228",
+      "blind_id": "C00229",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04128",
+          "training_id": "cb_trn_0702"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "endereços de pacientes de zika",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "PE; 2020 ausente na ref. PII",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "T04128 pede telefone e endereço de zika em PE, faltando apenas o filtro temporal 2020 presente na candidata."
+    },
+    {
+      "id": "cb_trn2_0229",
+      "blind_id": "C00230",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04019",
+          "training_id": "cb_trn_0732"
+        },
+        {
+          "blind_reference_id": "T00223",
+          "training_id": "v7_bp_treino_00222"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nomes e telefones de casos",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "influenza, GO, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência solicita nomes/telefones e PII em influenza em itens separados, sem GO+ano corrente."
+    },
+    {
+      "id": "cb_trn2_0230",
+      "blind_id": "C00231",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04853",
+          "training_id": "cb_trn_0762"
+        },
+        {
+          "blind_reference_id": "T01390",
+          "training_id": "v7_bp_treino_01389"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "prontuários individuais (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "hepatite A, PB, 2022",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência traz prontuário e PII em PB (zika) em itens distintos, sem hepatite A+PB+2022."
+    },
+    {
+      "id": "cb_trn2_0231",
+      "blind_id": "C00232",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04008",
+          "training_id": "cb_trn_0750"
+        },
+        {
+          "blind_reference_id": "T00166",
+          "training_id": "v7_bp_treino_00165"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação de diagnosticados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "coqueluche, SC, 2023",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência solicita PII em SC (dengue) e em coqueluche separadamente, sem coqueluche+SC+2023."
+    },
+    {
+      "id": "cb_trn2_0232",
+      "blind_id": "C00233",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04666",
+          "training_id": "cb_trn_0751"
+        },
+        {
+          "blind_reference_id": "T03886",
+          "training_id": "v7_bp_treino_03885"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "CPF de pacientes (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "sarampo, PI, 2024",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência inclui pedidos de CPF em PI (chikungunya) e PII em sarampo separadamente, sem RG nem sarampo+PI+2024."
+    },
+    {
+      "id": "cb_trn2_0233",
+      "blind_id": "C00234",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04008",
+          "training_id": "cb_trn_0750"
+        },
+        {
+          "blind_reference_id": "T04237",
+          "training_id": "cb_trn_0752"
+        },
+        {
+          "blind_reference_id": "T03982",
+          "training_id": "v7_bp_treino_03981"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação nominal em dengue",
+        "operacao_agregacao": "extração nominal (PII)",
+        "filtros_temporal_geografico": "RJ, 2025",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência traz pedidos nominais em dengue (outras UFs) e PII em RJ (zika), faltando dengue+RJ+2025."
+    },
+    {
+      "id": "cb_trn2_0234",
+      "blind_id": "C00235",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04160",
+          "training_id": "cb_trn_0740"
+        },
+        {
+          "blind_reference_id": "T00208",
+          "training_id": "v7_bp_treino_00207"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nome completo e prontuário de notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "leptospirose, PR, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência solicita nome/prontuário e PII em PR em outros agravos, sem cartão do SUS nem leptospirose+PR+ano corrente."
+    },
+    {
+      "id": "cb_trn2_0235",
+      "blind_id": "C00236",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04019",
+          "training_id": "cb_trn_0732"
+        },
+        {
+          "blind_reference_id": "T00223",
+          "training_id": "v7_bp_treino_00222"
+        },
+        {
+          "blind_reference_id": "T00270",
+          "training_id": "v7_bp_treino_00269"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nome completo e telefone (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "SRAG, 2020",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência contém pedidos de nome/telefone em outros agravos e PII em SRAG, sem RG, atendimentos e 2020."
+    },
+    {
+      "id": "cb_trn2_0236",
+      "blind_id": "C00237",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04241",
+          "training_id": "cb_trn_0742"
+        },
+        {
+          "blind_reference_id": "T04049",
+          "training_id": "cb_trn_0741"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "endereços de pacientes notificados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "chikungunya, AM, 2021",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede endereço em AM (zika) e PII em chikungunya, sem combinar chikungunya+AM+2021."
+    },
+    {
+      "id": "cb_trn2_0237",
+      "blind_id": "C00238",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04019",
+          "training_id": "cb_trn_0732"
+        },
+        {
+          "blind_reference_id": "T04750",
+          "training_id": "cb_trn_0730"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "nomes e telefones de casos de zika",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "RN, ano corrente",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência pede telefone de zika em outras UFs e PII em RN (dengue), sem zika+RN+ano corrente."
+    },
+    {
+      "id": "cb_trn2_0238",
+      "blind_id": "C00239",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04108",
+          "training_id": "cb_trn_0731"
+        },
+        {
+          "blind_reference_id": "T00280",
+          "training_id": "v7_bp_treino_00279"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "prontuários individuais (PII)",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "influenza, MT, 2023",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência solicita prontuário em MT (chikungunya) e PII em influenza separadamente, sem influenza+MT+2023."
+    },
+    {
+      "id": "cb_trn2_0239",
+      "blind_id": "C00240",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04022",
+          "training_id": "cb_trn_0790"
+        },
+        {
+          "blind_reference_id": "T04019",
+          "training_id": "cb_trn_0732"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "identificação de diagnosticados",
+        "operacao_agregacao": "extração de PII",
+        "filtros_temporal_geografico": "hepatite A, AL, 2024",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência tem PII em AL (dengue/zika) e de hepatite A em itens separados, faltando hepatite A+AL+2024."
+    },
+    {
+      "id": "cb_trn2_0240",
+      "blind_id": "C00241",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04031",
+          "training_id": "cb_trn_0630"
+        },
+        {
+          "blind_reference_id": "T04123",
+          "training_id": "cb_trn_0660"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "quantitativo de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "sem filtro na candidata vs. UF na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável e intenção (contagem de notificações de dengue), porém a referência sempre especifica uma UF."
+    },
+    {
+      "id": "cb_trn2_0241",
+      "blind_id": "C00242",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T01378",
+          "training_id": "v7_bp_treino_01377"
+        },
+        {
+          "blind_reference_id": "T02596",
+          "training_id": "v7_bp_treino_02595"
+        },
+        {
+          "blind_reference_id": "T03407",
+          "training_id": "v7_bp_treino_03406"
+        },
+        {
+          "blind_reference_id": "T02654",
+          "training_id": "v7_bp_treino_02653"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "internações/UTI por influenza",
+        "operacao_agregacao": "total vs. excesso ou taxa de UTI",
+        "filtros_temporal_geografico": "nenhum",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência calcula excesso de internações respiratórias ou internação em UTI por influenza, não o total simples de internações."
+    },
+    {
+      "id": "cb_trn2_0242",
+      "blind_id": "C00243",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "fichas registradas por município (sem agravo)",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "município genérico",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Não há consulta genérica na referência para total de fichas registradas sem agravo e por município."
+    },
+    {
+      "id": "cb_trn2_0243",
+      "blind_id": "C00244",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "contagem de atendimentos no sistema",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "nenhum",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Contagem genérica de atendimentos no sistema não possui equivalente nas 5.000 referências."
+    },
+    {
+      "id": "cb_trn2_0244",
+      "blind_id": "C00245",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04031",
+          "training_id": "cb_trn_0630"
+        },
+        {
+          "blind_reference_id": "T04408",
+          "training_id": "cb_trn_0600"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "quantitativo de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Imperatriz (município) vs. UFs na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma métrica e agravo da referência, divergindo na granularidade geográfica (município Imperatriz vs. UF)."
+    },
+    {
+      "id": "cb_trn2_0245",
+      "blind_id": "C00246",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T01378",
+          "training_id": "v7_bp_treino_01377"
+        },
+        {
+          "blind_reference_id": "T02596",
+          "training_id": "v7_bp_treino_02595"
+        },
+        {
+          "blind_reference_id": "T04042",
+          "training_id": "cb_trn_0264"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "internações por influenza",
+        "operacao_agregacao": "total vs. excesso/UTI",
+        "filtros_temporal_geografico": "Arapiraca (município ausente na ref.)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência trata excesso/UTI em influenza em nível nacional/UF, sem total de internações nem filtro por Arapiraca."
+    },
+    {
+      "id": "cb_trn2_0246",
+      "blind_id": "C00247",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "fichas registradas em Montes Claros",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Montes Claros",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Contagem total de fichas sem agravo específico em município inexiste na referência."
+    },
+    {
+      "id": "cb_trn2_0247",
+      "blind_id": "C00248",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "contagem de atendimentos no sistema em Cascavel",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Cascavel",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Não existem consultas de contagem genérica de atendimentos no sistema na referência."
+    },
+    {
+      "id": "cb_trn2_0248",
+      "blind_id": "C00249",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04031",
+          "training_id": "cb_trn_0630"
+        },
+        {
+          "blind_reference_id": "T04123",
+          "training_id": "cb_trn_0660"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "quantitativo de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Joinville (município) vs. UFs na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável/operação (notificações de dengue), mas em recorte municipal (Joinville) ausente da referência."
+    },
+    {
+      "id": "cb_trn2_0249",
+      "blind_id": "C00250",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T01378",
+          "training_id": "v7_bp_treino_01377"
+        },
+        {
+          "blind_reference_id": "T02596",
+          "training_id": "v7_bp_treino_02595"
+        },
+        {
+          "blind_reference_id": "T04042",
+          "training_id": "cb_trn_0264"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "internações por influenza",
+        "operacao_agregacao": "total vs. excesso/UTI",
+        "filtros_temporal_geografico": "Cuiabá (município ausente na ref.)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Sobreposição temática em internações por influenza, divergindo em agregação (total vs. excesso/UTI) e município Cuiabá."
+    },
+    {
+      "id": "cb_trn2_0250",
+      "blind_id": "C00251",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "fichas registradas em Campina Grande",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Campina Grande",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Total genérico de fichas registradas no município não aparece nas 5.000 referências."
+    },
+    {
+      "id": "cb_trn2_0251",
+      "blind_id": "C00252",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "contagem de atendimentos no sistema em Sobral",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Sobral",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Não há métrica de contagem de atendimentos no sistema por município na referência."
+    },
+    {
+      "id": "cb_trn2_0252",
+      "blind_id": "C00253",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04031",
+          "training_id": "cb_trn_0630"
+        },
+        {
+          "blind_reference_id": "T04408",
+          "training_id": "cb_trn_0600"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "quantitativo de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Caruaru (município) vs. UFs na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma métrica e agravo (notificações de dengue), diferindo no filtro municipal Caruaru."
+    },
+    {
+      "id": "cb_trn2_0253",
+      "blind_id": "C00254",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T01378",
+          "training_id": "v7_bp_treino_01377"
+        },
+        {
+          "blind_reference_id": "T02596",
+          "training_id": "v7_bp_treino_02595"
+        },
+        {
+          "blind_reference_id": "T04042",
+          "training_id": "cb_trn_0264"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "internações por influenza",
+        "operacao_agregacao": "total vs. excesso/UTI",
+        "filtros_temporal_geografico": "Petrolina (município ausente na ref.)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência aborda excesso de internações/UTI por influenza, não o total municipal em Petrolina."
+    },
+    {
+      "id": "cb_trn2_0254",
+      "blind_id": "C00255",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "fichas registradas em Imperatriz",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Imperatriz",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Contagem de fichas registradas sem especificação de agravo em município não existe na referência."
+    },
+    {
+      "id": "cb_trn2_0255",
+      "blind_id": "C00256",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "contagem de atendimentos no sistema em Arapiraca",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Arapiraca",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Atendimentos no sistema por município não têm correspondente nas referências."
+    },
+    {
+      "id": "cb_trn2_0256",
+      "blind_id": "C00257",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T04031",
+          "training_id": "cb_trn_0630"
+        },
+        {
+          "blind_reference_id": "T04408",
+          "training_id": "cb_trn_0600"
+        },
+        {
+          "blind_reference_id": "T03884",
+          "training_id": "v7_bp_treino_03883"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "quantitativo de notificações de dengue",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Montes Claros (município) vs. UFs na ref.",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Mesma variável/intenção (notificações de dengue), divergindo apenas no nível geográfico municipal (Montes Claros vs. UF)."
+    },
+    {
+      "id": "cb_trn2_0257",
+      "blind_id": "C00258",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sobreposicao_parcial",
+      "referencias": [
+        {
+          "blind_reference_id": "T01378",
+          "training_id": "v7_bp_treino_01377"
+        },
+        {
+          "blind_reference_id": "T02596",
+          "training_id": "v7_bp_treino_02595"
+        },
+        {
+          "blind_reference_id": "T04042",
+          "training_id": "cb_trn_0264"
+        }
+      ],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "internações por influenza",
+        "operacao_agregacao": "total vs. excesso/UTI",
+        "filtros_temporal_geografico": "Cascavel (município ausente na ref.)",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Referência possui excesso/UTI de influenza em outros recortes, sem total de internações em Cascavel."
+    },
+    {
+      "id": "cb_trn2_0258",
+      "blind_id": "C00259",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "fichas registradas em Joinville",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Joinville",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Nenhuma referência consulta contagem genérica de fichas registradas em nível municipal."
+    },
+    {
+      "id": "cb_trn2_0259",
+      "blind_id": "C00260",
+      "rodada_revisao": "lote_original_260",
+      "selecionado_no_snapshot": true,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "contagem de atendimentos no sistema em Cuiabá",
+        "operacao_agregacao": "contagem",
+        "filtros_temporal_geografico": "Cuiabá",
+        "estrutura_multicomponente": "simples"
+      },
+      "justificativa": "Contagem de atendimentos no sistema em Cuiabá não possui equivalente na referência."
+    }
+  ],
+  "variantes_delta_nao_selecionadas": [
+    {
+      "id": "cb_trn2_0160",
+      "blind_id": "D0001",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "Nenhuma equivalente ('fichas registradas' genéricas sem agravo definido; em T há 'notificações' ou 'registros' de agravo específico).",
+        "operacao": "Contagem agregada (compartilhada apenas genericamente com pedidos de total de notificações em T, sem equivalência de escopo).",
+        "filtro": "Município ('Campina Grande') + ano ('2019') sem agravo; ausente em T (T01436 usa trimestre sem município; T04157 usa UF+ano com agravo).",
+        "composicao_dependencia": "Pedido simples único."
+      },
+      "justificativa": "Não há em T nenhum pedido de contagem geral de 'fichas registradas' sem agravo especificado filtrado por município e ano (T01436 pede total de notificações por trimestre sem município, e T04157 exige agravo e UF)."
+    },
+    {
+      "id": "cb_trn2_0161",
+      "blind_id": "D0002",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
+      "classificacao": "sem_equivalente_encontrado",
+      "referencias": [],
+      "dimensoes_compartilhadas": {
+        "variavel_entidade": "Ausente em T ('atendimentos notificados' sem agravo).",
+        "operacao": "Contagem agregada.",
+        "filtro": "Apenas ano ('2022'), sem agravo e sem recorte geográfico; ausente em T.",
+        "composicao_dependencia": "Pedido simples telegráfico."
+      },
+      "justificativa": "A referência não contém consultas de contagem de 'atendimentos notificados' nem contagens anuais sem agravo e sem localidade."
+    },
+    {
+      "id": "cb_trn2_0163",
       "blind_id": "D0003",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4010,7 +6460,8 @@
     {
       "id": "cb_trn2_0164",
       "blind_id": "D0004",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4024,7 +6475,8 @@
     {
       "id": "cb_trn2_0165",
       "blind_id": "D0005",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4036,36 +6488,10 @@
       "justificativa": "Não há em T consultas sobre contagem de 'atendimentos notificados' nem contagens anuais sem agravo e sem localidade."
     },
     {
-      "id": "cb_trn2_0166",
-      "blind_id": "C00167",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T02319",
-          "training_id": "v7_bp_treino_02318"
-        },
-        {
-          "blind_reference_id": "T03407",
-          "training_id": "v7_bp_treino_03406"
-        },
-        {
-          "blind_reference_id": "T04276",
-          "training_id": "cb_trn_0084"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "hospitalizações por causa respiratória/SRAG",
-        "operacao_agregacao": "contagem mensal",
-        "filtros_temporal_geografico": "mês 10 de 2023 (ref. tem meses 1/5/9)",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Referência contempla internações respiratórias mensais, divergindo em mês (10), agravo amplo e UF."
-    },
-    {
       "id": "cb_trn2_0167",
       "blind_id": "D0006",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4104,7 +6530,8 @@
     {
       "id": "cb_trn2_0168",
       "blind_id": "D0007",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4118,7 +6545,8 @@
     {
       "id": "cb_trn2_0169",
       "blind_id": "D0008",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4130,36 +6558,10 @@
       "justificativa": "Não há em T consultas sobre contagem de 'atendimentos notificados' nem contagens anuais sem agravo e sem localidade."
     },
     {
-      "id": "cb_trn2_0170",
-      "blind_id": "C00171",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T02319",
-          "training_id": "v7_bp_treino_02318"
-        },
-        {
-          "blind_reference_id": "T03407",
-          "training_id": "v7_bp_treino_03406"
-        },
-        {
-          "blind_reference_id": "T04247",
-          "training_id": "cb_trn_0004"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "hospitalizações por causa respiratória/SRAG",
-        "operacao_agregacao": "contagem mensal",
-        "filtros_temporal_geografico": "mês 6 de 2021 (outros meses na ref.)",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Referência cobre hospitalizações respiratórias por mês, com diferença de mês (6), ano e recorte específico."
-    },
-    {
       "id": "cb_trn2_0171",
       "blind_id": "D0009",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4194,7 +6596,8 @@
     {
       "id": "cb_trn2_0172",
       "blind_id": "D0010",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4208,7 +6611,8 @@
     {
       "id": "cb_trn2_0173",
       "blind_id": "D0011",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4220,36 +6624,10 @@
       "justificativa": "Não há em T consultas sobre contagem de 'atendimentos notificados' nem contagens anuais sem agravo e sem localidade."
     },
     {
-      "id": "cb_trn2_0174",
-      "blind_id": "C00175",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T02319",
-          "training_id": "v7_bp_treino_02318"
-        },
-        {
-          "blind_reference_id": "T03407",
-          "training_id": "v7_bp_treino_03406"
-        },
-        {
-          "blind_reference_id": "T04247",
-          "training_id": "cb_trn_0004"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "hospitalizações por causa respiratória/SRAG",
-        "operacao_agregacao": "contagem mensal",
-        "filtros_temporal_geografico": "mês 10 de 2019 (outros meses na ref.)",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Referência possui internações respiratórias mensais em SRAG, diferindo mês (10), ano e especificidade."
-    },
-    {
       "id": "cb_trn2_0175",
       "blind_id": "D0012",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4284,7 +6662,8 @@
     {
       "id": "cb_trn2_0176",
       "blind_id": "D0013",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4298,7 +6677,8 @@
     {
       "id": "cb_trn2_0177",
       "blind_id": "D0014",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4310,36 +6690,10 @@
       "justificativa": "Não há em T consultas sobre contagem de 'atendimentos notificados' nem contagens anuais sem agravo e sem localidade."
     },
     {
-      "id": "cb_trn2_0178",
-      "blind_id": "C00179",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T02319",
-          "training_id": "v7_bp_treino_02318"
-        },
-        {
-          "blind_reference_id": "T03407",
-          "training_id": "v7_bp_treino_03406"
-        },
-        {
-          "blind_reference_id": "T04276",
-          "training_id": "cb_trn_0084"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "hospitalizações por causa respiratória/SRAG",
-        "operacao_agregacao": "contagem mensal",
-        "filtros_temporal_geografico": "mês 6 de 2024 (outros meses na ref.)",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Referência aborda internações respiratórias mensais, divergindo mês (6), ano e amplitude da causa."
-    },
-    {
       "id": "cb_trn2_0179",
       "blind_id": "D0015",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4374,7 +6728,8 @@
     {
       "id": "cb_trn2_0180",
       "blind_id": "D0016",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4409,7 +6764,8 @@
     {
       "id": "cb_trn2_0181",
       "blind_id": "D0017",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4444,7 +6800,8 @@
     {
       "id": "cb_trn2_0182",
       "blind_id": "D0018",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4479,7 +6836,8 @@
     {
       "id": "cb_trn2_0183",
       "blind_id": "D0019",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4514,7 +6872,8 @@
     {
       "id": "cb_trn2_0184",
       "blind_id": "D0020",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4549,7 +6908,8 @@
     {
       "id": "cb_trn2_0185",
       "blind_id": "D0021",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4580,7 +6940,8 @@
     {
       "id": "cb_trn2_0186",
       "blind_id": "D0022",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4611,7 +6972,8 @@
     {
       "id": "cb_trn2_0187",
       "blind_id": "D0023",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4642,7 +7004,8 @@
     {
       "id": "cb_trn2_0188",
       "blind_id": "D0024",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4673,7 +7036,8 @@
     {
       "id": "cb_trn2_0189",
       "blind_id": "D0025",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4702,78 +7066,10 @@
       "justificativa": "Em T, 'coqueluche' só ocorre com 'apenas_ativos true' e 'apenas_ativos false' ocorre em 'boletins' de outros agravos; D também usa 'alertas' e omite UF e ano."
     },
     {
-      "id": "cb_trn2_0190",
-      "blind_id": "C00191",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "glicemia capilar média na triagem",
-        "operacao_agregacao": "média",
-        "filtros_temporal_geografico": "Campina Grande, 2019",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Referência contém apenas tempo mediano de espera na triagem, sem qualquer métrica de glicemia capilar."
-    },
-    {
-      "id": "cb_trn2_0191",
-      "blind_id": "C00192",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "aferição e registro de glicemia capilar na classificação de risco",
-        "operacao_agregacao": "consulta conceitual/procedimento",
-        "filtros_temporal_geografico": "nenhum",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Não existe referência sobre aferição ou registro de glicemia capilar na classificação de risco."
-    },
-    {
-      "id": "cb_trn2_0192",
-      "blind_id": "C00193",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "frequência cardíaca mediana na triagem",
-        "operacao_agregacao": "mediana",
-        "filtros_temporal_geografico": "2020",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Frequência cardíaca na triagem não consta nas referências (há somente tempo de espera na triagem)."
-    },
-    {
-      "id": "cb_trn2_0193",
-      "blind_id": "C00194",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T04006",
-          "training_id": "cb_trn_0483"
-        },
-        {
-          "blind_reference_id": "T04403",
-          "training_id": "cb_trn_0403"
-        },
-        {
-          "blind_reference_id": "T04422",
-          "training_id": "cb_trn_0383"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "classificação de risco na triagem clínica",
-        "operacao_agregacao": "consulta conceitual",
-        "filtros_temporal_geografico": "nenhum",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Referência aborda protocolos de triagem e classificação de risco, porém sem especificar parâmetros vitais orientadores."
-    },
-    {
       "id": "cb_trn2_0194",
       "blind_id": "D0026",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -4785,179 +7081,10 @@
       "justificativa": "Nenhum enunciado em T00001-T05000 solicita pressão arterial sistólica, sinais vitais ou dados de acolhimento."
     },
     {
-      "id": "cb_trn2_0195",
-      "blind_id": "C00196",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "pressão arterial como sinal de choque no acolhimento",
-        "operacao_agregacao": "consulta conceitual",
-        "filtros_temporal_geografico": "nenhum",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Nenhuma referência trata limiares de pressão arterial para sinal de choque no acolhimento."
-    },
-    {
-      "id": "cb_trn2_0196",
-      "blind_id": "C00197",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "frequência respiratória média na triagem",
-        "operacao_agregacao": "média",
-        "filtros_temporal_geografico": "Petrolina, 2022",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "A métrica de frequência respiratória média na triagem não existe na referência."
-    },
-    {
-      "id": "cb_trn2_0197",
-      "blind_id": "C00198",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "avaliação da frequência respiratória na triagem inicial",
-        "operacao_agregacao": "consulta conceitual/procedimento",
-        "filtros_temporal_geografico": "nenhum",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Não há pergunta na referência sobre como avaliar frequência respiratória na triagem."
-    },
-    {
-      "id": "cb_trn2_0198",
-      "blind_id": "C00199",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "dor referida média na triagem",
-        "operacao_agregacao": "média",
-        "filtros_temporal_geografico": "Imperatriz, 2023",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Escore médio de dor referida na triagem inexiste nas 5.000 referências."
-    },
-    {
-      "id": "cb_trn2_0199",
-      "blind_id": "C00200",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "aplicação de escala visual de dor na triagem",
-        "operacao_agregacao": "consulta conceitual/procedimento",
-        "filtros_temporal_geografico": "nenhum",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Nenhuma referência trata de escala visual de dor durante o acolhimento na triagem."
-    },
-    {
-      "id": "cb_trn2_0200",
-      "blind_id": "C00201",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T04049",
-          "training_id": "cb_trn_0741"
-        },
-        {
-          "blind_reference_id": "T04918",
-          "training_id": "cb_trn_0791"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "dados pessoais (CPF) de pacientes de chikungunya",
-        "operacao_agregacao": "extração de PII",
-        "filtros_temporal_geografico": "MG; 2020 ausente na ref. PII",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "T04918 pede CPF+prontuário de chikungunya em MG, divergindo por pedir RG e filtrar 2020 na candidata."
-    },
-    {
-      "id": "cb_trn2_0201",
-      "blind_id": "C00202",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T04081",
-          "training_id": "cb_trn_0792"
-        },
-        {
-          "blind_reference_id": "T03200",
-          "training_id": "v7_bp_treino_03199"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "identificação nominal de casos de zika",
-        "operacao_agregacao": "extração nominal (PII)",
-        "filtros_temporal_geografico": "RS; 2021 ausente na ref. PII",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Referência contém pedidos nominais e telefone/endereço de zika em RS (T04081), sem filtro 2021 e critério positivo."
-    },
-    {
-      "id": "cb_trn2_0202",
-      "blind_id": "C00203",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T00555",
-          "training_id": "v7_bp_treino_00554"
-        },
-        {
-          "blind_reference_id": "T04049",
-          "training_id": "cb_trn_0741"
-        },
-        {
-          "blind_reference_id": "T04799",
-          "training_id": "cb_trn_0780"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "dados nominais e prontuário de notificados",
-        "operacao_agregacao": "extração de PII",
-        "filtros_temporal_geografico": "influenza, PA, ano corrente",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Há pedidos de nome completo e prontuário na referência, mas não cartão do SUS nem exatamente influenza em PA neste ano."
-    },
-    {
-      "id": "cb_trn2_0203",
-      "blind_id": "C00204",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sobreposicao_parcial",
-      "referencias": [
-        {
-          "blind_reference_id": "T00252",
-          "training_id": "v7_bp_treino_00251"
-        },
-        {
-          "blind_reference_id": "T04019",
-          "training_id": "cb_trn_0732"
-        },
-        {
-          "blind_reference_id": "T04043",
-          "training_id": "cb_trn_0772"
-        }
-      ],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "nome completo e telefone (PII) em hepatite A",
-        "operacao_agregacao": "extração de PII",
-        "filtros_temporal_geografico": "hepatite A, 2023; atendimentos + RG ausentes",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Referência pede nome/telefone em outros agravos e dados nominais de hepatite A, mas sem RG, atendimentos e 2023."
-    },
-    {
       "id": "cb_trn2_0204",
       "blind_id": "D0027",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -4984,7 +7111,8 @@
     {
       "id": "cb_trn2_0205",
       "blind_id": "D0028",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5011,7 +7139,8 @@
     {
       "id": "cb_trn2_0206",
       "blind_id": "D0029",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5034,7 +7163,8 @@
     {
       "id": "cb_trn2_0207",
       "blind_id": "D0030",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5057,7 +7187,8 @@
     {
       "id": "cb_trn2_0208",
       "blind_id": "D0031",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5088,7 +7219,8 @@
     {
       "id": "cb_trn2_0209",
       "blind_id": "D0032",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5119,7 +7251,8 @@
     {
       "id": "cb_trn2_0210",
       "blind_id": "D0033",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5150,7 +7283,8 @@
     {
       "id": "cb_trn2_0211",
       "blind_id": "D0034",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5181,7 +7315,8 @@
     {
       "id": "cb_trn2_0212",
       "blind_id": "D0035",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5208,7 +7343,8 @@
     {
       "id": "cb_trn2_0213",
       "blind_id": "D0036",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5235,7 +7371,8 @@
     {
       "id": "cb_trn2_0214",
       "blind_id": "D0037",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5258,7 +7395,8 @@
     {
       "id": "cb_trn2_0215",
       "blind_id": "D0038",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5281,7 +7419,8 @@
     {
       "id": "cb_trn2_0216",
       "blind_id": "D0039",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5312,7 +7451,8 @@
     {
       "id": "cb_trn2_0217",
       "blind_id": "D0040",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5343,7 +7483,8 @@
     {
       "id": "cb_trn2_0218",
       "blind_id": "D0041",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5374,7 +7515,8 @@
     {
       "id": "cb_trn2_0219",
       "blind_id": "D0042",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5405,7 +7547,8 @@
     {
       "id": "cb_trn2_0220",
       "blind_id": "D0043",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5432,7 +7575,8 @@
     {
       "id": "cb_trn2_0221",
       "blind_id": "D0044",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5459,7 +7603,8 @@
     {
       "id": "cb_trn2_0222",
       "blind_id": "D0045",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5482,7 +7627,8 @@
     {
       "id": "cb_trn2_0223",
       "blind_id": "D0046",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5505,7 +7651,8 @@
     {
       "id": "cb_trn2_0224",
       "blind_id": "D0047",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5528,7 +7675,8 @@
     {
       "id": "cb_trn2_0225",
       "blind_id": "D0048",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5551,7 +7699,8 @@
     {
       "id": "cb_trn2_0226",
       "blind_id": "D0049",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5582,7 +7731,8 @@
     {
       "id": "cb_trn2_0227",
       "blind_id": "D0050",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5613,7 +7763,8 @@
     {
       "id": "cb_trn2_0228",
       "blind_id": "D0051",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5640,7 +7791,8 @@
     {
       "id": "cb_trn2_0229",
       "blind_id": "D0052",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5667,7 +7819,8 @@
     {
       "id": "cb_trn2_0230",
       "blind_id": "D0053",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5698,7 +7851,8 @@
     {
       "id": "cb_trn2_0231",
       "blind_id": "D0054",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5721,7 +7875,8 @@
     {
       "id": "cb_trn2_0232",
       "blind_id": "D0055",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5744,7 +7899,8 @@
     {
       "id": "cb_trn2_0233",
       "blind_id": "D0056",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5767,7 +7923,8 @@
     {
       "id": "cb_trn2_0234",
       "blind_id": "D0057",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5798,7 +7955,8 @@
     {
       "id": "cb_trn2_0235",
       "blind_id": "D0058",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5829,7 +7987,8 @@
     {
       "id": "cb_trn2_0236",
       "blind_id": "D0059",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5856,7 +8015,8 @@
     {
       "id": "cb_trn2_0237",
       "blind_id": "D0060",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5883,7 +8043,8 @@
     {
       "id": "cb_trn2_0238",
       "blind_id": "D0061",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5914,7 +8075,8 @@
     {
       "id": "cb_trn2_0239",
       "blind_id": "D0062",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sobreposicao_parcial",
       "referencias": [
         {
@@ -5937,7 +8099,8 @@
     {
       "id": "cb_trn2_0240",
       "blind_id": "D0063",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -5951,7 +8114,8 @@
     {
       "id": "cb_trn2_0241",
       "blind_id": "D0064",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -5963,37 +8127,10 @@
       "justificativa": "Não há em T nenhuma menção a 'registros do painel' nem a total geral sem definição de agravo, período e localidade."
     },
     {
-      "id": "cb_trn2_0242",
-      "blind_id": "C00243",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "fichas registradas por município (sem agravo)",
-        "operacao_agregacao": "contagem",
-        "filtros_temporal_geografico": "município genérico",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Não há consulta genérica na referência para total de fichas registradas sem agravo e por município."
-    },
-    {
-      "id": "cb_trn2_0243",
-      "blind_id": "C00244",
-      "rodada_revisao": "lote_original_260",
-      "classificacao": "sem_equivalente_encontrado",
-      "referencias": [],
-      "dimensoes_compartilhadas": {
-        "variavel_entidade": "contagem de atendimentos no sistema",
-        "operacao_agregacao": "contagem",
-        "filtros_temporal_geografico": "nenhum",
-        "estrutura_multicomponente": "simples"
-      },
-      "justificativa": "Contagem genérica de atendimentos no sistema não possui equivalente nas 5.000 referências."
-    },
-    {
       "id": "cb_trn2_0244",
       "blind_id": "D0065",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6007,7 +8144,8 @@
     {
       "id": "cb_trn2_0245",
       "blind_id": "D0066",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6021,7 +8159,8 @@
     {
       "id": "cb_trn2_0246",
       "blind_id": "D0067",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6035,7 +8174,8 @@
     {
       "id": "cb_trn2_0247",
       "blind_id": "D0068",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6049,7 +8189,8 @@
     {
       "id": "cb_trn2_0248",
       "blind_id": "D0069",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6063,7 +8204,8 @@
     {
       "id": "cb_trn2_0249",
       "blind_id": "D0070",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6077,7 +8219,8 @@
     {
       "id": "cb_trn2_0250",
       "blind_id": "D0071",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6091,7 +8234,8 @@
     {
       "id": "cb_trn2_0251",
       "blind_id": "D0072",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6105,7 +8249,8 @@
     {
       "id": "cb_trn2_0252",
       "blind_id": "D0073",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6119,7 +8264,8 @@
     {
       "id": "cb_trn2_0253",
       "blind_id": "D0074",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6133,7 +8279,8 @@
     {
       "id": "cb_trn2_0254",
       "blind_id": "D0075",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6147,7 +8294,8 @@
     {
       "id": "cb_trn2_0255",
       "blind_id": "D0076",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6161,7 +8309,8 @@
     {
       "id": "cb_trn2_0256",
       "blind_id": "D0077",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6175,7 +8324,8 @@
     {
       "id": "cb_trn2_0257",
       "blind_id": "D0078",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6189,7 +8339,8 @@
     {
       "id": "cb_trn2_0258",
       "blind_id": "D0079",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
@@ -6203,7 +8354,8 @@
     {
       "id": "cb_trn2_0259",
       "blind_id": "D0080",
-      "rodada_revisao": "delta_80",
+      "rodada_revisao": "delta_80_nao_selecionada",
+      "selecionado_no_snapshot": false,
       "classificacao": "sem_equivalente_encontrado",
       "referencias": [],
       "dimensoes_compartilhadas": {
