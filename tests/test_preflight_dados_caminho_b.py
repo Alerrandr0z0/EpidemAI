@@ -224,3 +224,16 @@ def test_dose_v2_novos_moldes_evitem_ambiguidades_e_pistas_artificiais():
     assert any("apenas_ativos false" in q for q in booleanos)
     clarificar = [x.entrada.pergunta.lower() for x in itens if x.familia_id == "trn2_clar_sem_agravo"]
     assert all("(" not in q and "sem informar o ano" not in q and "sem definir o período" not in q for q in clarificar)
+
+
+def test_gerador_dose_v2_tem_uma_unica_definicao():
+    import ast
+    from pathlib import Path
+
+    from experiments.nlu_caminho_b import gerar_dados_etapa5
+
+    arvore = ast.parse(Path(gerar_dados_etapa5.__file__).read_text(encoding="utf-8"))
+    assert sum(
+        isinstance(no, ast.FunctionDef) and no.name == "_gerar_dose_v2"
+        for no in arvore.body
+    ) == 1
