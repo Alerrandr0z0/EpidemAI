@@ -101,10 +101,15 @@ def empacotar_braco(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--saida-dir", type=Path, default=Path("/tmp"))
+    parser.add_argument("--dados-dir", type=Path, default=DADOS_PADRAO)
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
     resultados = [
-        empacotar_braco(braco, args.saida_dir / f"pacote_cb_etapa5_{braco}.zip")
+        empacotar_braco(
+            braco,
+            args.saida_dir / f"pacote_cb_etapa5_{braco}.zip",
+            dados_dir=args.dados_dir,
+        )
         for braco in ("controle", "candidata")
     ]
     print(json.dumps(resultados, ensure_ascii=False, indent=2))

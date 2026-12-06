@@ -66,9 +66,10 @@ def verificar_dados(
     *,
     estrito: bool = False,
     min_arestas_dev: int = 25,
+    tamanho_dev_esperado: int = 150,
 ) -> list[str]:
     erros = []
-    if len(dev) != 150:
+    if len(dev) != tamanho_dev_esperado:
         erros.append("dev_tamanho_incorreto")
     todos = treino + dev
     ids = [item["id"] for item in todos]
@@ -107,6 +108,7 @@ def main() -> int:
     parser.add_argument("--dev", type=Path, required=True)
     parser.add_argument("--estrito", action="store_true")
     parser.add_argument("--min-arestas-dev", type=int, default=25)
+    parser.add_argument("--tamanho-dev", type=int, default=150)
     args = parser.parse_args()
     treino = [json.loads(linha) for linha in args.treino.read_text().splitlines() if linha.strip()]
     dev = [json.loads(linha) for linha in args.dev.read_text().splitlines() if linha.strip()]
@@ -115,6 +117,7 @@ def main() -> int:
         dev,
         estrito=args.estrito,
         min_arestas_dev=args.min_arestas_dev,
+        tamanho_dev_esperado=args.tamanho_dev,
     )
     print(json.dumps({"erros": erros, "aprovacao_integral": False}, ensure_ascii=False))
     return int(bool(erros))
