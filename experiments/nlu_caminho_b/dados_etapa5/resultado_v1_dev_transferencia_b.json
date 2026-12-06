@@ -1,0 +1,44 @@
+{
+  "n": 150,
+  "sha256_ckpt": "eb50b4e1e35eade501808ce60b6fbc835de5c5dd076b07f8afd26a04eee5e36b",
+  "sha256_config": "dc001eb36367dd65ce59c682c56bb608acfa7a5e1372b87c520f861fe567bebe",
+  "sha256_split": "edd1e42afed367fc87cf95b1fea66922c5aaac134316da5459f8640f3b6226fa",
+  "spans_f1_pct": 90.27,
+  "arestas_f1_pct": 66.67,
+  "cadeia_exata_pct": 84.0,
+  "cadeia_tolerante_pct": 84.0,
+  "recalls_5_classes_pct": {
+    "executar": 90.0,
+    "clarificar": 93.33,
+    "fora_escopo": 93.33,
+    "nao_respondível": 100.0,
+    "documental": 100.0
+  },
+  "r1_inedito_para_documental": {
+    "contagem": 2,
+    "total": 40,
+    "taxa_pct": 5.0
+  },
+  "matriz_1comp": {
+    "clarificar": {
+      "clarificar": 14,
+      "executar": 1
+    },
+    "documental": {
+      "documental": 20
+    },
+    "executar": {
+      "executar": 54,
+      "fora_escopo": 2,
+      "documental": 2,
+      "clarificar": 2
+    },
+    "fora_escopo": {
+      "fora_escopo": 14,
+      "documental": 1
+    },
+    "nao_respondível": {
+      "nao_respondível": 15
+    }
+  }
+}

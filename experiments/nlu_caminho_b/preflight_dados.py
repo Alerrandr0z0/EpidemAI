@@ -4,15 +4,69 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import unicodedata
 from pathlib import Path
+
+_RE_CONECTOR_DUPLICADO = re.compile(r"(?:,\s*|\s+)e\s+(?:tamb[eé]m\s+|depois\s+)?e\b", flags=re.IGNORECASE)
+_RE_SPAN_INICIA_CONECTOR = re.compile(r"^(?:e\s+tamb[eé]m|e\s+depois|e|ou|mas)\s+", flags=re.IGNORECASE)
+_RE_PONT_CONECTOR_MIN = re.compile(r"[.?!;]\s+e\b")
+_PONT_BORDA = ".,;:?!"
 
 
 def _normalizar(texto: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", texto).casefold().split())
 
 
-def verificar_dados(treino: list[dict], dev: list[dict]) -> list[str]:
+def verificar_qualidade_estrutural(
+    treino: list[dict],
+    dev: list[dict],
+    *,
+    min_arestas_dev: int = 25,
+) -> list[str]:
+    """Verifica invariantes estruturais de conectores, bordas BIO e densidade de arestas."""
+    erros: set[str] = set()
+    for item in treino + dev:
+        pergunta = item.get("entrada", {}).get("pergunta", "")
+        if _RE_CONECTOR_DUPLICADO.search(pergunta):
+            erros.add("conector_duplicado")
+        if _RE_PONT_CONECTOR_MIN.search(pergunta):
+            erros.add("pontuacao_seguida_de_conector_minusculo")
+        comps = item.get("componentes", [])
+        n_comps = len(comps)
+        for idx, comp in enumerate(comps):
+            trecho = comp.get("trecho")
+            if not isinstance(trecho, dict):
+                continue
+            texto = trecho.get("texto", "")
+            inicio = trecho.get("inicio")
+            fim = trecho.get("fim")
+            if isinstance(inicio, int) and isinstance(fim, int) and texto:
+                if pergunta[inicio:fim] != texto:
+                    erros.add("trecho_nao_alinhado_pergunta")
+            if n_comps > 1 and texto:
+                if _RE_SPAN_INICIA_CONECTOR.match(texto):
+                    erros.add("span_inicia_com_conector")
+                if texto[0] in _PONT_BORDA or (idx < n_comps - 1 and texto[-1] in _PONT_BORDA):
+                    erros.add("span_borda_pontuacao_interna")
+
+    total_arestas_dev = sum(
+        len(comp.get("depende_de", []))
+        for item in dev
+        for comp in item.get("componentes", [])
+    )
+    if total_arestas_dev < min_arestas_dev:
+        erros.add("dev_arestas_insuficientes")
+    return sorted(erros)
+
+
+def verificar_dados(
+    treino: list[dict],
+    dev: list[dict],
+    *,
+    estrito: bool = False,
+    min_arestas_dev: int = 25,
+) -> list[str]:
     erros = []
     if len(dev) != 150:
         erros.append("dev_tamanho_incorreto")
@@ -40,6 +94,10 @@ def verificar_dados(treino: list[dict], dev: list[dict]) -> list[str]:
     ]
     if len(quantitativos) < 40:
         erros.append("dev_quantitativo_insuficiente")
+    if estrito:
+        for codigo in verificar_qualidade_estrutural(treino, dev, min_arestas_dev=min_arestas_dev):
+            if codigo not in erros:
+                erros.append(codigo)
     return erros
 
 
@@ -47,10 +105,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--treino", type=Path, required=True)
     parser.add_argument("--dev", type=Path, required=True)
+    parser.add_argument("--estrito", action="store_true")
+    parser.add_argument("--min-arestas-dev", type=int, default=25)
     args = parser.parse_args()
     treino = [json.loads(linha) for linha in args.treino.read_text().splitlines() if linha.strip()]
     dev = [json.loads(linha) for linha in args.dev.read_text().splitlines() if linha.strip()]
-    erros = verificar_dados(treino, dev)
+    erros = verificar_dados(
+        treino,
+        dev,
+        estrito=args.estrito,
+        min_arestas_dev=args.min_arestas_dev,
+    )
     print(json.dumps({"erros": erros, "aprovacao_integral": False}, ensure_ascii=False))
     return int(bool(erros))
 

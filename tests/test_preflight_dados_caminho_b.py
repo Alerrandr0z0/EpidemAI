@@ -270,3 +270,79 @@ def test_dose_v2_reproduz_snapshot_semantico_congelado():
 
     assert hashlib.sha256(dados).hexdigest() == manifesto["sha256"]
     assert [item.model_dump() for item in _gerar_dose_v2()] == esperado
+
+
+def test_qualidade_estrutural_rejeita_bugs_reais_dose_v2_e_dev_legado():
+    import json
+    from pathlib import Path
+
+    from experiments.nlu_caminho_b.gerar_dados_etapa5 import _gerar_dev_transferencia_b
+    from experiments.nlu_caminho_b.preflight_dados import verificar_qualidade_estrutural
+
+    dose_path = (
+        Path(__file__).resolve().parents[1]
+        / "experiments/nlu_caminho_b/dados_etapa5"
+        / "dose_v2_corrigida_semantica_20261205/treino_dose_v2_corrigida.jsonl"
+    )
+    treino_dose_v2 = [json.loads(ln) for ln in dose_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    dev_legado = [item.model_dump() for item in _gerar_dev_transferencia_b()]
+
+    erros = verificar_qualidade_estrutural(treino_dose_v2, dev_legado)
+    assert "conector_duplicado" in erros
+    assert "span_inicia_com_conector" in erros
+    assert "pontuacao_seguida_de_conector_minusculo" in erros
+    assert "span_borda_pontuacao_interna" in erros
+    assert "dev_arestas_insuficientes" in erros
+
+
+def test_qualidade_estrutural_aceita_conjunto_limpo():
+    from experiments.nlu_caminho_b.gerar_dados_etapa5 import _item_multi
+    from experiments.nlu_caminho_b.preflight_dados import verificar_qualidade_estrutural
+
+    treino = [
+        _item_multi(
+            "trn_limpo_1",
+            "fam_a",
+            [("Quantos casos de dengue houve em SP em 2023", "executar", []), ("qual o protocolo", "documental", ["c0"])],
+            ligador=" e ",
+        ).model_dump(),
+        _item_multi(
+            "trn_limpo_2",
+            "fam_b",
+            [("O que é zika", "documental", []), ("quais os sinais de alarme", "documental", ["c0"])],
+            ligador=", e ",
+        ).model_dump(),
+    ]
+    dev = [
+        _item_multi(
+            f"dev_limpo_{i}",
+            "fam_dev",
+            [
+                ("Quantos casos de sarampo houve em RJ em 2022", "executar", []),
+                ("Quais as medidas de bloqueio", "documental", ["c0"]),
+            ],
+            ligador="? " if i % 2 == 0 else "; ",
+        ).model_dump()
+        for i in range(25)
+    ]
+
+    assert verificar_qualidade_estrutural(treino, dev, min_arestas_dev=25) == []
+
+
+def test_qualidade_estrutural_rejeita_trecho_desalinhado():
+    from experiments.nlu_caminho_b.preflight_dados import verificar_qualidade_estrutural
+
+    item_errado = {
+        "id": "x1",
+        "familia_id": "f1",
+        "entrada": {"pergunta": "Quantos casos de dengue houve em SP?"},
+        "componentes": [
+            {
+                "id": "c0",
+                "trecho": {"fonte": "pergunta", "inicio": 0, "fim": 10, "texto": "texto diferente"},
+                "decisao": "clarificar",
+                "depende_de": [],
+            }
+        ],
+    }
+    assert "trecho_nao_alinhado_pergunta" in verificar_qualidade_estrutural([item_errado], [], min_arestas_dev=0)
