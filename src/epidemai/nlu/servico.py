@@ -1,13 +1,17 @@
 """Serviço offline: saída NLU não constitui autorização para executar SQL."""
 
+import gc
 import hashlib
 import io
+import logging
 import math
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import torch
+from torch import nn
 
 from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, decisoes_para_versao
 from .decodificacao_nlu import (
@@ -19,6 +23,41 @@ from .decodificacao_nlu import (
 from .inferencia_nlu import inferir_preparado
 from .modelo_nlu import ModeloNLU
 from .tokens_nlu import preparar_entrada
+
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class _EncoderOpenVINO(nn.Module):
+    """Adaptador fino de encoder OpenVINO CPU compatível com `ModeloNLU`."""
+
+    def __init__(self, compiled_model) -> None:
+        super().__init__()
+        self._req = compiled_model.create_infer_request()
+
+    def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> tuple[torch.Tensor]:
+        saida = self._req.infer({
+            "input_ids": input_ids.detach().cpu().numpy().astype(np.int64, copy=False),
+            "attention_mask": attention_mask.detach().cpu().numpy().astype(np.int64, copy=False),
+        })
+        arr = next(iter(saida.values()))
+        return (torch.from_numpy(arr),)
+
+
+def _tentar_ativar_openvino(modelo: ModeloNLU, openvino_xml: Path | None) -> bool:
+    """Substitui `modelo.encoder` por OpenVINO CPU se disponível; senão mantém PyTorch."""
+    if openvino_xml is None or not Path(openvino_xml).is_file():
+        return False
+    try:
+        import openvino as ov
+
+        compiled = ov.Core().compile_model(str(openvino_xml), "CPU", {"PERFORMANCE_HINT": "LATENCY"})
+    except Exception as exc:
+        _LOGGER.warning("Falha ao ativar encoder OpenVINO (%s); mantendo PyTorch: %s", openvino_xml, exc)
+        return False
+    modelo.encoder = _EncoderOpenVINO(compiled)
+    gc.collect()
+    return True
 
 
 def carregar_pesos_verificados(checkpoint: Path, sha256: str) -> dict:
@@ -101,6 +140,7 @@ class ServicoNLU:
         timeout: float = 30.0,
         limiares: LimiaresNLU | None = None,
         politica: PoliticaSeletivaNLU | None = None,
+        openvino_xml: Path | None = None,
     ):
         _validar_parametros_servico(timeout, revisao, config)
         pesos = carregar_pesos_verificados(checkpoint, sha256_checkpoint)
@@ -126,6 +166,9 @@ class ServicoNLU:
             k: v.float() if torch.is_floating_point(v) else v for k, v in estado.items()
         }, strict=True)
         self._modelo.eval()
+        xml_cfg = config.get("openvino_encoder_xml")
+        caminho_ov = openvino_xml or (Path(xml_cfg) if xml_cfg else None)
+        self._openvino_ativo = _tentar_ativar_openvino(self._modelo, caminho_ov)
         self._config = dict(config)
         self._limiares = limiares or LimiaresNLU(bio=.5, decisao=.5, dependencia=.5, margem_dependencia=.05)
         self._politica = politica or PoliticaSeletivaNLU(limiar_confianca=.75, max_componentes_aceitos=4, acao_fallback="clarificar")
