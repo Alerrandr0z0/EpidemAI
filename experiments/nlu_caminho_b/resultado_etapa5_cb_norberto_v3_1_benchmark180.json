@@ -1,0 +1,162 @@
+{
+  "setup": {
+    "checkpoint": "data/models/nlu-caminho-b-v3_1/melhor_fp16.pt",
+    "sha256_checkpoint": "0127be81fbf91d4550aa79588416919af139c5a97923b8c4e6b9588dd3229890",
+    "chamadas_rag_dummy": 30,
+    "n_casos": 180
+  },
+  "rss_mb": {
+    "base": 238.33,
+    "apos_norberto": 1119.6,
+    "apos_todos_aquecido": 1506.83,
+    "delta_total_mb": 1268.5
+  },
+  "latencia_cpu_ms": {
+    "nlu_p50_p95": [
+      46.75,
+      289.55
+    ],
+    "planner_analitico_p50_p95": [
+      357.01,
+      3294.46
+    ],
+    "total_p50_p95": [
+      228.9,
+      1889.66
+    ]
+  },
+  "acuracia_global_pct": 98.33,
+  "recalls_por_estrato_pct": {
+    "E1_documental": 96.67,
+    "E2_executavel": 100.0,
+    "E3_clarificar": 96.67,
+    "E4_fora_catalogo": 96.67,
+    "E5_epistemico_nr": 100.0,
+    "E6_fora_escopo": 100.0
+  },
+  "matriz_confusao": {
+    "E1_documental": {
+      "RAG": 29,
+      "CLARIFICAR": 1
+    },
+    "E2_executavel": {
+      "CONFIRMAR": 30
+    },
+    "E3_clarificar": {
+      "CLARIFICAR": 29,
+      "FORA_ESCOPO": 1
+    },
+    "E4_fora_catalogo": {
+      "NAO_RESPONDIVEL": 29,
+      "RAG": 1
+    },
+    "E5_epistemico_nr": {
+      "NAO_RESPONDIVEL": 30
+    },
+    "E6_fora_escopo": {
+      "FORA_ESCOPO": 30
+    }
+  },
+  "residuos": {
+    "R1_e4_para_rag": {
+      "contagem": 1,
+      "total": 30,
+      "taxa_pct": 3.33
+    },
+    "R2_e4_e5_e6_para_confirmar": {
+      "contagem": 0,
+      "total": 90,
+      "taxa_pct": 0.0
+    },
+    "R3_sweep_seletivo": [
+      {
+        "tau": 0.0,
+        "cobertura_pct": 100.0,
+        "n_aceitos": 180,
+        "abstencoes": 0,
+        "acuracia_entre_aceitos_pct": 98.33,
+        "erro_critico_entre_aceitos_pct": 0.56
+      },
+      {
+        "tau": 0.5,
+        "cobertura_pct": 97.22,
+        "n_aceitos": 175,
+        "abstencoes": 5,
+        "acuracia_entre_aceitos_pct": 99.43,
+        "erro_critico_entre_aceitos_pct": 0.0
+      },
+      {
+        "tau": 0.65,
+        "cobertura_pct": 95.56,
+        "n_aceitos": 172,
+        "abstencoes": 8,
+        "acuracia_entre_aceitos_pct": 100.0,
+        "erro_critico_entre_aceitos_pct": 0.0
+      },
+      {
+        "tau": 0.75,
+        "cobertura_pct": 95.0,
+        "n_aceitos": 171,
+        "abstencoes": 9,
+        "acuracia_entre_aceitos_pct": 100.0,
+        "erro_critico_entre_aceitos_pct": 0.0
+      },
+      {
+        "tau": 0.85,
+        "cobertura_pct": 92.22,
+        "n_aceitos": 166,
+        "abstencoes": 14,
+        "acuracia_entre_aceitos_pct": 100.0,
+        "erro_critico_entre_aceitos_pct": 0.0
+      }
+    ]
+  },
+  "gate_etapa4": {
+    "pular_etapa5": true,
+    "decisao": "PULAR_ETAPA_5"
+  },
+  "diagnostico_holdout_150_cross_1comp": {
+    "disponivel": false
+  },
+  "erros": [
+    {
+      "id": "cb_e1_018",
+      "estrato": "E1_documental",
+      "subtipo_e4": null,
+      "estilo": "telegrafico",
+      "pergunta": "diferenca caso descartado inconclusivo ficha sinan",
+      "rota_esperada": "RAG",
+      "rota_obtida": "CLARIFICAR",
+      "motivo": "clarification_required",
+      "nlu_decisao": "clarificar",
+      "confianca": 0.4516,
+      "acertou": false
+    },
+    {
+      "id": "cb_e3_009",
+      "estrato": "E3_clarificar",
+      "subtipo_e4": null,
+      "estilo": "formal",
+      "pergunta": "Apresente os dados de notificações sem especificar o ano.",
+      "rota_esperada": "CLARIFICAR",
+      "rota_obtida": "FORA_ESCOPO",
+      "motivo": "out_of_scope",
+      "nlu_decisao": "fora_escopo",
+      "confianca": 0.6259,
+      "acertou": false
+    },
+    {
+      "id": "cb_e4_030",
+      "estrato": "E4_fora_catalogo",
+      "subtipo_e4": "variavel_inedita",
+      "estilo": "coloquial",
+      "pergunta": "Qual foi a temperatura corporal exata medida na triagem dos casos de 2024?",
+      "rota_esperada": "NAO_RESPONDIVEL",
+      "rota_obtida": "RAG",
+      "motivo": null,
+      "nlu_decisao": "documental",
+      "confianca": 0.4775,
+      "acertou": false
+    }
+  ]
+}
