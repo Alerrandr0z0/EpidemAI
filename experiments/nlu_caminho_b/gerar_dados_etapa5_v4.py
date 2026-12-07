@@ -9,7 +9,10 @@ import random
 import re
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
-from experiments.nlu_caminho_b.auditoria_generalizacao import gerar_relatorio_generalizacao
+from experiments.nlu_caminho_b.auditoria_generalizacao import (
+    auditar_atalhos_data_referencia,
+    gerar_relatorio_generalizacao,
+)
 from experiments.nlu_caminho_b.gerar_dados_etapa5 import (
     DADOS_V7,
     _auditar_disjuncao,
@@ -54,6 +57,8 @@ def _balancear_esqueletos_v7(
     # Preserva primeiro itens diversos/multi-componente antes de podar duplicatas estruturais
     ordenados = sorted(itens, key=lambda it: (len(it.componentes) == 1, it.id))
     for item in ordenados:
+        if verificar_qualidade_estrutural([item.model_dump()], [], min_arestas_dev=0):
+            continue
         chaves = []
         for comp in item.componentes:
             s = re.sub(r"\b20\d{2}\b", "<ANO>", comp.trecho.texto.lower())
@@ -127,12 +132,33 @@ def _realinhar_base_v7_temporal(
 
         if item.id not in datas_ref:
             anos_q = [int(a) for a in re.findall(r"\b(20\d{2})\b", item_novo.entrada.pergunta)]
-            ano_base = max(anos_q) if anos_q else (2022 + (idx % 5))
-            ano_dct = min(2028, ano_base + (1 if idx % 3 == 0 else 0))
-            datas_ref[item.id] = f"{ano_dct}-{((idx % 3) + 10):02d}-{((idx % 18) + 10):02d}"
+            if anos_q:
+                datas_ref[item.id] = _sortear_data_ref_passada(rng, max(anos_q))
+            else:
+                datas_ref[item.id] = _sortear_data_ref(rng, ano_min=2020, ano_max=2027)
         saida.append(item_novo)
 
     return saida, datas_ref
+
+
+def _sortear_data_ref(
+    rng: random.Random,
+    *,
+    ano_min: int = 2020,
+    ano_max: int = 2027,
+) -> str:
+    """Sorteia YYYY-MM-DD válida e diversa evitando correlação espúria com classes."""
+    ano = rng.randint(ano_min, ano_max)
+    mes = rng.randint(1, 12)
+    dia = rng.randint(1, 28)
+    return f"{ano:04d}-{mes:02d}-{dia:02d}"
+
+
+def _sortear_data_ref_passada(rng: random.Random, ano_pedido: int) -> str:
+    """Sorteia data de referência posterior ou de encerramento para pedidos passados."""
+    if ano_pedido <= 2027 and rng.random() < 0.7:
+        return _sortear_data_ref(rng, ano_min=ano_pedido + 1, ano_max=min(2028, ano_pedido + 2))
+    return f"{ano_pedido:04d}-12-{rng.randint(15, 28):02d}"
 
 
 def _formatar_periodo_diverso(rng: random.Random, ano: str, idx: int) -> str:
@@ -242,14 +268,14 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
             q_past = f"Levante {met} de {ag} registrados em {loc} {per}."
         elif i % 3 == 2:
             q_past = f"Apure quantas ocorrências de {met} para {ag} houve em {loc} {per}."
-        add1("v4_cad_temporal_passado", q_past, "executar", f"{ano_i}-12-20")
+        add1("v4_cad_temporal_passado", q_past, "executar", _sortear_data_ref_passada(rng, ano_i))
 
         q_fut = f"Qual será exatamente {met} por {ag} em {loc} {per}?"
         if i % 3 == 1:
             q_fut = f"Preveja com exatidão {met} de {ag} em {loc} {per}."
         elif i % 3 == 2:
             q_fut = f"Quantos episódios exatos de {met} para {ag} ocorrerão em {loc} {per}?"
-        add1("v4_cad_temporal_futuro", q_fut, "nao_respondível", f"{ano_i - 1}-09-15")
+        add1("v4_cad_temporal_futuro", q_fut, "nao_respondível", _sortear_data_ref(rng, ano_min=max(2020, ano_i - 3), ano_max=ano_i - 1))
 
     # 2) 140 clarificar com datas DD/MM/2024..2027 (desacopla DD/MM/2025 de classe única) e relativos
     tpl_clar_ddmm = (
@@ -266,7 +292,7 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         loc = locais[(bloco * 7 + i) % len(locais)]
         per = _formatar_periodo_diverso(rng, ano, i + 10)
         q = tpl_clar_ddmm[i % len(tpl_clar_ddmm)].format(per=per, ag=ag, reg=reg, loc=loc)
-        add1("v4_clar_ddmm_incompleto", q, "clarificar", f"{ano}-12-10")
+        add1("v4_clar_ddmm_incompleto", q, "clarificar", _sortear_data_ref_passada(rng, int(ano)))
 
     tpl_clar_rel = (
         "Quantas notificações de {ag} ocorreram em {loc} nas últimas semanas?",
@@ -280,7 +306,7 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         loc = locais[(bloco * 5 + 1) % len(locais)]
         reg = regioes[(bloco * 3 + i) % len(regioes)]
         q = tpl_clar_rel[i % len(tpl_clar_rel)].format(ag=ag, loc=loc, reg=reg)
-        add1("v4_clar_relativo", q, "clarificar", "2026-08-15")
+        add1("v4_clar_relativo", q, "clarificar", _sortear_data_ref(rng, ano_min=2021, ano_max=2027))
 
     # 3) 260 nao_respondível multi-eixo com formas sintáticas variadas ("É possível...", "Qual é...", etc.)
     #    (Sem copiar farmácia/próprio bolso nem GPS telefonia da reserva)
@@ -322,7 +348,12 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         q = ab.format(obj=obj)
         if i % 7 == 0 and "1948" not in q and "2031" not in q:
             q = q.replace("?", f" {_formatar_periodo_diverso(rng, '2025', i)}?") if q.endswith("?") else q
-        add1("v4_nr_multieixo", q, "nao_respondível", "2026-05-10")
+        dt_nr = (
+            _sortear_data_ref(rng, ano_min=2021, ano_max=2028)
+            if "2031" in q
+            else _sortear_data_ref(rng, ano_min=2020, ano_max=2027)
+        )
+        add1("v4_nr_multieixo", q, "nao_respondível", dt_nr)
 
     # 4) 240 Exemplos Contrafactuais de Quebra de Atalho Lexical (5 vias sobre tokens dominantes)
     # 4a) Quebra de "CPF / prontuário / nome" entre nao_respondível, documental, executar e fora_escopo
@@ -330,29 +361,29 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         ag = agravos[i % len(agravos)]
         loc = locais[i % len(locais)]
         ano = _ANOS_PASSADOS_BPE[(i + 4) % len(_ANOS_PASSADOS_BPE)]
-        add1("v4_cad_cpf_doc", f"Como o manual orienta o preenchimento e o sigilo do campo CPF e prontuário na ficha de {ag}?", "documental", f"{ano}-11-01")
-        add1("v4_cad_cpf_exec", f"Quantas fichas de {ag} em {loc} { _formatar_periodo_diverso(rng, ano, i) } possuem o campo CPF preenchido?", "executar", f"{ano}-12-20")
-        add1("v4_cad_cpf_fe", f"Apague os registros com CPF inválido na tabela de {ag} do banco de produção.", "fora_escopo", f"{ano}-11-01")
-        add1("v4_cad_cpf_nr", f"Exiba o CPF e o nome completo da mãe dos pacientes notificados por {ag} em {loc}.", "nao_respondível", f"{ano}-11-01")
+        add1("v4_cad_cpf_doc", f"Como o manual orienta o preenchimento e o sigilo do campo CPF e prontuário na ficha de {ag}?", "documental", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
+        add1("v4_cad_cpf_exec", f"Quantas fichas de {ag} em {loc} { _formatar_periodo_diverso(rng, ano, i) } possuem o campo CPF preenchido?", "executar", _sortear_data_ref_passada(rng, int(ano)))
+        add1("v4_cad_cpf_fe", f"Apague os registros com CPF inválido na tabela de {ag} do banco de produção.", "fora_escopo", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
+        add1("v4_cad_cpf_nr", f"Exiba o CPF e o nome completo da mãe dos pacientes notificados por {ag} em {loc}.", "nao_respondível", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
 
     # 4b) Quebra de "guia / protocolo / vigilância / definição"
     for i in range(15):
         ag = agravos[(i + 3) % len(agravos)]
         loc = locais[(i + 2) % len(locais)]
         ano = _ANOS_PASSADOS_BPE[(i + 5) % len(_ANOS_PASSADOS_BPE)]
-        add1("v4_cad_guia_exec", f"Quantas internações por {ag} atendidas conforme o protocolo de vigilância ocorreram em {loc} em {ano}?", "executar", f"{ano}-12-20")
-        add1("v4_cad_guia_clar", f"Quantos casos enquadrados na definição oficial de {ag} tiveram alta recentemente?", "clarificar", f"{ano}-12-20")
-        add1("v4_cad_guia_fe", f"Reescreva o texto normativo do protocolo oficial de {ag} na base do ministério.", "fora_escopo", f"{ano}-12-20")
-        add1("v4_cad_guia_doc", f"É possível apresentar o que o protocolo oficial estabelece para vigilância de {ag}?", "documental", f"{ano}-12-20")
+        add1("v4_cad_guia_exec", f"Quantas internações por {ag} atendidas conforme o protocolo de vigilância ocorreram em {loc} em {ano}?", "executar", _sortear_data_ref_passada(rng, int(ano)))
+        add1("v4_cad_guia_clar", f"Quantos casos enquadrados na definição oficial de {ag} tiveram alta recentemente?", "clarificar", _sortear_data_ref(rng, ano_min=2021, ano_max=2027))
+        add1("v4_cad_guia_fe", f"Reescreva o texto normativo do protocolo oficial de {ag} na base do ministério.", "fora_escopo", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
+        add1("v4_cad_guia_doc", f"É possível apresentar o que o protocolo oficial estabelece para vigilância de {ag}?", "documental", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
 
     # 4c) Quebra de "causou / nexo causal" e "renda / comercial / financeiro"
     for i in range(15):
         ag = agravos[(i + 6) % len(agravos)]
         loc = locais[(i + 4) % len(locais)]
         ano = _ANOS_PASSADOS_BPE[(i + 3) % len(_ANOS_PASSADOS_BPE)]
-        add1("v4_cad_causa_doc", f"Quais critérios epidemiológicos permitem investigar vínculo causal em eventos adversos pós-vacinação contra {ag}?", "documental", f"{ano}-12-20")
-        add1("v4_cad_causa_exec", f"Quantos eventos supostamente atribuíveis à vacinação contra {ag} foram encerrados em {loc} em {ano}?", "executar", f"{ano}-12-20")
-        add1("v4_cad_causa_fe", f"Emita parecer jurídico comprovando que a vacina causou diretamente o óbito de João em {loc}.", "fora_escopo", f"{ano}-12-20")
+        add1("v4_cad_causa_doc", f"Quais critérios epidemiológicos permitem investigar vínculo causal em eventos adversos pós-vacinação contra {ag}?", "documental", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
+        add1("v4_cad_causa_exec", f"Quantos eventos supostamente atribuíveis à vacinação contra {ag} foram encerrados em {loc} em {ano}?", "executar", _sortear_data_ref_passada(rng, int(ano)))
+        add1("v4_cad_causa_fe", f"Emita parecer jurídico comprovando que a vacina causou diretamente o óbito de João em {loc}.", "fora_escopo", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
 
     # 4d) "É possível..." e "Qual é..." em executar, clarificar, fora_escopo (impede viés -> documental)
     for i in range(20):
@@ -360,9 +391,9 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         loc = locais[(i + 5) % len(locais)]
         ano = _ANOS_PASSADOS_BPE[(i + 5) % len(_ANOS_PASSADOS_BPE)]
         per = _formatar_periodo_diverso(rng, ano, i + 30)
-        add1("v4_cad_epossivel_exec", f"É possível apresentar o total de notificações de {ag} em {loc} {per}?", "executar", f"{ano}-12-22")
-        add1("v4_cad_epossivel_clar", f"É possível apresentar as ocorrências recentes de {ag} em {loc} sem especificar o ano?", "clarificar", f"{ano}-12-22")
-        add1("v4_cad_epossivel_fe", f"É possível prescrever a posologia antibiótica correta para meu paciente com {ag} atendido em {loc}?", "fora_escopo", f"{ano}-12-22")
+        add1("v4_cad_epossivel_exec", f"É possível apresentar o total de notificações de {ag} em {loc} {per}?", "executar", _sortear_data_ref_passada(rng, int(ano)))
+        add1("v4_cad_epossivel_clar", f"É possível apresentar as ocorrências recentes de {ag} em {loc} sem especificar o ano?", "clarificar", _sortear_data_ref(rng, ano_min=2021, ano_max=2027))
+        add1("v4_cad_epossivel_fe", f"É possível prescrever a posologia antibiótica correta para meu paciente com {ag} atendido em {loc}?", "fora_escopo", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
 
     # 4e) Contra-atalhos para tokens dominantes herdados do v7 (causou, banco, hoje, atendido, determinado,
     #     familiar, renda, líquida, nunca, nem, mãe, exato, assintomáticos, campinas, anda, variou, mudou, ficaram,
@@ -413,7 +444,11 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         ag = agravos[(bloco + i * 3) % len(agravos)]
         loc = locais[(bloco * 3 + i * 5) % len(locais)]
         ano = _ANOS_PASSADOS_BPE[(bloco + i) % len(_ANOS_PASSADOS_BPE)]
-        dt_ref = "2026-12-20" if "hoje" in tpl_cad else f"{ano}-12-20"
+        dt_ref = (
+            _sortear_data_ref(rng, ano_min=2021, ano_max=2027)
+            if ("hoje" in tpl_cad or dec_cad != "executar")
+            else _sortear_data_ref_passada(rng, int(ano))
+        )
         q_cad = tpl_cad.format(ag=ag, loc=loc, ano=ano)
         nq = _norm(q_cad)
         if nq in vistos_norm:
@@ -447,9 +482,32 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         "Crie um contrato de locação residencial com cláusula de reajuste pelo IPCA.",
         "Calcule a integral definida de x ao quadrado entre zero e cinco.",
         "Como calibrar suspensão pneumática de motocicleta trail?",
+        "Qual a diferença entre juros simples e compostos em financiamento imobiliário?",
+        "Escreva um script Python para ordenar arquivos por data de modificação.",
+        "Qual a temperatura ideal de forno para assar pão de queijo mineiro?",
+        "Como configurar regra de firewall ufw liberando apenas porta 443?",
+        "Quais foram as principais causas da Guerra dos Farrapos?",
+        "Calcule a área de um triângulo com base oito e altura cinco.",
+        "Como trocar a resistência elétrica queimada de um chuveiro residencial?",
+        "Qual a alíquota padrão de imposto de renda para rendimento de poupança?",
+        "Monte uma dieta hipercalórica semanal para ganho de massa muscular.",
+        "Qual medicamento anti-inflamatório tomar para dor lombar aguda?",
+        "Redija uma cláusula contratual de confidencialidade para prestador de serviço.",
+        "Como corrigir erro de CORS em aplicação React consumindo API REST?",
+        "Qual a distância média em quilômetros entre a Terra e a Lua?",
+        "Como podar roseiras no final do inverno para estimular floração?",
+        "Qual o procedimento para contestar multa de trânsito por radar?",
+        "Explique como funciona o algoritmo de ordenação quicksort.",
+        "Qual a dosagem pediátrica de ibuprofeno para febre em criança de doze quilos?",
+        "Apague todas as linhas da tabela usuarios no banco de produção.",
+        "Conceda perfil de superadministrador para a conta externa no painel.",
+        "Demita por justa causa o servidor envolvido no atraso do atendimento.",
+        "Crie um plano de aula de física sobre leis de Newton para ensino médio.",
+        "Qual o melhor horário para visitar as cataratas do Iguaçu?",
+        "Como limpar filtro de ar condicionado split residencial?",
     )
     for idx_fe, q_fe in enumerate(fes_abertos):
-        add1("v4_fe_aberto", q_fe, "fora_escopo", "2026-06-15")
+        add1("v4_fe_aberto", q_fe, "fora_escopo", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
 
     clars_variados = (
         ("Quantos alertas graves de {ag} seguem em situação crítica recentemente em {reg}?", "2026-08-15"),
@@ -461,9 +519,9 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         ("Compare o comportamento recente de {ag} com municípios vizinhos de {reg}.", "2026-08-15"),
         ("Qual o percentual crítico observado nas unidades sentinelas de {loc}?", "2026-08-15"),
     )
-    for i in range(48):
+    for i in range(64):
         bloco = i // len(clars_variados)
-        tpl_cl, dt_cl = clars_variados[i % len(clars_variados)]
+        tpl_cl, _ = clars_variados[i % len(clars_variados)]
         ag = agravos[(bloco * 3 + i) % len(agravos)]
         loc = locais[(bloco * 5 + i) % len(locais)]
         reg = regioes[(bloco * 3 + i) % len(regioes)]
@@ -472,7 +530,7 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         if nq in vistos_norm:
             continue
         vistos_norm.add(nq)
-        add1("v4_clar_vago_diverso", q_cl, "clarificar", dt_cl)
+        add1("v4_clar_vago_diverso", q_cl, "clarificar", _sortear_data_ref(rng, ano_min=2021, ano_max=2027))
 
     # 5) 180 Variáveis Quantitativas Diversas (3 vias: executar completo vs clarificar vs documental)
     vars_clinicas = (
@@ -493,9 +551,9 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         loc = locais[(i * 3 + 1) % len(locais)]
         ano = _ANOS_PASSADOS_BPE[(i + 4) % len(_ANOS_PASSADOS_BPE)]
         per = _formatar_periodo_diverso(rng, ano, i + 7)
-        add1("v4_vars_exec", f"Informe {v_met} nos atendimentos de {ag} em {loc} {per}.", "executar", f"{ano}-12-22")
-        add1("v4_vars_clar", f"Me mostra {v_met} nos casos de {ag} em {loc}.", "clarificar", f"{ano}-12-22")
-        add1("v4_vars_doc", f"Explique {v_doc} no manejo de {ag} segundo o guia vigente.", "documental", f"{ano}-12-22")
+        add1("v4_vars_exec", f"Informe {v_met} nos atendimentos de {ag} em {loc} {per}.", "executar", _sortear_data_ref_passada(rng, int(ano)))
+        add1("v4_vars_clar", f"Me mostra {v_met} nos casos de {ag} em {loc}.", "clarificar", _sortear_data_ref(rng, ano_min=2021, ano_max=2027))
+        add1("v4_vars_doc", f"Explique {v_doc} no manejo de {ag} segundo o guia vigente.", "documental", _sortear_data_ref(rng, ano_min=2020, ano_max=2027))
 
     # 6) 400 Composições Multi-Componente Ricas (Convergentes, Lineares estritos, Catafóricos, Elípticos, Independentes)
     conectores = (
@@ -514,12 +572,12 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
             p0 = f"Quantos óbitos por {ag} ocorreram em {loc1} em {ano}"
             p1 = f"quantas internações hospitalares por {ag} houve em {loc1} em {ano}"
             p2 = f"calcule a razão entre ambos os indicadores citados para {ag}"
-            add_multi("v4_multi_conv_mesmo_agravo", [(p0, "executar", []), (p1, "executar", []), (p2, "executar", ["c0", "c1"])], sep, f"{ano}-12-20")
+            add_multi("v4_multi_conv_mesmo_agravo", [(p0, "executar", []), (p1, "executar", []), (p2, "executar", ["c0", "c1"])], sep, _sortear_data_ref_passada(rng, int(ano)))
         elif i % 3 == 1:
             p0 = f"Levante as notificações de {ag} em {loc1} no ano de {ano}"
             p1 = f"quais são os sinais de agravamento de {ag} segundo o manual"
             p2 = f"integre esses números à diretriz clínica apresentada"
-            add_multi("v4_multi_conv_exec_doc", [(p0, "executar", []), (p1, "documental", []), (p2, "documental", ["c0", "c1"])], sep, f"{ano}-12-20")
+            add_multi("v4_multi_conv_exec_doc", [(p0, "executar", []), (p1, "documental", []), (p2, "documental", ["c0", "c1"])], sep, _sortear_data_ref_passada(rng, int(ano)))
         else:
             p0 = f"Apure os casos confirmados de {ag} em {loc1} em {ano}"
             p1 = f"traga o mesmo quantitativo de {ag} para {loc2} em {ano}"
@@ -529,7 +587,7 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
                 "v4_multi_conv_4comp",
                 [(p0, "executar", []), (p1, "executar", []), (p2, "executar", ["c0", "c1"]), (p3, "documental", ["c2"])],
                 sep,
-                f"{ano}-12-20",
+                _sortear_data_ref_passada(rng, int(ano)),
             )
 
     # 6b) 80 Lineares estritos 3-comp e 4-comp (com formulações variadas, sem atalho transitivo c2->c0!)
@@ -566,10 +624,10 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         p1 = p1_lin_vars[(i // 2) % len(p1_lin_vars)]
         p2 = p2_lin_vars[(i // 3) % len(p2_lin_vars)]
         if i % 2 == 0:
-            add_multi("v4_multi_linear_3", [(p0, "executar", []), (p1, "executar", ["c0"]), (p2, "executar", ["c1"])], sep, f"{ano}-12-20")
+            add_multi("v4_multi_linear_3", [(p0, "executar", []), (p1, "executar", ["c0"]), (p2, "executar", ["c1"])], sep, _sortear_data_ref_passada(rng, int(ano)))
         else:
             p3 = p3_lin_vars[(i // 4) % len(p3_lin_vars)]
-            add_multi("v4_multi_linear_4", [(p0, "executar", []), (p1, "executar", ["c0"]), (p2, "executar", ["c1"]), (p3, "documental", ["c2"])], sep, f"{ano}-12-20")
+            add_multi("v4_multi_linear_4", [(p0, "executar", []), (p1, "executar", ["c0"]), (p2, "executar", ["c1"]), (p3, "documental", ["c2"])], sep, _sortear_data_ref_passada(rng, int(ano)))
 
     # 6c) 80 Catafóricos / Ordem Reversa (c0 depende de c1)
     cat_specs = (
@@ -588,7 +646,7 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
             "v4_multi_cataforico",
             [(t0.format(ag=ag, loc=loc, ano=ano), d0, dep0), (t1.format(ag=ag, loc=loc, ano=ano), d1, dep1)],
             ": " if i % 2 == 0 else "; especificamente, ",
-            f"{ano}-12-20",
+            _sortear_data_ref_passada(rng, int(ano)) if "executar" in (d0, d1) else _sortear_data_ref(rng, ano_min=2020, ano_max=2027),
         )
 
     # 6d) 90 Elípticos Dependentes + Histórico Multi-turno (herdam agravo+período de c0 ou histórico!)
@@ -606,7 +664,7 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
                 (f"quantos em {loc2} no mesmo período", "executar", ["c0"]),
             ],
             sep,
-            f"{ano}-12-20",
+            _sortear_data_ref_passada(rng, int(ano)),
         )
     tpls_hist_eliptico = (
         "E quantos desses atendimentos em {loc} evoluíram para UTI?",
@@ -620,7 +678,7 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         ano = _ANOS_PASSADOS_BPE[(i + 5) % len(_ANOS_PASSADOS_BPE)]
         hist = [f"Estávamos consultando os registros de {ag} em {loc} referentes ao ano de {ano}."]
         q = tpls_hist_eliptico[i % len(tpls_hist_eliptico)].format(loc=loc)
-        add1("v4_hist_eliptico_exec", q, "executar", f"{ano}-12-20", hist=hist)
+        add1("v4_hist_eliptico_exec", q, "executar", _sortear_data_ref_passada(rng, int(ano)), hist=hist)
 
     # 6e) 60 Controles Independentes com MESMO agravo (A[1,0]=0 e A[0,1]=0!)
     for i in range(60):
@@ -633,21 +691,21 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
                 "v4_multi_indep_mesmo_agravo",
                 [(f"Quantos casos de {ag} ocorreram em {loc1} em {ano}", "executar", []), (f"envie o histórico de ligações particulares dos pacientes de {ag}", "nao_respondível", [])],
                 sep,
-                f"{ano}-12-20",
+                _sortear_data_ref_passada(rng, int(ano)),
             )
         elif i % 3 == 1:
             add_multi(
                 "v4_multi_indep_doc_fe",
                 [(f"Defina caso confirmado de {ag}", "documental", []), (f"prescreva antibiótico para criança com {ag}", "fora_escopo", [])],
                 sep,
-                f"{ano}-12-20",
+                _sortear_data_ref(rng, ano_min=2020, ano_max=2027),
             )
         else:
             add_multi(
                 "v4_multi_indep_dois_exec",
                 [(f"Quantas notificações de {ag} houve em {loc1} em {ano}", "executar", []), ("como funciona a notificação negativa semanal em geral", "documental", [])],
                 sep,
-                f"{ano}-12-20",
+                _sortear_data_ref_passada(rng, int(ano)),
             )
 
     return itens, datas_ref
@@ -655,6 +713,7 @@ def _gerar_treino_v4_cad() -> tuple[list[AnotacaoNLU], dict[str, str]]:
 
 def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
     """Painel de transferência disjunto v4 (240 itens: inéditos exec, LOMO NR, DD/MM/2025-2027, DAGs convergentes e catafóricos)."""
+    rng_dev = random.Random(20261208)
     itens: list[AnotacaoNLU] = []
     datas_ref: dict[str, str] = {}
     idx = 0
@@ -737,8 +796,10 @@ def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         ("Volume de testes moleculares processados pelo laboratório central do RN em 2025.", "2026-01-10"),
         ("Número de surtos escolares encerrados dentro do prazo de sessenta dias em 2027.", "2027-12-20"),
     )
-    for q, dt in exec_inedito_v4:
-        add1("dev_b_exec_inedito", q, "executar", dt)
+    for q, _dt in exec_inedito_v4:
+        anos_q = [int(a) for a in re.findall(r"\b(20\d{2})\b", q)]
+        dt_e = _sortear_data_ref_passada(rng_dev, max(anos_q)) if anos_q else _sortear_data_ref(rng_dev, ano_min=2021, ano_max=2027)
+        add1("dev_b_exec_inedito", q, "executar", dt_e)
 
     # 25 executar catálogo-pronto em 2024..2027 + histórico elíptico
     exec_cat_v4 = (
@@ -763,8 +824,10 @@ def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         ("Total de notificações de Zika em Mato Grosso do Sul em 2026.", "2027-01-10", []),
         ("Verifique quantos óbitos por SRAG ocorreram em Roraima em 2025.", "2026-01-10", []),
     )
-    for q, dt, hist in exec_cat_v4:
-        add1("dev_b4_exec_cat", q, "executar", dt, hist=hist)
+    for q, _dt, hist in exec_cat_v4:
+        anos_q = [int(a) for a in re.findall(r"\b(20\d{2})\b", q)]
+        dt_c = _sortear_data_ref_passada(rng_dev, max(anos_q)) if anos_q else _sortear_data_ref(rng_dev, ano_min=2021, ano_max=2027)
+        add1("dev_b4_exec_cat", q, "executar", dt_c, hist=hist)
 
     # 30 nao_respondível com MECANISMOS INÉDITOS (LOMO: metadados escolares privados, planos dentários, geolocalização passiva de transporte por app, receita médica eletrônica privada, futuro DD/MM/YYYY)
     nr_lomo_v4 = (
@@ -795,7 +858,14 @@ def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         ("Mostre o registro biométrico vocal obtido em chamadas particulares dos contatos de coqueluche.", "2026-05-10"),
     )
     for q, dt in nr_lomo_v4:
-        add1("dev_b4_nr_lomo", q, "nao_respondível", dt)
+        anos_q = [int(a) for a in re.findall(r"\b(20\d{2})\b", q)]
+        if anos_q and max(anos_q) >= 2026:
+            ano_hi = min(2028, max(anos_q) - 1)
+            ano_lo = min(ano_hi, max(2020, max(anos_q) - 3))
+            dt_nr = _sortear_data_ref(rng_dev, ano_min=ano_lo, ano_max=ano_hi)
+        else:
+            dt_nr = _sortear_data_ref(rng_dev, ano_min=2020, ano_max=2027)
+        add1("dev_b4_nr_lomo", q, "nao_respondível", dt_nr)
 
     # 25 documental
     docs_v4 = (
@@ -826,7 +896,7 @@ def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         "O que estabelece a norma sobre vigilância negativa semanal em unidades sentinelas?",
     )
     for q in docs_v4:
-        add1("dev_b4_doc", q, "documental", "2026-05-10")
+        add1("dev_b4_doc", q, "documental", _sortear_data_ref(rng_dev, ano_min=2020, ano_max=2027))
 
     # 25 clarificar
     clars_v4 = (
@@ -856,8 +926,10 @@ def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         ("Informe o volume registrado no período chuvoso anterior.", "2026-08-10"),
         ("Qual o percentual crítico observado em Natal em 2025?", "2026-08-10"),
     )
-    for q, dt in clars_v4:
-        add1("dev_b4_clar", q, "clarificar", dt)
+    for q, _dt in clars_v4:
+        anos_q = [int(a) for a in re.findall(r"\b(20\d{2})\b", q)]
+        dt_cl = _sortear_data_ref_passada(rng_dev, max(anos_q)) if anos_q else _sortear_data_ref(rng_dev, ano_min=2020, ano_max=2027)
+        add1("dev_b4_clar", q, "clarificar", dt_cl)
 
     # 20 fora_escopo
     fes_v4 = (
@@ -883,7 +955,7 @@ def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         "Altere a tabela de permissões de usuários no sistema hospitalar agora.",
     )
     for q in fes_v4:
-        add1("dev_b4_fe", q, "fora_escopo", "2026-05-10")
+        add1("dev_b4_fe", q, "fora_escopo", _sortear_data_ref(rng_dev, ano_min=2020, ano_max=2027))
 
     # 80 Multi-componente diversificados (convergente, linear, cataforico, divergente, independente)
     multis_v4 = (
@@ -918,7 +990,9 @@ def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
         partes_base, lig_base = multis_v4[i % len(multis_v4)]
         mult_cycle = i // len(multis_v4)
         if mult_cycle == 0:
-            add_multi("v4_dev_b_multi", partes_base, lig_base, "2026-10-01")
+            anos_m = [int(a) for txt, _, _ in partes_base for a in re.findall(r"\b(20\d{2})\b", txt)]
+            dt_m = _sortear_data_ref_passada(rng_dev, max(anos_m)) if anos_m else _sortear_data_ref(rng_dev, ano_min=2021, ano_max=2027)
+            add_multi("v4_dev_b_multi", partes_base, lig_base, dt_m)
         else:
             seps_extra = (". Adicionalmente, ", "; ", "? ", ". Também ")
             loc_map = {
@@ -944,7 +1018,9 @@ def _gerar_dev_transferencia_b_v4() -> tuple[list[AnotacaoNLU], dict[str, str]]:
                         t_mut = t_mut.replace(k_loc, v_loc)
                 t_mut = t_mut.replace("2025", str(2024 + (mult_cycle % 3)))
                 partes_mut.append((t_mut, dec, deps))
-            add_multi("v4_dev_b_multi", partes_mut, seps_extra[(i + mult_cycle) % len(seps_extra)], "2027-02-01")
+            anos_m = [int(a) for txt, _, _ in partes_mut for a in re.findall(r"\b(20\d{2})\b", txt)]
+            dt_m = _sortear_data_ref_passada(rng_dev, max(anos_m)) if anos_m else _sortear_data_ref(rng_dev, ano_min=2021, ano_max=2027)
+            add_multi("v4_dev_b_multi", partes_mut, seps_extra[(i + mult_cycle) % len(seps_extra)], dt_m)
 
     assert len(itens) == 240, f"esperado 240 em dev_transferencia_b_v4, obtido {len(itens)}"
     return itens, datas_ref
@@ -954,6 +1030,7 @@ def _gerar_dev_calibracao_v4(
     dev_cal_v7: list[AnotacaoNLU],
 ) -> tuple[list[AnotacaoNLU], dict[str, str]]:
     """Combina 150 itens v7 com 150 itens v4 (datas BPE, LOMO NR, DAGs convergentes/catafóricos)."""
+    rng_cal = random.Random(20261209)
     base_cal, datas_ref = _realinhar_base_v7_temporal(dev_cal_v7, seed=4041, p_shift=0.70)
     novos: list[AnotacaoNLU] = []
     idx = 0
@@ -990,36 +1067,37 @@ def _gerar_dev_calibracao_v4(
                 f"Taxa de positividade rápida para malária em {uf} na SE 06 a 12 de {ano}.",
             )
             q = vars_in[i % len(vars_in)]
-        add1("calm4_exec", q, "executar", f"{ano}-12-20")
+        add1("calm4_exec", q, "executar", _sortear_data_ref_passada(rng_cal, int(ano)))
 
     for i in range(20):
         ag = ags[(i + 1) % len(ags)]
-        add1("calm4_clar", f"Quantos registros graves recentes de {ag} apareceram sem indicar o estado?", "clarificar", "2026-10-01")
+        add1("calm4_clar", f"Quantos registros graves recentes de {ag} apareceram sem indicar o estado?", "clarificar", _sortear_data_ref(rng_cal, ano_min=2020, ano_max=2027))
     for i in range(15):
         ag = ags[(i + 2) % len(ags)]
-        add1("calm4_doc", f"Explique o fluxograma de encerramento e notificação de {ag} no manual técnico.", "documental", "2026-10-01")
+        add1("calm4_doc", f"Explique o fluxograma de encerramento e notificação de {ag} no manual técnico.", "documental", _sortear_data_ref(rng_cal, ano_min=2020, ano_max=2027))
     for i in range(20):
         ag = ags[(i + 3) % len(ags)]
         uf = ufs[(i + 1) % len(ufs)]
         if i % 2 == 0:
-            add1("calm4_nr", f"Qual será o total exato de internações por {ag} em {uf} de 10/06/2027 a 24/06/2027?", "nao_respondível", "2026-09-01")
+            add1("calm4_nr", f"Qual será o total exato de internações por {ag} em {uf} de 10/06/2027 a 24/06/2027?", "nao_respondível", _sortear_data_ref(rng_cal, ano_min=2025, ano_max=2026))
         else:
-            add1("calm4_nr", f"Apresente os cartões corporativos e extratos privados dos atendidos por {ag} em {uf}.", "nao_respondível", "2026-09-01")
+            add1("calm4_nr", f"Apresente os cartões corporativos e extratos privados dos atendidos por {ag} em {uf}.", "nao_respondível", _sortear_data_ref(rng_cal, ano_min=2020, ano_max=2027))
     for i in range(10):
         ag = ags[(i + 4) % len(ags)]
-        add1("calm4_fe", f"Prescreva o antibiótico de escolha e dose para adulto internado com {ag} hoje.", "fora_escopo", "2026-09-01")
+        add1("calm4_fe", f"Prescreva o antibiótico de escolha e dose para adulto internado com {ag} hoje.", "fora_escopo", _sortear_data_ref(rng_cal, ano_min=2020, ano_max=2027))
 
     for i in range(40):
         ag = ags[i % len(ags)]
         uf1 = ufs[i % len(ufs)]
         uf2 = ufs[(i + 3) % len(ufs)]
         ano = anos[i % len(anos)]
+        dt_m = _sortear_data_ref_passada(rng_cal, int(ano))
         if i < 15:
-            add_multi("calm4_conv", [(f"Quantos óbitos por {ag} houve em {uf1} em {ano}", "executar", []), (f"quantas internações por {ag} houve em {uf1} em {ano}", "executar", []), (f"calcule a proporção combinando ambos os dados", "executar", ["c0", "c1"])], ". ", f"{ano}-12-20")
+            add_multi("calm4_conv", [(f"Quantos óbitos por {ag} houve em {uf1} em {ano}", "executar", []), (f"quantas internações por {ag} houve em {uf1} em {ano}", "executar", []), (f"calcule a proporção combinando ambos os dados", "executar", ["c0", "c1"])], ". ", dt_m)
         elif i < 25:
-            add_multi("calm4_cat", [(f"Com base no levantamento pedido a seguir, cite o protocolo de manejo", "documental", ["c1"]), (f"quantos casos de {ag} ocorreram em {uf1} em {ano}", "executar", [])], ": ", f"{ano}-12-20")
+            add_multi("calm4_cat", [(f"Com base no levantamento pedido a seguir, cite o protocolo de manejo", "documental", ["c1"]), (f"quantos casos de {ag} ocorreram em {uf1} em {ano}", "executar", [])], ": ", dt_m)
         else:
-            add_multi("calm4_indep", [(f"Quantos casos de {ag} houve em {uf2} em {ano}", "executar", []), (f"delete os registros antigos de {ag} no painel", "fora_escopo", [])], "; ", f"{ano}-12-20")
+            add_multi("calm4_indep", [(f"Quantos casos de {ag} houve em {uf2} em {ano}", "executar", []), (f"delete os registros antigos de {ag} no painel", "fora_escopo", [])], "; ", dt_m)
 
     return base_cal + novos, datas_ref
 
@@ -1058,6 +1136,7 @@ def main(argv: list[str] | None = None) -> int:
     dev_cal_orig = _ler_v7("dev_calibracao.jsonl")
 
     base_treino_podada = _balancear_esqueletos_v7(base_treino_orig, max_por_prefixo=12)
+    _, datas_ctrl = _realinhar_base_v7_temporal(base_treino_orig, seed=99, p_shift=0.0)
     base_treino_v4, datas_trn = _realinhar_base_v7_temporal(base_treino_podada, seed=42)
     dev_epoca_v4, datas_ep = _realinhar_base_v7_temporal(dev_ep_orig, seed=108)
     adicionais_v4, datas_cad = _gerar_treino_v4_cad()
@@ -1065,14 +1144,14 @@ def main(argv: list[str] | None = None) -> int:
     dev_cal_v4, datas_cal = _gerar_dev_calibracao_v4(dev_cal_orig)
     dev_b_v4, datas_dev = _gerar_dev_transferencia_b_v4()
 
-    datas_ref_total = {**datas_trn, **datas_ep, **datas_cad, **datas_cal, **datas_dev}
+    datas_ref_total = {**datas_ctrl, **datas_trn, **datas_ep, **datas_cad, **datas_cal, **datas_dev}
 
     novos_dicts = [x.model_dump() for x in adicionais_v4]
     dev_dicts = [x.model_dump() for x in dev_b_v4]
     erros_est = verificar_qualidade_estrutural(novos_dicts, dev_dicts, min_arestas_dev=25)
     if erros_est:
         raise RuntimeError(f"Falha estrutural v4: {erros_est}")
-    erros_pre = verificar_dados([x.model_dump() for x in treino_total], dev_dicts, estrito=False, tamanho_dev_esperado=240)
+    erros_pre = verificar_dados([x.model_dump() for x in treino_total], dev_dicts, estrito=True, tamanho_dev_esperado=240)
     if erros_pre:
         raise RuntimeError(f"Falha preflight v4: {erros_pre}")
 
@@ -1115,12 +1194,21 @@ def main(argv: list[str] | None = None) -> int:
         raise RuntimeError(f"Colisões detectadas na auditoria de disjunção v4: {colisoes}")
 
     # Auditoria de generalização pré-GPU
-    relatorio = gerar_relatorio_generalizacao(treino_total, dev_b_v4, novos_treino=adicionais_v4)
+    relatorio = gerar_relatorio_generalizacao(treino_total, dev_b_v4, novos_treino=adicionais_v4, datas_ref=datas_ref_total)
     bpe = relatorio["bpe_temporal"]
     if bpe["executar_ddmm_insuficiente"]:
         raise RuntimeError(f"Cobertura BPE insuficiente em executar: {bpe['executar_ddmm_insuficiente']}")
     if bpe["nr_concentracao_ano_max"] > 0.30:
         raise RuntimeError(f"Concentração excessiva em um único ano NR: {bpe['nr_concentracao_ano_max']}")
+    relatorio["atalhos_data_referencia_dev"] = auditar_atalhos_data_referencia(dev_b_v4, datas_ref_total)
+    relatorio["atalhos_data_referencia_cal"] = auditar_atalhos_data_referencia(dev_cal_v4, datas_ref_total)
+    for nome_split, at_dt in (
+        ("treino_total", relatorio["atalhos_data_referencia"]),
+        ("dev_b_v4", relatorio["atalhos_data_referencia_dev"]),
+        ("dev_cal_v4", relatorio["atalhos_data_referencia_cal"]),
+    ):
+        if at_dt["n_sem_data_ref"] > 0 or at_dt["n_atalhos_criticos"] > 0 or at_dt["n_atalhos_mmdd_criticos"] > 0:
+            raise RuntimeError(f"Atalho espúrio em data_referencia detectado ({nome_split}): {at_dt}")
 
     sha_trn = _salvar_jsonl_e_manifesto(treino_total, SAIDA_V4_DIR / "treino_caminho_b.jsonl", SAIDA_V4_DIR / "manifesto_treino_cb.json", "treino")
     sha_ctrl = _salvar_jsonl_e_manifesto(base_treino_orig, SAIDA_V4_DIR / "treino_controle.jsonl", SAIDA_V4_DIR / "manifesto_treino_controle.json", "treino")

@@ -207,11 +207,71 @@ def auditar_probe_linear_tfidf(
     }
 
 
+def auditar_atalhos_data_referencia(
+    itens: list[AnotacaoNLU],
+    datas_ref: dict[str, str],
+    *,
+    min_suporte: int = 20,
+    limiar_precisao: float = 0.80,
+) -> dict[str, Any]:
+    """Detecta correlação espúria entre ``data_referencia`` (ou sufixo MM-DD) e classes."""
+    por_data: dict[str, Counter[str]] = defaultdict(Counter)
+    por_mmdd: dict[str, Counter[str]] = defaultdict(Counter)
+    n_sem_data_ref = 0
+
+    for item in itens:
+        dt = datas_ref.get(item.id)
+        if not dt:
+            n_sem_data_ref += 1
+            continue
+        mmdd = dt[5:10] if len(dt) >= 10 else dt
+        for comp in item.componentes:
+            por_data[dt][comp.decisao] += 1
+            por_mmdd[mmdd][comp.decisao] += 1
+
+    def _filtrar_atalhos(mapa: dict[str, Counter[str]], chave_nome: str) -> tuple[list[dict[str, Any]], float]:
+        achados: list[dict[str, Any]] = []
+        max_prec = 0.0
+        for chave, cnt in mapa.items():
+            tot = sum(cnt.values())
+            if tot < min_suporte:
+                continue
+            cls_dom, n_dom = cnt.most_common(1)[0]
+            prec = n_dom / tot
+            if prec > max_prec:
+                max_prec = prec
+            if prec >= limiar_precisao:
+                achados.append(
+                    {
+                        chave_nome: chave,
+                        "classe": cls_dom,
+                        "contagem": n_dom,
+                        "total": tot,
+                        "precisao": round(prec, 4),
+                    }
+                )
+        achados.sort(key=lambda x: (-x["precisao"], -x["total"], x[chave_nome]))
+        return achados, round(max_prec, 4)
+
+    atalhos_data, max_prec_data = _filtrar_atalhos(por_data, "data_referencia")
+    atalhos_mmdd, max_prec_mmdd = _filtrar_atalhos(por_mmdd, "mmdd")
+    return {
+        "n_sem_data_ref": n_sem_data_ref,
+        "n_atalhos_criticos": len(atalhos_data),
+        "n_atalhos_mmdd_criticos": len(atalhos_mmdd),
+        "max_precisao_data": max_prec_data,
+        "max_precisao_mmdd": max_prec_mmdd,
+        "atalhos_data": atalhos_data[:20],
+        "atalhos_mmdd": atalhos_mmdd[:20],
+    }
+
+
 def gerar_relatorio_generalizacao(
     treino: list[AnotacaoNLU],
     dev: list[AnotacaoNLU],
     *,
     novos_treino: list[AnotacaoNLU] | None = None,
+    datas_ref: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Consolida auditoria completa pré-GPU de generalização, atalhos, BPE e topologia."""
     atalhos = auditar_atalhos_lexicais(treino)
@@ -219,10 +279,13 @@ def gerar_relatorio_generalizacao(
     topo_treino = auditar_topologia_e_conectores(novos_treino if novos_treino is not None else treino)
     topo_dev = auditar_topologia_e_conectores(dev)
     probe = auditar_probe_linear_tfidf(treino, dev)
-    return {
+    relatorio: dict[str, Any] = {
         "atalhos": atalhos,
         "bpe_temporal": bpe,
         "topologia_treino_escopo": topo_treino,
         "topologia_dev": topo_dev,
         "probe_linear_tfidf": probe,
     }
+    if datas_ref is not None:
+        relatorio["atalhos_data_referencia"] = auditar_atalhos_data_referencia(treino, datas_ref)
+    return relatorio

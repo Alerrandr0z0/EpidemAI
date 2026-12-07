@@ -19,6 +19,7 @@ from experiments.dataset_analitico.ciclo_nlu import _calibrar_temperatura_decisa
 from experiments.dataset_analitico.treinar_nlu_cli import validar_config
 from experiments.dataset_analitico.treino_nlu import montar_exemplo
 from experiments.nlu_caminho_b.auditoria_generalizacao import (
+    auditar_atalhos_data_referencia,
     auditar_atalhos_lexicais,
     auditar_cobertura_temporal_bpe,
     auditar_probe_linear_tfidf,
@@ -204,37 +205,134 @@ def test_calibrar_temperatura_decisao_reduz_nll_em_logits_superconfiantes():
 
 def test_dados_v4_e_empacotamento_candidata_contem_datas_referencia(tmp_path):
     assert (DADOS_V4 / "treino_caminho_b.jsonl").is_file()
+    assert (DADOS_V4 / "treino_controle.jsonl").is_file()
     assert (DADOS_V4 / "dev_transferencia_b.jsonl").is_file()
     assert (DADOS_V4 / "datas_referencia_por_id.json").is_file()
     assert (DADOS_V4 / "relatorio_generalizacao_v4.json").is_file()
 
     treino = [json.loads(ln) for ln in (DADOS_V4 / "treino_caminho_b.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
-    novos_v4 = [it for it in treino if it["id"].startswith("cb_v4_")]
+    controle = [json.loads(ln) for ln in (DADOS_V4 / "treino_controle.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
     dev_b = [json.loads(ln) for ln in (DADOS_V4 / "dev_transferencia_b.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
-    assert verificar_qualidade_estrutural(novos_v4, dev_b, min_arestas_dev=25) == []
-    assert verificar_dados(treino, dev_b, estrito=False, tamanho_dev_esperado=240) == []
+    assert verificar_qualidade_estrutural(treino, dev_b, min_arestas_dev=25) == []
+    assert verificar_dados(treino, dev_b, estrito=True, tamanho_dev_esperado=240) == []
 
     relatorio = json.loads((DADOS_V4 / "relatorio_generalizacao_v4.json").read_text(encoding="utf-8"))
     assert relatorio["bpe_temporal"]["executar_ddmm_insuficiente"] == []
     assert relatorio["bpe_temporal"]["nr_concentracao_ano_max"] <= 0.30
     assert relatorio["topologia_dev"]["topologias"].get("convergente", 0) >= 15
     assert relatorio["topologia_dev"]["n_cataforicas_reversas"] >= 10
+    assert relatorio["atalhos_data_referencia"]["n_sem_data_ref"] == 0
+    assert relatorio["atalhos_data_referencia"]["n_atalhos_criticos"] == 0
+    assert relatorio["atalhos_data_referencia"]["n_atalhos_mmdd_criticos"] == 0
+    assert relatorio["atalhos_data_referencia_dev"]["n_sem_data_ref"] == 0
+    assert relatorio["atalhos_data_referencia_dev"]["n_atalhos_criticos"] == 0
+    assert relatorio["atalhos_data_referencia_dev"]["n_atalhos_mmdd_criticos"] == 0
+    assert relatorio["atalhos_data_referencia_cal"]["n_sem_data_ref"] == 0
+    assert relatorio["atalhos_data_referencia_cal"]["n_atalhos_criticos"] == 0
+    assert relatorio["atalhos_data_referencia_cal"]["n_atalhos_mmdd_criticos"] == 0
 
     datas_ref = json.loads((DADOS_V4 / "datas_referencia_por_id.json").read_text(encoding="utf-8"))
-    assert {_norm(it["id"]) for it in dev_b} <= {_norm(k) for k in datas_ref}
+    for grupo in (treino, controle, dev_b):
+        assert {_norm(it["id"]) for it in grupo} <= {_norm(k) for k in datas_ref}
 
-    info = empacotar_braco(
-        "candidata",
-        tmp_path / "cand_v4.zip",
-        dados_dir=DADOS_V4,
-        config_path=CONFIG_V4,
+    for braco in ("controle", "candidata"):
+        info = empacotar_braco(
+            braco,
+            tmp_path / f"{braco}_v4.zip",
+            dados_dir=DADOS_V4,
+            config_path=CONFIG_V4,
+        )
+        zip_path = Path(info["zip"])
+        assert zip_path.is_file()
+        with zipfile.ZipFile(zip_path) as zf:
+            nomes = set(zf.namelist())
+            assert "experiments/nlu_caminho_b/dados_etapa5/datas_referencia_por_id.json" in nomes
+            assert "config_cb.json" in nomes
+            cfg_no_zip = json.loads(zf.read("config_cb.json").decode("utf-8"))
+            assert cfg_no_zip["usar_data_referencia"] is True
+            assert cfg_no_zip["calibrar_temperatura"] is True
+
+
+def test_auditoria_data_referencia_detecta_atalho_e_gates_rejeitam_faltantes(tmp_path, monkeypatch):
+    import pytest
+
+    itens = [_item(f"nr_{i}", "f_nr", f"Pergunta {i}", "nao_respondível") for i in range(25)]
+    datas_espurias = {it.id: "2026-05-10" for it in itens}
+    res_at = auditar_atalhos_data_referencia(itens, datas_espurias, min_suporte=20, limiar_precisao=0.80)
+    assert res_at["n_sem_data_ref"] == 0
+    assert res_at["n_atalhos_criticos"] == 1
+    assert res_at["n_atalhos_mmdd_criticos"] == 1
+
+    # avaliar_split deve falhar fechado quando usar_data_referencia=True e falta data_referencia no split
+    from types import SimpleNamespace
+    import transformers
+    from epidemai.nlu.modelo_nlu import ModeloNLU
+    from experiments.nlu_caminho_b.avaliar_nlu_split import avaliar_split
+
+    monkeypatch.setattr(transformers.AutoConfig, "from_pretrained", classmethod(lambda cls, *a, **kw: SimpleNamespace(hidden_size=8)))
+    monkeypatch.setattr(transformers.AutoModel, "from_config", classmethod(lambda cls, *a, **kw: SimpleNamespace(config=SimpleNamespace(hidden_size=8))))
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", classmethod(lambda cls, *a, **kw: TokenizerEspacoInicial()))
+
+    modelo = ModeloNLU(torch.nn.Identity(), dimensao=8, cabecas_v5=True, cabecas_v6=True, usar_crf=True, versao_contrato="2.0.0")
+    ckpt_p = tmp_path / "ckpt.pt"
+    torch.save(
+        {"modelo": modelo.state_dict(), "limiares": {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.05}, "config": {"usar_data_referencia": True}},
+        ckpt_p,
     )
-    zip_path = Path(info["zip"])
-    assert zip_path.is_file()
-    with zipfile.ZipFile(zip_path) as zf:
-        nomes = set(zf.namelist())
-        assert "experiments/nlu_caminho_b/dados_etapa5/datas_referencia_por_id.json" in nomes
-        assert "config_cb.json" in nomes
-        cfg_no_zip = json.loads(zf.read("config_cb.json").decode("utf-8"))
-        assert cfg_no_zip["usar_data_referencia"] is True
-        assert cfg_no_zip["calibrar_temperatura"] is True
+    cfg_p = tmp_path / "cfg.json"
+    cfg_p.write_text(CONFIG_V4.read_text(encoding="utf-8"), encoding="utf-8")
+    split_p = tmp_path / "split.jsonl"
+    split_p.write_text(_item("sem_data", "f", "Dengue 2025", "executar").model_dump_json() + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="sem data_referencia"):
+        avaliar_split(ckpt_p, tmp_path, cfg_p, split_p)
+
+    # empacotar_braco deve falhar quando usar_data_referencia=True e falta ID em datas_referencia_por_id.json
+    import hashlib
+    dados_incomp = tmp_path / "dados_incomp"
+    dados_incomp.mkdir()
+    for nome_j, nome_m, papel, iid, fam in (
+        ("treino_controle.jsonl", "manifesto_treino_controle.json", "treino", "t0", "ft0"),
+        ("treino_caminho_b.jsonl", "manifesto_treino_cb.json", "treino", "t1", "ft1"),
+        ("dev_epoca.jsonl", "manifesto_dev_epoca.json", "desenvolvimento", "d0", "fd0"),
+        ("dev_calibracao.jsonl", "manifesto_dev_calibracao.json", "desenvolvimento", "d1", "fd1"),
+        ("dev_transferencia_b.jsonl", "manifesto_dev_transferencia_b.json", "desenvolvimento", "d2", "fd2"),
+    ):
+        p_j = dados_incomp / nome_j
+        p_j.write_text(_item(iid, fam, f"Pergunta {iid}", "executar").model_dump_json() + "\n", encoding="utf-8")
+        (dados_incomp / nome_m).write_text(
+            json.dumps({
+                "versao": "2.0.0",
+                "arquivos": [{
+                    "papel": papel,
+                    "caminho": nome_j,
+                    "sha256": hashlib.sha256(p_j.read_bytes()).hexdigest(),
+                    "ids": [iid],
+                    "familias": [fam],
+                }],
+            }),
+            encoding="utf-8",
+        )
+    (dados_incomp / "datas_referencia_por_id.json").write_text(json.dumps({"d0": "2026-01-10"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="sem data_referencia"):
+        empacotar_braco("candidata", tmp_path / "falha.zip", dados_dir=dados_incomp, config_path=CONFIG_V4)
+
+    # treinar_nlu_cli.preflight deve falhar quando usar_data_referencia=True e falta ID
+    from experiments.dataset_analitico.treinar_nlu_cli import preflight
+    args_cli = SimpleNamespace(
+        base=str(dados_incomp),
+        config=str(CONFIG_V4),
+        saida=str(tmp_path / "saida_treino"),
+        manifesto_treino=str(dados_incomp / "manifesto_treino_cb.json"),
+        sha256_manifesto_treino=hashlib.sha256((dados_incomp / "manifesto_treino_cb.json").read_bytes()).hexdigest(),
+        manifesto_dev=str(dados_incomp / "manifesto_dev_epoca.json"),
+        sha256_manifesto_dev=hashlib.sha256((dados_incomp / "manifesto_dev_epoca.json").read_bytes()).hexdigest(),
+        manifesto_dev_calibracao=str(dados_incomp / "manifesto_dev_calibracao.json"),
+        sha256_manifesto_dev_calibracao=hashlib.sha256((dados_incomp / "manifesto_dev_calibracao.json").read_bytes()).hexdigest(),
+        preflight=True,
+        retomar=False,
+        autorizacao_treino=None,
+        autoriza_gpu=False,
+    )
+    with pytest.raises(ValueError, match="sem data_referencia"):
+        preflight(args_cli)

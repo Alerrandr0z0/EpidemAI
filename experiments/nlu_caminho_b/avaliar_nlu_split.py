@@ -65,6 +65,13 @@ def avaliar_split(
         obj = json.loads(ln)
         refs.append(AnotacaoNLU.model_validate(obj["anotacao"] if "anotacao" in obj else obj))
 
+    if usar_dt and data_referencia_padrao is None:
+        faltantes = [r.id for r in refs if r.id not in datas_ref]
+        if faltantes:
+            raise ValueError(
+                f"{len(faltantes)} itens do split sem data_referencia; passe --datas-ref ou --data-referencia YYYY-MM-DD"
+            )
+
     entradas = [r.entrada for r in refs]
     tokens = [
         preparar_entrada(
@@ -90,6 +97,33 @@ def avaliar_split(
             temperatura_decisao=temp_dec,
         )
     preds = [r[0] for r in resultados]
+    from epidemai.nlu.decodificacao_nlu import calcular_energia_decisoes
+
+    lim_eng = (
+        ckpt.get("politica_seletiva", {}).get("limiar_energia")
+        if isinstance(ckpt.get("politica_seletiva"), dict)
+        else None
+    )
+    if lim_eng is None:
+        lim_eng = ckpt.get("energia_p95_cal")
+    energias_ood: list[float] = []
+    for _, saidas_it, spans_it in resultados:
+        if saidas_it is not None and spans_it:
+            e_val = calcular_energia_decisoes(saidas_it, spans_it, temperatura_decisao=temp_dec)
+            if e_val is not None:
+                energias_ood.append(e_val)
+    energias_ord = sorted(energias_ood)
+    resumo_energia = {
+        "n": len(energias_ord),
+        "p50": round(energias_ord[len(energias_ord) // 2], 4) if energias_ord else None,
+        "p95": round(energias_ord[min(len(energias_ord) - 1, int(0.95 * len(energias_ord)))], 4) if energias_ord else None,
+        "limiar_energia": lim_eng,
+        "acima_limiar_pct": (
+            round(100.0 * sum(1 for e in energias_ord if e > float(lim_eng)) / len(energias_ord), 2)
+            if (energias_ord and lim_eng is not None)
+            else None
+        ),
+    }
     metricas = avaliar_pedidos(refs, preds)
 
     # Recalls das 5 classes (1-comp + componentes) e R1 (executar -> documental em familia_id inedito)
@@ -141,6 +175,7 @@ def avaliar_split(
         "sha256_config": hashlib.sha256(config_path.read_bytes()).hexdigest(),
         "sha256_split": hashlib.sha256(split_path.read_bytes()).hexdigest(),
         "temperatura_decisao": temp_dec,
+        "energia_ood": resumo_energia,
         "spans_f1_pct": round(100.0 * float(can["spans"]["f1"]), 2),
         "arestas_f1_pct": round(100.0 * float(can["arestas"]["f1"]), 2),
         "cadeia_exata_pct": round(100.0 * float(can["cadeia_exata"]["taxa"]), 2),

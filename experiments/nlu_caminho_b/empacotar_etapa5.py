@@ -92,6 +92,26 @@ def empacotar_braco(
         dados_extraidos = tmp_dir / "experiments" / "nlu_caminho_b" / "dados_etapa5"
         manifestos = _resolver_manifestos_etapa5(dados_extraidos)
         _validar_transferencia(manifestos)
+        cfg_zip = json.loads((tmp_dir / "config_cb.json").read_text(encoding="utf-8"))
+        if bool(cfg_zip.get("usar_data_referencia", False)):
+            dt_path = dados_extraidos / "datas_referencia_por_id.json"
+            if not dt_path.is_file():
+                raise ValueError("usar_data_referencia=True exige datas_referencia_por_id.json no pacote")
+            dt_map = json.loads(dt_path.read_text(encoding="utf-8"))
+            if not isinstance(dt_map, dict):
+                raise ValueError("datas_referencia_por_id.json deve ser objeto")
+            faltantes: list[str] = []
+            for m_path in manifestos.values():
+                m_obj = json.loads(m_path.read_text(encoding="utf-8"))
+                for arq in m_obj.get("arquivos", []):
+                    for item_id in arq.get("ids", []):
+                        if not dt_map.get(item_id):
+                            faltantes.append(str(item_id))
+            if faltantes:
+                raise ValueError(
+                    f"usar_data_referencia=True: {len(faltantes)} IDs do pacote sem data_referencia "
+                    f"(ex.: {faltantes[:5]})"
+                )
 
     return {
         "braco": braco,

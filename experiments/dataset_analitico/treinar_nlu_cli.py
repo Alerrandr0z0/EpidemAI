@@ -264,7 +264,9 @@ def preflight(args) -> dict:
 
     datas_ref_path = Path(args.base) / "datas_referencia_por_id.json"
     datas_referencia: dict[str, str] = {}
-    if bool(config.get("usar_data_referencia", False)) and datas_ref_path.is_file():
+    if bool(config.get("usar_data_referencia", False)):
+        if not datas_ref_path.is_file():
+            raise ValueError("usar_data_referencia=True exige datas_referencia_por_id.json")
         bruto_datas = json.loads(datas_ref_path.read_text(encoding="utf-8"))
         if not isinstance(bruto_datas, dict):
             raise ValueError("datas_referencia_por_id.json deve ser objeto")
@@ -273,6 +275,17 @@ def preflight(args) -> dict:
             for k, v in bruto_datas.items()
             if v is not None
         }
+        faltantes_dt = [
+            a.id
+            for papel in ("treino", "desenvolvimento", "dev_calibracao")
+            for a in anotacoes.get(papel, [])
+            if a.id not in datas_referencia
+        ]
+        if faltantes_dt:
+            raise ValueError(
+                f"usar_data_referencia=True: {len(faltantes_dt)} itens sem data_referencia "
+                f"(ex.: {faltantes_dt[:5]})"
+            )
 
     return {
         "preflight": bool(getattr(args, "preflight", False)),

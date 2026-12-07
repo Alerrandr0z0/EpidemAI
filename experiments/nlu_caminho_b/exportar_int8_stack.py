@@ -75,6 +75,7 @@ def exportar_norberto_int8(
         "config": cfg,
         "limiares": raw.get("limiares"),
         "politica_seletiva": raw.get("politica_seletiva"),
+        "energia_p95_cal": raw.get("energia_p95_cal"),
     }
     (destino / "norberto_meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"

@@ -873,6 +873,8 @@ def ajustar_nlu(
     melhor["limiares"] = limiares.model_dump()
     if energia_p95 is not None:
         melhor["energia_p95_cal"] = energia_p95
+        if isinstance(melhor.get("politica_seletiva"), dict):
+            melhor["politica_seletiva"] = {**melhor["politica_seletiva"], "limiar_energia": energia_p95}
     melhor["origem_limiares"] = {
         "papel": "dev_calibracao" if dev_calibracao is not None else "desenvolvimento",
         "hash": hashes.get("manifesto_dev_calibracao" if dev_calibracao is not None else "manifesto_dev"),
@@ -885,6 +887,7 @@ def ajustar_nlu(
         "melhor_epoca": melhor["epoca"],
         "limiares": limiares.model_dump(),
         "temperatura_decisao": temp_dec,
+        **({"energia_p95_cal": energia_p95} if energia_p95 is not None else {}),
         "historico": historico,
         "hashes": hashes,
         "versoes": versoes,
