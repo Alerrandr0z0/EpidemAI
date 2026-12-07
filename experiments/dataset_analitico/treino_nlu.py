@@ -436,7 +436,7 @@ def _calcular_perda_exemplo_nlu(
     if p_spans_previstos > 0.0 and "ouro" in exemplo and "tokens" in exemplo:
         try:
             spans_prev = extrair_spans(
-                exemplo["ouro"].entrada, exemplo["tokens"], saidas["bio"].detach(), _LIMIAR_SPANS_PREVISTOS,
+                exemplo["ouro"].entrada, exemplo["tokens"], saidas["bio"].detach().float(), _LIMIAR_SPANS_PREVISTOS,
             )
         except ValueError:
             spans_prev = []

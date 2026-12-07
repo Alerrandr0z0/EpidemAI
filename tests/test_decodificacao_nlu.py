@@ -622,3 +622,10 @@ def test_temperatura_decisao_e_energia_ood_politica_seletiva():
         PoliticaSeletivaNLU(limiar_energia=True)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="limiar_energia"):
         PoliticaSeletivaNLU(limiar_energia=float("nan"))
+
+    # Tensores bfloat16 (ex.: autocast AMP em GPUs Ada/G4/L4/A100) nao devem falhar em NumPy
+    saidas_bf16 = saidas(bio.to(torch.bfloat16), dec_ind.to(torch.bfloat16), deps.to(torch.bfloat16))
+    anot_bf16 = decodificar(EntradaNLU(pergunta="Óbito em SP", historico=[]), tokens, saidas_bf16, LIMIARES)
+    assert len(anot_bf16.componentes) == 2
+    assert calcular_confianca_saidas(saidas_bf16, spans) > 0.0
+    assert calcular_energia_decisoes(saidas_bf16, spans) is not None

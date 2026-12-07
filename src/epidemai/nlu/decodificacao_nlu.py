@@ -219,7 +219,10 @@ def _matriz(tensor: Any) -> np.ndarray | None:
     if isinstance(tensor, np.ndarray):
         return tensor
     if hasattr(tensor, "detach") and hasattr(tensor, "cpu") and hasattr(tensor, "numpy"):
-        return np.asarray(tensor.detach().cpu().numpy())
+        cpu = tensor.detach().cpu()
+        if getattr(cpu, "is_floating_point", lambda: False)():
+            cpu = cpu.float()
+        return np.asarray(cpu.numpy())
     return None
 
 
