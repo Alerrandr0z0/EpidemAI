@@ -232,6 +232,14 @@ class LlmClient:
             payload["top_k"] = self.cfg.llm_top_k
         if getattr(self.cfg, "llm_top_p", None) is not None:
             payload["top_p"] = self.cfg.llm_top_p
+        if getattr(self.cfg, "llm_repeat_penalty", None) is not None:
+            payload["repeat_penalty"] = self.cfg.llm_repeat_penalty
+        if getattr(self.cfg, "llm_presence_penalty", None) is not None:
+            payload["presence_penalty"] = self.cfg.llm_presence_penalty
+        if getattr(self.cfg, "llm_enable_thinking", None) is not None:
+            payload["chat_template_kwargs"] = {
+                "enable_thinking": bool(self.cfg.llm_enable_thinking)
+            }
         with httpx.stream(
             "POST", f"{self.cfg.llm_url}/chat/completions",
             json=payload,

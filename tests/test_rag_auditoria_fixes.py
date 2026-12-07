@@ -363,9 +363,15 @@ def test_config_e_pipeline_sub1b_parametrizacao() -> None:
         llm_top_p=0.85,
         llm_chars_por_token=2.8,
         llm_n_historico=2,
+        llm_repeat_penalty=1.0,
+        llm_presence_penalty=1.5,
+        llm_enable_thinking=False,
     )
     p = RagPipeline.__new__(RagPipeline)
     p.cfg = cfg
     assert p._instrucoes("o que é dengue?") == INSTRUCOES_CONCISA
+    assert cfg.llm_repeat_penalty == 1.0
+    assert cfg.llm_presence_penalty == 1.5
+    assert cfg.llm_enable_thinking is False
 
 

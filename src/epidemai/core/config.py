@@ -337,6 +337,19 @@ class Settings:
     llm_temperature: float = _float("EPIDEMAI_LLM_TEMPERATURE", 0.1)
     llm_top_k: int | None = field(default_factory=lambda: _int_ou_none("EPIDEMAI_LLM_TOP_K"))
     llm_top_p: float | None = field(default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_TOP_P"))
+    llm_repeat_penalty: float | None = field(
+        default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_REPEAT_PENALTY")
+    )
+    llm_presence_penalty: float | None = field(
+        default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_PRESENCE_PENALTY")
+    )
+    llm_enable_thinking: bool | None = field(
+        default_factory=lambda: (
+            _bool("EPIDEMAI_LLM_ENABLE_THINKING", False)
+            if os.environ.get("EPIDEMAI_LLM_ENABLE_THINKING") is not None
+            else None
+        )
+    )
 
     # Aquecer o motor no BOOT, e não no primeiro request (§62.28). Medido: o
     # primeiro POST pagava 23,2 s de carga de embedding + cross-encoder e mais
@@ -397,6 +410,12 @@ class Settings:
             not math.isfinite(self.llm_top_p) or not 0.0 < self.llm_top_p <= 1.0
         ):
             raise ValueError("llm_top_p deve estar em (0, 1]")
+        if self.llm_repeat_penalty is not None and (
+            not math.isfinite(self.llm_repeat_penalty) or self.llm_repeat_penalty <= 0.0
+        ):
+            raise ValueError("llm_repeat_penalty deve ser finito e positivo")
+        if self.llm_presence_penalty is not None and not math.isfinite(self.llm_presence_penalty):
+            raise ValueError("llm_presence_penalty deve ser finito")
         if self.rerank_limiar_minimo is not None and not math.isfinite(self.rerank_limiar_minimo):
             raise ValueError("rerank_limiar_minimo deve ser finito")
 
