@@ -27,7 +27,6 @@ import json
 import os
 import re
 import sqlite3
-import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -68,13 +67,12 @@ MAX_CHARS_CHUNK = 4000
 HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
 TAB_SEP = re.compile(r"^\|[\s:|-]+\|\s*$")
 CREDITO = re.compile(r"^\d{4}\s+Minist[ée]rio da Sa[úu]de\.?$", re.I)
-CAMPO_SIVEP = re.compile(r"^\s*(\d{1,3})-\s*(.+?)(?:\t{2,}|\s{3,})(.*)$")
 
 # Front-matter: navegação do PDF, não conteúdo. SUMÁRIO e LISTA DE SIGLAS
 # listam TODOS os termos do documento, então vencem qualquer consulta por
 # densidade de palavra — foi assim que 12 das 24 perguntas do primeiro
 # conjunto de avaliação apontaram para o índice remissivo em vez da seção
-# certa. O dicionário SIVEP vai para `schema_sivep.json`, fora do índice.
+# certa.
 FRONT_MATTER = {
     "SUMÁRIO", "LISTA DE SIGLAS", "ELABORAÇÃO", "APRESENTAÇÃO",
     "REFERÊNCIAS BIBLIOGRÁFICAS", "FICHA CATALOGRÁFICA", "FICHA TÉCNICA",
@@ -228,40 +226,6 @@ def fatiar(t: str) -> list[str]:
     return [p for p in partes if p] or [t]
 
 
-# ---------- dicionário -> schema (fora do índice) ----------
-def extrair_schema_sivep(dicionario_pdf: Path, destino: Path) -> int:
-    tmp = destino.parent / "_dict.txt"
-    subprocess.run(["pdftotext", "-layout", str(dicionario_pdf), str(tmp)],
-                   capture_output=True)
-    linhas = tmp.read_text(encoding="utf-8", errors="replace").split("\n")
-    inicios = [i for i, ln in enumerate(linhas) if CAMPO_SIVEP.match(ln)]
-    campos = []
-    for k, i in enumerate(inicios):
-        fim = inicios[k + 1] if k + 1 < len(inicios) else len(linhas)
-        m = CAMPO_SIVEP.match(linhas[i])
-        num, nome, resto = m.group(1), m.group(2).strip(), m.group(3)
-        cols = [c.strip() for c in re.split(r"\t{2,}|\s{3,}", resto) if c.strip()]
-        cont = []
-        for x in linhas[i + 1:fim]:
-            if x.strip() and (x.startswith("    ") or x.startswith("        ")):
-                cont.append(x.strip())
-            elif x.strip():
-                break
-        desc = re.sub(r"\s+", " ", ((cols[-1] if len(cols) > 1 else "")
-                                     + " " + " ".join(cont))).strip()
-        if len((num + nome + desc).split()) < 6:
-            continue
-        campos.append({"n": int(num), "nome": nome,
-                       "tipo": cols[0] if cols else "",
-                       "valores": " ".join(cols[1:-1]) if len(cols) > 2 else "",
-                       "descricao": desc})
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_text(json.dumps(campos, ensure_ascii=False, indent=1),
-                       encoding="utf-8")
-    tmp.unlink(missing_ok=True)
-    return len(campos)
-
-
 # ---------- gate ----------
 def gate(db: sqlite3.Connection) -> bool:
     tot = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
@@ -312,18 +276,15 @@ def gate(db: sqlite3.Connection) -> bool:
 def _construir_indice(docs: Path, db_path: Path) -> bool:
     log(f"  RAM livre: {ram_livre_mb()} MiB")
     guias = sorted(p for p in docs.glob("Guia*.pdf"))
-    dic = next(iter(docs.glob("dicionario*.pdf")), None)
     if not guias:
         log("  nenhum PDF de guia encontrado em " + str(docs))
         return False
-    log(f"  {len(guias)} guias + dicionário={'sim' if dic else 'não'}")
+    log(f"  {len(guias)} guias")
+
+    from epidemai.core.config import Settings
 
     log("  convertendo com docling (preserva tabelas; ~6-16 min por PDF em CPU):")
-    mds = converter_com_docling(guias, Path(os.environ.get("EPIDEMAI_CACHE", str(db_path.parent / "cache"))) / "md")
-
-    if dic:
-        n = extrair_schema_sivep(dic, db_path.parent / "schema_sivep.json")
-        log(f"  dicionário -> schema do agente: {n} campos (fora do índice)")
+    mds = converter_com_docling(guias, Settings().cache_dir / "md")
 
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(db_path)

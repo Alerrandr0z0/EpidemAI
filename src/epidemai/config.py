@@ -13,7 +13,6 @@ if TYPE_CHECKING:
         _bool as _bool,
         _float as _float,
         _int as _int,
-        _obter_caminho_srag_db as _obter_caminho_srag_db,
         _path_ou_none as _path_ou_none,
         settings as settings,
     )

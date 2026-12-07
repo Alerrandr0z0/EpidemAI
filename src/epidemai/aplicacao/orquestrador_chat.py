@@ -193,33 +193,11 @@ class OrquestradorChat:
         *,
         decisor: DecisorRota | None = None,
         decisor_ativo: Callable[[], bool] | None = None,
-        auto_confirmar: Callable[[], bool] | None = None,
     ) -> None:
         self._obter_pipeline = obter_pipeline
         self._provedor_consultas = provedor_consultas
         self._decisor = decisor
         self._decisor_ativo = decisor_ativo
-        self._auto_confirmar = auto_confirmar
-
-    def _deve_auto_confirmar(self) -> bool:
-        return self._auto_confirmar is not None and bool(self._auto_confirmar())
-
-    def _auto_executar_se_aplicavel(
-        self,
-        servico: Any,
-        pergunta: str,
-        historico: list[dict[str, Any]],
-        resposta: dict[str, Any],
-    ) -> dict[str, Any]:
-        if not self._deve_auto_confirmar():
-            return resposta
-        proposta = resposta.get("proposta_consulta")
-        token = proposta.get("token") if isinstance(proposta, dict) else None
-        if isinstance(token, str) and token:
-            executada = servico.responder(pergunta, historico, confirmacao=token)
-            if isinstance(executada, dict):
-                return executada
-        return resposta
 
     def _deve_usar_decisor(self) -> bool:
         return self._decisor is not None and (
@@ -259,8 +237,7 @@ class OrquestradorChat:
                     "motivo": "catalog_empty",
                 }
             if hasattr(servico, "responder_analitico"):
-                resp = cast(dict[str, Any], servico.responder_analitico(pergunta, historico))
-                return self._auto_executar_se_aplicavel(servico, pergunta, historico, resp)
+                return cast(dict[str, Any], servico.responder_analitico(pergunta, historico))
             resultado = servico.responder(pergunta, historico, confirmacao=None)
             if resultado is None:
                 return {
@@ -271,9 +248,7 @@ class OrquestradorChat:
                     "rota": "CLARIFICAR",
                     "motivo": "clarification_required",
                 }
-            return self._auto_executar_se_aplicavel(
-                servico, pergunta, historico, cast(dict[str, Any], resultado)
-            )
+            return cast(dict[str, Any], resultado)
         except ConfiguracaoConsultasIndisponivel:
             raise
         except Exception as exc:
@@ -293,8 +268,6 @@ class OrquestradorChat:
                 dict[str, Any] | None,
                 servico.responder(pergunta, historico, confirmacao=confirmacao_consulta),
             )
-            if confirmacao_consulta is None and resp is not None:
-                return self._auto_executar_se_aplicavel(servico, pergunta, historico, resp)
             return resp
         except ConfiguracaoConsultasIndisponivel:
             raise
@@ -347,7 +320,7 @@ class OrquestradorChat:
                 "rota": "CLARIFICAR",
                 "motivo": "clarification_required",
             }
-        return self._auto_executar_se_aplicavel(servico, texto, [], resp)
+        return resp
 
     def _executar_multi(
         self,
@@ -499,6 +472,17 @@ class OrquestradorChat:
                 resultado = self._tentar_consulta(pergunta, historico, confirmacao_consulta)
                 if resultado is not None:
                     return PreparoAtendimento(modo="consulta", resposta_consulta=dict(resultado))
+                return PreparoAtendimento(
+                    modo="consulta",
+                    resposta_consulta={
+                        "resposta": "Confirmação inválida ou expirada. Peça uma nova proposta.",
+                        "selo": "SEM_RESPOSTA",
+                        "fontes": [],
+                        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                        "rota": "CLARIFICAR",
+                        "motivo": "confirmation_invalid",
+                    },
+                )
             elif self._deve_usar_decisor():
                 decisao = self._decidir_rota(pergunta, historico)
                 telemetria_nlu = decisao.telemetria_nlu

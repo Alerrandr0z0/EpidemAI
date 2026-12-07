@@ -62,23 +62,13 @@ def _path_ou_none(name: str, default: str) -> Path | None:
     return Path(v)
 
 
-def _obter_caminho_srag_db() -> Path:
-    env = os.environ.get("EPIDEMAI_SRAG_DB")
-    if env:
-        return Path(env)
-    caminho_proc = RAIZ / "data" / "processed" / "srag_mossoro.db"
-    if caminho_proc.exists():
-        return caminho_proc
-    return RAIZ / "data" / "srag_mossoro.db"
-
-
 @dataclass(frozen=True)
 class Settings:
     capacidades_path: Path | None = field(default_factory=lambda: (
         Path(os.environ["EPIDEMAI_CAPACIDADES"])
         if os.environ.get("EPIDEMAI_CAPACIDADES") else None))
     nlu_checkpoint: Path = field(default_factory=lambda: Path(os.environ.get(
-        "EPIDEMAI_NLU_CHECKPOINT", "data/models/nlu-v6/melhor_fp16.pt")))
+        "EPIDEMAI_NLU_CHECKPOINT", str(RAIZ / "data" / "models" / "nlu-v6" / "melhor_fp16.pt"))))
     nlu_base: str = field(default_factory=lambda: os.environ.get(
         "EPIDEMAI_NLU_BASE", "Itau-Unibanco/NorBERTo-base"))
     nlu_revisao: str = field(default_factory=lambda: os.environ.get(
@@ -90,9 +80,6 @@ class Settings:
     nlu_timeout: float = field(default_factory=lambda: _float("EPIDEMAI_NLU_TIMEOUT", 30.0))
     nlu_ativo: bool = field(default_factory=lambda: _bool("EPIDEMAI_NLU_ATIVO", False))
     nlu_multi_ativo: bool = field(default_factory=lambda: _bool("EPIDEMAI_NLU_MULTI_ATIVO", False))
-    consulta_auto_confirmar: bool = field(
-        default_factory=lambda: _bool("EPIDEMAI_CONSULTA_AUTO_CONFIRMAR", False)
-    )
     nlu_limiar_confianca: float | None = field(
         default_factory=lambda: _float_ou_none("EPIDEMAI_NLU_LIMIAR_CONFIANCA")
     )
@@ -104,8 +91,11 @@ class Settings:
             "EPIDEMAI_PLANEJADOR_ENCODER_MODELO", "fastino/gliner2-multi-v1"
         )
     )
-    planejador_encoder_sha256: str = field(
-        default_factory=lambda: os.environ.get("EPIDEMAI_PLANEJADOR_ENCODER_SHA256", "")
+    serve_host: str = field(
+        default_factory=lambda: os.environ.get("EPIDEMAI_SERVE_HOST", "127.0.0.1")
+    )
+    serve_port: int = field(
+        default_factory=lambda: _int("EPIDEMAI_SERVE_PORT", 8002)
     )
     # --- corpus
     docs_dir: Path = field(default_factory=lambda: Path(
@@ -114,9 +104,6 @@ class Settings:
         os.environ.get("EPIDEMAI_INDEX", str(RAIZ / "data" / "epidemai.db"))))
     cache_dir: Path = field(default_factory=lambda: Path(
         os.environ.get("EPIDEMAI_CACHE", str(RAIZ / "data" / "cache"))))
-    schema_sivep: Path = field(default_factory=lambda: Path(
-        os.environ.get("EPIDEMAI_SCHEMA", str(RAIZ / "data" / "schema_sivep.json"))))
-    srag_db: Path = field(default_factory=_obter_caminho_srag_db)
 
     # --- modelos
     embedding_model: str = os.environ.get(
@@ -345,6 +332,8 @@ class Settings:
             raise ValueError("top_k_pool não pode ser negativo")
         if self.planejador_modo not in {"llm", "encoder"}:
             raise ValueError(f"planejador_modo inválido: {self.planejador_modo!r}")
+        if self.planejador_modo == "encoder" and not self.nlu_ativo:
+            raise ValueError("planejador_modo='encoder' exige nlu_ativo=True")
         if self.nlu_limiar_confianca is not None and (
             not math.isfinite(self.nlu_limiar_confianca)
             or not 0.0 <= self.nlu_limiar_confianca <= 1.0

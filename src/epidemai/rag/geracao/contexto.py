@@ -47,7 +47,6 @@ def formatar_citacao(hit: SearchHit) -> str:
 # caracteres porque o LLM é externo e o tokenizer não está no caminho de
 # serviço -- então a conta é uma aproximação, e a cobertura foi medida com
 # o orçamento em TOKENS de verdade (§53.4) para saber o que ela vale.
-CHARS_POR_TOKEN = 3.6
 
 # Medido em `exp_orcamento_tokens.py` (holdout de 29, orçamento 900 tokens):
 #   produção   -- break, 6000 chars, sem teto  -> cobertura 86,2
@@ -232,8 +231,8 @@ def build_context(hits: list[SearchHit],
 SEM_RESPOSTA = (
     "Não encontrei essa informação nos guias de vigilância disponíveis. "
     "O detalhamento solicitado não está no corpus; os guias cobrem definição "
-    "de caso, notificação e manejo. Para dados numéricos do município de "
-    "Mossoró, consulte o dashboard."
+    "de caso, notificação e manejo. Para dados numéricos locais, consulte o "
+    "provedor analítico configurado."
 )
 
 INSTRUCOES = """Você é o assistente de vigilância epidemiológica do Brasil.

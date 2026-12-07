@@ -267,15 +267,16 @@ def test_provedor_consultas_modo_encoder_zero_chamadas_llm(tmp_path) -> None:
 def test_settings_validacao_nlu_e_planejador() -> None:
     assert Settings().nlu_ativo is False
     assert Settings().nlu_multi_ativo is False
-    assert Settings().consulta_auto_confirmar is False
     assert Settings().planejador_modo == "llm"
     with pytest.raises(ValueError, match="planejador_modo inválido"):
         Settings(planejador_modo="invalido")
+    with pytest.raises(ValueError, match="nlu_ativo=True"):
+        Settings(planejador_modo="encoder", nlu_ativo=False)
     with pytest.raises(ValueError, match="nlu_limiar_confianca"):
         Settings(nlu_limiar_confianca=1.5)
 
 
-def test_orquestrador_auto_confirmar_executa_direto_sem_botao() -> None:
+def test_orquestrador_sempre_propoe_antes_de_executar() -> None:
     import httpx
     from epidemai.aplicacao.orquestrador_chat import OrquestradorChat
     from epidemai.consultas.catalogo import Catalogo
@@ -294,7 +295,7 @@ def test_orquestrador_auto_confirmar_executa_direto_sem_botao() -> None:
                     "campo_resultado": "total",
                     "rotulo": "Total de casos",
                     "unidade": "casos",
-                    "fonte": "SRAGBack",
+                    "fonte": "provedor-teste",
                     "escopo_fixo_aceito": ["SRAG", "Mossoró", "casos"],
                 }
             ]
@@ -315,14 +316,16 @@ def test_orquestrador_auto_confirmar_executa_direto_sem_botao() -> None:
         provedor,  # type: ignore[arg-type]
         decisor=RoteadorHibridoNLU(lambda: nlu, provedor_consultas=provedor),
         decisor_ativo=lambda: True,
-        auto_confirmar=lambda: True,
     )
     prep = orq.preparar("Quantos casos em 2024?", [], tem_imagem=False)
     resp = orq.responder(prep, "Quantos casos em 2024?", [])
-    assert resp["rota"] == "CONSULTAR"
-    assert resp["motivo"] == "consulta_confirmada"
-    assert "proposta_consulta" not in resp
-    assert resp["resultado_consulta"]["valor"] == 42
+    assert resp["rota"] == "CONFIRMAR"
+    token = resp["proposta_consulta"]["token"]
+    prep_conf = orq.preparar("Quantos casos em 2024?", [], tem_imagem=False, confirmacao_consulta=token)
+    resp_conf = orq.responder(prep_conf, "Quantos casos em 2024?", [])
+    assert resp_conf["rota"] == "CONSULTAR"
+    assert resp_conf["motivo"] == "consulta_confirmada"
+    assert resp_conf["resultado_consulta"]["valor"] == 42
 
 
 def test_orquestrador_multi_pergunta_executa_subpedidos_combinados() -> None:
@@ -406,11 +409,10 @@ def test_orquestrador_multi_pergunta_executa_subpedidos_combinados() -> None:
             multi_ativo=lambda: True,
         ),
         decisor_ativo=lambda: True,
-        auto_confirmar=lambda: True,
     )
     prep = orq.preparar(pergunta, [], tem_imagem=False)
     resp = orq.responder(prep, pergunta, [])
-    assert resp["rota"] == "CONSULTAR"
-    assert resp["selo"] == "DADO_PARCIAL"
-    assert [r["valor"] for r in resp["resultados_consultas"]] == [79, 85]
-    assert "79 casos" in resp["resposta"] and "85 casos" in resp["resposta"]
+    assert resp["rota"] == "CLARIFICAR"
+    assert len(prep.subpedidos) == 2
+    assert resp["motivo"] == "multi_component_requires_split"
+    assert resp["selo"] == "SEM_RESPOSTA"

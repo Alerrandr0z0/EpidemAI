@@ -1,7 +1,7 @@
 [project]
 name = "epidemai"
 version = "0.2.0"
-description = "Serviço de RAG para vigilância epidemiológica (SRAG/SIVEP) sobre os Guias de Vigilância do MS"
+description = "Serviço de RAG e NLU para vigilância epidemiológica sobre os Guias de Vigilância do MS"
 requires-python = ">=3.12"
 dependencies = [
     # --- serviço HTTP ---

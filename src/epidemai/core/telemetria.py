@@ -32,7 +32,10 @@ import threading
 import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any, get_args
+
+from .contratos import SeloEpistemico
 
 from .config import settings
 
@@ -95,8 +98,7 @@ def _registrar(base: Path | None, sal_env: str, campos: dict[str, Any]) -> None:
                      "nlu_latencia_ms", "nlu_confianca", "nlu_aceito", "nlu_n_componentes"}
         categorias = {
             "rota": {"perguntar", "perguntar-stream", "deepsearch", "deepsearch-stream"},
-            "selo": {"DOCUMENTAL", "PARCIAL", "SEM RESPOSTA", "SEM_RESPOSTA", "ANALITICO",
-                     "ANALÍTICO", "WEB"},
+            "selo": set(get_args(SeloEpistemico)) | {"SEM RESPOSTA", "ANALITICO", "ANALÍTICO"},
             "erro": {"analitico", "consultas", "nlu", "pipeline", "LlmIndisponivel",
                      "BuscaIndisponivel", "prazo_excedido", "ocupado"},
             "nlu_decisao": {"executar", "clarificar", "fora_escopo", "nao_respondível",

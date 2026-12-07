@@ -24,11 +24,6 @@ NUMERO = re.compile(
 )
 REFERENCIA = re.compile(r"\[\s*Fonte\s+\d+\s*\]", re.IGNORECASE)
 
-# Unidades que tornam um número um dado epidemiológico.
-UNIDADE = re.compile(
-    r"\b(casos?|óbitos?|mortes?|internaç\w+|uti|%|por\s+cento|"
-    r"semana\w*|se)\b", re.IGNORECASE)
-
 
 @dataclass
 class GuardVerdict:

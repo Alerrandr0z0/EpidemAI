@@ -35,7 +35,6 @@ class ContainerApp:
         orquestrador_chat: OrquestradorChat | None = None,
         decisor: DecisorRota | None = None,
         decisor_ativo: Callable[[], bool] | None = None,
-        auto_confirmar: Callable[[], bool] | None = None,
     ) -> None:
         self.obter_settings = obter_settings
         self.obter_pipeline = obter_pipeline
@@ -49,7 +48,6 @@ class ContainerApp:
                 provedor_consultas,
                 decisor=decisor,
                 decisor_ativo=decisor_ativo,
-                auto_confirmar=auto_confirmar,
             )
         )
 
@@ -71,7 +69,6 @@ class ContainerApp:
                 multi_ativo=lambda: bool(getattr(settings, "nlu_multi_ativo", False)),
             ),
             decisor_ativo=lambda: bool(getattr(settings, "nlu_ativo", False)),
-            auto_confirmar=lambda: bool(getattr(settings, "consulta_auto_confirmar", False)),
         )
 
     def status(self) -> dict[str, Any]:

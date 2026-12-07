@@ -116,7 +116,6 @@ def _criar_container_padrao() -> ContainerApp:
             multi_ativo=lambda: bool(getattr(settings, "nlu_multi_ativo", False)),
         ),
         decisor_ativo=lambda: bool(getattr(settings, "nlu_ativo", False)),
-        auto_confirmar=lambda: bool(getattr(settings, "consulta_auto_confirmar", False)),
     )
 
 
@@ -760,17 +759,15 @@ app = criar_app()
 def servir() -> None:
     """Ponto de entrada do console script `epidemai-serve`.
 
-    Escuta em 127.0.0.1 por padrão: o serviço é interno ao SRAGBack e não
-    tem autenticação. Para expor numa rede, coloque um proxy na frente —
-    não troque o default achando que o bind é o controle de acesso.
+    Escuta em 127.0.0.1 por padrão: o serviço não tem autenticação.
+    Para expor numa rede, coloque um proxy na frente — não troque o
+    default achando que o bind é o controle de acesso.
     """
-    import os
-
     import uvicorn
 
     uvicorn.run(
         app,
-        host=os.environ.get("EPIDEMAI_SERVE_HOST", "127.0.0.1"),
-        port=int(os.environ.get("EPIDEMAI_SERVE_PORT", "8002")),
+        host=settings.serve_host,
+        port=settings.serve_port,
         log_level="info",
     )

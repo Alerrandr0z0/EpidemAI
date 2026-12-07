@@ -8,7 +8,6 @@ from epidemai.rag.geracao import contexto as _impl
 
 if TYPE_CHECKING:
     from epidemai.rag.geracao.contexto import (
-        CHARS_POR_TOKEN as CHARS_POR_TOKEN,
         ContextBlock as ContextBlock,
         INSTRUCOES as INSTRUCOES,
         INSTRUCOES_ANCORA as INSTRUCOES_ANCORA,

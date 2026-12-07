@@ -8,7 +8,6 @@
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Caminho do repo vizinho por variável, não hardcoded: o doctor roda em 3 repos
 # e quem clonar em outro lugar não deve editar o script.
-SRAGBACK="${SRAGBACK:-$(cd "$RAIZ/../PET-SRAG/SRAGBack" 2>/dev/null && pwd)}"
 PY_RVENV="${PY_RVENV:-$HOME/rvenv/bin/python}"
 
 cd "$RAIZ" || exit 1
@@ -71,10 +70,6 @@ npy=$(ls data/cache/emb_*.npy 2>/dev/null | wc -l)
 [ "$npy" -gt 0 ] && verde "$npy cache(s) de embeddings" \
                 || aviso "sem cache de embeddings — o 1º /perguntar paga ~4 min"
 
-# 6. schema SIVEP
-[ -f data/schema_sivep.json ] && verde "schema_sivep.json presente (lido pelo agente)" \
-                            || aviso "sem schema_sivep.json — dicionário não virou schema"
-
 # 7. runtime do LLM + servidor no ar
 if [ -x ~/.litert-lm/lrt/bin/litert-lm ]; then
   verde "runtime LiteRT-LM em ~/.litert-lm/lrt (fora do repo)"
@@ -96,37 +91,29 @@ else
   falha=$((falha+1))
 fi
 
-# 9. SRAGBack
+if [ "${DOCTOR_CONSUMIDORES:-0}" = "1" ]; then
+# 9. consumidor externo (opt-in)
 if curl -s -o /dev/null --max-time 5 http://127.0.0.1:8001/chat/status 2>/dev/null; then
   st=$(curl -s --max-time 5 http://127.0.0.1:8001/chat/status)
-  verde "SRAGBack no ar (:8001) → $st"
+  verde "Consumidor no ar (:8001) → $st"
 else
-  aviso "SRAGBack fora do ar (:8001) — suba no repo dele (uvicorn srag.api.main:app)"
+  aviso "Consumidor fora do ar (:8001)"
 fi
 
-# 10. desacoplamento: o SRAGBack não pode importar o epidemai
-if [ -d "$SRAGBACK/src" ]; then
+if [ -n "${SRAGBACK:-}" ] && [ -d "$SRAGBACK/src" ]; then
   if grep -rqE "^\s*(from|import)\s+epidemai" "$SRAGBACK/src" 2>/dev/null; then
     verm "SRAGBack importa 'epidemai' — acoplamento reintroduzido. Deve falar HTTP."
     falha=$((falha+1))
   else
     verde "SRAGBack não importa epidemai (desacoplado por HTTP)"
   fi
-  # e o .venv dele tem que continuar sem torch
-  if [ -x "$SRAGBACK/.venv/bin/python" ] && \
-     ! "$SRAGBACK/.venv/bin/python" -c "import torch" 2>/dev/null; then
-    verde ".venv do SRAGBack sem torch (não precisa de ML)"
-  else
-    aviso ".venv do SRAGBack tem torch — não quebra, mas prova que o desacoplamento "
-    aviso "  economizaria ~2 GB. Confira se o import de epidemai não voltou."
-  fi
 fi
 
-# 11. frontend
 if curl -s -o /dev/null --max-time 5 http://127.0.0.1:5174/assistente 2>/dev/null; then
-  verde "SRAGFront no ar (:5174) → http://localhost:5174/assistente"
+  verde "Frontend no ar (:5174) → http://localhost:5174/assistente"
 else
-  aviso "SRAGFront fora do ar (:5174)"
+  aviso "Frontend fora do ar (:5174)"
+fi
 fi
 
 echo "  ────────────────────────────────────────────────────────────"

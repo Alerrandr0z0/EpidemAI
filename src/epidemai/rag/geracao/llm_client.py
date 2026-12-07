@@ -1,8 +1,7 @@
 """
 CLIENTE DO LLM
 ==============
-Fala HTTP com o LiteRT-LM (gemma-4-E2B) em :8081. Antes este código vivia
-no SRAGBack; ele se mudou para cá porque quem monta o prompt é quem sabe
+Fala HTTP com o LiteRT-LM (gemma-4-E2B) em :8081. Quem monta o prompt é quem sabe
 o que foi recuperado. O LLM é uma dependência do serviço, como um banco:
 o EpidemAI não o sobe, só o chama.
 
@@ -30,6 +29,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from typing import Any
 
@@ -389,10 +389,18 @@ REGRA_MIDIA = """
 """
 
 
-_MARCADORES_ANALITICOS = (
-    "Vigilância Epidemiológica · Mossoró",
-    "SIVEP-Gripe Mossoró (snapshot",
-)
+_RE_FONTE_SNAPSHOT = re.compile(r"(?:^|\n)Fonte:\s+[^\n]+\(snapshot\b")
+
+
+def _eh_turno_analitico(mensagem: dict[str, Any]) -> bool:
+    if mensagem.get("selo") == "DADO_PARCIAL" or mensagem.get("rota") == "CONSULTAR":
+        return True
+    conteudo = mensagem.get("content") or ""
+    if "Restrições fixas do provedor:" in conteudo and "Parâmetros desta consulta:" in conteudo:
+        return True
+    if "Vigilância Epidemiológica ·" in conteudo:
+        return True
+    return bool(_RE_FONTE_SNAPSHOT.search(conteudo))
 
 
 def _higienizar_historico_documental(historico: list[dict] | None) -> list[dict]:
@@ -407,11 +415,9 @@ def _higienizar_historico_documental(historico: list[dict] | None) -> list[dict]
         return []
     novo_hist = []
     for m in historico:
-        if m.get("role") == "assistant":
-            conteudo = m.get("content") or ""
-            if any(marcador in conteudo for marcador in _MARCADORES_ANALITICOS):
-                novo_hist.append({"role": "assistant", "content": "[Consulta analítica sobre dados locais]"})
-                continue
+        if m.get("role") == "assistant" and _eh_turno_analitico(m):
+            novo_hist.append({"role": "assistant", "content": "[Consulta analítica sobre dados locais]"})
+            continue
         novo_hist.append(dict(m))
     return novo_hist
 

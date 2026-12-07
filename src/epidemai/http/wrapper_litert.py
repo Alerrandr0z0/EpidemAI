@@ -1,4 +1,4 @@
-#!/home/alerrandro/.litert-lm/lrt/bin/python
+#!/usr/bin/env python3
 """
 WRAPPER DO LiteRT-LM SOBRE A BIBLIOTECA (`litert_lm`)
 ====================================================
@@ -91,13 +91,8 @@ THREADS_PADRAO = 8
 # Flags, não contrato: tuning é por deployment; o default só precisa ser seguro.
 FILA_MAX_PADRAO = 4
 FILA_TIMEOUT_PADRAO = 120.0
-try:
-    # runtime mora no $HOME, fora do repo (movido 2026-10-20)
-    META_PADRAO = Path.home() / ".litert-lm" / "wrapper_meta.jsonl"
-except IndexError:
-    # container: /srv/wrapper_litert.py → só 2 níveis; o volume ./data
-    # está em /srv/data, e o CMD passa --meta-log explicitamente
-    META_PADRAO = Path("/srv/data/wrapper_meta.jsonl")
+# runtime mora no $HOME, fora do repo (movido 2026-10-20)
+META_PADRAO = Path.home() / ".litert-lm" / "wrapper_meta.jsonl"
 
 
 # --------------------------------------------------------------------------
@@ -442,7 +437,7 @@ class Handler(BaseHTTPRequestHandler):
     motor: Motor          # injetado pelo servidor
     fila: Fila
     midia: bool = True    # padrão; --sem-midia desliga o gate de imagem
-    protocolo_version = "HTTP/1.1"
+    protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):  # access log curto, no stderr
         print(f"{self.address_string()} {fmt % args}", flush=True)

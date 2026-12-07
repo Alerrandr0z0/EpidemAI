@@ -51,7 +51,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
-        benchmark doctor instalar limpar-cache limpar-legado status dev-chat chat chat-parar \
+        benchmark doctor instalar limpar-cache limpar-legado status dev-chat \
         test-fast test-all build lint format-check type-check audit arquitetura complexidade profile-memory export-openvino \
         verificar-testes
 
@@ -60,21 +60,19 @@ subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
 	@$(MAKE) --no-print-directory llm
 	@$(MAKE) --no-print-directory serve
 	@echo
-	@echo "  EpidemAI no ar. Falta o backend (outro repo):"
-	@echo "    cd ../PET-SRAG/SRAGBack && PYTHONPATH=src .venv/bin/python -m uvicorn srag.api.main:app --port 8001"
-	@echo "  Depois:  make doctor"
+	@echo "  EpidemAI (:8002) e LiteRT-LM (:8081) no ar."
+	@echo "  Diagnóstico:  make doctor"
 
-parar:  ## derruba o serviço, o LLM e o chat frontend
+parar:  ## derruba o serviço e o LLM
 	@$(MAKE) --no-print-directory serve-parar
 	@$(MAKE) --no-print-directory llm-parar
-	@$(MAKE) --no-print-directory chat-parar
 
 reiniciar: parar  ## derruba e sobe de novo
 	@sleep 2
 	@$(MAKE) --no-print-directory subir
 
 status:  ## mostra o que está no ar agora
-	@for p in "8081 LiteRT-LM" "8002 EpidemAI" "8001 SRAGBack" "5174 SRAGFront"; do \
+	@for p in "8081 LiteRT-LM" "8002 EpidemAI"; do \
 	  set -- $$p; \
 	  if ss -lnt 2>/dev/null | grep -q ":$$1 "; then echo "  ok     :$$1 $$2"; \
 	  else echo "  fora   :$$1 $$2"; fi; \
@@ -248,23 +246,6 @@ limpar-legado:  ## remove artefatos locais nao versionados (exige CONFIRMAR=1)
 	@find . -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 	@rm -rf .pytest_cache .mypy_cache .ruff_cache .hypothesis
 	@echo "  legado local removido"
-
-# ---------- interface / chat standalone ----------
-dev-chat: chat  ## atalho para 'make chat'
-
-chat:  ## inicia o SRAGFront no modo Chat Standalone (:5174/assistente)
-	@bash tools/dev_chat_ui.sh
-
-chat-parar:  ## derruba o processo do Chat Standalone (Vite na porta 5174)
-	@pids=$$(pgrep -f "[v]ite.*chat" 2>/dev/null || true); \
-	pids_port=$$(fuser 5174/tcp 2>/dev/null || lsof -ti:5174 2>/dev/null || true); \
-	todos=$$(echo "$$pids $$pids_port" | tr ' ' '\n' | sort -u | grep -v '^$$' || true); \
-	for p in $$todos; do kill $$p 2>/dev/null || true; done; \
-	for p in $$todos; do \
-	  for i in $$(seq 1 10); do kill -0 $$p 2>/dev/null || break; sleep 0.2; done; \
-	  kill -9 $$p 2>/dev/null || true; \
-	done; \
-	echo "  Chat/Vite parado"
 
 # ---------- diagnóstico ----------
 doctor:  ## verifica a cadeia inteira e diz o que falta

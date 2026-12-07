@@ -12,7 +12,6 @@ if TYPE_CHECKING:
         GuardVerdict as GuardVerdict,
         NUMERO as NUMERO,
         REFERENCIA as REFERENCIA,
-        UNIDADE as UNIDADE,
     )
 else:
     sys.modules[__name__] = _impl
