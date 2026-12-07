@@ -39,15 +39,23 @@ def carregar_lexico() -> dict[str, tuple[str, ...]]:
     }
 
 
-def _extrair_entidades_presentes(texto_norm: str, lexico: dict[str, tuple[str, ...]]) -> set[str]:
-    presentes = set()
-    for termos in lexico.values():
-        for termo in termos:
-            t_norm = normalizar(termo)
-            pattern = r"(?<!\w)" + re.escape(t_norm) + r"(?!\w)"
-            if re.search(pattern, texto_norm):
-                presentes.add(t_norm)
-    return presentes
+def _compilar_regex_lexico(lexico: dict[str, tuple[str, ...]]) -> re.Pattern[str] | None:
+    termos = {normalizar(termo) for termos in lexico.values() for termo in termos if termo}
+    if not termos:
+        return None
+    alternacao = "|".join(re.escape(t) for t in sorted(termos, key=len, reverse=True))
+    return re.compile(r"(?<!\w)(?:" + alternacao + r")(?!\w)")
+
+
+def _extrair_entidades_presentes(
+    texto_norm: str,
+    lexico: dict[str, tuple[str, ...]],
+    padrao: re.Pattern[str] | None = None,
+) -> set[str]:
+    compilado = padrao if padrao is not None else _compilar_regex_lexico(lexico)
+    if compilado is None:
+        return set()
+    return set(compilado.findall(texto_norm))
 
 
 def construir_grafo(
@@ -56,10 +64,11 @@ def construir_grafo(
     """Constrói matriz de adjacência linha-normalizada W e mapeamentos nó/chunk."""
     chunks_ents_raw: dict[int, set[str]] = {}
     todas_entidades: set[str] = set()
+    padrao = _compilar_regex_lexico(lexico)
 
     for cid, texto in corpus:
         txt_norm = normalizar(texto)
-        ents = _extrair_entidades_presentes(txt_norm, lexico)
+        ents = _extrair_entidades_presentes(txt_norm, lexico, padrao=padrao)
         chunks_ents_raw[cid] = ents
         todas_entidades.update(ents)
 

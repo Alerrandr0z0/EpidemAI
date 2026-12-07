@@ -34,6 +34,7 @@ de seção — a citacao é "Título — domínio". Quando a fonte é autoridade
 """
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
 import subprocess
@@ -42,14 +43,14 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
 
 from epidemai.core.config import Settings, settings
 from .contratos import ClienteLLMProtocol
-from .geracao.contexto import ORCAMENTO_CARACTERES
+from .geracao.contexto import ORCAMENTO_CARACTERES, sanitizar_saida_latex
 from .geracao.guard import CitationGuard, GuardVerdict
 from .geracao.llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .geracao.recusa import eh_recusa
@@ -127,8 +128,46 @@ não está disponível. Só diga que não encontrou quando o TEMA não existir.
 
 
 def autoridade(url: str) -> bool:
-    host = urlparse(url).netloc.lower()
-    return any(d in host for d in WHITELIST)
+    host = (urlparse(url).hostname or "").lower()
+    if not host:
+        return False
+    for d in WHITELIST:
+        if d.endswith("."):
+            if host.startswith(d) or f".{d}" in host:
+                return True
+        elif host == d or host.endswith(f".{d}"):
+            return True
+    return False
+
+
+_MAX_REDIRECTS_FETCH = 5
+_REDIRECT_STATUS = frozenset({301, 302, 303, 307, 308})
+
+
+def _validar_url_publica(url: str) -> tuple[bool, str]:
+    """Valida URL sem DNS: aceita apenas HTTP(S) e bloqueia hosts internos/IPs privados."""
+    parsed = urlparse(url)
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False, "esquema de URL não permitido"
+    host = (parsed.hostname or "").strip().lower()
+    if not host:
+        return False, "host ausente na URL"
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        return False, "host interno bloqueado"
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return True, ""
+    if (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    ):
+        return False, "IP interno bloqueado"
+    return True, ""
 
 
 @dataclass
@@ -209,23 +248,38 @@ def _texto_bs4(html: str) -> str:
 def fetch(url: str, *, deadline: float | None = None) -> tuple[bool, str, str]:
     """(ok, corpo, motivo). PDF vira texto (`__PDF__` prefixado)."""
     try:
-        limite_fetch = time.monotonic() + _tempo_restante(deadline, FETCH_TIMEOUT_S)
-        with httpx.stream("GET", url, headers={"User-Agent": UA},
-                          timeout=_tempo_restante(deadline, FETCH_TIMEOUT_S), follow_redirects=True) as r:
-            if r.status_code != 200:
-                return False, "", f"http {r.status_code}"
-            ctype = r.headers.get("content-type", "")
-            encoding = r.encoding or "utf-8"
-            partes = []
-            tamanho = 0
-            for parte in r.iter_bytes(chunk_size=65536):
-                if time.monotonic() >= limite_fetch:
-                    return False, "", "prazo de download excedido"
-                tamanho += len(parte)
-                if tamanho > MAX_HTML_BYTES:
-                    return False, "", "conteúdo excede limite"
-                partes.append(parte)
-            corpo_b = b"".join(partes)
+        atual = url
+        for _ in range(_MAX_REDIRECTS_FETCH + 1):
+            ok_url, motivo_url = _validar_url_publica(atual)
+            if not ok_url:
+                return False, "", motivo_url
+            limite_fetch = time.monotonic() + _tempo_restante(deadline, FETCH_TIMEOUT_S)
+            with httpx.stream("GET", atual, headers={"User-Agent": UA},
+                              timeout=_tempo_restante(deadline, FETCH_TIMEOUT_S),
+                              follow_redirects=False) as r:
+                if r.status_code in _REDIRECT_STATUS:
+                    destino = r.headers.get("location")
+                    if not destino:
+                        return False, "", f"http {r.status_code}"
+                    atual = urljoin(atual, destino)
+                    continue
+                if r.status_code != 200:
+                    return False, "", f"http {r.status_code}"
+                ctype = r.headers.get("content-type", "")
+                encoding = r.encoding or "utf-8"
+                partes = []
+                tamanho = 0
+                for parte in r.iter_bytes(chunk_size=65536):
+                    if time.monotonic() >= limite_fetch:
+                        return False, "", "prazo de download excedido"
+                    tamanho += len(parte)
+                    if tamanho > MAX_HTML_BYTES:
+                        return False, "", "conteúdo excede limite"
+                    partes.append(parte)
+                corpo_b = b"".join(partes)
+            break
+        else:
+            return False, "", "muitos redirecionamentos"
         if "pdf" in ctype or corpo_b[:5] == b"%PDF-":
             pdf = _pdf_texto(corpo_b, deadline=deadline)[:PDF_MAX_CHARS]
             if len(pdf.strip()) < 200:
@@ -309,36 +363,28 @@ def _ajusta_scores(pool: list[int], scores: list[float],
 
 
 class _Reranker:
-    """Cross-encoder de produção, carregado uma vez por processo.
-
-    Mesmo modelo/janela/dtype/threads do `Retriever` (§62.24: 4 threads no
-    torch, -32% no rerank). Cache do módulo, não do request."""
+    """Cross-encoder de produção, delegado ao cache compartilhado por processo."""
     _ce = None
-    _lock = threading.Lock()
 
     def __init__(self, cfg: Settings):
         self.cfg = cfg
 
     def _modelo(self):
         if self.cfg.rerank_engine == "openvino":
-            motor = reranker.obter_openvino_reranker_compartilhado(self.cfg)
-        else:
-            motor = reranker.obter_cross_encoder_compartilhado(
-                self.cfg.cross_encoder_model,
-                trust_remote=self.cfg.rerank_trust_remote,
-                max_length=self.cfg.rerank_max_length,
-                dtype=self.cfg.rerank_dtype,
-                torch_threads=self.cfg.torch_threads,
-            )
-        _Reranker._ce = motor
-        return motor
+            return reranker.obter_openvino_reranker_compartilhado(self.cfg)
+        return reranker.obter_cross_encoder_compartilhado(
+            self.cfg.cross_encoder_model,
+            trust_remote=self.cfg.rerank_trust_remote,
+            max_length=self.cfg.rerank_max_length,
+            dtype=self.cfg.rerank_dtype,
+            torch_threads=self.cfg.torch_threads,
+        )
 
     def rerank(self, pergunta: str, pool: list[int],
                textos: dict[int, str],
                paginas: dict[int, PaginaWeb] | None = None,
                bonus_autoridade: float = 0.0) -> tuple[list[int], list[float]]:
-        with _Reranker._lock:
-            ce = _Reranker._ce or self._modelo()
+        ce = self._modelo()
         pares = [(pergunta, textos[c]) for c in pool]
         if hasattr(ce, "pontuar"):
             scores = ce.pontuar(pares)
@@ -366,12 +412,13 @@ def empacotar(ordem: list[int], textos: dict[int, str],
         n = len(blocos) + 1
         prefixo = f"[Fonte {n}] {pag.titulo} — {urlparse(pag.url).netloc}\n"
         corpo = textos[cid].strip()
+        separador = 7 if blocos else 0
         tamanho = len(prefixo) + len(corpo)
-        if usados + tamanho > orcamento:
+        if usados + separador + tamanho > orcamento:
             continue
         blocos.append(BlocoFonte(n=n, titulo=pag.titulo, url=pag.url,
                                  texto=corpo))
-        usados += tamanho
+        usados += separador + tamanho
     contexto = "\n\n---\n\n".join(
         f"[Fonte {b.n}] {b.titulo} — {urlparse(b.url).netloc}\n"
         f"{b.texto}" for b in blocos)
@@ -411,9 +458,9 @@ MENSAGEM_NO_MATCH = (
 # Local ao deepsearch — a STOPWORDS do BM25 fica intocada (holdout).
 _QW_RELATO = frozenset(sem_acento(w) for w in (
     "quantos", "quantas", "quanto", "quanta", "quantidade",
-    "qual", "quais", "quem", "onde", "quando", "por_que",
+    "qual", "quais", "quem", "onde", "quando",
     "ocorreram", "ocorrido", "houve", "notificados", "notificado",
-    "qual", "informe", "diga", "existe", "existem",))
+    "informe", "diga", "existe", "existem",))
 
 
 def _tokens_conteudo(texto: str) -> list[str]:
@@ -453,7 +500,9 @@ def _termos_da_pergunta(pergunta: str,
     # pergunta ('quantos','ocorreram') não descrevem o distanciamento
     # vocabular entre usuário e fontes; só atrapalham a leitura.
     toks = _tokens_conteudo(pergunta)
-    corpus_toks = set(tokenizar(corpus, com_stem=False, com_ids=False)[0])
+    corpus_toks = {
+        t for doc in tokenizar(corpus, com_stem=False, com_ids=False) for t in doc
+    }
     fora = [t for t in toks if t not in corpus_toks]
     presente = [t for t in toks if t in corpus_toks]
     return fora, presente
@@ -691,16 +740,17 @@ class DeepsearchService:
                                               self.cfg.deepsearch_top_pool)]
         passos["pool"] = len(pool)
         ordem, scores = [], []
+        textos_por_id = dict(docs)
         if pool:
             _tempo_restante(deadline, 600)
             ordem, scores = self.reranker.rerank(
-                pergunta, pool, dict(docs), paginas=meta,
+                pergunta, pool, textos_por_id, paginas=meta,
                 bonus_autoridade=self.cfg.deepsearch_bonus_autoridade)
             ordem = ordem[: self.cfg.deepsearch_top_contexto]
             _tempo_restante(deadline, 600)
         passos["pool_ce"] = round(time.perf_counter() - t0, 2)
         passos["blocos"] = None          # preenchido após o empacotamento
-        contexto, blocos = empacotar(ordem, dict(docs), meta)
+        contexto, blocos = empacotar(ordem, textos_por_id, meta)
         passos["blocos"] = len(blocos)
         return pags, contexto, blocos
 
@@ -727,7 +777,7 @@ class DeepsearchService:
                                          passos, pags, pergunta=pergunta)
         msgs = montar_mensagens(pergunta, contexto, [], instructions, n_historico=0)
         _tempo_restante(deadline, 600)
-        resposta = self.llm.chat(msgs, deadline=deadline)
+        resposta = sanitizar_saida_latex(self.llm.chat(msgs, deadline=deadline))
         if eh_recusa(resposta):
             guard = CitationGuard(contexto).verificar(resposta)
             if _recusa_com_dado(resposta, len(blocos)):
@@ -802,16 +852,17 @@ class DeepsearchService:
                     "LLM indisponível no meio do stream", passos, pags,
                     blocos=blocos, pergunta=pergunta)}
                 return
-            guard = CitationGuard(contexto).verificar(parcial)
-            yield {"tipo": "fim", "resposta": parcial, "selo": "PARCIAL",
+            parcial_limpo = sanitizar_saida_latex(parcial)
+            guard = guard_parcial.verificar(parcial_limpo)
+            yield {"tipo": "fim", "resposta": parcial_limpo, "selo": "PARCIAL",
                    "fontes": [b.como_dict() for b in blocos],
-                   "guard": guard.como_dict(), "passos": passos, "paginas": []}
+                   "guard": guard.como_dict(), "passos": passos,
+                   "paginas": [p.como_dict() for p in pags]}
             return
-        from .geracao.contexto import sanitizar_saida_latex
 
         parcial_limpo = sanitizar_saida_latex(parcial)
         if eh_recusa(parcial_limpo):
-            guard = CitationGuard(contexto).verificar(parcial_limpo)
+            guard = guard_parcial.verificar(parcial_limpo)
             if _recusa_com_dado(parcial_limpo, len(blocos)):
                 # §49 no caminho da recusa: o guard VIAJA, não apaga —
                 # eco de ano da pergunta (§77.7) vira aviso, não recusa.
@@ -824,7 +875,7 @@ class DeepsearchService:
                 blocos=blocos, pergunta=pergunta)}
             return
         yield {"tipo": "fim", **_payload_web(parcial_limpo, blocos,
-                                             CitationGuard(contexto).verificar(parcial_limpo),
+                                             guard_parcial.verificar(parcial_limpo),
                                              passos, pags)}
 
 

@@ -49,6 +49,7 @@ esse chunk no rank 50; o BM25, no 10.
 from __future__ import annotations
 
 import logging
+import threading
 
 import numpy as np
 
@@ -107,6 +108,9 @@ STOPWORDS: frozenset[str] = frozenset(sem_acento(w) for w in _STOPWORDS_PT)
 TOKEN_PATTERN = r"(?u)\b\w\w+\b"
 
 
+_STEMMER_LOCAL = threading.local()
+
+
 def _stemmer_portugues():
     """Snowball PT (PyStemmer) com a dobra de acento DEPOIS do stem.
 
@@ -117,8 +121,10 @@ def _stemmer_portugues():
     quebrada) enquanto "notificado" -> "notific" — o MESMO lema virava dois
     termos e a consulta não casava o documento. Corrigido em 2026-10-16.
     """
-    from Stemmer import Stemmer
-    st = Stemmer("portuguese")
+    st = getattr(_STEMMER_LOCAL, "stemmer", None)
+    if st is None:
+        from Stemmer import Stemmer
+        st = _STEMMER_LOCAL.stemmer = Stemmer("portuguese")
 
     def stem_fold(tokens: list[str]) -> list[str]:
         return [sem_acento(s) for s in st.stemWords(tokens)]
@@ -130,6 +136,7 @@ def _stemmer_portugues():
 # forma acentuada E a dobrada porque a pergunta do usuário chega das duas
 # maneiras ("não" e "nao").
 _STOP_UNIAO: frozenset[str] = STOPWORDS | frozenset(_STOPWORDS_PT)
+_STOP_UNIAO_LIST: list[str] = list(_STOP_UNIAO)
 
 
 def tokenizar(textos: list[str], com_stem: bool = True,
@@ -151,7 +158,7 @@ def tokenizar(textos: list[str], com_stem: bool = True,
         stemmer = None
     return bm25s.tokenize(
         entrada, lower=True, token_pattern=TOKEN_PATTERN,
-        stopwords=list(_STOP_UNIAO), stemmer=stemmer,
+        stopwords=_STOP_UNIAO_LIST, stemmer=stemmer,
         return_ids=com_ids, show_progress=False, leave=True)
 
 
@@ -171,12 +178,18 @@ class BM25Lexical:
         self._ids: list[int] = []
         self._vocab: dict[str, int] = {}
         self._bm25 = None
+        self._indexado = False
 
     # ---------- indexação ----------
     def indexar(self, docs: list[tuple[int, str]]) -> None:
         """docs = [(chunk_id, texto)] na ordem que define o ranking."""
         import bm25s
+        self._indexado = True
         self._ids = [i for i, _ in docs]
+        if not docs:
+            self._vocab = {}
+            self._bm25 = None
+            return
         tok = tokenizar([t for _, t in docs], self.com_stem, com_ids=True)
         self._vocab = dict(tok.vocab)
         b = bm25s.BM25(method="lucene", k1=self.k1, b=self.b)
@@ -200,8 +213,10 @@ class BM25Lexical:
     def buscar_scores(self, pergunta: str) -> np.ndarray | None:
         """Score BM25 de TODOS os chunks. None se nenhum termo da pergunta
         existe no corpus (não é erro: é pergunta fora do vocabulário)."""
-        if self._bm25 is None:
+        if not self._indexado:
             raise RuntimeError("BM25Lexical.indexar() não foi chamado")
+        if self._bm25 is None:
+            return None
         qids = self._query_ids(pergunta)
         if not qids:
             return None
@@ -210,8 +225,10 @@ class BM25Lexical:
     def buscar(self, pergunta: str, k: int) -> list[tuple[int, float]]:
         """Top-k (chunk_id, score), só com score > 0 (documento sem termo
         da query não é resultado, é ausência)."""
+        if k <= 0:
+            return []
         scores = self.buscar_scores(pergunta)
-        if scores is None:
+        if scores is None or len(scores) == 0:
             return []
         kk = min(k, len(scores))
         idx = np.argpartition(scores, -kk)[-kk:]

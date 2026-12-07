@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+import hashlib
 import logging
 from pathlib import Path
 import threading
@@ -30,6 +31,7 @@ class OpenVinoEmbedder:
         self._lock = threading.Lock()
         self._compiled_model: Any = None
         self._tokenizer: Any = None
+        self._manifesto_cache: dict[str, str] | None = None
 
     def _localizar_xml(self) -> Path:
         if not self.modelo_dir.is_dir():
@@ -60,7 +62,16 @@ class OpenVinoEmbedder:
 
             tok = Tokenizer.from_file(str(tok_path))
             tok.enable_truncation(max_length=self.max_length)
-            tok.enable_padding(pad_id=0, pad_token="[PAD]")
+            pad_token = "[PAD]"
+            pad_id = 0
+            if hasattr(tok, "token_to_id"):
+                for cand in ("[PAD]", "<pad>"):
+                    cid = tok.token_to_id(cand)
+                    if cid is not None:
+                        pad_token = cand
+                        pad_id = int(cid)
+                        break
+            tok.enable_padding(pad_id=pad_id, pad_token=pad_token)
             liberar_memoria_arena()
 
             core = obter_core_openvino()
@@ -75,6 +86,34 @@ class OpenVinoEmbedder:
             liberar_memoria_arena()
             self._tokenizer = tok
             self._compiled_model = compiled
+
+    def metadados_manifesto(self) -> dict[str, str]:
+        """Metadados criptográficos dos artefatos OpenVINO para invalidação segura de cache."""
+        if self._manifesto_cache is not None:
+            return dict(self._manifesto_cache)
+        xml_path = self._localizar_xml()
+        h_modelo = hashlib.sha256()
+        for arq in (xml_path, xml_path.with_suffix(".bin")):
+            if arq.is_file():
+                with arq.open("rb") as f:
+                    for bloco in iter(lambda: f.read(1024 * 1024), b""):
+                        h_modelo.update(bloco)
+        tok_path = self.modelo_dir / "tokenizer.json"
+        if tok_path.is_file():
+            h_tok = hashlib.sha256()
+            with tok_path.open("rb") as f:
+                for bloco in iter(lambda: f.read(1024 * 1024), b""):
+                    h_tok.update(bloco)
+            tok_rev = h_tok.hexdigest()
+        else:
+            tok_rev = "unknown"
+        self._manifesto_cache = {
+            "embedding_revision": h_modelo.hexdigest(),
+            "tokenizer_name": str(self.modelo_dir.resolve()),
+            "tokenizer_class": "OpenVinoEmbedder",
+            "tokenizer_revision": tok_rev,
+        }
+        return dict(self._manifesto_cache)
 
     def status(self) -> dict[str, object]:
         return {
@@ -155,16 +194,23 @@ def exportar_embedder_openvino(
         (out_dir / "tokenizer.json").write_text(
             json.dumps(res.tokenizer_json, ensure_ascii=False), encoding="utf-8"
         )
-        orig_emb = modelo.embeddings.tok_embeddings
+        orig_emb = (
+            modelo.get_input_embeddings()
+            if hasattr(modelo, "get_input_embeddings")
+            else modelo.embeddings.tok_embeddings
+        )
         orig_w = orig_emb.weight.detach()
         novo_emb = torch.nn.Embedding(
             res.vocab_podado,
             orig_w.shape[1],
-            padding_idx=orig_emb.padding_idx,
+            padding_idx=getattr(orig_emb, "padding_idx", None),
         )
         with torch.no_grad():
             novo_emb.weight.copy_(orig_w[list(res.kept_old_ids)])
-        modelo.embeddings.tok_embeddings = novo_emb
+        if hasattr(modelo, "set_input_embeddings"):
+            modelo.set_input_embeddings(novo_emb)
+        else:
+            modelo.embeddings.tok_embeddings = novo_emb
         info_trim = {
             "modelo_id": modelo_id,
             "vocab_original": res.vocab_original,

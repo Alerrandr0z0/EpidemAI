@@ -156,6 +156,8 @@ class RagPipeline:
 
     def obter_modelo_embedding(self):
         """Expõe o modelo de embeddings do retriever para reuso sem duplicar RAM."""
+        if self._retriever is None:
+            raise RuntimeError(self.erro_indice or "índice RAG indisponível")
         return self._retriever.obter_modelo_embedding()
 
     def status(self) -> dict:
@@ -195,7 +197,7 @@ class RagPipeline:
                 if not getattr(
                     self._retriever,
                     "embeddings_carregados",
-                    getattr(self._retriever, "_V", object()) is not None,
+                    getattr(self._retriever, "_V", None) is not None,
                 ):
                     self._retriever.carregar_embeddings()
                 topico = self._identificar_topico_busca(pergunta, historico)
@@ -257,17 +259,17 @@ class RagPipeline:
             if not getattr(
                 self._retriever,
                 "embeddings_carregados",
-                getattr(self._retriever, "_V", object()) is not None,
+                getattr(self._retriever, "_V", None) is not None,
             ):
                 self._retriever.carregar_embeddings()
             marcas["embeddings_s"] = round(time.perf_counter() - t0, 2)
-        if self.cfg.rerank_enabled:
-            t0 = time.perf_counter()
-            try:
-                self._retriever.warmup_reranker()
-            except Exception as e:  # noqa: BLE001 - warmup não derruba o boot
-                marcas["reranker_erro"] = str(e)[:120]
-            marcas["reranker_s"] = round(time.perf_counter() - t0, 2)
+            if self.cfg.rerank_enabled:
+                t1 = time.perf_counter()
+                try:
+                    self._retriever.warmup_reranker()
+                except Exception as e:  # noqa: BLE001 - warmup não derruba o boot
+                    marcas["reranker_erro"] = str(e)[:120]
+                marcas["reranker_s"] = round(time.perf_counter() - t1, 2)
         t0 = time.perf_counter()
         try:
             # 1 token basta para aquecer prefill + primeiro passo de decode;
@@ -386,7 +388,7 @@ class RagPipeline:
                                      self._instrucoes(pergunta),
                                      midia=midia,
                                      modo="documental")
-        yield {"tipo": "inicio", "n_hits": len(hits), "fontes": _fontes(blocos),
+        yield {"tipo": "inicio", "n_hits": len(hits), "fontes": fontes,
                "contexto_chars": len(contexto)}
 
         # guard provisório: o mesmo regex sobre o texto já entregue, para o
@@ -417,9 +419,10 @@ class RagPipeline:
                                  "aviso": f"LLM indisponível: {e}"}}
                 return
             # resposta parcial: entrega o que tem, marcada como incompleta
-            yield {"tipo": "fim", "resposta": parcial, "selo": "PARCIAL",
+            parcial_limpo = sanitizar_saida_latex(parcial)
+            yield {"tipo": "fim", "resposta": parcial_limpo, "selo": "PARCIAL",
                    "fontes": fontes,
-                   "guard": CitationGuard(contexto).verificar(parcial).como_dict()}
+                   "guard": guard_parcial.verificar(parcial_limpo).como_dict()}
             return
 
         resposta = sanitizar_saida_latex(parcial)
@@ -430,7 +433,7 @@ class RagPipeline:
             log.info("stream: recusa convertida em SEM_RESPOSTA")
             yield {"tipo": "fim", **_payload_sem_resposta(hits)}
             return
-        guard = CitationGuard(contexto).verificar(resposta)
+        guard = guard_parcial.verificar(resposta)
         if not guard.aprovado:
             log.warning("stream: guard reprovou: %s", guard.numeros_sem_lastro)
         yield {"tipo": "fim", **_payload_documental(resposta, blocos, guard, hits)}

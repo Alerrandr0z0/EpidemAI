@@ -166,11 +166,13 @@ class Retriever:
         #
         # Onde: aqui, e não em `_ce()`, porque é um global do torch e mudar
         # dentro do laço de request seria efeito colateral por request.
-        try:
-            import torch
-            torch.set_num_threads(self.cfg.torch_threads)
-        except Exception:  # noqa: BLE001 - torch é dependência do reranker
-            pass
+        import sys
+        if self.cfg.rerank_engine != "openvino" or "torch" in sys.modules:
+            try:
+                import torch
+                torch.set_num_threads(self.cfg.torch_threads)
+            except Exception:  # noqa: BLE001
+                pass
         if carregar_modelo:
             self.carregar_embeddings()
 
@@ -241,6 +243,18 @@ class Retriever:
         return self.cfg.cache_dir / f"emb_{nome}_{h}.npy"
 
     def _manifesto_embeddings(self) -> dict:
+        if hasattr(self._emb_model, "metadados_manifesto"):
+            extra = self._emb_model.metadados_manifesto()
+            return {
+                "corpus_hash": self.index_identity.corpus_hash,
+                "embedding_model": self.cfg.embedding_model,
+                "embedding_revision": extra.get("embedding_revision", "unknown"),
+                "tokenizer_name": extra.get("tokenizer_name", "unknown"),
+                "tokenizer_class": extra.get("tokenizer_class", "unknown"),
+                "tokenizer_revision": extra.get("tokenizer_revision", "unknown"),
+                "embed_max_length": self.cfg.embed_max_length,
+                "normalizacao": "l2",
+            }
         tokenizer = getattr(self._emb_model, "tokenizer", None)
         init = getattr(tokenizer, "init_kwargs", {}) or {}
         config = getattr(self._emb_model, "_model_config", None)
@@ -254,6 +268,13 @@ class Retriever:
             "embed_max_length": self.cfg.embed_max_length,
             "normalizacao": "l2",
         }
+
+    def revisao_embedding(self) -> str:
+        """Retorna a revisão efetiva do modelo de embedding carregado."""
+        if hasattr(self._emb_model, "metadados_manifesto"):
+            return str(self._emb_model.metadados_manifesto().get("embedding_revision") or "unknown")
+        config = getattr(self._emb_model, "_model_config", None)
+        return str(getattr(config, "_commit_hash", None) or "unknown")
 
     @staticmethod
     def _hash_arquivo(caminho: Path) -> str:
@@ -314,14 +335,20 @@ class Retriever:
                         ov_dir,
                         exc_info=True,
                     )
+            import torch
             from sentence_transformers import SentenceTransformer
 
+            torch.set_num_threads(self.cfg.torch_threads)
             self._emb_model = SentenceTransformer(self.cfg.embedding_model)
             if self.cfg.embed_max_length:
                 self._emb_model.max_seq_length = self.cfg.embed_max_length
         return self._emb_model
 
     def carregar_embeddings(self, forcar: bool = False) -> None:
+        if forcar:
+            self._V = None
+            self._score_cache = None
+            self._sim_cache = None
         self.obter_modelo_embedding()
         ids, docs = self._corpus()
         self._ids = ids
@@ -340,6 +367,8 @@ class Retriever:
             except (OSError, ValueError, TypeError, AttributeError):
                 log.warning("manifesto ou cache incompatível: %s", cache.name)
         if self._V is None:
+            self._score_cache = None
+            self._sim_cache = None
             t0 = time.perf_counter()
             self._V = self._emb_model.encode(
                 docs, batch_size=self.cfg.embed_batch, normalize_embeddings=True,

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+import threading
 from typing import Sequence
 
 import numpy as np
@@ -22,6 +23,7 @@ class OpenVinoReranker:
         batch_size: int = 20,
         latency_hint: bool = False,
         cache_dir: Path | str | None = None,
+        ordenar_por_comprimento: bool = False,
     ) -> None:
         self.modelo_dir = Path(modelo_dir)
         self.tokenizer_id = tokenizer_id
@@ -30,9 +32,12 @@ class OpenVinoReranker:
         self.batch_size = batch_size
         self.latency_hint = latency_hint
         self.cache_dir = Path(cache_dir) if cache_dir else None
+        self.ordenar_por_comprimento = bool(ordenar_por_comprimento)
+        self._lock = threading.Lock()
         self._compiled_model = None
         self._tokenizer = None
         self._rust_tokenizer = None
+        self._port_names: set[str] | None = None
 
     def status(self) -> dict[str, object]:
         return {
@@ -66,63 +71,75 @@ class OpenVinoReranker:
     def carregar(self) -> None:
         if self._compiled_model is not None:
             return
-        xml_file = self._localizar_xml()
-        log.info("carregando modelo OpenVINO a partir de %s", xml_file)
-        from ...core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
+        with self._lock:
+            if self._compiled_model is not None:
+                return
+            xml_file = self._localizar_xml()
+            log.info("carregando modelo OpenVINO a partir de %s", xml_file)
+            from ...core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
 
-        core = obter_core_openvino()
-        props: dict[str, str] = {"INFERENCE_NUM_THREADS": str(self.threads)}
-        if self.latency_hint:
-            props["PERFORMANCE_HINT"] = "LATENCY"
-        if self.cache_dir is not None:
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
-            props["CACHE_DIR"] = str(self.cache_dir)
-        model = core.read_model(str(xml_file))
-        try:
-            self._compiled_model = core.compile_model(model, "CPU", props)
-        except TypeError:
+            core = obter_core_openvino()
+            props: dict[str, str] = {"INFERENCE_NUM_THREADS": str(self.threads)}
+            if self.latency_hint:
+                props["PERFORMANCE_HINT"] = "LATENCY"
             if self.cache_dir is not None:
-                core.set_property({"CACHE_DIR": str(self.cache_dir)})
-            core.set_property("CPU", {k: v for k, v in props.items() if k != "CACHE_DIR"})
-            self._compiled_model = core.compile_model(model, "CPU")
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
+                props["CACHE_DIR"] = str(self.cache_dir)
+            model = core.read_model(str(xml_file))
+            try:
+                compiled = core.compile_model(model, "CPU", props)
+            except TypeError:
+                if self.cache_dir is not None:
+                    core.set_property({"CACHE_DIR": str(self.cache_dir)})
+                core.set_property("CPU", {k: v for k, v in props.items() if k != "CACHE_DIR"})
+                compiled = core.compile_model(model, "CPU")
 
-        tok_json = self.modelo_dir / "tokenizer.json"
-        if tok_json.is_file():
-            from tokenizers import Tokenizer
+            port_names: set[str] = set()
+            if hasattr(compiled, "inputs"):
+                for inp in compiled.inputs:
+                    name = getattr(inp, "any_name", None)
+                    if name:
+                        port_names.add(name)
+            self._port_names = port_names
 
-            tok = Tokenizer.from_file(str(tok_json))
-            tok.enable_truncation(max_length=self.max_length)
-            pad_token = "<pad>"
-            pad_id = 0
-            for cand in ("<pad>", "[PAD]"):
-                cid = tok.token_to_id(cand)
-                if cid is not None:
-                    pad_token = cand
-                    pad_id = int(cid)
-                    break
-            tok.enable_padding(pad_id=pad_id, pad_token=pad_token)
-            self._rust_tokenizer = tok
-            self._tokenizer = None
-        else:
-            from transformers import AutoTokenizer
+            tok_json = self.modelo_dir / "tokenizer.json"
+            if tok_json.is_file():
+                from tokenizers import Tokenizer
 
-            tok_dir = self.modelo_dir if tok_json.is_file() else self.tokenizer_id
-            self._tokenizer = AutoTokenizer.from_pretrained(str(tok_dir))
-            self._rust_tokenizer = None
-        liberar_memoria_arena()
+                tok = Tokenizer.from_file(str(tok_json))
+                tok.enable_truncation(max_length=self.max_length)
+                pad_token = "<pad>"
+                pad_id = 0
+                for cand in ("<pad>", "[PAD]"):
+                    cid = tok.token_to_id(cand)
+                    if cid is not None:
+                        pad_token = cand
+                        pad_id = int(cid)
+                        break
+                tok.enable_padding(pad_id=pad_id, pad_token=pad_token)
+                self._rust_tokenizer = tok
+                self._tokenizer = None
+            else:
+                from transformers import AutoTokenizer
+
+                self._tokenizer = AutoTokenizer.from_pretrained(str(self.tokenizer_id))
+                self._rust_tokenizer = None
+            self._compiled_model = compiled
+            liberar_memoria_arena()
 
     def predict(
         self,
         pares: Sequence[tuple[str, str]],
         batch_size: int | None = None,
         show_progress_bar: bool = False,
-        ordenar_por_comprimento: bool = False,
+        ordenar_por_comprimento: bool | None = None,
     ) -> np.ndarray:
         if not pares:
             return np.empty(0, dtype=np.float32)
         self.carregar()
 
-        if ordenar_por_comprimento and len(pares) > 1:
+        ordenar = self.ordenar_por_comprimento if ordenar_por_comprimento is None else ordenar_por_comprimento
+        if ordenar and len(pares) > 1:
             indices_ord = sorted(range(len(pares)), key=lambda idx: len(pares[idx][0]) + len(pares[idx][1]))
             pares_para_processar = [pares[i] for i in indices_ord]
         else:
@@ -153,12 +170,15 @@ class OpenVinoReranker:
                     return_tensors="np",
                 )
             # Filtra tensores apenas para portas declaradas no modelo compilado
-            port_names = set()
-            if hasattr(self._compiled_model, "inputs"):
-                for inp in self._compiled_model.inputs:
-                    name = getattr(inp, "any_name", None)
-                    if name:
-                        port_names.add(name)
+            port_names = self._port_names
+            if port_names is None:
+                port_names = set()
+                if hasattr(self._compiled_model, "inputs"):
+                    for inp in self._compiled_model.inputs:
+                        name = getattr(inp, "any_name", None)
+                        if name:
+                            port_names.add(name)
+                self._port_names = port_names
             if port_names:
                 inputs = {k: v for k, v in tokens.items() if k in port_names}
             else:

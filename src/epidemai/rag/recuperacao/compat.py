@@ -45,8 +45,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import torch
-
 
 def _get_extended_attention_mask(
     self: Any, attention_mask: Any, input_shape: Any,
@@ -58,6 +56,8 @@ def _get_extended_attention_mask(
     (`self.get_extended_attention_mask(attention_mask, input_shape)`), então os
     demais precisam ter default. O `dtype` sai de `self.dtype` em vez do argumento.
     """
+    import torch
+
     if attention_mask.dim() == 3:
         extended = attention_mask[:, None, :, :]
     elif attention_mask.dim() == 2:
@@ -76,6 +76,8 @@ def _reconstruir_buffers_nao_persistentes(modelo: Any) -> list[str]:
 
     Genérico e conservador: só mexe em buffer cujo nome ele sabe reconstruir.
     """
+    import torch
+
     feito: list[str] = []
 
     for nome, mod in modelo.named_modules():

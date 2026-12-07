@@ -1,0 +1,226 @@
+"""Testes de regressão para as correções da auditoria em src/epidemai/rag."""
+from __future__ import annotations
+
+import os
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from types import SimpleNamespace
+
+import epidemai.rag.deepsearch as ds
+from epidemai.rag.deepsearch import (
+    PaginaWeb,
+    _termos_da_pergunta,
+    autoridade,
+    empacotar,
+)
+from epidemai.rag.recuperacao.lexical import BM25Lexical
+from epidemai.rag.recuperacao.openvino_embedder import OpenVinoEmbedder
+from epidemai.rag.recuperacao.openvino_reranker import OpenVinoReranker
+
+
+def test_retriever_zero_torch_nao_importa_torch_no_init(tmp_path: Path) -> None:
+    db_path = tmp_path / "idx.db"
+    db = sqlite3.connect(db_path)
+    db.execute(
+        "CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, capitulo TEXT, "
+        "secao TEXT, titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER, "
+        "n_palavras INTEGER, texto TEXT, pagina INTEGER)"
+    )
+    from epidemai.rag.contrato_indice import (
+        IndexIdentity,
+        calcular_corpus_hash,
+        gravar_identidade,
+        montar_contexto,
+    )
+
+    ctx = montar_contexto("guia-teste", ["Dengue", "DIAGNÓSTICO"], {})
+    texto = ctx + "\n\nDengue é uma arbovirose."
+    db.execute(
+        "INSERT INTO chunks VALUES (1,?,?,?,?,?,?,?,?,?,?)",
+        ("guia-teste", "Dengue", "1", "DIAGNÓSTICO", ctx, "Dengue é uma arbovirose.", 0, 10, texto, 1),
+    )
+    gravar_identidade(
+        db,
+        IndexIdentity(1, 1, "2026-11-02T00:00:00Z", calcular_corpus_hash([(1, texto)]), 1, None, None, None),
+    )
+    db.commit()
+    db.close()
+
+    codigo = f"""
+import sys
+from pathlib import Path
+from epidemai.core.config import Settings
+from epidemai.rag.recuperacao.retriever import Retriever
+
+cfg = Settings(index_db=Path({str(db_path)!r}), rerank_engine="openvino")
+r = Retriever(cfg, carregar_modelo=False)
+r.fechar()
+assert "torch" not in sys.modules, "torch foi importado no __init__ do Retriever"
+"""
+    raiz = Path(__file__).resolve().parents[1]
+    res = subprocess.run(
+        [sys.executable, "-c", codigo],
+        env=dict(os.environ, PYTHONPATH=str(raiz / "src")),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_openvino_embedder_pad_dinamico_e_manifesto_invalida_cache(tmp_path: Path, monkeypatch) -> None:
+    xml = tmp_path / "bekko_int8.xml"
+    bin_file = tmp_path / "bekko_int8.bin"
+    tok_file = tmp_path / "tokenizer.json"
+    xml.write_text("<net/>", encoding="utf-8")
+    bin_file.write_bytes(b"peso-v1")
+    tok_file.write_text('{"v": 1}', encoding="utf-8")
+
+    class _TokFake:
+        @classmethod
+        def from_file(cls, path: str):
+            return cls()
+
+        def enable_truncation(self, max_length: int) -> None:
+            pass
+
+        def token_to_id(self, tok: str):
+            return 1 if tok == "<pad>" else None
+
+        def enable_padding(self, pad_id: int, pad_token: str) -> None:
+            self.pad_id = pad_id
+            self.pad_token = pad_token
+
+    class _CoreFake:
+        def compile_model(self, path, device, cfg):
+            return object()
+
+    monkeypatch.setitem(sys.modules, "openvino", SimpleNamespace(Core=_CoreFake))
+    monkeypatch.setitem(sys.modules, "tokenizers", SimpleNamespace(Tokenizer=_TokFake))
+
+    emb = OpenVinoEmbedder(tmp_path)
+    emb._carregar()
+    assert emb._tokenizer.pad_id == 1
+    assert emb._tokenizer.pad_token == "<pad>"
+
+    m1 = emb.metadados_manifesto()
+    assert m1["tokenizer_class"] == "OpenVinoEmbedder"
+    assert m1["embedding_revision"] != "unknown"
+    assert m1["tokenizer_revision"] != "unknown"
+
+    bin_file.write_bytes(b"peso-v2")
+    emb._manifesto_cache = None
+    m2 = emb.metadados_manifesto()
+    assert m2["embedding_revision"] != m1["embedding_revision"]
+
+
+def test_openvino_reranker_carregar_thread_safe(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "openvino_model_int8.xml").write_text("<net/>", encoding="utf-8")
+    compilacoes = 0
+
+    class _CoreFake:
+        def read_model(self, xml_path):
+            return object()
+
+        def compile_model(self, model, device, props=None):
+            nonlocal compilacoes
+            time.sleep(0.05)
+            compilacoes += 1
+            return SimpleNamespace(inputs=[])
+
+    monkeypatch.setitem(sys.modules, "openvino", SimpleNamespace(Core=_CoreFake))
+    monkeypatch.setattr(
+        "epidemai.core.openvino_runtime.obter_core_openvino",
+        lambda: _CoreFake(),
+    )
+    monkeypatch.setattr(
+        "epidemai.core.openvino_runtime.liberar_memoria_arena",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        "transformers.AutoTokenizer.from_pretrained",
+        lambda *a, **kw: object(),
+    )
+
+    reranker = OpenVinoReranker(tmp_path)
+    barreira = threading.Barrier(2)
+
+    def _worker():
+        barreira.wait()
+        reranker.carregar()
+
+    t1 = threading.Thread(target=_worker)
+    t2 = threading.Thread(target=_worker)
+    t1.start()
+    t2.start()
+    t1.join()
+    t2.join()
+    assert compilacoes == 1
+
+
+def test_bm25_buscar_k_nao_positivo_e_corpus_vazio() -> None:
+    bm = BM25Lexical()
+    bm.indexar([(1, "dengue hemorrágica"), (2, "influenza sazonal")])
+    assert bm.buscar("dengue", 0) == []
+    assert bm.buscar("dengue", -3) == []
+
+    bm_vazio = BM25Lexical()
+    bm_vazio.indexar([])
+    assert bm_vazio.buscar("dengue", 5) == []
+
+
+def test_deepsearch_termos_da_pergunta_varre_todos_os_chunks() -> None:
+    p1 = PaginaWeb(url="https://a.gov.br/1", titulo="P1", chunks=["texto inicial sem termo"])
+    p2 = PaginaWeb(url="https://b.gov.br/2", titulo="P2", chunks=["outro texto", "vacina dengue"])
+    fora, presente = _termos_da_pergunta("vacina dengue", [p1, p2])
+    assert fora == []
+    assert set(presente) == {"vacina", "dengue"}
+
+
+def test_deepsearch_autoridade_rejeita_spoof_e_fetch_bloqueia_ssrf(monkeypatch) -> None:
+    assert autoridade("https://who.int.attacker.com/x") is False
+    assert autoridade("https://fakegov.br/x") is False
+    assert autoridade("https://www.who.int/x") is True
+    assert autoridade("https://scielo.br/x") is True
+
+    ok, _, motivo = ds.fetch("http://127.0.0.1:8081/v1/models")
+    assert not ok
+    assert "bloqueado" in motivo
+
+    ok, _, motivo = ds.fetch("file:///etc/passwd")
+    assert not ok
+    assert "não permitido" in motivo
+
+    class _RespRedirect:
+        status_code = 302
+        headers = {"location": "http://127.0.0.1:8002/status"}
+
+        def iter_bytes(self, chunk_size=None):
+            return iter(())
+
+    @contextmanager
+    def _stream(*args, **kwargs):
+        yield _RespRedirect()
+
+    monkeypatch.setattr(ds.httpx, "stream", _stream)
+    ok, _, motivo = ds.fetch("https://example.org/redir")
+    assert not ok
+    assert "bloqueado" in motivo
+
+
+def test_deepsearch_empacotar_contabiliza_separador_e_sanitiza() -> None:
+    pags = {
+        0: PaginaWeb(url="https://a.com/1", titulo="A", chunks=["xxxx"]),
+        1: PaginaWeb(url="https://b.com/2", titulo="B", chunks=["yyyy"]),
+    }
+    textos = {0: "xxxx", 1: "yyyy"}
+    # Cada bloco tem len("[Fonte N] A — a.com\nxxxx") = 24 chars.
+    # 24 + 7 (separador) + 24 = 55 > 50 -> apenas 1 bloco deve caber.
+    contexto, blocos = empacotar([0, 1], textos, pags, orcamento=50)
+    assert len(blocos) == 1
+    assert len(contexto) <= 50
