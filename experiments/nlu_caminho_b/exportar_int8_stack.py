@@ -51,11 +51,28 @@ def exportar_norberto_int8(
     save_file(heads_only, str(heads_path))
     heads_sha = _sha256_arquivo(heads_path)
 
+    from huggingface_hub import snapshot_download
+    from transformers import AutoTokenizer
+
+    cfg = raw.get("config", {})
+    modelo_base = str(cfg.get("modelo") or "Itau-Unibanco/NorBERTo-base")
+    revisao = str(cfg.get("revisao") or "")
+    snap = Path(snapshot_download(modelo_base, revision=revisao or None, local_files_only=True))
+    if (snap / "tokenizer.json").is_file():
+        shutil.copy2(snap / "tokenizer.json", destino / "tokenizer.json")
+    tok = AutoTokenizer.from_pretrained(
+        modelo_base, revision=revisao or None, use_fast=True, local_files_only=True
+    )
+    id_inicio = int(tok.cls_token_id if tok.cls_token_id is not None else tok.bos_token_id)
+    id_fim = int(tok.sep_token_id if tok.sep_token_id is not None else tok.eos_token_id)
+    id_pad = int(tok.pad_token_id if tok.pad_token_id is not None else 0)
+
     meta = {
         "checkpoint_sha256": ckpt_sha,
         "heads_sha256": heads_sha,
         "hidden_size": int(heads_only["bio.weight"].shape[1]),
-        "config": raw.get("config", {}),
+        "token_especiais": {"inicio": id_inicio, "fim": id_fim, "pad": id_pad},
+        "config": cfg,
         "limiares": raw.get("limiares"),
         "politica_seletiva": raw.get("politica_seletiva"),
     }

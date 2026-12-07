@@ -260,9 +260,23 @@ class _ExtratorGLiNER2Lazy:
         self._openvino_xml = openvino_xml
         self._torch_threads = int(torch_threads)
         self._modelo: Any = None
+        self._modelo_numpy: Any = None
         self.usando_openvino: bool = False
 
     def extrair(self, pergunta: str, rotulos: list[str]) -> list[SpanExtraido]:
+        if self._modelo_numpy is None and self._modelo is None:
+            from .gliner2_numpy import ExtratorGLiNER2NumPy
+
+            extrator_np = ExtratorGLiNER2NumPy.carregar(
+                self._openvino_xml, num_threads=self._torch_threads
+            )
+            if extrator_np is not None:
+                self._modelo_numpy = extrator_np
+                self.usando_openvino = True
+
+        if self._modelo_numpy is not None:
+            return self._modelo_numpy.extrair(pergunta, rotulos, threshold=0.30)
+
         from gliner2 import GLiNER2
         import torch
 

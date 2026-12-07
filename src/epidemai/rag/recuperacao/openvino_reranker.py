@@ -32,6 +32,7 @@ class OpenVinoReranker:
         self.cache_dir = Path(cache_dir) if cache_dir else None
         self._compiled_model = None
         self._tokenizer = None
+        self._rust_tokenizer = None
 
     def status(self) -> dict[str, object]:
         return {
@@ -67,8 +68,6 @@ class OpenVinoReranker:
             return
         xml_file = self._localizar_xml()
         log.info("carregando modelo OpenVINO a partir de %s", xml_file)
-        from transformers import AutoTokenizer
-
         from ...core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
 
         core = obter_core_openvino()
@@ -87,8 +86,21 @@ class OpenVinoReranker:
             core.set_property("CPU", {k: v for k, v in props.items() if k != "CACHE_DIR"})
             self._compiled_model = core.compile_model(model, "CPU")
 
-        tok_dir = self.modelo_dir if (self.modelo_dir / "tokenizer.json").is_file() else self.tokenizer_id
-        self._tokenizer = AutoTokenizer.from_pretrained(str(tok_dir))
+        tok_json = self.modelo_dir / "tokenizer.json"
+        if tok_json.is_file():
+            from tokenizers import Tokenizer
+
+            tok = Tokenizer.from_file(str(tok_json))
+            tok.enable_truncation(max_length=self.max_length)
+            tok.enable_padding(pad_id=0, pad_token="<pad>")
+            self._rust_tokenizer = tok
+            self._tokenizer = None
+        else:
+            from transformers import AutoTokenizer
+
+            tok_dir = self.modelo_dir if tok_json.is_file() else self.tokenizer_id
+            self._tokenizer = AutoTokenizer.from_pretrained(str(tok_dir))
+            self._rust_tokenizer = None
         liberar_memoria_arena()
 
     def predict(
@@ -116,14 +128,22 @@ class OpenVinoReranker:
             lote = pares_para_processar[i : i + bs]
             queries = [p[0] for p in lote]
             docs = [p[1] for p in lote]
-            tokens = self._tokenizer(
-                queries,
-                docs,
-                padding=True,
-                truncation=True,
-                max_length=self.max_length,
-                return_tensors="np",
-            )
+            if self._rust_tokenizer is not None:
+                encs = self._rust_tokenizer.encode_batch(list(zip(queries, docs, strict=True)))
+                tokens = {
+                    "input_ids": np.asarray([e.ids for e in encs], dtype=np.int64),
+                    "attention_mask": np.asarray([e.attention_mask for e in encs], dtype=np.int64),
+                    "token_type_ids": np.asarray([e.type_ids for e in encs], dtype=np.int64),
+                }
+            else:
+                tokens = self._tokenizer(
+                    queries,
+                    docs,
+                    padding=True,
+                    truncation=True,
+                    max_length=self.max_length,
+                    return_tensors="np",
+                )
             # Filtra tensores apenas para portas declaradas no modelo compilado
             port_names = set()
             if hasattr(self._compiled_model, "inputs"):

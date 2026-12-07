@@ -9,9 +9,9 @@ from __future__ import annotations
 import functools
 import math
 import re
-from typing import Literal
+from typing import Any, Literal
 
-import torch
+import numpy as np
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from .canon_trecho_nlu import (
@@ -180,10 +180,44 @@ def _clarificar(entrada: EntradaNLU, mensagem: str, versao_contrato: str = "1.0.
     )
 
 
-def _matriz(tensor) -> torch.Tensor | None:
-    if not isinstance(tensor, torch.Tensor):
-        return None
-    return tensor.detach().to("cpu")
+def _matriz(tensor: Any) -> np.ndarray | None:
+    if isinstance(tensor, np.ndarray):
+        return tensor
+    if hasattr(tensor, "detach") and hasattr(tensor, "cpu") and hasattr(tensor, "numpy"):
+        return np.asarray(tensor.detach().cpu().numpy())
+    return None
+
+
+def _softmax_np(x: np.ndarray) -> np.ndarray:
+    x64 = np.asarray(x, dtype=np.float64)
+    with np.errstate(over="ignore", invalid="ignore"):
+        shifted = x64 - np.max(x64, axis=-1, keepdims=True)
+        exp_x = np.exp(shifted)
+        return (exp_x / np.sum(exp_x, axis=-1, keepdims=True)).astype(np.float32)
+
+
+def _log_softmax_np(x: np.ndarray) -> np.ndarray:
+    x64 = np.asarray(x, dtype=np.float64)
+    with np.errstate(over="ignore", invalid="ignore"):
+        shifted = x64 - np.max(x64, axis=-1, keepdims=True)
+        return (shifted - np.log(np.sum(np.exp(shifted), axis=-1, keepdims=True))).astype(np.float32)
+
+
+def _logsumexp_np(x: np.ndarray, axis: int = -1) -> np.ndarray:
+    x64 = np.asarray(x, dtype=np.float64)
+    with np.errstate(over="ignore", invalid="ignore"):
+        m = np.max(x64, axis=axis, keepdims=True)
+        return (np.squeeze(m, axis=axis) + np.log(np.sum(np.exp(x64 - m), axis=axis))).astype(np.float32)
+
+
+def _sigmoid_np(x: np.ndarray) -> np.ndarray:
+    x64 = np.asarray(x, dtype=np.float64)
+    with np.errstate(over="ignore", invalid="ignore"):
+        return np.where(
+            x64 >= 0.0,
+            1.0 / (1.0 + np.exp(-x64)),
+            np.exp(x64) / (1.0 + np.exp(x64)),
+        ).astype(np.float32)
 
 
 def _tem_ciclo(quantidade: int, arestas: list[tuple[int, int]]) -> bool:
@@ -198,33 +232,34 @@ def _tem_ciclo(quantidade: int, arestas: list[tuple[int, int]]) -> bool:
         return True
 
 
-def _decodificar_bio_viterbi(log_probs: torch.Tensor) -> list[int]:
+def _decodificar_bio_viterbi(log_probs: np.ndarray) -> list[int]:
     """Decodifica sequência BIO respeitando transições válidas via Viterbi."""
     comprimento = log_probs.shape[0]
     if comprimento == 0:
         return []
     penalidade = -1e9
-    viterbi = torch.empty((comprimento, 3), dtype=log_probs.dtype, device=log_probs.device)
-    backpointers = torch.zeros((comprimento, 3), dtype=torch.long, device=log_probs.device)
+    viterbi = np.empty((comprimento, 3), dtype=np.float64)
+    backpointers = np.zeros((comprimento, 3), dtype=np.int64)
 
-    mascara_inicio = torch.tensor([0.0, 0.0, penalidade], dtype=log_probs.dtype, device=log_probs.device)
-    viterbi[0] = log_probs[0] + mascara_inicio
+    mascara_inicio = np.array([0.0, 0.0, penalidade], dtype=np.float64)
+    viterbi[0] = log_probs[0].astype(np.float64) + mascara_inicio
 
-    transicao = torch.zeros((3, 3), dtype=log_probs.dtype, device=log_probs.device)
+    transicao = np.zeros((3, 3), dtype=np.float64)
     transicao[0, 2] = penalidade
 
     for t in range(1, comprimento):
-        scores = viterbi[t - 1].unsqueeze(1) + transicao + log_probs[t].unsqueeze(0)
-        viterbi[t], backpointers[t] = scores.max(dim=0)
+        scores = viterbi[t - 1][:, None] + transicao + log_probs[t][None, :]
+        backpointers[t] = scores.argmax(axis=0)
+        viterbi[t] = scores.max(axis=0)
 
-    caminho = [int(viterbi[-1].argmax().item())]
+    caminho = [int(viterbi[-1].argmax())]
     for t in range(comprimento - 1, 0, -1):
-        caminho.append(int(backpointers[t, caminho[-1]].item()))
+        caminho.append(int(backpointers[t, caminho[-1]]))
     caminho.reverse()
     return caminho
 
 
-def _validar_mapa_e_bio(tokens: dict, bio) -> tuple[list[dict], torch.Tensor, list[int], list[int]]:
+def _validar_mapa_e_bio(tokens: dict, bio) -> tuple[list[dict], np.ndarray, list[int], list[int]]:
     if tokens.get("excesso"):
         raise ValueError(MSG_EXCESSO)
     mapa = [
@@ -238,7 +273,7 @@ def _validar_mapa_e_bio(tokens: dict, bio) -> tuple[list[dict], torch.Tensor, li
         raise ValueError(MSG_ESTRUTURA)
 
     bio_t = _matriz(bio)
-    if bio_t is None or bio_t.ndim != 2 or tuple(bio_t.shape) != (len(mapa), 3) or not torch.isfinite(bio_t).all():
+    if bio_t is None or bio_t.ndim != 2 or tuple(bio_t.shape) != (len(mapa), 3) or not np.isfinite(bio_t).all():
         raise ValueError(MSG_ESTRUTURA)
 
     indices_historico = [i for i, item in enumerate(mapa) if item["fonte"] != "pergunta"]
@@ -249,34 +284,35 @@ def _validar_mapa_e_bio(tokens: dict, bio) -> tuple[list[dict], torch.Tensor, li
 
 
 def _mascarar_historico_bio(
-    bio: torch.Tensor,
+    bio: np.ndarray,
     indices_historico: list[int],
     indices_pergunta: list[int],
     limiar_bio: float,
-) -> tuple[torch.Tensor, torch.Tensor]:
+) -> tuple[np.ndarray, np.ndarray]:
     if indices_historico and indices_pergunta[0] > 0:
-        bio = bio.clone()
+        bio = bio.copy()
+        mascara_hist = np.array([10.0, -10.0, -10.0], dtype=bio.dtype)
         for idx_hist in indices_historico:
-            bio[idx_hist] = torch.tensor([10.0, -10.0, -10.0], dtype=bio.dtype, device=bio.device)
+            bio[idx_hist] = mascara_hist
         p0 = indices_pergunta[0]
-        if not torch.allclose(bio[p0], bio[p0, :1].expand(3)):
-            bio[p0, 1] = torch.logsumexp(bio[p0, 1:], dim=-1)
+        if not np.allclose(bio[p0], np.broadcast_to(bio[p0, :1], (3,))):
+            bio[p0, 1] = float(_logsumexp_np(bio[p0, 1:]))
             bio[p0, 2] = -10.0
 
-    probabilidades_bio = torch.softmax(bio, dim=-1)
-    if not torch.isfinite(probabilidades_bio).all():
+    probabilidades_bio = _softmax_np(bio)
+    if not np.isfinite(probabilidades_bio).all():
         raise ValueError(MSG_ESTRUTURA)
 
     for idx_hist in indices_historico:
-        classe_hist = int(probabilidades_bio[idx_hist].argmax().item())
-        if classe_hist in (1, 2) and float(probabilidades_bio[idx_hist].max().item()) >= limiar_bio:
+        classe_hist = int(probabilidades_bio[idx_hist].argmax())
+        if classe_hist in (1, 2) and float(probabilidades_bio[idx_hist].max()) >= limiar_bio:
             raise ValueError(MSG_ESTRUTURA)
     return bio, probabilidades_bio
 
 
 def _agrupar_spans_bio(
     rotulos: list[int],
-    probabilidades_bio: torch.Tensor,
+    probabilidades_bio: np.ndarray,
     limiar_bio: float,
 ) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
@@ -366,7 +402,7 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
     bio_t, probabilidades_bio = _mascarar_historico_bio(
         bio_t, indices_historico, indices_pergunta, limiares.bio
     )
-    rotulos_pergunta = _decodificar_bio_viterbi(torch.log_softmax(bio_t[indices_pergunta], dim=-1))
+    rotulos_pergunta = _decodificar_bio_viterbi(_log_softmax_np(bio_t[indices_pergunta]))
     probs_caminho = [
         float(probabilidades_bio[idx_global, rotulo].item())
         for idx_global, rotulo in zip(indices_pergunta, rotulos_pergunta, strict=True)
@@ -405,7 +441,7 @@ def _logit_calibrado(prob: float, tau: float) -> float:
     return math.log(p / (1.0 - p)) - math.log(t / (1.0 - t))
 
 
-def _melhor_dag_global(probabilidades_dependencia: torch.Tensor, tau: float) -> tuple[tuple[int, int], ...]:
+def _melhor_dag_global(probabilidades_dependencia: np.ndarray, tau: float) -> tuple[tuple[int, int], ...]:
     quantidade = int(probabilidades_dependencia.shape[0])
     if quantidade <= 1:
         return ()
@@ -434,13 +470,13 @@ def _pares_fronteira_dag(quantidade: int, dag: tuple[tuple[int, int], ...]) -> l
     return fronteira
 
 
-def _confianca_arestas_margem_dag(probs_dep: torch.Tensor, tau: float) -> float:
+def _confianca_arestas_margem_dag(probs_dep: np.ndarray, tau: float) -> float:
     n = int(probs_dep.shape[0])
     if n <= 1:
         return 1.0
     if n > 4:
-        off = probs_dep[~torch.eye(n, dtype=torch.bool)]
-        return float((off - tau).abs().min().item()) * 2.0
+        off = probs_dep[~np.eye(n, dtype=bool)]
+        return float(np.abs(off - tau).min()) * 2.0
     melhor = _melhor_dag_global(probs_dep, tau)
     margens: list[float] = []
     for dep, pre in _pares_fronteira_dag(n, melhor):
@@ -450,7 +486,7 @@ def _confianca_arestas_margem_dag(probs_dep: torch.Tensor, tau: float) -> float:
 
 
 def _confianca_arestas_saida(
-    dependencias: torch.Tensor,
+    dependencias: np.ndarray,
     *,
     limiares: LimiaresNLU | None,
     modo_confianca: str,
@@ -458,12 +494,12 @@ def _confianca_arestas_saida(
     n = int(dependencias.shape[0])
     if n <= 1:
         return 1.0
-    probs_dep = torch.sigmoid(dependencias)
+    probs_dep = _sigmoid_np(dependencias)
     if modo_confianca == "margem_dag":
         tau = limiares.dependencia if limiares is not None else 0.5
         return _confianca_arestas_margem_dag(probs_dep, tau)
-    off = probs_dep[~torch.eye(n, dtype=torch.bool)]
-    return float((off - 0.5).abs().min().item()) * 2.0
+    off = probs_dep[~np.eye(n, dtype=bool)]
+    return float(np.abs(off - 0.5).min()) * 2.0
 
 
 def calcular_confianca_saidas(
@@ -483,14 +519,14 @@ def calcular_confianca_saidas(
     dependencias = _matriz(saidas.get("dependencias"))
     if bio is None or decisoes is None or dependencias is None:
         return 0.0
-    if not (torch.isfinite(bio).all() and torch.isfinite(decisoes).all() and torch.isfinite(dependencias).all()):
+    if not (np.isfinite(bio).all() and np.isfinite(decisoes).all() and np.isfinite(dependencias).all()):
         return 0.0
     if decisoes.shape[0] != len(spans) or tuple(dependencias.shape) != (len(spans), len(spans)):
         return 0.0
 
-    probs_bio = torch.softmax(bio, dim=-1).max(dim=-1).values
-    min_bio = min(float(probs_bio[inicio:fim].min().item()) for inicio, fim in spans if 0 <= inicio < fim <= probs_bio.shape[0])
-    min_dec = float(torch.softmax(decisoes, dim=-1).max(dim=-1).values.min().item())
+    probs_bio = _softmax_np(bio).max(axis=-1)
+    min_bio = min(float(probs_bio[inicio:fim].min()) for inicio, fim in spans if 0 <= inicio < fim <= probs_bio.shape[0])
+    min_dec = float(_softmax_np(decisoes).max(axis=-1).min())
     min_edge = _confianca_arestas_saida(dependencias, limiares=limiares, modo_confianca=modo_confianca)
     return max(0.0, min(1.0, min(min_bio, min_dec, min_edge)))
 
@@ -660,7 +696,7 @@ def _absorver_spans_ponte(
 
 
 def _decodificar_decisoes(
-    decisoes: torch.Tensor | None,
+    decisoes: np.ndarray | None,
     quantidade: int,
     limiares: LimiaresNLU,
     *,
@@ -670,11 +706,11 @@ def _decodificar_decisoes(
 ) -> list[int]:
     if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (quantidade, len(decisoes_para_versao(versao_contrato))):
         raise ValueError(MSG_ESTRUTURA)
-    probabilidades = torch.softmax(decisoes, dim=-1)
-    if not torch.isfinite(probabilidades).all():
+    probabilidades = _softmax_np(decisoes)
+    if not np.isfinite(probabilidades).all():
         raise ValueError(MSG_DECISAO)
-    max_probs = probabilidades.max(dim=-1).values
-    classes = probabilidades.argmax(dim=-1).tolist()
+    max_probs = probabilidades.max(axis=-1)
+    classes = probabilidades.argmax(axis=-1).tolist()
     mantidos = [i for i in range(quantidade) if i not in indices_ignorados]
     abaixo = [i for i in mantidos if float(max_probs[i].item()) < limiares.decisao]
     if not abaixo:
@@ -707,7 +743,7 @@ def _deve_checar_margem_aresta(
 
 
 def _decodificar_arestas_dag(
-    probabilidades_dependencia: torch.Tensor,
+    probabilidades_dependencia: np.ndarray,
     limiares: LimiaresNLU,
     *,
     decodificacao_dag: bool,
@@ -748,7 +784,7 @@ def _decodificar_arestas_dag(
 
 
 def _decodificar_arestas_dag_global(
-    probabilidades_dependencia: torch.Tensor,
+    probabilidades_dependencia: np.ndarray,
     limiares: LimiaresNLU,
     *,
     classes_decisao: list[int] | None = None,
@@ -796,7 +832,7 @@ def _recuperar_losangos_v6(
     u: int,
     n: int,
     adj: dict[int, set[int]],
-    probs_dep: torch.Tensor,
+    probs_dep: np.ndarray,
 ) -> None:
     for v in list(adj[u]):
         for w in list(adj[v]):
@@ -810,7 +846,7 @@ def _recuperar_losangos_v6(
 def _refinar_arestas_transitivas_v6(
     trechos: list[tuple[int, int, str]],
     arestas: list[tuple[int, int]],
-    probs_dep: torch.Tensor,
+    probs_dep: np.ndarray,
 ) -> list[tuple[int, int]]:
     """Remove atalhos transitivos sem pista léxica e recupera losangos de letalidade."""
     n = len(trechos)
@@ -839,7 +875,7 @@ def _aplicar_ponte_e_saneamento_v6(
     trechos: list[tuple[int, int, str]],
     classes: list[int],
     arestas: list[tuple[int, int]],
-    probabilidades_dependencia: torch.Tensor,
+    probabilidades_dependencia: np.ndarray,
     *,
     indices_ponte: set[int],
     fundir_autos: bool,
@@ -904,8 +940,8 @@ def decodificar(
         quantidade = len(trechos)
         if dependencias is None or dependencias.ndim != 2 or tuple(dependencias.shape) != (quantidade, quantidade):
             raise ValueError(MSG_ESTRUTURA)
-        probabilidades_dependencia = torch.sigmoid(dependencias)
-        if not torch.isfinite(probabilidades_dependencia).all():
+        probabilidades_dependencia = _sigmoid_np(dependencias)
+        if not np.isfinite(probabilidades_dependencia).all():
             raise ValueError(MSG_DEPENDENCIA)
         if decodificacao_global_dag:
             arestas = _decodificar_arestas_dag_global(
