@@ -97,3 +97,18 @@ def test_openvino_reranker_resolve_pad_id_dinamico(tmp_path: Path, monkeypatch) 
         rr.carregar()
         assert rr._rust_tokenizer.padding["pad_id"] == expected_id
         assert rr._rust_tokenizer.padding["pad_token"] == pad_tok
+
+
+def test_config_prefere_reranker_trim64k_quando_presente(tmp_path: Path, monkeypatch) -> None:
+    from epidemai.core import config as cfg_mod
+
+    raiz_fake = tmp_path
+    trim_dir = raiz_fake / "data" / "models" / "mMiniLM-L6-v2-pt-v2-ov-trim64k-int8"
+    legacy_dir = raiz_fake / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8"
+    monkeypatch.setattr(cfg_mod, "RAIZ", raiz_fake)
+
+    assert cfg_mod._default_openvino_reranker_dir() == legacy_dir
+
+    trim_dir.mkdir(parents=True)
+    (trim_dir / "openvino_model_int8.xml").write_text("<net/>", encoding="utf-8")
+    assert cfg_mod._default_openvino_reranker_dir() == trim_dir

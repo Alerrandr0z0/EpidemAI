@@ -62,6 +62,13 @@ def _path_ou_none(name: str, default: str) -> Path | None:
     return Path(v)
 
 
+def _default_openvino_reranker_dir() -> Path:
+    trim64k = RAIZ / "data" / "models" / "mMiniLM-L6-v2-pt-v2-ov-trim64k-int8"
+    if (trim64k / "openvino_model_int8.xml").is_file():
+        return trim64k
+    return RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8"
+
+
 @dataclass(frozen=True)
 class Settings:
     capacidades_path: Path | None = field(default_factory=lambda: (
@@ -131,15 +138,22 @@ class Settings:
     cross_encoder_model: str = os.environ.get(
         "EPIDEMAI_CROSS_ENCODER", "unicamp-dl/mMiniLM-L6-v2-pt-v2")
     rerank_enabled: bool = _bool("EPIDEMAI_RERANK", True)
-    openvino_model_dir: Path = Path(os.environ.get(
-        "EPIDEMAI_OPENVINO_MODEL",
-        str(RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8")))
+    openvino_model_dir: Path = field(
+        default_factory=lambda: Path(
+            os.environ.get("EPIDEMAI_OPENVINO_MODEL", str(_default_openvino_reranker_dir()))
+        )
+    )
     openvino_latency_hint: bool = _bool("EPIDEMAI_OPENVINO_LATENCY_HINT", False)
     openvino_cache_dir: Path | None = _path_ou_none("EPIDEMAI_OPENVINO_CACHE_DIR", "")
     # Motor de rerank: "openvino" (OpenVINO INT8, padrão quando presente) ou "cross-encoder" (PyTorch).
-    rerank_engine: str = os.environ.get(
-        "EPIDEMAI_RERANK_ENGINE",
-        "openvino" if (RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8" / "openvino_model_int8.xml").is_file() else "cross-encoder")
+    rerank_engine: str = field(
+        default_factory=lambda: os.environ.get(
+            "EPIDEMAI_RERANK_ENGINE",
+            "openvino"
+            if (_default_openvino_reranker_dir() / "openvino_model_int8.xml").is_file()
+            else "cross-encoder",
+        )
+    )
     rerank_batch: int = _int("EPIDEMAI_RERANK_BATCH", 20)
 
 

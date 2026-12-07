@@ -118,7 +118,68 @@ def exportar_gliner2_int8(
     }
 
 
+def exportar_bekko_trim64k_int8(
+    destino: Path = RAIZ / "data/models/bekko-ov-trim64k-int8",
+    vocab_alvo: int = 64000,
+) -> dict[str, Any]:
+    from collections import Counter
+    import sqlite3
+    from transformers import AutoTokenizer
+    from epidemai.rag.recuperacao.openvino_embedder import exportar_embedder_openvino
+
+    textos: list[str] = []
+    db_path = RAIZ / "data/epidemai.db"
+    if db_path.is_file():
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            for (corpo,) in con.execute("SELECT corpo FROM chunks WHERE corpo IS NOT NULL"):
+                if corpo.strip():
+                    textos.append(corpo)
+        finally:
+            con.close()
+    for md in sorted((RAIZ / "docs").rglob("*.md")):
+        if "archive" in md.parts:
+            continue
+        txt = md.read_text(encoding="utf-8", errors="ignore").strip()
+        if txt:
+            textos.append(txt[:4000])
+    nlu_treino = RAIZ / "data/dataset_analitico/nlu_unificado/v6/treino.jsonl"
+    if nlu_treino.is_file():
+        for linha in nlu_treino.read_text(encoding="utf-8").splitlines():
+            if linha.strip():
+                p = json.loads(linha).get("entrada", {}).get("pergunta", "")
+                if p:
+                    textos.append(p)
+
+    modelo_id = "hotchpotch/bekko-embedding-v1-a25m"
+    tok = AutoTokenizer.from_pretrained(modelo_id, use_fast=True, local_files_only=True)
+    freq: Counter[int] = Counter()
+    for i in range(0, len(textos), 128):
+        for ids in tok(textos[i : i + 128], add_special_tokens=False, truncation=True, max_length=768)["input_ids"]:
+            freq.update(ids)
+
+    xml_path = exportar_embedder_openvino(
+        modelo_id,
+        destino,
+        trim_vocab=True,
+        quantizar_int8=True,
+        vocab_alvo=vocab_alvo,
+        frequencias=dict(freq),
+    )
+    return {
+        "destino": str(destino),
+        "xml": str(xml_path),
+        "bin_mb": round(xml_path.with_suffix(".bin").stat().st_size / (1024 * 1024), 2),
+        "manifesto": json.loads((destino / "manifesto_trim.json").read_text(encoding="utf-8")),
+    }
+
+
 def main() -> int:
+    import sys
+
+    if "--bekko-64k" in sys.argv:
+        print(json.dumps(exportar_bekko_trim64k_int8(), ensure_ascii=False, indent=2))
+        return 0
     res = {
         "norberto": exportar_norberto_int8(),
         "bekko": exportar_bekko_int8(),

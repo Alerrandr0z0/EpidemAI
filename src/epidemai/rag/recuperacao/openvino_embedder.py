@@ -125,6 +125,8 @@ def exportar_embedder_openvino(
     max_length: int = 768,
     trim_vocab: bool = False,
     quantizar_int8: bool = False,
+    vocab_alvo: int | None = None,
+    frequencias: dict[int, int] | None = None,
 ) -> Path:
     """Exporta um encoder HuggingFace com mean pooling + L2 para OpenVINO FP16."""
     import hashlib
@@ -147,7 +149,9 @@ def exportar_embedder_openvino(
         from epidemai.core.vocab_trim import podar_tokenizer_bpe_json
 
         tj_orig = json.loads(tok._tokenizer.to_str())
-        res = podar_tokenizer_bpe_json(tj_orig)
+        res = podar_tokenizer_bpe_json(
+            tj_orig, vocab_alvo=vocab_alvo, frequencias=frequencias
+        )
         (out_dir / "tokenizer.json").write_text(
             json.dumps(res.tokenizer_json, ensure_ascii=False), encoding="utf-8"
         )
