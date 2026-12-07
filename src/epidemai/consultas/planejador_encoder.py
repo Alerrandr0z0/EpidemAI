@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+import hashlib
 import re
 import threading
 from typing import Any, Protocol
@@ -37,8 +38,13 @@ def _texto_operacao(op: Operacao) -> str:
 
 
 class _PareadorBekkoLazy:
-    def __init__(self, modelo_nome: str = "hotchpotch/bekko-embedding-v1-a25m") -> None:
+    def __init__(
+        self,
+        modelo_nome: str = "hotchpotch/bekko-embedding-v1-a25m",
+        obter_modelo_embedding: Callable[[], Any] | None = None,
+    ) -> None:
         self._modelo_nome = modelo_nome
+        self._obter_modelo_embedding = obter_modelo_embedding
         self._modelo: Any = None
         self._cache: dict[str, tuple[list[Operacao], Any]] = {}
 
@@ -50,11 +56,15 @@ class _PareadorBekkoLazy:
         import numpy as np
         from sentence_transformers import SentenceTransformer
 
+        if self._modelo is None and self._obter_modelo_embedding is not None:
+            self._modelo = self._obter_modelo_embedding()
         if self._modelo is None:
             self._modelo = SentenceTransformer(self._modelo_nome, local_files_only=True)
-        chave = "|".join(f"{o.id}:{o.descricao}" for o in catalogo.operacoes)
+        textos = [_texto_operacao(o) for o in catalogo.operacoes]
+        chave = hashlib.sha256(
+            "|".join(f"{o.id}:{txt}" for o, txt in zip(catalogo.operacoes, textos, strict=True)).encode("utf-8")
+        ).hexdigest()
         if chave not in self._cache:
-            textos = [_texto_operacao(o) for o in catalogo.operacoes]
             embs = np.asarray(self._modelo.encode(textos, normalize_embeddings=True), dtype=np.float32)
             self._cache[chave] = (list(catalogo.operacoes), embs)
         ops, op_embs = self._cache[chave]
@@ -137,9 +147,12 @@ class PlanejadorEncoder:
         modelo_extrator: str = "fastino/gliner2-multi-v1",
         modelo_embedding: str = "hotchpotch/bekko-embedding-v1-a25m",
         score_shadow_min: float = 0.35,
+        obter_modelo_embedding: Callable[[], Any] | None = None,
     ) -> None:
         self.catalogo = catalogo
-        self._pareador: PareadorOperacao = pareador or _PareadorBekkoLazy(modelo_embedding)
+        self._pareador: PareadorOperacao = pareador or _PareadorBekkoLazy(
+            modelo_embedding, obter_modelo_embedding=obter_modelo_embedding
+        )
         self._extrator: ExtratorSpans = extrator or _ExtratorGLiNER2Lazy(modelo_extrator)
         self._score_shadow_min = score_shadow_min
         self._lock = threading.Lock()

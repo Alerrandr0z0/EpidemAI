@@ -59,10 +59,12 @@ class ProvedorConsultasConfig:
         obter_settings: Callable[[], Any],
         criar_llm: Callable[[Any], Any],
         criar_servico: Callable[[Catalogo, Any], OrquestradorConsultas] | None = None,
+        obter_modelo_embedding: Callable[[], Any] | None = None,
     ) -> None:
         self._obter_settings = obter_settings
         self._criar_llm = criar_llm
         self._criar_servico = criar_servico
+        self._obter_modelo_embedding = obter_modelo_embedding
         self._lock = threading.Lock()
         self.chave: tuple[Any, ...] | None = None
         self.servico: OrquestradorConsultas | None = None
@@ -94,7 +96,7 @@ class ProvedorConsultasConfig:
                     str(path),
                     hashlib.sha256(conteudo).digest(),
                     tuple((k, repr(v)) for k, v in vars(cfg).items() if k.startswith("llm_")),
-                    (modo_planejador, modelo_encoder),
+                    (modo_planejador, modelo_encoder, getattr(cfg, "embedding_model", "")),
                 )
                 if chave != self.chave or self.servico is None:
                     # Não reutilizar segredo de uma configuração anterior.
@@ -112,6 +114,7 @@ class ProvedorConsultasConfig:
                             modelo_embedding=getattr(
                                 cfg, "embedding_model", "hotchpotch/bekko-embedding-v1-a25m"
                             ),
+                            obter_modelo_embedding=self._obter_modelo_embedding,
                         )
                         self.servico = orquestrador_mod.ServicoConsultas(
                             catalogo, planejador=planejador
@@ -291,6 +294,20 @@ class OrquestradorChat:
                 "motivo": "catalog_empty",
             }
         if verificar_clarificar:
+            if hasattr(servico, "avaliar_consulta"):
+                av = servico.avaliar_consulta(texto, [])
+                if av.acao == "nao_suportado" and av.resposta is not None:
+                    return cast(dict[str, Any], av.resposta)
+                if not av.pronta or av.resposta is None:
+                    return {
+                        "resposta": "Não foi possível concluir este subpedido. Esclareça ou informe o recorte.",
+                        "selo": "SEM_RESPOSTA",
+                        "fontes": [],
+                        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                        "rota": "CLARIFICAR",
+                        "motivo": "clarification_required",
+                    }
+                return cast(dict[str, Any], av.resposta)
             if hasattr(servico, "verificar_fora_catalogo"):
                 fora = servico.verificar_fora_catalogo(texto)
                 if fora is not None:
@@ -493,10 +510,14 @@ class OrquestradorChat:
                         telemetria_nlu=telemetria_nlu,
                     )
                 if decisao.modo == "consulta":
-                    resultado = self._tentar_consulta_analitica(pergunta, historico)
+                    resultado = (
+                        dict(decisao.resposta_consulta)
+                        if decisao.resposta_consulta is not None
+                        else self._tentar_consulta_analitica(pergunta, historico)
+                    )
                     return PreparoAtendimento(
                         modo="consulta",
-                        resposta_consulta=dict(resultado),
+                        resposta_consulta=resultado,
                         telemetria_nlu=telemetria_nlu,
                     )
                 if decisao.modo == "multi":

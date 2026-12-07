@@ -287,17 +287,18 @@ class Retriever:
             for caminho in caminhos:
                 caminho.unlink(missing_ok=True)
 
-    def carregar_embeddings(self, forcar: bool = False) -> None:
+    def obter_modelo_embedding(self):
+        """Retorna o ``SentenceTransformer`` compartilhável entre subsistemas."""
         from sentence_transformers import SentenceTransformer
+
         if self._emb_model is None:
             self._emb_model = SentenceTransformer(self.cfg.embedding_model)
-            # O modelo declara max_seq_length=8192, o que faz a inferência
-            # custar como se TODOS os chunks tivessem 8192 tokens. Medido neste
-            # corpus: 8192 -> 2,1 docs/s; 768 -> 8,1 docs/s. O p90 real dos
-            # chunks é 726, então 768 corta apenas ~2% deles. Indexar os 2192
-            # chunks passou de 1038s para 271s.
             if self.cfg.embed_max_length:
                 self._emb_model.max_seq_length = self.cfg.embed_max_length
+        return self._emb_model
+
+    def carregar_embeddings(self, forcar: bool = False) -> None:
+        self.obter_modelo_embedding()
         ids, docs = self._corpus()
         self._ids = ids
         cache = self._chave_cache(self.cfg.embedding_model.split("/")[-1])
@@ -401,11 +402,12 @@ class Retriever:
         if cache is None:      # construções manuais (avaliar.py) sem __init__
             cache = self._ce_models = {}
         if nome not in cache:
-            cache[nome] = reranker.criar_cross_encoder(
+            cache[nome] = reranker.obter_cross_encoder_compartilhado(
                 nome,
                 trust_remote=trust,
                 max_length=max_len,
                 dtype=dtype or getattr(self.cfg, "rerank_dtype", ""),
+                torch_threads=getattr(self.cfg, "torch_threads", 0),
             )
         return cache[nome]
 
@@ -420,16 +422,7 @@ class Retriever:
     def _openvino(self):
         motor = getattr(self, "_openvino_model", None)
         if motor is None:
-            from .openvino_reranker import OpenVinoReranker
-            motor = self._openvino_model = OpenVinoReranker(
-                modelo_dir=self.cfg.openvino_model_dir,
-                tokenizer_id=self.cfg.cross_encoder_model,
-                threads=self.cfg.torch_threads,
-                max_length=self.cfg.rerank_max_length,
-                batch_size=self.cfg.rerank_batch,
-                latency_hint=self.cfg.openvino_latency_hint,
-                cache_dir=self.cfg.openvino_cache_dir,
-            )
+            motor = self._openvino_model = reranker.obter_openvino_reranker_compartilhado(self.cfg)
         return motor
 
     def reranker_status(self) -> dict[str, object]:

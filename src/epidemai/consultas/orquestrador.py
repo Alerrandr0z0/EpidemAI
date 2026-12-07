@@ -29,7 +29,7 @@ from .catalogo import (
     executar,
     planejar,
 )
-from .contratos import ClienteChatConsulta, PlanejadorConsultas
+from .contratos import AvaliacaoConsulta, ClienteChatConsulta, PlanejadorConsultas
 
 
 _RE_ESCOPO_ACUMULADO = re.compile(
@@ -251,26 +251,47 @@ class ServicoConsultas:
             return self._recusar("clarification_required")
         return self._montar_proposta(plano)
 
+    def avaliar_consulta(
+        self,
+        pergunta: str,
+        historico: Iterable[dict[str, Any]] = (),
+    ) -> AvaliacaoConsulta:
+        """Avalia escopo e planeja em passagem única para evitar inferência repetida."""
+        if self._planejador is None or not self.catalogo.operacoes:
+            return AvaliacaoConsulta(acao="clarificar", pronta=False, resposta=None)
+        plano = self._planejar_interno(pergunta, historico)
+        acao = str(getattr(plano, "acao", "clarificar"))
+        if acao == "nao_suportado":
+            return AvaliacaoConsulta(
+                acao="nao_suportado",
+                pronta=False,
+                resposta=self._montar_proposta(plano),
+            )
+        if acao == "consultar":
+            pronta = bool(getattr(plano, "argumentos", None)) or bool(
+                _RE_ESCOPO_ACUMULADO.search(_norm_pergunta_sem_acentos(pergunta))
+            )
+            return AvaliacaoConsulta(
+                acao="consultar",
+                pronta=pronta,
+                resposta=self._montar_proposta(plano) if pronta else None,
+            )
+        return AvaliacaoConsulta(acao=acao, pronta=False, resposta=None)
+
     def verificar_fora_catalogo(self, pergunta: str) -> dict[str, Any] | None:
         """Retorna recusa NAO_RESPONDIVEL quando há restrição fora do catálogo."""
-        if self._planejador is not None and hasattr(self._planejador, "verificar_fora_catalogo"):
-            restricoes = self._planejador.verificar_fora_catalogo(pergunta)
-            if restricoes:
-                return self._recusar_nao_suportado(
-                    "unsupported_by_catalog", self.catalogo, restricoes
-                )
+        if self._planejador is None:
+            return None
+        av = self.avaliar_consulta(pergunta, ())
+        if av.acao == "nao_suportado":
+            return av.resposta
         return None
 
     def verificar_consulta_pronta(self, pergunta: str) -> bool:
         """Indica se o planejador já resolve uma operação com parâmetros explícitos ou acumulada."""
         if self._planejador is None:
             return False
-        plano = self._planejador.planejar(pergunta, [])
-        if getattr(plano, "acao", None) != "consultar":
-            return False
-        if getattr(plano, "argumentos", None):
-            return True
-        return bool(_RE_ESCOPO_ACUMULADO.search(_norm_pergunta_sem_acentos(pergunta)))
+        return self.avaliar_consulta(pergunta, ()).pronta
 
     def responder(
         self,

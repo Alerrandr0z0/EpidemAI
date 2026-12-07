@@ -16,6 +16,15 @@ class PropostaConsulta:
 
 
 @dataclass(frozen=True, slots=True)
+class AvaliacaoConsulta:
+    """Resultado único de avaliação/planejamento de uma consulta externa."""
+
+    acao: str
+    pronta: bool
+    resposta: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class SpanExtraido:
     """Span textual extraído por um modelo encoder-only."""
 
@@ -54,6 +63,7 @@ class OrquestradorConsultas(Protocol):
 
 
 __all__ = [
+    "AvaliacaoConsulta",
     "ClienteChatConsulta",
     "ExtratorSpans",
     "OrquestradorConsultas",

@@ -64,6 +64,7 @@ _consultas_servico = None
 _provedor_consultas_padrao = ProvedorConsultasConfig(
     lambda: settings,
     lambda cfg: LlmClient(cfg),
+    obter_modelo_embedding=lambda: pipeline().obter_modelo_embedding(),
 )
 
 

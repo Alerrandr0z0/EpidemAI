@@ -156,6 +156,10 @@ class RagPipeline:
     def llm_disponivel(self) -> bool:
         return self.llm.disponivel()
 
+    def obter_modelo_embedding(self):
+        """Expõe o modelo de embeddings do retriever para reuso sem duplicar RAM."""
+        return self._retriever.obter_modelo_embedding()
+
     def status(self) -> dict:
         """Mesma forma que o SRAGFront consome via /api/chat/status."""
         status = {

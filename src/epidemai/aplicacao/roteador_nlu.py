@@ -283,28 +283,56 @@ class RoteadorHibridoNLU:
                     _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
                 ),
             )
-        fora_cat = self._verificar_fora_catalogo(pergunta)
-        if fora_cat is not None:
-            return self._decidir_direto(
-                modo="resposta_direta",
-                rota_final="NAO_RESPONDIVEL",
-                decisao_nlu=decisao,
-                latencia_ms=latencia_ms,
-                confianca=confianca,
-                aceito=True,
-                n_componentes=1,
-                resposta_direta=fora_cat,
-            )
-        if self._consulta_autossuficiente(pergunta):
-            return self._decidir_direto(
-                modo="consulta",
-                rota_final="CONFIRMAR",
-                decisao_nlu=decisao,
-                latencia_ms=latencia_ms,
-                confianca=confianca,
-                aceito=True,
-                n_componentes=1,
-            )
+        servico = self._provedor_consultas.obter() if self._provedor_consultas is not None else None
+        if servico is not None and hasattr(servico, "avaliar_consulta"):
+            av = servico.avaliar_consulta(pergunta, [])
+            if av.acao == "nao_suportado" and av.resposta is not None:
+                return self._decidir_direto(
+                    modo="resposta_direta",
+                    rota_final="NAO_RESPONDIVEL",
+                    decisao_nlu=decisao,
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=1,
+                    resposta_direta=av.resposta,
+                )
+            if av.pronta and av.resposta is not None:
+                return DecisaoRoteamento(
+                    modo="consulta",
+                    resposta_consulta=av.resposta,
+                    telemetria_nlu=_telemetria(
+                        latencia_ms=latencia_ms,
+                        confianca=confianca,
+                        aceito=True,
+                        n_componentes=1,
+                        decisao_nlu=decisao,
+                        rota_final="CONFIRMAR",
+                    ),
+                )
+        else:
+            fora_cat = self._verificar_fora_catalogo(pergunta)
+            if fora_cat is not None:
+                return self._decidir_direto(
+                    modo="resposta_direta",
+                    rota_final="NAO_RESPONDIVEL",
+                    decisao_nlu=decisao,
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=1,
+                    resposta_direta=fora_cat,
+                )
+            if self._consulta_autossuficiente(pergunta):
+                return self._decidir_direto(
+                    modo="consulta",
+                    rota_final="CONFIRMAR",
+                    decisao_nlu=decisao,
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=True,
+                    n_componentes=1,
+                )
         return self._decidir_direto(
             modo="resposta_direta",
             rota_final="CLARIFICAR",

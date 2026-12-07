@@ -2,9 +2,14 @@
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Any
 
 log = logging.getLogger(__name__)
+_CE_LOCK = threading.Lock()
+_CE_CACHE: dict[tuple[str, bool, int, str], Any] = {}
+_OV_LOCK = threading.Lock()
+_OV_CACHE: dict[tuple[str, str, int, int, int, str, str], Any] = {}
 
 
 def criar_cross_encoder(
@@ -38,3 +43,54 @@ def criar_cross_encoder(
         from .compat import consertar_gte
         consertar_gte(ce.model)
     return ce
+
+
+def obter_cross_encoder_compartilhado(
+    nome: str,
+    *,
+    trust_remote: bool = False,
+    max_length: int = 0,
+    dtype: str = "",
+    torch_threads: int = 0,
+) -> Any:
+    """Cache de processo para evitar duas cópias do CrossEncoder na RAM."""
+    chave = (nome, bool(trust_remote), int(max_length), str(dtype or ""))
+    with _CE_LOCK:
+        if chave not in _CE_CACHE:
+            if torch_threads > 0:
+                import torch
+                torch.set_num_threads(torch_threads)
+            _CE_CACHE[chave] = criar_cross_encoder(
+                nome,
+                trust_remote=trust_remote,
+                max_length=max_length,
+                dtype=dtype,
+            )
+        return _CE_CACHE[chave]
+
+
+def obter_openvino_reranker_compartilhado(cfg: Any) -> Any:
+    """Cache de processo para OpenVinoReranker compartilhado entre Retriever e DeepSearch."""
+    from .openvino_reranker import OpenVinoReranker
+
+    chave = (
+        str(cfg.openvino_model_dir),
+        str(cfg.cross_encoder_model),
+        int(cfg.torch_threads),
+        int(cfg.rerank_max_length),
+        int(cfg.rerank_batch),
+        str(cfg.openvino_latency_hint),
+        str(cfg.openvino_cache_dir),
+    )
+    with _OV_LOCK:
+        if chave not in _OV_CACHE:
+            _OV_CACHE[chave] = OpenVinoReranker(
+                modelo_dir=cfg.openvino_model_dir,
+                tokenizer_id=cfg.cross_encoder_model,
+                threads=cfg.torch_threads,
+                max_length=cfg.rerank_max_length,
+                batch_size=cfg.rerank_batch,
+                latency_hint=cfg.openvino_latency_hint,
+                cache_dir=cfg.openvino_cache_dir,
+            )
+        return _OV_CACHE[chave]

@@ -29,6 +29,7 @@ class DecisaoRoteamento:
     resposta_direta: dict[str, Any] | None = None
     telemetria_nlu: dict[str, Any] | None = None
     subpedidos: tuple[SubpedidoRoteamento, ...] = ()
+    resposta_consulta: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +42,7 @@ class PreparoAtendimento:
     resposta_direta: dict[str, Any] | None = None
     telemetria_nlu: dict[str, Any] | None = None
     subpedidos: tuple[SubpedidoRoteamento, ...] = ()
+    # --- fim PreparoAtendimento
 
 
 @runtime_checkable

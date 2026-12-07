@@ -57,6 +57,7 @@ class ContainerApp:
         provedor = ProvedorConsultasConfig(
             lambda: settings,
             lambda cfg: LlmClient(cfg),
+            obter_modelo_embedding=lambda: pipeline().obter_modelo_embedding(),
         )
         return cls(
             obter_settings=lambda: settings,

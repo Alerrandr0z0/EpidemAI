@@ -320,16 +320,18 @@ class _Reranker:
         self.cfg = cfg
 
     def _modelo(self):
-        import torch
-        torch.set_num_threads(4)
-        ce = reranker.criar_cross_encoder(
-            self.cfg.cross_encoder_model,
-            trust_remote=self.cfg.rerank_trust_remote,
-            max_length=self.cfg.rerank_max_length,
-            dtype=self.cfg.rerank_dtype,
-        )
-        _Reranker._ce = ce
-        return ce
+        if self.cfg.rerank_engine == "openvino":
+            motor = reranker.obter_openvino_reranker_compartilhado(self.cfg)
+        else:
+            motor = reranker.obter_cross_encoder_compartilhado(
+                self.cfg.cross_encoder_model,
+                trust_remote=self.cfg.rerank_trust_remote,
+                max_length=self.cfg.rerank_max_length,
+                dtype=self.cfg.rerank_dtype,
+                torch_threads=self.cfg.torch_threads,
+            )
+        _Reranker._ce = motor
+        return motor
 
     def rerank(self, pergunta: str, pool: list[int],
                textos: dict[int, str],
@@ -338,7 +340,10 @@ class _Reranker:
         with _Reranker._lock:
             ce = _Reranker._ce or self._modelo()
         pares = [(pergunta, textos[c]) for c in pool]
-        scores = ce.predict(pares, batch_size=8, show_progress_bar=False)
+        if hasattr(ce, "pontuar"):
+            scores = ce.pontuar(pares)
+        else:
+            scores = ce.predict(pares, batch_size=self.cfg.rerank_batch, show_progress_bar=False)
         final = _ajusta_scores(pool, [float(s) for s in scores], paginas,
                                bonus_autoridade)
         possiveis = [i for i, _ in sorted(enumerate(final), key=lambda t: -t[1])]
@@ -575,13 +580,6 @@ def _recusa_com_dado(texto: str, n_blocos: int) -> bool:
     return bool(re.search(r"\d", fora))
 
 
-@dataclass
-class StepLatencias:
-    busca: float = 0.0
-    fetch: float = 0.0
-    pool_ce: float = 0.0
-
-
 class DeepsearchService:
     """Busca na web e resposta idêntica ao contrato do guard.
 
@@ -809,12 +807,15 @@ class DeepsearchService:
                    "fontes": [b.como_dict() for b in blocos],
                    "guard": guard.como_dict(), "passos": passos, "paginas": []}
             return
-        if eh_recusa(parcial):
-            guard = CitationGuard(contexto).verificar(parcial)
-            if _recusa_com_dado(parcial, len(blocos)):
+        from .geracao.contexto import sanitizar_saida_latex
+
+        parcial_limpo = sanitizar_saida_latex(parcial)
+        if eh_recusa(parcial_limpo):
+            guard = CitationGuard(contexto).verificar(parcial_limpo)
+            if _recusa_com_dado(parcial_limpo, len(blocos)):
                 # §49 no caminho da recusa: o guard VIAJA, não apaga —
                 # eco de ano da pergunta (§77.7) vira aviso, não recusa.
-                yield {"tipo": "fim", **_payload_web(parcial, blocos, guard,
+                yield {"tipo": "fim", **_payload_web(parcial_limpo, blocos, guard,
                                                      passos, pags,
                                                      selo="PARCIAL")}
                 return
@@ -822,8 +823,8 @@ class DeepsearchService:
                 "o modelo recusou, sem dado citado no texto", passos, pags,
                 blocos=blocos, pergunta=pergunta)}
             return
-        yield {"tipo": "fim", **_payload_web(parcial, blocos,
-                                             CitationGuard(contexto).verificar(parcial),
+        yield {"tipo": "fim", **_payload_web(parcial_limpo, blocos,
+                                             CitationGuard(contexto).verificar(parcial_limpo),
                                              passos, pags)}
 
 
