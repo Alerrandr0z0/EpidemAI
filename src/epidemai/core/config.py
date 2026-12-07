@@ -91,6 +91,9 @@ class Settings:
             "EPIDEMAI_PLANEJADOR_ENCODER_MODELO", "fastino/gliner2-multi-v1"
         )
     )
+    planejador_encoder_openvino_xml: Path | None = field(
+        default_factory=lambda: _path_ou_none("EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML", "")
+    )
     serve_host: str = field(
         default_factory=lambda: os.environ.get("EPIDEMAI_SERVE_HOST", "127.0.0.1")
     )

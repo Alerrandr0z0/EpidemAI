@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+import gc
 import hashlib
+import logging
+from pathlib import Path
 import re
 import threading
+from types import SimpleNamespace
 from typing import Any, Protocol
 
 from .catalogo import Catalogo, Operacao, Planejamento
@@ -99,16 +103,80 @@ class _PareadorBekkoLazy:
         return ops[best_idx]
 
 
+log = logging.getLogger(__name__)
+
+
+def _tentar_ativar_openvino_gliner2(
+    modelo: Any,
+    openvino_xml: Path | None,
+    *,
+    num_threads: int = 4,
+) -> bool:
+    """Substitui ``modelo.encoder`` por OpenVINO CPU compilado; fallback seguro para PyTorch."""
+    if openvino_xml is None or not Path(openvino_xml).exists():
+        return False
+    try:
+        import numpy as np
+        import openvino as ov
+        import torch
+
+        cfg_enc = modelo.encoder.config
+        modelo.encoder = None
+        gc.collect()
+        core = ov.Core()
+        compiled = core.compile_model(
+            str(openvino_xml),
+            "CPU",
+            {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": int(num_threads)},
+        )
+
+        class _OvEncoder(torch.nn.Module):
+            def __init__(self, comp: Any, cfg: Any) -> None:
+                super().__init__()
+                self._comp = comp
+                self.config = cfg
+
+            def forward(self, input_ids: Any = None, attention_mask: Any = None, **kwargs: Any) -> Any:
+                _ = kwargs
+                ids_np = input_ids.detach().cpu().numpy().astype(np.int64, copy=False)
+                mask_np = attention_mask.detach().cpu().numpy().astype(np.int64, copy=False)
+                out = self._comp([ids_np, mask_np])[0]
+                return SimpleNamespace(
+                    last_hidden_state=torch.from_numpy(np.asarray(out, dtype=np.float32))
+                )
+
+        modelo.encoder = _OvEncoder(compiled, cfg_enc)
+        return True
+    except Exception:  # noqa: BLE001
+        log.warning("GLiNER2 OpenVINO indisponível (%s); usando PyTorch.", openvino_xml, exc_info=True)
+        return False
+
+
 class _ExtratorGLiNER2Lazy:
-    def __init__(self, modelo_id: str = "fastino/gliner2-multi-v1") -> None:
+    def __init__(
+        self,
+        modelo_id: str = "fastino/gliner2-multi-v1",
+        *,
+        openvino_xml: Path | None = None,
+        torch_threads: int = 4,
+    ) -> None:
         self._modelo_id = modelo_id
+        self._openvino_xml = openvino_xml
+        self._torch_threads = int(torch_threads)
         self._modelo: Any = None
+        self.usando_openvino: bool = False
 
     def extrair(self, pergunta: str, rotulos: list[str]) -> list[SpanExtraido]:
         from gliner2 import GLiNER2
+        import torch
 
         if self._modelo is None:
+            if self._torch_threads > 0:
+                torch.set_num_threads(self._torch_threads)
             self._modelo = GLiNER2.from_pretrained(self._modelo_id, local_files_only=True)
+            self.usando_openvino = _tentar_ativar_openvino_gliner2(
+                self._modelo, self._openvino_xml, num_threads=self._torch_threads
+            )
         res = self._modelo.extract_entities(
             pergunta, rotulos, threshold=0.30, include_confidence=True, include_spans=True
         )
@@ -144,12 +212,16 @@ class PlanejadorEncoder:
         modelo_embedding: str = "hotchpotch/bekko-embedding-v1-a25m",
         score_shadow_min: float = 0.35,
         obter_modelo_embedding: Callable[[], Any] | None = None,
+        openvino_xml: Path | None = None,
+        torch_threads: int = 4,
     ) -> None:
         self.catalogo = catalogo
         self._pareador: PareadorOperacao = pareador or _PareadorBekkoLazy(
             modelo_embedding, obter_modelo_embedding=obter_modelo_embedding
         )
-        self._extrator: ExtratorSpans = extrator or _ExtratorGLiNER2Lazy(modelo_extrator)
+        self._extrator: ExtratorSpans = extrator or _ExtratorGLiNER2Lazy(
+            modelo_extrator, openvino_xml=openvino_xml, torch_threads=torch_threads
+        )
         self._score_shadow_min = score_shadow_min
         self._lock = threading.Lock()
 

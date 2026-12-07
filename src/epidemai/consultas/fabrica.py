@@ -58,11 +58,17 @@ class ProvedorConsultasConfig:
                 modelo_encoder = getattr(
                     cfg, "planejador_encoder_modelo", "fastino/gliner2-multi-v1"
                 )
+                openvino_xml = getattr(cfg, "planejador_encoder_openvino_xml", None)
                 chave: tuple[Any, ...] = (
                     str(path),
                     hashlib.sha256(conteudo).digest(),
                     tuple((k, repr(v)) for k, v in vars(cfg).items() if k.startswith("llm_")),
-                    (modo_planejador, modelo_encoder, getattr(cfg, "embedding_model", "")),
+                    (
+                        modo_planejador,
+                        modelo_encoder,
+                        getattr(cfg, "embedding_model", ""),
+                        str(openvino_xml),
+                    ),
                 )
                 if chave != self.chave or self.servico is None:
                     # Não reutilizar segredo de uma configuração anterior.
@@ -81,6 +87,8 @@ class ProvedorConsultasConfig:
                                 cfg, "embedding_model", "hotchpotch/bekko-embedding-v1-a25m"
                             ),
                             obter_modelo_embedding=self._obter_modelo_embedding,
+                            openvino_xml=openvino_xml,
+                            torch_threads=getattr(cfg, "torch_threads", 4),
                         )
                         self.servico = ServicoConsultas(catalogo, planejador=planejador)
                     else:
