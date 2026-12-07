@@ -5,7 +5,7 @@ O serviço. Antes o RAG só existia como lib importada pelo SRAGBack; agora é
 um processo próprio que qualquer cliente pode chamar — inclusive sem Python.
 
     GET  /health          liveness, não toca índice nem modelo
-    GET  /status          forma consumida pelo SRAGFront
+    GET  /status          forma pública do endpoint de status
     POST /perguntar       o pipeline completo (resposta inteira)
     POST /perguntar-stream  o mesmo pipeline em SSE, token a token (§54)
     POST /buscar          recuperação pura, sem LLM (depuração de ranking)
@@ -39,7 +39,6 @@ from epidemai.aplicacao.orquestrador_chat import (
     ProvedorConsultasConfig,
     RoteamentoNluIndisponivel,
 )
-from epidemai.aplicacao.roteador_nlu import RoteadorHibridoNLU
 from epidemai.core import telemetria
 from epidemai.core.config import settings
 from epidemai.rag.deepsearch import (
@@ -105,18 +104,12 @@ def obter_servico_nlu():
 
 
 def _criar_container_padrao() -> ContainerApp:
-    provedor = _ProvedorConsultasCompat()
-    return ContainerApp(
+    return ContainerApp.padrao(
         obter_settings=lambda: settings,
         obter_pipeline=lambda: pipeline(),
         obter_deepsearch=lambda: deepsearch(),
-        provedor_consultas=provedor,
-        decisor=RoteadorHibridoNLU(
-            lambda: obter_servico_nlu(),
-            provedor_consultas=provedor,
-            multi_ativo=lambda: bool(getattr(settings, "nlu_multi_ativo", False)),
-        ),
-        decisor_ativo=lambda: bool(getattr(settings, "nlu_ativo", False)),
+        provedor_consultas=_ProvedorConsultasCompat(),
+        obter_nlu=lambda: obter_servico_nlu(),
     )
 
 
@@ -547,12 +540,7 @@ def exige_searxng(request: Request):
     Mesmo padrão de `exige_indice`: resolve ANTES da resposta, para o 503
     sair como status de verdade (e não como stream quebrado)."""
     container = _obter_container(request)
-    d = container.obter_deepsearch()
-    timeout = getattr(
-        getattr(d, "cfg", None),
-        "deepsearch_timeout",
-        container.obter_settings().deepsearch_timeout,
-    )
+    d, timeout = container.preparar_deepsearch()
     deadline = time.monotonic() + timeout
     if timeout <= 0:
         raise HTTPException(status_code=504, detail="prazo do deepsearch excedido")

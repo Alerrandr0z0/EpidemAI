@@ -4,12 +4,10 @@ PIPELINE DE RAG
 Recupera → monta contexto → chama o LLM → roda o guard de citação.
 
 Este módulo é a razão de o EpidemAI ser um serviço e não uma biblioteca.
-A lógica vivia no SRAGBack (`RagService`), o que obrigava o backend a
-importar torch e sentence-transformers para responder uma pergunta. Como
-serviço, o backend só faz HTTP e não sabe que existe vetor.
+Consumidores externos falam apenas via HTTP/REST, sem importar torch ou
+sentence-transformers.
 
-Contrato de resposta (inalterado — o frontend e o SRAGFront já dependem
-dele, por isso a forma NÃO muda ao virar serviço):
+Contrato de resposta público e estável:
 
     {
       "resposta": str,
@@ -161,7 +159,7 @@ class RagPipeline:
         return self._retriever.obter_modelo_embedding()
 
     def status(self) -> dict:
-        """Mesma forma que o SRAGFront consome via /api/chat/status."""
+        """Forma pública de /status."""
         status = {
             "llm_disponivel": self.llm_disponivel(),
             "indice_carregado": self.indice_ok,
@@ -171,6 +169,7 @@ class RagPipeline:
             "fusao": self.cfg.fusao,
         }
         if self._retriever is not None:
+            status["embeddings_carregados"] = self._retriever.embeddings_carregados
             status["reranker"] = self._retriever.reranker_status()
             identidade = getattr(self._retriever, "index_identity", None)
             if identidade is not None:
@@ -193,7 +192,11 @@ class RagPipeline:
             if not adquirido:
                 raise TimeoutError("tempo limite para acesso à recuperação RAG excedido")
             try:
-                if getattr(self._retriever, "_V", object()) is None:
+                if not getattr(
+                    self._retriever,
+                    "embeddings_carregados",
+                    getattr(self._retriever, "_V", object()) is not None,
+                ):
                     self._retriever.carregar_embeddings()
                 topico = self._identificar_topico_busca(pergunta, historico)
                 return self._retriever.buscar(
@@ -251,7 +254,11 @@ class RagPipeline:
             return {"erro": self.erro_indice or "índice RAG indisponível"}
         t0 = time.perf_counter()
         with self._lock:
-            if getattr(self._retriever, "_V", object()) is None:
+            if not getattr(
+                self._retriever,
+                "embeddings_carregados",
+                getattr(self._retriever, "_V", object()) is not None,
+            ):
                 self._retriever.carregar_embeddings()
             marcas["embeddings_s"] = round(time.perf_counter() - t0, 2)
         if self.cfg.rerank_enabled:

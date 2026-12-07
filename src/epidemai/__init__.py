@@ -6,9 +6,7 @@ Separação de responsabilidades (revista em 2026-10-15):
   epidemai/ ......... SERVIÇO HTTP. Indexa, recupera, monta contexto, chama
                      o LLM e roda o guard. Fala com o cliente por
                      /perguntar, não por import.
-  SRAGBack .......... expõe POST /api/chat, que é um proxy do EpidemAI.
-                     NÃO importa esta lib e NÃO carrega torch.
-  SRAGFront ......... consome a API, nada de ML no browser.
+  Consumidores ...... falam com o EpidemAI via HTTP/REST, sem importar o pacote.
 
 O LLM (gemma-4-E2B via LiteRT-LM) NÃO é responsabilidade desta lib. O
 serviço fala com ele em :8081 por HTTP. Aqui só entra texto já recuperado.

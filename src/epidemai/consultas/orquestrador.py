@@ -30,17 +30,7 @@ from .catalogo import (
     planejar,
 )
 from .contratos import AvaliacaoConsulta, ClienteChatConsulta, PlanejadorConsultas
-
-
-_RE_ESCOPO_ACUMULADO = re.compile(
-    r"\b(acumulad[oa]s?|todos\s+os\s+anos|serie\s+historica|historico\s+completo|no\s+geral|ao\s+todo|desde\s+o\s+inicio)\b"
-)
-
-
-def _norm_pergunta_sem_acentos(texto: str) -> str:
-    txt = unicodedata.normalize("NFKD", texto)
-    txt = "".join(ch for ch in txt if not unicodedata.combining(ch))
-    return re.sub(r"\s+", " ", txt).strip().lower()
+from .escopo import _RE_ESCOPO_ACUMULADO, _norm as _norm_pergunta_sem_acentos
 
 
 def _documental_direto(pergunta: str) -> bool:

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 SeloEpistemico = Literal["DOCUMENTAL", "DADO_PARCIAL", "PARCIAL", "WEB", "SEM_RESPOSTA"]
 
@@ -26,4 +26,27 @@ class MensagemChat:
     content: str
 
 
-__all__ = ["FonteDict", "GuardDict", "MensagemChat", "SeloEpistemico"]
+def criar_envelope_resposta(
+    resposta: str,
+    *,
+    selo: SeloEpistemico,
+    rota: str | None = None,
+    motivo: str | None = None,
+    fontes: list[FonteDict] | None = None,
+    aviso: str = "",
+) -> dict[str, Any]:
+    """Constrói o envelope padrão de resposta/recusa do EpidemAI."""
+    payload: dict[str, Any] = {
+        "resposta": resposta,
+        "selo": selo,
+        "fontes": list(fontes or []),
+        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": aviso},
+    }
+    if rota is not None:
+        payload["rota"] = rota
+    if motivo is not None:
+        payload["motivo"] = motivo
+    return payload
+
+
+__all__ = ["FonteDict", "GuardDict", "MensagemChat", "SeloEpistemico", "criar_envelope_resposta"]

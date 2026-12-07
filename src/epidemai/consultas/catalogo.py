@@ -33,6 +33,7 @@ class Parametro(Fechado):
     maximo: int | float | None = None
     enum: list[Primitivo] | None = None
     aliases: dict[str, list[str]] | None = None
+    aliases_numericos: dict[str, int | float] | None = None
     descricao: str | None = None
 
     @model_validator(mode="after")
@@ -62,6 +63,13 @@ class Parametro(Fechado):
             for chave, sinonimos in self.aliases.items():
                 if chave not in valores_enum or not sinonimos or any(not s.strip() for s in sinonimos):
                     raise ValueError("aliases inválidos")
+        if self.aliases_numericos is not None:
+            if self.tipo not in ("inteiro", "numero"):
+                raise ValueError("aliases_numericos exigem parâmetro numérico")
+            for termo, valor in self.aliases_numericos.items():
+                if not termo.strip():
+                    raise ValueError("termo de alias numérico vazio")
+                self.validar_valor(valor, verificar_enum=False)
         return self
 
     def validar_valor(self, valor: Any, *, verificar_enum: bool = True) -> None:
@@ -145,9 +153,14 @@ class Operacao(Fechado):
     granularidade_geografica: Literal["pais", "uf", "municipio", "bairro", "fixo"] | None = None
     permite_comparacao: bool = False
     permite_serie: bool = False
+    shadow_labels: dict[str, str] | None = None
 
     @model_validator(mode="after")
     def validar(self) -> Operacao:
+        if self.shadow_labels is not None:
+            for k, v in self.shadow_labels.items():
+                if not k.strip() or not v.strip():
+                    raise ValueError("shadow_labels inválidos")
         if not self.recorte_publico.strip() or len(self.recorte_publico) > 4000:
             raise ValueError("recorte público obrigatório e limitado")
         _validar_qualidade_operacao(self.campos_qualidade, self.campo_resultado)

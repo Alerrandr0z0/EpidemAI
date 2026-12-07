@@ -10,15 +10,20 @@ from .catalogo import Catalogo, Operacao, Parametro, Planejamento, Primitivo
 from .contratos import SpanExtraido
 
 SHADOW_LABELS_PADRAO: dict[str, str] = {
-    "filtro_demografico": "sexo, gênero, mulheres, homens, faixa etária, crianças, idosos ou raça/cor",
+    "filtro_demografico": "sexo, gênero, mulheres, homens, faixa etária ou categoria demográfica",
     "localidade_territorio": "estado, UF, município, cidade, bairro ou região",
-    "condicao_clinica": "UTI, internação hospitalar, óbito, gestante, vacinação ou enfermaria",
-    "exame_ou_biomarcador": "exame laboratorial, ciclo Ct, carga viral, cópias/mL, troponina ou temperatura",
-    "gasto_ou_privado": "gasto financeiro, custo em farmácia, renda familiar ou população flutuante",
-    "rastreamento_gps": "trajeto, localização por GPS ou monitoramento individual de contatos",
-    "atributo_extra": "idioma, autor, fabricante, dose anterior ou recorte específico",
+    "condicao_clinica": "UTI, internação hospitalar, óbito, condição clínica ou procedimento",
+    "exame_ou_biomarcador": "exame laboratorial, resultado clínico ou medição biológica",
+    "gasto_ou_privado": "gasto financeiro, custo, renda ou dado privado",
+    "rastreamento_gps": "trajeto, localização por GPS ou monitoramento individual",
+    "atributo_extra": "categoria, fabricante, atributo ou recorte específico",
     "metrica_ou_comparacao": "taxa, letalidade, incidência, média, mediana, percentual, ranking ou comparação",
 }
+
+_RE_ESCOPO_ACUMULADO = re.compile(
+    r"\b(acumulad[oa]s?|todos\s+os\s+anos|s[eé]rie\s+hist[oó]rica|hist[oó]rico\s+completo)\b",
+    flags=re.IGNORECASE,
+)
 
 _ROTULOS_PARAMETRO_PT: dict[str, str] = {
     "ano": "ano (quatro dígitos, ex: 2024)",
@@ -86,9 +91,10 @@ _RE_NEGACAO_JANELA = re.compile(
 )
 
 
+from epidemai.core.texto import remover_acentos
+
 def _norm(texto: str) -> str:
-    txt = unicodedata.normalize("NFKD", texto)
-    txt = "".join(ch for ch in txt if not unicodedata.combining(ch))
+    txt = remover_acentos(texto)
     return re.sub(r"\s+", " ", txt).strip().lower()
 
 
@@ -237,15 +243,14 @@ def _converter_valor(texto: str, param: Parametro, pergunta: str, inicio: int, f
             return num
     if param.tipo == "booleano":
         low = _norm(bruto)
-        if low in ("true", "verdadeiro"):
+        if low in ("true", "verdadeiro", "sim"):
             return True
-        if low in ("false", "falso"):
+        if low in ("false", "falso", "nao"):
             return False
-        janela = _norm(pergunta[max(0, inicio - 18) : min(len(pergunta), fim + 18)])
-        if any(k in janela for k in ("apenas ativos", "somente ativos", "apenas_ativos true")):
-            return True
-        if any(k in janela for k in ("apenas_ativos false", "incluindo inativos")):
-            return False
+        if param.aliases:
+            for chave, sinonimos in param.aliases.items():
+                if any(_norm(s) == low for s in sinonimos):
+                    return chave.lower() == "true"
         return None
     if param.enum:
         bn = _norm(bruto)
@@ -324,13 +329,11 @@ def _preencher_limites_idade(
             if not any(_sobrepoe(it[1], it[2], s_ini, s_fim) for s_ini, s_fim in spans_max_exclusivos)
         ]
 
-    if p_min is not None and not candidatos["idade_min"]:
-        for m in re.finditer(r"\bidos[oa]s?\b", pergunta, flags=re.IGNORECASE):
-            _adicionar("idade_min", p_min, 60, m.start(), m.end())
-
-    if p_max is not None and not candidatos["idade_max"]:
-        for m in re.finditer(r"\bcrian[çc]as?\b", pergunta, flags=re.IGNORECASE):
-            _adicionar("idade_max", p_max, 11, m.start(), m.end())
+    for nome, param in op.parametros.items():
+        if param.aliases_numericos and not candidatos[nome]:
+            for termo, valor in param.aliases_numericos.items():
+                for m in re.finditer(rf"\b{re.escape(termo)}\b", pergunta, flags=re.IGNORECASE):
+                    _adicionar(nome, param, int(valor), m.start(), m.end())
 
 
 def _coletar_candidatos(
@@ -371,7 +374,7 @@ def _coletar_candidatos(
             for m in re.finditer(r"\b(true|false)\b", pergunta, flags=re.IGNORECASE):
                 if not _tem_negacao_antes(pergunta, m.start()):
                     candidatos[nome].append((m.group(1).lower() == "true", m.start(), m.end()))
-        elif param.tipo == "inteiro" and nome == "ano":
+        elif param.tipo == "inteiro" and (op.granularidade_temporal == "ano" or nome == "ano"):
             for m in re.finditer(r"\b(19\d{2}|20[0-3]\d)\b", pergunta):
                 if _tem_negacao_antes(pergunta, m.start()):
                     continue
@@ -406,10 +409,10 @@ def extrair_argumentos_fechados(
             if chave not in vistos:
                 vistos.add(chave)
                 distintos.append((val, ini, fim))
-        if param.tipo == "inteiro" and nome == "ano":
+        if param.tipo == "inteiro" and (op.granularidade_temporal == "ano" or nome == "ano"):
             anos_lit = {
                 int(m.group(0))
-                for m in re.finditer(r"\b(20[1-3]\d)\b", pergunta)
+                for m in re.finditer(r"\b(19\d{2}|20[0-3]\d)\b", pergunta)
                 if (param.minimo is None or int(m.group(0)) >= param.minimo)
                 and (param.maximo is None or int(m.group(0)) <= param.maximo)
             }

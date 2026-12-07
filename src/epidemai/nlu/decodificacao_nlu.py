@@ -698,8 +698,11 @@ def _deve_checar_margem_aresta(
         return True
     if indices_ignorados and dependente in indices_ignorados:
         return False
-    if classes_decisao is not None and classes_decisao[dependente] not in (0, 4):
-        return False
+    if classes_decisao is not None:
+        rotulos = decisoes_para_versao("2.0.0")
+        permitidos = {rotulos.index("executar"), rotulos.index("documental")}
+        if classes_decisao[dependente] not in permitidos:
+            return False
     return True
 
 

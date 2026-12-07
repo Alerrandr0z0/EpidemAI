@@ -7,19 +7,18 @@ e calcula boost de relevância via Personalized PageRank (PPR) em matriz esparsa
 from __future__ import annotations
 
 import re
-import unicodedata
 from typing import Sequence
 
 import numpy as np
 from scipy.sparse import csr_matrix, lil_matrix
 
 
+from epidemai.core.texto import remover_acentos
+
+
 def normalizar(s: str) -> str:
     """Remove diacríticos e normaliza para minúsculas com separador simples."""
-    return "".join(
-        c for c in unicodedata.normalize("NFKD", s)
-        if not unicodedata.combining(c)
-    ).lower()
+    return remover_acentos(s).lower()
 
 
 def carregar_lexico() -> dict[str, tuple[str, ...]]:

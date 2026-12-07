@@ -11,6 +11,7 @@ from typing import Any, Protocol
 from .catalogo import Catalogo, Operacao, Planejamento
 from .contratos import ExtratorSpans, SpanExtraido
 from .escopo import (
+    _RE_ESCOPO_ACUMULADO,
     SHADOW_LABELS_PADRAO,
     _norm,
     avaliar_escopo_e_planejar,
@@ -72,12 +73,7 @@ class _PareadorBekkoLazy:
         scores = (op_embs @ q_emb[0]).tolist()
         tem_ano = bool(re.search(r"\b(?:19\d{2}|20[0-3]\d)\b", pergunta))
         p_norm = pergunta.lower()
-        tem_acumulado = bool(
-            re.search(
-                r"\b(acumulad[oa]s?|todos\s+os\s+anos|s[eé]rie\s+hist[oó]rica|hist[oó]rico\s+completo)\b",
-                p_norm,
-            )
-        )
+        tem_acumulado = bool(_RE_ESCOPO_ACUMULADO.search(p_norm))
         p_ascii = _norm(pergunta)
         ajustados = []
         for sc, op in zip(scores, ops, strict=True):
@@ -175,7 +171,10 @@ class PlanejadorEncoder:
                     pergunta, self.catalogo, None, [], [], {}, score_shadow_min=self._score_shadow_min
                 )
             rotulos_slots, mapa = rotulos_para_operacao(op)
-            shadow_vals = list(SHADOW_LABELS_PADRAO.values())
+            shadow_mapa = dict(SHADOW_LABELS_PADRAO)
+            if op.shadow_labels:
+                shadow_mapa.update(op.shadow_labels)
+            shadow_vals = list(shadow_mapa.values())
             spans = self._extrator.extrair(pergunta, rotulos_slots + shadow_vals)
         spans_slots = [s for s in spans if s.rotulo in mapa]
         spans_shadow = [s for s in spans if s.rotulo not in mapa]

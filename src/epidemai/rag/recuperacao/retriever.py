@@ -287,6 +287,10 @@ class Retriever:
             for caminho in caminhos:
                 caminho.unlink(missing_ok=True)
 
+    @property
+    def embeddings_carregados(self) -> bool:
+        return self._V is not None
+
     def obter_modelo_embedding(self):
         """Retorna o ``SentenceTransformer`` compartilhável entre subsistemas."""
         from sentence_transformers import SentenceTransformer

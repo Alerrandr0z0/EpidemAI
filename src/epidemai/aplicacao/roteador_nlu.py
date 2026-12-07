@@ -5,6 +5,7 @@ from collections.abc import Callable
 import time
 from typing import Any
 
+from epidemai.core.contratos import criar_envelope_resposta
 from epidemai.nlu.contratos import AnalisadorNLU
 
 from .contratos import (
@@ -29,14 +30,7 @@ _MSG_MULTI_ANALITICO = (
 
 
 def _envelope_direto(resposta: str, rota: str, motivo: str) -> dict[str, Any]:
-    return {
-        "resposta": resposta,
-        "selo": "SEM_RESPOSTA",
-        "fontes": [],
-        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
-        "rota": rota,
-        "motivo": motivo,
-    }
+    return criar_envelope_resposta(resposta, selo="SEM_RESPOSTA", rota=rota, motivo=motivo)
 
 
 def _historico_texto(historico: list[dict[str, Any]]) -> list[str]:

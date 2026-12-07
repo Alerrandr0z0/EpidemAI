@@ -70,6 +70,7 @@ class OrquestradorChatProtocol(Protocol):
         *,
         tem_imagem: bool,
         confirmacao_consulta: str | None = None,
+        permitir_consultas: bool = True,
     ) -> PreparoAtendimento: ...
 
     def responder(
@@ -88,6 +89,7 @@ class OrquestradorChatProtocol(Protocol):
         historico: list[dict[str, Any]],
         *,
         midia: dict[str, Any] | None = None,
+        latencia_consulta_s: float | None = None,
     ) -> Iterator[dict[str, Any]]: ...
 
 
@@ -98,4 +100,5 @@ __all__ = [
     "OrquestradorChatProtocol",
     "PreparoAtendimento",
     "ProvedorConsultas",
+    "SubpedidoRoteamento",
 ]

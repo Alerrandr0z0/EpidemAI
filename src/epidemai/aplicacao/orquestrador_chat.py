@@ -2,16 +2,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-import hashlib
 import json
-from pathlib import Path
-import threading
 from typing import Any, cast
 
-from epidemai.consultas import orquestrador as orquestrador_mod
 from epidemai.consultas.catalogo import Catalogo
 from epidemai.consultas.contratos import OrquestradorConsultas
-from epidemai.consultas.planejador_encoder import PlanejadorEncoder
+from epidemai.consultas.fabrica import ProvedorConsultasConfig as _ProvedorConsultasConfigBase
 from epidemai.rag.contratos import PipelineDocumental
 
 from .contratos import (
@@ -51,8 +47,8 @@ class IndiceRagIndisponivel(RuntimeError):
         super().__init__(erro_indice or "índice RAG indisponível")
 
 
-class ProvedorConsultasConfig:
-    """Mantém uma instância do orquestrador de consultas por configuração ativa."""
+class ProvedorConsultasConfig(_ProvedorConsultasConfigBase):
+    """Compatibilidade de aplicação convertendo erro de fábrica em ``ConfiguracaoConsultasIndisponivel``."""
 
     def __init__(
         self,
@@ -61,80 +57,13 @@ class ProvedorConsultasConfig:
         criar_servico: Callable[[Catalogo, Any], OrquestradorConsultas] | None = None,
         obter_modelo_embedding: Callable[[], Any] | None = None,
     ) -> None:
-        self._obter_settings = obter_settings
-        self._criar_llm = criar_llm
-        self._criar_servico = criar_servico
-        self._obter_modelo_embedding = obter_modelo_embedding
-        self._lock = threading.Lock()
-        self.chave: tuple[Any, ...] | None = None
-        self.servico: OrquestradorConsultas | None = None
-
-    def resetar(self) -> None:
-        """Invalida o cache local para forçar revalidação do manifesto."""
-        with self._lock:
-            self.chave = None
-            self.servico = None
-
-    def obter(self) -> OrquestradorConsultas:
-        """Retorna o serviço correspondente à configuração atual ou falha de forma fechada."""
-        with self._lock:
-            try:
-                cfg = self._obter_settings()
-                path = cfg.capacidades_path
-                conteudo = b""
-                if path is not None:
-                    caminho = Path(path) if isinstance(path, str) else path
-                    with caminho.open("rb") as arquivo:
-                        conteudo = arquivo.read(_LIMITE_CATALOGO_BYTES + 1)
-                    if len(conteudo) > _LIMITE_CATALOGO_BYTES:
-                        raise ValueError("catálogo excede limite")
-                modo_planejador = getattr(cfg, "planejador_modo", "llm")
-                modelo_encoder = getattr(
-                    cfg, "planejador_encoder_modelo", "fastino/gliner2-multi-v1"
-                )
-                chave: tuple[Any, ...] = (
-                    str(path),
-                    hashlib.sha256(conteudo).digest(),
-                    tuple((k, repr(v)) for k, v in vars(cfg).items() if k.startswith("llm_")),
-                    (modo_planejador, modelo_encoder, getattr(cfg, "embedding_model", "")),
-                )
-                if chave != self.chave or self.servico is None:
-                    # Não reutilizar segredo de uma configuração anterior.
-                    self.servico = None
-                    self.chave = None
-                    catalogo = (
-                        cast(Catalogo, Catalogo.model_validate_json(conteudo))
-                        if path is not None
-                        else Catalogo(operacoes=[])
-                    )
-                    if modo_planejador == "encoder" and self._criar_servico is None:
-                        planejador = PlanejadorEncoder(
-                            catalogo,
-                            modelo_extrator=modelo_encoder,
-                            modelo_embedding=getattr(
-                                cfg, "embedding_model", "hotchpotch/bekko-embedding-v1-a25m"
-                            ),
-                            obter_modelo_embedding=self._obter_modelo_embedding,
-                        )
-                        self.servico = orquestrador_mod.ServicoConsultas(
-                            catalogo, planejador=planejador
-                        )
-                    else:
-                        llm = self._criar_llm(cfg)
-                        fabrica = (
-                            self._criar_servico
-                            if self._criar_servico is not None
-                            else orquestrador_mod.ServicoConsultas
-                        )
-                        self.servico = fabrica(catalogo, llm)
-                    self.chave = chave
-                return self.servico
-            except Exception as exc:
-                self.servico = None
-                self.chave = None
-                raise ConfiguracaoConsultasIndisponivel(
-                    "configuração de consultas indisponível"
-                ) from exc
+        super().__init__(
+            obter_settings,
+            criar_llm,
+            criar_servico=criar_servico,
+            obter_modelo_embedding=obter_modelo_embedding,
+            erro_indisponivel=ConfiguracaoConsultasIndisponivel,
+        )
 
 
 def eventos_consulta_stream(

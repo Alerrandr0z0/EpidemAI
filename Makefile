@@ -182,13 +182,13 @@ type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	  src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py \
 	  src/epidemai/telemetria.py \
 	  src/epidemai/core/config.py src/epidemai/core/telemetria.py \
-	  src/epidemai/core/contratos.py src/epidemai/nlu/contratos.py \
+	  src/epidemai/core/contratos.py src/epidemai/core/texto.py src/epidemai/nlu/contratos.py \
 	  src/epidemai/rag/contratos.py src/epidemai/consultas/contratos.py \
 	  src/epidemai/aplicacao/contratos.py \
 	  src/epidemai/rag/contrato_indice.py src/epidemai/rag/recuperacao/compat.py \
 	  src/epidemai/rag/recuperacao/reranker.py src/epidemai/rag/geracao/guard.py \
 	  src/epidemai/rag/geracao/contexto.py \
-	  src/epidemai/consultas/catalogo.py src/epidemai/consultas/orquestrador.py \
+	  src/epidemai/consultas/catalogo.py src/epidemai/consultas/fabrica.py src/epidemai/consultas/orquestrador.py \
 	  src/epidemai/aplicacao/orquestrador_chat.py src/epidemai/aplicacao/container.py
 
 audit:  ## audita vulnerabilidades em dependências

@@ -52,25 +52,49 @@ class ContainerApp:
         )
 
     @classmethod
-    def padrao(cls) -> ContainerApp:
+    def padrao(
+        cls,
+        *,
+        obter_settings: Callable[[], Any] | None = None,
+        obter_pipeline: Callable[[], PipelineDocumental] | None = None,
+        obter_deepsearch: Callable[[], PesquisadorWeb] | None = None,
+        provedor_consultas: ProvedorConsultas | None = None,
+        obter_nlu: Callable[[], Any] | None = None,
+    ) -> ContainerApp:
         """Instancia a composição padrão apoiada em ``epidemai.core.config.settings``."""
-        provedor = ProvedorConsultasConfig(
-            lambda: settings,
+        fn_settings = obter_settings or (lambda: settings)
+        fn_pipeline = obter_pipeline or pipeline
+        fn_deepsearch = obter_deepsearch or deepsearch
+        fn_nlu = obter_nlu or _obter_servico_nlu_padrao
+
+        def _obter_embedding_compartilhado() -> Any:
+            pipe = fn_pipeline()
+            obter = getattr(pipe, "obter_modelo_embedding", None)
+            return obter() if callable(obter) else None
+
+        provedor = provedor_consultas or ProvedorConsultasConfig(
+            fn_settings,
             lambda cfg: LlmClient(cfg),
-            obter_modelo_embedding=lambda: pipeline().obter_modelo_embedding(),
+            obter_modelo_embedding=_obter_embedding_compartilhado,
         )
         return cls(
-            obter_settings=lambda: settings,
-            obter_pipeline=pipeline,
-            obter_deepsearch=deepsearch,
+            obter_settings=fn_settings,
+            obter_pipeline=fn_pipeline,
+            obter_deepsearch=fn_deepsearch,
             provedor_consultas=provedor,
             decisor=RoteadorHibridoNLU(
-                _obter_servico_nlu_padrao,
+                fn_nlu,
                 provedor_consultas=provedor,
-                multi_ativo=lambda: bool(getattr(settings, "nlu_multi_ativo", False)),
+                multi_ativo=lambda: bool(getattr(fn_settings(), "nlu_multi_ativo", False)),
             ),
-            decisor_ativo=lambda: bool(getattr(settings, "nlu_ativo", False)),
+            decisor_ativo=lambda: bool(getattr(fn_settings(), "nlu_ativo", False)),
         )
+
+    def preparar_deepsearch(self) -> tuple[PesquisadorWeb, float]:
+        """Valida disponibilidade do SearXNG e retorna ``(serviço, timeout_s)``."""
+        servico = self.obter_deepsearch()
+        cfg = getattr(servico, "cfg", None) or self.obter_settings()
+        return servico, float(getattr(cfg, "deepsearch_timeout", 60.0))
 
     def status(self) -> dict[str, Any]:
         """Retorna o estado operacional consolidado do pipeline documental."""

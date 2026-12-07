@@ -49,7 +49,6 @@ esse chunk no rank 50; o BM25, no 10.
 from __future__ import annotations
 
 import logging
-import unicodedata
 
 import numpy as np
 
@@ -88,13 +87,15 @@ _STOPWORDS_PT = (
 )
 
 
+from epidemai.core.texto import remover_acentos
+
+
 def sem_acento(s: str) -> str:
     """Minúsculas sem diacríticos — a única normalização do índice.
 
     Fonte única para denso e lexical: o `avaliar.py` importa esta daqui.
     """
-    return "".join(c for c in unicodedata.normalize("NFD", s)
-                   if unicodedata.category(c) != "Mn").lower()
+    return remover_acentos(s).lower()
 
 
 # A lista é normalizada ANTES de virar conjunto — se ficasse com "não"/
