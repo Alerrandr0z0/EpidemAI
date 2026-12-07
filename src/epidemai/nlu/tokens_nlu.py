@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import torch
 
-from .contrato_nlu_unificado import EntradaNLU
+from .contrato_nlu_unificado import EntradaNLU, segmentos_entrada
 
 
 def _codificar(tokenizer, texto: str) -> tuple[list[int], list[tuple[int, int]]]:
@@ -57,13 +57,18 @@ def _especiais_bloco(tokenizer) -> tuple[int, int]:
 
 
 def preparar_entrada(
-    entrada: EntradaNLU, tokenizer, *, limite: int, orcamento_tokens: int,
+    entrada: EntradaNLU,
+    tokenizer,
+    *,
+    limite: int,
+    orcamento_tokens: int,
+    data_referencia: str | None = None,
 ) -> dict:
     """Monta blocos de até ``limite`` tokens, com offsets semânticos no original.
 
-    O histórico vem antes da pergunta, com SEP entre segmentos. Tokens
-    especiais e padding não recebem índice global. Exceder o orçamento é
-    sinalizado, nunca truncado.
+    O contexto (eventual ``data_referencia`` e histórico) vem antes da pergunta,
+    com SEP entre segmentos. Tokens especiais e padding não recebem índice global.
+    Exceder o orçamento é sinalizado, nunca truncado.
     """
     if isinstance(limite, bool) or not isinstance(limite, int) or limite < 3:
         raise ValueError("limite deve ser inteiro >= 3")
@@ -73,9 +78,7 @@ def preparar_entrada(
         raise ValueError("orçamento deve ser inteiro positivo")
     id_inicio, id_fim = _especiais_bloco(tokenizer)
 
-    segmentos = [
-        (f"historico:{indice}", turno) for indice, turno in enumerate(entrada.historico)
-    ] + [("pergunta", entrada.pergunta)]
+    segmentos = segmentos_entrada(entrada, data_referencia=data_referencia)
 
     itens: list[tuple[int, dict | None]] = []
     global_ = 0

@@ -7,6 +7,7 @@ histórico é contexto permitido, não justificativa rotulada.
 
 from __future__ import annotations
 
+from datetime import date
 import re
 from typing import Literal
 
@@ -172,6 +173,34 @@ class AnotacaoNLU(Fechado):
 
         ordenar_dependencias({id_: c.depende_de for id_, c in componentes.items()})
         return self
+
+
+def validar_data_referencia(data_referencia: str | None) -> str | None:
+    """Valida e normaliza uma data de referência ISO ``YYYY-MM-DD`` opcional."""
+    if data_referencia is None:
+        return None
+    if not isinstance(data_referencia, str):
+        raise ValueError("data_referencia deve ser string ISO YYYY-MM-DD")
+    bruto = data_referencia.strip()
+    if len(bruto) != 10:
+        raise ValueError("data_referencia deve seguir o formato ISO YYYY-MM-DD")
+    try:
+        return date.fromisoformat(bruto).isoformat()
+    except ValueError as exc:
+        raise ValueError(f"data_referencia inválida (esperado ISO YYYY-MM-DD): {data_referencia!r}") from exc
+
+
+def segmentos_entrada(
+    entrada: EntradaNLU, data_referencia: str | None = None,
+) -> list[tuple[str, str]]:
+    """Monta segmentos ordenados para tokenização preservando compatibilidade histórica."""
+    segmentos: list[tuple[str, str]] = []
+    data_norm = validar_data_referencia(data_referencia)
+    if data_norm is not None:
+        segmentos.append(("data_referencia", f"[DATA_REF: {data_norm}]"))
+    segmentos.extend((f"historico:{indice}", turno) for indice, turno in enumerate(entrada.historico))
+    segmentos.append(("pergunta", entrada.pergunta))
+    return segmentos
 
 
 def validar_anotacao(anotacao: AnotacaoNLU) -> AnotacaoNLU:

@@ -20,6 +20,7 @@ def inferir_preparado(
     fallback_por_componente: bool = False,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
     versao_contrato: str | None = None,
+    temperatura_decisao: float = 1.0,
 ):
     """Retorna anotação e logits; reutiliza estados do encoder quando o modelo suporta."""
     versao_modelo = getattr(modelo, "versao_contrato", "1.0.0")
@@ -33,6 +34,7 @@ def inferir_preparado(
         "decodificacao_global_dag": decodificacao_global_dag,
         "absorver_spans_ponte": absorver_spans_ponte,
         "fallback_por_componente": fallback_por_componente,
+        "temperatura_decisao": temperatura_decisao,
     }
     if tokens["excesso"]:
         return decodificar(entrada, tokens, {}, limiares, **opcoes), None, []
@@ -76,8 +78,16 @@ def prever_entrada(
     decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
+    data_referencia: str | None = None,
+    temperatura_decisao: float = 1.0,
 ):
-    tokens = preparar_entrada(entrada, tokenizer, limite=limite, orcamento_tokens=orcamento_tokens)
+    tokens = preparar_entrada(
+        entrada,
+        tokenizer,
+        limite=limite,
+        orcamento_tokens=orcamento_tokens,
+        data_referencia=data_referencia,
+    )
     return inferir_preparado(
         modelo,
         entrada,
@@ -87,6 +97,7 @@ def prever_entrada(
         decodificacao_global_dag=decodificacao_global_dag,
         absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
+        temperatura_decisao=temperatura_decisao,
     )[0]
 
 
@@ -102,6 +113,7 @@ def inferir_lote_preparado(
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     tamanho_lote: int = 32,
+    temperatura_decisao: float = 1.0,
 ) -> list[tuple]:
     """Inferência em lote reutilizando uma passada do encoder por mini-lote."""
     if len(entradas) != len(tokens_lote):
@@ -138,6 +150,7 @@ def inferir_lote_preparado(
                 absorver_spans_ponte=absorver_spans_ponte,
                 fallback_por_componente=fallback_por_componente,
                 codificado=cod,
+                temperatura_decisao=temperatura_decisao,
             )
             for entrada, tok, cod in zip(entradas, tokens_lote, codificados, strict=True)
         ]

@@ -8,6 +8,7 @@ import logging
 import math
 import threading
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -21,6 +22,8 @@ from .decodificacao_nlu import (
     PoliticaSeletivaNLU,
     aplicar_politica_seletiva,
     calcular_confianca_saidas,
+    calcular_energia_decisoes,
+    validar_temperatura_decisao,
 )
 
 if TYPE_CHECKING:
@@ -154,6 +157,8 @@ def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> N
     for chave in ("limite", "orcamento_tokens"):
         if type(config.get(chave)) is not int or config[chave] <= 0:
             raise ValueError(f"{chave} deve ser inteiro positivo")
+    if "temperatura_decisao" in config:
+        validar_temperatura_decisao(config["temperatura_decisao"])
 
 
 def _detectar_flags_arquitetura(config: dict, estado: dict) -> tuple[bool, bool, bool]:
@@ -382,8 +387,22 @@ class ServicoNLU:
             _LOGGER.warning("Carga heads-only NLU indisponível (%s); usando fallback completo: %s", caminho_ov, exc)
             return None
 
-    def predizer(self, pergunta: str, historico: list[str]) -> ResultadoNLU:
+    def predizer(
+        self,
+        pergunta: str,
+        historico: list[str],
+        *,
+        data_referencia: str | None = None,
+    ) -> ResultadoNLU:
         entrada = EntradaNLU(pergunta=pergunta, historico=historico)
+        config = getattr(self, "_config", {})
+        usar_data_ref = bool(config.get("usar_data_referencia", False))
+        data_ref = (
+            data_referencia
+            if data_referencia is not None
+            else (date.today().isoformat() if usar_data_ref else None)
+        )
+        temp_dec = float(config.get("temperatura_decisao", 1.0))
         if not self._lock.acquire(timeout=self._timeout):
             raise TimeoutError("inferência NLU ocupada")
         try:
@@ -391,9 +410,11 @@ class ServicoNLU:
                 anotacao, saidas, spans = self._motor_numpy.inferir(
                     entrada,
                     self._limiares,
-                    limite=self._config["limite"],
-                    orcamento_tokens=self._config["orcamento_tokens"],
-                    **{k: bool(self._config.get(k, False)) for k in (
+                    limite=config["limite"],
+                    orcamento_tokens=config["orcamento_tokens"],
+                    data_referencia=data_ref,
+                    temperatura_decisao=temp_dec,
+                    **{k: bool(config.get(k, False)) for k in (
                         "decodificacao_dag", "decodificacao_global_dag",
                         "absorver_spans_ponte", "fallback_por_componente",
                     )},
@@ -408,26 +429,42 @@ class ServicoNLU:
                 if fn_inf is None:
                     from .inferencia_nlu import inferir_preparado as fn_inf
 
+                kwargs_prep = {"data_referencia": data_ref} if data_ref is not None else {}
+                kwargs_inf = {"temperatura_decisao": temp_dec} if temp_dec != 1.0 else {}
                 with torch.inference_mode():
                     tokens = fn_prep(
-                        entrada, self._tokenizer, limite=self._config["limite"],
-                        orcamento_tokens=self._config["orcamento_tokens"],
+                        entrada, self._tokenizer, limite=config["limite"],
+                        orcamento_tokens=config["orcamento_tokens"],
+                        **kwargs_prep,
                     )
                     anotacao, saidas, spans = fn_inf(
                         self._modelo, entrada, tokens, self._limiares,
-                        **{k: bool(self._config.get(k, False)) for k in (
+                        **kwargs_inf,
+                        **{k: bool(config.get(k, False)) for k in (
                             "decodificacao_dag", "decodificacao_global_dag",
                             "absorver_spans_ponte", "fallback_por_componente",
                         )},
                     )
-            modo_conf = self._config.get("modo_confianca_seletiva", "minimo")
+            modo_conf = config.get("modo_confianca_seletiva", "minimo")
+            pronta = anotacao.esclarecimento is None and saidas is not None and bool(spans)
             confianca = float(calcular_confianca_saidas(
-                saidas, spans, limiares=self._limiares, modo_confianca=modo_conf,
-            )) if (
-                anotacao.esclarecimento is None and saidas is not None and spans
-            ) else 0.0
+                saidas,
+                spans,
+                limiares=self._limiares,
+                modo_confianca=modo_conf,
+                temperatura_decisao=temp_dec,
+            )) if pronta else 0.0
+            energia_max = (
+                calcular_energia_decisoes(saidas, spans, temperatura_decisao=temp_dec)
+                if pronta
+                else None
+            )
             ajustada, seletiva = aplicar_politica_seletiva(
-                anotacao, confianca_cadeia=confianca, politica=self._politica,
+                anotacao,
+                confianca_cadeia=confianca,
+                politica=self._politica,
+                energia_max=energia_max,
+                limiar_energia=config.get("limiar_energia"),
             )
             return ResultadoNLU(ajustada, confianca, seletiva)
         finally:

@@ -349,11 +349,26 @@ class RoteadorHibridoNLU:
         confianca = float(resultado.confianca)
         componentes = list(anotacao.componentes)
         if not aceito or anotacao.esclarecimento is not None or not componentes:
-            motivo = (
-                "nlu_low_confidence"
-                if seletiva.get("motivo_roteamento") == "baixa_confianca"
-                else "nlu_abstention"
-            )
+            motivo_rot = seletiva.get("motivo_roteamento")
+            if motivo_rot in ("baixa_confianca", "energia_ood"):
+                fora_cat = self._verificar_fora_catalogo(pergunta)
+                if fora_cat is not None:
+                    return self._decidir_direto(
+                        modo="resposta_direta",
+                        rota_final="NAO_RESPONDIVEL",
+                        decisao_nlu="abstencao",
+                        latencia_ms=latencia_ms,
+                        confianca=confianca,
+                        aceito=False,
+                        n_componentes=len(componentes),
+                        resposta_direta=fora_cat,
+                    )
+            if motivo_rot == "baixa_confianca":
+                motivo = "nlu_low_confidence"
+            elif motivo_rot == "energia_ood":
+                motivo = "nlu_ood_energy"
+            else:
+                motivo = "nlu_abstention"
             msg = anotacao.esclarecimento or _MSG_CLARIFICAR
             return self._decidir_direto(
                 modo="resposta_direta",

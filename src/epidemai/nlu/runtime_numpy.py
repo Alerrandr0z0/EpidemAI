@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU
+from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, segmentos_entrada
 from .decodificacao_nlu import LimiaresNLU, decodificar, extrair_spans
 
 _ERF_VEC = np.frompyfunc(math.erf, 1, 1)
@@ -75,6 +75,7 @@ def preparar_entrada_rust(
     id_pad: int,
     limite: int,
     orcamento_tokens: int,
+    data_referencia: str | None = None,
 ) -> dict:
     """Equivalente zero-torch de ``tokens_nlu.preparar_entrada`` usando ``tokenizers.Tokenizer``."""
     if isinstance(limite, bool) or not isinstance(limite, int) or limite < 3:
@@ -82,9 +83,7 @@ def preparar_entrada_rust(
     if isinstance(orcamento_tokens, bool) or not isinstance(orcamento_tokens, int) or orcamento_tokens <= 0:
         raise ValueError("orçamento deve ser inteiro positivo")
 
-    segmentos = [
-        (f"historico:{indice}", turno) for indice, turno in enumerate(entrada.historico)
-    ] + [("pergunta", entrada.pergunta)]
+    segmentos = segmentos_entrada(entrada, data_referencia=data_referencia)
 
     itens: list[tuple[int, dict | None]] = []
     global_ = 0
@@ -368,6 +367,8 @@ class MotorNLUNumPy:
         decodificacao_global_dag: bool = False,
         absorver_spans_ponte: bool = False,
         fallback_por_componente: bool = False,
+        data_referencia: str | None = None,
+        temperatura_decisao: float = 1.0,
     ) -> tuple[AnotacaoNLU, dict | None, list[tuple[int, int]]]:
         tokens = preparar_entrada_rust(
             entrada,
@@ -377,6 +378,7 @@ class MotorNLUNumPy:
             id_pad=self._id_pad,
             limite=limite,
             orcamento_tokens=orcamento_tokens,
+            data_referencia=data_referencia,
         )
         opcoes = {
             "versao_contrato": self.versao_contrato,
@@ -384,6 +386,7 @@ class MotorNLUNumPy:
             "decodificacao_global_dag": decodificacao_global_dag,
             "absorver_spans_ponte": absorver_spans_ponte,
             "fallback_por_componente": fallback_por_componente,
+            "temperatura_decisao": temperatura_decisao,
         }
         if tokens["excesso"]:
             return decodificar(entrada, tokens, {}, limiares, **opcoes), None, []

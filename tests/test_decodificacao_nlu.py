@@ -569,3 +569,44 @@ def test_calcular_confianca_saidas_margem_dag_nao_deflaciona_por_par_ciclico():
     )
     assert conf_factivel < 0.05
     assert tokens["excesso"] is False
+
+
+def test_temperatura_decisao_e_energia_ood_politica_seletiva():
+    from epidemai.nlu.decodificacao_nlu import (
+        PoliticaSeletivaNLU,
+        aplicar_politica_seletiva,
+        calcular_confianca_saidas,
+        calcular_energia_decisoes,
+    )
+
+    tokens = tokens_de("Óbito em SP")
+    spans = [(0, 1), (2, 3)]
+    bio = logits_bio([1, 0, 1])
+    deps = logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])
+    # Logits moderados vs logits baixos (OOD)
+    dec_ind = torch.tensor([[4.0, 0.0, 0.0, 0.0], [4.0, 0.0, 0.0, 0.0]])
+    dec_ood = torch.tensor([[0.3, 0.25, 0.2, 0.1], [4.0, 0.0, 0.0, 0.0]])
+
+    conf_t1 = calcular_confianca_saidas(saidas(bio, dec_ind, deps), spans, temperatura_decisao=1.0)
+    conf_t2 = calcular_confianca_saidas(saidas(bio, dec_ind, deps), spans, temperatura_decisao=2.0)
+    assert conf_t2 < conf_t1
+
+    e_ind = calcular_energia_decisoes(saidas(bio, dec_ind, deps), spans, temperatura_decisao=1.0)
+    e_ood = calcular_energia_decisoes(saidas(bio, dec_ood, deps), spans, temperatura_decisao=1.0)
+    assert e_ind is not None and e_ood is not None
+    assert e_ood > e_ind
+
+    anot = decodificar(EntradaNLU(pergunta="Óbito em SP", historico=[]), tokens, saidas(bio, dec_ind, deps), LIMIARES)
+    pol = PoliticaSeletivaNLU(limiar_confianca=0.0, max_componentes_aceitos=4, acao_fallback="clarificar")
+    _, meta_ind = aplicar_politica_seletiva(
+        anot, confianca_cadeia=0.9, politica=pol, energia_max=e_ind, limiar_energia=-2.5
+    )
+    _, meta_ood = aplicar_politica_seletiva(
+        anot, confianca_cadeia=0.9, politica=pol, energia_max=e_ood, limiar_energia=-2.5
+    )
+    assert meta_ind["aceito_seletivo"] is True
+    assert meta_ood["aceito_seletivo"] is False
+    assert meta_ood["motivo_roteamento"] == "energia_ood"
+
+    with pytest.raises(ValueError, match="temperatura_decisao"):
+        calcular_confianca_saidas(saidas(bio, dec_ind, deps), spans, temperatura_decisao=0.0)

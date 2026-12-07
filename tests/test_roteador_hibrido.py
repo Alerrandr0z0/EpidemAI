@@ -416,3 +416,34 @@ def test_orquestrador_multi_pergunta_executa_subpedidos_combinados() -> None:
     assert len(prep.subpedidos) == 2
     assert resp["motivo"] == "multi_component_requires_split"
     assert resp["selo"] == "SEM_RESPOSTA"
+
+
+def test_roteador_energia_ood_e_baixa_confianca_acionam_guarda_catalogo() -> None:
+    pergunta = "Qual o gasto em farmácia particular com dengue em 2023?"
+    nlu_ood = SimpleNamespace(
+        predizer=lambda q, h: _resultado_nlu(
+            q, ["executar"], aceito=False, motivo_roteamento="energia_ood", confianca=0.81
+        )
+    )
+    servico = SimpleNamespace(
+        verificar_fora_catalogo=lambda q: {
+            "resposta": "Fora do catálogo.",
+            "selo": "SEM_RESPOSTA",
+            "fontes": [],
+            "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+            "rota": "NAO_RESPONDIVEL",
+            "motivo": "unsupported_by_catalog",
+        }
+    )
+    dec_nr = RoteadorHibridoNLU(
+        lambda: nlu_ood, provedor_consultas=SimpleNamespace(obter=lambda: servico)
+    ).decidir(pergunta, [])
+    assert dec_nr.modo == "resposta_direta"
+    assert dec_nr.resposta_direta is not None
+    assert dec_nr.resposta_direta["rota"] == "NAO_RESPONDIVEL"
+    assert dec_nr.resposta_direta["motivo"] == "unsupported_by_catalog"
+
+    dec_sem_cat = RoteadorHibridoNLU(lambda: nlu_ood).decidir(pergunta, [])
+    assert dec_sem_cat.resposta_direta is not None
+    assert dec_sem_cat.resposta_direta["rota"] == "CLARIFICAR"
+    assert dec_sem_cat.resposta_direta["motivo"] == "nlu_ood_energy"

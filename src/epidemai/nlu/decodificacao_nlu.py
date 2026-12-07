@@ -22,7 +22,6 @@ from .canon_trecho_nlu import (
     trecho_canonico,
 )
 from .contrato_nlu_unificado import (
-    DECISOES,
     AnotacaoNLU,
     ComponenteNLU,
     EntradaNLU,
@@ -95,11 +94,25 @@ class PoliticaSeletivaNLU(BaseModel):
         return valor
 
 
+def validar_temperatura_decisao(temperatura_decisao: float) -> float:
+    """Valida escalar positivo finito de Temperature Scaling para logits de decisão."""
+    if (
+        isinstance(temperatura_decisao, bool)
+        or not isinstance(temperatura_decisao, (int, float))
+        or not math.isfinite(temperatura_decisao)
+        or temperatura_decisao <= 0.0
+    ):
+        raise ValueError("temperatura_decisao deve ser finita e > 0")
+    return float(temperatura_decisao)
+
+
 def aplicar_politica_seletiva(
     anotacao: AnotacaoNLU,
     *,
     confianca_cadeia: float,
     politica: PoliticaSeletivaNLU,
+    energia_max: float | None = None,
+    limiar_energia: float | None = None,
 ) -> tuple[AnotacaoNLU, dict]:
     """Aplica política seletiva auditável sem alterar trechos canônicos quando clarifica."""
     anotacao = validar_anotacao(anotacao)
@@ -110,9 +123,15 @@ def aplicar_politica_seletiva(
         or not 0.0 <= confianca_cadeia <= 1.0
     ):
         raise ValueError("confianca_cadeia deve estar em [0, 1]")
+    for nome_eng, val_eng in (("energia_max", energia_max), ("limiar_energia", limiar_energia)):
+        if val_eng is not None and (
+            isinstance(val_eng, bool) or not isinstance(val_eng, (int, float)) or not math.isfinite(val_eng)
+        ):
+            raise ValueError(f"{nome_eng} deve ser finito")
     if not isinstance(politica, PoliticaSeletivaNLU):
         raise ValueError("politica deve ser PoliticaSeletivaNLU")
 
+    extra_energia = {"energia_max": float(energia_max)} if energia_max is not None else {}
     n_orig = len(anotacao.componentes)
     conf_f = float(confianca_cadeia)
     if anotacao.esclarecimento is not None or not anotacao.componentes:
@@ -121,6 +140,7 @@ def aplicar_politica_seletiva(
             "motivo_roteamento": "absteve_modelo",
             "confianca_cadeia": conf_f,
             "n_componentes_original": n_orig,
+            **extra_energia,
         }
 
     motivo = None
@@ -128,6 +148,8 @@ def aplicar_politica_seletiva(
         motivo = "excesso_componentes"
     elif conf_f < politica.limiar_confianca:
         motivo = "baixa_confianca"
+    elif limiar_energia is not None and energia_max is not None and float(energia_max) > float(limiar_energia):
+        motivo = "energia_ood"
 
     if motivo is None:
         return anotacao, {
@@ -135,6 +157,7 @@ def aplicar_politica_seletiva(
             "motivo_roteamento": "aceito",
             "confianca_cadeia": conf_f,
             "n_componentes_original": n_orig,
+            **extra_energia,
         }
 
     if politica.acao_fallback == "abster":
@@ -170,6 +193,7 @@ def aplicar_politica_seletiva(
         "motivo_roteamento": motivo,
         "confianca_cadeia": conf_f,
         "n_componentes_original": n_orig,
+        **extra_energia,
     }
 
 
@@ -502,16 +526,35 @@ def _confianca_arestas_saida(
     return float(np.abs(off - 0.5).min()) * 2.0
 
 
+def calcular_energia_decisoes(
+    saidas: dict,
+    spans: list[tuple[int, int]],
+    *,
+    temperatura_decisao: float = 1.0,
+) -> float | None:
+    """Calcula a energia livre máxima ($-T \\log \\sum_c e^{z_c/T}$) entre os spans previstos."""
+    temp = validar_temperatura_decisao(temperatura_decisao)
+    if not isinstance(saidas, dict) or not spans:
+        return None
+    decisoes = _matriz(saidas.get("decisoes"))
+    if decisoes is None or decisoes.ndim != 2 or decisoes.shape[0] != len(spans) or not np.isfinite(decisoes).all():
+        return None
+    energias = -temp * _logsumexp_np(decisoes.astype(np.float64) / temp, axis=-1)
+    return float(np.max(energias))
+
+
 def calcular_confianca_saidas(
     saidas: dict,
     spans: list[tuple[int, int]],
     *,
     limiares: LimiaresNLU | None = None,
     modo_confianca: str = "minimo",
+    temperatura_decisao: float = 1.0,
 ) -> float:
     """Escore de confiança ∈ [0, 1] entre BIO dos spans, decisões e arestas."""
     if modo_confianca not in ("minimo", "margem_dag"):
         raise ValueError("modo_confianca inválido")
+    temp = validar_temperatura_decisao(temperatura_decisao)
     if not isinstance(saidas, dict) or not spans:
         return 0.0
     bio = _matriz(saidas.get("bio"))
@@ -526,7 +569,7 @@ def calcular_confianca_saidas(
 
     probs_bio = _softmax_np(bio).max(axis=-1)
     min_bio = min(float(probs_bio[inicio:fim].min()) for inicio, fim in spans if 0 <= inicio < fim <= probs_bio.shape[0])
-    min_dec = float(_softmax_np(decisoes).max(axis=-1).min())
+    min_dec = float(_softmax_np(decisoes.astype(np.float64) / temp).max(axis=-1).min())
     min_edge = _confianca_arestas_saida(dependencias, limiares=limiares, modo_confianca=modo_confianca)
     return max(0.0, min(1.0, min(min_bio, min_dec, min_edge)))
 
@@ -703,10 +746,13 @@ def _decodificar_decisoes(
     indices_ignorados: set[int],
     fallback_por_componente: bool,
     versao_contrato: str = "1.0.0",
+    temperatura_decisao: float = 1.0,
 ) -> list[int]:
-    if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (quantidade, len(decisoes_para_versao(versao_contrato))):
+    temp = validar_temperatura_decisao(temperatura_decisao)
+    rotulos_contrato = decisoes_para_versao(versao_contrato)
+    if decisoes is None or decisoes.ndim != 2 or tuple(decisoes.shape) != (quantidade, len(rotulos_contrato)):
         raise ValueError(MSG_ESTRUTURA)
-    probabilidades = _softmax_np(decisoes)
+    probabilidades = _softmax_np(decisoes.astype(np.float64) / temp)
     if not np.isfinite(probabilidades).all():
         raise ValueError(MSG_DECISAO)
     max_probs = probabilidades.max(axis=-1)
@@ -717,7 +763,7 @@ def _decodificar_decisoes(
         return classes
     if not fallback_por_componente or len(abaixo) == len(mantidos):
         raise ValueError(MSG_DECISAO)
-    indice_clarificar = DECISOES.index("clarificar")
+    indice_clarificar = rotulos_contrato.index("clarificar")
     for i in abaixo:
         classes[i] = indice_clarificar
     return classes
@@ -910,6 +956,7 @@ def decodificar(
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     versao_contrato: str = "1.0.0",
+    temperatura_decisao: float = 1.0,
 ) -> AnotacaoNLU:
     """Converte saídas do modelo em anotação ou esclarecimento conservador."""
     decisoes_contrato = decisoes_para_versao(versao_contrato)
@@ -935,6 +982,7 @@ def decodificar(
             indices_ignorados=indices_ponte,
             fallback_por_componente=fallback_por_componente,
             versao_contrato=versao_contrato,
+            temperatura_decisao=temperatura_decisao,
         )
         dependencias = _matriz(saidas.get("dependencias"))
         quantidade = len(trechos)

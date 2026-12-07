@@ -146,3 +146,44 @@ def test_preparar_entrada_aceita_bos_eos_sem_cls_sep():
     assert ids[0] == 3
     assert 4 in ids
     assert ids.count(4) >= 2
+
+
+def test_preparar_entrada_com_data_referencia_preserva_paridade_rust():
+    from epidemai.nlu.runtime_numpy import preparar_entrada_rust
+
+    class _RustTokFake:
+        def encode(self, texto, add_special_tokens=False):
+            assert add_special_tokens is False
+            matches = list(re.finditer(r"\w+|[^\w\s]", texto, flags=re.UNICODE))
+            return type(
+                "_Enc",
+                (),
+                {
+                    "ids": [sum(ord(c) for c in m.group()) % 1000 + 10 for m in matches],
+                    "offsets": [(m.start(), m.end()) for m in matches],
+                },
+            )()
+
+    entrada = EntradaNLU(pergunta="Óbito em 2026", historico=["Casos de 2025"])
+    pt = preparar_entrada(
+        entrada, TokenizerFalso(), limite=32, orcamento_tokens=100, data_referencia="2026-12-07"
+    )
+    rs = preparar_entrada_rust(
+        entrada,
+        _RustTokFake(),
+        id_inicio=101,
+        id_fim=102,
+        id_pad=0,
+        limite=32,
+        orcamento_tokens=100,
+        data_referencia="2026-12-07",
+    )
+    assert pt["input_ids"].numpy().tolist() == rs["input_ids"].tolist()
+    assert pt["ordem_global"].numpy().tolist() == rs["ordem_global"].tolist()
+    mapa_pt = [m for bloco in pt["mapa_tokens"] for m in bloco if m is not None]
+    assert mapa_pt[0]["fonte"] == "data_referencia"
+    assert any(m["fonte"] == "historico:0" for m in mapa_pt)
+    assert mapa_pt[-1]["fonte"] == "pergunta"
+
+    with pytest.raises(ValueError, match="data_referencia"):
+        preparar_entrada(entrada, TokenizerFalso(), limite=32, orcamento_tokens=100, data_referencia="07/12/2026")

@@ -199,3 +199,49 @@ def test_servico_nlu_heads_only_openvino_nao_instancia_automodel(tmp_path: Path,
             sha256_checkpoint="0" * 64,
             openvino_xml=ov_xml,
         )
+
+
+def test_servico_nlu_rejeita_temperatura_invalida_e_repassa_data_referencia(tmp_path: Path, monkeypatch) -> None:
+    _patch_transformers_dummy(monkeypatch)
+    ckpt, sha, cfg = _criar_checkpoint_dummy(tmp_path)
+    cfg_bad = {**cfg, "temperatura_decisao": 0.0}
+    with pytest.raises(ValueError, match="temperatura_decisao"):
+        ServicoNLU(
+            checkpoint=ckpt,
+            base="dummy",
+            revisao=cfg["revisao"],
+            config=cfg_bad,
+            sha256_checkpoint=sha,
+        )
+
+    from datetime import date
+    from epidemai.nlu import servico as servico_mod
+
+    srv = ServicoNLU(
+        checkpoint=ckpt,
+        base="dummy",
+        revisao=cfg["revisao"],
+        config={**cfg, "usar_data_referencia": True, "temperatura_decisao": 1.5},
+        sha256_checkpoint=sha,
+    )
+    capturado: dict = {}
+
+    def fake_prep(entrada, tok, *, limite, orcamento_tokens, data_referencia=None):
+        capturado["data_referencia"] = data_referencia
+        return {"excesso": True}
+
+    def fake_inf(modelo, entrada, tokens, limiares, **kw):
+        capturado["temperatura_decisao"] = kw.get("temperatura_decisao")
+        from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
+
+        return AnotacaoNLU(
+            versao="2.0.0", id="p", familia_id="f", entrada=entrada, componentes=[], esclarecimento="x"
+        ), None, []
+
+    monkeypatch.setattr(servico_mod, "preparar_entrada", fake_prep)
+    monkeypatch.setattr(servico_mod, "inferir_preparado", fake_inf)
+    srv.predizer("Qual total?", [])
+    assert capturado["data_referencia"] == date.today().isoformat()
+    assert capturado["temperatura_decisao"] == pytest.approx(1.5)
+    srv.predizer("Qual total?", [], data_referencia="2025-09-20")
+    assert capturado["data_referencia"] == "2025-09-20"
