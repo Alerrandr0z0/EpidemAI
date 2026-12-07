@@ -61,9 +61,10 @@ class SearchHit:
     # página do PDF de origem; None quando o chunk veio de frontmatter ou o
     # paginador não conseguiu alinhar. A UI usa "p. N" só quando existe.
     pagina: int | None = None
+    rerank_score: float | None = None
 
     def como_dict(self) -> dict:
-        return {
+        dados = {
             "chunk_id": self.chunk_id,
             "score": round(self.score, 4),
             "titulo": self.titulo,
@@ -75,6 +76,9 @@ class SearchHit:
             "pagina": self.pagina,
             "trecho": self.corpo[:TRECHO_UI],
         }
+        if self.rerank_score is not None:
+            dados["rerank_score"] = round(self.rerank_score, 4)
+        return dados
 
 
 @dataclass
@@ -537,12 +541,12 @@ class Retriever:
             bundle = self._hippo_bundle = (W, ents, chunk_ent, lex)
         return bundle
 
-    def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]:
-        """1º reranker ordena o pool inteiro; 2º (opcional, cascata §49)
-        reordena só os K primeiros — o score de um par não depende do
-        conjunto, então cortar antes não muda o score de ninguém."""
+    def _rerank_com_scores(
+        self, pergunta: str, candidatos: list[int], k: int
+    ) -> tuple[list[int], dict[int, float]]:
+        """Ordena candidatos via Cross-Encoder e devolve (ordem, mapa de scores)."""
         if not self.cfg.rerank_enabled or not candidatos:
-            return candidatos[:k]
+            return candidatos[:k], {}
         scores = None
         if getattr(self.cfg, "rerank_engine", "cross-encoder") == "openvino":
             try:
@@ -566,6 +570,7 @@ class Retriever:
                           self.cfg.rerank_trust_remote,
                           self.cfg.rerank_max_length)
             scores = self._pontuar(ce, pergunta, candidatos)
+        ce_scores = {candidatos[i]: float(scores[i]) for i in range(len(candidatos))}
         ordem = [candidatos[i] for i in np.argsort(scores)[::-1]]
 
         if self.cfg.rerank_2_model and self.cfg.rerank_2_k > 0:
@@ -574,9 +579,18 @@ class Retriever:
                            self.cfg.rerank_2_trust_remote,
                            self.cfg.rerank_2_max_length)
             s2 = self._pontuar(ce2, pergunta, ordem[:k2])
+            for i in range(k2):
+                ce_scores[ordem[i]] = float(s2[i])
             topo = [ordem[:k2][i] for i in np.argsort(s2)[::-1]]
             ordem = topo + ordem[k2:]        # nada é perdido, só atrasado
-        return ordem[:k]
+        return ordem[:k], ce_scores
+
+    def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]:
+        """1º reranker ordena o pool inteiro; 2º (opcional, cascata §49)
+        reordena só os K primeiros — o score de um par não depende do
+        conjunto, então cortar antes não muda o score de ninguém."""
+        ordem, _ = self._rerank_com_scores(pergunta, candidatos, k)
+        return ordem
 
     # ---------- pipeline completo ----------
     _CITACAO = re.compile(r"\(brasil[^)]*\)")
@@ -840,8 +854,11 @@ class Retriever:
         rerank: list[int],
         score: dict[int, float],
         origens: dict[int, list[str]],
+        rerank_scores: dict[int, float] | None = None,
     ) -> list[SearchHit]:
         """Materializa os objetos SearchHit preservando a ordem final do rerank."""
+        if not rerank:
+            return []
         # dict() do sqlite exige pares (id, linha). A subquery-seletor de 6
         # colunas quebrava com "length 6; 2 is required" — o SELECT direto
         # numa passagem só é o caminho limpo.
@@ -865,6 +882,7 @@ class Retriever:
                 secao=linhas[cid][5] or "",
                 origens=origens.get(cid, []),
                 pagina=linhas[cid][6],
+                rerank_score=rerank_scores.get(cid) if rerank_scores else None,
             )
             for cid in rerank
             if cid in linhas
@@ -908,9 +926,27 @@ class Retriever:
             return []
 
         inicio = time.perf_counter()
-        rerank = self.rerank(pergunta, pool, top_k)
+        if "rerank" not in self.__dict__ and type(self).rerank is Retriever.rerank:
+            rerank, ce_scores = self._rerank_com_scores(pergunta, pool, top_k)
+        else:
+            rerank = self.rerank(pergunta, pool, top_k)
+            ce_scores = {}
         if trace is not None:
             trace.tempos_ms["rerank"] = (time.perf_counter() - inicio) * 1000
+
+        limiar_raw = getattr(self.cfg, "rerank_limiar_minimo", None)
+        limiar = (
+            float(limiar_raw)
+            if isinstance(limiar_raw, (int, float)) and not isinstance(limiar_raw, bool)
+            else None
+        )
+        if self.cfg.rerank_enabled and limiar is not None and ce_scores:
+            rerank = [cid for cid in rerank if ce_scores.get(cid, float("-inf")) >= limiar]
+            if not rerank:
+                if trace is not None:
+                    trace.rerank = []
+                    trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
+                return []
 
         if ancora:
             rerank = self._aplicar_ancora_bm25(
@@ -919,7 +955,7 @@ class Retriever:
         if trace is not None:
             trace.rerank = list(rerank)
 
-        hits = self._montar_hits_ordenados(rerank, score, origens)
+        hits = self._montar_hits_ordenados(rerank, score, origens, ce_scores)
         if trace is not None:
             trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
         return hits

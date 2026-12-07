@@ -9,7 +9,7 @@ log = logging.getLogger(__name__)
 _CE_LOCK = threading.Lock()
 _CE_CACHE: dict[tuple[str, bool, int, str], Any] = {}
 _OV_LOCK = threading.Lock()
-_OV_CACHE: dict[tuple[str, str, int, int, int, str, str], Any] = {}
+_OV_CACHE: dict[tuple[str, str, int, int, int, str, str, bool], Any] = {}
 
 
 def criar_cross_encoder(
@@ -73,6 +73,7 @@ def obter_openvino_reranker_compartilhado(cfg: Any) -> Any:
     """Cache de processo para OpenVinoReranker compartilhado entre Retriever e DeepSearch."""
     from .openvino_reranker import OpenVinoReranker
 
+    ordenar_comprimento = bool(getattr(cfg, "rerank_ordenar_comprimento", False))
     chave = (
         str(cfg.openvino_model_dir),
         str(cfg.cross_encoder_model),
@@ -81,6 +82,7 @@ def obter_openvino_reranker_compartilhado(cfg: Any) -> Any:
         int(cfg.rerank_batch),
         str(cfg.openvino_latency_hint),
         str(cfg.openvino_cache_dir),
+        ordenar_comprimento,
     )
     with _OV_LOCK:
         if chave not in _OV_CACHE:
@@ -92,5 +94,6 @@ def obter_openvino_reranker_compartilhado(cfg: Any) -> Any:
                 batch_size=cfg.rerank_batch,
                 latency_hint=cfg.openvino_latency_hint,
                 cache_dir=cfg.openvino_cache_dir,
+                ordenar_por_comprimento=ordenar_comprimento,
             )
         return _OV_CACHE[chave]

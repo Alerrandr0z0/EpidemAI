@@ -31,6 +31,8 @@ from .contratos import ClienteLLMProtocol, RecuperadorDocumental
 from .geracao.contexto import (
     INSTRUCOES,
     INSTRUCOES_ANCORA,
+    INSTRUCOES_CONCISA,
+    ORCAMENTO_CARACTERES,
     SEM_RESPOSTA,
     build_context,
     sanitizar_saida_latex,
@@ -194,7 +196,7 @@ class RagPipeline:
             if not adquirido:
                 raise TimeoutError("tempo limite para acesso à recuperação RAG excedido")
             try:
-                if not getattr(
+                if hasattr(self._retriever, "carregar_embeddings") and not getattr(
                     self._retriever,
                     "embeddings_carregados",
                     getattr(self._retriever, "_V", None) is not None,
@@ -219,7 +221,16 @@ class RagPipeline:
         ordem = ("custo" if (self.cfg.expansao_consultas
                              and consulta_ancora(pergunta))
                  else "score")
-        contexto, blocos = build_context(hits, ordem=ordem)
+        limite_raw = getattr(self.cfg, "contexto_orcamento_chars", ORCAMENTO_CARACTERES)
+        limite = limite_raw if isinstance(limite_raw, int) and not isinstance(limite_raw, bool) else ORCAMENTO_CARACTERES
+        max_blocos_raw = getattr(self.cfg, "contexto_max_blocos", None)
+        max_blocos = max_blocos_raw if isinstance(max_blocos_raw, int) and not isinstance(max_blocos_raw, bool) else None
+        contexto, blocos = build_context(
+            hits,
+            limite_caracteres=limite,
+            ordem=ordem,
+            max_blocos=max_blocos,
+        )
         if trace is not None:
             trace.contexto = [b.chunk_id for b in blocos]
         return contexto, blocos
@@ -232,9 +243,14 @@ class RagPipeline:
         fica restrita às perguntas que usam um conceito fora do vocabulário do
         corpus, que é exatamente onde o modelo inventou justificativa na Q2.
         """
+        base = (
+            INSTRUCOES_CONCISA
+            if getattr(self.cfg, "llm_prompt_conciso", False)
+            else INSTRUCOES
+        )
         if self.cfg.expansao_consultas and consulta_ancora(pergunta):
-            return INSTRUCOES + INSTRUCOES_ANCORA
-        return INSTRUCOES
+            return base + INSTRUCOES_ANCORA
+        return base
 
     def warmup(self) -> dict:
         """Carrega o que hoje só entra no primeiro request (§62.28).
@@ -384,10 +400,20 @@ class RagPipeline:
             return
 
         pergunta_prompt = pergunta
-        mensagens = montar_mensagens(pergunta_prompt, contexto, historico,
-                                     self._instrucoes(pergunta),
-                                     midia=midia,
-                                     modo="documental")
+        n_hist_raw = getattr(self.cfg, "llm_n_historico", 6)
+        n_hist = n_hist_raw if isinstance(n_hist_raw, int) and not isinstance(n_hist_raw, bool) else 6
+        cpt_raw = getattr(self.cfg, "llm_chars_por_token", 3.4)
+        cpt = float(cpt_raw) if isinstance(cpt_raw, (int, float)) and not isinstance(cpt_raw, bool) else 3.4
+        mensagens = montar_mensagens(
+            pergunta_prompt,
+            contexto,
+            historico,
+            self._instrucoes(pergunta),
+            n_historico=n_hist,
+            midia=midia,
+            modo="documental",
+            chars_por_token=cpt,
+        )
         yield {"tipo": "inicio", "n_hits": len(hits), "fontes": fontes,
                "contexto_chars": len(contexto)}
 
@@ -447,10 +473,20 @@ class RagPipeline:
             return _payload_sem_resposta(hits)
 
         pergunta_prompt = pergunta
-        mensagens = montar_mensagens(pergunta_prompt, contexto, historico,
-                                     self._instrucoes(pergunta),
-                                     midia=midia,
-                                     modo="documental")
+        n_hist_raw = getattr(self.cfg, "llm_n_historico", 6)
+        n_hist = n_hist_raw if isinstance(n_hist_raw, int) and not isinstance(n_hist_raw, bool) else 6
+        cpt_raw = getattr(self.cfg, "llm_chars_por_token", 3.4)
+        cpt = float(cpt_raw) if isinstance(cpt_raw, (int, float)) and not isinstance(cpt_raw, bool) else 3.4
+        mensagens = montar_mensagens(
+            pergunta_prompt,
+            contexto,
+            historico,
+            self._instrucoes(pergunta),
+            n_historico=n_hist,
+            midia=midia,
+            modo="documental",
+            chars_por_token=cpt,
+        )
         resposta = sanitizar_saida_latex(self.llm.chat(mensagens))
         if eh_recusa(resposta):
             log.info("recusa convertida em SEM_RESPOSTA")

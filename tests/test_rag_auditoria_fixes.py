@@ -275,3 +275,97 @@ def test_paginas_offset_direto_usa_impresso_do_sumario_sem_global() -> None:
     )
     assert offset == 13
 
+
+def test_rerank_score_propagado_e_limiar_minimo_abstem(tmp_path: Path, monkeypatch) -> None:
+    import numpy as np
+    from epidemai.core.config import Settings
+    from epidemai.rag.contrato_indice import (
+        IndexIdentity,
+        calcular_corpus_hash,
+        gravar_identidade,
+        montar_contexto,
+    )
+    from epidemai.rag.recuperacao.retriever import Retriever
+
+    db_path = tmp_path / "idx.db"
+    db = sqlite3.connect(db_path)
+    db.execute(
+        "CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, capitulo TEXT, "
+        "secao TEXT, titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER, "
+        "n_palavras INTEGER, texto TEXT, pagina INTEGER)"
+    )
+    ctx = montar_contexto("guia-teste", ["Dengue", "DIAGNÓSTICO"], {})
+    texto = ctx + "\n\nDengue é uma arbovirose."
+    db.execute(
+        "INSERT INTO chunks VALUES (1,?,?,?,?,?,?,?,?,?,?)",
+        ("guia-teste", "Dengue", "1", "DIAGNÓSTICO", ctx, "Dengue é uma arbovirose.", 0, 10, texto, 1),
+    )
+    gravar_identidade(
+        db,
+        IndexIdentity(1, 1, "2026-11-02T00:00:00Z", calcular_corpus_hash([(1, texto)]), 1, None, None, None),
+    )
+    db.commit()
+    db.close()
+
+    cfg = Settings(
+        index_db=db_path,
+        rerank_enabled=True,
+        rerank_engine="openvino",
+        rerank_limiar_minimo=0.5,
+    )
+    r = Retriever(cfg, carregar_modelo=False)
+    r._V = np.ones((1, 4), dtype=np.float32)
+    r._ids = [1]
+    monkeypatch.setattr(r, "buscar_denso", lambda p, k: [1])
+    monkeypatch.setattr(r, "buscar_bm25", lambda p, k: [1])
+    monkeypatch.setattr(r, "_rerank_com_scores", lambda p, c, k: ([1], {1: -2.0}))
+    assert r.buscar("pergunta fora de escopo") == []
+
+    monkeypatch.setattr(r, "_rerank_com_scores", lambda p, c, k: ([1], {1: 1.5}))
+    hits = r.buscar("dengue")
+    assert len(hits) == 1
+    assert hits[0].rerank_score == 1.5
+    assert hits[0].como_dict()["rerank_score"] == 1.5
+    r.fechar()
+
+
+def test_build_context_max_blocos_limita_blocos_e_pula_residual() -> None:
+    from epidemai.rag.geracao.contexto import build_context
+    from epidemai.rag.recuperacao.retriever import SearchHit
+
+    hits = [
+        SearchHit(chunk_id=i, score=1.0, titulo=f"T{i}", contexto="c", corpo="texto " * 10, guia="G", capitulo="C", secao="S")
+        for i in range(1, 5)
+    ]
+    _, blocos = build_context(hits, limite_caracteres=5000, max_blocos=2)
+    assert len(blocos) == 2
+
+
+def test_recusa_aceita_markdown_e_preambulos_de_modelos_pequenos() -> None:
+    from epidemai.rag.geracao.recusa import eh_recusa
+
+    assert eh_recusa("**Não encontrei** essa informação nos trechos.") is True
+    assert eh_recusa("Desculpe, não há informações sobre isso.") is True
+    assert eh_recusa("Com base no contexto fornecido, não há detalhes suficientes.") is True
+    assert eh_recusa("Não há transmissão sustentada entre humanos [Fonte 1].") is False
+
+
+def test_config_e_pipeline_sub1b_parametrizacao() -> None:
+    from epidemai.core.config import Settings
+    from epidemai.rag.geracao.contexto import INSTRUCOES_CONCISA
+    from epidemai.rag.pipeline import RagPipeline
+
+    cfg = Settings(
+        llm_prompt_conciso=True,
+        contexto_max_blocos=3,
+        llm_temperature=0.0,
+        llm_top_k=20,
+        llm_top_p=0.85,
+        llm_chars_por_token=2.8,
+        llm_n_historico=2,
+    )
+    p = RagPipeline.__new__(RagPipeline)
+    p.cfg = cfg
+    assert p._instrucoes("o que é dengue?") == INSTRUCOES_CONCISA
+
+

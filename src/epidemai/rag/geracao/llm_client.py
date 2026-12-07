@@ -122,12 +122,12 @@ TOKENS_MIDIA_IMAGEM = 512
 CHARS_POR_TOKEN = 3.4
 
 
-def tokens_estimados(texto: str) -> int:
+def tokens_estimados(texto: str, chars_por_token: float = CHARS_POR_TOKEN) -> int:
     """Tokens por estimativa conservadora (para cima). Ver CHARS_POR_TOKEN."""
-    return int(len(texto) / CHARS_POR_TOKEN) + 1
+    return int(len(texto) / chars_por_token) + 1
 
 
-def tokens_do_prompt(mensagens: list[dict]) -> int:
+def tokens_do_prompt(mensagens: list[dict], chars_por_token: float = CHARS_POR_TOKEN) -> int:
     """Tokens estimados do prompt inteiro — o número que o corte usa.
 
     Content pode ser string (histórico e texto puro) ou lista de partes
@@ -148,11 +148,13 @@ def tokens_do_prompt(mensagens: list[dict]) -> int:
                     textos.append(parte.get("text") or "")
                 elif parte.get("type") == "image_url":
                     n_img += 1
-    return (tokens_estimados("\n".join(textos))
+    return (tokens_estimados("\n".join(textos), chars_por_token=chars_por_token)
             + n_img * TOKENS_MIDIA_IMAGEM)
 
 
-def _cortar_historico(mensagens: list[dict], limite: int) -> int:
+def _cortar_historico(
+    mensagens: list[dict], limite: int, chars_por_token: float = CHARS_POR_TOKEN
+) -> int:
     """Descarta o histórico mais ANTIGO até o prompt caber em `limite`.
 
     Corta em pares (usuário+assistente) quando o par está na frente, para não
@@ -161,7 +163,7 @@ def _cortar_historico(mensagens: list[dict], limite: int) -> int:
     definem a tarefa. Devolve quantas mensagens saíram.
     """
     cortadas = 0
-    while len(mensagens) > 2 and tokens_do_prompt(mensagens) > limite:
+    while len(mensagens) > 2 and tokens_do_prompt(mensagens, chars_por_token=chars_por_token) > limite:
         n = 2 if (len(mensagens) > 3 and mensagens[1]["role"] == "user"
                   and mensagens[2]["role"] == "assistant") else 1
         del mensagens[1:1 + n]
@@ -219,15 +221,20 @@ class LlmClient:
             timeout = min(timeout, deadline - time.monotonic())
             if timeout <= 0:
                 raise LlmIndisponivel("prazo total do LLM excedido")
+        payload: dict[str, Any] = {
+            "model": self.modelo,
+            "messages": mensagens,
+            "max_tokens": max_tokens,
+            "temperature": getattr(self.cfg, "llm_temperature", 0.1),
+            "stream": True,
+        }
+        if getattr(self.cfg, "llm_top_k", None) is not None:
+            payload["top_k"] = self.cfg.llm_top_k
+        if getattr(self.cfg, "llm_top_p", None) is not None:
+            payload["top_p"] = self.cfg.llm_top_p
         with httpx.stream(
             "POST", f"{self.cfg.llm_url}/chat/completions",
-            json={
-                "model": self.modelo,
-                "messages": mensagens,
-                "max_tokens": max_tokens,
-                "temperature": 0.1,
-                "stream": True,
-            },
+            json=payload,
             timeout=timeout,
         ) as r:
             if r.status_code != 200:
@@ -427,6 +434,7 @@ def montar_mensagens(pergunta: str, contexto: str, historico,
                      limite_prompt_tokens: int | None = LIMITE_PROMPT_TOKENS,
                      midia: dict | None = None,
                      modo: str = "documental",
+                     chars_por_token: float = CHARS_POR_TOKEN,
                      ) -> list[dict]:
     """Instruções + histórico recente + a pergunta com o contexto.
 
@@ -474,12 +482,13 @@ def montar_mensagens(pergunta: str, contexto: str, historico,
     else:
         msgs.append({"role": "user", "content": conteudo})
     if limite_prompt_tokens is not None:
-        cortadas = _cortar_historico(msgs, limite_prompt_tokens)
+        cortadas = _cortar_historico(msgs, limite_prompt_tokens, chars_por_token=chars_por_token)
         if cortadas:
             log.warning(
                 "histórico cortado: %d mensagem(ns) descartada(s) para o "
                 "prompt caber em %d tokens (estimativa %d, janela do servidor "
                 "%d) — ver llm_client.LIMITE_PROMPT_TOKENS",
-                cortadas, limite_prompt_tokens, tokens_do_prompt(msgs),
+                cortadas, limite_prompt_tokens,
+                tokens_do_prompt(msgs, chars_por_token=chars_por_token),
                 JANELA_SERVIDOR_TOKENS)
     return msgs

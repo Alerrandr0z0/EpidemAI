@@ -43,6 +43,14 @@ def _float(name: str, default: float) -> float:
     return float(v) if v else default
 
 
+def _int_ou_none(name: str) -> int | None:
+    v = os.environ.get(name)
+    if v is None:
+        return None
+    v = v.strip()
+    return int(v) if v else None
+
+
 def _float_ou_none(name: str) -> float | None:
     v = os.environ.get(name)
     if v is None:
@@ -155,6 +163,10 @@ class Settings:
         )
     )
     rerank_batch: int = _int("EPIDEMAI_RERANK_BATCH", 20)
+    rerank_ordenar_comprimento: bool = _bool("EPIDEMAI_RERANK_ORDENAR_COMPRIMENTO", True)
+    rerank_limiar_minimo: float | None = field(
+        default_factory=lambda: _float_ou_none("EPIDEMAI_RERANK_LIMIAR")
+    )
 
 
 
@@ -315,6 +327,16 @@ class Settings:
     # tokens). O único teto real é `max_num_tokens` no llm/config.json, do
     # lado do servidor. Ver llm_client.MAX_TOKENS_NOMINAL.
     llm_timeout: int = _int("EPIDEMAI_LLM_TIMEOUT", 600)
+    contexto_orcamento_chars: int = _int("EPIDEMAI_CONTEXTO_ORCAMENTO_CHARS", 4800)
+    contexto_max_blocos: int | None = field(
+        default_factory=lambda: _int_ou_none("EPIDEMAI_CONTEXTO_MAX_BLOCOS")
+    )
+    llm_chars_por_token: float = _float("EPIDEMAI_LLM_CHARS_POR_TOKEN", 3.4)
+    llm_n_historico: int = _int("EPIDEMAI_LLM_N_HISTORICO", 6)
+    llm_prompt_conciso: bool = _bool("EPIDEMAI_LLM_PROMPT_CONCISO", False)
+    llm_temperature: float = _float("EPIDEMAI_LLM_TEMPERATURE", 0.1)
+    llm_top_k: int | None = field(default_factory=lambda: _int_ou_none("EPIDEMAI_LLM_TOP_K"))
+    llm_top_p: float | None = field(default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_TOP_P"))
 
     # Aquecer o motor no BOOT, e não no primeiro request (§62.28). Medido: o
     # primeiro POST pagava 23,2 s de carga de embedding + cross-encoder e mais
@@ -359,6 +381,24 @@ class Settings:
             or not 0.0 <= self.nlu_limiar_confianca <= 1.0
         ):
             raise ValueError("nlu_limiar_confianca deve ser finito e estar em [0, 1]")
+        if self.contexto_orcamento_chars <= 0:
+            raise ValueError("contexto_orcamento_chars deve ser positivo")
+        if self.contexto_max_blocos is not None and self.contexto_max_blocos <= 0:
+            raise ValueError("contexto_max_blocos deve ser positivo")
+        if not math.isfinite(self.llm_chars_por_token) or self.llm_chars_por_token <= 0:
+            raise ValueError("llm_chars_por_token deve ser finito e positivo")
+        if self.llm_n_historico < 0:
+            raise ValueError("llm_n_historico não pode ser negativo")
+        if not math.isfinite(self.llm_temperature) or self.llm_temperature < 0:
+            raise ValueError("llm_temperature deve ser finito e não negativo")
+        if self.llm_top_k is not None and self.llm_top_k <= 0:
+            raise ValueError("llm_top_k deve ser positivo")
+        if self.llm_top_p is not None and (
+            not math.isfinite(self.llm_top_p) or not 0.0 < self.llm_top_p <= 1.0
+        ):
+            raise ValueError("llm_top_p deve estar em (0, 1]")
+        if self.rerank_limiar_minimo is not None and not math.isfinite(self.rerank_limiar_minimo):
+            raise ValueError("rerank_limiar_minimo deve ser finito")
 
 
     def garantir_dirs(self) -> None:

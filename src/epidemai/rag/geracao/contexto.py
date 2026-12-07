@@ -119,6 +119,7 @@ def build_context(hits: list[SearchHit],
                   modo: str = "pula",
                   ordem: str = "score",
                   min_sobra_residual: int = MIN_SOBRA_RESIDUAL,
+                  max_blocos: int | None = None,
                   ) -> tuple[str, list[ContextBlock]]:
     """Monta o bloco de contexto e devolve também os blocos individuais,
     para o backend poder exibir as fontes ao usuário.
@@ -163,6 +164,8 @@ def build_context(hits: list[SearchHit],
 
         candidatos = sorted(hits, key=lambda h: -(h.score / _custo(h)))
     for h in candidatos:
+        if max_blocos is not None and len(blocos) >= max_blocos:
+            break
         if h.score < SCORE_MINIMO:
             continue
         cit = formatar_citacao(h)
@@ -200,7 +203,12 @@ def build_context(hits: list[SearchHit],
     # primeiro pulado que oferecer pelo menos uma frase completa legível.
     # Não roda no `break` (legado) nem quando a sobra não paga um bloco.
     sobra = limite_caracteres - usados
-    if modo != "break" and pulados and sobra >= min_sobra_residual:
+    if (
+        modo != "break"
+        and pulados
+        and sobra >= min_sobra_residual
+        and (max_blocos is None or len(blocos) < max_blocos)
+    ):
         for h in pulados:
             cit = formatar_citacao(h)
             numero = len(blocos) + 1
@@ -266,6 +274,16 @@ def sanitizar_saida_latex(texto: str) -> str:
     t = re.sub(r"\$([^\$]+)\$", r"\1", t)
     t = t.replace("\\", "")
     return t
+
+INSTRUCOES_CONCISA = """Você é o assistente de vigilância epidemiológica do Brasil.
+Responda SEMPRE em português do Brasil, usando EXCLUSIVAMENTE os trechos fornecidos.
+
+REGRAS:
+- Nunca invente número, data, código ou agente etiológico.
+- Se a resposta não estiver nos trechos, diga claramente que não encontrou.
+- Cite as fontes usadas ao final usando [Fonte N].
+- Seja direto, objetivo e escreva em Markdown limpo.
+"""
 
 # Restrição extra só para perguntas que usam um conceito fora do vocabulário do
 # corpus (ver `retrieval.consulta_ancora`). O holdout não tem esses gatilhos e

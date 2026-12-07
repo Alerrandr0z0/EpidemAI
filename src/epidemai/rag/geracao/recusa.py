@@ -37,6 +37,14 @@ _PADROES = (
 )
 
 
+_PREFIXO_MD = re.compile(r"^[\s>*_#`\-]+")
+_PREAMBULO_RECUSA = re.compile(
+    r"^(?:(?:desculpe|infelizmente)[,.:!\s]+|"
+    r"(?:com\s+base\s+no|de\s+acordo\s+com\s+o|segundo\s+o)\s+contexto"
+    r"(?:\s+(?:fornecido|recuperado|disponivel|acima))?[,:\s]+)+",
+)
+
+
 def eh_recusa(texto: str) -> bool:
     """True quando a resposta é uma recusa explícita no começo do texto.
 
@@ -46,5 +54,6 @@ def eh_recusa(texto: str) -> bool:
     """
     if not texto:
         return False
-    alvo = sem_acento(texto).lstrip()[:240]
+    alvo = _PREFIXO_MD.sub("", sem_acento(texto).lstrip())
+    alvo = _PREAMBULO_RECUSA.sub("", alvo)[:240]
     return any(padrao.match(alvo) for padrao in _PADROES)
