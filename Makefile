@@ -182,7 +182,7 @@ type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	  src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py \
 	  src/epidemai/telemetria.py \
 	  src/epidemai/core/config.py src/epidemai/core/telemetria.py \
-	  src/epidemai/core/contratos.py src/epidemai/core/texto.py src/epidemai/nlu/contratos.py \
+	  src/epidemai/core/contratos.py src/epidemai/core/texto.py src/epidemai/core/vocab_trim.py src/epidemai/nlu/contratos.py \
 	  src/epidemai/rag/contratos.py src/epidemai/consultas/contratos.py \
 	  src/epidemai/aplicacao/contratos.py \
 	  src/epidemai/rag/contrato_indice.py src/epidemai/rag/recuperacao/compat.py \

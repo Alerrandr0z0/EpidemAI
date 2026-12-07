@@ -120,8 +120,11 @@ def exportar_embedder_openvino(
     destino: Path | str,
     *,
     max_length: int = 768,
+    trim_vocab: bool = False,
 ) -> Path:
     """Exporta um encoder HuggingFace com mean pooling + L2 para OpenVINO FP16."""
+    import hashlib
+    import json
     import openvino as ov
     import torch
     from transformers import AutoModel, AutoTokenizer
@@ -134,6 +137,32 @@ def exportar_embedder_openvino(
     tok.save_pretrained(str(out_dir))
     modelo = AutoModel.from_pretrained(modelo_id, local_files_only=True)
     modelo.eval()
+
+    info_trim: dict[str, Any] | None = None
+    if trim_vocab:
+        from epidemai.core.vocab_trim import podar_tokenizer_bpe_json
+
+        tj_orig = json.loads(tok._tokenizer.to_str())
+        res = podar_tokenizer_bpe_json(tj_orig)
+        (out_dir / "tokenizer.json").write_text(
+            json.dumps(res.tokenizer_json, ensure_ascii=False), encoding="utf-8"
+        )
+        orig_emb = modelo.embeddings.tok_embeddings
+        orig_w = orig_emb.weight.detach()
+        novo_emb = torch.nn.Embedding(
+            res.vocab_podado,
+            orig_w.shape[1],
+            padding_idx=orig_emb.padding_idx,
+        )
+        with torch.no_grad():
+            novo_emb.weight.copy_(orig_w[list(res.kept_old_ids)])
+        modelo.embeddings.tok_embeddings = novo_emb
+        info_trim = {
+            "modelo_id": modelo_id,
+            "vocab_original": res.vocab_original,
+            "vocab_podado": res.vocab_podado,
+            "taxa_poda_pct": round(100.0 * (1.0 - res.vocab_podado / res.vocab_original), 2),
+        }
 
     class _Pooler(torch.nn.Module):
         def __init__(self, enc: Any) -> None:
@@ -151,6 +180,14 @@ def exportar_embedder_openvino(
     dummy_mask = torch.ones((1, 32), dtype=torch.long)
     ov_model = ov.convert_model(_Pooler(modelo), example_input=(dummy_ids, dummy_mask))
     ov.save_model(ov_model, str(xml_path), compress_to_fp16=True)
+
+    if info_trim is not None:
+        bin_path = out_dir / "bekko_fp16.bin"
+        info_trim["bin_bytes"] = bin_path.stat().st_size
+        info_trim["bin_sha256"] = hashlib.sha256(bin_path.read_bytes()).hexdigest()
+        (out_dir / "manifesto_trim.json").write_text(
+            json.dumps(info_trim, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
     return xml_path
 
 

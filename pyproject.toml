@@ -97,6 +97,7 @@ module = [
     "epidemai.core.telemetria",
     "epidemai.core.contratos",
     "epidemai.core.texto",
+    "epidemai.core.vocab_trim",
     "epidemai.nlu.contratos",
     "epidemai.rag.contratos",
     "epidemai.rag.contrato_indice",

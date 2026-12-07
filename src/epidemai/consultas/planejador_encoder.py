@@ -107,6 +107,98 @@ class _PareadorBekkoLazy:
 log = logging.getLogger(__name__)
 
 
+def _carregar_gliner2_openvino_leve(
+    openvino_xml: Path | None,
+    *,
+    num_threads: int = 4,
+) -> Any | None:
+    """Carrega ``GLiNER2`` sem instanciar o encoder PyTorch (heads-only + OpenVINO)."""
+    if openvino_xml is None:
+        return None
+    xml_path = Path(openvino_xml)
+    ov_dir = xml_path.parent
+    heads_path = ov_dir / "gliner2_heads.safetensors"
+    cfg_path = ov_dir / "config.json"
+    enc_cfg_dir = ov_dir / "encoder_config"
+    tok_path = ov_dir / "tokenizer.json"
+    if not (
+        xml_path.is_file()
+        and heads_path.is_file()
+        and cfg_path.is_file()
+        and enc_cfg_dir.is_dir()
+        and tok_path.is_file()
+    ):
+        return None
+    try:
+        import json
+        import numpy as np
+        import openvino as ov
+        from safetensors import safe_open
+        import torch
+        from transformers import AutoConfig, PreTrainedTokenizerFast
+        from gliner2.inference.engine import GLiNER2
+        from gliner2.model import ExtractorConfig
+
+        cfg_json = json.loads(cfg_path.read_text(encoding="utf-8"))
+        enc_cfg = AutoConfig.from_pretrained(str(enc_cfg_dir), local_files_only=True)
+        ext_cfg = ExtractorConfig.from_dict(cfg_json)
+        tok_trim = PreTrainedTokenizerFast(
+            tokenizer_file=str(tok_path),
+            unk_token="[UNK]",
+            pad_token="[PAD]",
+            cls_token="[CLS]",
+            sep_token="[SEP]",
+            mask_token="[MASK]",
+        )
+        heads_sd: dict[str, Any] = {}
+        with safe_open(str(heads_path), framework="pt", device="cpu") as f:
+            for k in f.keys():
+                if not k.startswith("encoder."):
+                    heads_sd[k] = f.get_tensor(k)
+
+        with torch.device("meta"):
+            modelo = GLiNER2(ext_cfg, encoder_config=enc_cfg, tokenizer=tok_trim)
+        modelo.encoder = None
+        modelo.to_empty(device="cpu")
+        missing, _ = modelo.load_state_dict(heads_sd, strict=False)
+        faltantes_heads = [k for k in missing if not k.startswith("encoder.")]
+        if faltantes_heads:
+            raise RuntimeError(f"pesos de cabeça ausentes: {faltantes_heads[:5]}")
+
+        core = ov.Core()
+        compiled = core.compile_model(
+            str(xml_path),
+            "CPU",
+            {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": int(num_threads)},
+        )
+
+        class _OvEncoder(torch.nn.Module):
+            def __init__(self, comp: Any, cfg: Any) -> None:
+                super().__init__()
+                self._comp = comp
+                self.config = cfg
+
+            def forward(self, input_ids: Any = None, attention_mask: Any = None, **kwargs: Any) -> Any:
+                _ = kwargs
+                ids_np = input_ids.detach().cpu().numpy().astype(np.int64, copy=False)
+                mask_np = attention_mask.detach().cpu().numpy().astype(np.int64, copy=False)
+                out = self._comp([ids_np, mask_np])[0]
+                return SimpleNamespace(
+                    last_hidden_state=torch.from_numpy(np.asarray(out, dtype=np.float32))
+                )
+
+        modelo.encoder = _OvEncoder(compiled, enc_cfg)
+        modelo.eval()
+        return modelo
+    except Exception:  # noqa: BLE001
+        log.warning(
+            "Carga leve GLiNER2 OpenVINO indisponível (%s); usando fallback completo.",
+            openvino_xml,
+            exc_info=True,
+        )
+        return None
+
+
 def _tentar_ativar_openvino_gliner2(
     modelo: Any,
     openvino_xml: Path | None,
@@ -174,10 +266,17 @@ class _ExtratorGLiNER2Lazy:
         if self._modelo is None:
             if self._torch_threads > 0:
                 torch.set_num_threads(self._torch_threads)
-            self._modelo = GLiNER2.from_pretrained(self._modelo_id, local_files_only=True)
-            self.usando_openvino = _tentar_ativar_openvino_gliner2(
-                self._modelo, self._openvino_xml, num_threads=self._torch_threads
+            modelo_leve = _carregar_gliner2_openvino_leve(
+                self._openvino_xml, num_threads=self._torch_threads
             )
+            if modelo_leve is not None:
+                self._modelo = modelo_leve
+                self.usando_openvino = True
+            else:
+                self._modelo = GLiNER2.from_pretrained(self._modelo_id, local_files_only=True)
+                self.usando_openvino = _tentar_ativar_openvino_gliner2(
+                    self._modelo, self._openvino_xml, num_threads=self._torch_threads
+                )
         res = self._modelo.extract_entities(
             pergunta, rotulos, threshold=0.30, include_confidence=True, include_spans=True
         )
