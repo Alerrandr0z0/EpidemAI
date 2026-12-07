@@ -320,7 +320,7 @@ class Settings:
 
     # --- LLM (servido pelo backend, apenas o contrato importa aqui)
     llm_url: str = os.environ.get("EPIDEMAI_LLM_URL", "http://127.0.0.1:8081/v1")
-    llm_model: str = os.environ.get("EPIDEMAI_LLM_MODEL", "gemma-4-E2B-it.litertlm")
+    llm_model: str = os.environ.get("EPIDEMAI_LLM_MODEL", "Qwen3.5-0.8B-Q4_K_M.gguf")
     # `llm_max_tokens` foi REMOVIDO em 2026-10-17. Ele era lido por ninguém e
     # o valor 6144 sugeria um teto de geração que não existe: medido agora,
     # o LiteRT-LM ignora `max_tokens` no corpo do request (8 devolve 189
@@ -329,25 +329,25 @@ class Settings:
     llm_timeout: int = _int("EPIDEMAI_LLM_TIMEOUT", 600)
     contexto_orcamento_chars: int = _int("EPIDEMAI_CONTEXTO_ORCAMENTO_CHARS", 4800)
     contexto_max_blocos: int | None = field(
-        default_factory=lambda: _int_ou_none("EPIDEMAI_CONTEXTO_MAX_BLOCOS")
+        default_factory=lambda: _int_ou_none("EPIDEMAI_CONTEXTO_MAX_BLOCOS") or 4
     )
-    llm_chars_por_token: float = _float("EPIDEMAI_LLM_CHARS_POR_TOKEN", 3.4)
-    llm_n_historico: int = _int("EPIDEMAI_LLM_N_HISTORICO", 6)
+    llm_chars_por_token: float = _float("EPIDEMAI_LLM_CHARS_POR_TOKEN", 2.8)
+    llm_n_historico: int = _int("EPIDEMAI_LLM_N_HISTORICO", 2)
     llm_prompt_conciso: bool = _bool("EPIDEMAI_LLM_PROMPT_CONCISO", False)
     llm_temperature: float = _float("EPIDEMAI_LLM_TEMPERATURE", 0.1)
-    llm_top_k: int | None = field(default_factory=lambda: _int_ou_none("EPIDEMAI_LLM_TOP_K"))
-    llm_top_p: float | None = field(default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_TOP_P"))
+    llm_top_k: int | None = field(default_factory=lambda: _int_ou_none("EPIDEMAI_LLM_TOP_K") or 20)
+    llm_top_p: float | None = field(default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_TOP_P") or 0.8)
     llm_repeat_penalty: float | None = field(
-        default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_REPEAT_PENALTY")
+        default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_REPEAT_PENALTY") or 1.0
     )
     llm_presence_penalty: float | None = field(
-        default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_PRESENCE_PENALTY")
+        default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_PRESENCE_PENALTY") or 0.8
     )
     llm_enable_thinking: bool | None = field(
         default_factory=lambda: (
             _bool("EPIDEMAI_LLM_ENABLE_THINKING", False)
             if os.environ.get("EPIDEMAI_LLM_ENABLE_THINKING") is not None
-            else None
+            else False
         )
     )
 

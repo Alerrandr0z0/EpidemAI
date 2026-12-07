@@ -36,12 +36,8 @@ ESPERA_SERV ?= 90
 # O engine só carrega na 1ª inferência. AQUECER=0 pula o aquecimento.
 ESPERA_AQUECER ?= 300
 AQUECER        ?= 1
-LLM_MODELO     ?= gemma-4-E2B-it.litertlm
-# Perfis de tuning do server (um server por vez, nunca dois):
-#   LLM_CONFIG=llm/perfis/maki.json     make llm   (agente de código, 8k)
-#   LLM_CONFIG=llm/perfis/rag-leve.json make llm   (RAG puro, 4k, 4 threads)
-# O default é o config.json canônico (8k/8 threads), que o Docker COPYa.
-LLM_CONFIG     ?= llm/config.json
+LLM_MODELO     ?= Qwen3.5-0.8B-Q4_K_M.gguf
+LLM_GGUF       ?= $(HOME)/.local/share/epidemai/models/$(LLM_MODELO)
 
 # src para o pacote; experiments para os scripts de medição (não entram no wheel)
 export PYTHONPATH      := src:experiments
@@ -60,7 +56,7 @@ subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
 	@$(MAKE) --no-print-directory llm
 	@$(MAKE) --no-print-directory serve
 	@echo
-	@echo "  EpidemAI (:8002) e LiteRT-LM (:8081) no ar."
+	@echo "  EpidemAI (:8002) e llama-server (:8081) no ar."
 	@echo "  Diagnóstico:  make doctor"
 
 parar:  ## derruba o serviço e o LLM
@@ -72,7 +68,7 @@ reiniciar: parar  ## derruba e sobe de novo
 	@$(MAKE) --no-print-directory subir
 
 status:  ## mostra o que está no ar agora
-	@for p in "8081 LiteRT-LM" "8002 EpidemAI"; do \
+	@for p in "8081 llama-server" "8002 EpidemAI"; do \
 	  set -- $$p; \
 	  if ss -lnt 2>/dev/null | grep -q ":$$1 "; then echo "  ok     :$$1 $$2"; \
 	  else echo "  fora   :$$1 $$2"; fi; \
@@ -99,37 +95,34 @@ serve-parar:  ## derruba a API do RAG
 	echo "  EpidemAI parado"
 
 # ---------- modelo ----------
-llm:  ## sobe o LiteRT-LM (:8081), espera o /v1/models e aquece o engine
-	@echo "  LiteRT-LM: perfil em uso: $(LLM_CONFIG)"
+llm:  ## sobe o llama-server (:8081) com Qwen3.5-0.8B (5K, <1GB RAM), espera /v1/models e aquece
+	@echo "  llama-server: modelo em uso: $(LLM_GGUF)"
 	@if ss -lnt 2>/dev/null | grep -q ':8081'; then \
-	  echo "  LiteRT-LM já no ar (:8081) — não subi segundo"; \
+	  echo "  llama-server já no ar (:8081) — não subi segundo"; \
 	else \
-	  $(CPU) env GGML_VK_VISIBLE_DEVICES=-1 TMPDIR=$(HOME)/.litert-lm \
-	    nohup $(HOME)/.litert-lm/lrt/bin/litert-lm --config $(LLM_CONFIG) serve --port 8081 \
+	  $(CPU) nohup llama-server -m "$(LLM_GGUF)" --host 127.0.0.1 --port 8081 \
+	    --device none -ngl 0 --no-ui -c 5120 -b 512 -ub 128 \
+	    -t 4 -tb 8 -np 1 --reasoning-budget 0 \
+	    --cache-ram 0 --ctx-checkpoints 2 \
 	    > $(LOG_LLM) 2>&1 & \
-	  bash scripts/esperar.sh http://127.0.0.1:8081/v1/models $(ESPERA_LLM) LiteRT-LM \
+	  bash scripts/esperar.sh http://127.0.0.1:8081/v1/models $(ESPERA_LLM) llama-server \
 	    || { echo "  veja: tail -20 $(LOG_LLM)"; exit 1; }; \
 	fi
-	@# /v1/models NÃO prova que o modelo está carregado: o engine do
-	@# LiteRT-LM inicializa "upon the arrival of the first incoming inference
-	@# request" (docstring de get_or_initialize_server_engine). Sem este
-	@# aquecimento, a primeira pergunta do usuário paga a carga. Medido:
-	@# ~3 s com os pesos no page cache do SO; ~2 min com o cache frio.
 	@if [ "$(AQUECER)" = "1" ]; then \
-	  printf "  LiteRT-LM: aquecendo o engine (primeira inferência) "; \
+	  printf "  llama-server: aquecendo (primeira inferência) "; \
 	  t0=$$(date +%s); \
 	  if curl -s -f --max-time $(ESPERA_AQUECER) http://127.0.0.1:8081/v1/chat/completions \
 	       -H 'Content-Type: application/json' \
-	       -d '{"model":"$(LLM_MODELO)","messages":[{"role":"user","content":"ok"}],"max_tokens":1}' \
+	       -d '{"model":"$(LLM_MODELO)","messages":[{"role":"user","content":"ok"}],"max_tokens":1,"chat_template_kwargs":{"enable_thinking":false}}' \
 	       -o /dev/null; then \
 	    echo "pronto em $$(( $$(date +%s) - t0 ))s"; \
 	  else \
-	    echo "FALHOU em $$(( $$(date +%s) - t0 ))s — o engine não sobe"; exit 1; \
+	    echo "FALHOU em $$(( $$(date +%s) - t0 ))s — o servidor não respondeu"; exit 1; \
 	  fi; \
 	fi
 
 llm-parar:  ## derruba o servidor do LLM
-	@pids=$$(pgrep -f "litert-[l]m" 2>/dev/null; pgrep -f "wrapper_[l]itert" 2>/dev/null); \
+	@pids=$$(pgrep -f "llama-serve[r].*8081" 2>/dev/null; pgrep -f "litert-[l]m" 2>/dev/null; pgrep -f "wrapper_[l]itert" 2>/dev/null); \
 	for p in $$pids; do kill $$p 2>/dev/null; done; \
 	for p in $$pids; do \
 	  for i in $$(seq 1 40); do kill -0 $$p 2>/dev/null || break; sleep 0.5; done; \
