@@ -1,0 +1,115 @@
+"""Exporta e comprime para INT8 (MatMul + pós-Gather) os 3 encoders OpenVINO do stack."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+from typing import Any
+
+from safetensors.torch import save_file
+import torch
+
+from epidemai.core.openvino_runtime import comprimir_pesos_openvino_int8
+
+RAIZ = Path(__file__).resolve().parents[2]
+NORBERTO_SCRATCH_XML = Path(
+    "/home/alerrandro/.gemini/antigravity/brain/45857790-5911-48e2-ad7e-25de1a4a96ea"
+    "/scratch/norberto_v3_2_ov/norberto_encoder.xml"
+)
+
+
+def _sha256_arquivo(caminho: Path) -> str:
+    with caminho.open("rb") as fh:
+        return hashlib.file_digest(fh, "sha256").hexdigest()
+
+
+def _copiar_suporte(src_dir: Path, dst_dir: Path) -> None:
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for item in src_dir.iterdir():
+        if item.suffix in (".xml", ".bin"):
+            continue
+        dst = dst_dir / item.name
+        if item.is_dir():
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.copytree(item, dst)
+        else:
+            shutil.copy2(item, dst)
+
+
+def exportar_norberto_int8(
+    ckpt_path: Path = RAIZ / "data/models/nlu-caminho-b-v3_2/melhor_fp16.pt",
+    src_xml: Path = NORBERTO_SCRATCH_XML,
+    destino: Path = RAIZ / "data/models/nlu-caminho-b-v3_2/openvino_int8",
+) -> dict[str, Any]:
+    destino.mkdir(parents=True, exist_ok=True)
+    ckpt_sha = _sha256_arquivo(ckpt_path)
+    raw = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    heads_only = {k: v.contiguous() for k, v in raw["modelo"].items() if not k.startswith("encoder.")}
+    heads_path = destino / "norberto_heads.safetensors"
+    save_file(heads_only, str(heads_path))
+    heads_sha = _sha256_arquivo(heads_path)
+
+    meta = {
+        "checkpoint_sha256": ckpt_sha,
+        "heads_sha256": heads_sha,
+        "hidden_size": int(heads_only["bio.weight"].shape[1]),
+        "config": raw.get("config", {}),
+        "limiares": raw.get("limiares"),
+        "politica_seletiva": raw.get("politica_seletiva"),
+    }
+    (destino / "norberto_meta.json").write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    dst_xml = destino / "norberto_encoder_int8.xml"
+    stats = comprimir_pesos_openvino_int8(src_xml, dst_xml)
+    return {
+        "destino": str(destino),
+        "stats": stats,
+        "bin_mb": round(dst_xml.with_suffix(".bin").stat().st_size / (1024 * 1024), 2),
+        "heads_mb": round(heads_path.stat().st_size / (1024 * 1024), 2),
+    }
+
+
+def exportar_bekko_int8(
+    src_dir: Path = RAIZ / "data/models/bekko-ov-trimmed",
+    destino: Path = RAIZ / "data/models/bekko-ov-int8",
+) -> dict[str, Any]:
+    _copiar_suporte(src_dir, destino)
+    dst_xml = destino / "bekko_int8.xml"
+    stats = comprimir_pesos_openvino_int8(src_dir / "bekko_fp16.xml", dst_xml)
+    return {
+        "destino": str(destino),
+        "stats": stats,
+        "bin_mb": round(dst_xml.with_suffix(".bin").stat().st_size / (1024 * 1024), 2),
+    }
+
+
+def exportar_gliner2_int8(
+    src_dir: Path = RAIZ / "data/models/gliner2-ov-trimmed",
+    destino: Path = RAIZ / "data/models/gliner2-ov-int8",
+) -> dict[str, Any]:
+    _copiar_suporte(src_dir, destino)
+    dst_xml = destino / "gliner2_encoder_int8.xml"
+    stats = comprimir_pesos_openvino_int8(src_dir / "gliner2_encoder.xml", dst_xml)
+    return {
+        "destino": str(destino),
+        "stats": stats,
+        "bin_mb": round(dst_xml.with_suffix(".bin").stat().st_size / (1024 * 1024), 2),
+    }
+
+
+def main() -> int:
+    res = {
+        "norberto": exportar_norberto_int8(),
+        "bekko": exportar_bekko_int8(),
+        "gliner2": exportar_gliner2_int8(),
+    }
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

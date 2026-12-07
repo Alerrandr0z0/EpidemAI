@@ -1,8 +1,8 @@
 """Serviço offline: saída NLU não constitui autorização para executar SQL."""
 
-import gc
 import hashlib
 import io
+import json
 import logging
 import math
 import threading
@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
+
+from ..core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
 
 from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, decisoes_para_versao
 from .decodificacao_nlu import (
@@ -49,15 +51,38 @@ def _tentar_ativar_openvino(modelo: ModeloNLU, openvino_xml: Path | None) -> boo
     if openvino_xml is None or not Path(openvino_xml).is_file():
         return False
     try:
-        import openvino as ov
-
-        compiled = ov.Core().compile_model(str(openvino_xml), "CPU", {"PERFORMANCE_HINT": "LATENCY"})
+        compiled = obter_core_openvino().compile_model(
+            str(openvino_xml), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
+        )
     except Exception as exc:
         _LOGGER.warning("Falha ao ativar encoder OpenVINO (%s); mantendo PyTorch: %s", openvino_xml, exc)
         return False
     modelo.encoder = _EncoderOpenVINO(compiled)
-    gc.collect()
+    liberar_memoria_arena()
     return True
+
+
+def _sha256_arquivo(caminho: Path) -> str:
+    with Path(caminho).open("rb") as fh:
+        return hashlib.file_digest(fh, "sha256").hexdigest()
+
+
+def _resolver_limiares(limiares: LimiaresNLU | None, pesos_meta: dict) -> LimiaresNLU:
+    if limiares is not None:
+        return limiares
+    emb_lim = pesos_meta.get("limiares")
+    if isinstance(emb_lim, dict):
+        return LimiaresNLU(**emb_lim)
+    return LimiaresNLU(bio=.5, decisao=.5, dependencia=.5, margem_dependencia=.05)
+
+
+def _resolver_politica(politica: PoliticaSeletivaNLU | None, pesos_meta: dict) -> PoliticaSeletivaNLU:
+    if politica is not None:
+        return politica
+    emb_pol = pesos_meta.get("politica_seletiva")
+    if isinstance(emb_pol, dict):
+        return PoliticaSeletivaNLU(**emb_pol)
+    return PoliticaSeletivaNLU(limiar_confianca=.75, max_componentes_aceitos=4, acao_fallback="clarificar")
 
 
 def carregar_pesos_verificados(checkpoint: Path, sha256: str) -> dict:
@@ -143,37 +168,126 @@ class ServicoNLU:
         openvino_xml: Path | None = None,
     ):
         _validar_parametros_servico(timeout, revisao, config)
-        pesos = carregar_pesos_verificados(checkpoint, sha256_checkpoint)
-        versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
         from transformers import AutoConfig, AutoModel, AutoTokenizer
 
         offline = dict(local_files_only=True, revision=revisao, trust_remote_code=False)
         if cache is not None:
             offline["cache_dir"] = str(cache)
-        encoder_config = AutoConfig.from_pretrained(base, **offline)
-        encoder = AutoModel.from_config(encoder_config, trust_remote_code=False)
-        self._tokenizer = AutoTokenizer.from_pretrained(base, use_fast=True, **offline)
-        if not getattr(self._tokenizer, "is_fast", False):
-            raise ValueError("tokenizer fast com offsets é obrigatório")
-        estado = pesos["modelo"]
-        v5, v6, crf = _detectar_flags_arquitetura(config, estado)
-        self._modelo = ModeloNLU(
-            encoder, dimensao=encoder.config.hidden_size,
-            cabecas_v5=v5, cabecas_v6=v6, usar_crf=crf,
-            versao_contrato=versao_contrato,
-        )
-        self._modelo.load_state_dict({
-            k: v.float() if torch.is_floating_point(v) else v for k, v in estado.items()
-        }, strict=True)
-        self._modelo.eval()
+
         xml_cfg = config.get("openvino_encoder_xml")
         caminho_ov = openvino_xml or (Path(xml_cfg) if xml_cfg else None)
-        self._openvino_ativo = _tentar_ativar_openvino(self._modelo, caminho_ov)
+        carregado_leve = self._tentar_carregar_heads_openvino(
+            checkpoint=checkpoint,
+            base=base,
+            revisao=revisao,
+            config=config,
+            sha256_checkpoint=sha256_checkpoint,
+            offline=offline,
+            caminho_ov=caminho_ov,
+        )
+        if carregado_leve is not None:
+            pesos_meta = carregado_leve
+        else:
+            pesos = carregar_pesos_verificados(checkpoint, sha256_checkpoint)
+            validar_metadata_checkpoint(pesos, config, revisao)
+            encoder_config = AutoConfig.from_pretrained(base, **offline)
+            encoder = AutoModel.from_config(encoder_config, trust_remote_code=False)
+            self._tokenizer = AutoTokenizer.from_pretrained(base, use_fast=True, **offline)
+            if not getattr(self._tokenizer, "is_fast", False):
+                raise ValueError("tokenizer fast com offsets é obrigatório")
+            estado = pesos["modelo"]
+            v5, v6, crf = _detectar_flags_arquitetura(config, estado)
+            versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
+            self._modelo = ModeloNLU(
+                encoder, dimensao=encoder.config.hidden_size,
+                cabecas_v5=v5, cabecas_v6=v6, usar_crf=crf,
+                versao_contrato=versao_contrato,
+            )
+            self._modelo.load_state_dict({
+                k: v.float() if torch.is_floating_point(v) else v for k, v in estado.items()
+            }, strict=True)
+            self._modelo.eval()
+            self._openvino_ativo = _tentar_ativar_openvino(self._modelo, caminho_ov)
+            pesos_meta = pesos
+
         self._config = dict(config)
-        self._limiares = limiares or LimiaresNLU(bio=.5, decisao=.5, dependencia=.5, margem_dependencia=.05)
-        self._politica = politica or PoliticaSeletivaNLU(limiar_confianca=.75, max_componentes_aceitos=4, acao_fallback="clarificar")
+        self._limiares = _resolver_limiares(limiares, pesos_meta)
+        self._politica = _resolver_politica(politica, pesos_meta)
         self._lock = threading.Lock()
         self._timeout = timeout
+
+    def _tentar_carregar_heads_openvino(
+        self,
+        *,
+        checkpoint: Path,
+        base: str | Path,
+        revisao: str,
+        config: dict,
+        sha256_checkpoint: str,
+        offline: dict,
+        caminho_ov: Path | None,
+    ) -> dict | None:
+        if caminho_ov is None or not Path(caminho_ov).is_file():
+            return None
+        ov_dir = Path(caminho_ov).parent
+        heads_path = ov_dir / "norberto_heads.safetensors"
+        meta_path = ov_dir / "norberto_meta.json"
+        if not (heads_path.is_file() and meta_path.is_file()):
+            return None
+
+        if _sha256_arquivo(checkpoint) != sha256_checkpoint:
+            raise ValueError("SHA256 do checkpoint divergente")
+
+        try:
+            from safetensors.torch import load_file
+            from transformers import AutoTokenizer
+
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if meta.get("checkpoint_sha256") != sha256_checkpoint:
+                _LOGGER.warning("checkpoint_sha256 divergente em %s; usando carga completa.", meta_path)
+                return None
+            if _sha256_arquivo(heads_path) != meta.get("heads_sha256"):
+                _LOGGER.warning("heads_sha256 divergente em %s; usando carga completa.", heads_path)
+                return None
+
+            estado_heads = load_file(str(heads_path))
+            versao_contrato = validar_metadata_checkpoint(
+                {"modelo": estado_heads, "config": meta.get("config", {})},
+                config,
+                revisao,
+            )
+            tok = AutoTokenizer.from_pretrained(base, use_fast=True, **offline)
+            if not getattr(tok, "is_fast", False):
+                raise ValueError("tokenizer fast com offsets é obrigatório")
+
+            compiled = obter_core_openvino().compile_model(
+                str(caminho_ov), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
+            )
+            v5, v6, crf = _detectar_flags_arquitetura(config, estado_heads)
+            modelo = ModeloNLU(
+                _EncoderOpenVINO(compiled),
+                dimensao=int(meta["hidden_size"]),
+                cabecas_v5=v5,
+                cabecas_v6=v6,
+                usar_crf=crf,
+                versao_contrato=versao_contrato,
+            )
+            missing, _ = modelo.load_state_dict(
+                {k: v.float() if torch.is_floating_point(v) else v for k, v in estado_heads.items()},
+                strict=False,
+            )
+            faltantes_heads = [k for k in missing if not k.startswith("encoder.")]
+            if faltantes_heads:
+                raise RuntimeError(f"pesos de cabeça ausentes: {faltantes_heads[:5]}")
+            modelo.eval()
+            self._tokenizer = tok
+            self._modelo = modelo
+            self._openvino_ativo = True
+            liberar_memoria_arena()
+            return meta
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Carga heads-only NLU indisponível (%s); usando fallback completo: %s", caminho_ov, exc)
+            return None
 
     def predizer(self, pergunta: str, historico: list[str]) -> ResultadoNLU:
         entrada = EntradaNLU(pergunta=pergunta, historico=historico)

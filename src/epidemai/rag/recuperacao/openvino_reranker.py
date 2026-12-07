@@ -67,22 +67,29 @@ class OpenVinoReranker:
             return
         xml_file = self._localizar_xml()
         log.info("carregando modelo OpenVINO a partir de %s", xml_file)
-        import openvino as ov
         from transformers import AutoTokenizer
 
-        core = ov.Core()
-        props = {"INFERENCE_NUM_THREADS": str(self.threads)}
+        from ...core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
+
+        core = obter_core_openvino()
+        props: dict[str, str] = {"INFERENCE_NUM_THREADS": str(self.threads)}
         if self.latency_hint:
             props["PERFORMANCE_HINT"] = "LATENCY"
         if self.cache_dir is not None:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
-            core.set_property({"CACHE_DIR": str(self.cache_dir)})
-        core.set_property("CPU", props)
+            props["CACHE_DIR"] = str(self.cache_dir)
         model = core.read_model(str(xml_file))
-        self._compiled_model = core.compile_model(model, "CPU")
+        try:
+            self._compiled_model = core.compile_model(model, "CPU", props)
+        except TypeError:
+            if self.cache_dir is not None:
+                core.set_property({"CACHE_DIR": str(self.cache_dir)})
+            core.set_property("CPU", {k: v for k, v in props.items() if k != "CACHE_DIR"})
+            self._compiled_model = core.compile_model(model, "CPU")
 
         tok_dir = self.modelo_dir if (self.modelo_dir / "tokenizer.json").is_file() else self.tokenizer_id
         self._tokenizer = AutoTokenizer.from_pretrained(str(tok_dir))
+        liberar_memoria_arena()
 
     def predict(
         self,

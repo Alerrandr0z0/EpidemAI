@@ -34,7 +34,7 @@ class OpenVinoEmbedder:
     def _localizar_xml(self) -> Path:
         if not self.modelo_dir.is_dir():
             raise FileNotFoundError(f"diretório OpenVINO inexistente: {self.modelo_dir}")
-        for nome in ("bekko_fp16.xml", "openvino_model.xml"):
+        for nome in ("bekko_int8.xml", "bekko_fp16.xml", "openvino_model_int8.xml", "openvino_model.xml"):
             cand = self.modelo_dir / nome
             if cand.is_file():
                 return cand
@@ -49,8 +49,9 @@ class OpenVinoEmbedder:
         with self._lock:
             if self._compiled_model is not None and self._tokenizer is not None:
                 return
-            import openvino as ov
             from tokenizers import Tokenizer
+
+            from ...core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
 
             xml_path = self._localizar_xml()
             tok_path = self.modelo_dir / "tokenizer.json"
@@ -60,8 +61,9 @@ class OpenVinoEmbedder:
             tok = Tokenizer.from_file(str(tok_path))
             tok.enable_truncation(max_length=self.max_length)
             tok.enable_padding(pad_id=0, pad_token="[PAD]")
+            liberar_memoria_arena()
 
-            core = ov.Core()
+            core = obter_core_openvino()
             compiled = core.compile_model(
                 str(xml_path),
                 "CPU",
@@ -70,6 +72,7 @@ class OpenVinoEmbedder:
                     "INFERENCE_NUM_THREADS": self.threads,
                 },
             )
+            liberar_memoria_arena()
             self._tokenizer = tok
             self._compiled_model = compiled
 
@@ -121,6 +124,7 @@ def exportar_embedder_openvino(
     *,
     max_length: int = 768,
     trim_vocab: bool = False,
+    quantizar_int8: bool = False,
 ) -> Path:
     """Exporta um encoder HuggingFace com mean pooling + L2 para OpenVINO FP16."""
     import hashlib
@@ -181,8 +185,16 @@ def exportar_embedder_openvino(
     ov_model = ov.convert_model(_Pooler(modelo), example_input=(dummy_ids, dummy_mask))
     ov.save_model(ov_model, str(xml_path), compress_to_fp16=True)
 
+    if quantizar_int8:
+        from ...core.openvino_runtime import comprimir_pesos_openvino_int8
+
+        xml_int8 = out_dir / "bekko_int8.xml"
+        comprimir_pesos_openvino_int8(xml_path, xml_int8)
+        xml_path = xml_int8
+
     if info_trim is not None:
-        bin_path = out_dir / "bekko_fp16.bin"
+        bin_path = xml_path.with_suffix(".bin")
+        info_trim["quantizado_int8"] = bool(quantizar_int8)
         info_trim["bin_bytes"] = bin_path.stat().st_size
         info_trim["bin_sha256"] = hashlib.sha256(bin_path.read_bytes()).hexdigest()
         (out_dir / "manifesto_trim.json").write_text(

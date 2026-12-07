@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-import gc
 import hashlib
 import logging
 from pathlib import Path
@@ -132,7 +131,6 @@ def _carregar_gliner2_openvino_leve(
     try:
         import json
         import numpy as np
-        import openvino as ov
         from safetensors import safe_open
         import torch
         from transformers import AutoConfig, PreTrainedTokenizerFast
@@ -165,12 +163,15 @@ def _carregar_gliner2_openvino_leve(
         if faltantes_heads:
             raise RuntimeError(f"pesos de cabeça ausentes: {faltantes_heads[:5]}")
 
-        core = ov.Core()
+        from ..core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
+
+        core = obter_core_openvino()
         compiled = core.compile_model(
             str(xml_path),
             "CPU",
             {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": int(num_threads)},
         )
+        liberar_memoria_arena()
 
         class _OvEncoder(torch.nn.Module):
             def __init__(self, comp: Any, cfg: Any) -> None:
@@ -210,18 +211,20 @@ def _tentar_ativar_openvino_gliner2(
         return False
     try:
         import numpy as np
-        import openvino as ov
         import torch
+
+        from ..core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
 
         cfg_enc = modelo.encoder.config
         modelo.encoder = None
-        gc.collect()
-        core = ov.Core()
+        liberar_memoria_arena()
+        core = obter_core_openvino()
         compiled = core.compile_model(
             str(openvino_xml),
             "CPU",
             {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": int(num_threads)},
         )
+        liberar_memoria_arena()
 
         class _OvEncoder(torch.nn.Module):
             def __init__(self, comp: Any, cfg: Any) -> None:
