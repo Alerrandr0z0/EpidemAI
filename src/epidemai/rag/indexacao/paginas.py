@@ -36,7 +36,6 @@ from epidemai.rag.contrato_indice import (
 
 
 NUM_IMPRESSO = re.compile(r"^\s*(\d{2,4})\s*$")
-_cache_paginas: list[str] = []
 
 
 def norm(s: str) -> str:
@@ -55,7 +54,8 @@ def paginas_do_pdf(pdf: Path) -> tuple[list[str], dict[int, int]]:
     impressas: dict[int, int] = {}
     for i, p in enumerate(paginas, 1):
         linhas = [l.strip() for l in p.split("\n") if l.strip()]
-        for l in linhas:
+        bordas = linhas[-3:] + linhas[:3] if len(linhas) > 6 else linhas
+        for l in (*bordas, *linhas):
             m = NUM_IMPRESSO.match(l)
             if m:
                 impressas[i] = int(m.group(1))
@@ -71,13 +71,12 @@ def paginar(db: sqlite3.Connection, fontes: dict[str, tuple[Path, Path]]) -> dic
     markdown do cache usa o nome inteiro — reconstruir um a partir do outro
     dá FileNotFoundError.
     """
-    global _cache_paginas  # noqa: PLW0603
     resumo: dict[str, int] = {}
     for nome, (pdf, md) in fontes.items():
         if not pdf.exists() or not md.exists():
             resumo[nome] = -1
             continue
-        _cache_paginas, impressas = paginas_do_pdf(pdf)
+        paginas_texto, impressas = paginas_do_pdf(pdf)
         if not impressas:
             resumo[nome] = -1
             continue
@@ -90,7 +89,7 @@ def paginar(db: sqlite3.Connection, fontes: dict[str, tuple[Path, Path]]) -> dic
             for nome_item, pag_item in _itens_sumario(md.read_text(encoding="utf-8")):
                 tabela.setdefault(nome_item, pag_item)
 
-        offset = _offset_direto(impressas, tabela)
+        offset = _offset_direto(impressas, tabela, paginas_texto)
         if offset is None:
             resumo[nome] = -1
             continue
@@ -101,7 +100,7 @@ def paginar(db: sqlite3.Connection, fontes: dict[str, tuple[Path, Path]]) -> dic
             s = norm(corpo)[:120]
             if not s:
                 continue
-            idx = next((i for i, txt in enumerate(_cache_paginas, 1) if s in txt), None)
+            idx = next((i for i, txt in enumerate(paginas_texto, 1) if s in txt), None)
             if idx is None:
                 continue
             db.execute("UPDATE chunks SET pagina=? WHERE id=?",
@@ -128,10 +127,14 @@ def _itens_sumario(md: str):
             yield (celula, pag)
 
 
-def _offset_direto(impressas: dict[int, int], tabela: dict[str, int]) -> int | None:
+def _offset_direto(
+    impressas: dict[int, int],
+    tabela: dict[str, int],
+    paginas_texto: list[str],
+) -> int | None:
     """Vota o offset (impresso - índice) usando âncoras do sumário."""
-    votos: dict[int, int] = {}
-    paginas_texto = _cache_paginas
+    votos_sumario: dict[int, int] = {}
+    votos_rodape: dict[int, int] = {}
     for nome, impresso in tabela.items():
         alvo = norm(nome)
         if len(alvo) < 10:
@@ -139,10 +142,13 @@ def _offset_direto(impressas: dict[int, int], tabela: dict[str, int]) -> int | N
         for i, txt in enumerate(paginas_texto, 1):
             if txt.count(alvo) != 1:      # corpo do capítulo, não o sumário
                 continue
+            off_sum = impresso - i
+            votos_sumario[off_sum] = votos_sumario.get(off_sum, 0) + 1
             if i in impressas:
-                off = impressas[i] - i
-                votos[off] = votos.get(off, 0) + 1
-                break
+                off_rod = impressas[i] - i
+                votos_rodape[off_rod] = votos_rodape.get(off_rod, 0) + 1
+            break
+    votos = votos_sumario or votos_rodape
     if not votos:
         return None
     return max(votos.items(), key=lambda kv: kv[1])[0]

@@ -87,9 +87,13 @@ def log(msg: str) -> None:
 
 
 def ram_livre_mb() -> int:
-    for l in open("/proc/meminfo"):
-        if l.startswith("MemAvailable"):
-            return int(l.split()[1]) // 1024
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as arq:
+            for linha in arq:
+                if linha.startswith("MemAvailable"):
+                    return int(linha.split()[1]) // 1024
+    except OSError:
+        pass
     return -1
 
 
@@ -197,8 +201,14 @@ def fatiar(t: str) -> list[str]:
     contado da mesma forma que o gate.
     """
     unidades: list[str] = []
-    for linha in t.split("\n"):
-        unidades.extend(p for p in re.split(r"(?<=\|)\s*", linha) if p.strip())
+    linhas = t.split("\n")
+    for idx_linha, linha in enumerate(linhas):
+        partes_linha = [p for p in re.split(r"(?<=\|)\s*", linha) if p.strip()]
+        if not partes_linha:
+            continue
+        if idx_linha < len(linhas) - 1:
+            partes_linha[-1] = partes_linha[-1] + "\n"
+        unidades.extend(partes_linha)
 
     partes: list[str] = []
     atual: list[str] = []
@@ -297,12 +307,6 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
         CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, capitulo TEXT,
             secao TEXT, titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER,
             n_palavras INTEGER, texto TEXT, pagina INTEGER);
-        -- LEGADO: o FTS5 não é mais lido em runtime desde o §25 (o BM25 real
-        -- vive em lexical.py, em cima da tabela `chunks`). Mantido porque
-        -- reindexar custa ~1 h de docling; sai quando o índice for refeito.
-        CREATE VIRTUAL TABLE fts USING fts5(titulo,contexto,corpo,guide,capitulo,
-            content='chunks', content_rowid='id',
-            tokenize="unicode61 remove_diacritics 2");
     """)
     front_matter = 0
     log("  indexando:")
@@ -325,14 +329,11 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
             ctx = montar_contexto(nome, trilha)
             for j, jan in enumerate(fatiar(corpo)):
                 texto = f"{ctx}\n\n{jan}"
-                cur = db.execute(
+                db.execute(
                     "INSERT INTO chunks (guide,capitulo,secao,titulo,contexto,corpo,"
                     "janela,n_palavras,texto) VALUES (?,?,?,?,?,?,?,?,?)",
                     (nome, capitulo, ".".join(map(str, range(1, nivel))) or "0",
                      tit, ctx, jan, j, contar_palavras(texto), texto))
-                db.execute("INSERT INTO fts (rowid,titulo,contexto,corpo,guide,capitulo)"
-                           " VALUES (?,?,?,?,?,?)",
-                           (cur.lastrowid, tit, ctx, jan, nome, capitulo))
                 aceitos += 1
         log(f"    {nome[:48]:50} {aceitos:5} chunks")
     db.commit()
@@ -341,9 +342,6 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
     paginas = paginar(db, {md.stem[:40]: (docs / (md.stem + ".pdf"), md) for md in mds})
     for g, n in paginas.items():
         log(f"    {g[:48]:50} {n:5} chunks com página")
-    dest = db_path.parent / "ficha.json"
-    dest.write_text(json.dumps(FICHAS, ensure_ascii=False, indent=1), encoding="utf-8")
-    log(f"  ficha catalográfica -> {dest.name}")
 
     db.commit()
     rows = list(db.execute("SELECT id, texto FROM chunks ORDER BY id"))
@@ -414,6 +412,8 @@ def construir_candidato(docs: Path, candidato: Path, *,
         if not _construir_indice(docs, candidato):
             raise IndexIncompativel("construção ou gate do candidato falhou")
         identity = validar_candidato(candidato)
+        ficha_dest = candidato.parent / "ficha.json"
+        ficha_dest.write_text(json.dumps(FICHAS, ensure_ascii=False, indent=1), encoding="utf-8")
         if precomputar_embeddings:
             from dataclasses import replace
             from epidemai.rag.recuperacao.retriever import Retriever
@@ -421,8 +421,11 @@ def construir_candidato(docs: Path, candidato: Path, *,
             r = Retriever(replace(settings, index_db=candidato), carregar_modelo=False)
             try:
                 r.carregar_embeddings()
-                model_config = getattr(r._emb_model, "_model_config", None)
-                revisao = getattr(model_config, "_commit_hash", None) or "unknown"
+                if hasattr(r, "revisao_embedding"):
+                    revisao = r.revisao_embedding()
+                else:
+                    model_config = getattr(r._emb_model, "_model_config", None)
+                    revisao = getattr(model_config, "_commit_hash", None) or "unknown"
             finally:
                 r.fechar()
             with sqlite3.connect(candidato) as db:

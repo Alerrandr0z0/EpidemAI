@@ -224,3 +224,54 @@ def test_deepsearch_empacotar_contabiliza_separador_e_sanitiza() -> None:
     contexto, blocos = empacotar([0, 1], textos, pags, orcamento=50)
     assert len(blocos) == 1
     assert len(contexto) <= 50
+
+
+def test_indexar_fatiar_preserva_quebras_de_linha_e_nao_cola_palavras() -> None:
+    from epidemai.rag.indexacao.indexar import fatiar
+
+    texto = "Primeira linha termina aqui.\nSegunda linha começa aqui.\n| A | B |"
+    partes = fatiar(texto)
+    assert len(partes) == 1
+    assert "aqui.\nSegunda" in partes[0]
+    assert "aqui.\n|" in partes[0]
+
+
+def test_indexar_construir_falho_nao_escreve_ficha_json(tmp_path: Path, monkeypatch) -> None:
+    from epidemai.rag.indexacao import indexar
+
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "Guia teste.pdf").touch()
+    md = tmp_path / "guia-teste.md"
+    md.write_text("markdown", encoding="utf-8")
+    monkeypatch.setattr(indexar, "converter_com_docling", lambda *_: [md])
+    monkeypatch.setattr(indexar, "parse_markdown", lambda _: [])
+    monkeypatch.setattr(indexar, "paginar", lambda *_: {})
+
+    destino_dir = tmp_path / "out"
+    destino_dir.mkdir()
+    candidato = destino_dir / "candidato.db"
+
+    try:
+        indexar.construir_candidato(docs, candidato)
+    except ValueError:
+        pass
+    assert not (destino_dir / "ficha.json").exists()
+
+
+def test_paginas_offset_direto_usa_impresso_do_sumario_sem_global() -> None:
+    from epidemai.rag.indexacao import paginas
+
+    assert not hasattr(paginas, "_cache_paginas")
+    paginas_texto = [
+        paginas.norm("Sumário"),
+        paginas.norm("Capítulo Dengue Epidemiologia"),
+    ]
+    # Mesmo com ruído em impressas[2]=2024, o sumário declara página 15 -> offset 13.
+    offset = paginas._offset_direto(
+        {2: 2024},
+        {"Capítulo Dengue Epidemiologia": 15},
+        paginas_texto,
+    )
+    assert offset == 13
+
