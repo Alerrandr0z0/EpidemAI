@@ -92,7 +92,15 @@ class OpenVinoReranker:
 
             tok = Tokenizer.from_file(str(tok_json))
             tok.enable_truncation(max_length=self.max_length)
-            tok.enable_padding(pad_id=0, pad_token="<pad>")
+            pad_token = "<pad>"
+            pad_id = 0
+            for cand in ("<pad>", "[PAD]"):
+                cid = tok.token_to_id(cand)
+                if cid is not None:
+                    pad_token = cand
+                    pad_id = int(cid)
+                    break
+            tok.enable_padding(pad_id=pad_id, pad_token=pad_token)
             self._rust_tokenizer = tok
             self._tokenizer = None
         else:

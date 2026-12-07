@@ -45,23 +45,38 @@ def _atualizar_post_processor(tj: dict[str, Any], old_to_new: dict[int, int]) ->
     pp = tj.get("post_processor")
     if not isinstance(pp, dict):
         return
-    sp_map = pp.get("special_tokens")
-    if not isinstance(sp_map, dict):
-        return
-    for sp in sp_map.values():
-        if isinstance(sp, dict) and isinstance(sp.get("ids"), list):
-            sp["ids"] = [old_to_new[i] for i in sp["ids"] if i in old_to_new]
+    _atualizar_proc_item(pp, old_to_new)
+    if isinstance(pp.get("processors"), list):
+        for sub in pp["processors"]:
+            if isinstance(sub, dict):
+                _atualizar_proc_item(sub, old_to_new)
+
+
+def _atualizar_proc_item(proc: dict[str, Any], old_to_new: dict[int, int]) -> None:
+    sp_map = proc.get("special_tokens")
+    if isinstance(sp_map, dict):
+        for sp in sp_map.values():
+            if isinstance(sp, dict) and isinstance(sp.get("ids"), list):
+                sp["ids"] = [old_to_new[i] for i in sp["ids"] if i in old_to_new]
+    for chave in ("sep", "cls"):
+        val = proc.get(chave)
+        if isinstance(val, list) and len(val) == 2 and isinstance(val[1], int) and val[1] in old_to_new:
+            proc[chave] = [val[0], old_to_new[val[1]]]
 
 
 def podar_tokenizer_unigram_json(
     tokenizer_json: dict[str, Any],
     *,
     ids_obrigatorios: Iterable[int] = (),
+    vocab_alvo: int | None = None,
+    frequencias: dict[int, int] | None = None,
 ) -> ResultadoPodaVocab:
     """Poda um ``tokenizer.json`` Unigram mantendo charset PT/EN e todos tokens especiais."""
     model = tokenizer_json.get("model")
     if not isinstance(model, dict) or model.get("type") != "Unigram":
         raise ValueError("tokenizer_json não é do tipo Unigram")
+    if vocab_alvo is not None and vocab_alvo <= 0:
+        raise ValueError("vocab_alvo deve ser positivo")
 
     vocab_list: list[Any] = model["vocab"]
     added_list: list[dict[str, Any]] = tokenizer_json.get("added_tokens", [])
@@ -76,9 +91,30 @@ def podar_tokenizer_unigram_json(
         tid = int(t["id"])
         if 0 <= tid < n_base:
             keep_base.add(tid)
-    for idx, entry in enumerate(vocab_list):
-        piece = str(entry[0])
-        if _eh_byte_fallback(piece) or eh_token_charset_pt_en(piece):
+
+    if vocab_alvo is None:
+        for idx, entry in enumerate(vocab_list):
+            piece = str(entry[0])
+            if _eh_byte_fallback(piece) or eh_token_charset_pt_en(piece):
+                keep_base.add(idx)
+    else:
+        freq = frequencias or {}
+        candidatos: list[tuple[tuple[bool, int, float], int]] = []
+        for idx, entry in enumerate(vocab_list):
+            if idx in keep_base:
+                continue
+            piece = str(entry[0])
+            limpo = piece.replace("▁", "")
+            if _eh_byte_fallback(piece) or (len(limpo) <= 1 and eh_token_charset_pt_en(piece)):
+                keep_base.add(idx)
+            elif eh_token_charset_pt_en(piece) or freq.get(idx, 0) > 0:
+                f_val = int(freq.get(idx, 0))
+                score = float(entry[1]) if len(entry) > 1 else 0.0
+                candidatos.append(((f_val > 0, f_val, score), idx))
+        n_extra = sum(1 for t in added_list if int(t["id"]) >= n_base)
+        orcamento_base = max(len(keep_base), vocab_alvo - n_extra)
+        candidatos.sort(key=lambda item: item[0], reverse=True)
+        for _, idx in candidatos[: max(0, orcamento_base - len(keep_base))]:
             keep_base.add(idx)
 
     base_sorted = sorted(keep_base)
@@ -135,11 +171,15 @@ def podar_tokenizer_bpe_json(
     tokenizer_json: dict[str, Any],
     *,
     ids_obrigatorios: Iterable[int] = (),
+    vocab_alvo: int | None = None,
+    frequencias: dict[int, int] | None = None,
 ) -> ResultadoPodaVocab:
     """Poda um ``tokenizer.json`` BPE preservando fecho transitivo de ``merges``."""
     model = tokenizer_json.get("model")
     if not isinstance(model, dict) or model.get("type") != "BPE":
         raise ValueError("tokenizer_json não é do tipo BPE")
+    if vocab_alvo is not None and vocab_alvo <= 0:
+        raise ValueError("vocab_alvo deve ser positivo")
 
     vocab: dict[str, int] = model["vocab"]
     merges: list[Any] = model.get("merges", [])
@@ -148,14 +188,36 @@ def podar_tokenizer_bpe_json(
 
     obrig_set = {int(i) for i in ids_obrigatorios}
     added_ids = {int(t["id"]) for t in added_list}
-    kept_strs: set[str] = {
-        s
-        for s, i in vocab.items()
-        if int(i) in obrig_set
-        or int(i) in added_ids
-        or _eh_byte_fallback(s)
-        or eh_token_charset_pt_en(s)
-    }
+    if vocab_alvo is None:
+        kept_strs: set[str] = {
+            s
+            for s, i in vocab.items()
+            if int(i) in obrig_set
+            or int(i) in added_ids
+            or _eh_byte_fallback(s)
+            or eh_token_charset_pt_en(s)
+        }
+    else:
+        freq = frequencias or {}
+        kept_strs = {
+            s
+            for s, i in vocab.items()
+            if int(i) in obrig_set
+            or int(i) in added_ids
+            or _eh_byte_fallback(s)
+            or (
+                len(s.replace("▁", "").replace("Ġ", "").replace("Ċ", "")) <= 1
+                and eh_token_charset_pt_en(s)
+            )
+        }
+        obs = sorted(
+            ((int(freq.get(int(i), 0)), s) for s, i in vocab.items() if s not in kept_strs and freq.get(int(i), 0) > 0),
+            key=lambda item: (-item[0], vocab[item[1]]),
+        )
+        for _, s in obs:
+            if len(kept_strs) >= vocab_alvo:
+                break
+            kept_strs.add(s)
 
     pares_merge: list[tuple[str, str, Any]] = []
     for m in merges:
@@ -165,17 +227,30 @@ def podar_tokenizer_bpe_json(
             a, b = m.split(" ", 1)
             pares_merge.append((a, b, m))
 
-    mudou = True
-    while mudou:
-        mudou = False
-        for a, b, _ in pares_merge:
-            if (a + b) in kept_strs:
-                if a not in kept_strs:
-                    kept_strs.add(a)
-                    mudou = True
-                if b not in kept_strs:
-                    kept_strs.add(b)
-                    mudou = True
+    if vocab_alvo is None or len(kept_strs) < vocab_alvo:
+        mudou = True
+        while mudou:
+            mudou = False
+            for a, b, _ in pares_merge:
+                if (a + b) in kept_strs:
+                    if a not in kept_strs:
+                        kept_strs.add(a)
+                        mudou = True
+                    if b not in kept_strs:
+                        kept_strs.add(b)
+                        mudou = True
+                    if vocab_alvo is not None and len(kept_strs) >= vocab_alvo:
+                        mudou = False
+                        break
+
+    if vocab_alvo is not None and len(kept_strs) < vocab_alvo:
+        restantes = sorted(
+            (int(i), s)
+            for s, i in vocab.items()
+            if s not in kept_strs and eh_token_charset_pt_en(s)
+        )
+        for _, s in restantes[: vocab_alvo - len(kept_strs)]:
+            kept_strs.add(s)
 
     kept_old_ids = tuple(sorted(int(vocab[s]) for s in kept_strs if s in vocab))
     old_to_new = {old_id: new_id for new_id, old_id in enumerate(kept_old_ids)}
