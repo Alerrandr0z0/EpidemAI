@@ -111,6 +111,9 @@ class Settings:
     # --- modelos
     embedding_model: str = os.environ.get(
         "EPIDEMAI_EMBEDDING", "hotchpotch/bekko-embedding-v1-a25m")
+    embedding_openvino_dir: Path | None = field(
+        default_factory=lambda: _path_ou_none("EPIDEMAI_EMBEDDING_OPENVINO_DIR", "")
+    )
     # Cross-encoder: mMiniLM-L6-v2-PT-v2 (Unicamp, reranker do mMARCO-PT v2,
     # tradução Google) — substitui o mMiniLM multilíngue. Medido no corpus em
     # data/sweep/hibrido_fronteira.json (19 perguntas, pool denso-20):

@@ -1,0 +1,157 @@
+"""Wrapper OpenVINO CPU zero-torch para modelos de embeddings (ex.: Bekko)."""
+from __future__ import annotations
+
+from collections.abc import Sequence
+import logging
+from pathlib import Path
+import threading
+from typing import Any
+
+import numpy as np
+
+log = logging.getLogger(__name__)
+
+
+class OpenVinoEmbedder:
+    """Executor de embeddings via OpenVINO + ``tokenizers`` sem importar ``torch``."""
+
+    def __init__(
+        self,
+        modelo_dir: Path | str,
+        *,
+        max_length: int = 768,
+        threads: int = 4,
+        batch_size: int = 32,
+    ) -> None:
+        self.modelo_dir = Path(modelo_dir)
+        self.max_length = int(max_length)
+        self.threads = int(threads)
+        self.batch_size = int(batch_size)
+        self._lock = threading.Lock()
+        self._compiled_model: Any = None
+        self._tokenizer: Any = None
+
+    def _localizar_xml(self) -> Path:
+        if not self.modelo_dir.is_dir():
+            raise FileNotFoundError(f"diretório OpenVINO inexistente: {self.modelo_dir}")
+        for nome in ("bekko_fp16.xml", "openvino_model.xml"):
+            cand = self.modelo_dir / nome
+            if cand.is_file():
+                return cand
+        candidatos = sorted(self.modelo_dir.glob("*.xml"))
+        if not candidatos:
+            raise FileNotFoundError(f"nenhum .xml OpenVINO em {self.modelo_dir}")
+        return candidatos[0]
+
+    def _carregar(self) -> None:
+        if self._compiled_model is not None and self._tokenizer is not None:
+            return
+        with self._lock:
+            if self._compiled_model is not None and self._tokenizer is not None:
+                return
+            import openvino as ov
+            from tokenizers import Tokenizer
+
+            xml_path = self._localizar_xml()
+            tok_path = self.modelo_dir / "tokenizer.json"
+            if not tok_path.is_file():
+                raise FileNotFoundError(f"tokenizer.json ausente em {self.modelo_dir}")
+
+            tok = Tokenizer.from_file(str(tok_path))
+            tok.enable_truncation(max_length=self.max_length)
+            tok.enable_padding(pad_id=0, pad_token="[PAD]")
+
+            core = ov.Core()
+            compiled = core.compile_model(
+                str(xml_path),
+                "CPU",
+                {
+                    "PERFORMANCE_HINT": "LATENCY",
+                    "INFERENCE_NUM_THREADS": self.threads,
+                },
+            )
+            self._tokenizer = tok
+            self._compiled_model = compiled
+
+    def status(self) -> dict[str, object]:
+        return {
+            "engine": "openvino",
+            "model_dir": str(self.modelo_dir),
+            "max_length": self.max_length,
+            "threads": self.threads,
+            "batch_size": self.batch_size,
+            "loaded": self._compiled_model is not None,
+        }
+
+    def encode(
+        self,
+        sentences: str | Sequence[str],
+        *,
+        batch_size: int | None = None,
+        normalize_embeddings: bool = True,
+        show_progress_bar: bool = False,
+    ) -> np.ndarray:
+        """Codifica textos em matriz ``float32`` compatível com ``SentenceTransformer.encode``."""
+        _ = show_progress_bar
+        unico = isinstance(sentences, str)
+        textos = [sentences] if unico else list(sentences)
+        if not textos:
+            return np.empty((0, 0), dtype=np.float32)
+
+        self._carregar()
+        bs = max(1, int(batch_size or self.batch_size))
+        blocos: list[np.ndarray] = []
+        for i in range(0, len(textos), bs):
+            lote = textos[i : i + bs]
+            encs = self._tokenizer.encode_batch(lote)
+            ids = np.asarray([e.ids for e in encs], dtype=np.int64)
+            mask = np.asarray([e.attention_mask for e in encs], dtype=np.int64)
+            out = np.asarray(self._compiled_model([ids, mask])[0], dtype=np.float32)
+            if normalize_embeddings and out.size:
+                normas = np.linalg.norm(out, axis=-1, keepdims=True)
+                out = out / np.maximum(normas, 1e-12)
+            blocos.append(out)
+        mat = np.concatenate(blocos, axis=0) if len(blocos) > 1 else blocos[0]
+        return mat[0] if unico else mat
+
+
+def exportar_embedder_openvino(
+    modelo_id: str,
+    destino: Path | str,
+    *,
+    max_length: int = 768,
+) -> Path:
+    """Exporta um encoder HuggingFace com mean pooling + L2 para OpenVINO FP16."""
+    import openvino as ov
+    import torch
+    from transformers import AutoModel, AutoTokenizer
+
+    out_dir = Path(destino)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    xml_path = out_dir / "bekko_fp16.xml"
+
+    tok = AutoTokenizer.from_pretrained(modelo_id, local_files_only=True)
+    tok.save_pretrained(str(out_dir))
+    modelo = AutoModel.from_pretrained(modelo_id, local_files_only=True)
+    modelo.eval()
+
+    class _Pooler(torch.nn.Module):
+        def __init__(self, enc: Any) -> None:
+            super().__init__()
+            self.enc = enc
+
+        def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+            h = self.enc(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
+            mask = attention_mask.unsqueeze(-1).to(h.dtype)
+            pooled = (h * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1e-9)
+            return torch.nn.functional.normalize(pooled, p=2, dim=-1)
+
+    _ = max_length
+    dummy_ids = torch.ones((1, 32), dtype=torch.long)
+    dummy_mask = torch.ones((1, 32), dtype=torch.long)
+    ov_model = ov.convert_model(_Pooler(modelo), example_input=(dummy_ids, dummy_mask))
+    ov.save_model(ov_model, str(xml_path), compress_to_fp16=True)
+    return xml_path
+
+
+__all__ = ["OpenVinoEmbedder", "exportar_embedder_openvino"]

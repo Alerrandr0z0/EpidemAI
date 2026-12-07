@@ -292,10 +292,30 @@ class Retriever:
         return self._V is not None
 
     def obter_modelo_embedding(self):
-        """Retorna o ``SentenceTransformer`` compartilhável entre subsistemas."""
-        from sentence_transformers import SentenceTransformer
-
+        """Retorna o executor de embeddings compartilhável (OpenVINO zero-torch ou SentenceTransformer)."""
         if self._emb_model is None:
+            ov_dir = getattr(self.cfg, "embedding_openvino_dir", None)
+            if ov_dir is not None and Path(ov_dir).is_dir() and (Path(ov_dir) / "tokenizer.json").is_file():
+                try:
+                    from .openvino_embedder import OpenVinoEmbedder
+
+                    embedder = OpenVinoEmbedder(
+                        ov_dir,
+                        max_length=self.cfg.embed_max_length or 768,
+                        threads=self.cfg.torch_threads,
+                        batch_size=self.cfg.embed_batch,
+                    )
+                    embedder._localizar_xml()
+                    self._emb_model = embedder
+                    return self._emb_model
+                except Exception:  # noqa: BLE001
+                    log.warning(
+                        "OpenVinoEmbedder indisponível em %s; usando SentenceTransformer.",
+                        ov_dir,
+                        exc_info=True,
+                    )
+            from sentence_transformers import SentenceTransformer
+
             self._emb_model = SentenceTransformer(self.cfg.embedding_model)
             if self.cfg.embed_max_length:
                 self._emb_model.max_seq_length = self.cfg.embed_max_length

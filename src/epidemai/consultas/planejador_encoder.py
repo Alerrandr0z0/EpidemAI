@@ -59,11 +59,12 @@ class _PareadorBekkoLazy:
         if len(catalogo.operacoes) == 1:
             return catalogo.operacoes[0]
         import numpy as np
-        from sentence_transformers import SentenceTransformer
 
         if self._modelo is None and self._obter_modelo_embedding is not None:
             self._modelo = self._obter_modelo_embedding()
         if self._modelo is None:
+            from sentence_transformers import SentenceTransformer
+
             self._modelo = SentenceTransformer(self._modelo_nome, local_files_only=True)
         textos = [_texto_operacao(o) for o in catalogo.operacoes]
         chave = hashlib.sha256(
