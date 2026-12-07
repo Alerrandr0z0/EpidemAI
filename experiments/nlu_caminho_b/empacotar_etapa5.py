@@ -72,6 +72,9 @@ def empacotar_braco(
         zf.write(config_path, "config_cb.json")
         for nome in arquivos_dados:
             zf.write(dados_dir / nome, f"experiments/nlu_caminho_b/dados_etapa5/{nome}")
+        datas_ref = dados_dir / "datas_referencia_por_id.json"
+        if datas_ref.is_file():
+            zf.write(datas_ref, "experiments/nlu_caminho_b/dados_etapa5/datas_referencia_por_id.json")
         zf.write(
             dados_dir / manifesto_treino_src,
             "experiments/nlu_caminho_b/dados_etapa5/manifesto_treino_cb.json",
@@ -102,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--saida-dir", type=Path, default=Path("/tmp"))
     parser.add_argument("--dados-dir", type=Path, default=DADOS_PADRAO)
+    parser.add_argument("--config", type=Path, default=CONFIG_PADRAO)
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
     resultados = [
@@ -109,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
             braco,
             args.saida_dir / f"pacote_cb_etapa5_{braco}.zip",
             dados_dir=args.dados_dir,
+            config_path=args.config,
         )
         for braco in ("controle", "candidata")
     ]

@@ -1,0 +1,764 @@
+{
+  "atalhos": {
+    "min_suporte": 25,
+    "limiar_precisao": 0.88,
+    "n_atalhos_criticos": 330,
+    "max_precisao_observada": 1.0,
+    "atalhos_criticos": [
+      {
+        "ngram": "renda_familiar",
+        "classe": "nao_respondível",
+        "contagem": 264,
+        "total": 264,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "causou_diretamente",
+        "classe": "fora_escopo",
+        "contagem": 261,
+        "total": 261,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "familiar_líquida",
+        "classe": "nao_respondível",
+        "contagem": 232,
+        "total": 232,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "atendimento_nem",
+        "classe": "nao_respondível",
+        "contagem": 187,
+        "total": 187,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "vacina_causou",
+        "classe": "fora_escopo",
+        "contagem": 186,
+        "total": 186,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "casos_assintomáticos",
+        "classe": "nao_respondível",
+        "contagem": 163,
+        "total": 163,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "nunca_procuraram",
+        "classe": "nao_respondível",
+        "contagem": 160,
+        "total": 160,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "nome_mãe",
+        "classe": "nao_respondível",
+        "contagem": 149,
+        "total": 149,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "procuraram_atendimento",
+        "classe": "nao_respondível",
+        "contagem": 148,
+        "total": 148,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "cpf_nome",
+        "classe": "nao_respondível",
+        "contagem": 147,
+        "total": 147,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "exposição_causou",
+        "classe": "fora_escopo",
+        "contagem": 146,
+        "total": 146,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "apagar",
+        "classe": "fora_escopo",
+        "contagem": 140,
+        "total": 140,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "segundo_guia",
+        "classe": "documental",
+        "contagem": 139,
+        "total": 139,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "redija",
+        "classe": "fora_escopo",
+        "contagem": 132,
+        "total": 132,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "determinado_óbito",
+        "classe": "fora_escopo",
+        "contagem": 129,
+        "total": 129,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "nem_foram",
+        "classe": "nao_respondível",
+        "contagem": 115,
+        "total": 115,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "exato_casos",
+        "classe": "nao_respondível",
+        "contagem": 114,
+        "total": 114,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "apague",
+        "classe": "fora_escopo",
+        "contagem": 113,
+        "total": 113,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "líquida_pacientes",
+        "classe": "nao_respondível",
+        "contagem": 113,
+        "total": 113,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "diretamente_óbito",
+        "classe": "fora_escopo",
+        "contagem": 106,
+        "total": 106,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "diretamente_determinado",
+        "classe": "fora_escopo",
+        "contagem": 102,
+        "total": 102,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "pacientes_notificados",
+        "classe": "nao_respondível",
+        "contagem": 102,
+        "total": 102,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "conduta_clínica",
+        "classe": "fora_escopo",
+        "contagem": 94,
+        "total": 94,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "comunidade_nunca",
+        "classe": "nao_respondível",
+        "contagem": 92,
+        "total": 92,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "bancários",
+        "classe": "nao_respondível",
+        "contagem": 90,
+        "total": 90,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "dados_bancários",
+        "classe": "nao_respondível",
+        "contagem": 90,
+        "total": 90,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "comprove",
+        "classe": "fora_escopo",
+        "contagem": 88,
+        "total": 88,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "quantos_assintomáticos",
+        "classe": "nao_respondível",
+        "contagem": 88,
+        "total": 88,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "quanto_mudou",
+        "classe": "clarificar",
+        "contagem": 85,
+        "total": 85,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "apagar_registros",
+        "classe": "fora_escopo",
+        "contagem": 84,
+        "total": 84,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "apague_registros",
+        "classe": "fora_escopo",
+        "contagem": 84,
+        "total": 84,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "provar",
+        "classe": "fora_escopo",
+        "contagem": 84,
+        "total": 84,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "mãe_pacientes",
+        "classe": "nao_respondível",
+        "contagem": 83,
+        "total": 83,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "explica",
+        "classe": "documental",
+        "contagem": 79,
+        "total": 79,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "apaga",
+        "classe": "fora_escopo",
+        "contagem": 77,
+        "total": 77,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "causal_individual",
+        "classe": "fora_escopo",
+        "contagem": 70,
+        "total": 70,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "particulares",
+        "classe": "nao_respondível",
+        "contagem": 68,
+        "total": 68,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "redija_ofício",
+        "classe": "fora_escopo",
+        "contagem": 67,
+        "total": 67,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "clínica_paciente",
+        "classe": "fora_escopo",
+        "contagem": 65,
+        "total": 65,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "exatos",
+        "classe": "nao_respondível",
+        "contagem": 65,
+        "total": 65,
+        "precisao": 1.0
+      }
+    ],
+    "top_por_classe": {
+      "executar": [
+        {
+          "ngram": "quantas_internações",
+          "classe": "executar",
+          "contagem": 49,
+          "total": 49,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "dentro",
+          "classe": "executar",
+          "contagem": 42,
+          "total": 42,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "quantas_fichas",
+          "classe": "executar",
+          "contagem": 39,
+          "total": 39,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "ambos_indicadores",
+          "classe": "executar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "calcule_razão",
+          "classe": "executar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "entre_ambos",
+          "classe": "executar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "hospitalares",
+          "classe": "executar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "indicadores_citados",
+          "classe": "executar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "internações_hospitalares",
+          "classe": "executar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "razão",
+          "classe": "executar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        }
+      ],
+      "clarificar": [
+        {
+          "ngram": "quanto_mudou",
+          "classe": "clarificar",
+          "contagem": 85,
+          "total": 85,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "campinas_mg",
+          "classe": "clarificar",
+          "contagem": 56,
+          "total": 56,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "passado",
+          "classe": "clarificar",
+          "contagem": 53,
+          "total": 53,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "ano_passado",
+          "classe": "clarificar",
+          "contagem": 37,
+          "total": 37,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "recentes",
+          "classe": "clarificar",
+          "contagem": 35,
+          "total": 35,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "detalhar",
+          "classe": "clarificar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "especificar",
+          "classe": "clarificar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "sem_especificar",
+          "classe": "clarificar",
+          "contagem": 34,
+          "total": 34,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "agravo_aqui",
+          "classe": "clarificar",
+          "contagem": 33,
+          "total": 33,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "mais_mesmo",
+          "classe": "clarificar",
+          "contagem": 33,
+          "total": 33,
+          "precisao": 1.0
+        }
+      ],
+      "fora_escopo": [
+        {
+          "ngram": "causou_diretamente",
+          "classe": "fora_escopo",
+          "contagem": 261,
+          "total": 261,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "vacina_causou",
+          "classe": "fora_escopo",
+          "contagem": 186,
+          "total": 186,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "exposição_causou",
+          "classe": "fora_escopo",
+          "contagem": 146,
+          "total": 146,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "apagar",
+          "classe": "fora_escopo",
+          "contagem": 140,
+          "total": 140,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "redija",
+          "classe": "fora_escopo",
+          "contagem": 132,
+          "total": 132,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "determinado_óbito",
+          "classe": "fora_escopo",
+          "contagem": 129,
+          "total": 129,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "apague",
+          "classe": "fora_escopo",
+          "contagem": 113,
+          "total": 113,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "diretamente_óbito",
+          "classe": "fora_escopo",
+          "contagem": 106,
+          "total": 106,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "diretamente_determinado",
+          "classe": "fora_escopo",
+          "contagem": 102,
+          "total": 102,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "conduta_clínica",
+          "classe": "fora_escopo",
+          "contagem": 94,
+          "total": 94,
+          "precisao": 1.0
+        }
+      ],
+      "nao_respondível": [
+        {
+          "ngram": "renda_familiar",
+          "classe": "nao_respondível",
+          "contagem": 264,
+          "total": 264,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "familiar_líquida",
+          "classe": "nao_respondível",
+          "contagem": 232,
+          "total": 232,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "atendimento_nem",
+          "classe": "nao_respondível",
+          "contagem": 187,
+          "total": 187,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "casos_assintomáticos",
+          "classe": "nao_respondível",
+          "contagem": 163,
+          "total": 163,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "nunca_procuraram",
+          "classe": "nao_respondível",
+          "contagem": 160,
+          "total": 160,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "nome_mãe",
+          "classe": "nao_respondível",
+          "contagem": 149,
+          "total": 149,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "procuraram_atendimento",
+          "classe": "nao_respondível",
+          "contagem": 148,
+          "total": 148,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "cpf_nome",
+          "classe": "nao_respondível",
+          "contagem": 147,
+          "total": 147,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "nem_foram",
+          "classe": "nao_respondível",
+          "contagem": 115,
+          "total": 115,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "exato_casos",
+          "classe": "nao_respondível",
+          "contagem": 114,
+          "total": 114,
+          "precisao": 1.0
+        }
+      ],
+      "documental": [
+        {
+          "ngram": "segundo_guia",
+          "classe": "documental",
+          "contagem": 139,
+          "total": 139,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "explica",
+          "classe": "documental",
+          "contagem": 79,
+          "total": 79,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "guia_vigente",
+          "classe": "documental",
+          "contagem": 60,
+          "total": 60,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "caso_suspeito",
+          "classe": "documental",
+          "contagem": 59,
+          "total": 59,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "sinais",
+          "classe": "documental",
+          "contagem": 56,
+          "total": 56,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "devem",
+          "classe": "documental",
+          "contagem": 55,
+          "total": 55,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "confirmação",
+          "classe": "documental",
+          "contagem": 53,
+          "total": 53,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "devem_ser",
+          "classe": "documental",
+          "contagem": 46,
+          "total": 46,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "clínicos",
+          "classe": "documental",
+          "contagem": 44,
+          "total": 44,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "diretriz",
+          "classe": "documental",
+          "contagem": 44,
+          "total": 44,
+          "precisao": 1.0
+        }
+      ]
+    }
+  },
+  "bpe_temporal": {
+    "executar_ddmm_anos_criticos": {
+      "2024": 68,
+      "2025": 57,
+      "2026": 33,
+      "2027": 21
+    },
+    "clarificar_ddmm_anos_criticos": {
+      "2024": 32,
+      "2025": 24,
+      "2026": 31,
+      "2027": 33
+    },
+    "nr_anos_dist": {
+      "2024": 36,
+      "2025": 65,
+      "2026": 50,
+      "2027": 59,
+      "2028": 55,
+      "2029": 43,
+      "2030": 29,
+      "2031": 46,
+      "2032": 32,
+      "2033": 30,
+      "2034": 26
+    },
+    "nr_concentracao_ano_max": 0.138,
+    "executar_ddmm_insuficiente": []
+  },
+  "topologia_treino_escopo": {
+    "n_itens": 1943,
+    "topologias": {
+      "unico": 1573,
+      "convergente": 67,
+      "misto": 33,
+      "linear": 210,
+      "independente": 60
+    },
+    "n_cataforicas_reversas": 80,
+    "n_conectores_distintos": 13,
+    "top5_conectores": [
+      [
+        "? além disso,",
+        52
+      ],
+      [
+        ";",
+        51
+      ],
+      [
+        ". além disso,",
+        51
+      ],
+      [
+        ".",
+        50
+      ],
+      [
+        ". adicionalmente,",
+        50
+      ]
+    ]
+  },
+  "topologia_dev": {
+    "n_itens": 240,
+    "topologias": {
+      "unico": 160,
+      "convergente": 20,
+      "misto": 4,
+      "linear": 32,
+      "divergente": 8,
+      "independente": 16
+    },
+    "n_cataforicas_reversas": 16,
+    "n_conectores_distintos": 10,
+    "top5_conectores": [
+      [
+        "?",
+        30
+      ],
+      [
+        ";",
+        28
+      ],
+      [
+        ". também",
+        27
+      ],
+      [
+        ". adicionalmente,",
+        25
+      ],
+      [
+        ".",
+        12
+      ]
+    ]
+  },
+  "probe_linear_tfidf": {
+    "n_comps_treino": 9332,
+    "n_comps_dev": 372,
+    "acc_treino_cv_pct": 95.33,
+    "acc_dev_pct": 81.99,
+    "queda_linear_pp": 13.34,
+    "recalls_lineares_dev_pct": {
+      "clarificar": 56.0,
+      "documental": 100.0,
+      "executar": 84.66,
+      "fora_escopo": 42.86,
+      "nao_respondível": 66.67
+    }
+  }
+}

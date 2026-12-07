@@ -20,7 +20,11 @@ from .avaliacao_nlu_unificado import (
     _fecho_transitivo_indices,
     avaliar_pedidos,
 )
-from epidemai.nlu.decodificacao_nlu import LimiaresNLU, calcular_confianca_saidas
+from epidemai.nlu.decodificacao_nlu import (
+    LimiaresNLU,
+    calcular_confianca_saidas,
+    calcular_energia_decisoes,
+)
 from epidemai.nlu.contrato_nlu_unificado import decisoes_para_versao
 from epidemai.nlu.inferencia_nlu import inferir_preparado
 from .treino_nlu import calibrar_limiares, perda_multitarefa, treinar_epoca_nlu
@@ -84,6 +88,7 @@ def _avaliar_item_desenvolvimento(
     decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
+    temperatura_decisao: float = 1.0,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
 ) -> tuple[object, object, float, int, int]:
     anotacao = exemplo["ouro"]
@@ -96,6 +101,7 @@ def _avaliar_item_desenvolvimento(
         decodificacao_global_dag=decodificacao_global_dag,
         absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
+        temperatura_decisao=temperatura_decisao,
         codificado=codificado,
     )
     if saidas is None:
@@ -145,6 +151,7 @@ def _avaliar_desenvolvimento_impl(
     decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
+    temperatura_decisao: float = 1.0,
     codificados: list[tuple[torch.Tensor, torch.Tensor] | None] | None = None,
 ) -> dict:
     if not exemplos:
@@ -162,6 +169,7 @@ def _avaliar_desenvolvimento_impl(
             decodificacao_global_dag=decodificacao_global_dag,
             absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
+            temperatura_decisao=temperatura_decisao,
             codificado=cod,
         )
         previsoes.append(previsto)
@@ -188,6 +196,7 @@ def avaliar_desenvolvimento(
     decodificacao_global_dag: bool = False,
     absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
+    temperatura_decisao: float = 1.0,
 ) -> dict:
     """Loss end-to-end: BIO + cabeças em spans previstos + penalidade de omissão.
 
@@ -205,6 +214,7 @@ def avaliar_desenvolvimento(
         decodificacao_global_dag=decodificacao_global_dag,
         absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
+        temperatura_decisao=temperatura_decisao,
     )
 
 
@@ -519,6 +529,58 @@ def _pre_codificar_desenvolvimento(
         modelo.train(modo)
 
 
+@torch.no_grad()
+def _calibrar_temperatura_decisao(
+    modelo,
+    exemplos: list[dict],
+    *,
+    candidatos_t: tuple[float, ...] = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5),
+) -> float:
+    """Ajusta temperatura escalar em ``dev_calibracao`` minimizando NLL de decisão."""
+    if not exemplos:
+        return 1.0
+    modo = modelo.training
+    modelo.eval()
+    logits_todos = []
+    alvos_todos = []
+    try:
+        dispositivo = _dispositivo_modelo(modelo)
+        for ex in exemplos:
+            spans = ex.get("spans") or []
+            if not spans or ex["tokens"]["excesso"]:
+                continue
+            tok = ex["tokens"]
+            argumentos = {k: tok[k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+            if hasattr(modelo, "codificar_tokens") and hasattr(modelo, "prever_spans"):
+                estados, _ = modelo.codificar_tokens(**argumentos)
+                saidas = modelo.prever_spans(estados, spans)
+            else:
+                saidas = modelo(**argumentos, spans=spans)
+            logits_todos.append(saidas["decisoes"].detach().float().cpu())
+            alvos_todos.append(ex["alvos"]["decisoes"].detach().long().cpu())
+    finally:
+        modelo.train(modo)
+
+    if not logits_todos:
+        return 1.0
+    logits_cat = torch.cat(logits_todos, dim=0)
+    alvos_cat = torch.cat(alvos_todos, dim=0)
+    mascara = alvos_cat != -100
+    if not bool(mascara.any()):
+        return 1.0
+    logits_v = logits_cat[mascara]
+    alvos_v = alvos_cat[mascara]
+
+    melhor_t = 1.0
+    melhor_nll = float("inf")
+    for temp in candidatos_t:
+        nll = float(torch.nn.functional.cross_entropy(logits_v / float(temp), alvos_v).item())
+        if math.isfinite(nll) and nll < melhor_nll:
+            melhor_nll = nll
+            melhor_t = float(temp)
+    return melhor_t
+
+
 def _calibrar_limiares_cacheado(
     modelo,
     desenvolvimento: list[dict],
@@ -745,6 +807,15 @@ def ajustar_nlu(
 
     assert melhor is not None
     modelo.load_state_dict(melhor["modelo"])
+    temp_dec = float(config.get("temperatura_decisao", 1.0))
+    if bool(config.get("calibrar_temperatura", False)):
+        alvo_temp = dev_calibracao if dev_calibracao is not None else desenvolvimento
+        temp_dec = _calibrar_temperatura_decisao(modelo, alvo_temp)
+        config["temperatura_decisao"] = temp_dec
+        melhor["config"]["temperatura_decisao"] = temp_dec
+        _log_progresso(f"[nlu] temperatura_decisao calibrada={temp_dec:.2f}")
+    if temp_dec != 1.0:
+        kwargs_dev["temperatura_decisao"] = temp_dec
     _atualizar_status(
         "calibracao", epoca=melhor["epoca"], melhor_epoca=melhor["epoca"], candidato=0, total_candidatos=len(candidatos)
     )
@@ -755,7 +826,7 @@ def ajustar_nlu(
     )
     if versao == "2.0.0":
         from .avaliacao_nlu_unificado import calibrar_politica_seletiva
-        ouro_cal, previsoes_cal, confiancas_cal = [], [], []
+        ouro_cal, previsoes_cal, confiancas_cal, energias_cal = [], [], [], []
         modo_conf = config.get("modo_confianca_seletiva", "minimo")
         modelo.eval()
         with torch.no_grad():
@@ -767,10 +838,17 @@ def ajustar_nlu(
                 ouro_cal.append(exemplo["ouro"])
                 previsoes_cal.append(previsto)
                 confiancas_cal.append(
-                    calcular_confianca_saidas(saidas, spans_cal, limiares=limiares, modo_confianca=modo_conf)
+                    calcular_confianca_saidas(
+                        saidas, spans_cal, limiares=limiares, modo_confianca=modo_conf,
+                        temperatura_decisao=temp_dec,
+                    )
                     if saidas is not None
                     else 0.0
                 )
+                if saidas is not None and spans_cal:
+                    e_item = calcular_energia_decisoes(saidas, spans_cal, temperatura_decisao=temp_dec)
+                    if e_item is not None:
+                        energias_cal.append(e_item)
         seletiva = calibrar_politica_seletiva(
             ouro_cal, previsoes_cal, confiancas_cal, **config.get("calibracao_seletiva", {}))
         if not seletiva["criterios_atendidos"] or seletiva["politica_selecionada"] is None:
@@ -787,7 +865,14 @@ def ajustar_nlu(
             raise ValueError("calibração seletiva K5 sem política elegível; checkpoint não promovido")
         melhor["politica_seletiva"] = seletiva["politica_selecionada"]
         melhor["calibracao_seletiva"] = seletiva
+    energia_p95 = (
+        round(sorted(energias_cal)[min(len(energias_cal) - 1, int(0.95 * len(energias_cal)))], 4)
+        if versao == "2.0.0" and energias_cal
+        else None
+    )
     melhor["limiares"] = limiares.model_dump()
+    if energia_p95 is not None:
+        melhor["energia_p95_cal"] = energia_p95
     melhor["origem_limiares"] = {
         "papel": "dev_calibracao" if dev_calibracao is not None else "desenvolvimento",
         "hash": hashes.get("manifesto_dev_calibracao" if dev_calibracao is not None else "manifesto_dev"),
@@ -799,6 +884,7 @@ def ajustar_nlu(
     relatorio = {
         "melhor_epoca": melhor["epoca"],
         "limiares": limiares.model_dump(),
+        "temperatura_decisao": temp_dec,
         "historico": historico,
         "hashes": hashes,
         "versoes": versoes,

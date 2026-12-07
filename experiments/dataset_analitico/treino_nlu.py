@@ -693,12 +693,21 @@ def _construir_matriz_dependencias(componentes: list) -> torch.Tensor:
 
 
 def montar_exemplo(
-    anotacao: AnotacaoNLU, tokenizer, *, limite: int, orcamento_tokens: int,
+    anotacao: AnotacaoNLU,
+    tokenizer,
+    *,
+    limite: int,
+    orcamento_tokens: int,
+    data_referencia: str | None = None,
 ) -> dict:
     """Converte uma anotação ouro em entrada do modelo e alvos mascarados."""
     anotacao = validar_anotacao(anotacao)
     preparado = preparar_entrada(
-        anotacao.entrada, tokenizer, limite=limite, orcamento_tokens=orcamento_tokens,
+        anotacao.entrada,
+        tokenizer,
+        limite=limite,
+        orcamento_tokens=orcamento_tokens,
+        data_referencia=data_referencia,
     )
     if preparado["excesso"]:
         raise ValueError("exemplo excede o orçamento de tokens")

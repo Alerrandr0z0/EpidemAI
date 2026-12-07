@@ -20,8 +20,8 @@ import threading
 import time
 from pathlib import Path
 
-from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao
-from epidemai.nlu.decodificacao_nlu import LimiaresNLU
+from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao, validar_data_referencia
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU, validar_temperatura_decisao
 from .reserva_nlu import verificar_manifesto
 from .treino_nlu import validar_pesos_perda
 
@@ -44,6 +44,8 @@ CAMPOS_CONFIG_OPCIONAIS = frozenset({
     "encoder_dropout", "tamanho_lote", "amp",
     "versao_contrato", "classes_decisao",
     "calibracao_seletiva", "revisao_tokenizer",
+    "usar_data_referencia", "temperatura_decisao",
+    "calibrar_temperatura", "limiar_energia",
 })
 
 
@@ -128,9 +130,15 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
         "absorver_spans_ponte",
         "fallback_por_componente",
         "amp",
+        "usar_data_referencia",
+        "calibrar_temperatura",
     ):
         if campo_bool in config and not isinstance(config[campo_bool], bool):
             raise ValueError(f"configuração inválida em {campo_bool}")
+    if "temperatura_decisao" in config:
+        validar_temperatura_decisao(config["temperatura_decisao"])
+    if "limiar_energia" in config and config["limiar_energia"] is not None and not _numero_finito(config["limiar_energia"]):
+        raise ValueError("configuração inválida em limiar_energia")
     if "modo_confianca_seletiva" in config and config["modo_confianca_seletiva"] not in ("minimo", "margem_dag"):
         raise ValueError("configuração inválida em modo_confianca_seletiva")
     for campo_int in ("epoca_inicio_spans_previstos", "paciencia_epocas"):
@@ -254,6 +262,18 @@ def preflight(args) -> dict:
     if saida.exists() and (not saida.is_dir() or (any(saida.iterdir()) and not retomar)):
         raise ValueError("diretório de saída deve estar vazio ou não existir")
 
+    datas_ref_path = Path(args.base) / "datas_referencia_por_id.json"
+    datas_referencia: dict[str, str] = {}
+    if bool(config.get("usar_data_referencia", False)) and datas_ref_path.is_file():
+        bruto_datas = json.loads(datas_ref_path.read_text(encoding="utf-8"))
+        if not isinstance(bruto_datas, dict):
+            raise ValueError("datas_referencia_por_id.json deve ser objeto")
+        datas_referencia = {
+            str(k): str(validar_data_referencia(v))
+            for k, v in bruto_datas.items()
+            if v is not None
+        }
+
     return {
         "preflight": bool(getattr(args, "preflight", False)),
         "autorizado": getattr(args, "autorizacao_treino", None) == "SIM",
@@ -263,6 +283,7 @@ def preflight(args) -> dict:
         "treino": [str(caminho) for caminho in caminhos["treino"]],
         "desenvolvimento": [str(caminho) for caminho in caminhos["desenvolvimento"]],
         "_anotacoes": anotacoes,
+        "_datas_referencia": datas_referencia,
         "hashes": {
             "manifesto_treino": args.sha256_manifesto_treino,
             "manifesto_dev": args.sha256_manifesto_dev,
@@ -501,12 +522,15 @@ def _treinar(resumo: dict, carregador) -> dict:
         monitor.marcar("tokenizacao")
         t_tok = time.monotonic()
         exemplos = {}
+        datas_ref = resumo.get("_datas_referencia") or {}
+        usar_dt = bool(config.get("usar_data_referencia", False))
         for papel in resumo["_anotacoes"]:
             anotacoes = resumo["_anotacoes"][papel]
             exemplos[papel] = [
                 montar_exemplo(
                     anotacao, tokenizer,
                     limite=config["limite"], orcamento_tokens=config["orcamento_tokens"],
+                    data_referencia=datas_ref.get(anotacao.id) if usar_dt else None,
                 )
                 for anotacao in anotacoes
             ]
