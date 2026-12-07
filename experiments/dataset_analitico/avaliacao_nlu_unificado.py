@@ -591,7 +591,7 @@ def _resumir_politica_seletiva(
         ac_ex = ac_tol = indev_ac = indev_op_ac = 0
         prec_ex = prec_tol = prec_op = None
     return {
-        "politica": politica.model_dump(),
+        "politica": politica.model_dump(exclude_none=True),
         "total": total,
         "aceitos": n_ac,
         "cobertura_seletiva": n_ac / total if total else 0.0,

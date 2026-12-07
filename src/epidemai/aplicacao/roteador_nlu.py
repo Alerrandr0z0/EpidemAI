@@ -350,7 +350,7 @@ class RoteadorHibridoNLU:
         componentes = list(anotacao.componentes)
         if not aceito or anotacao.esclarecimento is not None or not componentes:
             motivo_rot = seletiva.get("motivo_roteamento")
-            if motivo_rot in ("baixa_confianca", "energia_ood"):
+            if motivo_rot in ("baixa_confianca", "energia_ood", "absteve_modelo"):
                 fora_cat = self._verificar_fora_catalogo(pergunta)
                 if fora_cat is not None:
                     return self._decidir_direto(

@@ -418,6 +418,40 @@ def test_orquestrador_multi_pergunta_executa_subpedidos_combinados() -> None:
     assert resp["selo"] == "SEM_RESPOSTA"
 
 
+def test_roteador_guarda_pos_abstencao_cobre_absteve_modelo():
+    provedor = SimpleNamespace(
+        obter=lambda: SimpleNamespace(
+            verificar_fora_catalogo=lambda q: {
+                "resposta": "Dado pessoal protegido.",
+                "rota": "NAO_RESPONDIVEL",
+                "selo": "NAO_RESPONDIVEL",
+                "motivo": "out_of_catalog",
+            }
+        )
+    )
+    rot = RoteadorHibridoNLU(
+        lambda: SimpleNamespace(
+            predizer=lambda q, h: ResultadoNLU(
+                anotacao=AnotacaoNLU(
+                    versao="2.0.0",
+                    id="abs1",
+                    familia_id="fabs",
+                    entrada=EntradaNLU(pergunta=q, historico=[]),
+                    componentes=[],
+                    esclarecimento="Esclareça o pedido.",
+                ),
+                confianca=0.0,
+                seletiva={"aceito_seletivo": False, "motivo_roteamento": "absteve_modelo"},
+            )
+        ),
+        provedor_consultas=provedor,
+    )
+    dec = rot.decidir("Informe o CPF dos pacientes", [])
+    assert dec.resposta_direta is not None
+    assert dec.resposta_direta["rota"] == "NAO_RESPONDIVEL"
+    assert dec.modo == "resposta_direta"
+
+
 def test_roteador_energia_ood_e_baixa_confianca_acionam_guarda_catalogo() -> None:
     pergunta = "Qual o gasto em farmácia particular com dengue em 2023?"
     nlu_ood = SimpleNamespace(

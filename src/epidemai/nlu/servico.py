@@ -16,7 +16,12 @@ import numpy as np
 
 from ..core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
 
-from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, decisoes_para_versao
+from .contrato_nlu_unificado import (
+    AnotacaoNLU,
+    EntradaNLU,
+    decisoes_para_versao,
+    validar_data_referencia,
+)
 from .decodificacao_nlu import (
     LimiaresNLU,
     PoliticaSeletivaNLU,
@@ -87,7 +92,17 @@ def _resolver_politica(politica: PoliticaSeletivaNLU | None, pesos_meta: dict) -
         return politica
     emb_pol = pesos_meta.get("politica_seletiva")
     if isinstance(emb_pol, dict):
-        return PoliticaSeletivaNLU(**emb_pol)
+        dados = dict(emb_pol)
+        eng_cal = pesos_meta.get("energia_p95_cal")
+        if (
+            "limiar_energia" not in dados
+            and eng_cal is not None
+            and not isinstance(eng_cal, bool)
+            and isinstance(eng_cal, (int, float))
+            and math.isfinite(eng_cal)
+        ):
+            dados["limiar_energia"] = float(eng_cal)
+        return PoliticaSeletivaNLU(**dados)
     return PoliticaSeletivaNLU(limiar_confianca=.75, max_componentes_aceitos=4, acao_fallback="clarificar")
 
 
@@ -159,6 +174,33 @@ def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> N
             raise ValueError(f"{chave} deve ser inteiro positivo")
     if "temperatura_decisao" in config:
         validar_temperatura_decisao(config["temperatura_decisao"])
+    if "limiar_energia" in config and config["limiar_energia"] is not None:
+        val_eng = config["limiar_energia"]
+        if isinstance(val_eng, bool) or not isinstance(val_eng, (int, float)) or not math.isfinite(val_eng):
+            raise ValueError("limiar_energia deve ser finito")
+
+
+def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
+    """Mescla metadados calibrados do artefato sem exigir duplicação em config externo."""
+    cfg_ckpt = pesos_meta.get("config") if isinstance(pesos_meta.get("config"), dict) else {}
+    res = dict(config)
+    for chave in (
+        "fallback_por_componente",
+        "decodificacao_dag",
+        "decodificacao_global_dag",
+        "absorver_spans_ponte",
+    ):
+        if chave in cfg_ckpt:
+            res[chave] = bool(cfg_ckpt[chave])
+    if "temperatura_decisao" in config:
+        res["temperatura_decisao"] = validar_temperatura_decisao(config["temperatura_decisao"])
+    elif "temperatura_decisao" in cfg_ckpt:
+        res["temperatura_decisao"] = validar_temperatura_decisao(cfg_ckpt["temperatura_decisao"])
+    else:
+        res["temperatura_decisao"] = 1.0
+    if "limiar_energia" not in res and "limiar_energia" in cfg_ckpt:
+        res["limiar_energia"] = cfg_ckpt["limiar_energia"]
+    return res
 
 
 def _detectar_flags_arquitetura(config: dict, estado: dict) -> tuple[bool, bool, bool]:
@@ -235,7 +277,7 @@ class ServicoNLU:
                 self._openvino_ativo = _tentar_ativar_openvino(self._modelo, caminho_ov)
                 pesos_meta = pesos
 
-        self._config = dict(config)
+        self._config = _mesclar_config_artefato(config, pesos_meta)
         self._limiares = _resolver_limiares(limiares, pesos_meta)
         self._politica = _resolver_politica(politica, pesos_meta)
         self._lock = threading.Lock()
@@ -396,11 +438,10 @@ class ServicoNLU:
     ) -> ResultadoNLU:
         entrada = EntradaNLU(pergunta=pergunta, historico=historico)
         config = getattr(self, "_config", {})
-        usar_data_ref = bool(config.get("usar_data_referencia", False))
         data_ref = (
-            data_referencia
+            validar_data_referencia(data_referencia)
             if data_referencia is not None
-            else (date.today().isoformat() if usar_data_ref else None)
+            else date.today().isoformat()
         )
         temp_dec = float(config.get("temperatura_decisao", 1.0))
         if not self._lock.acquire(timeout=self._timeout):
@@ -429,17 +470,15 @@ class ServicoNLU:
                 if fn_inf is None:
                     from .inferencia_nlu import inferir_preparado as fn_inf
 
-                kwargs_prep = {"data_referencia": data_ref} if data_ref is not None else {}
-                kwargs_inf = {"temperatura_decisao": temp_dec} if temp_dec != 1.0 else {}
                 with torch.inference_mode():
                     tokens = fn_prep(
                         entrada, self._tokenizer, limite=config["limite"],
                         orcamento_tokens=config["orcamento_tokens"],
-                        **kwargs_prep,
+                        data_referencia=data_ref,
                     )
                     anotacao, saidas, spans = fn_inf(
                         self._modelo, entrada, tokens, self._limiares,
-                        **kwargs_inf,
+                        temperatura_decisao=temp_dec,
                         **{k: bool(config.get(k, False)) for k in (
                             "decodificacao_dag", "decodificacao_global_dag",
                             "absorver_spans_ponte", "fallback_por_componente",

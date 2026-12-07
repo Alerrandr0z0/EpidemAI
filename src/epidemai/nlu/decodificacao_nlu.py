@@ -78,6 +78,16 @@ class PoliticaSeletivaNLU(BaseModel):
     limiar_confianca: float = 0.0
     max_componentes_aceitos: int = 4
     acao_fallback: Literal["clarificar", "abster"] = "clarificar"
+    limiar_energia: float | None = None
+
+    @field_validator("limiar_energia", mode="before")
+    @classmethod
+    def energia_valida(cls, valor: float | None) -> float | None:
+        if valor is None:
+            return None
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+            raise ValueError("limiar_energia deve ser finito")
+        return float(valor)
 
     @field_validator("limiar_confianca", mode="before")
     @classmethod
@@ -144,11 +154,12 @@ def aplicar_politica_seletiva(
         }
 
     motivo = None
+    limiar_efetivo = limiar_energia if limiar_energia is not None else politica.limiar_energia
     if n_orig > politica.max_componentes_aceitos:
         motivo = "excesso_componentes"
     elif conf_f < politica.limiar_confianca:
         motivo = "baixa_confianca"
-    elif limiar_energia is not None and energia_max is not None and float(energia_max) > float(limiar_energia):
+    elif limiar_efetivo is not None and energia_max is not None and float(energia_max) > float(limiar_efetivo):
         motivo = "energia_ood"
 
     if motivo is None:

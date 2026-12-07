@@ -610,3 +610,15 @@ def test_temperatura_decisao_e_energia_ood_politica_seletiva():
 
     with pytest.raises(ValueError, match="temperatura_decisao"):
         calcular_confianca_saidas(saidas(bio, dec_ind, deps), spans, temperatura_decisao=0.0)
+
+    pol_eng = PoliticaSeletivaNLU(
+        limiar_confianca=0.0, max_componentes_aceitos=4, acao_fallback="clarificar", limiar_energia=-2.5
+    )
+    _, meta_pol_ood = aplicar_politica_seletiva(anot, confianca_cadeia=0.9, politica=pol_eng, energia_max=e_ood)
+    assert meta_pol_ood["aceito_seletivo"] is False
+    assert meta_pol_ood["motivo_roteamento"] == "energia_ood"
+
+    with pytest.raises(ValueError, match="limiar_energia"):
+        PoliticaSeletivaNLU(limiar_energia=True)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="limiar_energia"):
+        PoliticaSeletivaNLU(limiar_energia=float("nan"))
