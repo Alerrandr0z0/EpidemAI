@@ -12,6 +12,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 MANIFESTO_MIGRACOES = Path("docs/superpowers/reports/desacoplamento-migracoes-testes.json")
 CAMINHOS_MIGRAVEIS = frozenset({
     "tests/test_api_analitico.py",
+    "tests/test_context.py",
+    "tests/test_guard.py",
     "tests/test_integracao_nlu.py",
     "tests/test_pipeline.py",
 })

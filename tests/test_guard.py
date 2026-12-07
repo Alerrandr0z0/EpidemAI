@@ -111,46 +111,26 @@ class TestVerificarParcial:
         assert v.aprovado is True
         assert "provisório" in v.aviso
 
-    def test_nao_herda_a_exencao_dos_inteiros_curtos(self):
-        """`verificar` perdoa `2` de `[Fonte 2]`; o parcial não pode.
-
-        A checagem parcial é necessariamente incompleta — o `2` pode virar
-        `2.345` no token seguinte. Deixar a exceção valeria reprovar/aprovar
-        conforme o quanto da resposta já chegou, que é o oposto de estável.
-        """
+    def test_ignora_referencia_fonte_no_parcial(self):
+        """Citações `[Fonte N]` são ignoradas também na verificação parcial."""
         v = CitationGuard("contexto").verificar_parcial("[Fonte 2]")
-        assert v.aprovado is False
+        assert v.aprovado is True
 
     def test_numero_que_existe_no_contexto_aprovado(self):
         assert CitationGuard("1234 casos").verificar_parcial("1234").aprovado
 
 
-class TestDefeitoConhecido:
-    """Defeito REAL, NÃO CORRIGIDO de propósito. Ver docs/PENDENCIAS.md.
+class TestCanonicalizacaoNumerica:
+    """Separadores de milhar e decimal equivalentes casam entre contexto e resposta."""
 
-    `NUMERO` casa a string. O contexto do corpus traz o número como o PDF o
-    imprimiu (`1.234`), e o modelo o repete sem separador de milhar (`1234`).
-    As duas strings não casam, e o guard acusa alucinação onde não houve:
-    `1.234` no contexto, `1234` na resposta -> "número sem lastro".
-
-    Por que não foi corrigido: o `NUMERO` é regex sobre string e a correção
-    seria canonicalizar os dois lados, o que muda o veredito de `/perguntar`
-    — um endpoint com histórico publicado de 0 "sem lastro" em 29 perguntas ×
-    3 configurações. Trocar a published verdict para fechar um falso positivo
-    é decisão de produto, não bugfix.
-
-    COMO USAR ESTE TESTE: se ele falhar, a canonicalização foi feita. Aí é
-    preciso (a) rodar o holdout de 29 de novo e (b) publicar o delta.
-    """
-
-    def test_separador_de_milhar_nao_casa(self):
+    def test_separador_de_milhar_casa(self):
         g = CitationGuard("Total de 1.234 casos notificados.")
         v = g.verificar("Foram 1234 casos notificados.")
-        assert v.aprovado is False
-        assert v.numeros_sem_lastro == ["1234"]
+        assert v.aprovado is True
+        assert v.numeros_sem_lastro == []
 
-    def test_o_contrario_tambem_e_defeito(self):
+    def test_o_contrario_tambem_casa(self):
         """Simétrico: `1234` no contexto e `1.234` na resposta."""
         g = CitationGuard("Total de 1234 casos notificados.")
         v = g.verificar("Foram 1.234 casos notificados.")
-        assert v.aprovado is False
+        assert v.aprovado is True

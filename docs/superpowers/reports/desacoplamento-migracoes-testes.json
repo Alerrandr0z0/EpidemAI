@@ -22,6 +22,18 @@
       "reviewed_tradeoffs": "Asserts de expansão SRAG/default clínico migrados explicitamente para bibliotecas documentais sem imports do parser/SQL analítico legado."
     },
     {
+      "path": "tests/test_guard.py",
+      "original_sha256": "d13a7fc86234befa834cc57b34a2c1db9cb60f344f11afdc2f571252e4704cdf",
+      "approved_sha256": "0034f37f0fc964861b48dc8cd920b3b0ebd0c2a5455168262cd307ef68b8e723",
+      "reviewed_tradeoffs": "Usuário autorizou explicitamente remover testes desatualizados de defeito conhecido (1.234 vs 1234) e falso positivo em [Fonte N] no verificar_parcial, substituindo-os por asserções do comportamento corrigido."
+    },
+    {
+      "path": "tests/test_context.py",
+      "original_sha256": "78debb679cc6f26856de15c3d847ad7f175a07a2431942487700d86a852a0685",
+      "approved_sha256": "1fca59852d2cf6e6039bee65eced1b3c0ce85bcd5181bb00c756b1c993dfcecb",
+      "reviewed_tradeoffs": "Usuário autorizou explicitamente enxugar INSTRUCOES removendo parágrafo global de SRAG e exemplos negativos de LaTeX."
+    },
+    {
       "path": "tests/test_agregacao_selos_analiticos.py",
       "deleted": true,
       "original_sha256": "d96f3ef8d45a323537d3ab4af03c355b8e24b0e964896d47632b727c2ef30ae1",

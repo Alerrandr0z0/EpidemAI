@@ -39,12 +39,26 @@ class GuardVerdict:
         }
 
 
+def _canon_numero(n: str) -> str:
+    """Canonicaliza separador de milhar e decimal ('1.234,5' -> '1234.5', '1.234' -> '1234')."""
+    s = n.strip()
+    if re.fullmatch(r"[+\-−]?\d{1,3}(?:\.\d{3})+(?:,\d+)?", s):
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s and "." not in s:
+        s = s.replace(",", ".")
+    return s
+
+
 class CitationGuard:
     """Números da resposta precisam existir no contexto recuperado."""
 
     def __init__(self, contexto: str):
         self.contexto = contexto or ""
-        self.contexto_numeros = set(NUMERO.findall(REFERENCIA.sub(" ", self.contexto)))
+        brutos = NUMERO.findall(REFERENCIA.sub(" ", self.contexto))
+        self.contexto_numeros = set(brutos) | {_canon_numero(n) for n in brutos}
+
+    def _tem_lastro(self, n: str) -> bool:
+        return n in self.contexto_numeros or _canon_numero(n) in self.contexto_numeros
 
     def verificar(self, resposta: str) -> GuardVerdict:
         if not resposta.strip():
@@ -53,7 +67,7 @@ class CitationGuard:
         # doses, prazos ou percentuais e também precisam de lastro.
         numeros = NUMERO.findall(REFERENCIA.sub(" ", resposta))
         sem_lastro = [n for n in dict.fromkeys(numeros)
-                      if n not in self.contexto_numeros]
+                      if not self._tem_lastro(n)]
         if not sem_lastro:
             return GuardVerdict(aprovado=True)
         return GuardVerdict(
@@ -64,26 +78,16 @@ class CitationGuard:
         )
 
     def verificar_parcial(self, parcial: str) -> GuardVerdict:
-        """Veredito sobre um PREFIXO da resposta.
-
-        Para o stream (§54.1): o mesmo regex, sem custo relevante, sobre o que
-        já saiu. Serve para o frontend poder marcar enquanto escreve — mas
-        **não** para reprovar no meio do stream, porque o número pode ser
-        "completado" nos próximos tokens (um `9` vira `9,5%`). Por isso o
-        veredito definitivo é sempre o do texto inteiro, emitido no `fim`.
-
-        A diferença para `verificar` é a tolerância: aqui um número que ainda
-        não apareceu no contexto entra em `numeros_sem_lastro` sem a
-        exceção dos inteiros de 1-2 dígitos, porque a checagem é
-        necessariamente provisória.
-        """
+        """Veredito sobre um PREFIXO da resposta durante streaming."""
         if not parcial.strip():
             return GuardVerdict(aprovado=True, aviso="parcial vazio")
-        numeros = NUMERO.findall(parcial)
-        return GuardVerdict(
-            aprovado=False,
-            numeros_sem_lastro=[n for n in dict.fromkeys(numeros)
-                                if n not in self.contexto_numeros],
-            aviso="veredito provisório: resposta parcial",
-        ) if any(n not in self.contexto_numeros for n in numeros) else \
-            GuardVerdict(aprovado=True, aviso="veredito provisório: ok")
+        numeros = NUMERO.findall(REFERENCIA.sub(" ", parcial))
+        sem_lastro = [n for n in dict.fromkeys(numeros)
+                      if not self._tem_lastro(n)]
+        if sem_lastro:
+            return GuardVerdict(
+                aprovado=False,
+                numeros_sem_lastro=sem_lastro,
+                aviso="veredito provisório: resposta parcial",
+            )
+        return GuardVerdict(aprovado=True, aviso="veredito provisório: ok")

@@ -318,14 +318,11 @@ class TestFormatarCitacao:
 
 
 class TestInstrucoes:
-    def test_instrucoes_contem_diretriz_diferenciacao_sg_srag(self):
+    def test_instrucoes_enxuta_sem_paragrafo_global_srag(self):
         from epidemai.context import INSTRUCOES
-        assert "Síndrome Gripal (SG)" in INSTRUCOES
-        assert "Síndrome Respiratória Aguda Grave (SRAG)" in INSTRUCOES
-        assert (
-            "sinais de agravamento" in INSTRUCOES.lower()
-            or "sinais de piora" in INSTRUCOES.lower()
-        )
+        assert "Síndrome Respiratória Aguda Grave" in INSTRUCOES
+        assert "dispneia" not in INSTRUCOES.lower()
+        assert "\\text{O}_2" not in INSTRUCOES
 
     def test_instrucoes_proibe_latex(self):
         from epidemai.context import INSTRUCOES
