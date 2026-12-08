@@ -101,6 +101,14 @@ class CRFLinealBIO(nn.Module):
         return (alpha + beta - log_z).to(dtype=emissoes.dtype)
 
 
+def _validar_logit_norm_tau(valor: float | None) -> float | None:
+    if valor is None:
+        return None
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or valor <= 0.0:
+        raise ValueError("logit_norm_tau deve ser finito e positivo")
+    return float(valor)
+
+
 class ModeloNLU(nn.Module):
     """Um encoder e três saídas: limites, decisões por span e arestas."""
 
@@ -115,21 +123,25 @@ class ModeloNLU(nn.Module):
         *,
         cabecas_v5: bool = False,
         cabecas_v6: bool = False,
+        cabecas_v7: bool = False,
         usar_crf: bool | None = None,
         versao_contrato: str = "1.0.0",
+        logit_norm_tau: float | None = None,
     ):
         super().__init__()
         self.encoder = encoder
         self.versao_contrato = versao_contrato
         self.classes_decisao = decisoes_para_versao(versao_contrato)
-        self.cabecas_v6 = bool(cabecas_v6)
-        self.cabecas_v5 = bool(cabecas_v5 or cabecas_v6)
+        self.cabecas_v7 = bool(cabecas_v7)
+        self.cabecas_v6 = bool(cabecas_v6 or self.cabecas_v7)
+        self.cabecas_v5 = bool(cabecas_v5 or self.cabecas_v6)
         self.usar_crf = bool(self.cabecas_v6 if usar_crf is None else usar_crf)
+        self.logit_norm_tau = _validar_logit_norm_tau(logit_norm_tau)
         self.bio = nn.Linear(dimensao, 3)
         if self.usar_crf:
             self.crf_bio = CRFLinealBIO()
         self.decisao = nn.Linear(dimensao, len(self.classes_decisao))
-        fator_span = 4 if self.cabecas_v6 else 3
+        fator_span = 5 if self.cabecas_v7 else (4 if self.cabecas_v6 else 3)
         self.projecao_span = nn.Sequential(
             nn.Linear(fator_span * dimensao, dimensao),
             nn.GELU(),
@@ -145,7 +157,8 @@ class ModeloNLU(nn.Module):
             nhead = next(h for h in (8, 4, 2, 1) if dimensao % h == 0)
             dim_dist = max(4, dimensao // 4)
             dim_oculta_dep = max(16, dimensao // 2)
-            self.emb_posicao_span = nn.Embedding(self._POS_MAX + 1, dimensao)
+            if not self.cabecas_v7:
+                self.emb_posicao_span = nn.Embedding(self._POS_MAX + 1, dimensao)
             camada = nn.TransformerEncoderLayer(
                 d_model=dimensao,
                 nhead=nhead,
@@ -155,8 +168,9 @@ class ModeloNLU(nn.Module):
                 norm_first=True,
             )
             norm_final = nn.LayerNorm(dimensao) if self.cabecas_v6 else None
+            num_layers = 2 if self.cabecas_v7 else 1
             self.contexto_spans = nn.TransformerEncoder(
-                camada, num_layers=1, norm=norm_final, enable_nested_tensor=False,
+                camada, num_layers=num_layers, norm=norm_final, enable_nested_tensor=False,
             )
             self.emb_distancia = nn.Embedding(2 * self._DIST_MAX + 1, dim_dist)
             self.dependencia_v5 = nn.Sequential(
@@ -167,10 +181,15 @@ class ModeloNLU(nn.Module):
             )
             if self.cabecas_v6:
                 self.emb_sem_gap = nn.Parameter(torch.zeros(dimensao))
-                nn.init.normal_(self.emb_posicao_span.weight, mean=0.0, std=0.02)
+                if not self.cabecas_v7:
+                    nn.init.normal_(self.emb_posicao_span.weight, mean=0.0, std=0.02)
                 nn.init.normal_(self.emb_distancia.weight, mean=0.0, std=0.02)
                 self.norm_dependente = nn.LayerNorm(dimensao)
                 self.norm_prerequisito = nn.LayerNorm(dimensao)
+            if self.cabecas_v7:
+                self.attn_span_nucleo = nn.Linear(dimensao, 1)
+                self.emb_sem_gap_dir = nn.Parameter(torch.zeros(dimensao))
+                self.relacao_temporal = nn.Linear(2 * dimensao, 4)
         else:
             self.dependencia = nn.Sequential(
                 nn.Linear(2 * dimensao, dimensao),
@@ -249,6 +268,19 @@ class ModeloNLU(nn.Module):
             return estados[gap_ini:inicio].mean(dim=0)
         return self.emb_sem_gap.to(dtype=estados.dtype)
 
+    def _vetor_gap_direito(
+        self,
+        estados: torch.Tensor,
+        spans: list[tuple[int, int]],
+        fim: int,
+    ) -> torch.Tensor:
+        n_tokens = estados.shape[0]
+        ini_prox = min((i for i, _ in spans if i >= fim), default=min(n_tokens, fim + self._JANELA_GAP))
+        gap_fim = min(ini_prox, fim + self._JANELA_GAP)
+        if fim < gap_fim:
+            return estados[fim:gap_fim].mean(dim=0)
+        return self.emb_sem_gap_dir.to(dtype=estados.dtype)
+
     def _representar_spans(self, estados: torch.Tensor, spans: list[tuple[int, int]]) -> torch.Tensor:
         n_tokens, dimensao = estados.shape
         for inicio, fim in spans:
@@ -261,13 +293,27 @@ class ModeloNLU(nn.Module):
         for inicio, fim in spans:
             h_inicio = estados[inicio]
             h_fim = estados[fim - 1]
-            h_media = estados[inicio:fim].mean(dim=0)
-            partes = [h_inicio, h_fim, h_media]
-            if self.cabecas_v6:
-                partes.append(self._vetor_gap_esquerdo(estados, spans, inicio))
-            representacoes.append(h_media + self.projecao_span(torch.cat(partes, dim=-1)))
+            if self.cabecas_v7:
+                seq_span = estados[inicio:fim]
+                pesos = torch.softmax(self.attn_span_nucleo(seq_span).squeeze(-1), dim=0)
+                h_centro = (pesos.unsqueeze(-1) * seq_span).sum(dim=0)
+                partes = [
+                    h_inicio,
+                    h_fim,
+                    h_centro,
+                    self._vetor_gap_esquerdo(estados, spans, inicio),
+                    self._vetor_gap_direito(estados, spans, fim),
+                ]
+            else:
+                h_centro = estados[inicio:fim].mean(dim=0)
+                partes = [h_inicio, h_fim, h_centro]
+                if self.cabecas_v6:
+                    partes.append(self._vetor_gap_esquerdo(estados, spans, inicio))
+            representacoes.append(h_centro + self.projecao_span(torch.cat(partes, dim=-1)))
         reunidos = torch.stack(representacoes)
-        if self.cabecas_v5:
+        if self.cabecas_v7:
+            reunidos = self.contexto_spans(reunidos.unsqueeze(0)).squeeze(0)
+        elif self.cabecas_v5:
             pos_ids = torch.arange(len(spans), device=estados.device).clamp(max=self._POS_MAX)
             reunidos = self.contexto_spans((reunidos + self.emb_posicao_span(pos_ids)).unsqueeze(0)).squeeze(0)
         return reunidos
@@ -312,12 +358,45 @@ class ModeloNLU(nn.Module):
         diagonal = torch.eye(quantidade, dtype=torch.bool, device=dependencias.device)
         return dependencias.masked_fill(diagonal, -1e9)
 
+    def _aplicar_logit_norm(self, logits: torch.Tensor) -> torch.Tensor:
+        if self.logit_norm_tau is None or logits.numel() == 0:
+            return logits
+        norma = torch.linalg.vector_norm(logits.float(), ord=2, dim=-1, keepdim=True).clamp(min=1e-7)
+        return (logits.float() / (self.logit_norm_tau * norma)).to(dtype=logits.dtype)
+
+    def prever_relacao_temporal(
+        self,
+        estados: torch.Tensor,
+        span_data_ref: tuple[int, int] | None,
+        spans: list[tuple[int, int]],
+    ) -> torch.Tensor:
+        """Cabeça auxiliar restrita ao treino para {passado, corrente, futuro, atemporal}."""
+        if not self.cabecas_v7 or not spans or span_data_ref is None:
+            return estados.new_zeros((len(spans), 4))
+        dt_ini, dt_fim = span_data_ref
+        if not (0 <= dt_ini < dt_fim <= estados.shape[0]):
+            raise ValueError(f"span_data_ref inválido: {span_data_ref}")
+        h_dt = estados[dt_ini:dt_fim].mean(dim=0)
+        pares = []
+        for inicio, fim in spans:
+            if not (0 <= inicio < fim <= estados.shape[0]):
+                raise ValueError(f"span inválido: {(inicio, fim)}")
+            pares.append(torch.cat([h_dt, estados[inicio:fim].mean(dim=0)], dim=-1))
+        return self.relacao_temporal(torch.stack(pares, dim=0))
+
+    def prever_spans_e_embeddings(
+        self, estados: torch.Tensor, spans: list[tuple[int, int]]
+    ) -> tuple[dict[str, torch.Tensor], torch.Tensor]:
+        """Calcula logits de decisões/dependências e retorna também embeddings de spans."""
+        reunidos = self._representar_spans(estados, spans)
+        decisoes = self._aplicar_logit_norm(self.decisao(reunidos))
+        dependencias = self._calcular_logits_dependencia(reunidos)
+        return {"decisoes": decisoes, "dependencias": dependencias}, reunidos
+
     def prever_spans(self, estados: torch.Tensor, spans: list[tuple[int, int]]) -> dict[str, torch.Tensor]:
         """Calcula logits de decisões e dependências a partir dos estados de tokens."""
-        reunidos = self._representar_spans(estados, spans)
-        decisoes = self.decisao(reunidos)
-        dependencias = self._calcular_logits_dependencia(reunidos)
-        return {"decisoes": decisoes, "dependencias": dependencias}
+        saidas, _ = self.prever_spans_e_embeddings(estados, spans)
+        return saidas
 
     def forward(self, input_ids, attention_mask, ordem_global, spans: list[tuple[int, int]]) -> dict:
         estados, bio = self.codificar_tokens(input_ids, attention_mask, ordem_global)

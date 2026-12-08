@@ -46,10 +46,25 @@ def exportar_norberto_int8(
     destino.mkdir(parents=True, exist_ok=True)
     ckpt_sha = _sha256_arquivo(ckpt_path)
     raw = torch.load(ckpt_path, map_location="cpu", weights_only=True)
-    heads_only = {k: v.contiguous() for k, v in raw["modelo"].items() if not k.startswith("encoder.")}
+    heads_only = {
+        k: v.contiguous()
+        for k, v in raw["modelo"].items()
+        if not k.startswith(("encoder.", "relacao_temporal."))
+    }
     heads_path = destino / "norberto_heads.safetensors"
     save_file(heads_only, str(heads_path))
     heads_sha = _sha256_arquivo(heads_path)
+
+    knn_bank_raw = raw.get("knn_bank")
+    knn_bank_meta: dict[str, Any] = {}
+    if knn_bank_raw is not None:
+        bank_t = torch.as_tensor(knn_bank_raw).contiguous()
+        knn_path = destino / "knn_bank.safetensors"
+        save_file({"knn_bank": bank_t}, str(knn_path))
+        knn_bank_meta = {
+            "knn_bank_arquivo": "knn_bank.safetensors",
+            "knn_bank_sha256": _sha256_arquivo(knn_path),
+        }
 
     from huggingface_hub import snapshot_download
     from transformers import AutoTokenizer
@@ -73,9 +88,12 @@ def exportar_norberto_int8(
         "hidden_size": int(heads_only["bio.weight"].shape[1]),
         "token_especiais": {"inicio": id_inicio, "fim": id_fim, "pad": id_pad},
         "config": cfg,
+        "logit_norm_tau": cfg.get("logit_norm_tau"),
+        "quebrar_digitos_datas": bool(cfg.get("quebrar_digitos_datas", False)),
         "limiares": raw.get("limiares"),
         "politica_seletiva": raw.get("politica_seletiva"),
         "energia_p95_cal": raw.get("energia_p95_cal"),
+        **knn_bank_meta,
     }
     (destino / "norberto_meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"

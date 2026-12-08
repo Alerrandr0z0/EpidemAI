@@ -36,7 +36,10 @@ CAMPOS_CONFIG_OPCIONAIS = frozenset({
     "pesos_classes_bio", "pesos_classes_decisao",
     "label_smoothing_decisao", "label_smoothing_dependencia",
     "pos_weight_dependencia", "clip_grad_norm", "warmup_proporcao",
-    "decaimento_cosseno", "cabecas_v5", "cabecas_v6", "usar_crf",
+    "decaimento_cosseno", "cabecas_v5", "cabecas_v6", "cabecas_v7",
+    "quebrar_digitos_datas", "logit_norm_tau", "focal_gamma_dep",
+    "focal_alpha_dep", "vrex_beta", "peso_relacao_temporal",
+    "knn_bank_tamanho", "knn_k", "usar_crf",
     "decodificacao_dag", "decodificacao_global_dag",
     "modo_confianca_seletiva", "absorver_spans_ponte",
     "fallback_por_componente", "p_spans_previstos",
@@ -86,9 +89,17 @@ def _validar_faixas_numericas_config(config: dict) -> None:
         ("warmup_proporcao", 0.0, True, 0.5, True),
         ("p_spans_previstos", 0.0, True, 1.0, True),
         ("encoder_dropout", 0.0, True, 0.5, True),
+        ("logit_norm_tau", 0.0, False, None, True),
+        ("focal_gamma_dep", 0.0, True, None, True),
+        ("focal_alpha_dep", 0.0, False, 1.0, False),
+        ("vrex_beta", 0.0, True, None, True),
+        ("peso_relacao_temporal", 0.0, True, None, True),
     )
     for campo, inf, inc_inf, sup, inc_sup in faixas:
-        if campo not in config:
+        if campo not in config or (
+            config[campo] is None
+            and campo in ("logit_norm_tau", "focal_gamma_dep", "focal_alpha_dep")
+        ):
             continue
         val = config[campo]
         if not _numero_finito(val):
@@ -124,6 +135,8 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
         "decaimento_cosseno",
         "cabecas_v5",
         "cabecas_v6",
+        "cabecas_v7",
+        "quebrar_digitos_datas",
         "usar_crf",
         "decodificacao_dag",
         "decodificacao_global_dag",
@@ -139,13 +152,21 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
         validar_temperatura_decisao(config["temperatura_decisao"])
     if "limiar_energia" in config and config["limiar_energia"] is not None and not _numero_finito(config["limiar_energia"]):
         raise ValueError("configuração inválida em limiar_energia")
-    if "modo_confianca_seletiva" in config and config["modo_confianca_seletiva"] not in ("minimo", "margem_dag"):
+    if "modo_confianca_seletiva" in config and config["modo_confianca_seletiva"] not in (
+        "minimo",
+        "margem_dag",
+        "margem_decisao",
+    ):
         raise ValueError("configuração inválida em modo_confianca_seletiva")
-    for campo_int in ("epoca_inicio_spans_previstos", "paciencia_epocas"):
+    for campo_int in ("epoca_inicio_spans_previstos", "paciencia_epocas", "knn_k"):
         if campo_int in config:
             valor = config[campo_int]
             if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
                 raise ValueError(f"configuração inválida em {campo_int}")
+    if "knn_bank_tamanho" in config:
+        valor = config["knn_bank_tamanho"]
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:
+            raise ValueError("configuração inválida em knn_bank_tamanho")
 
 
 def _validar_hiperparametros_nlu(config: dict) -> None:
@@ -512,14 +533,18 @@ def _treinar(resumo: dict, carregador) -> dict:
         _verificar_prazo(prazo_monotonic, "mover_dispositivo")
         monitor.marcar("mover_dispositivo")
         t_dev = time.monotonic()
-        modelo = ModeloNLU(
-            encoder,
-            versao_contrato=config.get("versao_contrato", "1.0.0"),
-            dimensao=encoder.config.hidden_size,
-            cabecas_v5=bool(config.get("cabecas_v5", False)),
-            cabecas_v6=bool(config.get("cabecas_v6", False)),
-            usar_crf=config.get("usar_crf"),
-        )
+        kwargs_modelo: dict = {
+            "versao_contrato": config.get("versao_contrato", "1.0.0"),
+            "dimensao": encoder.config.hidden_size,
+            "cabecas_v5": bool(config.get("cabecas_v5", False)),
+            "cabecas_v6": bool(config.get("cabecas_v6", False)),
+            "usar_crf": config.get("usar_crf"),
+        }
+        if bool(config.get("cabecas_v7", False)):
+            kwargs_modelo["cabecas_v7"] = True
+        if config.get("logit_norm_tau") is not None:
+            kwargs_modelo["logit_norm_tau"] = float(config["logit_norm_tau"])
+        modelo = ModeloNLU(encoder, **kwargs_modelo)
         modelo.to(dispositivo)
         if dispositivo.type == "cuda":
             torch.cuda.synchronize(dispositivo)
@@ -537,6 +562,8 @@ def _treinar(resumo: dict, carregador) -> dict:
         exemplos = {}
         datas_ref = resumo.get("_datas_referencia") or {}
         usar_dt = bool(config.get("usar_data_referencia", False))
+        quebrar_dig = bool(config.get("quebrar_digitos_datas", False))
+        kwargs_tok = {"quebrar_digitos_datas": True} if quebrar_dig else {}
         for papel in resumo["_anotacoes"]:
             anotacoes = resumo["_anotacoes"][papel]
             exemplos[papel] = [
@@ -544,6 +571,7 @@ def _treinar(resumo: dict, carregador) -> dict:
                     anotacao, tokenizer,
                     limite=config["limite"], orcamento_tokens=config["orcamento_tokens"],
                     data_referencia=datas_ref.get(anotacao.id) if usar_dt else None,
+                    **kwargs_tok,
                 )
                 for anotacao in anotacoes
             ]

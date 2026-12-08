@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+from datetime import date
 import math
 import random
+import re
 import time
 from collections.abc import Callable
 
@@ -13,6 +15,7 @@ from torch.nn import functional as F
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao, validar_anotacao
 from epidemai.nlu.decodificacao_nlu import LimiaresNLU, extrair_spans
+from epidemai.nlu.grafos_nlu import classificar_topologia_componentes
 from epidemai.nlu.tokens_nlu import preparar_entrada
 
 _LIMIAR_SPANS_PREVISTOS = LimiaresNLU(bio=0.45, decisao=0.0, dependencia=0.5, margem_dependencia=0.0)
@@ -60,6 +63,8 @@ def _validar_opcoes_perda(
     label_smoothing_decisao: float,
     pos_weight_dependencia: float | None,
     label_smoothing_dependencia: float = 0.0,
+    focal_gamma_dep: float | None = None,
+    focal_alpha_dep: float | None = None,
 ) -> dict[str, float]:
     pesos_validos = validar_pesos_perda(pesos) if pesos is not None else {}
     for nome, valor in (
@@ -75,6 +80,20 @@ def _validar_opcoes_perda(
         or pos_weight_dependencia <= 0
     ):
         raise ValueError("pos_weight_dependencia deve ser finito e positivo")
+    if focal_gamma_dep is not None and (
+        isinstance(focal_gamma_dep, bool)
+        or not isinstance(focal_gamma_dep, (int, float))
+        or not math.isfinite(focal_gamma_dep)
+        or focal_gamma_dep < 0.0
+    ):
+        raise ValueError("focal_gamma_dep deve ser finito e >= 0")
+    if focal_alpha_dep is not None and (
+        isinstance(focal_alpha_dep, bool)
+        or not isinstance(focal_alpha_dep, (int, float))
+        or not math.isfinite(focal_alpha_dep)
+        or not 0.0 < focal_alpha_dep < 1.0
+    ):
+        raise ValueError("focal_alpha_dep deve estar em (0, 1)")
     return pesos_validos
 
 
@@ -118,6 +137,8 @@ def _acumular_perdas_cabecas(
     label_smoothing_decisao: float,
     pos_weight_dependencia: float | None,
     label_smoothing_dependencia: float = 0.0,
+    focal_gamma_dep: float | None = None,
+    focal_alpha_dep: float | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     if alvo_bio.numel():
         perda_bio = F.cross_entropy(
@@ -161,6 +182,17 @@ def _acumular_perdas_cabecas(
         perda_dependencia = F.binary_cross_entropy_with_logits(
             dependencias, alvo_dep_efetivo, reduction="none", pos_weight=pos_weight_tensor,
         )
+        if focal_gamma_dep is not None or focal_alpha_dep is not None:
+            probs = torch.sigmoid(dependencias)
+            p_t = alvo_dep_efetivo * probs + (1.0 - alvo_dep_efetivo) * (1.0 - probs)
+            fator = torch.ones_like(perda_dependencia)
+            if focal_gamma_dep is not None and float(focal_gamma_dep) > 0.0:
+                fator = fator * ((1.0 - p_t).clamp(min=0.0) ** float(focal_gamma_dep))
+            if focal_alpha_dep is not None:
+                alpha_pos = float(focal_alpha_dep)
+                alpha_t = alvo_dep_efetivo * alpha_pos + (1.0 - alvo_dep_efetivo) * (1.0 - alpha_pos)
+                fator = fator * alpha_t
+            perda_dependencia = fator * perda_dependencia
         termo_dependencia = _media_mascarada(perda_dependencia, mascara)
     else:
         termo_dependencia = dependencias.sum() * 0.0
@@ -178,10 +210,17 @@ def perda_multitarefa(
     label_smoothing_decisao: float = 0.0,
     label_smoothing_dependencia: float = 0.0,
     pos_weight_dependencia: float | None = None,
+    focal_gamma_dep: float | None = None,
+    focal_alpha_dep: float | None = None,
 ) -> torch.Tensor:
     """Soma ponderada das médias de BIO, decisão e dependências; desconhecido é mascarado."""
     pesos_validos = _validar_opcoes_perda(
-        pesos, label_smoothing_decisao, pos_weight_dependencia, label_smoothing_dependencia,
+        pesos,
+        label_smoothing_decisao,
+        pos_weight_dependencia,
+        label_smoothing_dependencia,
+        focal_gamma_dep=focal_gamma_dep,
+        focal_alpha_dep=focal_alpha_dep,
     )
     bio, decisoes, dependencias = saidas["bio"], saidas["decisoes"], saidas["dependencias"]
     alvo_bio = alvos["bio"].long()
@@ -208,6 +247,8 @@ def perda_multitarefa(
         label_smoothing_decisao=label_smoothing_decisao,
         pos_weight_dependencia=pos_weight_dependencia,
         label_smoothing_dependencia=label_smoothing_dependencia,
+        focal_gamma_dep=focal_gamma_dep,
+        focal_alpha_dep=focal_alpha_dep,
     )
     return (
         pesos_validos.get("bio", 1.0) * termo_bio
@@ -395,6 +436,95 @@ def _preparar_supervisao_passo(exemplo: dict, dispositivo: torch.device) -> tupl
     return entradas, alvos
 
 
+_RE_DATA_ISO = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
+_RE_DATA_BR = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
+_RE_ANO_4 = re.compile(r"\b((?:19|20)\d{2})\b")
+_MESES_PT = {
+    "janeiro": 1, "fevereiro": 2, "março": 3, "marco": 3, "abril": 4,
+    "maio": 5, "junho": 6, "julho": 7, "agosto": 8,
+    "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12,
+}
+_RE_MES_ANO = re.compile(
+    r"\b(" + "|".join(_MESES_PT) + r")\s+(?:de\s+)?((?:19|20)\d{2})\b",
+    re.IGNORECASE,
+)
+
+
+def _rotulo_temporal_texto(texto: str, dt_ref: date) -> int:
+    """Classifica trecho em {0: passado, 1: corrente, 2: futuro, 3: atemporal}."""
+    datas: list[date] = []
+    for m in _RE_DATA_ISO.finditer(texto):
+        try:
+            datas.append(date(int(m.group(1)), int(m.group(2)), int(m.group(3))))
+        except ValueError:
+            pass
+    for m in _RE_DATA_BR.finditer(texto):
+        try:
+            datas.append(date(int(m.group(3)), int(m.group(2)), int(m.group(1))))
+        except ValueError:
+            pass
+    if datas:
+        alvo = max(datas)
+        return 0 if alvo < dt_ref else (1 if alvo == dt_ref else 2)
+    meses = [
+        (int(m.group(2)), _MESES_PT[m.group(1).lower()])
+        for m in _RE_MES_ANO.finditer(texto)
+    ]
+    if meses:
+        alvo_ym = max(meses)
+        ref_ym = (dt_ref.year, dt_ref.month)
+        return 0 if alvo_ym < ref_ym else (1 if alvo_ym == ref_ym else 2)
+    anos = [int(m.group(1)) for m in _RE_ANO_4.finditer(texto)]
+    if anos:
+        alvo_ano = max(anos)
+        return 0 if alvo_ano < dt_ref.year else (1 if alvo_ano == dt_ref.year else 2)
+    return 3
+
+
+def _extrair_contexto_temporal(
+    exemplo: dict,
+) -> tuple[tuple[int, int] | None, torch.Tensor | None]:
+    tokens = exemplo.get("tokens")
+    ouro = exemplo.get("ouro")
+    if not isinstance(tokens, dict) or "mapa_tokens" not in tokens or ouro is None:
+        return None, None
+    dt_itens = [
+        item
+        for bloco in tokens["mapa_tokens"]
+        for item in bloco
+        if item is not None and item.get("fonte") == "data_referencia"
+    ]
+    if not dt_itens:
+        return None, None
+    dt_itens.sort(key=lambda item: item["global"])
+    span_dt = (dt_itens[0]["global"], dt_itens[-1]["global"] + 1)
+    dt_texto = "".join(item.get("texto", "") for item in dt_itens)
+    m_iso = _RE_DATA_ISO.search(dt_texto)
+    if m_iso is None:
+        return None, None
+    try:
+        dt_ref = date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3)))
+    except ValueError:
+        return None, None
+    componentes = sorted(ouro.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim))
+    if len(componentes) != len(exemplo.get("spans", [])):
+        return None, None
+    rotulos = [_rotulo_temporal_texto(comp.trecho.texto, dt_ref) for comp in componentes]
+    return span_dt, torch.tensor(rotulos, dtype=torch.long)
+
+
+def _grupo_vrex_exemplo(exemplo: dict) -> str:
+    if isinstance(exemplo.get("grupo_vrex"), str) and exemplo["grupo_vrex"].strip():
+        return exemplo["grupo_vrex"].strip()
+    ouro = exemplo.get("ouro")
+    if ouro is None:
+        return "padrao"
+    topo = classificar_topologia_componentes(ouro.componentes, esclarecimento=ouro.esclarecimento)
+    if topo == "unico" and ouro.componentes:
+        return f"unico:{ouro.componentes[0].decisao}"
+    return f"{topo}:{len(ouro.componentes)}"
+
+
 def _calcular_perda_exemplo_nlu(
     modelo,
     exemplo: dict,
@@ -405,6 +535,7 @@ def _calcular_perda_exemplo_nlu(
     jitter_spans: float,
     p_spans_previstos: float,
     rng: random.Random,
+    peso_relacao_temporal: float = 0.0,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
     preparado: tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]] | None = None,
 ) -> torch.Tensor:
@@ -421,6 +552,20 @@ def _calcular_perda_exemplo_nlu(
     else:
         saidas = modelo(**entradas, spans=exemplo["spans"])
     perda = perda_multitarefa(saidas, alvos, **kwargs_perda)
+
+    if (
+        peso_relacao_temporal > 0.0
+        and estados is not None
+        and exemplo["spans"]
+        and getattr(modelo, "cabecas_v7", False)
+        and hasattr(modelo, "prever_relacao_temporal")
+    ):
+        span_dt, alvos_temp = _extrair_contexto_temporal(exemplo)
+        if span_dt is not None and alvos_temp is not None and alvos_temp.numel():
+            logits_temp = modelo.prever_relacao_temporal(estados, span_dt, exemplo["spans"])
+            perda = perda + float(peso_relacao_temporal) * F.cross_entropy(
+                logits_temp, alvos_temp.to(dispositivo), ignore_index=-100
+            )
 
     def _rodar_spans(spans_alt: list[tuple[int, int]]) -> dict[str, torch.Tensor]:
         if (codificado is not None or suporta_reuso) and estados is not None:
@@ -464,6 +609,8 @@ def _executar_mini_lote_nlu(
     jitter_spans: float,
     p_spans_previstos: float,
     rng: random.Random,
+    vrex_beta: float = 0.0,
+    peso_relacao_temporal: float = 0.0,
 ) -> tuple[torch.Tensor, list[float]]:
     if suporta_lote and len(lote) > 1:
         preparados = [_preparar_supervisao_passo(ex, dispositivo) for ex in lote]
@@ -481,6 +628,7 @@ def _executar_mini_lote_nlu(
                 jitter_spans=jitter_spans,
                 p_spans_previstos=p_spans_previstos,
                 rng=rng,
+                peso_relacao_temporal=peso_relacao_temporal,
                 codificado=cod,
                 preparado=prep,
             )
@@ -497,10 +645,19 @@ def _executar_mini_lote_nlu(
                 jitter_spans=jitter_spans,
                 p_spans_previstos=p_spans_previstos,
                 rng=rng,
+                peso_relacao_temporal=peso_relacao_temporal,
             )
             for ex in lote
         ]
-    return torch.stack(perdas_lote).mean(), [float(p.detach()) for p in perdas_lote]
+    perda_media = torch.stack(perdas_lote).mean()
+    if vrex_beta > 0.0 and len(perdas_lote) >= 2:
+        por_grupo: dict[str, list[torch.Tensor]] = {}
+        for ex, perda_ex in zip(lote, perdas_lote, strict=True):
+            por_grupo.setdefault(_grupo_vrex_exemplo(ex), []).append(perda_ex)
+        if len(por_grupo) >= 2:
+            medias_grupo = torch.stack([torch.stack(vals).mean() for vals in por_grupo.values()])
+            perda_media = perda_media + float(vrex_beta) * torch.var(medias_grupo, unbiased=False)
+    return perda_media, [float(p.detach()) for p in perdas_lote]
 
 
 def treinar_epoca_nlu(
@@ -517,6 +674,10 @@ def treinar_epoca_nlu(
     label_smoothing_decisao: float = 0.0,
     label_smoothing_dependencia: float = 0.0,
     pos_weight_dependencia: float | None = None,
+    focal_gamma_dep: float | None = None,
+    focal_alpha_dep: float | None = None,
+    vrex_beta: float = 0.0,
+    peso_relacao_temporal: float = 0.0,
     jitter_spans: float = 0.0,
     p_spans_previstos: float = 0.0,
     semente_jitter: int = 0,
@@ -529,6 +690,9 @@ def treinar_epoca_nlu(
     _validar_parametros_epoca(
         exemplos, acumulacao, tamanho_lote, usar_amp, jitter_spans, p_spans_previstos, semente_jitter, clip_grad_norm, pesos_perda,
     )
+    for nome_nao_neg, val_nao_neg in (("vrex_beta", vrex_beta), ("peso_relacao_temporal", peso_relacao_temporal)):
+        if isinstance(val_nao_neg, bool) or not isinstance(val_nao_neg, (int, float)) or not math.isfinite(val_nao_neg) or val_nao_neg < 0.0:
+            raise ValueError(f"{nome_nao_neg} deve ser finito e >= 0")
     modelo.train()
     dispositivo = next(modelo.parameters()).device
     otimizador.zero_grad(set_to_none=True)
@@ -544,6 +708,8 @@ def treinar_epoca_nlu(
         "label_smoothing_decisao": label_smoothing_decisao,
         "label_smoothing_dependencia": label_smoothing_dependencia,
         "pos_weight_dependencia": pos_weight_dependencia,
+        "focal_gamma_dep": focal_gamma_dep,
+        "focal_alpha_dep": focal_alpha_dep,
     }
     suporta_reuso = hasattr(modelo, "codificar_tokens") and hasattr(modelo, "prever_spans")
     suporta_lote = hasattr(modelo, "codificar_lote_tokens") and hasattr(modelo, "prever_spans")
@@ -571,6 +737,8 @@ def treinar_epoca_nlu(
                 jitter_spans=jitter_spans,
                 p_spans_previstos=p_spans_previstos,
                 rng=rng,
+                vrex_beta=float(vrex_beta),
+                peso_relacao_temporal=float(peso_relacao_temporal),
             )
         escalada = perda_lote / acumulacao
         if scaler is not None:
@@ -699,6 +867,7 @@ def montar_exemplo(
     limite: int,
     orcamento_tokens: int,
     data_referencia: str | None = None,
+    quebrar_digitos_datas: bool = False,
 ) -> dict:
     """Converte uma anotação ouro em entrada do modelo e alvos mascarados."""
     anotacao = validar_anotacao(anotacao)
@@ -708,6 +877,7 @@ def montar_exemplo(
         limite=limite,
         orcamento_tokens=orcamento_tokens,
         data_referencia=data_referencia,
+        quebrar_digitos_datas=quebrar_digitos_datas,
     )
     if preparado["excesso"]:
         raise ValueError("exemplo excede o orçamento de tokens")

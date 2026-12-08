@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import logging
 import time
 from typing import Any
 
@@ -29,6 +30,9 @@ _MSG_MULTI_ANALITICO = (
 )
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 def _envelope_direto(resposta: str, rota: str, motivo: str) -> dict[str, Any]:
     return criar_envelope_resposta(resposta, selo="SEM_RESPOSTA", rota=rota, motivo=motivo)
 
@@ -49,6 +53,7 @@ def _telemetria(
     n_componentes: int,
     decisao_nlu: str,
     rota_final: str,
+    divergencia_nlu_planejador: bool = False,
 ) -> dict[str, Any]:
     return {
         "nlu_latencia_ms": round(latencia_ms, 2),
@@ -57,6 +62,7 @@ def _telemetria(
         "nlu_n_componentes": n_componentes,
         "nlu_decisao": decisao_nlu,
         "nlu_rota_final": rota_final,
+        "divergencia_nlu_planejador": bool(divergencia_nlu_planejador),
     }
 
 
@@ -104,6 +110,7 @@ class RoteadorHibridoNLU:
         aceito: bool,
         n_componentes: int,
         resposta_direta: dict[str, Any] | None = None,
+        divergencia_nlu_planejador: bool = False,
     ) -> DecisaoRoteamento:
         return DecisaoRoteamento(
             modo=modo,
@@ -115,6 +122,7 @@ class RoteadorHibridoNLU:
                 n_componentes=n_componentes,
                 decisao_nlu=decisao_nlu,
                 rota_final=rota_final,
+                divergencia_nlu_planejador=divergencia_nlu_planejador,
             ),
         )
 
@@ -292,6 +300,10 @@ class RoteadorHibridoNLU:
                     resposta_direta=av.resposta,
                 )
             if av.pronta and av.resposta is not None:
+                _LOGGER.info(
+                    "Divergência NLU vs PlanejadorEncoder: decisao_nlu=%s promovida para CONFIRMAR (av.pronta=True)",
+                    decisao,
+                )
                 return DecisaoRoteamento(
                     modo="consulta",
                     resposta_consulta=av.resposta,
@@ -302,6 +314,7 @@ class RoteadorHibridoNLU:
                         n_componentes=1,
                         decisao_nlu=decisao,
                         rota_final="CONFIRMAR",
+                        divergencia_nlu_planejador=True,
                     ),
                 )
         else:
@@ -318,6 +331,10 @@ class RoteadorHibridoNLU:
                     resposta_direta=fora_cat,
                 )
             if self._consulta_autossuficiente(pergunta):
+                _LOGGER.info(
+                    "Divergência NLU vs PlanejadorEncoder: decisao_nlu=%s promovida para CONFIRMAR (autossuficiente)",
+                    decisao,
+                )
                 return self._decidir_direto(
                     modo="consulta",
                     rota_final="CONFIRMAR",
@@ -326,6 +343,7 @@ class RoteadorHibridoNLU:
                     confianca=confianca,
                     aceito=True,
                     n_componentes=1,
+                    divergencia_nlu_planejador=True,
                 )
         return self._decidir_direto(
             modo="resposta_direta",
@@ -350,7 +368,7 @@ class RoteadorHibridoNLU:
         componentes = list(anotacao.componentes)
         if not aceito or anotacao.esclarecimento is not None or not componentes:
             motivo_rot = seletiva.get("motivo_roteamento")
-            if motivo_rot in ("baixa_confianca", "energia_ood", "absteve_modelo"):
+            if motivo_rot in ("baixa_confianca", "energia_ood", "knn_ood", "absteve_modelo"):
                 fora_cat = self._verificar_fora_catalogo(pergunta)
                 if fora_cat is not None:
                     return self._decidir_direto(
@@ -367,6 +385,8 @@ class RoteadorHibridoNLU:
                 motivo = "nlu_low_confidence"
             elif motivo_rot == "energia_ood":
                 motivo = "nlu_ood_energy"
+            elif motivo_rot == "knn_ood":
+                motivo = "nlu_ood_knn"
             else:
                 motivo = "nlu_abstention"
             msg = anotacao.esclarecimento or _MSG_CLARIFICAR

@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import torch
 
-from .contrato_nlu_unificado import EntradaNLU, segmentos_entrada
+from .contrato_nlu_unificado import EntradaNLU, expandir_digitos_datas, segmentos_entrada
 
 
-def _codificar(tokenizer, texto: str) -> tuple[list[int], list[tuple[int, int]]]:
+def _codificar_bruto(tokenizer, texto: str) -> tuple[list[int], list[tuple[int, int]]]:
     try:
         codificacao = tokenizer(
             texto,
@@ -31,6 +31,16 @@ def _codificar(tokenizer, texto: str) -> tuple[list[int], list[tuple[int, int]]]
         raise ValueError("segmento sem tokens")
     if len(ids) != len(offsets):
         raise ValueError("tokens e offsets com tamanhos diferentes")
+    return list(ids), list(offsets)
+
+
+def _codificar(
+    tokenizer,
+    texto: str,
+    *,
+    quebrar_digitos_datas: bool = False,
+) -> tuple[list[int], list[tuple[int, int]]]:
+    ids, offsets = _codificar_bruto(tokenizer, texto)
     normalizados = []
     for inicio, fim in offsets:
         if not (0 <= inicio < fim <= len(texto)):
@@ -43,7 +53,14 @@ def _codificar(tokenizer, texto: str) -> tuple[list[int], list[tuple[int, int]]]
             while fim > inicio and texto[fim - 1].isspace():
                 fim -= 1
         normalizados.append((inicio, fim))
-    return list(ids), normalizados
+    if quebrar_digitos_datas:
+        return expandir_digitos_datas(
+            texto,
+            ids,
+            normalizados,
+            lambda sub: _codificar_bruto(tokenizer, sub)[0],
+        )
+    return ids, normalizados
 
 
 def _especiais_bloco(tokenizer) -> tuple[int, int]:
@@ -63,6 +80,7 @@ def preparar_entrada(
     limite: int,
     orcamento_tokens: int,
     data_referencia: str | None = None,
+    quebrar_digitos_datas: bool = False,
 ) -> dict:
     """Monta blocos de até ``limite`` tokens, com offsets semânticos no original.
 
@@ -85,7 +103,9 @@ def preparar_entrada(
     for indice, (fonte, texto) in enumerate(segmentos):
         if indice:
             itens.append((id_fim, None))
-        ids, offsets = _codificar(tokenizer, texto)
+        ids, offsets = _codificar(
+            tokenizer, texto, quebrar_digitos_datas=quebrar_digitos_datas
+        )
         for id_, (inicio, fim) in zip(ids, offsets, strict=True):
             itens.append((id_, {
                 "fonte": fonte,

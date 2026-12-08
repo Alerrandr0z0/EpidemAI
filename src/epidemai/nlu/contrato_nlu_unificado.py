@@ -7,6 +7,7 @@ histórico é contexto permitido, não justificativa rotulada.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 import re
 from typing import Literal
@@ -17,6 +18,10 @@ from .grafos_nlu import ordenar_dependencias
 
 DECISOES = ("executar", "clarificar", "fora_escopo", "nao_respondível")
 _FONTE = re.compile(r"^(pergunta|historico:\d+)$")
+_RE_DIGITOS_DATA_ANO = re.compile(
+    r"\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|(?:19|20)\d{2})\b"
+)
+_RE_BLOCO_DIGITOS = re.compile(r"\d+")
 
 
 def decisoes_para_versao(versao: str = "1.0.0") -> tuple[str, ...]:
@@ -201,6 +206,74 @@ def segmentos_entrada(
     segmentos.extend((f"historico:{indice}", turno) for indice, turno in enumerate(entrada.historico))
     segmentos.append(("pergunta", entrada.pergunta))
     return segmentos
+
+
+def intervalos_digitos_datas(texto: str) -> list[tuple[int, int]]:
+    """Retorna intervalos ``(inicio, fim)`` de sequências de dígitos em anos/datas."""
+    intervalos: list[tuple[int, int]] = []
+    for m_data in _RE_DIGITOS_DATA_ANO.finditer(texto):
+        base = m_data.start()
+        for m_dig in _RE_BLOCO_DIGITOS.finditer(m_data.group()):
+            intervalos.append((base + m_dig.start(), base + m_dig.end()))
+    return intervalos
+
+
+def _eh_digito_alvo(pos: int, intervalos: list[tuple[int, int]]) -> bool:
+    return any(d_ini <= pos < d_fim for d_ini, d_fim in intervalos)
+
+
+def _expandir_token_digitos(
+    texto: str,
+    tok_id: int,
+    inicio: int,
+    fim: int,
+    intervalos: list[tuple[int, int]],
+    codificar_trecho: Callable[[str], list[int]],
+    cache_digitos: dict[str, int],
+) -> list[tuple[int, tuple[int, int]]]:
+    if not any(d_ini < fim and d_fim > inicio for d_ini, d_fim in intervalos):
+        return [(tok_id, (inicio, fim))]
+    saida: list[tuple[int, tuple[int, int]]] = []
+    pos = inicio
+    while pos < fim:
+        if _eh_digito_alvo(pos, intervalos):
+            ch = texto[pos]
+            if ch not in cache_digitos:
+                sub = codificar_trecho(ch)
+                if not sub:
+                    raise ValueError(f"dígito sem token: {ch!r}")
+                cache_digitos[ch] = int(sub[0])
+            saida.append((cache_digitos[ch], (pos, pos + 1)))
+            pos += 1
+        else:
+            seg_ini = pos
+            while pos < fim and not _eh_digito_alvo(pos, intervalos):
+                pos += 1
+            for sub_id in codificar_trecho(texto[seg_ini:pos]):
+                saida.append((int(sub_id), (seg_ini, pos)))
+    return saida
+
+
+def expandir_digitos_datas(
+    texto: str,
+    ids: list[int],
+    offsets: list[tuple[int, int]],
+    codificar_trecho: Callable[[str], list[int]],
+) -> tuple[list[int], list[tuple[int, int]]]:
+    """Quebra dígitos de anos/datas em tokens unitários preservando offsets por caractere."""
+    intervalos = intervalos_digitos_datas(texto)
+    if not intervalos:
+        return ids, offsets
+    novos_ids: list[int] = []
+    novos_offsets: list[tuple[int, int]] = []
+    cache_digitos: dict[str, int] = {}
+    for tok_id, (inicio, fim) in zip(ids, offsets, strict=True):
+        for sub_id, sub_off in _expandir_token_digitos(
+            texto, tok_id, inicio, fim, intervalos, codificar_trecho, cache_digitos
+        ):
+            novos_ids.append(sub_id)
+            novos_offsets.append(sub_off)
+    return novos_ids, novos_offsets
 
 
 def validar_anotacao(anotacao: AnotacaoNLU) -> AnotacaoNLU:

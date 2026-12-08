@@ -22,7 +22,10 @@ from .avaliacao_nlu_unificado import (
 )
 from epidemai.nlu.decodificacao_nlu import (
     LimiaresNLU,
+    PoliticaSeletivaNLU,
+    aplicar_politica_seletiva,
     calcular_confianca_saidas,
+    calcular_distancia_knn,
     calcular_energia_decisoes,
 )
 from epidemai.nlu.contrato_nlu_unificado import decisoes_para_versao
@@ -441,9 +444,19 @@ def _kwargs_epoca_treino(
     for chave in ("pesos_classes_bio", "pesos_classes_decisao"):
         if chave in config:
             kwargs[chave] = config[chave]
-    for chave in ("label_smoothing_decisao", "label_smoothing_dependencia", "pos_weight_dependencia", "clip_grad_norm"):
+    for chave in (
+        "label_smoothing_decisao",
+        "label_smoothing_dependencia",
+        "pos_weight_dependencia",
+        "clip_grad_norm",
+        "vrex_beta",
+        "peso_relacao_temporal",
+    ):
         if chave in config:
             kwargs[chave] = float(config[chave])
+    for chave_opc in ("focal_gamma_dep", "focal_alpha_dep"):
+        if config.get(chave_opc) is not None:
+            kwargs[chave_opc] = float(config[chave_opc])
     if scheduler is not None:
         kwargs["scheduler"] = scheduler
     jitter = float(config.get("jitter_spans", 0.0))
@@ -589,6 +602,7 @@ def _calibrar_limiares_cacheado(
     kwargs_dev: dict,
     prazo_monotonic: float | None,
     ao_progresso,
+    usar_metrica_canonica: bool = True,
 ) -> tuple[LimiaresNLU, list[dict]]:
     usar_cache = len(candidatos) > 1 and avaliar_desenvolvimento is _AVALIAR_DESENVOLVIMENTO_PADRAO
     codificados = _pre_codificar_desenvolvimento(modelo, desenvolvimento) if usar_cache else None
@@ -610,10 +624,11 @@ def _calibrar_limiares_cacheado(
                 "calibracao",
                 {"etapa": "calibracao", "candidato": indice_atual, "total_candidatos": total_candidatos},
             )
+        fonte_can = dev.get("canonico") if (usar_metrica_canonica and isinstance(dev.get("canonico"), dict)) else dev
         if indice_atual == 1 or indice_atual == total_candidatos or indice_atual % 10 == 0:
             _log_progresso(
                 f"[nlu] calibracao {indice_atual}/{total_candidatos} | "
-                f"indevidas={dev['execucoes_indevidas']} | cadeia={dev['cadeia_exata']['taxa']:.4f}"
+                f"indevidas={dev['execucoes_indevidas']} | cadeia={fonte_can['cadeia_exata']['taxa']:.4f}"
             )
         indev = (dev["execucoes_indevidas"] if getattr(modelo, "versao_contrato", "1.0.0") == "2.0.0"
                  else dev.get("execucoes_indevidas_operacionais"))
@@ -621,11 +636,134 @@ def _calibrar_limiares_cacheado(
             indev = dev["execucoes_indevidas"]
         return {
             "execucoes_indevidas": indev,
-            "cadeia_exata": dev["cadeia_exata"]["taxa"],
-            "cobertura": dev["cobertura"],
+            "cadeia_exata": fonte_can["cadeia_exata"]["taxa"],
+            "cobertura": fonte_can["cobertura"],
         }
 
     return calibrar_limiares(candidatos, avaliar), avaliacoes
+
+
+@torch.no_grad()
+def _construir_knn_bank(
+    modelo,
+    treino: list[dict],
+    *,
+    tamanho_max: int = 1024,
+    semente: int = 0,
+    tamanho_lote: int = 32,
+) -> torch.Tensor | None:
+    """Extrai coreset L2-normalizado (FP16) de embeddings por span para Deep k-NN."""
+    if tamanho_max <= 0 or not (hasattr(modelo, "codificar_tokens") and hasattr(modelo, "_representar_spans")):
+        return None
+    validos = [ex for ex in treino if ex.get("spans") and isinstance(ex.get("tokens"), dict) and "input_ids" in ex["tokens"]]
+    if not validos:
+        return None
+    modo = modelo.training
+    modelo.eval()
+    dispositivo = _dispositivo_modelo(modelo)
+    por_classe: dict[str, list[torch.Tensor]] = {}
+    try:
+        for pos in range(0, len(validos), max(1, tamanho_lote)):
+            lote = validos[pos : pos + max(1, tamanho_lote)]
+            if hasattr(modelo, "codificar_lote_tokens"):
+                tensores = [
+                    {k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                    for ex in lote
+                ]
+                codificados = modelo.codificar_lote_tokens(tensores)
+            else:
+                codificados = [
+                    modelo.codificar_tokens(**{k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")})
+                    for ex in lote
+                ]
+            for ex, (estados, _) in zip(lote, codificados, strict=True):
+                reunidos = modelo._representar_spans(estados, ex["spans"]).detach().float().cpu()
+                normas = torch.linalg.vector_norm(reunidos, ord=2, dim=-1, keepdim=True).clamp(min=1e-12)
+                norm_vecs = reunidos / normas
+                ouro = ex.get("ouro")
+                comps = sorted(ouro.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim)) if ouro is not None else []
+                for idx_s in range(norm_vecs.shape[0]):
+                    rotulo = comps[idx_s].decisao if idx_s < len(comps) else "desconhecido"
+                    por_classe.setdefault(rotulo, []).append(norm_vecs[idx_s])
+    finally:
+        modelo.train(modo)
+
+    if not por_classe:
+        return None
+    total_spans = sum(len(v) for v in por_classe.values())
+    rng = random.Random(semente)
+    selecionados: list[torch.Tensor] = []
+    if total_spans <= tamanho_max:
+        for cls in sorted(por_classe):
+            selecionados.extend(por_classe[cls])
+    else:
+        classes_ord = sorted(por_classe)
+        restante = tamanho_max
+        quotas: dict[str, int] = {}
+        for idx_c, cls in enumerate(classes_ord):
+            if idx_c == len(classes_ord) - 1:
+                quotas[cls] = min(len(por_classe[cls]), restante)
+            else:
+                q = max(1, round(tamanho_max * len(por_classe[cls]) / total_spans))
+                q = min(q, len(por_classe[cls]), max(1, restante - (len(classes_ord) - 1 - idx_c)))
+                quotas[cls] = q
+                restante -= q
+        for cls in classes_ord:
+            itens = list(por_classe[cls])
+            rng.shuffle(itens)
+            selecionados.extend(itens[: quotas[cls]])
+    if not selecionados:
+        return None
+    return torch.stack(selecionados, dim=0).half().contiguous()
+
+
+def _calibrar_limiar_confianca_multi(
+    ouro_cal: list,
+    previsoes_cal: list,
+    confiancas_cal: list[float],
+    *,
+    politica_base: dict,
+    risco_maximo_indevidas: float = 0.05,
+    candidatos_tau: tuple[float, ...] = (0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95),
+) -> float | None:
+    """Calibra ``limiar_confianca_multi`` no estrato multi-componente sob teto de risco."""
+    from .avaliacao_nlu_unificado import _eh_execucao_indevida
+
+    multi_idx = [
+        i
+        for i, (orig, prev) in enumerate(zip(ouro_cal, previsoes_cal, strict=True))
+        if len(getattr(orig, "componentes", ())) > 1 or len(getattr(prev, "componentes", ())) > 1
+    ]
+    if not multi_idx:
+        return None
+    max_comp = int(politica_base.get("max_componentes_aceitos", 4))
+    acao_fb = politica_base.get("acao_fallback", "clarificar")
+    melhor_tau = None
+    melhor_chave = None
+    for tau in candidatos_tau:
+        pol = PoliticaSeletivaNLU(
+            limiar_confianca=float(politica_base.get("limiar_confianca", 0.0)),
+            limiar_confianca_multi=float(tau),
+            max_componentes_aceitos=max_comp,
+            acao_fallback=acao_fb,
+        )
+        aceitos = indevidas = 0
+        for i in multi_idx:
+            _, meta = aplicar_politica_seletiva(
+                previsoes_cal[i], confianca_cadeia=confiancas_cal[i], politica=pol
+            )
+            if meta["aceito_seletivo"]:
+                aceitos += 1
+                indevidas += int(_eh_execucao_indevida(ouro_cal[i], previsoes_cal[i]))
+        if aceitos == 0:
+            continue
+        taxa_indev = indevidas / aceitos
+        if taxa_indev <= risco_maximo_indevidas:
+            chave = (aceitos, -taxa_indev, float(tau))
+            if melhor_chave is None or chave > melhor_chave:
+                melhor_chave = chave
+                melhor_tau = float(tau)
+    return melhor_tau
 
 
 def _registrar_checkpoint_epoca(
@@ -823,17 +961,35 @@ def ajustar_nlu(
     limiares, avaliacoes = _calibrar_limiares_cacheado(
         modelo, dev_calibracao if dev_calibracao is not None else desenvolvimento, candidatos, kwargs_dev=kwargs_dev,
         prazo_monotonic=prazo_monotonic, ao_progresso=ao_progresso,
+        usar_metrica_canonica=bool(config.get("calibracao_metrica_canonica", True)),
     )
+    tamanho_bank = int(config.get("knn_bank_tamanho", 1024 if config.get("cabecas_v7", False) else 0))
+    knn_bank = (
+        _construir_knn_bank(
+            modelo,
+            treino,
+            tamanho_max=tamanho_bank,
+            semente=int(config.get("semente", 0)),
+            tamanho_lote=int(config.get("tamanho_lote", 32)),
+        )
+        if tamanho_bank > 0
+        else None
+    )
+    knn_bank_np = knn_bank.float().numpy() if knn_bank is not None else None
+    knn_k = int(config.get("knn_k", 10))
     if versao == "2.0.0":
         from .avaliacao_nlu_unificado import calibrar_politica_seletiva
-        ouro_cal, previsoes_cal, confiancas_cal, energias_cal = [], [], [], []
+        ouro_cal, previsoes_cal, confiancas_cal, energias_cal, dists_knn_cal = [], [], [], [], []
         modo_conf = config.get("modo_confianca_seletiva", "minimo")
         modelo.eval()
         with torch.no_grad():
             for exemplo in dev_calibracao:
+                kwargs_inf = {k: v for k, v in kwargs_dev.items() if k != "pesos_perda"}
+                if knn_bank_np is not None:
+                    kwargs_inf["incluir_embeddings_spans"] = True
                 previsto, saidas, spans_cal = inferir_preparado(
                     modelo, exemplo["ouro"].entrada, exemplo["tokens"], limiares,
-                    **{k: v for k, v in kwargs_dev.items() if k != "pesos_perda"},
+                    **kwargs_inf,
                 )
                 ouro_cal.append(exemplo["ouro"])
                 previsoes_cal.append(previsto)
@@ -849,8 +1005,14 @@ def ajustar_nlu(
                     e_item = calcular_energia_decisoes(saidas, spans_cal, temperatura_decisao=temp_dec)
                     if e_item is not None:
                         energias_cal.append(e_item)
+                    if knn_bank_np is not None and "embeddings_spans" in saidas:
+                        d_item = calcular_distancia_knn(saidas["embeddings_spans"], knn_bank_np, k=knn_k)
+                        if d_item is not None:
+                            dists_knn_cal.append(d_item)
+        cal_cfg = dict(config.get("calibracao_seletiva", {}))
+        quantil_knn = float(cal_cfg.pop("quantil_knn", 0.99))
         seletiva = calibrar_politica_seletiva(
-            ouro_cal, previsoes_cal, confiancas_cal, **config.get("calibracao_seletiva", {}))
+            ouro_cal, previsoes_cal, confiancas_cal, **cal_cfg)
         if not seletiva["criterios_atendidos"] or seletiva["politica_selecionada"] is None:
             _escrever_json_atomico(
                 {
@@ -863,8 +1025,27 @@ def ajustar_nlu(
                 saida / "calibracao_reprovada.json",
             )
             raise ValueError("calibração seletiva K5 sem política elegível; checkpoint não promovido")
-        melhor["politica_seletiva"] = seletiva["politica_selecionada"]
+        pol_sel = dict(seletiva["politica_selecionada"])
+        tau_multi = _calibrar_limiar_confianca_multi(
+            ouro_cal,
+            previsoes_cal,
+            confiancas_cal,
+            politica_base=pol_sel,
+            risco_maximo_indevidas=float(cal_cfg.get("risco_maximo_indevidas", 0.05)),
+        )
+        if tau_multi is not None:
+            pol_sel["limiar_confianca_multi"] = tau_multi
+        if dists_knn_cal and (bool(config.get("cabecas_v7", False)) or "knn_k" in config or "knn_bank_tamanho" in config):
+            s_dists = sorted(dists_knn_cal)
+            idx_q = min(len(s_dists) - 1, max(0, int(math.ceil(quantil_knn * len(s_dists))) - 1))
+            tau_knn_cal = round(float(s_dists[idx_q]), 6)
+            pol_sel["tau_knn"] = tau_knn_cal
+            pol_sel["knn_k"] = knn_k
+            melhor["tau_knn_cal"] = tau_knn_cal
+        melhor["politica_seletiva"] = pol_sel
         melhor["calibracao_seletiva"] = seletiva
+    if knn_bank is not None:
+        melhor["knn_bank"] = knn_bank
     energia_p95 = (
         round(sorted(energias_cal)[min(len(energias_cal) - 1, int(0.95 * len(energias_cal)))], 4)
         if versao == "2.0.0" and energias_cal

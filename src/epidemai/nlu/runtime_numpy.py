@@ -6,7 +6,12 @@ from typing import Any
 
 import numpy as np
 
-from .contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, segmentos_entrada
+from .contrato_nlu_unificado import (
+    AnotacaoNLU,
+    EntradaNLU,
+    expandir_digitos_datas,
+    segmentos_entrada,
+)
 from .decodificacao_nlu import LimiaresNLU, decodificar, extrair_spans
 
 _ERF_VEC = np.frompyfunc(math.erf, 1, 1)
@@ -45,7 +50,12 @@ def _linear(x: np.ndarray, weight: np.ndarray, bias: np.ndarray | None = None) -
     return out + bias if bias is not None else out
 
 
-def _codificar_rust(tokenizer: Any, texto: str) -> tuple[list[int], list[tuple[int, int]]]:
+def _codificar_rust(
+    tokenizer: Any,
+    texto: str,
+    *,
+    quebrar_digitos_datas: bool = False,
+) -> tuple[list[int], list[tuple[int, int]]]:
     enc = tokenizer.encode(texto, add_special_tokens=False)
     ids = list(enc.ids)
     offsets = list(enc.offsets)
@@ -63,6 +73,13 @@ def _codificar_rust(tokenizer: Any, texto: str) -> tuple[list[int], list[tuple[i
             while fim > inicio and texto[fim - 1].isspace():
                 fim -= 1
         normalizados.append((inicio, fim))
+    if quebrar_digitos_datas:
+        return expandir_digitos_datas(
+            texto,
+            ids,
+            normalizados,
+            lambda sub: list(tokenizer.encode(sub, add_special_tokens=False).ids),
+        )
     return ids, normalizados
 
 
@@ -76,6 +93,7 @@ def preparar_entrada_rust(
     limite: int,
     orcamento_tokens: int,
     data_referencia: str | None = None,
+    quebrar_digitos_datas: bool = False,
 ) -> dict:
     """Equivalente zero-torch de ``tokens_nlu.preparar_entrada`` usando ``tokenizers.Tokenizer``."""
     if isinstance(limite, bool) or not isinstance(limite, int) or limite < 3:
@@ -90,7 +108,9 @@ def preparar_entrada_rust(
     for indice, (fonte, texto) in enumerate(segmentos):
         if indice:
             itens.append((id_fim, None))
-        ids, offsets = _codificar_rust(tokenizer, texto)
+        ids, offsets = _codificar_rust(
+            tokenizer, texto, quebrar_digitos_datas=quebrar_digitos_datas
+        )
         for id_, (inicio, fim) in zip(ids, offsets, strict=True):
             itens.append((id_, {
                 "fonte": fonte,
@@ -186,16 +206,29 @@ class MotorNLUNumPy:
         cabecas_v6: bool,
         usar_crf: bool,
         versao_contrato: str,
+        cabecas_v7: bool = False,
+        logit_norm_tau: float | None = None,
+        quebrar_digitos_datas: bool = False,
     ) -> None:
         self._req = infer_request
         self._tokenizer = tokenizer
         self._id_inicio = int(id_inicio)
         self._id_fim = int(id_fim)
         self._id_pad = int(id_pad)
-        self.cabecas_v6 = bool(cabecas_v6)
-        self.cabecas_v5 = bool(cabecas_v5 or cabecas_v6)
+        self.cabecas_v7 = bool(cabecas_v7)
+        self.cabecas_v6 = bool(cabecas_v6 or self.cabecas_v7)
+        self.cabecas_v5 = bool(cabecas_v5 or self.cabecas_v6)
         self.usar_crf = bool(usar_crf)
         self.versao_contrato = versao_contrato
+        if logit_norm_tau is not None and (
+            isinstance(logit_norm_tau, bool)
+            or not isinstance(logit_norm_tau, (int, float))
+            or not math.isfinite(logit_norm_tau)
+            or logit_norm_tau <= 0.0
+        ):
+            raise ValueError("logit_norm_tau deve ser finito e positivo")
+        self.logit_norm_tau = float(logit_norm_tau) if logit_norm_tau is not None else None
+        self.quebrar_digitos_datas = bool(quebrar_digitos_datas)
         self._w = {
             k: np.asarray(v, dtype=np.float32) if np.issubdtype(v.dtype, np.floating) else v
             for k, v in pesos_heads.items()
@@ -250,13 +283,23 @@ class MotorNLUNumPy:
             return np.mean(estados[gap_ini:inicio], axis=0)
         return self._w["emb_sem_gap"]
 
-    def _contexto_spans(self, x: np.ndarray) -> np.ndarray:
-        # TransformerEncoderLayer(norm_first=True, activation=relu)
+    def _vetor_gap_direito(
+        self,
+        estados: np.ndarray,
+        spans: list[tuple[int, int]],
+        fim: int,
+    ) -> np.ndarray:
+        n_tokens = int(estados.shape[0])
+        ini_prox = min((i for i, _ in spans if i >= fim), default=min(n_tokens, fim + self._JANELA_GAP))
+        gap_fim = min(ini_prox, fim + self._JANELA_GAP)
+        if fim < gap_fim:
+            return np.mean(estados[fim:gap_fim], axis=0)
+        return self._w["emb_sem_gap_dir"]
+
+    def _camada_contexto_spans(self, x: np.ndarray, prefix: str) -> np.ndarray:
         S, D = x.shape
         nhead = next(h for h in (8, 4, 2, 1) if D % h == 0)
         head_dim = D // nhead
-        prefix = "contexto_spans.layers.0."
-
         x_norm = _layernorm(x, self._w[prefix + "norm1.weight"], self._w[prefix + "norm1.bias"])
         qkv = _linear(
             x_norm,
@@ -274,11 +317,16 @@ class MotorNLUNumPy:
             self._w[prefix + "self_attn.out_proj.weight"],
             self._w[prefix + "self_attn.out_proj.bias"],
         )
-
         x_norm2 = _layernorm(x, self._w[prefix + "norm2.weight"], self._w[prefix + "norm2.bias"])
         ff1 = _relu(_linear(x_norm2, self._w[prefix + "linear1.weight"], self._w[prefix + "linear1.bias"]))
-        x = x + _linear(ff1, self._w[prefix + "linear2.weight"], self._w[prefix + "linear2.bias"])
+        return x + _linear(ff1, self._w[prefix + "linear2.weight"], self._w[prefix + "linear2.bias"])
 
+    def _contexto_spans(self, x: np.ndarray) -> np.ndarray:
+        # TransformerEncoderLayer(norm_first=True, activation=relu) multi-camada
+        camada = 0
+        while f"contexto_spans.layers.{camada}.norm1.weight" in self._w:
+            x = self._camada_contexto_spans(x, f"contexto_spans.layers.{camada}.")
+            camada += 1
         if "contexto_spans.norm.weight" in self._w:
             x = _layernorm(x, self._w["contexto_spans.norm.weight"], self._w["contexto_spans.norm.bias"])
         return x
@@ -295,17 +343,36 @@ class MotorNLUNumPy:
         for inicio, fim in spans:
             h_inicio = estados[inicio]
             h_fim = estados[fim - 1]
-            h_media = np.mean(estados[inicio:fim], axis=0)
-            partes = [h_inicio, h_fim, h_media]
-            if self.cabecas_v6:
-                partes.append(self._vetor_gap_esquerdo(estados, spans, inicio))
+            if self.cabecas_v7:
+                seq_span = estados[inicio:fim]
+                attn_logits = _linear(
+                    seq_span,
+                    self._w["attn_span_nucleo.weight"],
+                    self._w.get("attn_span_nucleo.bias"),
+                ).squeeze(-1)
+                pesos = _softmax(attn_logits)
+                h_centro = np.sum(pesos[:, None] * seq_span, axis=0)
+                partes = [
+                    h_inicio,
+                    h_fim,
+                    h_centro,
+                    self._vetor_gap_esquerdo(estados, spans, inicio),
+                    self._vetor_gap_direito(estados, spans, fim),
+                ]
+            else:
+                h_centro = np.mean(estados[inicio:fim], axis=0)
+                partes = [h_inicio, h_fim, h_centro]
+                if self.cabecas_v6:
+                    partes.append(self._vetor_gap_esquerdo(estados, spans, inicio))
             cat = np.concatenate(partes, axis=-1)
             proj = _gelu_exato(_linear(cat, self._w["projecao_span.0.weight"], self._w["projecao_span.0.bias"]))
             proj = _layernorm(proj, self._w["projecao_span.2.weight"], self._w["projecao_span.2.bias"])
-            representacoes.append(h_media + proj)
+            representacoes.append(h_centro + proj)
 
         reunidos = np.stack(representacoes, axis=0)
-        if self.cabecas_v5:
+        if self.cabecas_v7:
+            reunidos = self._contexto_spans(reunidos)
+        elif self.cabecas_v5:
             pos_ids = np.minimum(np.arange(len(spans), dtype=np.int64), self._POS_MAX)
             reunidos = self._contexto_spans(reunidos + self._w["emb_posicao_span.weight"][pos_ids])
         return reunidos
@@ -350,11 +417,20 @@ class MotorNLUNumPy:
         np.fill_diagonal(dependencias, -1e9)
         return dependencias
 
-    def prever_spans(self, estados: np.ndarray, spans: list[tuple[int, int]]) -> dict[str, np.ndarray]:
+    def prever_spans_e_embeddings(
+        self, estados: np.ndarray, spans: list[tuple[int, int]]
+    ) -> tuple[dict[str, np.ndarray], np.ndarray]:
         reunidos = self._representar_spans(estados, spans)
         decisoes = _linear(reunidos, self._w["decisao.weight"], self._w["decisao.bias"])
+        if self.logit_norm_tau is not None and decisoes.size:
+            norma = np.maximum(np.linalg.norm(decisoes, axis=-1, keepdims=True), 1e-7)
+            decisoes = (decisoes / (self.logit_norm_tau * norma)).astype(np.float32)
         dependencias = self._calcular_logits_dependencia(reunidos)
-        return {"decisoes": decisoes, "dependencias": dependencias}
+        return {"decisoes": decisoes, "dependencias": dependencias}, reunidos
+
+    def prever_spans(self, estados: np.ndarray, spans: list[tuple[int, int]]) -> dict[str, np.ndarray]:
+        saidas, _ = self.prever_spans_e_embeddings(estados, spans)
+        return saidas
 
     def inferir(
         self,
@@ -369,6 +445,7 @@ class MotorNLUNumPy:
         fallback_por_componente: bool = False,
         data_referencia: str | None = None,
         temperatura_decisao: float = 1.0,
+        incluir_embeddings_spans: bool = False,
     ) -> tuple[AnotacaoNLU, dict | None, list[tuple[int, int]]]:
         tokens = preparar_entrada_rust(
             entrada,
@@ -379,6 +456,7 @@ class MotorNLUNumPy:
             limite=limite,
             orcamento_tokens=orcamento_tokens,
             data_referencia=data_referencia,
+            quebrar_digitos_datas=self.quebrar_digitos_datas,
         )
         opcoes = {
             "versao_contrato": self.versao_contrato,
@@ -398,7 +476,10 @@ class MotorNLUNumPy:
             spans = extrair_spans(entrada, tokens, bio, limiares)
         except ValueError:
             return decodificar(entrada, tokens, primeira, limiares, **opcoes), primeira, []
-        segunda = {"bio": bio, **self.prever_spans(estados, spans)}
+        saidas_spans, emb_spans = self.prever_spans_e_embeddings(estados, spans)
+        segunda: dict[str, Any] = {"bio": bio, **saidas_spans}
+        if incluir_embeddings_spans:
+            segunda["embeddings_spans"] = emb_spans
         return decodificar(entrada, tokens, segunda, limiares, **opcoes), segunda, spans
 
 

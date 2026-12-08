@@ -21,6 +21,7 @@ def inferir_preparado(
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
     versao_contrato: str | None = None,
     temperatura_decisao: float = 1.0,
+    incluir_embeddings_spans: bool = False,
 ):
     """Retorna anotação e logits; reutiliza estados do encoder quando o modelo suporta."""
     versao_modelo = getattr(modelo, "versao_contrato", "1.0.0")
@@ -50,7 +51,11 @@ def inferir_preparado(
                 spans = extrair_spans(entrada, tokens, bio, limiares)
             except ValueError:
                 return decodificar(entrada, tokens, primeira, limiares, **opcoes), primeira, []
-            segunda = {"bio": bio, **modelo.prever_spans(estados, spans)}
+            if incluir_embeddings_spans and hasattr(modelo, "prever_spans_e_embeddings"):
+                saidas_spans, emb_spans = modelo.prever_spans_e_embeddings(estados, spans)
+                segunda = {"bio": bio, **saidas_spans, "embeddings_spans": emb_spans}
+            else:
+                segunda = {"bio": bio, **modelo.prever_spans(estados, spans)}
             return decodificar(entrada, tokens, segunda, limiares, **opcoes), segunda, spans
 
         primeira = modelo(**argumentos, spans=[])

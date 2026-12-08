@@ -27,6 +27,7 @@ from .decodificacao_nlu import (
     PoliticaSeletivaNLU,
     aplicar_politica_seletiva,
     calcular_confianca_saidas,
+    calcular_distancia_knn,
     calcular_energia_decisoes,
     validar_temperatura_decisao,
 )
@@ -164,6 +165,16 @@ class ResultadoNLU:
     seletiva: dict
 
 
+def _validar_numero_opcional_servico(config: dict, chave: str, *, positivo: bool = False) -> None:
+    if chave not in config or config[chave] is None:
+        return
+    val = config[chave]
+    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+        raise ValueError(f"{chave} deve ser finito")
+    if positivo and val <= 0.0:
+        raise ValueError(f"{chave} deve ser finito e positivo")
+
+
 def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> None:
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout deve ser positivo e finito")
@@ -174,12 +185,11 @@ def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> N
             raise ValueError(f"{chave} deve ser inteiro positivo")
     if "temperatura_decisao" in config:
         validar_temperatura_decisao(config["temperatura_decisao"])
-    if "limiar_energia" in config and config["limiar_energia"] is not None:
-        val_eng = config["limiar_energia"]
-        if isinstance(val_eng, bool) or not isinstance(val_eng, (int, float)) or not math.isfinite(val_eng):
-            raise ValueError("limiar_energia deve ser finito")
-    if "aplicar_gate_energia" in config and not isinstance(config["aplicar_gate_energia"], bool):
-        raise ValueError("aplicar_gate_energia deve ser booleano")
+    _validar_numero_opcional_servico(config, "limiar_energia")
+    _validar_numero_opcional_servico(config, "logit_norm_tau", positivo=True)
+    for chave_bool in ("aplicar_gate_energia", "quebrar_digitos_datas", "cabecas_v7"):
+        if chave_bool in config and not isinstance(config[chave_bool], bool):
+            raise ValueError(f"{chave_bool} deve ser booleano")
 
 
 def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
@@ -191,15 +201,26 @@ def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
         "decodificacao_dag",
         "decodificacao_global_dag",
         "absorver_spans_ponte",
+        "cabecas_v7",
+        "quebrar_digitos_datas",
     ):
         if chave in cfg_ckpt:
             res[chave] = bool(cfg_ckpt[chave])
+    if "quebrar_digitos_datas" not in res and "quebrar_digitos_datas" in pesos_meta:
+        res["quebrar_digitos_datas"] = bool(pesos_meta["quebrar_digitos_datas"])
     if "temperatura_decisao" in config:
         res["temperatura_decisao"] = validar_temperatura_decisao(config["temperatura_decisao"])
     elif "temperatura_decisao" in cfg_ckpt:
         res["temperatura_decisao"] = validar_temperatura_decisao(cfg_ckpt["temperatura_decisao"])
     else:
         res["temperatura_decisao"] = 1.0
+    if "logit_norm_tau" not in res:
+        if "logit_norm_tau" in cfg_ckpt and cfg_ckpt["logit_norm_tau"] is not None:
+            res["logit_norm_tau"] = float(cfg_ckpt["logit_norm_tau"])
+        elif "logit_norm_tau" in pesos_meta and pesos_meta["logit_norm_tau"] is not None:
+            res["logit_norm_tau"] = float(pesos_meta["logit_norm_tau"])
+    if "modo_confianca_seletiva" not in res and isinstance(cfg_ckpt.get("modo_confianca_seletiva"), str):
+        res["modo_confianca_seletiva"] = cfg_ckpt["modo_confianca_seletiva"]
     if "limiar_energia" not in res and "limiar_energia" in cfg_ckpt:
         res["limiar_energia"] = cfg_ckpt["limiar_energia"]
     if "aplicar_gate_energia" not in res and "aplicar_gate_energia" in cfg_ckpt:
@@ -207,11 +228,29 @@ def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
     return res
 
 
-def _detectar_flags_arquitetura(config: dict, estado: dict) -> tuple[bool, bool, bool]:
-    v6 = bool(config.get("cabecas_v6", False)) or "emb_sem_gap" in estado
+def _detectar_flags_arquitetura(config: dict, estado: dict) -> tuple[bool, bool, bool, bool]:
+    v7 = bool(config.get("cabecas_v7", False)) or "attn_span_nucleo.weight" in estado
+    v6 = bool(config.get("cabecas_v6", False)) or v7 or "emb_sem_gap" in estado
     v5 = bool(config.get("cabecas_v5", False)) or v6 or any(k.startswith("contexto_spans.") for k in estado)
     crf = bool(config["usar_crf"]) if "usar_crf" in config else any(k.startswith("crf_bio.") for k in estado)
-    return v5, v6, crf
+    return v5, v6, v7, crf
+
+
+def _carregar_knn_bank_ov(ov_dir: Path, meta: dict) -> np.ndarray | None:
+    sha_esp = meta.get("knn_bank_sha256")
+    nome_arq = meta.get("knn_bank_arquivo") or ("knn_bank.safetensors" if sha_esp else None)
+    if not nome_arq:
+        return None
+    knn_path = ov_dir / str(nome_arq)
+    if not knn_path.is_file():
+        raise FileNotFoundError(f"knn_bank ausente: {knn_path}")
+    if sha_esp and _sha256_arquivo(knn_path) != sha_esp:
+        raise ValueError("knn_bank_sha256 divergente")
+    if knn_path.suffix == ".npy":
+        return np.asarray(np.load(str(knn_path), allow_pickle=False), dtype=np.float32)
+    from safetensors.numpy import load_file
+
+    return np.asarray(load_file(str(knn_path))["knn_bank"], dtype=np.float32)
 
 
 class ServicoNLU:
@@ -225,6 +264,7 @@ class ServicoNLU:
     ):
         _validar_parametros_servico(timeout, revisao, config)
         self._motor_numpy: Any = None
+        self._knn_bank: np.ndarray | None = None
 
         xml_cfg = config.get("openvino_encoder_xml")
         caminho_ov = openvino_xml or (Path(xml_cfg) if xml_cfg else None)
@@ -267,17 +307,27 @@ class ServicoNLU:
                 if not getattr(self._tokenizer, "is_fast", False):
                     raise ValueError("tokenizer fast com offsets é obrigatório")
                 estado = pesos["modelo"]
-                v5, v6, crf = _detectar_flags_arquitetura(config, estado)
+                cfg_efetivo = _mesclar_config_artefato(config, pesos)
+                v5, v6, v7, crf = _detectar_flags_arquitetura(cfg_efetivo, estado)
                 versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
-                self._modelo = ModeloNLU(
-                    encoder, dimensao=encoder.config.hidden_size,
-                    cabecas_v5=v5, cabecas_v6=v6, usar_crf=crf,
-                    versao_contrato=versao_contrato,
-                )
+                kwargs_mod: dict[str, Any] = {
+                    "dimensao": encoder.config.hidden_size,
+                    "cabecas_v5": v5,
+                    "cabecas_v6": v6,
+                    "usar_crf": crf,
+                    "versao_contrato": versao_contrato,
+                }
+                if v7:
+                    kwargs_mod["cabecas_v7"] = True
+                if cfg_efetivo.get("logit_norm_tau") is not None:
+                    kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
+                self._modelo = ModeloNLU(encoder, **kwargs_mod)
                 self._modelo.load_state_dict({
                     k: v.float() if torch.is_floating_point(v) else v for k, v in estado.items()
                 }, strict=True)
                 self._modelo.eval()
+                if pesos.get("knn_bank") is not None:
+                    self._knn_bank = pesos["knn_bank"].detach().cpu().float().numpy()
                 self._openvino_ativo = _tentar_ativar_openvino(self._modelo, caminho_ov)
                 pesos_meta = pesos
 
@@ -335,7 +385,9 @@ class ServicoNLU:
             compiled = obter_core_openvino().compile_model(
                 str(caminho_ov), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
             )
-            v5, v6, crf = _detectar_flags_arquitetura(config, estado_heads)
+            cfg_efetivo = _mesclar_config_artefato(config, meta)
+            v5, v6, v7, crf = _detectar_flags_arquitetura(cfg_efetivo, estado_heads)
+            self._knn_bank = _carregar_knn_bank_ov(ov_dir, meta)
             self._motor_numpy = MotorNLUNumPy(
                 infer_request=compiled.create_infer_request(),
                 tokenizer=tok,
@@ -345,8 +397,11 @@ class ServicoNLU:
                 id_pad=int(especiais["pad"]),
                 cabecas_v5=v5,
                 cabecas_v6=v6,
+                cabecas_v7=v7,
                 usar_crf=crf,
                 versao_contrato=versao_contrato,
+                logit_norm_tau=cfg_efetivo.get("logit_norm_tau"),
+                quebrar_digitos_datas=bool(cfg_efetivo.get("quebrar_digitos_datas", False)),
             )
             self._modelo = None
             self._tokenizer = tok
@@ -407,23 +462,29 @@ class ServicoNLU:
             compiled = obter_core_openvino().compile_model(
                 str(caminho_ov), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
             )
-            v5, v6, crf = _detectar_flags_arquitetura(config, estado_heads)
-            modelo = ModeloNLU(
-                _EncoderOpenVINO(compiled),
-                dimensao=int(meta["hidden_size"]),
-                cabecas_v5=v5,
-                cabecas_v6=v6,
-                usar_crf=crf,
-                versao_contrato=versao_contrato,
-            )
+            cfg_efetivo = _mesclar_config_artefato(config, meta)
+            v5, v6, v7, crf = _detectar_flags_arquitetura(cfg_efetivo, estado_heads)
+            kwargs_mod: dict[str, Any] = {
+                "dimensao": int(meta["hidden_size"]),
+                "cabecas_v5": v5,
+                "cabecas_v6": v6,
+                "usar_crf": crf,
+                "versao_contrato": versao_contrato,
+            }
+            if v7:
+                kwargs_mod["cabecas_v7"] = True
+            if cfg_efetivo.get("logit_norm_tau") is not None:
+                kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
+            modelo = ModeloNLU(_EncoderOpenVINO(compiled), **kwargs_mod)
             missing, _ = modelo.load_state_dict(
                 {k: v.float() if torch.is_floating_point(v) else v for k, v in estado_heads.items()},
                 strict=False,
             )
-            faltantes_heads = [k for k in missing if not k.startswith("encoder.")]
+            faltantes_heads = [k for k in missing if not k.startswith(("encoder.", "relacao_temporal."))]
             if faltantes_heads:
                 raise RuntimeError(f"pesos de cabeça ausentes: {faltantes_heads[:5]}")
             modelo.eval()
+            self._knn_bank = _carregar_knn_bank_ov(ov_dir, meta)
             self._tokenizer = tok
             self._modelo = modelo
             self._openvino_ativo = True
@@ -448,6 +509,8 @@ class ServicoNLU:
             else date.today().isoformat()
         )
         temp_dec = float(config.get("temperatura_decisao", 1.0))
+        knn_bank = getattr(self, "_knn_bank", None)
+        extra_emb = {"incluir_embeddings_spans": True} if knn_bank is not None else {}
         if not self._lock.acquire(timeout=self._timeout):
             raise TimeoutError("inferência NLU ocupada")
         try:
@@ -459,6 +522,7 @@ class ServicoNLU:
                     orcamento_tokens=config["orcamento_tokens"],
                     data_referencia=data_ref,
                     temperatura_decisao=temp_dec,
+                    **extra_emb,
                     **{k: bool(config.get(k, False)) for k in (
                         "decodificacao_dag", "decodificacao_global_dag",
                         "absorver_spans_ponte", "fallback_por_componente",
@@ -474,15 +538,18 @@ class ServicoNLU:
                 if fn_inf is None:
                     from .inferencia_nlu import inferir_preparado as fn_inf
 
+                extra_tok = {"quebrar_digitos_datas": True} if bool(config.get("quebrar_digitos_datas", False)) else {}
                 with torch.inference_mode():
                     tokens = fn_prep(
                         entrada, self._tokenizer, limite=config["limite"],
                         orcamento_tokens=config["orcamento_tokens"],
                         data_referencia=data_ref,
+                        **extra_tok,
                     )
                     anotacao, saidas, spans = fn_inf(
                         self._modelo, entrada, tokens, self._limiares,
                         temperatura_decisao=temp_dec,
+                        **extra_emb,
                         **{k: bool(config.get(k, False)) for k in (
                             "decodificacao_dag", "decodificacao_global_dag",
                             "absorver_spans_ponte", "fallback_por_componente",
@@ -502,6 +569,15 @@ class ServicoNLU:
                 if pronta
                 else None
             )
+            distancia_knn = (
+                calcular_distancia_knn(
+                    saidas.get("embeddings_spans") if isinstance(saidas, dict) else None,
+                    knn_bank,
+                    k=int(self._politica.knn_k or 10),
+                )
+                if pronta and knn_bank is not None
+                else None
+            )
             gate_energia = (
                 bool(config["aplicar_gate_energia"])
                 if "aplicar_gate_energia" in config
@@ -514,6 +590,7 @@ class ServicoNLU:
                 energia_max=energia_max,
                 limiar_energia=config.get("limiar_energia"),
                 aplicar_gate_energia=gate_energia,
+                distancia_knn=distancia_knn,
             )
             return ResultadoNLU(ajustada, confianca, seletiva)
         finally:

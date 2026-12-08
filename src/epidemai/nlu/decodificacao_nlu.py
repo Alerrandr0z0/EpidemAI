@@ -80,6 +80,9 @@ class PoliticaSeletivaNLU(BaseModel):
     acao_fallback: Literal["clarificar", "abster"] = "clarificar"
     limiar_energia: float | None = None
     aplicar_gate_energia: bool | None = None
+    tau_knn: float | None = None
+    knn_k: int | None = None
+    limiar_confianca_multi: float | None = None
 
     @field_validator("aplicar_gate_energia", mode="before")
     @classmethod
@@ -97,6 +100,43 @@ class PoliticaSeletivaNLU(BaseModel):
             return None
         if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
             raise ValueError("limiar_energia deve ser finito")
+        return float(valor)
+
+    @field_validator("tau_knn", mode="before")
+    @classmethod
+    def tau_knn_valido(cls, valor: float | None) -> float | None:
+        if valor is None:
+            return None
+        if (
+            isinstance(valor, bool)
+            or not isinstance(valor, (int, float))
+            or not math.isfinite(valor)
+            or not 0.0 <= valor <= 2.0
+        ):
+            raise ValueError("tau_knn deve ser finito e estar em [0, 2]")
+        return float(valor)
+
+    @field_validator("knn_k", mode="before")
+    @classmethod
+    def knn_k_valido(cls, valor: int | None) -> int | None:
+        if valor is None:
+            return None
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
+            raise ValueError("knn_k deve ser inteiro >= 1")
+        return valor
+
+    @field_validator("limiar_confianca_multi", mode="before")
+    @classmethod
+    def confianca_multi_valida(cls, valor: float | None) -> float | None:
+        if valor is None:
+            return None
+        if (
+            isinstance(valor, bool)
+            or not isinstance(valor, (int, float))
+            or not math.isfinite(valor)
+            or not 0.0 <= valor <= 1.0
+        ):
+            raise ValueError("limiar_confianca_multi deve ser finito e estar em [0, 1]")
         return float(valor)
 
     @field_validator("limiar_confianca", mode="before")
@@ -132,6 +172,7 @@ def _validar_entrada_politica_seletiva(
     energia_max: float | None,
     limiar_energia: float | None,
     aplicar_gate_energia: bool | None,
+    distancia_knn: float | None = None,
 ) -> float:
     if (
         isinstance(confianca_cadeia, bool)
@@ -145,6 +186,13 @@ def _validar_entrada_politica_seletiva(
             isinstance(val_eng, bool) or not isinstance(val_eng, (int, float)) or not math.isfinite(val_eng)
         ):
             raise ValueError(f"{nome_eng} deve ser finito")
+    if distancia_knn is not None and (
+        isinstance(distancia_knn, bool)
+        or not isinstance(distancia_knn, (int, float))
+        or not math.isfinite(distancia_knn)
+        or distancia_knn < 0.0
+    ):
+        raise ValueError("distancia_knn deve ser finita e não negativa")
     if not isinstance(politica, PoliticaSeletivaNLU):
         raise ValueError("politica deve ser PoliticaSeletivaNLU")
     if aplicar_gate_energia is not None and not isinstance(aplicar_gate_energia, bool):
@@ -160,11 +208,23 @@ def _motivo_rejeicao_seletiva(
     energia_max: float | None,
     limiar_energia: float | None,
     aplicar_gate_energia: bool | None,
+    distancia_knn: float | None = None,
 ) -> str | None:
     if n_orig > politica.max_componentes_aceitos:
         return "excesso_componentes"
-    if conf_f < politica.limiar_confianca:
+    limiar_conf = (
+        politica.limiar_confianca_multi
+        if n_orig > 1 and politica.limiar_confianca_multi is not None
+        else politica.limiar_confianca
+    )
+    if conf_f < limiar_conf:
         return "baixa_confianca"
+    if (
+        politica.tau_knn is not None
+        and distancia_knn is not None
+        and float(distancia_knn) > float(politica.tau_knn)
+    ):
+        return "knn_ood"
     limiar_efetivo = limiar_energia if limiar_energia is not None else politica.limiar_energia
     usar_gate = (
         aplicar_gate_energia
@@ -189,14 +249,19 @@ def aplicar_politica_seletiva(
     energia_max: float | None = None,
     limiar_energia: float | None = None,
     aplicar_gate_energia: bool | None = None,
+    distancia_knn: float | None = None,
 ) -> tuple[AnotacaoNLU, dict]:
     """Aplica política seletiva auditável sem alterar trechos canônicos quando clarifica."""
     anotacao = validar_anotacao(anotacao)
     conf_f = _validar_entrada_politica_seletiva(
-        confianca_cadeia, politica, energia_max, limiar_energia, aplicar_gate_energia
+        confianca_cadeia, politica, energia_max, limiar_energia, aplicar_gate_energia, distancia_knn
     )
 
-    extra_energia = {"energia_max": float(energia_max)} if energia_max is not None else {}
+    extra_meta: dict[str, float] = {}
+    if energia_max is not None:
+        extra_meta["energia_max"] = float(energia_max)
+    if distancia_knn is not None:
+        extra_meta["distancia_knn"] = float(distancia_knn)
     n_orig = len(anotacao.componentes)
     if anotacao.esclarecimento is not None or not anotacao.componentes:
         return anotacao, {
@@ -204,7 +269,7 @@ def aplicar_politica_seletiva(
             "motivo_roteamento": "absteve_modelo",
             "confianca_cadeia": conf_f,
             "n_componentes_original": n_orig,
-            **extra_energia,
+            **extra_meta,
         }
 
     motivo = _motivo_rejeicao_seletiva(
@@ -214,6 +279,7 @@ def aplicar_politica_seletiva(
         energia_max=energia_max,
         limiar_energia=limiar_energia,
         aplicar_gate_energia=aplicar_gate_energia,
+        distancia_knn=distancia_knn,
     )
     if motivo is None:
         return anotacao, {
@@ -221,7 +287,7 @@ def aplicar_politica_seletiva(
             "motivo_roteamento": "aceito",
             "confianca_cadeia": conf_f,
             "n_componentes_original": n_orig,
-            **extra_energia,
+            **extra_meta,
         }
 
     if politica.acao_fallback == "abster":
@@ -257,7 +323,7 @@ def aplicar_politica_seletiva(
         "motivo_roteamento": motivo,
         "confianca_cadeia": conf_f,
         "n_componentes_original": n_orig,
-        **extra_energia,
+        **extra_meta,
     }
 
 
@@ -610,6 +676,34 @@ def calcular_energia_decisoes(
     return float(np.max(energias))
 
 
+def calcular_distancia_knn(
+    embeddings_spans: Any,
+    knn_bank: Any,
+    *,
+    k: int = 10,
+) -> float | None:
+    """Calcula a distância cosseno máxima ao k-ésimo vizinho mais próximo no ``knn_bank``."""
+    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
+        raise ValueError("k deve ser inteiro >= 1")
+    embs = _matriz(embeddings_spans)
+    bank = _matriz(knn_bank)
+    if embs is None or bank is None or embs.ndim != 2 or bank.ndim != 2:
+        return None
+    if embs.shape[0] == 0 or bank.shape[0] == 0 or embs.shape[1] != bank.shape[1]:
+        return None
+    if not (np.isfinite(embs).all() and np.isfinite(bank).all()):
+        return None
+    embs_f = embs.astype(np.float32, copy=False)
+    bank_f = bank.astype(np.float32, copy=False)
+    embs_norm = embs_f / np.maximum(np.linalg.norm(embs_f, axis=-1, keepdims=True), 1e-12)
+    bank_norm = bank_f / np.maximum(np.linalg.norm(bank_f, axis=-1, keepdims=True), 1e-12)
+    sims = embs_norm @ bank_norm.T
+    k_ef = min(k, bank_norm.shape[0])
+    k_sims = np.partition(sims, -k_ef, axis=1)[:, -k_ef]
+    dists = np.clip(1.0 - k_sims, 0.0, 2.0)
+    return float(np.max(dists))
+
+
 def calcular_confianca_saidas(
     saidas: dict,
     spans: list[tuple[int, int]],
@@ -619,7 +713,7 @@ def calcular_confianca_saidas(
     temperatura_decisao: float = 1.0,
 ) -> float:
     """Escore de confiança ∈ [0, 1] entre BIO dos spans, decisões e arestas."""
-    if modo_confianca not in ("minimo", "margem_dag"):
+    if modo_confianca not in ("minimo", "margem_dag", "margem_decisao"):
         raise ValueError("modo_confianca inválido")
     temp = validar_temperatura_decisao(temperatura_decisao)
     if not isinstance(saidas, dict) or not spans:
@@ -636,8 +730,14 @@ def calcular_confianca_saidas(
 
     probs_bio = _softmax_np(bio).max(axis=-1)
     min_bio = min(float(probs_bio[inicio:fim].min()) for inicio, fim in spans if 0 <= inicio < fim <= probs_bio.shape[0])
-    min_dec = float(_softmax_np(decisoes.astype(np.float64) / temp).max(axis=-1).min())
-    min_edge = _confianca_arestas_saida(dependencias, limiares=limiares, modo_confianca=modo_confianca)
+    probs_dec = _softmax_np(decisoes.astype(np.float64) / temp)
+    if modo_confianca == "margem_decisao" and probs_dec.shape[1] >= 2:
+        ordenadas = np.sort(probs_dec, axis=-1)
+        min_dec = float((ordenadas[:, -1] - ordenadas[:, -2]).min())
+    else:
+        min_dec = float(probs_dec.max(axis=-1).min())
+    modo_aresta = "margem_dag" if modo_confianca in ("margem_dag", "margem_decisao") else "minimo"
+    min_edge = _confianca_arestas_saida(dependencias, limiares=limiares, modo_confianca=modo_aresta)
     return max(0.0, min(1.0, min(min_bio, min_dec, min_edge)))
 
 
