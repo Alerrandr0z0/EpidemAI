@@ -79,6 +79,16 @@ class PoliticaSeletivaNLU(BaseModel):
     max_componentes_aceitos: int = 4
     acao_fallback: Literal["clarificar", "abster"] = "clarificar"
     limiar_energia: float | None = None
+    aplicar_gate_energia: bool | None = None
+
+    @field_validator("aplicar_gate_energia", mode="before")
+    @classmethod
+    def gate_energia_valido(cls, valor: bool | None) -> bool | None:
+        if valor is None:
+            return None
+        if not isinstance(valor, bool):
+            raise ValueError("aplicar_gate_energia deve ser booleano")
+        return valor
 
     @field_validator("limiar_energia", mode="before")
     @classmethod
@@ -116,16 +126,13 @@ def validar_temperatura_decisao(temperatura_decisao: float) -> float:
     return float(temperatura_decisao)
 
 
-def aplicar_politica_seletiva(
-    anotacao: AnotacaoNLU,
-    *,
+def _validar_entrada_politica_seletiva(
     confianca_cadeia: float,
     politica: PoliticaSeletivaNLU,
-    energia_max: float | None = None,
-    limiar_energia: float | None = None,
-) -> tuple[AnotacaoNLU, dict]:
-    """Aplica política seletiva auditável sem alterar trechos canônicos quando clarifica."""
-    anotacao = validar_anotacao(anotacao)
+    energia_max: float | None,
+    limiar_energia: float | None,
+    aplicar_gate_energia: bool | None,
+) -> float:
     if (
         isinstance(confianca_cadeia, bool)
         or not isinstance(confianca_cadeia, (int, float))
@@ -140,10 +147,57 @@ def aplicar_politica_seletiva(
             raise ValueError(f"{nome_eng} deve ser finito")
     if not isinstance(politica, PoliticaSeletivaNLU):
         raise ValueError("politica deve ser PoliticaSeletivaNLU")
+    if aplicar_gate_energia is not None and not isinstance(aplicar_gate_energia, bool):
+        raise ValueError("aplicar_gate_energia deve ser booleano")
+    return float(confianca_cadeia)
+
+
+def _motivo_rejeicao_seletiva(
+    n_orig: int,
+    conf_f: float,
+    politica: PoliticaSeletivaNLU,
+    *,
+    energia_max: float | None,
+    limiar_energia: float | None,
+    aplicar_gate_energia: bool | None,
+) -> str | None:
+    if n_orig > politica.max_componentes_aceitos:
+        return "excesso_componentes"
+    if conf_f < politica.limiar_confianca:
+        return "baixa_confianca"
+    limiar_efetivo = limiar_energia if limiar_energia is not None else politica.limiar_energia
+    usar_gate = (
+        aplicar_gate_energia
+        if aplicar_gate_energia is not None
+        else (limiar_energia is not None or bool(politica.aplicar_gate_energia))
+    )
+    if (
+        usar_gate
+        and limiar_efetivo is not None
+        and energia_max is not None
+        and float(energia_max) > float(limiar_efetivo)
+    ):
+        return "energia_ood"
+    return None
+
+
+def aplicar_politica_seletiva(
+    anotacao: AnotacaoNLU,
+    *,
+    confianca_cadeia: float,
+    politica: PoliticaSeletivaNLU,
+    energia_max: float | None = None,
+    limiar_energia: float | None = None,
+    aplicar_gate_energia: bool | None = None,
+) -> tuple[AnotacaoNLU, dict]:
+    """Aplica política seletiva auditável sem alterar trechos canônicos quando clarifica."""
+    anotacao = validar_anotacao(anotacao)
+    conf_f = _validar_entrada_politica_seletiva(
+        confianca_cadeia, politica, energia_max, limiar_energia, aplicar_gate_energia
+    )
 
     extra_energia = {"energia_max": float(energia_max)} if energia_max is not None else {}
     n_orig = len(anotacao.componentes)
-    conf_f = float(confianca_cadeia)
     if anotacao.esclarecimento is not None or not anotacao.componentes:
         return anotacao, {
             "aceito_seletivo": False,
@@ -153,15 +207,14 @@ def aplicar_politica_seletiva(
             **extra_energia,
         }
 
-    motivo = None
-    limiar_efetivo = limiar_energia if limiar_energia is not None else politica.limiar_energia
-    if n_orig > politica.max_componentes_aceitos:
-        motivo = "excesso_componentes"
-    elif conf_f < politica.limiar_confianca:
-        motivo = "baixa_confianca"
-    elif limiar_efetivo is not None and energia_max is not None and float(energia_max) > float(limiar_efetivo):
-        motivo = "energia_ood"
-
+    motivo = _motivo_rejeicao_seletiva(
+        n_orig,
+        conf_f,
+        politica,
+        energia_max=energia_max,
+        limiar_energia=limiar_energia,
+        aplicar_gate_energia=aplicar_gate_energia,
+    )
     if motivo is None:
         return anotacao, {
             "aceito_seletivo": True,
@@ -676,20 +729,48 @@ def _pos_sanear_trechos_v6(
     return novos
 
 
-def _eh_span_ponte_curta(texto: str) -> bool:
+_REGEX_PONTE_CATAFORICA = re.compile(
+    r"^(?:e\s+)?(?:considerando|de posse|diante|tendo|frente|à luz)\b",
+    re.IGNORECASE,
+)
+
+
+def _eh_span_ponte_curta(
+    texto: str,
+    *,
+    usar_regex_ponte_curta: bool = True,
+    permitir_ponte_cataforica: bool = True,
+) -> bool:
     limpo = texto.strip()
     if not limpo:
         return False
     palavras = limpo.split()
     if len(palavras) == 1 and palavras[0].lower().strip(".,;:?!") in _CONECTIVOS_ISOLADOS:
         return True
+    if not usar_regex_ponte_curta:
+        return False
+    if not permitir_ponte_cataforica and _REGEX_PONTE_CATAFORICA.match(limpo):
+        return False
     return len(palavras) <= 6 and bool(_REGEX_PONTE_CURTA.match(limpo))
 
 
-def _identificar_spans_ponte(trechos: list[tuple[int, int, str]]) -> set[int]:
+def _identificar_spans_ponte(
+    trechos: list[tuple[int, int, str]],
+    *,
+    usar_regex_ponte_curta: bool = True,
+    permitir_ponte_cataforica: bool = True,
+) -> set[int]:
     if len(trechos) <= 1:
         return set()
-    return {k for k, (_, _, texto) in enumerate(trechos[:-1]) if _eh_span_ponte_curta(texto)}
+    return {
+        k
+        for k, (_, _, texto) in enumerate(trechos[:-1])
+        if _eh_span_ponte_curta(
+            texto,
+            usar_regex_ponte_curta=usar_regex_ponte_curta,
+            permitir_ponte_cataforica=permitir_ponte_cataforica,
+        )
+    }
 
 
 def _resolver_deps_sem_pontes(
@@ -907,6 +988,8 @@ def _refinar_arestas_transitivas_v6(
     trechos: list[tuple[int, int, str]],
     arestas: list[tuple[int, int]],
     probs_dep: np.ndarray,
+    *,
+    podar_transitivas: bool = True,
 ) -> list[tuple[int, int]]:
     """Remove atalhos transitivos sem pista léxica e recupera losangos de letalidade."""
     n = len(trechos)
@@ -918,13 +1001,14 @@ def _refinar_arestas_transitivas_v6(
     for u in range(n):
         texto_u = trechos[u][2]
         tem_pista_razao = bool(_RE_PISTA_DIAMANTE_RAZAO.search(texto_u))
-        for w in list(adj[u]):
-            if (
-                _alcanca_indireto_dag(adj, u, w)
-                and not tem_pista_razao
-                and float(probs_dep[u, w].item()) < 0.88
-            ):
-                adj[u].remove(w)
+        if podar_transitivas:
+            for w in list(adj[u]):
+                if (
+                    _alcanca_indireto_dag(adj, u, w)
+                    and not tem_pista_razao
+                    and float(probs_dep[u, w].item()) < 0.88
+                ):
+                    adj[u].remove(w)
         if tem_pista_razao and _RE_DIAMANTE_LETALIDADE.search(texto_u):
             _recuperar_losangos_v6(u, n, adj, probs_dep)
     return sorted((u, v) for u in range(n) for v in adj[u])
@@ -941,6 +1025,8 @@ def _aplicar_ponte_e_saneamento_v6(
     fundir_autos: bool,
     decodificacao_dag: bool,
     absorver_spans_ponte: bool,
+    refinar_arestas_transitivas: bool = True,
+    podar_transitivas_fracas: bool = True,
 ) -> tuple[list[tuple[int, int, str]], list[int], list[tuple[int, int]]]:
     """Aplica absorção de pontes, fusão de verbo 'aos autos', redução transitiva e saneamento de bordas."""
     quantidade = len(trechos)
@@ -952,8 +1038,10 @@ def _aplicar_ponte_e_saneamento_v6(
         )
         if fundir_autos and old_t1 is not None and len(trechos) < quantidade:
             trechos[0] = (old_t0[0], old_t1[1], entrada.pergunta[old_t0[0]:old_t1[1]])
-    elif absorver_spans_ponte and decodificacao_dag:
-        arestas = _refinar_arestas_transitivas_v6(trechos, arestas, probabilidades_dependencia)
+    elif absorver_spans_ponte and decodificacao_dag and refinar_arestas_transitivas:
+        arestas = _refinar_arestas_transitivas_v6(
+            trechos, arestas, probabilidades_dependencia, podar_transitivas=podar_transitivas_fracas
+        )
     if absorver_spans_ponte:
         trechos = _pos_sanear_trechos_v6(entrada, trechos)
     return trechos, classes, arestas
@@ -971,6 +1059,10 @@ def decodificar(
     fallback_por_componente: bool = False,
     versao_contrato: str = "1.0.0",
     temperatura_decisao: float = 1.0,
+    usar_regex_ponte_curta: bool = True,
+    permitir_ponte_cataforica: bool = True,
+    refinar_arestas_transitivas: bool = True,
+    podar_transitivas_fracas: bool = False,
 ) -> AnotacaoNLU:
     """Converte saídas do modelo em anotação ou esclarecimento conservador."""
     decisoes_contrato = decisoes_para_versao(versao_contrato)
@@ -983,7 +1075,15 @@ def decodificar(
     trechos = [(mapa[i]["inicio"], mapa[j - 1]["fim"],
                 entrada.pergunta[mapa[i]["inicio"]:mapa[j - 1]["fim"]]) for i, j in spans]
     indices_ponte, fundir_autos = (
-        _detectar_fragmentos_especiais_v6(entrada, trechos, _identificar_spans_ponte(trechos))
+        _detectar_fragmentos_especiais_v6(
+            entrada,
+            trechos,
+            _identificar_spans_ponte(
+                trechos,
+                usar_regex_ponte_curta=usar_regex_ponte_curta,
+                permitir_ponte_cataforica=permitir_ponte_cataforica,
+            ),
+        )
         if absorver_spans_ponte
         else (set(), False)
     )
@@ -1030,6 +1130,8 @@ def decodificar(
             fundir_autos=fundir_autos,
             decodificacao_dag=(decodificacao_dag or decodificacao_global_dag),
             absorver_spans_ponte=absorver_spans_ponte,
+            refinar_arestas_transitivas=refinar_arestas_transitivas,
+            podar_transitivas_fracas=podar_transitivas_fracas,
         )
     except ValueError as erro:
         return _clarificar(entrada, str(erro), versao_contrato)

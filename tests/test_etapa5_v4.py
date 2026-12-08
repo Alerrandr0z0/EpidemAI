@@ -336,3 +336,62 @@ def test_auditoria_data_referencia_detecta_atalho_e_gates_rejeitam_faltantes(tmp
     )
     with pytest.raises(ValueError, match="sem data_referencia"):
         preflight(args_cli)
+
+
+def test_preflight_dedup_por_pergunta_e_data_ref_e_similaridade_componentes():
+    from experiments.nlu_caminho_b.gerar_dados_etapa5_v4 import auditar_similaridade_componentes
+
+    dev = [_item(f"d_{i}", "dev_b_exec_inedito" if i < 40 else "outra", f"Dev unica {i}", "executar") for i in range(150)]
+    q_cf = "Notificacoes de dengue em Natal em 2026"
+    # Pares contrafactuais com mesmo texto e datas diferentes devem passar para todos os prefixos sintéticos
+    treino_ok = [
+        _item("cb_v5_0001", "cf", q_cf, "executar").model_dump(),
+        _item("cb_v5_0002", "cf", q_cf, "nao_respondível").model_dump(),
+        _item("cb_calm5_0001", "calm", "Casos de zika em Recife 2024", "executar").model_dump(),
+    ]
+    datas_ok = {
+        "cb_v5_0001": "2026-12-07",
+        "cb_v5_0002": "2025-06-15",
+        "cb_calm5_0001": "2026-12-07",
+    }
+    assert verificar_dados(treino_ok, [d.model_dump() for d in dev], datas_ref=datas_ok, exigir_pares_contrafactuais=True) == []
+
+    # Mesmo prefixo sintético (cb_v4_, cb_v5_, cb_calm) com mesma (pergunta, data_referencia) deve falhar
+    for pref in ("cb_v4_", "cb_v5_", "cb_calm4_"):
+        treino_dup = [
+            _item(f"{pref}1", "f", "Pergunta duplicada 2025", "executar").model_dump(),
+            _item(f"{pref}2", "f", "pergunta   duplicada 2025", "executar").model_dump(),
+        ]
+        datas_dup = {f"{pref}1": "2026-01-01", f"{pref}2": "2026-01-01"}
+        assert "adicoes_texto_duplicado" in verificar_dados(treino_dup, [d.model_dump() for d in dev], datas_ref=datas_dup)
+
+    # Sem pares contrafactuais -> falha quando exigir_pares_contrafactuais=True
+    assert "pares_contrafactuais_ausentes" in verificar_dados(
+        [_item("cb_v5_solo", "f", "Texto unico", "executar").model_dump()],
+        [d.model_dump() for d in dev],
+        datas_ref={"cb_v5_solo": "2026-01-01"},
+        exigir_pares_contrafactuais=True,
+    )
+
+    # Similaridade de texto/esqueleto por componente individual
+    q_src = "Quantos casos de dengue em Recife em 2024? E defina dengue."
+    c0_txt = "Quantos casos de dengue em Recife em 2024"
+    c1_txt = "defina dengue"
+    itens_src = [
+        AnotacaoNLU(
+            versao="2.0.0",
+            id="m0",
+            familia_id="f",
+            entrada=EntradaNLU(pergunta=q_src, historico=[]),
+            componentes=[
+                ComponenteNLU(id="c0", trecho=Trecho(fonte="pergunta", inicio=q_src.index(c0_txt), fim=q_src.index(c0_txt) + len(c0_txt), texto=c0_txt), decisao="executar", depende_de=[]),
+                ComponenteNLU(id="c1", trecho=Trecho(fonte="pergunta", inicio=q_src.index(c1_txt), fim=q_src.index(c1_txt) + len(c1_txt), texto=c1_txt), decisao="documental", depende_de=[]),
+            ],
+            esclarecimento=None,
+        )
+    ]
+    sim = auditar_similaridade_componentes(itens_src, ["Quantos casos de dengue em Recife em 2025"])
+    assert sim["componente_texto_exato"] == 0
+    assert sim["componente_texto_sim"] == 1
+    assert sim["componente_esqueleto_exato"] == 1
+    assert sim["componente_esqueleto_sim"] == 1

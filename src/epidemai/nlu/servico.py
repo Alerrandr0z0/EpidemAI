@@ -178,6 +178,8 @@ def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> N
         val_eng = config["limiar_energia"]
         if isinstance(val_eng, bool) or not isinstance(val_eng, (int, float)) or not math.isfinite(val_eng):
             raise ValueError("limiar_energia deve ser finito")
+    if "aplicar_gate_energia" in config and not isinstance(config["aplicar_gate_energia"], bool):
+        raise ValueError("aplicar_gate_energia deve ser booleano")
 
 
 def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
@@ -200,6 +202,8 @@ def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
         res["temperatura_decisao"] = 1.0
     if "limiar_energia" not in res and "limiar_energia" in cfg_ckpt:
         res["limiar_energia"] = cfg_ckpt["limiar_energia"]
+    if "aplicar_gate_energia" not in res and "aplicar_gate_energia" in cfg_ckpt:
+        res["aplicar_gate_energia"] = bool(cfg_ckpt["aplicar_gate_energia"])
     return res
 
 
@@ -498,12 +502,18 @@ class ServicoNLU:
                 if pronta
                 else None
             )
+            gate_energia = (
+                bool(config["aplicar_gate_energia"])
+                if "aplicar_gate_energia" in config
+                else bool(self._politica.aplicar_gate_energia)
+            )
             ajustada, seletiva = aplicar_politica_seletiva(
                 anotacao,
                 confianca_cadeia=confianca,
                 politica=self._politica,
                 energia_max=energia_max,
                 limiar_energia=config.get("limiar_energia"),
+                aplicar_gate_energia=gate_energia,
             )
             return ResultadoNLU(ajustada, confianca, seletiva)
         finally:

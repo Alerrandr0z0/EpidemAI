@@ -612,7 +612,8 @@ def test_temperatura_decisao_e_energia_ood_politica_seletiva():
         calcular_confianca_saidas(saidas(bio, dec_ind, deps), spans, temperatura_decisao=0.0)
 
     pol_eng = PoliticaSeletivaNLU(
-        limiar_confianca=0.0, max_componentes_aceitos=4, acao_fallback="clarificar", limiar_energia=-2.5
+        limiar_confianca=0.0, max_componentes_aceitos=4, acao_fallback="clarificar", limiar_energia=-2.5,
+        aplicar_gate_energia=True,
     )
     _, meta_pol_ood = aplicar_politica_seletiva(anot, confianca_cadeia=0.9, politica=pol_eng, energia_max=e_ood)
     assert meta_pol_ood["aceito_seletivo"] is False
@@ -629,3 +630,122 @@ def test_temperatura_decisao_e_energia_ood_politica_seletiva():
     assert len(anot_bf16.componentes) == 2
     assert calcular_confianca_saidas(saidas_bf16, spans) > 0.0
     assert calcular_energia_decisoes(saidas_bf16, spans) is not None
+
+
+def test_gate_energia_desligado_por_padrao_preserva_telemetria_e_servico(tmp_path, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+    import transformers
+    from epidemai.nlu import servico as servico_mod
+    from epidemai.nlu.decodificacao_nlu import PoliticaSeletivaNLU, aplicar_politica_seletiva, calcular_energia_decisoes
+    from epidemai.nlu.modelo_nlu import ModeloNLU
+    from epidemai.nlu.servico import ServicoNLU
+
+    tokens = tokens_de("Óbito em SP")
+    spans = [(0, 1), (2, 3)]
+    bio = logits_bio([1, 0, 1])
+    deps = logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])
+    dec_ind = torch.tensor([[4.0, 0.0, 0.0, 0.0], [4.0, 0.0, 0.0, 0.0]])
+    dec_ood = torch.tensor([[0.3, 0.25, 0.2, 0.1], [4.0, 0.0, 0.0, 0.0]])
+    e_ood = calcular_energia_decisoes(saidas(bio, dec_ood, deps), spans, temperatura_decisao=1.0)
+    anot = decodificar(EntradaNLU(pergunta="Óbito em SP", historico=[]), tokens, saidas(bio, dec_ind, deps), LIMIARES)
+
+    pol_default = PoliticaSeletivaNLU(
+        limiar_confianca=0.0, max_componentes_aceitos=4, acao_fallback="clarificar", limiar_energia=-2.5
+    )
+    assert pol_default.aplicar_gate_energia is None
+    _, meta_default = aplicar_politica_seletiva(anot, confianca_cadeia=0.9, politica=pol_default, energia_max=e_ood)
+    assert meta_default["aceito_seletivo"] is True
+    assert meta_default["motivo_roteamento"] == "aceito"
+    assert meta_default["energia_max"] == pytest.approx(e_ood)
+
+    _, meta_forca_off = aplicar_politica_seletiva(
+        anot, confianca_cadeia=0.9, politica=pol_default, energia_max=e_ood, limiar_energia=-2.5, aplicar_gate_energia=False
+    )
+    assert meta_forca_off["aceito_seletivo"] is True
+    assert meta_forca_off["motivo_roteamento"] == "aceito"
+
+    with pytest.raises(ValueError, match="aplicar_gate_energia"):
+        PoliticaSeletivaNLU(aplicar_gate_energia="sim")  # type: ignore[arg-type]
+
+    # ServicoNLU carregando checkpoint com energia_p95_cal/limiar_energia não bloqueia por padrão
+    class _DummyEnc(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.config = SimpleNamespace(hidden_size=8)
+
+        def forward(self, input_ids, attention_mask):
+            return (torch.zeros((input_ids.shape[0], input_ids.shape[1], 8)),)
+
+    revisao = "b" * 40
+    cfg = {
+        "limite": 64, "orcamento_tokens": 128, "versao_contrato": "2.0.0",
+        "classes_decisao": ["executar", "clarificar", "fora_escopo", "nao_respondível", "documental"],
+        "revisao": revisao, "cabecas_v5": True, "cabecas_v6": True, "usar_crf": True,
+    }
+    modelo = ModeloNLU(_DummyEnc(), dimensao=8, cabecas_v5=True, cabecas_v6=True, usar_crf=True, versao_contrato="2.0.0")
+    ckpt = tmp_path / "cand.pt"
+    torch.save({
+        "modelo": modelo.state_dict(),
+        "config": cfg,
+        "limiares": {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.05},
+        "politica_seletiva": {"limiar_confianca": 0.0, "max_componentes_aceitos": 4, "acao_fallback": "clarificar", "limiar_energia": -5.0},
+        "energia_p95_cal": -5.0,
+    }, ckpt)
+    sha = hashlib.sha256(ckpt.read_bytes()).hexdigest()
+
+    monkeypatch.setattr(transformers.AutoConfig, "from_pretrained", classmethod(lambda cls, *a, **kw: SimpleNamespace(hidden_size=8)))
+    monkeypatch.setattr(transformers.AutoModel, "from_config", classmethod(lambda cls, *a, **kw: _DummyEnc()))
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", classmethod(lambda cls, *a, **kw: SimpleNamespace(is_fast=True)))
+    monkeypatch.setattr(servico_mod, "preparar_entrada", lambda entrada, tok, **kw: tokens_de(entrada.pergunta))
+    monkeypatch.setattr(
+        servico_mod,
+        "inferir_preparado",
+        lambda modelo, entrada, toks, lim, **kw: (anot, {"bio": bio, "decisoes": dec_ood, "dependencias": deps}, spans),
+    )
+
+    srv_padrao = ServicoNLU(checkpoint=ckpt, base="dummy", revisao=revisao, config=cfg, sha256_checkpoint=sha)
+    assert srv_padrao._politica.aplicar_gate_energia is None
+    res_padrao = srv_padrao.predizer("Óbito em SP", [], data_referencia="2026-12-07")
+    assert res_padrao.seletiva["aceito_seletivo"] is True
+    assert res_padrao.seletiva["energia_max"] == pytest.approx(e_ood)
+
+    srv_ativo = ServicoNLU(
+        checkpoint=ckpt, base="dummy", revisao=revisao, config={**cfg, "aplicar_gate_energia": True}, sha256_checkpoint=sha
+    )
+    res_ativo = srv_ativo.predizer("Óbito em SP", [], data_referencia="2026-12-07")
+    assert res_ativo.seletiva["aceito_seletivo"] is False
+    assert res_ativo.seletiva["motivo_roteamento"] == "energia_ood"
+
+    # Sem poda transitiva por padrão em decodificar preserva c2->c0 em elipse divergente (<0.88)
+    p_div = "Busque A depois B depois C"
+    tok_div = tokens_de(p_div)
+    bio_div = logits_bio([1, 2, 0, 1, 0, 1])
+    dec_div = logits_decisoes([0, 0, 0])
+    logit_070 = math.log(0.70 / 0.30)
+    logit_095 = math.log(0.95 / 0.05)
+    deps_div = logits_dependencias([
+        [-10.0, -10.0, -10.0],
+        [logit_095, -10.0, -10.0],
+        [logit_070, logit_070, -10.0],
+    ])
+    padrao_div = decodificar(
+        EntradaNLU(pergunta=p_div, historico=[]),
+        tok_div,
+        saidas(bio_div, dec_div, deps_div),
+        LIMIARES,
+        decodificacao_dag=True,
+        absorver_spans_ponte=True,
+    )
+    assert padrao_div.componentes[2].depende_de == ["c0", "c1"]
+
+    com_poda_div = decodificar(
+        EntradaNLU(pergunta=p_div, historico=[]),
+        tok_div,
+        saidas(bio_div, dec_div, deps_div),
+        LIMIARES,
+        decodificacao_dag=True,
+        absorver_spans_ponte=True,
+        podar_transitivas_fracas=True,
+    )
+    assert com_poda_div.componentes[2].depende_de == ["c1"]

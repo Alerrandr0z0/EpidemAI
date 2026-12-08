@@ -34,9 +34,66 @@ BENCHMARK_180 = Path(__file__).resolve().parent / "benchmark_180.jsonl"
 
 _RE_ANO_TROCA = re.compile(r"(?<!\d)(202[1-4]|2028)(?!\d)")
 _RE_DDMM_ANO = re.compile(r"\b(\d{1,2})/(\d{1,2})/(20\d{2})\b")
+_RE_ESQ_ANO = re.compile(r"\b20\d{2}\b")
+_RE_ESQ_DATA = re.compile(r"\b\d{1,2}/\d{1,2}/20\d{2}\b")
+_RE_ESQ_NUM = re.compile(r"\b\d+\b")
 
 _ANOS_PASSADOS_BPE = ("2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026", "2027")
 _ANOS_FUTUROS_NR = ("2026", "2027", "2028", "2029", "2030", "2031", "2032", "2033", "2034")
+
+
+def _esqueleto_componente(texto: str) -> str:
+    s = _norm(texto)
+    s = _RE_ESQ_DATA.sub("<DATA>", s)
+    s = _RE_ESQ_ANO.sub("<ANO>", s)
+    return _RE_ESQ_NUM.sub("<N>", s)
+
+
+def auditar_similaridade_componentes(
+    itens_origem: list[AnotacaoNLU],
+    textos_alvo: list[str],
+    *,
+    limiar_texto: float = 0.85,
+    limiar_esqueleto: float = 0.90,
+) -> dict[str, int]:
+    """Mede colisões exatas e alta similaridade de texto/esqueleto por componente individual."""
+    alvos_norm = [_norm(t) for t in textos_alvo if t.strip()]
+    alvos_set = set(alvos_norm)
+    alvos_esq = [_esqueleto_componente(t) for t in alvos_norm]
+    alvos_esq_set = set(alvos_esq)
+
+    def _bate_sim(q: str, alvos: list[str], lim: float) -> bool:
+        lq = len(q)
+        for alvo in alvos:
+            la = len(alvo)
+            if min(lq, la) * 2 / (lq + la + 1e-9) < lim:
+                continue
+            sm = SequenceMatcher(None, q, alvo)
+            if sm.quick_ratio() >= lim and sm.ratio() >= lim:
+                return True
+        return False
+
+    exato = 0
+    sim_txt = 0
+    esq_exato = 0
+    sim_esq = 0
+    for item in itens_origem:
+        comps_txt = [_norm(c.trecho.texto) for c in item.componentes if c.trecho.texto.strip()]
+        if any(t in alvos_set for t in comps_txt):
+            exato += 1
+        if any(_bate_sim(t, alvos_norm, limiar_texto) for t in comps_txt):
+            sim_txt += 1
+        comps_esq = [_esqueleto_componente(t) for t in comps_txt]
+        if any(e in alvos_esq_set for e in comps_esq):
+            esq_exato += 1
+        if any(_bate_sim(e, alvos_esq, limiar_esqueleto) for e in comps_esq):
+            sim_esq += 1
+    return {
+        "componente_texto_exato": exato,
+        "componente_texto_sim": sim_txt,
+        "componente_esqueleto_exato": esq_exato,
+        "componente_esqueleto_sim": sim_esq,
+    }
 
 
 def _substituir_anos_mesmo_tamanho(texto: str, mapa: dict[str, str]) -> str:
@@ -1151,7 +1208,13 @@ def main(argv: list[str] | None = None) -> int:
     erros_est = verificar_qualidade_estrutural(novos_dicts, dev_dicts, min_arestas_dev=25)
     if erros_est:
         raise RuntimeError(f"Falha estrutural v4: {erros_est}")
-    erros_pre = verificar_dados([x.model_dump() for x in treino_total], dev_dicts, estrito=True, tamanho_dev_esperado=240)
+    erros_pre = verificar_dados(
+        [x.model_dump() for x in treino_total],
+        dev_dicts,
+        estrito=True,
+        tamanho_dev_esperado=240,
+        datas_ref=datas_ref_total,
+    )
     if erros_pre:
         raise RuntimeError(f"Falha preflight v4: {erros_pre}")
 
@@ -1190,11 +1253,19 @@ def main(argv: list[str] | None = None) -> int:
     colisoes["adicionais_v4_vs_benchmark180_sim85"] = sum(
         1 for it in adicionais_v4 if _tem_sim_alta(_norm(it.entrada.pergunta), bench_norm, 0.85)
     )
+    dev_comps_txt = [c.trecho.texto for a in dev_b_v4 for c in a.componentes]
+    comp_sim_dev = auditar_similaridade_componentes(adicionais_v4, dev_comps_txt)
+    comp_sim_bench = auditar_similaridade_componentes(adicionais_v4, bench_norm)
+    colisoes["adicionais_v4_comp_vs_benchmark180_sim85"] = comp_sim_bench["componente_texto_sim"]
     if any(v > 0 for v in colisoes.values()):
         raise RuntimeError(f"Colisões detectadas na auditoria de disjunção v4: {colisoes}")
 
     # Auditoria de generalização pré-GPU
     relatorio = gerar_relatorio_generalizacao(treino_total, dev_b_v4, novos_treino=adicionais_v4, datas_ref=datas_ref_total)
+    relatorio["similaridade_componentes"] = {
+        "vs_dev_b_v4": comp_sim_dev,
+        "vs_benchmark_180": comp_sim_bench,
+    }
     bpe = relatorio["bpe_temporal"]
     if bpe["executar_ddmm_insuficiente"]:
         raise RuntimeError(f"Cobertura BPE insuficiente em executar: {bpe['executar_ddmm_insuficiente']}")
@@ -1237,6 +1308,7 @@ def main(argv: list[str] | None = None) -> int:
         "sha256_dev_calibracao": sha_cal,
         "sha256_dev_transferencia": sha_dev,
         "colisoes": colisoes,
+        "colisoes_componentes": relatorio["similaridade_componentes"],
         "resumo_generalizacao": {
             "n_atalhos_criticos": relatorio["atalhos"]["n_atalhos_criticos"],
             "max_prec_atalho": relatorio["atalhos"]["max_precisao_observada"],
