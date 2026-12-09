@@ -18,10 +18,12 @@ CONFIG_PADRAO = DIR_CAMINHO_B / "config_cb.json"
 DADOS_POR_VERSAO = {
     "v4": DIR_CAMINHO_B / "dados_etapa5_v4",
     "v5": DIR_CAMINHO_B / "dados_etapa5_v5",
+    "v5_1": DIR_CAMINHO_B / "dados_etapa5_v5_1",
 }
 CONFIG_POR_VERSAO = {
     "v4": DIR_CAMINHO_B / "config_cb_v4.json",
     "v5": DIR_CAMINHO_B / "config_cb_v5.json",
+    "v5_1": DIR_CAMINHO_B / "config_cb_v5_1.json",
 }
 PRESETS_V5 = ("a1", "a2", "a3")
 ARQUIVOS_CEGOS_PROIBIDOS = (
@@ -99,7 +101,12 @@ def empacotar_braco(
     if not config_path.is_file():
         raise FileNotFoundError(f"Configuração ausente: {config_path}")
 
-    subpasta_dados = "dados_etapa5_v5" if versao == "v5" else "dados_etapa5"
+    if versao == "v5_1":
+        subpasta_dados = "dados_etapa5_v5_1"
+    elif versao == "v5":
+        subpasta_dados = "dados_etapa5_v5"
+    else:
+        subpasta_dados = "dados_etapa5"
     prefixo_dados = f"experiments/nlu_caminho_b/{subpasta_dados}"
 
     destino_zip.parent.mkdir(parents=True, exist_ok=True)
@@ -110,6 +117,7 @@ def empacotar_braco(
             "__init__.py",
             "avaliar_nlu_split.py",
             "avaliar_bench180_nlu.py",
+            "avaliar_ood_v5.py",
             "preflight_dados.py",
             "run_etapa5_colab.py",
             "supervisor_etapa5.py",
@@ -181,7 +189,7 @@ def empacotar_braco(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--saida-dir", type=Path, default=Path("/tmp"))
-    parser.add_argument("--versao", choices=("v4", "v5"), default=None)
+    parser.add_argument("--versao", choices=("v4", "v5", "v5_1"), default=None)
     parser.add_argument("--preset", choices=("a1", "a2", "a3", "todos"), default=None)
     parser.add_argument("--braco", choices=("controle", "candidata", "ambos"), default=None)
     parser.add_argument("--dados-dir", type=Path, default=None)

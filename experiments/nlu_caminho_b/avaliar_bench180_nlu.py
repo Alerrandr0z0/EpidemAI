@@ -114,8 +114,9 @@ def avaliar_benchmark_nlu(
         },
         "energia_ood": resumo_sel["energia_ood"],
         "knn_ood": resumo_sel["knn_ood"],
+        "mahalanobis_ood": resumo_sel["mahalanobis_ood"],
         "seletivo_v5": {
-            **{k: v for k, v in resumo_sel.items() if k not in ("energia_ood", "knn_ood")},
+            **{k: v for k, v in resumo_sel.items() if k not in ("energia_ood", "knn_ood", "mahalanobis_ood")},
             "acuracia_entre_aceitos_pct": round(100.0 * acertos_aceitos / n_aceitos, 2) if n_aceitos else 0.0,
             "matriz_estratos_seletiva": {k: dict(v) for k, v in sorted(matriz_seletiva.items())},
         },
