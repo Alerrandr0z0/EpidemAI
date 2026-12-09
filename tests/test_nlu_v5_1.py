@@ -1,7 +1,10 @@
 """Testes unitários da evolução v5.1 (Mahalanobis OOD, LogitNorm apenas treino, Group DRO, R-Drop, dataset e pipeline)."""
 from __future__ import annotations
 
+from collections import Counter
+import json
 import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -263,3 +266,30 @@ def test_group_dro_positivos_rdrop_reuso_e_mahalanobis_weights_only(tmp_path) ->
             "usar_mahalanobis_ood": True,
         }
     )
+
+
+def test_dados_etapa5_v5_1_matriz_3x3_mcd_e_poda_atalhos() -> None:
+    dados_dir = Path(__file__).resolve().parents[1] / "experiments" / "nlu_caminho_b" / "dados_etapa5_v5_1"
+    if not dados_dir.is_dir():
+        pytest.skip("dados_etapa5_v5_1 ausente")
+
+    rel = json.loads((dados_dir / "relatorio_generalizacao_v5_1.json").read_text(encoding="utf-8"))
+    assert rel["atalhos"]["n_atalhos_criticos"] <= 220
+
+    for nome in ("dev_b_vs_treino", "dev_b_vs_dev_calibracao", "dev_b_vs_dev_epoca"):
+        mcd = rel["mcd_disjuncao"][nome]
+        assert mcd["exQ"] == 0
+        assert mcd["exC"] == 0
+        assert mcd["exEsqC"] == 0
+        assert mcd["seqC_ge_limiar"] == 0
+    assert all(v == 0 for v in rel["mcd_disjuncao"]["colisoes_externas"].values())
+
+    for split_nome, esperado_min in (("treino_caminho_b.jsonl", 90), ("dev_epoca.jsonl", 6), ("dev_calibracao.jsonl", 8), ("dev_transferencia_b.jsonl", 10)):
+        linhas = [json.loads(ln) for ln in (dados_dir / split_nome).read_text(encoding="utf-8").splitlines() if ln.strip()]
+        cf_fams = Counter(
+            x["familia_id"]
+            for x in linhas
+            if "cf_dataref_" in x["familia_id"]
+        )
+        assert len(cf_fams) == 9, f"{split_nome}: esperado 9 celulas CF, obtido {len(cf_fams)}"
+        assert min(cf_fams.values()) >= esperado_min, f"{split_nome}: {cf_fams}"
