@@ -273,14 +273,38 @@ def _caminhos_braco(
     seed: int,
     *,
     modelo: str = "norberto",
+    versao: str | None = None,
+    preset: str | None = None,
 ) -> tuple[Path, Path]:
     if braco not in ("controle", "candidata"):
         raise ValueError("braço inválido")
     if modelo not in MODELOS:
         raise ValueError("modelo inválido")
+    if versao is not None and versao not in ("v4", "v5"):
+        raise ValueError("versão inválida")
+    if preset is not None and preset not in ("a1", "a2", "a3"):
+        raise ValueError("preset inválido")
     prefixo = "cb" if modelo == "norberto" else f"cb_{modelo}"
-    nome = f"{prefixo}_{braco}_s{seed}"
+    partes = [prefixo]
+    if versao is not None:
+        partes.append(versao)
+    partes.append(preset if preset is not None else braco)
+    partes.append(f"s{seed}")
+    nome = "_".join(partes)
     return local / nome, drive / nome
+
+
+def _resolver_dados_dir(trab_dir: Path, versao: str | None = None) -> Path:
+    base_cb = trab_dir / "experiments" / "nlu_caminho_b"
+    if versao == "v5":
+        cand_v5 = base_cb / "dados_etapa5_v5"
+        if cand_v5.is_dir():
+            return cand_v5
+    cand_v5_auto = base_cb / "dados_etapa5_v5"
+    cand_padrao = base_cb / "dados_etapa5"
+    if versao is None and cand_v5_auto.is_dir() and not cand_padrao.is_dir():
+        return cand_v5_auto
+    return cand_padrao
 
 
 def _executar_com_espelhamento(
@@ -340,7 +364,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--modelo", choices=tuple(MODELOS), default="norberto")
     parser.add_argument("--seed", type=int, required=True)
-    parser.add_argument("--braco", choices=("controle", "candidata"), required=True)
+    parser.add_argument("--braco", choices=("controle", "candidata"), default="candidata")
+    parser.add_argument("--versao", choices=("v4", "v5"), default=None)
+    parser.add_argument("--preset", choices=("a1", "a2", "a3"), default=None)
+    parser.add_argument("--pacote-zip", type=Path, default=None)
     parser.add_argument("--retomar", action="store_true")
     parser.add_argument("--sem-drive", action="store_true")
     args = parser.parse_args()
@@ -355,7 +382,13 @@ def main() -> int:
             "/content/drive/MyDrive/epidemai/caminho-b/etapa5",
         ))
     saida_dir, drive_dir = _caminhos_braco(
-        Path("/content/resultados_cb"), drive_raiz, args.braco, args.seed, modelo=args.modelo,
+        Path("/content/resultados_cb"),
+        drive_raiz,
+        args.braco,
+        args.seed,
+        modelo=args.modelo,
+        versao=args.versao,
+        preset=args.preset,
     )
     if args.sem_drive:
         drive_dir.mkdir(parents=True, exist_ok=True)
@@ -366,14 +399,25 @@ def main() -> int:
     if not args.retomar and saida_dir.exists() and any(saida_dir.iterdir()):
         raise RuntimeError(f"saída local já existe; use --retomar: {saida_dir}")
 
-    trab_dir = TRAB_DIR.with_name(f"{TRAB_DIR.name}_{args.braco}")
-    pacote_zip = PACOTE_ZIP.with_name(f"{PACOTE_ZIP.stem}_{args.braco}.zip")
+    sufixo_trab = f"{args.versao}_{args.preset}" if args.preset else (
+        f"{args.versao}_{args.braco}" if args.versao else args.braco
+    )
+    trab_dir = TRAB_DIR.with_name(f"{TRAB_DIR.name}_{sufixo_trab}")
+    if args.pacote_zip is not None:
+        pacote_zip = args.pacote_zip
+    elif args.preset is not None:
+        versao_ef = args.versao or "v5"
+        pacote_zip = PACOTE_ZIP.with_name(f"pacote_{versao_ef}_{args.preset}.zip")
+    elif args.versao is not None:
+        pacote_zip = PACOTE_ZIP.with_name(f"{PACOTE_ZIP.stem}_{args.versao}_{args.braco}.zip")
+    else:
+        pacote_zip = PACOTE_ZIP.with_name(f"{PACOTE_ZIP.stem}_{args.braco}.zip")
     if not trab_dir.exists():
         trab_dir.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(pacote_zip) as zf:
             zf.extractall(trab_dir)
 
-    dados_dir = trab_dir / "experiments" / "nlu_caminho_b" / "dados_etapa5"
+    dados_dir = _resolver_dados_dir(trab_dir, args.versao)
     manifestos = _resolver_manifestos_etapa5(dados_dir)
     m_trn = manifestos["treino"]
     m_dev_epoca = manifestos["dev_epoca"]
@@ -478,6 +522,8 @@ def main() -> int:
         "revisao": spec["revisao"],
         "seed": args.seed,
         "braco": args.braco,
+        "versao": args.versao,
+        "preset": args.preset,
         "sha256_fp16": sha_fp16,
         "sha256_manifesto_dev_transferencia_b": _sha256(manifestos["transferencia"]),
         "dev_transferencia_b": res_dev_b,

@@ -159,6 +159,7 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=CONFIG_PADRAO)
     parser.add_argument("--revisao", type=str, default=REVISAO_NORBERTO)
     parser.add_argument("--eval-cross-zip", type=Path, default=EVAL_CROSS_PADRAO)
+    parser.add_argument("--usar-politica-checkpoint", action="store_true")
     parser.add_argument("--saida", type=Path, default=SAIDA_PADRAO)
     args = parser.parse_args()
 
@@ -170,9 +171,15 @@ def main() -> int:
     sha256 = hashlib.sha256(ckpt_bytes).hexdigest()
     ckpt_meta = torch.load(args.ckpt, map_location="cpu", weights_only=False)
     limiares = LimiaresNLU.model_validate(ckpt_meta["limiares"])
+    pol_ckpt = ckpt_meta.get("politica_seletiva") if isinstance(ckpt_meta.get("politica_seletiva"), dict) else None
+    tem_knn_bank = ckpt_meta.get("knn_bank") is not None
+    cfg_ckpt = ckpt_meta.get("config") if isinstance(ckpt_meta.get("config"), dict) else {}
     del ckpt_meta
     gc.collect()
-    politica = PoliticaSeletivaNLU(limiar_confianca=0.0, max_componentes_aceitos=4, acao_fallback="clarificar")
+    if args.usar_politica_checkpoint and pol_ckpt is not None:
+        politica = PoliticaSeletivaNLU.model_validate(pol_ckpt)
+    else:
+        politica = PoliticaSeletivaNLU(limiar_confianca=0.0, max_componentes_aceitos=4, acao_fallback="clarificar")
 
     servico_nlu = ServicoNLU(
         checkpoint=args.ckpt,
@@ -255,6 +262,7 @@ def main() -> int:
             "motivo": resp.get("motivo"),
             "nlu_decisao": tel.get("nlu_decisao"),
             "confianca": float(tel.get("nlu_confianca", 0.0)),
+            "divergencia_nlu_planejador": bool(tel.get("divergencia_nlu_planejador", False)),
             "acertou": acertou,
         }
         registros.append(reg)
@@ -283,6 +291,8 @@ def main() -> int:
 
     pular_etapa5 = r1_pct <= 5.0 and r2_pct <= 2.0 and all(v >= 90.0 for v in recalls_6.values())
     diag_holdout = _diagnosticar_holdout_1comp(servico_nlu, args.eval_cross_zip)
+    div_ids = [r["id"] for r in registros if r["divergencia_nlu_planejador"]]
+    div_por_estrato = Counter(r["estrato"] for r in registros if r["divergencia_nlu_planejador"])
 
     saida = {
         "setup": {
@@ -290,6 +300,20 @@ def main() -> int:
             "sha256_checkpoint": sha256,
             "chamadas_rag_dummy": pipe_dummy.chamadas_rag,
             "n_casos": len(casos),
+            "cabecas_v7": bool(cfg_ckpt.get("cabecas_v7", cfg.get("cabecas_v7", False))),
+            "quebrar_digitos_datas": bool(
+                cfg_ckpt.get("quebrar_digitos_datas", cfg.get("quebrar_digitos_datas", False))
+            ),
+            "logit_norm_tau": cfg_ckpt.get("logit_norm_tau", cfg.get("logit_norm_tau")),
+            "tem_knn_bank": tem_knn_bank,
+            "politica_seletiva": politica.model_dump(),
+        },
+        "telemetria_divergencia_nlu_planejador": {
+            "contagem": len(div_ids),
+            "total": len(registros),
+            "taxa_pct": round(100.0 * len(div_ids) / len(registros), 2) if registros else 0.0,
+            "por_estrato": dict(sorted(div_por_estrato.items())),
+            "ids": div_ids,
         },
         "rss_mb": {
             "base": rss_base,

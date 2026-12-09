@@ -19,7 +19,7 @@ from .avaliacao_nlu_unificado import (
 )
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, validar_anotacao
 from epidemai.nlu.decodificacao_nlu import LimiaresNLU, PoliticaSeletivaNLU, calcular_confianca_saidas
-from epidemai.nlu.inferencia_nlu import inferir_preparado, prever_entrada
+from epidemai.nlu.inferencia_nlu import inferir_preparado
 from .reserva_nlu import verificar_manifesto
 from epidemai.nlu.tokens_nlu import preparar_entrada
 from .treinar_nlu_cli import validar_config
@@ -328,7 +328,7 @@ def _validar_metadata_consumidor(checkpoint: dict, config: dict) -> str:
             raise ValueError("classes_decisao do checkpoint divergentes")
     # Localizadores (HF ID ou caminho) e seleção podem diferir; revisão e
     # arquitetura não. A integridade dos assets é verificada pelos snapshots.
-    for campo in ("cabecas_v5", "cabecas_v6", "usar_crf"):
+    for campo in ("cabecas_v5", "cabecas_v6", "cabecas_v7", "usar_crf"):
         if campo in embedded and campo in config and embedded[campo] != config[campo]:
             raise ValueError(f"arquitetura do checkpoint divergente: {campo}")
     for chave in ("decisao.weight", "decisao.bias"):
@@ -369,28 +369,46 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
         if not getattr(tokenizer, "is_fast", False):
             raise ValueError("tokenizer fast com offsets é obrigatório")
 
-    cabecas_v6 = bool(config_treino.get("cabecas_v6", False)) or "emb_sem_gap" in checkpoint["modelo"]
+    estado_modelo = checkpoint["modelo"]
+    cfg_ckpt = checkpoint.get("config") if isinstance(checkpoint.get("config"), dict) else {}
+    cabecas_v7 = (
+        bool(config_treino.get("cabecas_v7", False))
+        or bool(cfg_ckpt.get("cabecas_v7", False))
+        or "attn_span_nucleo.weight" in estado_modelo
+    )
+    cabecas_v6 = (
+        bool(config_treino.get("cabecas_v6", False))
+        or cabecas_v7
+        or "emb_sem_gap" in estado_modelo
+    )
     cabecas_v5 = (
         bool(config_treino.get("cabecas_v5", False))
         or cabecas_v6
-        or any(chave.startswith("contexto_spans.") for chave in checkpoint["modelo"])
+        or any(chave.startswith("contexto_spans.") for chave in estado_modelo)
     )
     usar_crf = (
         bool(config_treino["usar_crf"])
         if "usar_crf" in config_treino
-        else any(chave.startswith("crf_bio.") for chave in checkpoint["modelo"])
+        else any(chave.startswith("crf_bio.") for chave in estado_modelo)
     )
-    modelo = ModeloNLU(
-        encoder,
-        versao_contrato=versao,
-        dimensao=encoder.config.hidden_size,
-        cabecas_v5=cabecas_v5,
-        cabecas_v6=cabecas_v6,
-        usar_crf=usar_crf,
-    )
+    logit_norm_tau = config_treino.get("logit_norm_tau")
+    if logit_norm_tau is None:
+        logit_norm_tau = cfg_ckpt.get("logit_norm_tau", checkpoint.get("logit_norm_tau"))
+    kwargs_modelo: dict = {
+        "versao_contrato": versao,
+        "dimensao": encoder.config.hidden_size,
+        "cabecas_v5": cabecas_v5,
+        "cabecas_v6": cabecas_v6,
+        "usar_crf": usar_crf,
+    }
+    if cabecas_v7:
+        kwargs_modelo["cabecas_v7"] = True
+    if logit_norm_tau is not None:
+        kwargs_modelo["logit_norm_tau"] = float(logit_norm_tau)
+    modelo = ModeloNLU(encoder, **kwargs_modelo)
     pesos_fp32 = {
         k: (v.float() if torch.is_floating_point(v) else v)
-        for k, v in checkpoint["modelo"].items()
+        for k, v in estado_modelo.items()
     }
     modelo.load_state_dict(pesos_fp32, strict=True)
     modelo.eval()
@@ -400,6 +418,10 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     decodificacao_global_dag = bool(config_treino.get("decodificacao_global_dag", False))
     absorver_spans_ponte = bool(config_treino.get("absorver_spans_ponte", False))
     fallback_por_componente = bool(config_treino.get("fallback_por_componente", False))
+    quebrar_digitos_datas = bool(
+        config_treino.get("quebrar_digitos_datas", cfg_ckpt.get("quebrar_digitos_datas", False))
+    )
+    temperatura_decisao = float(cfg_ckpt.get("temperatura_decisao", config_treino.get("temperatura_decisao", 1.0)))
     modo_confianca = config_treino.get("modo_confianca_seletiva", "minimo")
 
     def _limiares_de_chamada(modelo_ou_limiares=None, limiares=None) -> LimiaresNLU:
@@ -414,7 +436,13 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
 
     def prever_com_confianca(entrada: EntradaNLU, modelo_ou_limiares=None, limiares=None) -> tuple[AnotacaoNLU, float]:
         limiares_validados = _limiares_de_chamada(modelo_ou_limiares, limiares)
-        tokens = preparar_entrada(entrada, tokenizer, limite=limite, orcamento_tokens=orcamento_tokens)
+        tokens = preparar_entrada(
+            entrada,
+            tokenizer,
+            limite=limite,
+            orcamento_tokens=orcamento_tokens,
+            quebrar_digitos_datas=quebrar_digitos_datas,
+        )
         anotacao, saidas, spans = inferir_preparado(
             modelo,
             entrada,
@@ -424,28 +452,25 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             decodificacao_global_dag=decodificacao_global_dag,
             absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
+            temperatura_decisao=temperatura_decisao,
         )
         conf = (
-            float(calcular_confianca_saidas(saidas, spans, limiares=limiares_validados, modo_confianca=modo_confianca))
+            float(
+                calcular_confianca_saidas(
+                    saidas,
+                    spans,
+                    limiares=limiares_validados,
+                    modo_confianca=modo_confianca,
+                    temperatura_decisao=temperatura_decisao,
+                )
+            )
             if (anotacao.esclarecimento is None and saidas is not None and spans)
             else 0.0
         )
         return anotacao, conf
 
     def prever(entrada: EntradaNLU, modelo_ou_limiares=None, limiares=None) -> AnotacaoNLU:
-        limiares_validados = _limiares_de_chamada(modelo_ou_limiares, limiares)
-        return prever_entrada(
-            modelo,
-            entrada,
-            tokenizer,
-            limite=limite,
-            orcamento_tokens=orcamento_tokens,
-            limiares=limiares_validados,
-            decodificacao_dag=decodificacao_dag,
-            decodificacao_global_dag=decodificacao_global_dag,
-            absorver_spans_ponte=absorver_spans_ponte,
-            fallback_por_componente=fallback_por_componente,
-        )
+        return prever_com_confianca(entrada, modelo_ou_limiares, limiares)[0]
 
     prever.com_confianca = prever_com_confianca
     return prever, checkpoint.get("epoca")
