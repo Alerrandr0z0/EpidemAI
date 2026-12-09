@@ -26,11 +26,13 @@ from epidemai.nlu.decodificacao_nlu import (
     aplicar_politica_seletiva,
     calcular_confianca_saidas,
     calcular_distancia_knn,
+    calcular_distancia_mahalanobis,
     calcular_energia_decisoes,
+    extrair_embedding_pergunta,
 )
 from epidemai.nlu.contrato_nlu_unificado import decisoes_para_versao
 from epidemai.nlu.inferencia_nlu import inferir_preparado
-from .treino_nlu import calibrar_limiares, perda_multitarefa, treinar_epoca_nlu
+from .treino_nlu import _grupo_dro_macro, calibrar_limiares, perda_multitarefa, treinar_epoca_nlu
 
 
 def _contar_desbloqueios_indevidos(anotacao, previsto) -> int:
@@ -451,6 +453,8 @@ def _kwargs_epoca_treino(
         "clip_grad_norm",
         "vrex_beta",
         "peso_relacao_temporal",
+        "rdrop_alpha",
+        "group_dro_eta",
     ):
         if chave in config:
             kwargs[chave] = float(config[chave])
@@ -505,7 +509,8 @@ def _restaurar_retomada(
         torch.cuda.set_rng_state(ultimo["rng_cuda"][0], indice)
     historico = list(ultimo.get("historico", []))
     epoca_inicial = int(ultimo["epoca"]) + 1
-    return epoca_inicial, historico, melhor
+    estado_dro = ultimo.get("estado_group_dro") if isinstance(ultimo.get("estado_group_dro"), dict) else None
+    return epoca_inicial, historico, melhor, estado_dro
 
 
 @torch.no_grad()
@@ -766,6 +771,81 @@ def _calibrar_limiar_confianca_multi(
     return melhor_tau
 
 
+def _ajustar_mahalanobis_ood(
+    modelo,
+    treino: list[dict],
+    *,
+    shrinkage: float = 0.05,
+    tamanho_lote: int = 32,
+) -> dict[str, torch.Tensor] | None:
+    """Ajusta estatísticas Mahalanobis de covariância compartilhada nos embeddings médios da pergunta."""
+    if not hasattr(modelo, "codificar_tokens"):
+        return None
+    validos = [ex for ex in treino if isinstance(ex.get("tokens"), dict) and "input_ids" in ex["tokens"]]
+    if len(validos) < 4:
+        return None
+    modo = modelo.training
+    modelo.eval()
+    dispositivo = _dispositivo_modelo(modelo)
+    por_classe: dict[str, list[torch.Tensor]] = {}
+    try:
+        with torch.no_grad():
+            for pos in range(0, len(validos), max(1, tamanho_lote)):
+                lote = validos[pos : pos + max(1, tamanho_lote)]
+                if hasattr(modelo, "codificar_lote_tokens"):
+                    tensores = [
+                        {k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                        for ex in lote
+                    ]
+                    codificados = modelo.codificar_lote_tokens(tensores)
+                else:
+                    codificados = [
+                        modelo.codificar_tokens(
+                            **{k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                        )
+                        for ex in lote
+                    ]
+                for ex, (estados, _) in zip(lote, codificados, strict=True):
+                    emb_np = extrair_embedding_pergunta(estados, ex["tokens"])
+                    if emb_np is None:
+                        continue
+                    ouro = ex.get("ouro")
+                    comps = ouro.componentes if ouro is not None else []
+                    rotulo = comps[0].decisao if len(comps) == 1 else "multi"
+                    por_classe.setdefault(rotulo, []).append(torch.from_numpy(emb_np).double())
+    finally:
+        modelo.train(modo)
+
+    classes = sorted(por_classe)
+    if not classes:
+        return None
+    medias = torch.stack([torch.stack(por_classe[c], dim=0).mean(dim=0) for c in classes], dim=0)
+    residuos = torch.cat(
+        [torch.stack(por_classe[c], dim=0) - medias[idx].unsqueeze(0) for idx, c in enumerate(classes)],
+        dim=0,
+    )
+    if residuos.shape[0] < 2:
+        return None
+    dim = residuos.shape[1]
+    denom = max(1, residuos.shape[0] - len(classes))
+    cov = (residuos.T @ residuos) / float(denom)
+    escala = float(torch.trace(cov).item()) / float(dim)
+    ident = torch.eye(dim, dtype=torch.float64)
+    if not math.isfinite(escala) or escala <= 0.0:
+        cov_reg = ident * 1e-4
+    else:
+        cov_reg = (1.0 - float(shrinkage)) * cov + (float(shrinkage) * escala + 1e-6) * ident
+    try:
+        prec = torch.linalg.inv(cov_reg)
+    except RuntimeError:
+        prec = torch.linalg.pinv(cov_reg)
+    prec = 0.5 * (prec + prec.T)
+    return {
+        "medias": medias.float().contiguous(),
+        "precisao": prec.float().contiguous(),
+    }
+
+
 def _registrar_checkpoint_epoca(
     *,
     epoca: int,
@@ -779,6 +859,7 @@ def _registrar_checkpoint_epoca(
     dev: dict,
     melhor: dict | None,
     saida: Path,
+    estado_group_dro: dict[str, float] | None = None,
 ) -> dict:
     dispositivo_atual = _dispositivo_modelo(modelo)
     checkpoint = {
@@ -790,6 +871,7 @@ def _registrar_checkpoint_epoca(
         "rng_cpu": torch.get_rng_state(),
         "rng_python": random.getstate(),
         "rng_cuda": _rng_cuda_ativo(dispositivo_atual),
+        **({"estado_group_dro": dict(estado_group_dro)} if estado_group_dro is not None else {}),
         "config": config,
         "versao_contrato": config.get("versao_contrato", "1.0.0"),
         "classes_decisao": list(decisoes_para_versao(config.get("versao_contrato", "1.0.0"))),
@@ -833,14 +915,14 @@ def _inicializar_ajuste(
         if bool(config.get(flag, False)):
             kwargs_dev[flag] = True
 
-    epoca_inicial, historico, melhor = 1, [], None
+    epoca_inicial, historico, melhor, estado_group_dro = 1, [], None, None
     if retomar and (saida / "ultimo.pt").is_file() and (saida / "melhor.pt").is_file():
-        epoca_inicial, historico, melhor = _restaurar_retomada(
+        epoca_inicial, historico, melhor, estado_group_dro = _restaurar_retomada(
             saida, modelo=modelo, otimizador=otimizador, scheduler=scheduler, config=config, hashes=hashes
         )
     elif retomar and any(saida.iterdir()):
         raise ValueError("diretório de retomada incompleto: ultimo.pt ou melhor.pt ausente")
-    return candidatos, otimizador, scheduler, kwargs_dev, epoca_inicial, historico, melhor
+    return candidatos, otimizador, scheduler, kwargs_dev, epoca_inicial, historico, melhor, estado_group_dro
 
 
 def ajustar_nlu(
@@ -874,9 +956,12 @@ def ajustar_nlu(
     if any(saida.iterdir()) and not retomar:
         raise ValueError("saída não está vazia")
     inicio_ajuste = time.monotonic()
-    candidatos, otimizador, scheduler, kwargs_dev, epoca_inicial, historico, melhor = _inicializar_ajuste(
+    candidatos, otimizador, scheduler, kwargs_dev, epoca_inicial, historico, melhor, estado_group_dro = _inicializar_ajuste(
         modelo=modelo, config=config, saida=saida, hashes=hashes, treino_len=len(treino), retomar=retomar
     )
+    if float(config.get("group_dro_eta", 0.0)) > 0.0 and estado_group_dro is None:
+        grupos_trn = sorted({_grupo_dro_macro(ex) for ex in treino})
+        estado_group_dro = {g: 1.0 / max(1, len(grupos_trn)) for g in grupos_trn}
     versoes = _versoes_ambiente()
     total_epocas = int(config["epocas"])
 
@@ -902,6 +987,8 @@ def ajustar_nlu(
         kwargs_treino = _kwargs_epoca_treino(
             config, epoca=epoca, scheduler=scheduler, prazo_monotonic=prazo_monotonic, ao_progresso=ao_progresso
         )
+        if estado_group_dro is not None:
+            kwargs_treino["estado_group_dro"] = estado_group_dro
         loss = treinar_epoca_nlu(modelo, exemplos_epoca, otimizador, **kwargs_treino)
         if avaliar_desenvolvimento is _AVALIAR_DESENVOLVIMENTO_PADRAO and hasattr(modelo, "codificar_lote_tokens"):
             codificados_dev = _pre_codificar_desenvolvimento(modelo, desenvolvimento)
@@ -915,7 +1002,7 @@ def ajustar_nlu(
         melhor = _registrar_checkpoint_epoca(
             epoca=epoca, modelo=modelo, otimizador=otimizador, scheduler=scheduler,
             historico=historico, config=config, hashes=hashes, versoes=versoes,
-            dev=dev, melhor=melhor, saida=saida,
+            dev=dev, melhor=melhor, saida=saida, estado_group_dro=estado_group_dro,
         )
         resumo_ultimo = _resumo_dev(dev)
         _atualizar_status(
@@ -977,9 +1064,23 @@ def ajustar_nlu(
     )
     knn_bank_np = knn_bank.float().numpy() if knn_bank is not None else None
     knn_k = int(config.get("knn_k", 10))
+    mahalanobis_ood = (
+        _ajustar_mahalanobis_ood(
+            modelo,
+            treino,
+            tamanho_lote=int(config.get("tamanho_lote", 32)),
+        )
+        if bool(config.get("usar_mahalanobis_ood", False))
+        else None
+    )
+    mahalanobis_np = (
+        {k: v.numpy() for k, v in mahalanobis_ood.items()}
+        if mahalanobis_ood is not None
+        else None
+    )
     if versao == "2.0.0":
         from .avaliacao_nlu_unificado import calibrar_politica_seletiva
-        ouro_cal, previsoes_cal, confiancas_cal, energias_cal, dists_knn_cal = [], [], [], [], []
+        ouro_cal, previsoes_cal, confiancas_cal, energias_cal, dists_knn_cal, dists_mah_cal = [], [], [], [], [], []
         modo_conf = config.get("modo_confianca_seletiva", "minimo")
         modelo.eval()
         with torch.no_grad():
@@ -987,6 +1088,8 @@ def ajustar_nlu(
                 kwargs_inf = {k: v for k, v in kwargs_dev.items() if k != "pesos_perda"}
                 if knn_bank_np is not None:
                     kwargs_inf["incluir_embeddings_spans"] = True
+                if mahalanobis_np is not None:
+                    kwargs_inf["incluir_embedding_pergunta"] = True
                 previsto, saidas, spans_cal = inferir_preparado(
                     modelo, exemplo["ouro"].entrada, exemplo["tokens"], limiares,
                     **kwargs_inf,
@@ -1009,8 +1112,13 @@ def ajustar_nlu(
                         d_item = calcular_distancia_knn(saidas["embeddings_spans"], knn_bank_np, k=knn_k)
                         if d_item is not None:
                             dists_knn_cal.append(d_item)
+                if saidas is not None and mahalanobis_np is not None and "embedding_pergunta" in saidas:
+                    m_item = calcular_distancia_mahalanobis(saidas["embedding_pergunta"], mahalanobis_np)
+                    if m_item is not None:
+                        dists_mah_cal.append(m_item)
         cal_cfg = dict(config.get("calibracao_seletiva", {}))
         quantil_knn = float(cal_cfg.pop("quantil_knn", 0.99))
+        quantil_mah = float(cal_cfg.pop("quantil_mahalanobis", 0.995))
         seletiva = calibrar_politica_seletiva(
             ouro_cal, previsoes_cal, confiancas_cal, **cal_cfg)
         if not seletiva["criterios_atendidos"] or seletiva["politica_selecionada"] is None:
@@ -1042,10 +1150,18 @@ def ajustar_nlu(
             pol_sel["tau_knn"] = tau_knn_cal
             pol_sel["knn_k"] = knn_k
             melhor["tau_knn_cal"] = tau_knn_cal
+        if dists_mah_cal and mahalanobis_ood is not None:
+            s_mah = sorted(dists_mah_cal)
+            idx_m = min(len(s_mah) - 1, max(0, int(math.ceil(quantil_mah * len(s_mah))) - 1))
+            tau_mah_cal = round(1.05 * float(s_mah[idx_m]), 6)
+            pol_sel["tau_mahalanobis"] = tau_mah_cal
+            melhor["tau_mahalanobis_cal"] = tau_mah_cal
         melhor["politica_seletiva"] = pol_sel
         melhor["calibracao_seletiva"] = seletiva
     if knn_bank is not None:
         melhor["knn_bank"] = knn_bank
+    if mahalanobis_ood is not None:
+        melhor["mahalanobis_ood"] = mahalanobis_ood
     energia_p95 = (
         round(sorted(energias_cal)[min(len(energias_cal) - 1, int(0.95 * len(energias_cal)))], 4)
         if versao == "2.0.0" and energias_cal

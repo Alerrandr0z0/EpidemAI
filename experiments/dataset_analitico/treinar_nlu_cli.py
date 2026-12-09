@@ -39,6 +39,7 @@ CAMPOS_CONFIG_OPCIONAIS = frozenset({
     "decaimento_cosseno", "cabecas_v5", "cabecas_v6", "cabecas_v7",
     "quebrar_digitos_datas", "logit_norm_tau", "focal_gamma_dep",
     "focal_alpha_dep", "vrex_beta", "peso_relacao_temporal",
+    "group_dro_eta", "rdrop_alpha", "logit_norm_apenas_treino", "usar_mahalanobis_ood",
     "knn_bank_tamanho", "knn_k", "usar_crf",
     "decodificacao_dag", "decodificacao_global_dag",
     "modo_confianca_seletiva", "absorver_spans_ponte",
@@ -94,6 +95,8 @@ def _validar_faixas_numericas_config(config: dict) -> None:
         ("focal_alpha_dep", 0.0, False, 1.0, False),
         ("vrex_beta", 0.0, True, None, True),
         ("peso_relacao_temporal", 0.0, True, None, True),
+        ("group_dro_eta", 0.0, True, None, True),
+        ("rdrop_alpha", 0.0, True, None, True),
     )
     for campo, inf, inc_inf, sup, inc_sup in faixas:
         if campo not in config or (
@@ -145,6 +148,8 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
         "amp",
         "usar_data_referencia",
         "calibrar_temperatura",
+        "logit_norm_apenas_treino",
+        "usar_mahalanobis_ood",
     ):
         if campo_bool in config and not isinstance(config[campo_bool], bool):
             raise ValueError(f"configuração inválida em {campo_bool}")
@@ -544,6 +549,8 @@ def _treinar(resumo: dict, carregador) -> dict:
             kwargs_modelo["cabecas_v7"] = True
         if config.get("logit_norm_tau") is not None:
             kwargs_modelo["logit_norm_tau"] = float(config["logit_norm_tau"])
+        if "logit_norm_apenas_treino" in config:
+            kwargs_modelo["logit_norm_apenas_treino"] = bool(config["logit_norm_apenas_treino"])
         modelo = ModeloNLU(encoder, **kwargs_modelo)
         modelo.to(dispositivo)
         if dispositivo.type == "cuda":

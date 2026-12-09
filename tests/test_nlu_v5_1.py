@@ -27,6 +27,14 @@ from epidemai.nlu.inferencia_nlu import inferir_preparado
 from epidemai.nlu.modelo_nlu import ModeloNLU
 from epidemai.nlu.runtime_numpy import MotorNLUNumPy
 from epidemai.nlu.tokens_nlu import preparar_entrada
+from experiments.dataset_analitico.ciclo_nlu import _ajustar_mahalanobis_ood
+from experiments.dataset_analitico.treinar_nlu_cli import validar_config
+from experiments.dataset_analitico.treino_nlu import (
+    _atualizar_pesos_group_dro,
+    _grupo_dro_macro,
+    montar_exemplo,
+    treinar_epoca_nlu,
+)
 from test_tokens_nlu import TokenizerFalso
 
 
@@ -160,3 +168,98 @@ def test_mahalanobis_ood_extracao_politica_e_roteador() -> None:
     _, saidas, _ = inferir_preparado(modelo, ent, tokens, limiares, incluir_embedding_pergunta=True)
     assert saidas is not None and "embedding_pergunta" in saidas
     assert saidas["embedding_pergunta"].shape == (16,)
+
+
+def test_group_dro_positivos_rdrop_reuso_e_mahalanobis_weights_only(tmp_path) -> None:
+    class _ContadorEncoder(nn.Module):
+        def __init__(self, dimensao: int = 16) -> None:
+            super().__init__()
+            self.embedding = nn.Embedding(4096, dimensao)
+            self.proj = nn.Linear(dimensao, dimensao)
+            self.config = SimpleNamespace(hidden_size=dimensao)
+            self.chamadas = 0
+
+        def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor):
+            self.chamadas += 1
+            h = self.proj(self.embedding(input_ids))
+            return (h * attention_mask.unsqueeze(-1),)
+
+    tok = TokenizerFalso()
+    exemplos = []
+    for idx, (txt, dec) in enumerate(
+        [
+            ("Casos de dengue 2024", "executar"),
+            ("Receita de bolo caseiro", "fora_escopo"),
+            ("Guia de vigilancia SRAG", "documental"),
+            ("Dados particulares da mae", "nao_respondível"),
+        ]
+    ):
+        anot = AnotacaoNLU(
+            versao="2.0.0",
+            id=f"ex_{idx}",
+            familia_id=f"fam_{idx}",
+            entrada=EntradaNLU(pergunta=txt, historico=[]),
+            componentes=[
+                ComponenteNLU(
+                    id="c0",
+                    trecho=Trecho(fonte="pergunta", inicio=0, fim=len(txt), texto=txt),
+                    decisao=dec,  # type: ignore[arg-type]
+                    depende_de=[],
+                )
+            ],
+            esclarecimento=None,
+        )
+        exemplos.append(montar_exemplo(anot, tok, limite=32, orcamento_tokens=64))
+
+    assert _grupo_dro_macro(exemplos[0]) == "1c:executar"
+    estado_dro = {"1c:executar": 0.5, "1c:fora_escopo": 0.5}
+    pesos = _atualizar_pesos_group_dro(exemplos[:2], [0.01, 25.0], estado_dro, 0.2)
+    assert all(p > 0.0 for p in pesos)
+    assert sum(estado_dro.values()) == pytest.approx(1.0, abs=1e-6)
+    assert estado_dro["1c:fora_escopo"] > estado_dro["1c:executar"]
+
+    enc = _ContadorEncoder(dimensao=16)
+    modelo = ModeloNLU(enc, dimensao=16, cabecas_v7=True, versao_contrato="2.0.0")
+    opt = torch.optim.AdamW(modelo.parameters(), lr=1e-3)
+    loss_ep = treinar_epoca_nlu(
+        modelo,
+        exemplos,
+        opt,
+        tamanho_lote=2,
+        rdrop_alpha=0.25,
+        group_dro_eta=0.05,
+        estado_group_dro=estado_dro,
+    )
+    assert math.isfinite(loss_ep)
+    # 4 exemplos em tamanho_lote=2 => 2 chamadas do encoder (R-Drop reutiliza estados sem rechamar encoder)
+    assert enc.chamadas == 2
+
+    mah = _ajustar_mahalanobis_ood(modelo, exemplos, shrinkage=0.05, tamanho_lote=2)
+    assert mah is not None
+    assert mah["medias"].shape == (4, 16)
+    assert mah["precisao"].shape == (16, 16)
+    ckpt_p = tmp_path / "ckpt_mah.pt"
+    torch.save({"modelo": modelo.state_dict(), "mahalanobis_ood": mah}, ckpt_p)
+    recarregado = torch.load(ckpt_p, map_location="cpu", weights_only=True)
+    assert "mahalanobis_ood" in recarregado
+    assert torch.allclose(recarregado["mahalanobis_ood"]["medias"], mah["medias"])
+
+    validar_config(
+        {
+            "modelo": "Itau-Unibanco/NorBERTo-base",
+            "revisao": "a" * 40,
+            "epocas": 1,
+            "taxa": 1e-4,
+            "acumulacao": 1,
+            "limite": 64,
+            "orcamento_tokens": 128,
+            "semente": 42,
+            "versao_contrato": "2.0.0",
+            "classes_decisao": ["executar", "clarificar", "fora_escopo", "nao_respondível", "documental"],
+            "candidatos_limiares": [{"bio": 0.5, "decisao": 0.45, "dependencia": 0.5, "margem_dependencia": 0.0}],
+            "group_dro_eta": 0.01,
+            "rdrop_alpha": 0.25,
+            "logit_norm_apenas_treino": True,
+            "usar_mahalanobis_ood": True,
+        }
+    )

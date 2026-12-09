@@ -405,6 +405,10 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
         kwargs_modelo["cabecas_v7"] = True
     if logit_norm_tau is not None:
         kwargs_modelo["logit_norm_tau"] = float(logit_norm_tau)
+    if "logit_norm_apenas_treino" in config_treino or "logit_norm_apenas_treino" in cfg_ckpt:
+        kwargs_modelo["logit_norm_apenas_treino"] = bool(
+            config_treino.get("logit_norm_apenas_treino", cfg_ckpt.get("logit_norm_apenas_treino", False))
+        )
     modelo = ModeloNLU(encoder, **kwargs_modelo)
     pesos_fp32 = {
         k: (v.float() if torch.is_floating_point(v) else v)

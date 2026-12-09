@@ -525,6 +525,47 @@ def _grupo_vrex_exemplo(exemplo: dict) -> str:
     return f"{topo}:{len(ouro.componentes)}"
 
 
+def _grupo_dro_macro(exemplo: dict) -> str:
+    ouro = exemplo.get("ouro")
+    if ouro is None or not ouro.componentes:
+        return "vazio"
+    if len(ouro.componentes) == 1:
+        return f"1c:{ouro.componentes[0].decisao}"
+    topo = classificar_topologia_componentes(ouro.componentes, esclarecimento=ouro.esclarecimento)
+    return f"{min(4, len(ouro.componentes))}c:{topo}"
+
+
+def _perda_consistencia_rdrop(
+    saidas_1: dict[str, torch.Tensor],
+    saidas_2: dict[str, torch.Tensor],
+    alvos: dict[str, torch.Tensor],
+) -> torch.Tensor:
+    dec1 = saidas_1["decisoes"].float()
+    dec2 = saidas_2["decisoes"].float()
+    termo_total = dec1.sum() * 0.0
+    if dec1.shape[0] > 0:
+        masc_dec = alvos["decisoes"].to(dec1.device) != -100
+        if bool(masc_dec.any()):
+            lp1 = F.log_softmax(dec1[masc_dec], dim=-1)
+            lp2 = F.log_softmax(dec2[masc_dec], dim=-1)
+            kl_dec = 0.5 * (
+                (lp1.exp() * (lp1 - lp2)).sum(dim=-1) + (lp2.exp() * (lp2 - lp1)).sum(dim=-1)
+            )
+            termo_total = termo_total + kl_dec.mean()
+    dep1 = saidas_1["dependencias"].float()
+    dep2 = saidas_2["dependencias"].float()
+    n_s = dep1.shape[0]
+    if n_s >= 2:
+        masc_dep = ~torch.eye(n_s, dtype=torch.bool, device=dep1.device)
+        masc_dep &= alvos["dependencias"].to(dep1.device) != -100
+        if bool(masc_dep.any()):
+            z1 = dep1[masc_dep]
+            z2 = dep2[masc_dep]
+            kl_dep = 0.5 * ((torch.sigmoid(z1) - torch.sigmoid(z2)) * (z1 - z2))
+            termo_total = termo_total + kl_dep.mean()
+    return termo_total
+
+
 def _calcular_perda_exemplo_nlu(
     modelo,
     exemplo: dict,
@@ -536,6 +577,7 @@ def _calcular_perda_exemplo_nlu(
     p_spans_previstos: float,
     rng: random.Random,
     peso_relacao_temporal: float = 0.0,
+    rdrop_alpha: float = 0.0,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
     preparado: tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]] | None = None,
 ) -> torch.Tensor:
@@ -552,6 +594,13 @@ def _calcular_perda_exemplo_nlu(
     else:
         saidas = modelo(**entradas, spans=exemplo["spans"])
     perda = perda_multitarefa(saidas, alvos, **kwargs_perda)
+
+    if rdrop_alpha > 0.0 and getattr(modelo, "training", False) and exemplo["spans"]:
+        if estados is not None and hasattr(modelo, "prever_spans"):
+            saidas_2 = {"bio": saidas["bio"], **modelo.prever_spans(estados, exemplo["spans"])}
+        else:
+            saidas_2 = modelo(**entradas, spans=exemplo["spans"])
+        perda = perda + float(rdrop_alpha) * _perda_consistencia_rdrop(saidas, saidas_2, alvos)
 
     if (
         peso_relacao_temporal > 0.0
@@ -597,6 +646,28 @@ def _calcular_perda_exemplo_nlu(
     return perda
 
 
+def _atualizar_pesos_group_dro(
+    lote: list[dict],
+    perdas_float: list[float],
+    estado_group_dro: dict[str, float],
+    eta: float,
+) -> list[float]:
+    grupos_lote = [_grupo_dro_macro(ex) for ex in lote]
+    base_init = (sum(estado_group_dro.values()) / len(estado_group_dro)) if estado_group_dro else 1.0
+    por_grupo: dict[str, list[float]] = {}
+    for g, perda_val in zip(grupos_lote, perdas_float, strict=True):
+        if g not in estado_group_dro:
+            estado_group_dro[g] = base_init
+        por_grupo.setdefault(g, []).append(perda_val)
+    for g, vals in por_grupo.items():
+        media_g = min(10.0, max(0.0, sum(vals) / len(vals)))
+        estado_group_dro[g] *= math.exp(float(eta) * media_g)
+    soma = sum(max(1e-6, v) for v in estado_group_dro.values())
+    for g in list(estado_group_dro):
+        estado_group_dro[g] = max(1e-6, estado_group_dro[g]) / soma
+    return [estado_group_dro[g] for g in grupos_lote]
+
+
 def _executar_mini_lote_nlu(
     modelo,
     lote: list[dict],
@@ -611,6 +682,9 @@ def _executar_mini_lote_nlu(
     rng: random.Random,
     vrex_beta: float = 0.0,
     peso_relacao_temporal: float = 0.0,
+    rdrop_alpha: float = 0.0,
+    group_dro_eta: float = 0.0,
+    estado_group_dro: dict[str, float] | None = None,
 ) -> tuple[torch.Tensor, list[float]]:
     if suporta_lote and len(lote) > 1:
         preparados = [_preparar_supervisao_passo(ex, dispositivo) for ex in lote]
@@ -629,6 +703,7 @@ def _executar_mini_lote_nlu(
                 p_spans_previstos=p_spans_previstos,
                 rng=rng,
                 peso_relacao_temporal=peso_relacao_temporal,
+                rdrop_alpha=rdrop_alpha,
                 codificado=cod,
                 preparado=prep,
             )
@@ -646,10 +721,19 @@ def _executar_mini_lote_nlu(
                 p_spans_previstos=p_spans_previstos,
                 rng=rng,
                 peso_relacao_temporal=peso_relacao_temporal,
+                rdrop_alpha=rdrop_alpha,
             )
             for ex in lote
         ]
-    perda_media = torch.stack(perdas_lote).mean()
+    perdas_stack = torch.stack(perdas_lote)
+    perdas_float = [float(p.detach()) for p in perdas_lote]
+    if group_dro_eta > 0.0 and lote:
+        estado_efetivo = estado_group_dro if estado_group_dro is not None else {}
+        pesos_lista = _atualizar_pesos_group_dro(lote, perdas_float, estado_efetivo, float(group_dro_eta))
+        pesos_t = torch.tensor(pesos_lista, dtype=perdas_stack.dtype, device=perdas_stack.device)
+        perda_media = (pesos_t * perdas_stack).sum() / pesos_t.sum().clamp(min=1e-12)
+    else:
+        perda_media = perdas_stack.mean()
     if vrex_beta > 0.0 and len(perdas_lote) >= 2:
         por_grupo: dict[str, list[torch.Tensor]] = {}
         for ex, perda_ex in zip(lote, perdas_lote, strict=True):
@@ -657,7 +741,7 @@ def _executar_mini_lote_nlu(
         if len(por_grupo) >= 2:
             medias_grupo = torch.stack([torch.stack(vals).mean() for vals in por_grupo.values()])
             perda_media = perda_media + float(vrex_beta) * torch.var(medias_grupo, unbiased=False)
-    return perda_media, [float(p.detach()) for p in perdas_lote]
+    return perda_media, perdas_float
 
 
 def treinar_epoca_nlu(
@@ -678,6 +762,9 @@ def treinar_epoca_nlu(
     focal_alpha_dep: float | None = None,
     vrex_beta: float = 0.0,
     peso_relacao_temporal: float = 0.0,
+    rdrop_alpha: float = 0.0,
+    group_dro_eta: float = 0.0,
+    estado_group_dro: dict[str, float] | None = None,
     jitter_spans: float = 0.0,
     p_spans_previstos: float = 0.0,
     semente_jitter: int = 0,
@@ -690,7 +777,12 @@ def treinar_epoca_nlu(
     _validar_parametros_epoca(
         exemplos, acumulacao, tamanho_lote, usar_amp, jitter_spans, p_spans_previstos, semente_jitter, clip_grad_norm, pesos_perda,
     )
-    for nome_nao_neg, val_nao_neg in (("vrex_beta", vrex_beta), ("peso_relacao_temporal", peso_relacao_temporal)):
+    for nome_nao_neg, val_nao_neg in (
+        ("vrex_beta", vrex_beta),
+        ("peso_relacao_temporal", peso_relacao_temporal),
+        ("rdrop_alpha", rdrop_alpha),
+        ("group_dro_eta", group_dro_eta),
+    ):
         if isinstance(val_nao_neg, bool) or not isinstance(val_nao_neg, (int, float)) or not math.isfinite(val_nao_neg) or val_nao_neg < 0.0:
             raise ValueError(f"{nome_nao_neg} deve ser finito e >= 0")
     modelo.train()
@@ -739,6 +831,9 @@ def treinar_epoca_nlu(
                 rng=rng,
                 vrex_beta=float(vrex_beta),
                 peso_relacao_temporal=float(peso_relacao_temporal),
+                rdrop_alpha=float(rdrop_alpha),
+                group_dro_eta=float(group_dro_eta),
+                estado_group_dro=estado_group_dro,
             )
         escalada = perda_lote / acumulacao
         if scaler is not None:
