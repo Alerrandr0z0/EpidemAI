@@ -31,6 +31,13 @@ _MSG_MULTI_ANALITICO = (
 
 
 _LOGGER = logging.getLogger(__name__)
+_MOTIVOS_ABSTENCAO = {
+    "baixa_confianca": "nlu_low_confidence",
+    "energia_ood": "nlu_ood_energy",
+    "knn_ood": "nlu_ood_knn",
+    "mahalanobis_ood": "nlu_ood_mahalanobis",
+}
+_MOTIVOS_CHECAR_CATALOGO = frozenset({"baixa_confianca", "energia_ood", "knn_ood", "mahalanobis_ood", "absteve_modelo"})
 
 
 def _envelope_direto(resposta: str, rota: str, motivo: str) -> dict[str, Any]:
@@ -368,7 +375,7 @@ class RoteadorHibridoNLU:
         componentes = list(anotacao.componentes)
         if not aceito or anotacao.esclarecimento is not None or not componentes:
             motivo_rot = seletiva.get("motivo_roteamento")
-            if motivo_rot in ("baixa_confianca", "energia_ood", "knn_ood", "absteve_modelo"):
+            if motivo_rot in _MOTIVOS_CHECAR_CATALOGO:
                 fora_cat = self._verificar_fora_catalogo(pergunta)
                 if fora_cat is not None:
                     return self._decidir_direto(
@@ -381,14 +388,7 @@ class RoteadorHibridoNLU:
                         n_componentes=len(componentes),
                         resposta_direta=fora_cat,
                     )
-            if motivo_rot == "baixa_confianca":
-                motivo = "nlu_low_confidence"
-            elif motivo_rot == "energia_ood":
-                motivo = "nlu_ood_energy"
-            elif motivo_rot == "knn_ood":
-                motivo = "nlu_ood_knn"
-            else:
-                motivo = "nlu_abstention"
+            motivo = _MOTIVOS_ABSTENCAO.get(str(motivo_rot), "nlu_abstention")
             msg = anotacao.esclarecimento or _MSG_CLARIFICAR
             return self._decidir_direto(
                 modo="resposta_direta",

@@ -1,0 +1,162 @@
+"""Testes unitários da evolução v5.1 (Mahalanobis OOD, LogitNorm apenas treino, Group DRO, R-Drop, dataset e pipeline)."""
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import torch
+from torch import nn
+
+from epidemai.aplicacao.roteador_nlu import RoteadorHibridoNLU
+from epidemai.nlu.contrato_nlu_unificado import (
+    AnotacaoNLU,
+    ComponenteNLU,
+    EntradaNLU,
+    Trecho,
+)
+from epidemai.nlu.decodificacao_nlu import (
+    LimiaresNLU,
+    PoliticaSeletivaNLU,
+    aplicar_politica_seletiva,
+    calcular_distancia_mahalanobis,
+    extrair_embedding_pergunta,
+)
+from epidemai.nlu.inferencia_nlu import inferir_preparado
+from epidemai.nlu.modelo_nlu import ModeloNLU
+from epidemai.nlu.runtime_numpy import MotorNLUNumPy
+from epidemai.nlu.tokens_nlu import preparar_entrada
+from test_tokens_nlu import TokenizerFalso
+
+
+class _EncoderFalsoOOD(nn.Module):
+    def __init__(self, dimensao: int = 16) -> None:
+        super().__init__()
+        self.embedding = nn.Embedding(4096, dimensao)
+        self.proj = nn.Linear(dimensao, dimensao)
+        self.config = SimpleNamespace(hidden_size=dimensao)
+
+    def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor):
+        h = self.proj(self.embedding(input_ids))
+        return (h * attention_mask.unsqueeze(-1),)
+
+
+def test_logit_norm_apenas_treino_e_paridade_numpy() -> None:
+    torch.manual_seed(11)
+    enc = _EncoderFalsoOOD(dimensao=16)
+    modelo = ModeloNLU(
+        enc,
+        dimensao=16,
+        cabecas_v7=True,
+        versao_contrato="2.0.0",
+        logit_norm_tau=0.04,
+        logit_norm_apenas_treino=True,
+    )
+    estados = torch.randn((8, 16), dtype=torch.float32)
+    spans = [(0, 3), (4, 8)]
+
+    modelo.train()
+    out_train = modelo.prever_spans(estados, spans)
+    normas_train = torch.linalg.vector_norm(out_train["decisoes"], ord=2, dim=-1)
+    assert torch.allclose(normas_train, torch.full_like(normas_train, 1.0 / 0.04), atol=1e-4)
+
+    modelo.eval()
+    with torch.no_grad():
+        out_eval, emb_eval = modelo.prever_spans_e_embeddings(estados, spans)
+    normas_eval = torch.linalg.vector_norm(out_eval["decisoes"], ord=2, dim=-1)
+    assert not torch.allclose(normas_eval, torch.full_like(normas_eval, 1.0 / 0.04), atol=1e-2)
+
+    heads_exportadas = {
+        k: v.detach().cpu().numpy()
+        for k, v in modelo.state_dict().items()
+        if not k.startswith(("encoder.", "relacao_temporal."))
+    }
+    motor = MotorNLUNumPy(
+        infer_request=SimpleNamespace(infer=lambda x: {}),
+        tokenizer=SimpleNamespace(),
+        pesos_heads=heads_exportadas,
+        id_inicio=101,
+        id_fim=102,
+        id_pad=0,
+        cabecas_v5=True,
+        cabecas_v6=True,
+        cabecas_v7=True,
+        usar_crf=True,
+        versao_contrato="2.0.0",
+        logit_norm_tau=0.04,
+        logit_norm_apenas_treino=True,
+    )
+    out_np, emb_np = motor.prever_spans_e_embeddings(estados.numpy(), spans)
+    assert np.allclose(emb_np, emb_eval.numpy(), atol=1e-4)
+    assert np.allclose(out_np["decisoes"], out_eval["decisoes"].numpy(), atol=1e-4)
+    assert np.allclose(out_np["dependencias"], out_eval["dependencias"].numpy(), atol=1e-4)
+
+
+def test_mahalanobis_ood_extracao_politica_e_roteador() -> None:
+    tok = TokenizerFalso()
+    ent = EntradaNLU(pergunta="Casos de dengue em Natal", historico=["Ano 2024"])
+    tokens = preparar_entrada(ent, tok, limite=32, orcamento_tokens=64, data_referencia="2026-06-01")
+    mapa = [m for b in tokens["mapa_tokens"] for m in b if m is not None]
+    estados = np.zeros((len(mapa), 4), dtype=np.float32)
+    for item in mapa:
+        if item["fonte"] == "pergunta":
+            estados[item["global"]] = np.array([1.0, 2.0, 3.0, 4.0], dtype=np.float32)
+        else:
+            estados[item["global"]] = np.array([-50.0, -50.0, -50.0, -50.0], dtype=np.float32)
+
+    emb_q = extrair_embedding_pergunta(estados, tokens)
+    assert emb_q is not None
+    assert np.allclose(emb_q, np.array([1.0, 2.0, 3.0, 4.0], dtype=np.float32), atol=1e-5)
+
+    stats = {
+        "medias": np.array([[1.0, 2.0, 3.0, 4.0], [10.0, 10.0, 10.0, 10.0]], dtype=np.float32),
+        "precisao": np.eye(4, dtype=np.float32) * 2.0,
+    }
+    assert calcular_distancia_mahalanobis(emb_q, stats) == pytest.approx(0.0, abs=1e-6)
+    dist_ood = calcular_distancia_mahalanobis(np.array([4.0, 6.0, 3.0, 4.0], dtype=np.float32), stats)
+    assert dist_ood == pytest.approx(math.sqrt(2.0 * (9.0 + 16.0)), rel=1e-5)
+
+    anot = AnotacaoNLU(
+        versao="2.0.0",
+        id="t1",
+        familia_id="f1",
+        entrada=ent,
+        componentes=[
+            ComponenteNLU(
+                id="c0",
+                trecho=Trecho(fonte="pergunta", inicio=0, fim=len(ent.pergunta), texto=ent.pergunta),
+                decisao="executar",
+                depende_de=[],
+            )
+        ],
+        esclarecimento=None,
+    )
+    pol = PoliticaSeletivaNLU(limiar_confianca=0.4, max_componentes_aceitos=4, tau_mahalanobis=3.0)
+    _, meta_id = aplicar_politica_seletiva(
+        anot, confianca_cadeia=0.95, politica=pol, distancia_mahalanobis=1.5
+    )
+    assert meta_id["aceito_seletivo"] is True
+    assert meta_id["distancia_mahalanobis"] == pytest.approx(1.5)
+
+    ajustada_ood, meta_ood = aplicar_politica_seletiva(
+        anot, confianca_cadeia=0.95, politica=pol, distancia_mahalanobis=4.2
+    )
+    assert meta_ood["aceito_seletivo"] is False
+    assert meta_ood["motivo_roteamento"] == "mahalanobis_ood"
+    assert ajustada_ood.componentes[0].decisao == "clarificar"
+
+    roteador = RoteadorHibridoNLU(
+        lambda: SimpleNamespace(predizer=lambda p, h: SimpleNamespace(anotacao=ajustada_ood, confianca=0.95, seletiva=meta_ood)),
+    )
+    dec = roteador.decidir(ent.pergunta, [])
+    assert dec.modo == "resposta_direta"
+    assert dec.resposta_direta is not None
+    assert dec.resposta_direta["motivo"] == "nlu_ood_mahalanobis"
+
+    # Também extrai embedding_pergunta via inferir_preparado
+    modelo = ModeloNLU(_EncoderFalsoOOD(dimensao=16), dimensao=16, cabecas_v7=True, versao_contrato="2.0.0")
+    limiares = LimiaresNLU(bio=0.01, decisao=0.01, dependencia=0.5, margem_dependencia=0.0)
+    _, saidas, _ = inferir_preparado(modelo, ent, tokens, limiares, incluir_embedding_pergunta=True)
+    assert saidas is not None and "embedding_pergunta" in saidas
+    assert saidas["embedding_pergunta"].shape == (16,)

@@ -82,6 +82,7 @@ class PoliticaSeletivaNLU(BaseModel):
     aplicar_gate_energia: bool | None = None
     tau_knn: float | None = None
     knn_k: int | None = None
+    tau_mahalanobis: float | None = None
     limiar_confianca_multi: float | None = None
 
     @field_validator("aplicar_gate_energia", mode="before")
@@ -125,6 +126,20 @@ class PoliticaSeletivaNLU(BaseModel):
             raise ValueError("knn_k deve ser inteiro >= 1")
         return valor
 
+    @field_validator("tau_mahalanobis", mode="before")
+    @classmethod
+    def tau_mahalanobis_valido(cls, valor: float | None) -> float | None:
+        if valor is None:
+            return None
+        if (
+            isinstance(valor, bool)
+            or not isinstance(valor, (int, float))
+            or not math.isfinite(valor)
+            or valor <= 0.0
+        ):
+            raise ValueError("tau_mahalanobis deve ser finito e > 0")
+        return float(valor)
+
     @field_validator("limiar_confianca_multi", mode="before")
     @classmethod
     def confianca_multi_valida(cls, valor: float | None) -> float | None:
@@ -166,6 +181,16 @@ def validar_temperatura_decisao(temperatura_decisao: float) -> float:
     return float(temperatura_decisao)
 
 
+def _validar_dist_nao_negativa(valor: float | None, nome: str) -> None:
+    if valor is not None and (
+        isinstance(valor, bool)
+        or not isinstance(valor, (int, float))
+        or not math.isfinite(valor)
+        or valor < 0.0
+    ):
+        raise ValueError(f"{nome} deve ser finita e não negativa")
+
+
 def _validar_entrada_politica_seletiva(
     confianca_cadeia: float,
     politica: PoliticaSeletivaNLU,
@@ -173,6 +198,7 @@ def _validar_entrada_politica_seletiva(
     limiar_energia: float | None,
     aplicar_gate_energia: bool | None,
     distancia_knn: float | None = None,
+    distancia_mahalanobis: float | None = None,
 ) -> float:
     if (
         isinstance(confianca_cadeia, bool)
@@ -186,13 +212,8 @@ def _validar_entrada_politica_seletiva(
             isinstance(val_eng, bool) or not isinstance(val_eng, (int, float)) or not math.isfinite(val_eng)
         ):
             raise ValueError(f"{nome_eng} deve ser finito")
-    if distancia_knn is not None and (
-        isinstance(distancia_knn, bool)
-        or not isinstance(distancia_knn, (int, float))
-        or not math.isfinite(distancia_knn)
-        or distancia_knn < 0.0
-    ):
-        raise ValueError("distancia_knn deve ser finita e não negativa")
+    _validar_dist_nao_negativa(distancia_knn, "distancia_knn")
+    _validar_dist_nao_negativa(distancia_mahalanobis, "distancia_mahalanobis")
     if not isinstance(politica, PoliticaSeletivaNLU):
         raise ValueError("politica deve ser PoliticaSeletivaNLU")
     if aplicar_gate_energia is not None and not isinstance(aplicar_gate_energia, bool):
@@ -209,6 +230,7 @@ def _motivo_rejeicao_seletiva(
     limiar_energia: float | None,
     aplicar_gate_energia: bool | None,
     distancia_knn: float | None = None,
+    distancia_mahalanobis: float | None = None,
 ) -> str | None:
     if n_orig > politica.max_componentes_aceitos:
         return "excesso_componentes"
@@ -219,6 +241,12 @@ def _motivo_rejeicao_seletiva(
     )
     if conf_f < limiar_conf:
         return "baixa_confianca"
+    if (
+        politica.tau_mahalanobis is not None
+        and distancia_mahalanobis is not None
+        and float(distancia_mahalanobis) > float(politica.tau_mahalanobis)
+    ):
+        return "mahalanobis_ood"
     if (
         politica.tau_knn is not None
         and distancia_knn is not None
@@ -250,11 +278,18 @@ def aplicar_politica_seletiva(
     limiar_energia: float | None = None,
     aplicar_gate_energia: bool | None = None,
     distancia_knn: float | None = None,
+    distancia_mahalanobis: float | None = None,
 ) -> tuple[AnotacaoNLU, dict]:
     """Aplica política seletiva auditável sem alterar trechos canônicos quando clarifica."""
     anotacao = validar_anotacao(anotacao)
     conf_f = _validar_entrada_politica_seletiva(
-        confianca_cadeia, politica, energia_max, limiar_energia, aplicar_gate_energia, distancia_knn
+        confianca_cadeia,
+        politica,
+        energia_max,
+        limiar_energia,
+        aplicar_gate_energia,
+        distancia_knn,
+        distancia_mahalanobis,
     )
 
     extra_meta: dict[str, float] = {}
@@ -262,6 +297,8 @@ def aplicar_politica_seletiva(
         extra_meta["energia_max"] = float(energia_max)
     if distancia_knn is not None:
         extra_meta["distancia_knn"] = float(distancia_knn)
+    if distancia_mahalanobis is not None:
+        extra_meta["distancia_mahalanobis"] = float(distancia_mahalanobis)
     n_orig = len(anotacao.componentes)
     if anotacao.esclarecimento is not None or not anotacao.componentes:
         return anotacao, {
@@ -280,6 +317,7 @@ def aplicar_politica_seletiva(
         limiar_energia=limiar_energia,
         aplicar_gate_energia=aplicar_gate_energia,
         distancia_knn=distancia_knn,
+        distancia_mahalanobis=distancia_mahalanobis,
     )
     if motivo is None:
         return anotacao, {
@@ -702,6 +740,47 @@ def calcular_distancia_knn(
     k_sims = np.partition(sims, -k_ef, axis=1)[:, -k_ef]
     dists = np.clip(1.0 - k_sims, 0.0, 2.0)
     return float(np.max(dists))
+
+
+def extrair_embedding_pergunta(estados: Any, tokens: dict) -> np.ndarray | None:
+    """Extrai o embedding médio dos tokens da pergunta antes das cabeças relacionais."""
+    mat = _matriz(estados)
+    if mat is None or mat.ndim != 2 or mat.shape[0] == 0 or not np.isfinite(mat).all():
+        return None
+    indices = [
+        item["global"]
+        for bloco in tokens.get("mapa_tokens", ())
+        for item in bloco
+        if item is not None and item.get("fonte") == "pergunta"
+    ]
+    if not indices or max(indices) >= mat.shape[0] or min(indices) < 0:
+        return None
+    return np.mean(mat[indices].astype(np.float32, copy=False), axis=0)
+
+
+def calcular_distancia_mahalanobis(
+    embedding_pergunta: Any,
+    mahalanobis_ood: dict[str, Any] | None,
+) -> float | None:
+    """Calcula a distância mínima de Mahalanobis entre classes com covariância compartilhada."""
+    if not isinstance(mahalanobis_ood, dict):
+        return None
+    vec = _matriz(embedding_pergunta)
+    medias = _matriz(mahalanobis_ood.get("medias"))
+    precisao = _matriz(mahalanobis_ood.get("precisao"))
+    if vec is None or medias is None or precisao is None:
+        return None
+    vec2 = vec.reshape(1, -1) if vec.ndim == 1 else vec
+    if vec2.ndim != 2 or vec2.shape[0] != 1 or medias.ndim != 2 or precisao.ndim != 2:
+        return None
+    dim = vec2.shape[1]
+    if medias.shape[0] == 0 or medias.shape[1] != dim or tuple(precisao.shape) != (dim, dim):
+        return None
+    if not (np.isfinite(vec2).all() and np.isfinite(medias).all() and np.isfinite(precisao).all()):
+        return None
+    diff = vec2.astype(np.float64) - medias.astype(np.float64)
+    quad = np.sum((diff @ precisao.astype(np.float64)) * diff, axis=-1)
+    return float(math.sqrt(max(0.0, float(np.min(quad)))))
 
 
 def calcular_confianca_saidas(

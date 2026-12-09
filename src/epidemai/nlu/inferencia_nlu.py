@@ -3,7 +3,7 @@
 import torch
 
 from .contrato_nlu_unificado import EntradaNLU, decisoes_para_versao
-from .decodificacao_nlu import LimiaresNLU, decodificar, extrair_spans
+from .decodificacao_nlu import LimiaresNLU, decodificar, extrair_embedding_pergunta, extrair_spans
 from .tokens_nlu import preparar_entrada
 
 
@@ -22,6 +22,7 @@ def inferir_preparado(
     versao_contrato: str | None = None,
     temperatura_decisao: float = 1.0,
     incluir_embeddings_spans: bool = False,
+    incluir_embedding_pergunta: bool = False,
 ):
     """Retorna anotação e logits; reutiliza estados do encoder quando o modelo suporta."""
     versao_modelo = getattr(modelo, "versao_contrato", "1.0.0")
@@ -47,6 +48,9 @@ def inferir_preparado(
         if codificado is not None or (hasattr(modelo, "codificar_tokens") and hasattr(modelo, "prever_spans")):
             estados, bio = codificado if codificado is not None else modelo.codificar_tokens(**argumentos)
             primeira = {"bio": bio}
+            emb_pergunta = extrair_embedding_pergunta(estados, tokens) if incluir_embedding_pergunta else None
+            if emb_pergunta is not None:
+                primeira["embedding_pergunta"] = emb_pergunta
             try:
                 spans = extrair_spans(entrada, tokens, bio, limiares)
             except ValueError:
@@ -56,6 +60,8 @@ def inferir_preparado(
                 segunda = {"bio": bio, **saidas_spans, "embeddings_spans": emb_spans}
             else:
                 segunda = {"bio": bio, **modelo.prever_spans(estados, spans)}
+            if emb_pergunta is not None:
+                segunda["embedding_pergunta"] = emb_pergunta
             return decodificar(entrada, tokens, segunda, limiares, **opcoes), segunda, spans
 
         primeira = modelo(**argumentos, spans=[])

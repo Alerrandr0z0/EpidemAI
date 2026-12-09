@@ -127,6 +127,7 @@ class ModeloNLU(nn.Module):
         usar_crf: bool | None = None,
         versao_contrato: str = "1.0.0",
         logit_norm_tau: float | None = None,
+        logit_norm_apenas_treino: bool = False,
     ):
         super().__init__()
         self.encoder = encoder
@@ -137,6 +138,7 @@ class ModeloNLU(nn.Module):
         self.cabecas_v5 = bool(cabecas_v5 or self.cabecas_v6)
         self.usar_crf = bool(self.cabecas_v6 if usar_crf is None else usar_crf)
         self.logit_norm_tau = _validar_logit_norm_tau(logit_norm_tau)
+        self.logit_norm_apenas_treino = bool(logit_norm_apenas_treino)
         self.bio = nn.Linear(dimensao, 3)
         if self.usar_crf:
             self.crf_bio = CRFLinealBIO()
@@ -359,7 +361,7 @@ class ModeloNLU(nn.Module):
         return dependencias.masked_fill(diagonal, -1e9)
 
     def _aplicar_logit_norm(self, logits: torch.Tensor) -> torch.Tensor:
-        if self.logit_norm_tau is None or logits.numel() == 0:
+        if self.logit_norm_tau is None or logits.numel() == 0 or (self.logit_norm_apenas_treino and not self.training):
             return logits
         norma = torch.linalg.vector_norm(logits.float(), ord=2, dim=-1, keepdim=True).clamp(min=1e-7)
         return (logits.float() / (self.logit_norm_tau * norma)).to(dtype=logits.dtype)

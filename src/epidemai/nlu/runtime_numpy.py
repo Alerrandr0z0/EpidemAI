@@ -12,7 +12,7 @@ from .contrato_nlu_unificado import (
     expandir_digitos_datas,
     segmentos_entrada,
 )
-from .decodificacao_nlu import LimiaresNLU, decodificar, extrair_spans
+from .decodificacao_nlu import LimiaresNLU, decodificar, extrair_embedding_pergunta, extrair_spans
 
 _ERF_VEC = np.frompyfunc(math.erf, 1, 1)
 _INV_SQRT2 = 1.0 / math.sqrt(2.0)
@@ -208,6 +208,7 @@ class MotorNLUNumPy:
         versao_contrato: str,
         cabecas_v7: bool = False,
         logit_norm_tau: float | None = None,
+        logit_norm_apenas_treino: bool = False,
         quebrar_digitos_datas: bool = False,
     ) -> None:
         self._req = infer_request
@@ -228,6 +229,7 @@ class MotorNLUNumPy:
         ):
             raise ValueError("logit_norm_tau deve ser finito e positivo")
         self.logit_norm_tau = float(logit_norm_tau) if logit_norm_tau is not None else None
+        self.logit_norm_apenas_treino = bool(logit_norm_apenas_treino)
         self.quebrar_digitos_datas = bool(quebrar_digitos_datas)
         self._w = {
             k: np.asarray(v, dtype=np.float32) if np.issubdtype(v.dtype, np.floating) else v
@@ -422,7 +424,7 @@ class MotorNLUNumPy:
     ) -> tuple[dict[str, np.ndarray], np.ndarray]:
         reunidos = self._representar_spans(estados, spans)
         decisoes = _linear(reunidos, self._w["decisao.weight"], self._w["decisao.bias"])
-        if self.logit_norm_tau is not None and decisoes.size:
+        if self.logit_norm_tau is not None and not self.logit_norm_apenas_treino and decisoes.size:
             norma = np.maximum(np.linalg.norm(decisoes, axis=-1, keepdims=True), 1e-7)
             decisoes = (decisoes / (self.logit_norm_tau * norma)).astype(np.float32)
         dependencias = self._calcular_logits_dependencia(reunidos)
@@ -446,6 +448,7 @@ class MotorNLUNumPy:
         data_referencia: str | None = None,
         temperatura_decisao: float = 1.0,
         incluir_embeddings_spans: bool = False,
+        incluir_embedding_pergunta: bool = False,
     ) -> tuple[AnotacaoNLU, dict | None, list[tuple[int, int]]]:
         tokens = preparar_entrada_rust(
             entrada,
@@ -471,7 +474,10 @@ class MotorNLUNumPy:
         estados, bio = self._codificar_tokens(
             tokens["input_ids"], tokens["attention_mask"], tokens["ordem_global"]
         )
-        primeira = {"bio": bio}
+        primeira: dict[str, Any] = {"bio": bio}
+        emb_pergunta = extrair_embedding_pergunta(estados, tokens) if incluir_embedding_pergunta else None
+        if emb_pergunta is not None:
+            primeira["embedding_pergunta"] = emb_pergunta
         try:
             spans = extrair_spans(entrada, tokens, bio, limiares)
         except ValueError:
@@ -480,6 +486,8 @@ class MotorNLUNumPy:
         segunda: dict[str, Any] = {"bio": bio, **saidas_spans}
         if incluir_embeddings_spans:
             segunda["embeddings_spans"] = emb_spans
+        if emb_pergunta is not None:
+            segunda["embedding_pergunta"] = emb_pergunta
         return decodificar(entrada, tokens, segunda, limiares, **opcoes), segunda, spans
 
 

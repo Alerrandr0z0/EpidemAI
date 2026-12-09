@@ -66,6 +66,20 @@ def exportar_norberto_int8(
             "knn_bank_sha256": _sha256_arquivo(knn_path),
         }
 
+    mah_raw = raw.get("mahalanobis_ood")
+    mah_meta: dict[str, Any] = {}
+    if isinstance(mah_raw, dict) and "medias" in mah_raw and "precisao" in mah_raw:
+        mah_tensors = {
+            "medias": torch.as_tensor(mah_raw["medias"], dtype=torch.float32).contiguous(),
+            "precisao": torch.as_tensor(mah_raw["precisao"], dtype=torch.float32).contiguous(),
+        }
+        mah_path = destino / "mahalanobis_ood.safetensors"
+        save_file(mah_tensors, str(mah_path))
+        mah_meta = {
+            "mahalanobis_ood_arquivo": "mahalanobis_ood.safetensors",
+            "mahalanobis_ood_sha256": _sha256_arquivo(mah_path),
+        }
+
     from huggingface_hub import snapshot_download
     from transformers import AutoTokenizer
 
@@ -89,11 +103,13 @@ def exportar_norberto_int8(
         "token_especiais": {"inicio": id_inicio, "fim": id_fim, "pad": id_pad},
         "config": cfg,
         "logit_norm_tau": cfg.get("logit_norm_tau"),
+        "logit_norm_apenas_treino": bool(cfg.get("logit_norm_apenas_treino", False)),
         "quebrar_digitos_datas": bool(cfg.get("quebrar_digitos_datas", False)),
         "limiares": raw.get("limiares"),
         "politica_seletiva": raw.get("politica_seletiva"),
         "energia_p95_cal": raw.get("energia_p95_cal"),
         **knn_bank_meta,
+        **mah_meta,
     }
     (destino / "norberto_meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"

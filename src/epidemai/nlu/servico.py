@@ -28,6 +28,7 @@ from .decodificacao_nlu import (
     aplicar_politica_seletiva,
     calcular_confianca_saidas,
     calcular_distancia_knn,
+    calcular_distancia_mahalanobis,
     calcular_energia_decisoes,
     validar_temperatura_decisao,
 )
@@ -187,7 +188,12 @@ def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> N
         validar_temperatura_decisao(config["temperatura_decisao"])
     _validar_numero_opcional_servico(config, "limiar_energia")
     _validar_numero_opcional_servico(config, "logit_norm_tau", positivo=True)
-    for chave_bool in ("aplicar_gate_energia", "quebrar_digitos_datas", "cabecas_v7"):
+    for chave_bool in (
+        "aplicar_gate_energia",
+        "quebrar_digitos_datas",
+        "cabecas_v7",
+        "logit_norm_apenas_treino",
+    ):
         if chave_bool in config and not isinstance(config[chave_bool], bool):
             raise ValueError(f"{chave_bool} deve ser booleano")
 
@@ -203,22 +209,17 @@ def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
         "absorver_spans_ponte",
         "cabecas_v7",
         "quebrar_digitos_datas",
+        "logit_norm_apenas_treino",
     ):
         if chave in cfg_ckpt:
             res[chave] = bool(cfg_ckpt[chave])
-    if "quebrar_digitos_datas" not in res and "quebrar_digitos_datas" in pesos_meta:
-        res["quebrar_digitos_datas"] = bool(pesos_meta["quebrar_digitos_datas"])
-    if "temperatura_decisao" in config:
-        res["temperatura_decisao"] = validar_temperatura_decisao(config["temperatura_decisao"])
-    elif "temperatura_decisao" in cfg_ckpt:
-        res["temperatura_decisao"] = validar_temperatura_decisao(cfg_ckpt["temperatura_decisao"])
-    else:
-        res["temperatura_decisao"] = 1.0
-    if "logit_norm_tau" not in res:
-        if "logit_norm_tau" in cfg_ckpt and cfg_ckpt["logit_norm_tau"] is not None:
-            res["logit_norm_tau"] = float(cfg_ckpt["logit_norm_tau"])
-        elif "logit_norm_tau" in pesos_meta and pesos_meta["logit_norm_tau"] is not None:
-            res["logit_norm_tau"] = float(pesos_meta["logit_norm_tau"])
+        elif chave in ("quebrar_digitos_datas", "logit_norm_apenas_treino") and chave not in res and chave in pesos_meta:
+            res[chave] = bool(pesos_meta[chave])
+    temp_bruta = config.get("temperatura_decisao", cfg_ckpt.get("temperatura_decisao", 1.0))
+    res["temperatura_decisao"] = validar_temperatura_decisao(temp_bruta)
+    for fonte in (cfg_ckpt, pesos_meta):
+        if "logit_norm_tau" not in res and fonte.get("logit_norm_tau") is not None:
+            res["logit_norm_tau"] = float(fonte["logit_norm_tau"])
     if "modo_confianca_seletiva" not in res and isinstance(cfg_ckpt.get("modo_confianca_seletiva"), str):
         res["modo_confianca_seletiva"] = cfg_ckpt["modo_confianca_seletiva"]
     if "limiar_energia" not in res and "limiar_energia" in cfg_ckpt:
@@ -253,6 +254,35 @@ def _carregar_knn_bank_ov(ov_dir: Path, meta: dict) -> np.ndarray | None:
     return np.asarray(load_file(str(knn_path))["knn_bank"], dtype=np.float32)
 
 
+def _carregar_mahalanobis_ov(ov_dir: Path, meta: dict) -> dict[str, np.ndarray] | None:
+    sha_esp = meta.get("mahalanobis_ood_sha256")
+    nome_arq = meta.get("mahalanobis_ood_arquivo") or ("mahalanobis_ood.safetensors" if sha_esp else None)
+    if not nome_arq:
+        return None
+    mah_path = ov_dir / str(nome_arq)
+    if not mah_path.is_file():
+        raise FileNotFoundError(f"mahalanobis_ood ausente: {mah_path}")
+    if sha_esp and _sha256_arquivo(mah_path) != sha_esp:
+        raise ValueError("mahalanobis_ood_sha256 divergente")
+    from safetensors.numpy import load_file
+
+    dados = load_file(str(mah_path))
+    return {
+        "medias": np.asarray(dados["medias"], dtype=np.float32),
+        "precisao": np.asarray(dados["precisao"], dtype=np.float32),
+    }
+
+
+def _carregar_mahalanobis_ckpt(pesos: dict) -> dict[str, np.ndarray] | None:
+    raw = pesos.get("mahalanobis_ood")
+    if not isinstance(raw, dict) or "medias" not in raw or "precisao" not in raw:
+        return None
+    return {
+        k: v.detach().cpu().float().numpy() if hasattr(v, "detach") else np.asarray(v, dtype=np.float32)
+        for k, v in (("medias", raw["medias"]), ("precisao", raw["precisao"]))
+    }
+
+
 class ServicoNLU:
     def __init__(
         self, *, checkpoint: Path, base: str | Path, revisao: str,
@@ -265,6 +295,7 @@ class ServicoNLU:
         _validar_parametros_servico(timeout, revisao, config)
         self._motor_numpy: Any = None
         self._knn_bank: np.ndarray | None = None
+        self._mahalanobis_ood: dict[str, np.ndarray] | None = None
 
         xml_cfg = config.get("openvino_encoder_xml")
         caminho_ov = openvino_xml or (Path(xml_cfg) if xml_cfg else None)
@@ -321,6 +352,8 @@ class ServicoNLU:
                     kwargs_mod["cabecas_v7"] = True
                 if cfg_efetivo.get("logit_norm_tau") is not None:
                     kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
+                if cfg_efetivo.get("logit_norm_apenas_treino") is not None:
+                    kwargs_mod["logit_norm_apenas_treino"] = bool(cfg_efetivo["logit_norm_apenas_treino"])
                 self._modelo = ModeloNLU(encoder, **kwargs_mod)
                 self._modelo.load_state_dict({
                     k: v.float() if torch.is_floating_point(v) else v for k, v in estado.items()
@@ -328,6 +361,7 @@ class ServicoNLU:
                 self._modelo.eval()
                 if pesos.get("knn_bank") is not None:
                     self._knn_bank = pesos["knn_bank"].detach().cpu().float().numpy()
+                self._mahalanobis_ood = _carregar_mahalanobis_ckpt(pesos)
                 self._openvino_ativo = _tentar_ativar_openvino(self._modelo, caminho_ov)
                 pesos_meta = pesos
 
@@ -388,6 +422,7 @@ class ServicoNLU:
             cfg_efetivo = _mesclar_config_artefato(config, meta)
             v5, v6, v7, crf = _detectar_flags_arquitetura(cfg_efetivo, estado_heads)
             self._knn_bank = _carregar_knn_bank_ov(ov_dir, meta)
+            self._mahalanobis_ood = _carregar_mahalanobis_ov(ov_dir, meta)
             self._motor_numpy = MotorNLUNumPy(
                 infer_request=compiled.create_infer_request(),
                 tokenizer=tok,
@@ -401,6 +436,7 @@ class ServicoNLU:
                 usar_crf=crf,
                 versao_contrato=versao_contrato,
                 logit_norm_tau=cfg_efetivo.get("logit_norm_tau"),
+                logit_norm_apenas_treino=bool(cfg_efetivo.get("logit_norm_apenas_treino", False)),
                 quebrar_digitos_datas=bool(cfg_efetivo.get("quebrar_digitos_datas", False)),
             )
             self._modelo = None
@@ -475,6 +511,8 @@ class ServicoNLU:
                 kwargs_mod["cabecas_v7"] = True
             if cfg_efetivo.get("logit_norm_tau") is not None:
                 kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
+            if cfg_efetivo.get("logit_norm_apenas_treino") is not None:
+                kwargs_mod["logit_norm_apenas_treino"] = bool(cfg_efetivo["logit_norm_apenas_treino"])
             modelo = ModeloNLU(_EncoderOpenVINO(compiled), **kwargs_mod)
             missing, _ = modelo.load_state_dict(
                 {k: v.float() if torch.is_floating_point(v) else v for k, v in estado_heads.items()},
@@ -485,6 +523,7 @@ class ServicoNLU:
                 raise RuntimeError(f"pesos de cabeça ausentes: {faltantes_heads[:5]}")
             modelo.eval()
             self._knn_bank = _carregar_knn_bank_ov(ov_dir, meta)
+            self._mahalanobis_ood = _carregar_mahalanobis_ov(ov_dir, meta)
             self._tokenizer = tok
             self._modelo = modelo
             self._openvino_ativo = True
@@ -493,6 +532,63 @@ class ServicoNLU:
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Carga heads-only NLU indisponível (%s); usando fallback completo: %s", caminho_ov, exc)
             return None
+
+    def _executar_inferencia(
+        self,
+        entrada: EntradaNLU,
+        *,
+        config: dict,
+        data_ref: str,
+        temp_dec: float,
+        extra_emb: dict[str, bool],
+    ):
+        flags_dec = {
+            k: bool(config.get(k, False))
+            for k in (
+                "decodificacao_dag",
+                "decodificacao_global_dag",
+                "absorver_spans_ponte",
+                "fallback_por_componente",
+            )
+        }
+        if getattr(self, "_motor_numpy", None) is not None:
+            return self._motor_numpy.inferir(
+                entrada,
+                self._limiares,
+                limite=config["limite"],
+                orcamento_tokens=config["orcamento_tokens"],
+                data_referencia=data_ref,
+                temperatura_decisao=temp_dec,
+                **extra_emb,
+                **flags_dec,
+            )
+        import torch
+
+        fn_prep = preparar_entrada
+        if fn_prep is None:
+            from .tokens_nlu import preparar_entrada as fn_prep
+        fn_inf = inferir_preparado
+        if fn_inf is None:
+            from .inferencia_nlu import inferir_preparado as fn_inf
+        extra_tok = {"quebrar_digitos_datas": True} if bool(config.get("quebrar_digitos_datas", False)) else {}
+        with torch.inference_mode():
+            tokens = fn_prep(
+                entrada,
+                self._tokenizer,
+                limite=config["limite"],
+                orcamento_tokens=config["orcamento_tokens"],
+                data_referencia=data_ref,
+                **extra_tok,
+            )
+            return fn_inf(
+                self._modelo,
+                entrada,
+                tokens,
+                self._limiares,
+                temperatura_decisao=temp_dec,
+                **extra_emb,
+                **flags_dec,
+            )
 
     def predizer(
         self,
@@ -510,51 +606,22 @@ class ServicoNLU:
         )
         temp_dec = float(config.get("temperatura_decisao", 1.0))
         knn_bank = getattr(self, "_knn_bank", None)
-        extra_emb = {"incluir_embeddings_spans": True} if knn_bank is not None else {}
+        mah_ood = getattr(self, "_mahalanobis_ood", None)
+        extra_emb: dict[str, bool] = {}
+        if knn_bank is not None:
+            extra_emb["incluir_embeddings_spans"] = True
+        if mah_ood is not None:
+            extra_emb["incluir_embedding_pergunta"] = True
         if not self._lock.acquire(timeout=self._timeout):
             raise TimeoutError("inferência NLU ocupada")
         try:
-            if getattr(self, "_motor_numpy", None) is not None:
-                anotacao, saidas, spans = self._motor_numpy.inferir(
-                    entrada,
-                    self._limiares,
-                    limite=config["limite"],
-                    orcamento_tokens=config["orcamento_tokens"],
-                    data_referencia=data_ref,
-                    temperatura_decisao=temp_dec,
-                    **extra_emb,
-                    **{k: bool(config.get(k, False)) for k in (
-                        "decodificacao_dag", "decodificacao_global_dag",
-                        "absorver_spans_ponte", "fallback_por_componente",
-                    )},
-                )
-            else:
-                import torch
-
-                fn_prep = preparar_entrada
-                if fn_prep is None:
-                    from .tokens_nlu import preparar_entrada as fn_prep
-                fn_inf = inferir_preparado
-                if fn_inf is None:
-                    from .inferencia_nlu import inferir_preparado as fn_inf
-
-                extra_tok = {"quebrar_digitos_datas": True} if bool(config.get("quebrar_digitos_datas", False)) else {}
-                with torch.inference_mode():
-                    tokens = fn_prep(
-                        entrada, self._tokenizer, limite=config["limite"],
-                        orcamento_tokens=config["orcamento_tokens"],
-                        data_referencia=data_ref,
-                        **extra_tok,
-                    )
-                    anotacao, saidas, spans = fn_inf(
-                        self._modelo, entrada, tokens, self._limiares,
-                        temperatura_decisao=temp_dec,
-                        **extra_emb,
-                        **{k: bool(config.get(k, False)) for k in (
-                            "decodificacao_dag", "decodificacao_global_dag",
-                            "absorver_spans_ponte", "fallback_por_componente",
-                        )},
-                    )
+            anotacao, saidas, spans = self._executar_inferencia(
+                entrada,
+                config=config,
+                data_ref=data_ref,
+                temp_dec=temp_dec,
+                extra_emb=extra_emb,
+            )
             modo_conf = config.get("modo_confianca_seletiva", "minimo")
             pronta = anotacao.esclarecimento is None and saidas is not None and bool(spans)
             confianca = float(calcular_confianca_saidas(
@@ -569,20 +636,19 @@ class ServicoNLU:
                 if pronta
                 else None
             )
+            emb_spans = saidas.get("embeddings_spans") if isinstance(saidas, dict) else None
+            emb_q = saidas.get("embedding_pergunta") if isinstance(saidas, dict) else None
             distancia_knn = (
-                calcular_distancia_knn(
-                    saidas.get("embeddings_spans") if isinstance(saidas, dict) else None,
-                    knn_bank,
-                    k=int(self._politica.knn_k or 10),
-                )
+                calcular_distancia_knn(emb_spans, knn_bank, k=int(self._politica.knn_k or 10))
                 if pronta and knn_bank is not None
                 else None
             )
-            gate_energia = (
-                bool(config["aplicar_gate_energia"])
-                if "aplicar_gate_energia" in config
-                else bool(self._politica.aplicar_gate_energia)
+            distancia_mahalanobis = (
+                calcular_distancia_mahalanobis(emb_q, mah_ood)
+                if mah_ood is not None
+                else None
             )
+            gate_energia = bool(config.get("aplicar_gate_energia", self._politica.aplicar_gate_energia))
             ajustada, seletiva = aplicar_politica_seletiva(
                 anotacao,
                 confianca_cadeia=confianca,
@@ -591,6 +657,7 @@ class ServicoNLU:
                 limiar_energia=config.get("limiar_energia"),
                 aplicar_gate_energia=gate_energia,
                 distancia_knn=distancia_knn,
+                distancia_mahalanobis=distancia_mahalanobis,
             )
             return ResultadoNLU(ajustada, confianca, seletiva)
         finally:
