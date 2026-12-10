@@ -36,6 +36,8 @@ ESPERA_SERV ?= 90
 # O engine só carrega na 1ª inferência. AQUECER=0 pula o aquecimento.
 ESPERA_AQUECER ?= 300
 AQUECER        ?= 1
+LLM_ENGINE     ?= gwenedeg
+GWENEDEG_BIN   ?= $(HOME)/.local/bin/gwenedeg
 LLM_MODELO     ?= Qwen3.5-0.8B-Q4_K_M.gguf
 LLM_GGUF       ?= $(HOME)/.local/share/epidemai/models/$(LLM_MODELO)
 
@@ -45,7 +47,7 @@ export EPIDEMAI_DOCS   := $(DOCS)
 export EPIDEMAI_INDEX  := $(DB)
 export EPIDEMAI_CACHE  := $(CACHE)
 
-.PHONY: help subir parar reiniciar serve serve-parar llm llm-parar \
+.PHONY: help subir parar reiniciar serve serve-parar llm llm-llama llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
         benchmark doctor instalar limpar-cache limpar-legado status dev-chat \
         test-fast test-all build lint format-check type-check audit arquitetura complexidade profile-memory export-openvino \
@@ -56,7 +58,7 @@ subir:  ## sobe LLM e serviço e espera os dois ficarem prontos
 	@$(MAKE) --no-print-directory llm
 	@$(MAKE) --no-print-directory serve
 	@echo
-	@echo "  EpidemAI (:8002) e llama-server (:8081) no ar."
+	@echo "  EpidemAI (:8002) e LLM ($(LLM_ENGINE), :8081) no ar."
 	@echo "  Diagnóstico:  make doctor"
 
 parar:  ## derruba o serviço e o LLM
@@ -95,11 +97,11 @@ serve-parar:  ## derruba a API do RAG
 	echo "  EpidemAI parado"
 
 # ---------- modelo ----------
-llm:  ## sobe o llama-server (:8081) com Qwen3.5-0.8B (5K, <1GB RAM), espera /v1/models e aquece
-	@echo "  llama-server: modelo em uso: $(LLM_GGUF)"
+llm:  ## sobe o LLM (:8081) com Qwen3.5-0.8B (padrão: gwenedeg --repack; fallback: LLM_ENGINE=llama)
+	@echo "  LLM ($(LLM_ENGINE)): modelo em uso: $(LLM_GGUF)"
 	@if ss -lnt 2>/dev/null | grep -q ':8081'; then \
-	  echo "  llama-server já no ar (:8081) — não subi segundo"; \
-	else \
+	  echo "  LLM já no ar (:8081) — não subi segundo"; \
+	elif [ "$(LLM_ENGINE)" = "llama" ]; then \
 	  $(CPU) nohup llama-server -m "$(LLM_GGUF)" --host 127.0.0.1 --port 8081 \
 	    --device none -ngl 0 --no-ui -c 5120 -b 512 -ub 128 \
 	    -t 4 -tb 8 -np 1 --reasoning-budget 0 \
@@ -107,9 +109,16 @@ llm:  ## sobe o llama-server (:8081) com Qwen3.5-0.8B (5K, <1GB RAM), espera /v1
 	    > $(LOG_LLM) 2>&1 & \
 	  bash scripts/esperar.sh http://127.0.0.1:8081/v1/models $(ESPERA_LLM) llama-server \
 	    || { echo "  veja: tail -20 $(LOG_LLM)"; exit 1; }; \
+	else \
+	  $(CPU) nohup "$(GWENEDEG_BIN)" serve "$(LLM_GGUF)" --host 127.0.0.1 --port 8081 \
+	    --name "$(LLM_MODELO)" --repack -c 5120 --parallel 1 --slots 2 \
+	    --checkpoints 2 --threads 4 \
+	    > $(LOG_LLM) 2>&1 & \
+	  bash scripts/esperar.sh http://127.0.0.1:8081/v1/models $(ESPERA_LLM) gwenedeg \
+	    || { echo "  veja: tail -20 $(LOG_LLM)"; exit 1; }; \
 	fi
 	@if [ "$(AQUECER)" = "1" ]; then \
-	  printf "  llama-server: aquecendo (primeira inferência) "; \
+	  printf "  LLM ($(LLM_ENGINE)): aquecendo (primeira inferência) "; \
 	  t0=$$(date +%s); \
 	  if curl -s -f --max-time $(ESPERA_AQUECER) http://127.0.0.1:8081/v1/chat/completions \
 	       -H 'Content-Type: application/json' \
@@ -121,14 +130,17 @@ llm:  ## sobe o llama-server (:8081) com Qwen3.5-0.8B (5K, <1GB RAM), espera /v1
 	  fi; \
 	fi
 
+llm-llama:  ## sobe explicitamente o fallback estável llama-server (:8081)
+	@$(MAKE) --no-print-directory llm LLM_ENGINE=llama
+
 llm-parar:  ## derruba o servidor do LLM
-	@pids=$$(pgrep -f "llama-serve[r].*8081" 2>/dev/null; pgrep -f "litert-[l]m" 2>/dev/null; pgrep -f "wrapper_[l]itert" 2>/dev/null); \
+	@pids=$$(pgrep -f "gwenede[g] serve.*8081" 2>/dev/null; pgrep -f "llama-serve[r].*8081" 2>/dev/null; pgrep -f "litert-[l]m" 2>/dev/null; pgrep -f "wrapper_[l]itert" 2>/dev/null); \
 	for p in $$pids; do kill $$p 2>/dev/null; done; \
 	for p in $$pids; do \
 	  for i in $$(seq 1 40); do kill -0 $$p 2>/dev/null || break; sleep 0.5; done; \
 	  kill -9 $$p 2>/dev/null || true; \
 	done; \
-	echo "  LiteRT-LM/wrapper parado"
+	echo "  LLM (gwenedeg/llama-server) parado"
 
 # ---------- indexação ----------
 indexar:  ## constrói candidato, valida, benchmarka e publica atomicamente

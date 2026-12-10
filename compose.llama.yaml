@@ -1,0 +1,45 @@
+# Override do serviço `llm` para usar `llama.cpp` (llama-server) como fallback estável.
+#
+# Uso:
+#   docker compose -f compose.yaml -f compose.llama.yaml up -d
+#   (ou no SRAGBack: LLM_ENGINE=llama make dev)
+
+services:
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command:
+      - -m
+      - /models/${EPIDEMAI_LLM_MODEL:-Qwen3.5-0.8B-Q4_K_M.gguf}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8081"
+      - --device
+      - none
+      - -ngl
+      - "0"
+      - --no-ui
+      - -c
+      - "5120"
+      - -b
+      - "512"
+      - -ub
+      - "128"
+      - -t
+      - "4"
+      - -tb
+      - "8"
+      - -np
+      - "1"
+      - --reasoning-budget
+      - "0"
+      - --cache-ram
+      - "0"
+      - --ctx-checkpoints
+      - "2"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s

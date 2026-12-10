@@ -23,7 +23,7 @@ aviso() { printf "  \033[33maviso\033[0m   %s\n" "$1"; }
 echo
 echo "  EpidemAI — diagnóstico da cadeia"
 echo "  ────────────────────────────────────────────────────────────"
-echo "  llama-server:8081 → EpidemAI:8002 → SRAGBack:8001 → SRAGFront:5174"
+echo "  gwenedeg/llama:8081 → EpidemAI:8002 → SRAGBack:8001 → SRAGFront:5174"
 echo
 
 # 1. ambiente Python gerenciado pelo uv
@@ -84,20 +84,25 @@ else
   aviso "NLU OpenVINO INT8 v6/v7 ausente"
 fi
 
-# 6. LLM (llama-server + GGUF Qwen3.5-0.8B)
+# 6. LLM (gwenedeg --repack padrão + llama-server fallback + GGUF Qwen3.5-0.8B)
 if [ -f "$LLM_GGUF" ]; then
   verde "modelo LLM GGUF presente ($LLM_GGUF)"
 else
   verm "modelo LLM ausente em $LLM_GGUF"
   falha=$((falha+1))
 fi
-if command -v llama-server >/dev/null 2>&1; then
-  verde "binário llama-server presente ($(command -v llama-server))"
+if [ -x "$HOME/.local/bin/gwenedeg" ] || command -v gwenedeg >/dev/null 2>&1; then
+  verde "binário gwenedeg presente ($(command -v gwenedeg 2>/dev/null || echo "$HOME/.local/bin/gwenedeg"))"
 else
-  aviso "binário llama-server não encontrado no host (ok se usar Docker)"
+  aviso "binário gwenedeg não encontrado no host (ok se usar Docker jeko/gwenedeg)"
+fi
+if command -v llama-server >/dev/null 2>&1; then
+  verde "fallback llama-server presente ($(command -v llama-server))"
+else
+  aviso "fallback llama-server não encontrado no host (ok se usar Docker)"
 fi
 if ss -lnt 2>/dev/null | grep -q ':8081 '; then
-  verde "llama-server no ar (:8081)"
+  verde "servidor LLM no ar (:8081)"
 else
   aviso "LLM fora do ar (:8081) — o /perguntar vai dar 502. Suba com: make llm ou docker compose up -d"
 fi

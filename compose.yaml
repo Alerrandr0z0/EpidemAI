@@ -13,7 +13,9 @@
 
 services:
   llm:
-    image: ghcr.io/ggml-org/llama.cpp:server
+    # Padrão: j3k0/gwenedeg (--repack) — menor RAM (~770 MB pico) e p50 menor no holdout.
+    # Fallback estável (llama.cpp): docker compose -f compose.yaml -f compose.llama.yaml up -d
+    image: jeko/gwenedeg:latest
     container_name: epidemai-llm
     restart: unless-stopped
     ports:
@@ -23,35 +25,25 @@ services:
     volumes:
       - ${EPIDEMAI_MODELS_DIR:-~/.local/share/epidemai/models}:/models:ro
     command:
-      - -m
+      - serve
       - /models/${EPIDEMAI_LLM_MODEL:-Qwen3.5-0.8B-Q4_K_M.gguf}
       - --host
       - 0.0.0.0
       - --port
       - "8081"
-      - --device
-      - none
-      - -ngl
-      - "0"
-      - --no-ui
+      - --name
+      - ${EPIDEMAI_LLM_MODEL:-Qwen3.5-0.8B-Q4_K_M.gguf}
+      - --repack
       - -c
       - "5120"
-      - -b
-      - "512"
-      - -ub
-      - "128"
-      - -t
-      - "4"
-      - -tb
-      - "8"
-      - -np
+      - --parallel
       - "1"
-      - --reasoning-budget
-      - "0"
-      - --cache-ram
-      - "0"
-      - --ctx-checkpoints
+      - --slots
       - "2"
+      - --checkpoints
+      - "2"
+      - --threads
+      - "4"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8081/health"]
       interval: 10s
