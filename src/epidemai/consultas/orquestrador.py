@@ -25,7 +25,7 @@ from .catalogo import (
     ConsultaExternaIndisponivel,
     Fechado,
     Operacao,
-    Primitivo,
+    ValorArgumento,
     executar,
     planejar,
 )
@@ -84,9 +84,61 @@ def _decode(valor: str) -> bytes:
 
 class _Confirmacao(Fechado):
     operacao: str
-    args: dict[str, Primitivo]
+    args: dict[str, ValorArgumento]
     digestcatalog: str
     exp: int | float
+
+
+def _formatar_celula(valor: Any) -> str:
+    if valor is None:
+        return "—"
+    if isinstance(valor, bool):
+        return "Sim" if valor else "Não"
+    if isinstance(valor, float):
+        return f"{valor:.2f}".rstrip("0").rstrip(".")
+    return html.escape(str(valor), quote=False)
+
+
+def formatar_valor_resultado(op: Operacao, resultado: dict[str, Any]) -> str:
+    """Renderiza deterministicamente qualquer tipo de resultado do contrato v2."""
+    valor = resultado["valor"]
+    tipo = resultado.get("tipo_resultado", op.tipo_resultado)
+    if tipo in ("inteiro", "numero"):
+        return f"{op.rotulo}: **{valor} {op.unidade}**."
+    if tipo == "proporcao" and isinstance(valor, dict):
+        pct = _formatar_celula(valor.get("percentual"))
+        num = _formatar_celula(valor.get("numerador"))
+        den = _formatar_celula(valor.get("denominador"))
+        rot_num = valor.get("rotulo_numerador")
+        detalhe = f" ({num} de {den} {op.unidade}" + (f" — {rot_num})" if rot_num else ")")
+        return f"{op.rotulo}: **{pct}%**{detalhe}."
+    if isinstance(valor, list):
+        if not valor:
+            return f"{op.rotulo}: nenhum registro encontrado para este recorte."
+        chave = op.campo_chave or next(iter(valor[0].keys()), "item")
+        col_val = op.campo_valor
+        extras = [c for c in op.campos_exibicao if c not in (chave, col_val)]
+        cols = [chave] + ([col_val] if col_val else []) + extras
+        if not col_val and not extras:
+            cols = list(valor[0].keys())[:6]
+        linhas_exibir = valor[:25]
+        cab = ["#" if tipo == "ranking" else None, *cols]
+        cab_limpo = [c for c in cab if c is not None]
+        md = [
+            f"**{op.rotulo}** ({len(valor)} itens):",
+            "",
+            "| " + " | ".join(cab_limpo) + " |",
+            "| " + " | ".join("---" for _ in cab_limpo) + " |",
+        ]
+        for idx, row in enumerate(linhas_exibir, 1):
+            cels = ([str(idx)] if tipo == "ranking" else []) + [
+                _formatar_celula(row.get(c)) for c in cols
+            ]
+            md.append("| " + " | ".join(cels) + " |")
+        if len(valor) > len(linhas_exibir):
+            md.append(f"\n*(Exibindo os primeiros {len(linhas_exibir)} de {len(valor)} itens.)*")
+        return "\n".join(md)
+    return f"{op.rotulo}: **{_formatar_celula(valor)} {op.unidade}**."
 
 
 def _envelope(
@@ -139,7 +191,7 @@ class ServicoConsultas:
             raise ValueError("relógio inválido")
         return agora
 
-    def _assinar(self, operacao: str, argumentos: dict[str, Primitivo]) -> tuple[str, int | float]:
+    def _assinar(self, operacao: str, argumentos: dict[str, ValorArgumento]) -> tuple[str, int | float]:
         exp = self._agora() + 300
         payload = _Confirmacao(operacao=operacao, args=argumentos,
                                digestcatalog=self._digest(), exp=exp)
@@ -150,7 +202,7 @@ class ServicoConsultas:
             raise ValueError("proposta excede limite")
         return token, exp
 
-    def _validar(self, token: str) -> tuple[Operacao, dict[str, Primitivo]]:
+    def _validar(self, token: str) -> tuple[Operacao, dict[str, ValorArgumento]]:
         if type(token) is not str or not 0 < len(token) <= 8192:
             raise ValueError("token inválido")
         corpo, assinatura = token.split(".")
@@ -260,8 +312,18 @@ class ServicoConsultas:
                 resposta=self._montar_proposta(plano),
             )
         if acao == "consultar":
-            pronta = bool(getattr(plano, "argumentos", None)) or bool(
-                _RE_ESCOPO_ACUMULADO.search(_norm_pergunta_sem_acentos(pergunta))
+            op_escolhida = next(
+                (o for o in self.catalogo.operacoes if o.id == getattr(plano, "operacao", None)),
+                None,
+            )
+            eh_estrutural = op_escolhida is not None and op_escolhida.tipo_resultado not in (
+                "inteiro",
+                "numero",
+            )
+            pronta = (
+                bool(getattr(plano, "argumentos", None))
+                or eh_estrutural
+                or bool(_RE_ESCOPO_ACUMULADO.search(_norm_pergunta_sem_acentos(pergunta)))
             )
             return AvaliacaoConsulta(
                 acao="consultar",
@@ -302,8 +364,9 @@ class ServicoConsultas:
             except ConsultaExternaIndisponivel as erro:
                 return self._recusar(erro.codigo)
             aviso = _qualidade(op, resultado["qualidade"])
+            corpo_valor = formatar_valor_resultado(op, resultado)
             texto = (
-                f"{op.rotulo}: **{resultado['valor']} {op.unidade}**.\n"
+                f"{corpo_valor}\n"
                 f"Restrições fixas do provedor: {op.recorte_publico}\n"
                 f"Parâmetros desta consulta: {html.escape(_json(argumentos), quote=False)}.\n"
                 f"Fonte: {op.fonte}.\n{aviso}."

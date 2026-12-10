@@ -6,7 +6,7 @@ import re
 import unicodedata
 from typing import Any
 
-from .catalogo import Catalogo, Operacao, Parametro, Planejamento, Primitivo
+from .catalogo import Catalogo, Operacao, Parametro, Planejamento, Primitivo, ValorArgumento
 from .contratos import SpanExtraido
 
 SHADOW_LABELS_PADRAO: dict[str, str] = {
@@ -347,6 +347,85 @@ def _preencher_limites_idade(
                     _adicionar(nome, param, int(valor), m.start(), m.end())
 
 
+_RE_INTENCAO_PROPORCAO = re.compile(
+    r"\b(percentual|percentag\w*|porcentag\w*|propor[çc][ãa]o|parcela)\b|(?:^|\s)%(?:\s|$|[?!.,])",
+    flags=re.IGNORECASE,
+)
+_RE_INTENCAO_COMPARACAO = re.compile(
+    r"\b(compar(?:e|ar|a[çc][ãa]o|ativo)|diferen[çc]a\s+entre|versus|vs\.?|em\s+rela[çc][ãa]o\s+a)\b",
+    flags=re.IGNORECASE,
+)
+_RE_INTENCAO_SERIE = re.compile(
+    r"\b(tend[êe]ncia|s[ée]rie\s+(?:anual|mensal|semanal|temporal|hist[óo]rica)|"
+    r"evolu[çc][ãa]o\s+(?:semanal|mensal|anual|temporal)|canal\s+end[êe]mico|"
+    r"ao\s+longo\s+d[eo]s?\s+(?:anos|meses|semanas|tempo))\b",
+    flags=re.IGNORECASE,
+)
+_RE_INTENCAO_RANKING = re.compile(
+    r"\b(ranking|distribui[çc][ãa]o|pareto|quais\s+(?:os|as)\s+\d+|top\s+\d+|"
+    r"(?:mais|menos)\s+(?:casos|notifica[çc][õo]es|[óo]bitos|mortes|interna[çc][õo]es|afetad[oa]s?|registrad[oa]s?)|"
+    r"(?:mais\s+)?predominante\w*|(?:mais\s+)?frequente\w*|campe[ãa]o|l[íi]der|"
+    r"quais\s+(?:as|os)\s+(?:principais|maiores|menores)|"
+    r"(?:maior|menor)\s+(?:n[úu]mero|quantidade|volume|concentra[çc][ãa]o)|"
+    r"por\s+(?:bairro|bairros|v[íi]rus|agente|agentes|sexo|faixa\s+et[áa]ria|idade|"
+    r"ano|anos|m[êe]s|meses|semana|semanas|unidade|unidades|comorbidade|comorbidades|"
+    r"zona|ra[çc]a|escolaridade|ocupa[çc][ãa]o|sintoma|sintomas))\b",
+    flags=re.IGNORECASE,
+)
+_RE_LIMITE_EXPLICITO = re.compile(
+    r"\b(?:(?:quais\s+(?:os|as)|top|os|as)\s+(\d{1,2})|"
+    r"(\d{1,2})\s+(?:maiores|menores|principais|primeir[oa]s|bairros|v[íi]rus|agentes|"
+    r"unidades|comorbidades|sintomas|ocupa[çc][õo]es))\b",
+    flags=re.IGNORECASE,
+)
+_RE_SUPERLATIVO_SINGULAR = re.compile(
+    r"\b(?:qual\s+(?:o|a)\s+(?:bairro|v[íi]rus|agente|unidade|comorbidade|sintoma|faixa\s+et[áa]ria|zona|sexo|ano|m[êe]s|ocupa[çc][ãa]o)\s+"
+    r"(?:com\s+(?:mais|menos)|mais|menos|maior|menor|[ée]\s+mais)|"
+    r"mais\s+predominante|campe[ãa]o|l[íi]der)\b",
+    flags=re.IGNORECASE,
+)
+_RE_ORDEM_ASC = re.compile(r"\b(menos|menor|menores|menores\s+taxas|menos\s+casos)\b", flags=re.IGNORECASE)
+_RE_ORDEM_DESC = re.compile(r"\b(mais|maior|maiores|top|principais|predominante\w*|campe[ãa]o)\b", flags=re.IGNORECASE)
+
+
+def detectar_intencao_estrutural(pergunta: str) -> str | None:
+    """Classifica a forma estrutural da resposta pedida, agnóstica a domínio."""
+    if _RE_INTENCAO_COMPARACAO.search(pergunta):
+        return "comparacao"
+    if _RE_INTENCAO_SERIE.search(pergunta):
+        return "serie_temporal"
+    if _RE_INTENCAO_PROPORCAO.search(pergunta):
+        return "proporcao"
+    if _RE_INTENCAO_RANKING.search(pergunta):
+        return "ranking"
+    return None
+
+
+def operacao_compativel_com_intencao(
+    op: Operacao,
+    intencao: str | None,
+    pergunta: str,
+) -> bool:
+    """Verifica se o tipo de resultado da operação atende a intenção estrutural."""
+    if intencao is None:
+        return True
+    if intencao == "ranking":
+        return op.tipo_resultado in ("ranking", "distribuicao", "tabela") or op.permite_agrupamento
+    if intencao == "proporcao":
+        if op.tipo_resultado == "proporcao" or op.permite_proporcao:
+            return True
+        p_norm = _norm(pergunta)
+        return any(
+            _norm(m) and _norm(m) in p_norm
+            for m in op.metricas_suportadas
+        )
+    if intencao == "comparacao":
+        return op.tipo_resultado == "comparacao" or op.permite_comparacao
+    if intencao == "serie_temporal":
+        return op.tipo_resultado == "serie_temporal" or op.permite_serie
+    return True
+
+
 def _coletar_candidatos(
     pergunta: str,
     op: Operacao,
@@ -354,6 +433,15 @@ def _coletar_candidatos(
     mapa_rotulo_param: dict[str, str],
 ) -> dict[str, list[tuple[Primitivo, int, int]]]:
     candidatos: dict[str, list[tuple[Primitivo, int, int]]] = {k: [] for k in op.parametros}
+    spans_alvo_ocupados: list[tuple[int, int]] = []
+
+    def _ordem_parametros() -> list[tuple[str, Parametro]]:
+        # Parâmetros de papel "alvo" (numerador de proporção) têm prioridade sobre
+        # filtros homólogos do denominador para evitar sobreposição do mesmo trecho.
+        alvos = [(n, p) for n, p in op.parametros.items() if p.papel == "alvo"]
+        restantes = [(n, p) for n, p in op.parametros.items() if p.papel != "alvo"]
+        return alvos + restantes
+
     for sp in spans_slots:
         nome = mapa_rotulo_param.get(sp.rotulo)
         if nome is None or nome not in op.parametros:
@@ -365,9 +453,43 @@ def _coletar_candidatos(
         val = _converter_valor(sp.texto, param, pergunta, sp.inicio, sp.fim)
         if val is not None:
             ini = _inicio_com_negacao(pergunta, sp.inicio) if param.apenas_negacao else sp.inicio
+            if param.papel == "alvo":
+                spans_alvo_ocupados.append((ini, sp.fim))
+            elif spans_alvo_ocupados and any(
+                _sobrepoe(ini, sp.fim, a_ini, a_fim) for a_ini, a_fim in spans_alvo_ocupados
+            ):
+                continue
             candidatos[nome].append((val, ini, sp.fim))
 
-    for nome, param in op.parametros.items():
+    for nome, param in _ordem_parametros():
+        if param.papel == "limite" and param.tipo == "inteiro":
+            m_lim = _RE_LIMITE_EXPLICITO.search(pergunta)
+            if m_lim:
+                bruto_lim = int(m_lim.group(1) or m_lim.group(2))
+                try:
+                    param.validar_valor(bruto_lim)
+                    candidatos[nome].append((bruto_lim, m_lim.start(), m_lim.end()))
+                except ValueError:
+                    pass
+            elif _RE_SUPERLATIVO_SINGULAR.search(pergunta):
+                m_sup = _RE_SUPERLATIVO_SINGULAR.search(pergunta)
+                assert m_sup is not None
+                try:
+                    param.validar_valor(1)
+                    candidatos[nome].append((1, m_sup.start(), m_sup.end()))
+                except ValueError:
+                    pass
+            continue
+        if param.papel == "ordem" and param.enum:
+            if _RE_ORDEM_ASC.search(pergunta) and "asc" in param.enum:
+                m_ord = _RE_ORDEM_ASC.search(pergunta)
+                assert m_ord is not None
+                candidatos[nome].append(("asc", m_ord.start(), m_ord.end()))
+            elif _RE_ORDEM_DESC.search(pergunta) and "desc" in param.enum:
+                m_ord = _RE_ORDEM_DESC.search(pergunta)
+                assert m_ord is not None
+                candidatos[nome].append(("desc", m_ord.start(), m_ord.end()))
+            continue
         if param.enum:
             positivos, negados = _encontrar_ocorrencias_parametro(pergunta, param)
             if param.apenas_negacao:
@@ -376,8 +498,14 @@ def _coletar_candidatos(
                         candidatos[nome].append((val, neg_ini, fim))
             else:
                 for val, ini, fim in positivos:
+                    if param.papel != "alvo" and any(
+                        _sobrepoe(ini, fim, a_ini, a_fim) for a_ini, a_fim in spans_alvo_ocupados
+                    ):
+                        continue
                     if not any(_sobrepoe(ini, fim, c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]):
                         candidatos[nome].append((val, ini, fim))
+                        if param.papel == "alvo":
+                            spans_alvo_ocupados.append((ini, fim))
             continue
         if candidatos[nome]:
             continue
@@ -404,10 +532,10 @@ def extrair_argumentos_fechados(
     op: Operacao,
     spans_slots: list[SpanExtraido],
     mapa_rotulo_param: dict[str, str],
-) -> tuple[dict[str, Primitivo], list[tuple[int, int]], bool, list[str]]:
+) -> tuple[dict[str, ValorArgumento], list[tuple[int, int]], bool, list[str]]:
     """Converte spans extraídos em argumentos tipados; detecta multiplicidade e faltantes."""
     candidatos = _coletar_candidatos(pergunta, op, spans_slots, mapa_rotulo_param)
-    args: dict[str, Primitivo] = {}
+    args: dict[str, ValorArgumento] = {}
     spans_usados: list[tuple[int, int]] = []
     faltantes: list[str] = []
     multiplicidade = False
@@ -420,7 +548,11 @@ def extrair_argumentos_fechados(
             if chave not in vistos:
                 vistos.add(chave)
                 distintos.append((val, ini, fim))
-        if param.tipo == "inteiro" and (op.granularidade_temporal == "ano" or nome == "ano"):
+        if (
+            not param.multiplo
+            and param.tipo == "inteiro"
+            and (op.granularidade_temporal == "ano" or nome == "ano")
+        ):
             anos_lit = {
                 int(m.group(0))
                 for m in re.finditer(r"\b(19\d{2}|20[0-3]\d)\b", pergunta)
@@ -430,6 +562,11 @@ def extrair_argumentos_fechados(
             if len(anos_lit) >= 2:
                 multiplicidade = True
         if len(distintos) >= 2:
+            if param.multiplo:
+                args[nome] = [item[0] for item in distintos]
+                for _, d_ini, d_fim in distintos:
+                    spans_usados.append((d_ini, d_fim))
+                continue
             multiplicidade = True
         if not distintos:
             if param.obrigatorio:
@@ -450,9 +587,13 @@ def _coletar_restricoes(
     score_shadow_min: float,
 ) -> list[str]:
     restricoes: list[str] = []
+    intencao = detectar_intencao_estrutural(pergunta)
+    compativel = operacao_compativel_com_intencao(op, intencao, pergunta)
+    if intencao is not None and not compativel:
+        restricoes.append(f"intencao_incompativel:{intencao}")
     if multiplicidade and not op.permite_comparacao:
         restricoes.append("multiplicidade_parametro_escalar")
-    if not op.permite_comparacao and not op.permite_serie:
+    if intencao is None and not op.permite_comparacao and not op.permite_serie:
         for m in _RE_METRICA_DERIVADA.finditer(pergunta):
             if _norm(m.group(0)) not in escopo_positivo_operacao(op):
                 restricoes.append(f"metrica_derivada:{m.group(0)}")
@@ -549,7 +690,8 @@ def avaliar_escopo_e_planejar(
             restricoes_nao_mapeadas=restricoes,
         )
 
-    if faltantes or _RE_TEMPO_RELATIVO.search(pergunta):
+    aceita_tempo_relativo = op.tipo_resultado == "serie_temporal" or op.permite_serie
+    if faltantes or (not aceita_tempo_relativo and _RE_TEMPO_RELATIVO.search(pergunta)):
         return Planejamento(
             acao="clarificar",
             operacao=None,

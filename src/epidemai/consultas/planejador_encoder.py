@@ -18,6 +18,8 @@ from .escopo import (
     SHADOW_LABELS_PADRAO,
     _norm,
     avaliar_escopo_e_planejar,
+    detectar_intencao_estrutural,
+    operacao_compativel_com_intencao,
     rotulos_para_operacao,
 )
 
@@ -93,15 +95,23 @@ class _PareadorBekkoLazy:
         p_norm = pergunta.lower()
         tem_acumulado = bool(_RE_ESCOPO_ACUMULADO.search(p_norm))
         p_ascii = _norm(pergunta)
+        intencao = detectar_intencao_estrutural(pergunta)
         ajustados = []
         for sc, op in zip(scores, ops, strict=True):
             bonus = 0.0
+            if intencao is not None:
+                if operacao_compativel_com_intencao(op, intencao, pergunta):
+                    bonus += 0.50
+                else:
+                    bonus -= 0.50
+            elif op.tipo_resultado in ("inteiro", "numero"):
+                bonus += 0.12
             if tem_ano and "ano" in op.parametros:
-                bonus = 0.15
+                bonus += 0.15
             elif tem_acumulado and "ano" not in op.parametros:
-                bonus = 0.15
+                bonus += 0.15
             elif not tem_ano and not tem_acumulado and "ano" in op.parametros:
-                bonus = 0.08
+                bonus += 0.08
             matched_len = max(
                 (
                     len(mn)

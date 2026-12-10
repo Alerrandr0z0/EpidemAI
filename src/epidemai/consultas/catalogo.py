@@ -15,9 +15,30 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .contratos import ClienteChatConsulta
 
 Primitivo = str | int | float | bool
+ValorArgumento = Primitivo | list[Primitivo]
+TipoResultado = Literal[
+    "inteiro",
+    "numero",
+    "ranking",
+    "distribuicao",
+    "serie_temporal",
+    "comparacao",
+    "proporcao",
+    "tabela",
+]
+PapelParametro = Literal[
+    "filtro",
+    "dimensao",
+    "limite",
+    "ordem",
+    "alvo",
+    "metrica",
+    "granularidade",
+]
 CODIGOS = frozenset(
     {"denied", "unavailable", "cache_degraded", "timeout", "contract_invalid"}
 )
+_MAX_ITENS_RESULTADO = 500
 
 
 class Fechado(BaseModel):
@@ -28,7 +49,9 @@ class Parametro(Fechado):
     tipo: Literal["inteiro", "texto", "numero", "booleano"]
     nome_http: str
     obrigatorio: bool = True
+    multiplo: bool = False
     apenas_negacao: bool = False
+    papel: PapelParametro | None = None
     minimo: int | float | None = None
     maximo: int | float | None = None
     enum: list[Primitivo] | None = None
@@ -73,6 +96,15 @@ class Parametro(Fechado):
         return self
 
     def validar_valor(self, valor: Any, *, verificar_enum: bool = True) -> None:
+        if self.multiplo and type(valor) is list:
+            if not valor or len(valor) > 50:
+                raise ValueError("lista inválida")
+            for item in valor:
+                self._validar_escalar(item, verificar_enum=verificar_enum)
+            return
+        self._validar_escalar(valor, verificar_enum=verificar_enum)
+
+    def _validar_escalar(self, valor: Any, *, verificar_enum: bool = True) -> None:
         tipos: dict[str, tuple[type[Any], ...]] = {
             "inteiro": (int,),
             "texto": (str,),
@@ -138,10 +170,15 @@ class Operacao(Fechado):
     descricao: str
     recorte_publico: str
     url: str
-    parametros: dict[str, Parametro]
+    parametros: dict[str, Parametro] = Field(default_factory=dict)
+    herdar_parametros: list[str] = Field(default_factory=list)
     fixos: dict[str, str] = {}
     campo_resultado: str
-    tipo_resultado: Literal["inteiro", "numero"] = "inteiro"
+    caminho_dados: list[str] | None = None
+    tipo_resultado: TipoResultado = "inteiro"
+    campo_chave: str | None = None
+    campo_valor: str | None = None
+    campos_exibicao: list[str] = Field(default_factory=list)
     rotulo: str
     unidade: str
     fonte: str
@@ -153,6 +190,8 @@ class Operacao(Fechado):
     granularidade_geografica: Literal["pais", "uf", "municipio", "bairro", "fixo"] | None = None
     permite_comparacao: bool = False
     permite_serie: bool = False
+    permite_agrupamento: bool = False
+    permite_proporcao: bool = False
     shadow_labels: dict[str, str] | None = None
 
     @model_validator(mode="after")
@@ -163,6 +202,14 @@ class Operacao(Fechado):
                     raise ValueError("shadow_labels inválidos")
         if not self.recorte_publico.strip() or len(self.recorte_publico) > 4000:
             raise ValueError("recorte público obrigatório e limitado")
+        if self.caminho_dados is not None:
+            if not self.caminho_dados or any(
+                not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", seg) for seg in self.caminho_dados
+            ):
+                raise ValueError("caminho_dados inválido")
+        for col in (self.campo_chave, self.campo_valor, *self.campos_exibicao):
+            if col is not None and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", col):
+                raise ValueError("identificador de coluna inválido")
         _validar_qualidade_operacao(self.campos_qualidade, self.campo_resultado)
         _validar_url_operacao(self.url)
         _validar_identificadores_operacao(self.id, self.campo_resultado, self.parametros, self.fixos)
@@ -182,12 +229,34 @@ class Operacao(Fechado):
 
 class Catalogo(Fechado):
     operacoes: list[Operacao]
+    parametros_comuns: dict[str, dict[str, Parametro]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validar(self) -> Catalogo:
         ids = [op.id for op in self.operacoes]
         if len(ids) != len(set(ids)):
             raise ValueError("IDs duplicados")
+        if any(op.herdar_parametros for op in self.operacoes):
+            resolvidas: list[Operacao] = []
+            for op in self.operacoes:
+                if not op.herdar_parametros:
+                    resolvidas.append(op)
+                    continue
+                combinados: dict[str, Parametro] = {}
+                for grupo in op.herdar_parametros:
+                    if grupo not in self.parametros_comuns:
+                        raise ValueError(f"grupo de parâmetros desconhecido: {grupo}")
+                    combinados.update(self.parametros_comuns[grupo])
+                combinados.update(op.parametros)
+                nova_op = Operacao.model_validate(
+                    {
+                        **op.model_dump(),
+                        "parametros": {k: v.model_dump() for k, v in combinados.items()},
+                        "herdar_parametros": [],
+                    }
+                )
+                resolvidas.append(nova_op)
+            object.__setattr__(self, "operacoes", resolvidas)
         return self
 
     @classmethod
@@ -202,7 +271,7 @@ class Catalogo(Fechado):
 class Planejamento(Fechado):
     acao: Literal["consultar", "clarificar", "documental", "nao_suportado"]
     operacao: str | None
-    argumentos: dict[str, Primitivo]
+    argumentos: dict[str, ValorArgumento]
     esclarecimento: str | None
     restricoes_nao_mapeadas: list[str] = Field(default_factory=list)
 
@@ -281,16 +350,23 @@ class ConsultaExternaIndisponivel(Exception):
         super().__init__(self.codigo)
 
 
-def _montar_params_http(operacao: Operacao, argumentos: Any) -> dict[str, str]:
+def _formatar_param_http(valor: Primitivo) -> str:
+    return str(valor).lower() if type(valor) is bool else str(valor)
+
+
+def _montar_params_http(operacao: Operacao, argumentos: Any) -> list[tuple[str, str]]:
     try:
         operacao.validar_argumentos(argumentos)
     except (ValueError, TypeError, OverflowError):
         raise ConsultaExternaIndisponivel("contract_invalid") from None
-    params = dict(operacao.fixos)
+    params: list[tuple[str, str]] = list(operacao.fixos.items())
     for nome, valor in argumentos.items():
-        params[operacao.parametros[nome].nome_http] = (
-            str(valor).lower() if type(valor) is bool else str(valor)
-        )
+        chave_http = operacao.parametros[nome].nome_http
+        if type(valor) is list:
+            for item in valor:
+                params.append((chave_http, _formatar_param_http(item)))
+        else:
+            params.append((chave_http, _formatar_param_http(valor)))
     return params
 
 
@@ -329,23 +405,107 @@ def _item_qualidade_valido(nome: str, item: Any) -> bool:
     return False
 
 
-def _extrair_payload_sucesso(operacao: Operacao, dados: Any) -> tuple[int | float, dict[str, Any]]:
-    valor = dados.get(operacao.campo_resultado) if isinstance(dados, dict) else None
-    if operacao.tipo_resultado == "numero":
-        if type(valor) not in (int, float) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or valor < 0:
-            raise ConsultaExternaIndisponivel("contract_invalid")
-    elif not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
-        raise ConsultaExternaIndisponivel("contract_invalid")
-    numero_valido: int | float = valor
+def _validar_valor_item_estrutura(valor: Any) -> bool:
+    if valor is None:
+        return True
+    if type(valor) in (str, int, bool):
+        return True
+    if type(valor) is float:
+        return math.isfinite(valor)
+    return False
+
+
+def _resolver_alvo_dados(operacao: Operacao, dados: Any) -> Any:
+    if not isinstance(dados, dict):
+        return None
+    if operacao.caminho_dados:
+        atual: Any = dados
+        for seg in operacao.caminho_dados:
+            if not isinstance(atual, dict) or seg not in atual:
+                return None
+            atual = atual[seg]
+        return atual
+    return dados.get(operacao.campo_resultado)
+
+
+def _extrair_qualidade(operacao: Operacao, dados: Any) -> dict[str, Any]:
     qualidade: dict[str, Any] = {}
+    if not isinstance(dados, dict):
+        return qualidade
+    fonte_qual = dados.get("qualidade") if isinstance(dados.get("qualidade"), dict) else None
     for nome, campo in operacao.campos_qualidade.items():
-        if campo not in dados:
+        if campo in dados:
+            item = dados[campo]
+        elif fonte_qual is not None and campo in fonte_qual:
+            item = fonte_qual[campo]
+        else:
             continue
-        item = dados[campo]
         if not _item_qualidade_valido(nome, item):
             raise ConsultaExternaIndisponivel("contract_invalid")
         qualidade[nome] = item
-    return numero_valido, qualidade
+    return qualidade
+
+
+def _validar_lista_estruturada(operacao: Operacao, bruto: Any) -> list[dict[str, Any]]:
+    if not isinstance(bruto, list) or len(bruto) > _MAX_ITENS_RESULTADO:
+        raise ConsultaExternaIndisponivel("contract_invalid")
+    itens: list[dict[str, Any]] = []
+    for row in bruto:
+        if not isinstance(row, dict):
+            raise ConsultaExternaIndisponivel("contract_invalid")
+        if operacao.campo_chave and operacao.campo_chave not in row:
+            raise ConsultaExternaIndisponivel("contract_invalid")
+        if operacao.campo_valor and operacao.campo_valor not in row:
+            raise ConsultaExternaIndisponivel("contract_invalid")
+        limpo: dict[str, Any] = {}
+        for k, v in row.items():
+            if not isinstance(k, str) or not _validar_valor_item_estrutura(v):
+                raise ConsultaExternaIndisponivel("contract_invalid")
+            limpo[k] = v
+        itens.append(limpo)
+    return itens
+
+
+def _validar_proporcao(bruto: Any) -> dict[str, Any]:
+    if not isinstance(bruto, dict):
+        raise ConsultaExternaIndisponivel("contract_invalid")
+    pct = bruto.get("percentual")
+    num = bruto.get("numerador")
+    den = bruto.get("denominador")
+    for campo_num in (pct, num, den):
+        if (
+            isinstance(campo_num, bool)
+            or not isinstance(campo_num, (int, float))
+            or not math.isfinite(campo_num)
+            or campo_num < 0
+        ):
+            raise ConsultaExternaIndisponivel("contract_invalid")
+    assert isinstance(pct, (int, float))
+    saida: dict[str, Any] = {
+        "percentual": float(pct),
+        "numerador": num,
+        "denominador": den,
+    }
+    for extra in ("rotulo_numerador", "rotulo_denominador", "recorte"):
+        if extra in bruto and isinstance(bruto[extra], str):
+            saida[extra] = bruto[extra]
+    return saida
+
+
+def _extrair_payload_sucesso(operacao: Operacao, dados: Any) -> tuple[Any, dict[str, Any]]:
+    bruto = _resolver_alvo_dados(operacao, dados)
+    qualidade = _extrair_qualidade(operacao, dados)
+    if operacao.tipo_resultado == "numero":
+        if type(bruto) not in (int, float) or not isinstance(bruto, (int, float)) or not math.isfinite(bruto) or bruto < 0:
+            raise ConsultaExternaIndisponivel("contract_invalid")
+        return bruto, qualidade
+    if operacao.tipo_resultado == "inteiro":
+        if not isinstance(bruto, int) or isinstance(bruto, bool) or bruto < 0:
+            raise ConsultaExternaIndisponivel("contract_invalid")
+        return bruto, qualidade
+    if operacao.tipo_resultado == "proporcao":
+        return _validar_proporcao(bruto), qualidade
+    return _validar_lista_estruturada(operacao, bruto), qualidade
 
 
 def executar(operacao: Operacao, argumentos: Any, *, client: httpx.Client | None = None) -> dict[str, Any]:
@@ -362,6 +522,22 @@ def executar(operacao: Operacao, argumentos: Any, *, client: httpx.Client | None
         raise ConsultaExternaIndisponivel("timeout") from None
     except httpx.HTTPError:
         raise ConsultaExternaIndisponivel("unavailable") from None
-    return dict(operacao=operacao.id, argumentos=dict(argumentos), valor=valor,
-                rotulo=operacao.rotulo, unidade=operacao.unidade, fonte=operacao.fonte,
-                recorte_publico=operacao.recorte_publico, qualidade=qualidade)
+    saida: dict[str, Any] = dict(
+        operacao=operacao.id,
+        argumentos=dict(argumentos),
+        valor=valor,
+        rotulo=operacao.rotulo,
+        unidade=operacao.unidade,
+        fonte=operacao.fonte,
+        recorte_publico=operacao.recorte_publico,
+        qualidade=qualidade,
+    )
+    if operacao.tipo_resultado not in ("inteiro", "numero"):
+        saida["tipo_resultado"] = operacao.tipo_resultado
+    if operacao.campo_chave:
+        saida["campo_chave"] = operacao.campo_chave
+    if operacao.campo_valor:
+        saida["campo_valor"] = operacao.campo_valor
+    if operacao.campos_exibicao:
+        saida["campos_exibicao"] = list(operacao.campos_exibicao)
+    return saida
