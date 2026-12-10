@@ -106,7 +106,7 @@ def _ordenar_subpedidos(
 
 def _resumir_subresposta(res: dict[str, Any]) -> str:
     rc = res.get("resultado_consulta")
-    if isinstance(rc, dict):
+    if isinstance(rc, dict) and not isinstance(rc.get("valor"), (list, dict)):
         args_txt = json.dumps(rc.get("argumentos", {}), ensure_ascii=False)
         return (
             f"{rc.get('rotulo')}: **{rc.get('valor')} {rc.get('unidade')}** "
@@ -275,6 +275,31 @@ class OrquestradorChat:
         ordenados = _ordenar_subpedidos(subpedidos)
         precisa_consultas = any(s.decisao in ("executar", "clarificar") for s in ordenados)
         servico = self._provedor_consultas.obter() if precisa_consultas else None
+        if (
+            servico is not None
+            and len(ordenados) >= 2
+            and all(s.decisao in ("executar", "clarificar") for s in ordenados)
+            and hasattr(servico, "planejar_subpedido")
+            and hasattr(servico, "propor_plano_composto")
+        ):
+            planejados: list[dict[str, Any]] = []
+            todos_ok = True
+            for sub in ordenados:
+                plano = servico.planejar_subpedido(sub.texto)
+                if getattr(plano, "acao", None) != "consultar" or not getattr(plano, "operacao", None):
+                    todos_ok = False
+                    break
+                planejados.append(
+                    {
+                        "id": sub.id,
+                        "titulo": sub.texto,
+                        "operacao": plano.operacao,
+                        "argumentos": dict(getattr(plano, "argumentos", {})),
+                        "depende_de": list(sub.depende_de),
+                    }
+                )
+            if todos_ok and planejados:
+                return cast(dict[str, Any], servico.propor_plano_composto(planejados))
         pipe: PipelineDocumental | None = None
 
         secoes: list[str] = []

@@ -59,6 +59,7 @@ class ProvedorConsultasConfig:
                     cfg, "planejador_encoder_modelo", "fastino/gliner2-multi-v1"
                 )
                 openvino_xml = getattr(cfg, "planejador_encoder_openvino_xml", None)
+                auto_confirmar = bool(getattr(cfg, "consulta_auto_confirmar", False))
                 chave: tuple[Any, ...] = (
                     str(path),
                     hashlib.sha256(conteudo).digest(),
@@ -68,6 +69,7 @@ class ProvedorConsultasConfig:
                         modelo_encoder,
                         getattr(cfg, "embedding_model", ""),
                         str(openvino_xml),
+                        auto_confirmar,
                     ),
                 )
                 if chave != self.chave or self.servico is None:
@@ -90,13 +92,21 @@ class ProvedorConsultasConfig:
                             openvino_xml=openvino_xml,
                             torch_threads=getattr(cfg, "torch_threads", 4),
                         )
-                        self.servico = ServicoConsultas(catalogo, planejador=planejador)
+                        self.servico = ServicoConsultas(
+                            catalogo,
+                            planejador=planejador,
+                            auto_confirmar=auto_confirmar,
+                        )
                     else:
                         llm = self._criar_llm(cfg)
                         self.servico = (
                             self._criar_servico(catalogo, llm)
                             if self._criar_servico is not None
-                            else ServicoConsultas(catalogo, llm)
+                            else ServicoConsultas(
+                                catalogo,
+                                llm,
+                                auto_confirmar=auto_confirmar,
+                            )
                         )
                     self.chave = chave
                 assert self.servico is not None

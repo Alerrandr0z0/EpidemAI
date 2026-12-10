@@ -421,6 +421,31 @@ class RoteadorHibridoNLU:
         componentes = list(anotacao.componentes)
         if not aceito or anotacao.esclarecimento is not None or not componentes:
             motivo_rot = seletiva.get("motivo_roteamento")
+            if (
+                motivo_rot == "baixa_confianca"
+                and anotacao.esclarecimento is None
+                and len(componentes) >= 2
+                and self._deve_executar_multi()
+                and confianca > 0
+                and (confianca ** (1.0 / len(componentes))) >= 0.65
+                and self._provedor_consultas is not None
+            ):
+                servico = self._provedor_consultas.obter()
+                if servico is not None and hasattr(servico, "planejar_subpedido"):
+                    analiticos = [
+                        c for c in componentes if str(c.decisao) in ("executar", "clarificar")
+                    ]
+                    if analiticos and all(
+                        getattr(servico.planejar_subpedido(str(c.trecho.texto)), "acao", None)
+                        == "consultar"
+                        for c in analiticos
+                    ):
+                        _LOGGER.info(
+                            "Multi-componente promovido via validação de catálogo (n=%d, conf_media=%.3f)",
+                            len(componentes),
+                            confianca ** (1.0 / len(componentes)),
+                        )
+                        return self._despachar_multi(componentes, latencia_ms, confianca)
             if motivo_rot in _MOTIVOS_CHECAR_CATALOGO:
                 fora_cat = self._verificar_fora_catalogo(pergunta)
                 if fora_cat is not None:

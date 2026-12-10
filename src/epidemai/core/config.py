@@ -150,6 +150,9 @@ class Settings:
     capacidades_path: Path | None = field(default_factory=lambda: (
         Path(os.environ["EPIDEMAI_CAPACIDADES"])
         if os.environ.get("EPIDEMAI_CAPACIDADES") else None))
+    consulta_auto_confirmar: bool = field(
+        default_factory=lambda: _bool("EPIDEMAI_CONSULTA_AUTO_CONFIRMAR", False)
+    )
     nlu_checkpoint: Path = field(default_factory=_default_nlu_checkpoint)
     nlu_openvino_xml: Path | None = field(default_factory=_default_nlu_openvino_xml)
     nlu_base: str = field(default_factory=lambda: os.environ.get(
