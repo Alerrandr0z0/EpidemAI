@@ -669,8 +669,13 @@ def calibrar_politica_seletiva(
     candidatos_max_comp: tuple[int, ...] = (4, 3, 2, 1),
     acao_fallback: Literal["clarificar", "abster"] = "clarificar",
     criterio_indevidas: Literal["estrito", "operacional"] = "estrito",
+    preservar_classes_seguras_baixa_confianca: bool | None = None,
 ) -> dict:
     """Seleciona política seletiva maximizando cobertura sob os tetos de risco."""
+    if preservar_classes_seguras_baixa_confianca is not None and not isinstance(
+        preservar_classes_seguras_baixa_confianca, bool
+    ):
+        raise ValueError("preservar_classes_seguras_baixa_confianca deve ser booleano")
     for nome, valor in (
         ("risco_maximo_indevidas", risco_maximo_indevidas),
         ("risco_maximo_cadeia", risco_maximo_cadeia),
@@ -707,7 +712,10 @@ def calibrar_politica_seletiva(
     for max_comp in candidatos_max_comp:
         for tau in candidatos_tau:
             pol = PoliticaSeletivaNLU(
-                limiar_confianca=tau, max_componentes_aceitos=max_comp, acao_fallback=acao_fallback
+                limiar_confianca=tau,
+                max_componentes_aceitos=max_comp,
+                acao_fallback=acao_fallback,
+                preservar_classes_seguras_baixa_confianca=preservar_classes_seguras_baixa_confianca,
             )
             res = _resumir_politica_seletiva(pares, confiancas, pol)
             avaliados.append(res)

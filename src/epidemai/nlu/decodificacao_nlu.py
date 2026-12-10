@@ -84,6 +84,16 @@ class PoliticaSeletivaNLU(BaseModel):
     knn_k: int | None = None
     tau_mahalanobis: float | None = None
     limiar_confianca_multi: float | None = None
+    preservar_classes_seguras_baixa_confianca: bool | None = None
+
+    @field_validator("preservar_classes_seguras_baixa_confianca", mode="before")
+    @classmethod
+    def preservar_classes_seguras_valido(cls, valor: bool | None) -> bool | None:
+        if valor is None:
+            return None
+        if not isinstance(valor, bool):
+            raise ValueError("preservar_classes_seguras_baixa_confianca deve ser booleano")
+        return valor
 
     @field_validator("aplicar_gate_energia", mode="before")
     @classmethod
@@ -221,6 +231,13 @@ def _validar_entrada_politica_seletiva(
     return float(confianca_cadeia)
 
 
+_DECISOES_ACIONAVEIS_SELETIVA = frozenset({"executar", "documental"})
+
+
+def _tem_componente_acionavel(anotacao: AnotacaoNLU) -> bool:
+    return any(c.decisao in _DECISOES_ACIONAVEIS_SELETIVA for c in anotacao.componentes)
+
+
 def _motivo_rejeicao_seletiva(
     n_orig: int,
     conf_f: float,
@@ -231,6 +248,7 @@ def _motivo_rejeicao_seletiva(
     aplicar_gate_energia: bool | None,
     distancia_knn: float | None = None,
     distancia_mahalanobis: float | None = None,
+    tem_acionavel: bool = True,
 ) -> str | None:
     if n_orig > politica.max_componentes_aceitos:
         return "excesso_componentes"
@@ -239,7 +257,8 @@ def _motivo_rejeicao_seletiva(
         if n_orig > 1 and politica.limiar_confianca_multi is not None
         else politica.limiar_confianca
     )
-    if conf_f < limiar_conf:
+    exigir_conf = tem_acionavel or not bool(politica.preservar_classes_seguras_baixa_confianca)
+    if exigir_conf and conf_f < limiar_conf:
         return "baixa_confianca"
     if (
         politica.tau_mahalanobis is not None
@@ -318,6 +337,7 @@ def aplicar_politica_seletiva(
         aplicar_gate_energia=aplicar_gate_energia,
         distancia_knn=distancia_knn,
         distancia_mahalanobis=distancia_mahalanobis,
+        tem_acionavel=_tem_componente_acionavel(anotacao),
     )
     if motivo is None:
         return anotacao, {

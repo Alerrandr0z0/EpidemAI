@@ -751,6 +751,9 @@ def _calibrar_limiar_confianca_multi(
             limiar_confianca_multi=float(tau),
             max_componentes_aceitos=max_comp,
             acao_fallback=acao_fb,
+            preservar_classes_seguras_baixa_confianca=politica_base.get(
+                "preservar_classes_seguras_baixa_confianca"
+            ),
         )
         aceitos = indevidas = 0
         for i in multi_idx:
@@ -1119,6 +1122,9 @@ def ajustar_nlu(
         cal_cfg = dict(config.get("calibracao_seletiva", {}))
         quantil_knn = float(cal_cfg.pop("quantil_knn", 0.99))
         quantil_mah = float(cal_cfg.pop("quantil_mahalanobis", 0.995))
+        for chave_seq in ("candidatos_max_comp", "candidatos_tau"):
+            if isinstance(cal_cfg.get(chave_seq), list):
+                cal_cfg[chave_seq] = tuple(cal_cfg[chave_seq])
         seletiva = calibrar_politica_seletiva(
             ouro_cal, previsoes_cal, confiancas_cal, **cal_cfg)
         if not seletiva["criterios_atendidos"] or seletiva["politica_selecionada"] is None:
