@@ -1,6 +1,9 @@
 """Testes unitários e de integração da evolução estrutural v6.0 (generalização NLU)."""
 from __future__ import annotations
 
+from collections import Counter
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -345,3 +348,49 @@ def test_mahalanobis_incluir_ascii_e_dfr_fail_safe() -> None:
         validar_config({**cfg_base, "amostragem_grupo_alpha": 0.0})
     with pytest.raises(ValueError, match="dfr_epocas"):
         validar_config({**cfg_base, "dfr_epocas": -1})
+
+
+def test_dados_etapa5_v6_integridade_mcd_probe_e_desconfundimento() -> None:
+    dados_dir = Path(__file__).resolve().parents[1] / "experiments" / "nlu_caminho_b" / "dados_etapa5_v6"
+    if not dados_dir.is_dir():
+        pytest.skip("dados_etapa5_v6 ausente")
+
+    rel = json.loads((dados_dir / "relatorio_generalizacao_v6.json").read_text(encoding="utf-8"))
+    assert rel["tamanhos"]["base_v7_preservada"] >= 3700
+    assert float(rel["probe_adicionais_vs_dev_b_sem_cf"]["acc_dev_pct"]) <= 62.0
+
+    for nome in ("dev_b_vs_treino", "dev_b_vs_dev_calibracao", "dev_b_vs_dev_epoca"):
+        mcd = rel["mcd_disjuncao"][nome]
+        assert mcd["exQ"] == 0
+        assert mcd["exC"] == 0
+        assert mcd["exEsqC"] == 0
+        assert mcd["seqC_ge_limiar"] == 0
+    assert all(v == 0 for v in rel["mcd_disjuncao"]["colisoes_externas_abertas"].values())
+
+    for split_nome, esperado_min in (
+        ("treino_caminho_b.jsonl", 60),
+        ("dev_epoca.jsonl", 6),
+        ("dev_calibracao.jsonl", 8),
+        ("dev_transferencia_b.jsonl", 10),
+    ):
+        linhas = [json.loads(ln) for ln in (dados_dir / split_nome).read_text(encoding="utf-8").splitlines() if ln.strip()]
+        cf_fams = Counter(x["familia_id"] for x in linhas if "cf_dataref_" in x["familia_id"])
+        assert len(cf_fams) == 9, f"{split_nome}: esperado 9 celulas CF, obtido {len(cf_fams)}"
+        assert min(cf_fams.values()) >= esperado_min, f"{split_nome}: {cf_fams}"
+
+    treino_rows = [
+        json.loads(ln)
+        for ln in (dados_dir / "treino_caminho_b.jsonl").read_text(encoding="utf-8").splitlines()
+        if ln.strip()
+    ]
+    nr_sem_periodo = sum(1 for r in treino_rows if r["familia_id"] in ("v6_nr_ortog_sem_periodo", "v6_nr_ortog_sem_local_nem_periodo"))
+    assert nr_sem_periodo >= 100
+    ascii_por_classe = Counter(
+        r["componentes"][0]["decisao"]
+        for r in treino_rows
+        if r["id"].startswith("cb_trn_v6_")
+        and len(r["componentes"]) == 1
+        and r["entrada"]["pergunta"].isascii()
+    )
+    for cls in ("executar", "clarificar", "fora_escopo", "nao_respondível", "documental"):
+        assert ascii_por_classe[cls] >= 25, f"poucos exemplos ASCII em {cls}: {ascii_por_classe}"
