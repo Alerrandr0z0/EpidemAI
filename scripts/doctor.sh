@@ -108,7 +108,7 @@ else
 fi
 
 # 7. o serviço (esta peça)
-if st=$(curl -s --max-time 10 http://127.0.0.1:8002/status 2>/dev/null) && [ -n "$st" ]; then
+if st=$(curl --noproxy '*' -s --max-time 10 http://127.0.0.1:8002/status 2>/dev/null) && [ -n "$st" ]; then
   verde "EpidemAI no ar (:8002) → $st"
 else
   verm "EpidemAI fora do ar (:8002) — suba com: make serve ou docker compose up -d"
@@ -117,11 +117,11 @@ fi
 
 if [ "${DOCTOR_CONSUMIDORES:-0}" = "1" ]; then
 # 8. consumidor externo (opt-in)
-if curl -s -o /dev/null --max-time 5 http://127.0.0.1:8001/api/chat/status 2>/dev/null; then
-  st=$(curl -s --max-time 5 http://127.0.0.1:8001/api/chat/status)
+if curl --noproxy '*' -s -o /dev/null --max-time 5 http://127.0.0.1:8001/api/chat/status 2>/dev/null; then
+  st=$(curl --noproxy '*' -s --max-time 5 http://127.0.0.1:8001/api/chat/status)
   verde "Consumidor no ar (:8001) → $st"
-elif curl -s -o /dev/null --max-time 5 http://127.0.0.1:8001/chat/status 2>/dev/null; then
-  st=$(curl -s --max-time 5 http://127.0.0.1:8001/chat/status)
+elif curl --noproxy '*' -s -o /dev/null --max-time 5 http://127.0.0.1:8001/chat/status 2>/dev/null; then
+  st=$(curl --noproxy '*' -s --max-time 5 http://127.0.0.1:8001/chat/status)
   verde "Consumidor no ar (:8001) → $st"
 else
   aviso "Consumidor fora do ar (:8001)"
@@ -136,7 +136,7 @@ if [ -n "${SRAGBACK:-}" ] && [ -d "$SRAGBACK/src" ]; then
   fi
 fi
 
-if curl -s -o /dev/null --max-time 5 http://127.0.0.1:5174/assistente 2>/dev/null; then
+if curl --noproxy '*' -s -o /dev/null --max-time 5 http://127.0.0.1:5174/assistente 2>/dev/null; then
   verde "Frontend no ar (:5174) → http://localhost:5174/assistente"
 else
   aviso "Frontend fora do ar (:5174)"

@@ -18,7 +18,7 @@ rotulo="${3:-serviço}"
 
 printf "  %s: aguardando prontidão " "$rotulo"
 for ((i = 0; i < limite; i++)); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$url" 2>/dev/null || echo 000)
+  code=$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --max-time 2 "$url" 2>/dev/null || echo 000)
   case "$code" in
     2*)
       printf " pronto em %ss\n" "$i"
@@ -31,7 +31,7 @@ done
 
 printf " NÃO ficou pronto em %ss\n" "$limite"
 # Dica específica: o log é o que diz se travou carregando modelo ou morreu.
-[ -f /tmp/epidemai-llm.log ] && [ "$rotulo" = "LiteRT-LM" ] \
+[ -f /tmp/epidemai-llm.log ] && { [ "$rotulo" = "gwenedeg" ] || [ "$rotulo" = "llama-server" ] || [ "$rotulo" = "LiteRT-LM" ]; } \
   && printf "  último do log: %s\n" "$(tail -1 /tmp/epidemai-llm.log)"
 [ -f /tmp/epidemai.log ] && [ "$rotulo" = "EpidemAI" ] \
   && printf "  último do log: %s\n" "$(tail -1 /tmp/epidemai.log)"
