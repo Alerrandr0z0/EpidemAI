@@ -109,7 +109,7 @@ class OpenVinoEmbedder:
             tok_rev = "unknown"
         self._manifesto_cache = {
             "embedding_revision": h_modelo.hexdigest(),
-            "tokenizer_name": str(self.modelo_dir.resolve()),
+            "tokenizer_name": self.modelo_dir.name,
             "tokenizer_class": "OpenVinoEmbedder",
             "tokenizer_revision": tok_rev,
         }

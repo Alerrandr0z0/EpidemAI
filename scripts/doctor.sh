@@ -48,7 +48,7 @@ if [ -f data/epidemai.db ]; then
 import sqlite3;print(sqlite3.connect('data/epidemai.db').execute('SELECT COUNT(*) FROM chunks').fetchone()[0])" 2>/dev/null)
   com_cap=$($PY_ENV -c "
 import sqlite3;c=sqlite3.connect('data/epidemai.db')
-print(c.execute(\"SELECT COUNT(*) FROM chunks WHERE LENGTH(contexto)-LENGTH(REPLACE(contexto,' > ',''))>=1\").fetchone()[0])" 2>/dev/null)
+print(c.execute(\"SELECT COUNT(*) FROM chunks WHERE contexto LIKE '% | %' OR contexto LIKE '% > %'\").fetchone()[0])" 2>/dev/null)
   pct=$(( 100 * com_cap / (n > 0 ? n : 1) ))
   if [ "$pct" -lt 70 ]; then
     verm "só ${pct}% dos chunks com capítulo no contexto (índice de $n)"
