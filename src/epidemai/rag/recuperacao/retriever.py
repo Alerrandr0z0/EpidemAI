@@ -374,9 +374,14 @@ class Retriever:
             self._score_cache = None
             self._sim_cache = None
             t0 = time.perf_counter()
-            self._V = self._emb_model.encode(
-                docs, batch_size=self.cfg.embed_batch, normalize_embeddings=True,
-                show_progress_bar=False)
+            encode_kw: dict[str, object] = {
+                "batch_size": self.cfg.embed_batch,
+                "normalize_embeddings": True,
+                "show_progress_bar": False,
+            }
+            if getattr(self._emb_model, "prompts", None):
+                encode_kw["prompt_name"] = "document"
+            self._V = self._emb_model.encode(docs, **encode_kw)
             # O cache é otimização, não requisito. Se o diretório for
             # somente-leitura (volume montado :ro), gravar falha — e antes
             # isso derrubava o serviço DEPOIS de 4 min de encode. Melhor
@@ -394,6 +399,8 @@ class Retriever:
     def _vetor_query(self, pergunta: str) -> np.ndarray:
         if self._V is None:
             self.carregar_embeddings()
+        if getattr(self._emb_model, "prompts", None):
+            return self._emb_model.encode([pergunta], normalize_embeddings=True, prompt_name="query")[0]
         return self._emb_model.encode([pergunta], normalize_embeddings=True)[0]
 
     def _similaridade(self, pergunta: str) -> dict[int, float]:

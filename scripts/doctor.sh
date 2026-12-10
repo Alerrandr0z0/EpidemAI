@@ -67,9 +67,13 @@ npy=$(ls data/cache/emb_*.npy 2>/dev/null | wc -l)
                 || aviso "sem cache de embeddings — o 1º /perguntar paga o encode inicial"
 
 # 5. modelos OpenVINO INT8 locais
-[ -f data/models/bekko-ov-trim64k-int8/bekko_int8.xml ] \
-  && verde "embedding OpenVINO INT8 (bekko-ov-trim64k-int8)" \
-  || aviso "embedding OpenVINO INT8 ausente (fallback PyTorch)"
+if [ -f data/models/colibri-32k-ov-int8/openvino_model_int8.xml ]; then
+  verde "embedding OpenVINO INT8 (colibri-32k-ov-int8)"
+elif [ -f data/models/bekko-ov-trim64k-int8/bekko_int8.xml ]; then
+  verde "embedding OpenVINO INT8 (bekko-ov-trim64k-int8)"
+else
+  aviso "embedding OpenVINO INT8 ausente (fallback PyTorch)"
+fi
 [ -f data/models/mMiniLM-L6-v2-pt-v2-ov-trim64k-int8/openvino_model_int8.xml ] \
   && verde "reranker OpenVINO INT8 (mMiniLM-L6-v2-pt-v2-ov-trim64k-int8)" \
   || aviso "reranker OpenVINO INT8 trim64k ausente"

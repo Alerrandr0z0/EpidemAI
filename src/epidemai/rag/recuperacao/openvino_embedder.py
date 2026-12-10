@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 import hashlib
+import json
 import logging
 from pathlib import Path
 import threading
@@ -32,6 +33,17 @@ class OpenVinoEmbedder:
         self._compiled_model: Any = None
         self._tokenizer: Any = None
         self._manifesto_cache: dict[str, str] | None = None
+        self.prompts: dict[str, str] = self._carregar_prompts()
+
+    def _carregar_prompts(self) -> dict[str, str]:
+        p = self.modelo_dir / "config_prompts.json"
+        if not p.is_file():
+            return {}
+        try:
+            dados = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return {str(k): str(v) for k, v in dados.items()} if isinstance(dados, dict) else {}
 
     def _localizar_xml(self) -> Path:
         if not self.modelo_dir.is_dir():
@@ -132,11 +144,15 @@ class OpenVinoEmbedder:
         batch_size: int | None = None,
         normalize_embeddings: bool = True,
         show_progress_bar: bool = False,
+        prompt_name: str | None = None,
     ) -> np.ndarray:
         """Codifica textos em matriz ``float32`` compatível com ``SentenceTransformer.encode``."""
         _ = show_progress_bar
         unico = isinstance(sentences, str)
+        prefixo = self.prompts.get(prompt_name, "") if prompt_name else ""
         textos = [sentences] if unico else list(sentences)
+        if prefixo:
+            textos = [prefixo + t for t in textos]
         if not textos:
             return np.empty((0, 0), dtype=np.float32)
 

@@ -79,10 +79,23 @@ def _default_openvino_reranker_dir() -> Path:
 
 
 def _default_openvino_embedding_dir() -> Path | None:
+    colibri32k = RAIZ / "data" / "models" / "colibri-32k-ov-int8"
+    if (colibri32k / "openvino_model_int8.xml").is_file() and (colibri32k / "tokenizer.json").is_file():
+        return colibri32k
     trim64k = RAIZ / "data" / "models" / "bekko-ov-trim64k-int8"
     if (trim64k / "bekko_int8.xml").is_file() and (trim64k / "tokenizer.json").is_file():
         return trim64k
     return None
+
+
+def _default_embedding_model() -> str:
+    env_emb = os.environ.get("EPIDEMAI_EMBEDDING", "").strip()
+    if env_emb:
+        return env_emb
+    d = _default_openvino_embedding_dir()
+    if d is not None and d.name == "colibri-32k-ov-int8":
+        return "colibri-32k-ov-int8"
+    return "hotchpotch/bekko-embedding-v1-a25m"
 
 
 def _default_gliner2_openvino_xml() -> Path | None:
@@ -180,8 +193,7 @@ class Settings:
         os.environ.get("EPIDEMAI_CACHE", str(RAIZ / "data" / "cache"))))
 
     # --- modelos
-    embedding_model: str = os.environ.get(
-        "EPIDEMAI_EMBEDDING", "hotchpotch/bekko-embedding-v1-a25m")
+    embedding_model: str = field(default_factory=_default_embedding_model)
     embedding_openvino_dir: Path | None = field(
         default_factory=lambda: _path_ou_none(
             "EPIDEMAI_EMBEDDING_OPENVINO_DIR",

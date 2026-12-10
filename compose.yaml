@@ -90,8 +90,8 @@ services:
       EPIDEMAI_INDEX: /srv/data/epidemai.db
       EPIDEMAI_DOCS: /srv/docs
       EPIDEMAI_CACHE: /srv/data/cache
-      EPIDEMAI_EMBEDDING: hotchpotch/bekko-embedding-v1-a25m
-      EPIDEMAI_EMBEDDING_OPENVINO_DIR: ${EPIDEMAI_EMBEDDING_OPENVINO_DIR:-/srv/data/models/bekko-ov-trim64k-int8}
+      EPIDEMAI_EMBEDDING: ${EPIDEMAI_EMBEDDING:-colibri-32k-ov-int8}
+      EPIDEMAI_EMBEDDING_OPENVINO_DIR: ${EPIDEMAI_EMBEDDING_OPENVINO_DIR:-/srv/data/models/colibri-32k-ov-int8}
       EPIDEMAI_CROSS_ENCODER: unicamp-dl/mMiniLM-L6-v2-pt-v2
       EPIDEMAI_OPENVINO_MODEL: ${EPIDEMAI_OPENVINO_MODEL:-/srv/data/models/mMiniLM-L6-v2-pt-v2-ov-trim64k-int8}
       EPIDEMAI_RERANK_ENGINE: ${EPIDEMAI_RERANK_ENGINE:-openvino}
