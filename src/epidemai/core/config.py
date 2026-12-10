@@ -17,6 +17,7 @@ Os defaults vêm das MEDIÇÕES, não de suposição:
       Medido: +17% de decode contra 8192, e cabe o pior caso de
       compactação (3200 tokens de conversa + 2048 de saída = 5248).
 """
+import json
 import os
 import math
 import warnings
@@ -77,21 +78,73 @@ def _default_openvino_reranker_dir() -> Path:
     return RAIZ / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8"
 
 
+def _default_openvino_embedding_dir() -> Path | None:
+    trim64k = RAIZ / "data" / "models" / "bekko-ov-trim64k-int8"
+    if (trim64k / "bekko_int8.xml").is_file() and (trim64k / "tokenizer.json").is_file():
+        return trim64k
+    return None
+
+
+def _default_gliner2_openvino_xml() -> Path | None:
+    xml = RAIZ / "data" / "models" / "gliner2-ov-int8" / "gliner2_encoder_int8.xml"
+    return xml if xml.is_file() else None
+
+
+def _default_nlu_checkpoint() -> Path:
+    env_ckpt = os.environ.get("EPIDEMAI_NLU_CHECKPOINT", "").strip()
+    if env_ckpt:
+        return Path(env_ckpt)
+    for nome in ("nlu-caminho-b-v7", "nlu-caminho-b-v6"):
+        cand = RAIZ / "data" / "models" / nome / "melhor_fp16.pt"
+        if cand.is_file():
+            return cand
+    return RAIZ / "data" / "models" / "nlu-v6" / "melhor_fp16.pt"
+
+
+def _default_nlu_openvino_xml() -> Path | None:
+    ckpt = _default_nlu_checkpoint()
+    cand = ckpt.parent / "openvino_int8" / "norberto_encoder_int8.xml"
+    default_str = str(cand) if cand.is_file() else ""
+    return _path_ou_none("EPIDEMAI_NLU_OPENVINO_XML", default_str)
+
+
+def _default_nlu_config() -> Path | None:
+    ckpt = _default_nlu_checkpoint()
+    cand = ckpt.parent / "config_treino.json"
+    default_str = str(cand) if cand.is_file() else ""
+    return _path_ou_none("EPIDEMAI_NLU_CONFIG", default_str)
+
+
+def _default_nlu_sha256() -> str:
+    env_sha = os.environ.get("EPIDEMAI_NLU_SHA256", "").strip()
+    if env_sha:
+        return env_sha
+    ckpt = _default_nlu_checkpoint()
+    meta_path = ckpt.parent / "openvino_int8" / "norberto_meta.json"
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            sha = meta.get("checkpoint_sha256")
+            if isinstance(sha, str) and sha.strip():
+                return sha.strip()
+        except (OSError, ValueError):
+            pass
+    return "c39f093c528a5d6090a9d68c87aba98fd84a1e0d9828d673b5675da15c5f8a98"
+
+
 @dataclass(frozen=True)
 class Settings:
     capacidades_path: Path | None = field(default_factory=lambda: (
         Path(os.environ["EPIDEMAI_CAPACIDADES"])
         if os.environ.get("EPIDEMAI_CAPACIDADES") else None))
-    nlu_checkpoint: Path = field(default_factory=lambda: Path(os.environ.get(
-        "EPIDEMAI_NLU_CHECKPOINT", str(RAIZ / "data" / "models" / "nlu-v6" / "melhor_fp16.pt"))))
+    nlu_checkpoint: Path = field(default_factory=_default_nlu_checkpoint)
+    nlu_openvino_xml: Path | None = field(default_factory=_default_nlu_openvino_xml)
     nlu_base: str = field(default_factory=lambda: os.environ.get(
         "EPIDEMAI_NLU_BASE", "Itau-Unibanco/NorBERTo-base"))
     nlu_revisao: str = field(default_factory=lambda: os.environ.get(
         "EPIDEMAI_NLU_REVISAO", "db73446f89c96044863ea05a39f680524b84bccb"))
-    nlu_sha256: str = field(default_factory=lambda: os.environ.get(
-        "EPIDEMAI_NLU_SHA256", "c39f093c528a5d6090a9d68c87aba98fd84a1e0d9828d673b5675da15c5f8a98"))
-    nlu_config: Path | None = field(default_factory=lambda: (
-        Path(os.environ["EPIDEMAI_NLU_CONFIG"]) if os.environ.get("EPIDEMAI_NLU_CONFIG") else None))
+    nlu_sha256: str = field(default_factory=_default_nlu_sha256)
+    nlu_config: Path | None = field(default_factory=_default_nlu_config)
     nlu_timeout: float = field(default_factory=lambda: _float("EPIDEMAI_NLU_TIMEOUT", 30.0))
     nlu_ativo: bool = field(default_factory=lambda: _bool("EPIDEMAI_NLU_ATIVO", False))
     nlu_multi_ativo: bool = field(default_factory=lambda: _bool("EPIDEMAI_NLU_MULTI_ATIVO", False))
@@ -107,7 +160,10 @@ class Settings:
         )
     )
     planejador_encoder_openvino_xml: Path | None = field(
-        default_factory=lambda: _path_ou_none("EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML", "")
+        default_factory=lambda: _path_ou_none(
+            "EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML",
+            str(xml) if (xml := _default_gliner2_openvino_xml()) is not None else "",
+        )
     )
     serve_host: str = field(
         default_factory=lambda: os.environ.get("EPIDEMAI_SERVE_HOST", "127.0.0.1")
@@ -127,7 +183,10 @@ class Settings:
     embedding_model: str = os.environ.get(
         "EPIDEMAI_EMBEDDING", "hotchpotch/bekko-embedding-v1-a25m")
     embedding_openvino_dir: Path | None = field(
-        default_factory=lambda: _path_ou_none("EPIDEMAI_EMBEDDING_OPENVINO_DIR", "")
+        default_factory=lambda: _path_ou_none(
+            "EPIDEMAI_EMBEDDING_OPENVINO_DIR",
+            str(d) if (d := _default_openvino_embedding_dir()) is not None else "",
+        )
     )
     # Cross-encoder: mMiniLM-L6-v2-PT-v2 (Unicamp, reranker do mMARCO-PT v2,
     # tradução Google) — substitui o mMiniLM multilíngue. Medido no corpus em

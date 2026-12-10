@@ -20,8 +20,10 @@ def obter_servico_nlu():
     cfg = settings
     config = json.loads(cfg.nlu_config.read_text()) if cfg.nlu_config else dict(CONFIG_V6)
     limiar_override = getattr(cfg, "nlu_limiar_confianca", None)
+    ov_xml = getattr(cfg, "nlu_openvino_xml", None)
     chave = (
         str(cfg.nlu_checkpoint),
+        str(ov_xml) if ov_xml is not None else None,
         cfg.nlu_base,
         cfg.nlu_revisao,
         cfg.nlu_sha256,
@@ -41,6 +43,8 @@ def obter_servico_nlu():
                 "sha256_checkpoint": cfg.nlu_sha256,
                 "timeout": cfg.nlu_timeout,
             }
+            if ov_xml is not None:
+                kwargs["openvino_xml"] = ov_xml
             if isinstance(config.get("limiares"), dict):
                 from .decodificacao_nlu import LimiaresNLU
 

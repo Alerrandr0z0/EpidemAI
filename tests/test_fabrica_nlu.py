@@ -78,3 +78,10 @@ def test_configuracao_local_e_chave_canonica(fabrica, tmp_path):
     assert fabrica.obter_servico_nlu() is primeiro
     caminho.write_text(json.dumps({"limite": 64, "usar_crf": False}))
     assert fabrica.obter_servico_nlu() is not primeiro
+
+
+def test_fabrica_repassa_openvino_xml_quando_configurado(fabrica, tmp_path):
+    xml = tmp_path / "norberto_encoder_int8.xml"
+    fabrica.settings.nlu_openvino_xml = xml
+    srv = fabrica.obter_servico_nlu()
+    assert srv.parametros["openvino_xml"] == xml

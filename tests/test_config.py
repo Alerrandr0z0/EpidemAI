@@ -91,6 +91,32 @@ def test_workflow_ci_configurado_corretamente():
     assert "mypy" in conteudo
 
 
+def test_caminhos_openvino_desligaveis_por_env(monkeypatch):
+    import importlib
+    import epidemai.core.config as cfg_mod
+
+    for var in (
+        "EPIDEMAI_EMBEDDING_OPENVINO_DIR",
+        "EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML",
+        "EPIDEMAI_NLU_OPENVINO_XML",
+    ):
+        monkeypatch.setenv(var, "off")
+    importlib.reload(cfg_mod)
+    try:
+        s = cfg_mod.Settings()
+        assert s.embedding_openvino_dir is None
+        assert s.planejador_encoder_openvino_xml is None
+        assert s.nlu_openvino_xml is None
+    finally:
+        for var in (
+            "EPIDEMAI_EMBEDDING_OPENVINO_DIR",
+            "EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML",
+            "EPIDEMAI_NLU_OPENVINO_XML",
+        ):
+            monkeypatch.delenv(var, raising=False)
+        importlib.reload(cfg_mod)
+
+
 
 
 
