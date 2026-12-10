@@ -38,11 +38,56 @@ def _copiar_suporte(src_dir: Path, dst_dir: Path) -> None:
             shutil.copy2(item, dst)
 
 
+def _converter_encoder_norberto_fp16(
+    raw: dict[str, Any],
+    modelo_base: str,
+    revisao: str,
+    destino_xml: Path,
+) -> None:
+    import openvino as ov
+    from torch import nn
+    from transformers import AutoConfig, AutoModel
+
+    class _WrapperEncoder(nn.Module):
+        def __init__(self, enc: nn.Module) -> None:
+            super().__init__()
+            self.enc = enc
+
+        def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+            return self.enc(input_ids=input_ids, attention_mask=attention_mask)[0]
+
+    enc_cfg = AutoConfig.from_pretrained(modelo_base, revision=revisao or None, local_files_only=True)
+    enc = AutoModel.from_config(enc_cfg, trust_remote_code=False)
+    enc_sd = {
+        k.removeprefix("encoder."): (v.float() if torch.is_floating_point(v) else v)
+        for k, v in raw["modelo"].items()
+        if k.startswith("encoder.")
+    }
+    enc.load_state_dict(enc_sd, strict=True)
+    enc.eval()
+
+    wrapper = _WrapperEncoder(enc)
+    ids_ex = torch.ones((1, 16), dtype=torch.long)
+    mask_ex = torch.ones((1, 16), dtype=torch.long)
+    with torch.no_grad():
+        ov_mod = ov.convert_model(
+            wrapper,
+            example_input={"input_ids": ids_ex, "attention_mask": mask_ex},
+            input=[
+                ("input_ids", ov.PartialShape([-1, -1]), ov.Type.i64),
+                ("attention_mask", ov.PartialShape([-1, -1]), ov.Type.i64),
+            ],
+        )
+    ov.save_model(ov_mod, str(destino_xml), compress_to_fp16=True)
+
+
 def exportar_norberto_int8(
     ckpt_path: Path = RAIZ / "data/models/nlu-caminho-b-v3_2/melhor_fp16.pt",
-    src_xml: Path = NORBERTO_SCRATCH_XML,
+    src_xml: Path | None = None,
     destino: Path = RAIZ / "data/models/nlu-caminho-b-v3_2/openvino_int8",
 ) -> dict[str, Any]:
+    import tempfile
+
     destino.mkdir(parents=True, exist_ok=True)
     ckpt_sha = _sha256_arquivo(ckpt_path)
     raw = torch.load(ckpt_path, map_location="cpu", weights_only=True)
@@ -116,9 +161,16 @@ def exportar_norberto_int8(
     )
 
     dst_xml = destino / "norberto_encoder_int8.xml"
-    stats = comprimir_pesos_openvino_int8(src_xml, dst_xml)
+    if src_xml is not None and src_xml.is_file():
+        stats = comprimir_pesos_openvino_int8(src_xml, dst_xml)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            fp16_xml = Path(tmp) / "norberto_encoder_fp16.xml"
+            _converter_encoder_norberto_fp16(raw, modelo_base, revisao, fp16_xml)
+            stats = comprimir_pesos_openvino_int8(fp16_xml, dst_xml)
     return {
         "destino": str(destino),
+        "checkpoint_sha256": ckpt_sha,
         "stats": stats,
         "bin_mb": round(dst_xml.with_suffix(".bin").stat().st_size / (1024 * 1024), 2),
         "heads_mb": round(heads_path.stat().st_size / (1024 * 1024), 2),
@@ -209,11 +261,22 @@ def exportar_bekko_trim64k_int8(
     }
 
 
-def main() -> int:
-    import sys
+def main(argv: list[str] | None = None) -> int:
+    import argparse
 
-    if "--bekko-64k" in sys.argv:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bekko-64k", action="store_true")
+    parser.add_argument("--norberto-ckpt", type=Path, default=None)
+    parser.add_argument("--norberto-destino", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    if args.bekko_64k:
         print(json.dumps(exportar_bekko_trim64k_int8(), ensure_ascii=False, indent=2))
+        return 0
+    if args.norberto_ckpt is not None:
+        destino = args.norberto_destino or (args.norberto_ckpt.parent / "openvino_int8")
+        res = exportar_norberto_int8(ckpt_path=args.norberto_ckpt, src_xml=None, destino=destino)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
     res = {
         "norberto": exportar_norberto_int8(),
