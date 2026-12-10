@@ -572,6 +572,32 @@ def _perda_consistencia_rdrop(
     return termo_total
 
 
+def _perda_supcon_spans(
+    embeddings: torch.Tensor,
+    alvos: torch.Tensor,
+    *,
+    temperatura: float = 0.15,
+) -> torch.Tensor:
+    """Perda contrastiva supervisionada (SupCon) sobre embeddings L2-normalizados de spans."""
+    validos = alvos != -100
+    if int(validos.sum().item()) < 2:
+        return embeddings.sum() * 0.0
+    z = F.normalize(embeddings[validos].float(), dim=-1)
+    y = alvos[validos]
+    n = int(z.shape[0])
+    logits = (z @ z.T) / float(temperatura)
+    mask_self = torch.eye(n, dtype=torch.bool, device=z.device)
+    logits = logits.masked_fill(mask_self, -1e9)
+    log_prob = F.log_softmax(logits, dim=-1)
+    mask_pos = (y.unsqueeze(0) == y.unsqueeze(1)) & (~mask_self)
+    n_pos = mask_pos.sum(dim=-1)
+    tem_pos = n_pos > 0
+    if not bool(tem_pos.any()):
+        return embeddings.sum() * 0.0
+    soma_pos = log_prob.masked_fill(~mask_pos, 0.0).sum(dim=-1)
+    return (-soma_pos[tem_pos] / n_pos[tem_pos].float()).mean()
+
+
 def _calcular_perda_exemplo_nlu(
     modelo,
     exemplo: dict,
@@ -586,6 +612,7 @@ def _calcular_perda_exemplo_nlu(
     rdrop_alpha: float = 0.0,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
     preparado: tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]] | None = None,
+    coletar_embeddings_spans: list[tuple[torch.Tensor, torch.Tensor]] | None = None,
 ) -> torch.Tensor:
     if "ouro" in exemplo and exemplo["ouro"].versao != getattr(modelo, "versao_contrato", "1.0.0"):
         raise ValueError("versão dos alvos incompatível com modelo")
@@ -593,10 +620,20 @@ def _calcular_perda_exemplo_nlu(
     estados = None
     if codificado is not None:
         estados, bio = codificado
-        saidas = {"bio": bio, **modelo.prever_spans(estados, exemplo["spans"])}
+        if coletar_embeddings_spans is not None and exemplo["spans"] and hasattr(modelo, "prever_spans_e_embeddings"):
+            saidas_sp, emb_sp = modelo.prever_spans_e_embeddings(estados, exemplo["spans"])
+            coletar_embeddings_spans.append((emb_sp, alvos["decisoes"]))
+            saidas = {"bio": bio, **saidas_sp}
+        else:
+            saidas = {"bio": bio, **modelo.prever_spans(estados, exemplo["spans"])}
     elif suporta_reuso:
         estados, bio = modelo.codificar_tokens(**entradas)
-        saidas = {"bio": bio, **modelo.prever_spans(estados, exemplo["spans"])}
+        if coletar_embeddings_spans is not None and exemplo["spans"] and hasattr(modelo, "prever_spans_e_embeddings"):
+            saidas_sp, emb_sp = modelo.prever_spans_e_embeddings(estados, exemplo["spans"])
+            coletar_embeddings_spans.append((emb_sp, alvos["decisoes"]))
+            saidas = {"bio": bio, **saidas_sp}
+        else:
+            saidas = {"bio": bio, **modelo.prever_spans(estados, exemplo["spans"])}
     else:
         saidas = modelo(**entradas, spans=exemplo["spans"])
     perda = perda_multitarefa(saidas, alvos, **kwargs_perda)
@@ -810,9 +847,12 @@ def _executar_mini_lote_nlu(
     vrex_beta: float = 0.0,
     peso_relacao_temporal: float = 0.0,
     rdrop_alpha: float = 0.0,
+    supcon_alpha: float = 0.0,
+    supcon_temperatura: float = 0.15,
     group_dro_eta: float = 0.0,
     estado_group_dro: dict[str, float] | None = None,
 ) -> tuple[torch.Tensor, list[float]]:
+    embs_lote: list[tuple[torch.Tensor, torch.Tensor]] | None = [] if supcon_alpha > 0.0 else None
     if suporta_lote and len(lote) > 1:
         preparados = [_preparar_supervisao_passo(ex, dispositivo) for ex in lote]
         codificados = modelo.codificar_lote_tokens(
@@ -833,6 +873,7 @@ def _executar_mini_lote_nlu(
                 rdrop_alpha=rdrop_alpha,
                 codificado=cod,
                 preparado=prep,
+                coletar_embeddings_spans=embs_lote,
             )
             for ex, prep, cod in zip(lote, preparados, codificados, strict=True)
         ]
@@ -849,6 +890,7 @@ def _executar_mini_lote_nlu(
                 rng=rng,
                 peso_relacao_temporal=peso_relacao_temporal,
                 rdrop_alpha=rdrop_alpha,
+                coletar_embeddings_spans=embs_lote,
             )
             for ex in lote
         ]
@@ -861,6 +903,12 @@ def _executar_mini_lote_nlu(
         perda_media = (pesos_t * perdas_stack).sum() / pesos_t.sum().clamp(min=1e-12)
     else:
         perda_media = perdas_stack.mean()
+    if supcon_alpha > 0.0 and embs_lote:
+        emb_cat = torch.cat([e for e, _ in embs_lote], dim=0)
+        y_cat = torch.cat([y for _, y in embs_lote], dim=0)
+        perda_media = perda_media + float(supcon_alpha) * _perda_supcon_spans(
+            emb_cat, y_cat, temperatura=float(supcon_temperatura)
+        )
     if vrex_beta > 0.0 and len(perdas_lote) >= 2:
         por_grupo: dict[str, list[torch.Tensor]] = {}
         for ex, perda_ex in zip(lote, perdas_lote, strict=True):
@@ -890,6 +938,8 @@ def treinar_epoca_nlu(
     vrex_beta: float = 0.0,
     peso_relacao_temporal: float = 0.0,
     rdrop_alpha: float = 0.0,
+    supcon_alpha: float = 0.0,
+    supcon_temperatura: float = 0.15,
     group_dro_eta: float = 0.0,
     estado_group_dro: dict[str, float] | None = None,
     jitter_spans: float = 0.0,
@@ -908,10 +958,18 @@ def treinar_epoca_nlu(
         ("vrex_beta", vrex_beta),
         ("peso_relacao_temporal", peso_relacao_temporal),
         ("rdrop_alpha", rdrop_alpha),
+        ("supcon_alpha", supcon_alpha),
         ("group_dro_eta", group_dro_eta),
     ):
         if isinstance(val_nao_neg, bool) or not isinstance(val_nao_neg, (int, float)) or not math.isfinite(val_nao_neg) or val_nao_neg < 0.0:
             raise ValueError(f"{nome_nao_neg} deve ser finito e >= 0")
+    if (
+        isinstance(supcon_temperatura, bool)
+        or not isinstance(supcon_temperatura, (int, float))
+        or not math.isfinite(supcon_temperatura)
+        or supcon_temperatura <= 0.0
+    ):
+        raise ValueError("supcon_temperatura deve ser finita e > 0")
     modelo.train()
     dispositivo = next(modelo.parameters()).device
     otimizador.zero_grad(set_to_none=True)
@@ -959,6 +1017,8 @@ def treinar_epoca_nlu(
                 vrex_beta=float(vrex_beta),
                 peso_relacao_temporal=float(peso_relacao_temporal),
                 rdrop_alpha=float(rdrop_alpha),
+                supcon_alpha=float(supcon_alpha),
+                supcon_temperatura=float(supcon_temperatura),
                 group_dro_eta=float(group_dro_eta),
                 estado_group_dro=estado_group_dro,
             )

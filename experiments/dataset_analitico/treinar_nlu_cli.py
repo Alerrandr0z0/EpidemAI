@@ -40,8 +40,9 @@ CAMPOS_CONFIG_OPCIONAIS = frozenset({
     "quebrar_digitos_datas", "logit_norm_tau", "focal_gamma_dep",
     "focal_alpha_dep", "vrex_beta", "peso_relacao_temporal",
     "group_dro_eta", "amostragem_grupo_alpha", "dfr_epocas", "dfr_l2",
-    "rdrop_alpha", "logit_norm_apenas_treino", "usar_mahalanobis_ood",
-    "mahalanobis_incluir_ascii", "mahalanobis_shrinkage",
+    "rdrop_alpha", "supcon_alpha", "supcon_temperatura",
+    "logit_norm_apenas_treino", "usar_mahalanobis_ood",
+    "mahalanobis_incluir_ascii", "mahalanobis_shrinkage", "mahalanobis_subcentroides",
     "knn_bank_tamanho", "knn_k", "usar_crf",
     "decodificacao_dag", "decodificacao_global_dag",
     "modo_confianca_seletiva", "absorver_spans_ponte",
@@ -102,6 +103,8 @@ def _validar_faixas_numericas_config(config: dict) -> None:
         ("dfr_l2", 0.0, True, None, True),
         ("mahalanobis_shrinkage", 0.0, False, 1.0, False),
         ("rdrop_alpha", 0.0, True, None, True),
+        ("supcon_alpha", 0.0, True, None, True),
+        ("supcon_temperatura", 0.0, False, None, True),
     )
     for campo, inf, inc_inf, sup, inc_sup in faixas:
         if campo not in config or (
@@ -174,6 +177,16 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
             valor = config[campo_int]
             if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
                 raise ValueError(f"configuração inválida em {campo_int}")
+    if "mahalanobis_subcentroides" in config and config["mahalanobis_subcentroides"] is not None:
+        sub = config["mahalanobis_subcentroides"]
+        if (
+            not isinstance(sub, dict)
+            or any(
+                not isinstance(k, str) or isinstance(v, bool) or not isinstance(v, int) or v < 1
+                for k, v in sub.items()
+            )
+        ):
+            raise ValueError("configuração inválida em mahalanobis_subcentroides")
     if "dfr_epocas" in config:
         valor = config["dfr_epocas"]
         if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:

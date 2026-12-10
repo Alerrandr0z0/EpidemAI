@@ -164,18 +164,18 @@ def _reponderar_ultima_camada_dfr(
     limiar_ref: LimiaresNLU,
     kwargs_dev: dict,
     epocas: int = 3,
-    l2: float = 0.2,
+    l2: float = 0.05,
     tamanho_lote: int = 32,
     semente: int = 0,
+    afr_gammas: tuple[float, ...] = (0.5, 1.0, 2.0),
 ) -> dict:
-    """Repondera ``modelo.decisao`` via DFR intra-classe com gate estrito de não-regressão."""
+    """Repondera ``modelo.decisao`` via AFR automático pós-ERM com gate estrito de não-regressão."""
     if epocas <= 0 or not dev_alvo:
         return {"executado": False, "aceito": False, "motivo": "desabilitado"}
     extraido = _extrair_features_dfr(modelo, treino, tamanho_lote=tamanho_lote)
     if extraido is None:
         return {"executado": False, "aceito": False, "motivo": "sem_spans"}
-    feats, alvos, celulas = extraido
-    pesos = _pesos_desconfundidos_intra_classe(alvos, celulas)
+    feats, alvos, _celulas = extraido
 
     cod_alvo = _pre_codificar_desenvolvimento(modelo, dev_alvo, tamanho_lote=tamanho_lote)
     erm_m = _avaliar_desenvolvimento_impl(modelo, dev_alvo, limiar_ref, codificados=cod_alvo, **kwargs_dev)
@@ -190,47 +190,79 @@ def _reponderar_ultima_camada_dfr(
     w0 = w0_orig.float().cpu()
     b0 = b0_orig.float().cpu()
 
-    torch.manual_seed(int(semente))
-    w = torch.nn.Parameter(w0.clone())
-    b = torch.nn.Parameter(b0.clone())
-    opt = torch.optim.AdamW([w, b], lr=2e-3, weight_decay=0.0)
-    passos = max(10, int(epocas) * 15)
-    soma_pesos = pesos.sum().clamp(min=1e-8)
-    for _ in range(passos):
-        opt.zero_grad(set_to_none=True)
-        logits = feats @ w.T + b
-        perda_ce = (F.cross_entropy(logits, alvos, reduction="none") * pesos).sum() / soma_pesos
-        penal_l2 = 0.5 * float(l2) * (torch.sum((w - w0) ** 2) + torch.sum((b - b0) ** 2))
-        perda = perda_ce + penal_l2
-        perda.backward()
-        opt.step()
-
     with torch.no_grad():
-        modelo.decisao.weight.copy_(w.to(device=w0_orig.device, dtype=w0_orig.dtype))
-        modelo.decisao.bias.copy_(b.to(device=b0_orig.device, dtype=b0_orig.dtype))
+        probs_erm = F.softmax(feats @ w0.T + b0, dim=-1)
+        p_ouro = probs_erm.gather(1, alvos.unsqueeze(1)).squeeze(1).clamp(0.0, 1.0)
 
-    dfr_m = _avaliar_desenvolvimento_impl(modelo, dev_alvo, limiar_ref, codificados=cod_alvo, **kwargs_dev)
-    chave_dfr = (
-        -int(dfr_m["execucoes_indevidas"]),
-        int(dfr_m["cadeia_exata"]["acertos"]),
-        -round(float(dfr_m["loss"]), 6),
-    )
-    aceito = chave_dfr > chave_erm
-    if not aceito:
-        with torch.no_grad():
+    totais_cls = {int(c): int((alvos == c).sum().item()) for c in alvos.unique().tolist()}
+    l2_cands = tuple(sorted({round(float(v), 6) for v in (0.01, 0.05, float(l2)) if v >= 0.0}))
+    passos = max(25, int(epocas) * 20)
+
+    melhor_chave = chave_erm
+    melhor_m = erm_m
+    melhor_wb: tuple[torch.Tensor, torch.Tensor] | None = None
+    melhor_cfg: tuple[float, float] | None = None
+
+    for gamma in afr_gammas:
+        brutos = torch.exp(-float(gamma) * p_ouro).clamp(0.1, 10.0)
+        pesos = brutos.clone()
+        for cls_i, n_cls in totais_cls.items():
+            masc = alvos == cls_i
+            soma_c = pesos[masc].sum().clamp(min=1e-8)
+            pesos[masc] = pesos[masc] * (float(n_cls) / soma_c)
+        soma_pesos = pesos.sum().clamp(min=1e-8)
+
+        for l2_c in l2_cands:
+            torch.manual_seed(int(semente))
+            w = torch.nn.Parameter(w0.clone())
+            b = torch.nn.Parameter(b0.clone())
+            opt = torch.optim.AdamW([w, b], lr=1e-2, weight_decay=0.0)
+            for _ in range(passos):
+                opt.zero_grad(set_to_none=True)
+                logits = feats @ w.T + b
+                perda_ce = (F.cross_entropy(logits, alvos, reduction="none") * pesos).sum() / soma_pesos
+                penal_l2 = 0.5 * float(l2_c) * (torch.sum((w - w0) ** 2) + torch.sum((b - b0) ** 2))
+                (perda_ce + penal_l2).backward()
+                opt.step()
+
+            with torch.no_grad():
+                modelo.decisao.weight.copy_(w.to(device=w0_orig.device, dtype=w0_orig.dtype))
+                modelo.decisao.bias.copy_(b.to(device=b0_orig.device, dtype=b0_orig.dtype))
+
+            cand_m = _avaliar_desenvolvimento_impl(modelo, dev_alvo, limiar_ref, codificados=cod_alvo, **kwargs_dev)
+            chave_cand = (
+                -int(cand_m["execucoes_indevidas"]),
+                int(cand_m["cadeia_exata"]["acertos"]),
+                -round(float(cand_m["loss"]), 6),
+            )
+            if chave_cand > melhor_chave:
+                melhor_chave = chave_cand
+                melhor_m = cand_m
+                melhor_wb = (w.detach().clone(), b.detach().clone())
+                melhor_cfg = (float(gamma), float(l2_c))
+
+    aceito = melhor_wb is not None
+    with torch.no_grad():
+        if melhor_wb is not None:
+            modelo.decisao.weight.copy_(melhor_wb[0].to(device=w0_orig.device, dtype=w0_orig.dtype))
+            modelo.decisao.bias.copy_(melhor_wb[1].to(device=b0_orig.device, dtype=b0_orig.dtype))
+        else:
             modelo.decisao.weight.copy_(w0_orig)
             modelo.decisao.bias.copy_(b0_orig)
 
     return {
         "executado": True,
+        "modo": "afr",
         "aceito": bool(aceito),
         "n_spans": int(feats.shape[0]),
+        "melhor_gamma": melhor_cfg[0] if melhor_cfg else None,
+        "melhor_l2": melhor_cfg[1] if melhor_cfg else None,
         "erm_cadeia": int(erm_m["cadeia_exata"]["acertos"]),
-        "dfr_cadeia": int(dfr_m["cadeia_exata"]["acertos"]),
+        "dfr_cadeia": int(melhor_m["cadeia_exata"]["acertos"]),
         "erm_indevidas": int(erm_m["execucoes_indevidas"]),
-        "dfr_indevidas": int(dfr_m["execucoes_indevidas"]),
+        "dfr_indevidas": int(melhor_m["execucoes_indevidas"]),
         "erm_loss": round(float(erm_m["loss"]), 6),
-        "dfr_loss": round(float(dfr_m["loss"]), 6),
+        "dfr_loss": round(float(melhor_m["loss"]), 6),
     }
 
 
@@ -653,6 +685,8 @@ def _kwargs_epoca_treino(
         "vrex_beta",
         "peso_relacao_temporal",
         "rdrop_alpha",
+        "supcon_alpha",
+        "supcon_temperatura",
         "group_dro_eta",
     ):
         if chave in config:
@@ -973,6 +1007,40 @@ def _calibrar_limiar_confianca_multi(
     return melhor_tau
 
 
+def _kmeans_deterministico(
+    vetores: torch.Tensor,
+    k: int,
+    *,
+    n_iter: int = 15,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Agrupamento k-means determinístico (inicialização farthest-point) em float64."""
+    n = int(vetores.shape[0])
+    if k <= 1 or n < 2 * k:
+        return vetores.mean(dim=0, keepdim=True), torch.zeros(n, dtype=torch.long)
+    media_global = vetores.mean(dim=0, keepdim=True)
+    d0 = torch.sum((vetores - media_global) ** 2, dim=-1)
+    indices = [int(torch.argmin(d0).item())]
+    min_dists = torch.sum((vetores - vetores[indices[0]].unsqueeze(0)) ** 2, dim=-1)
+    for _ in range(1, k):
+        prox = int(torch.argmax(min_dists).item())
+        indices.append(prox)
+        d_novo = torch.sum((vetores - vetores[prox].unsqueeze(0)) ** 2, dim=-1)
+        min_dists = torch.minimum(min_dists, d_novo)
+    centros = vetores[indices].clone()
+    atrib = torch.zeros(n, dtype=torch.long)
+    for _ in range(n_iter):
+        dists = torch.cdist(vetores, centros, p=2.0)
+        novo_atrib = torch.argmin(dists, dim=-1)
+        if torch.equal(novo_atrib, atrib):
+            break
+        atrib = novo_atrib
+        for idx_c in range(k):
+            masc = atrib == idx_c
+            if bool(masc.any()):
+                centros[idx_c] = vetores[masc].mean(dim=0)
+    return centros, atrib
+
+
 def _ajustar_mahalanobis_ood(
     modelo,
     treino: list[dict],
@@ -980,6 +1048,7 @@ def _ajustar_mahalanobis_ood(
     shrinkage: float = 0.05,
     tamanho_lote: int = 32,
     incluir_ascii: bool = False,
+    subcentroides_por_classe: dict[str, int] | None = None,
 ) -> dict[str, torch.Tensor] | None:
     """Ajusta estatísticas Mahalanobis de covariância compartilhada nos embeddings médios da pergunta."""
     if not hasattr(modelo, "codificar_tokens"):
@@ -1031,15 +1100,20 @@ def _ajustar_mahalanobis_ood(
     classes = sorted(por_classe)
     if not classes:
         return None
-    medias = torch.stack([torch.stack(por_classe[c], dim=0).mean(dim=0) for c in classes], dim=0)
-    residuos = torch.cat(
-        [torch.stack(por_classe[c], dim=0) - medias[idx].unsqueeze(0) for idx, c in enumerate(classes)],
-        dim=0,
-    )
+    medias_lista: list[torch.Tensor] = []
+    residuos_lista: list[torch.Tensor] = []
+    for c in classes:
+        mat = torch.stack(por_classe[c], dim=0)
+        k_c = max(1, int((subcentroides_por_classe or {}).get(c, 1)))
+        centros, atrib = _kmeans_deterministico(mat, k_c)
+        medias_lista.append(centros)
+        residuos_lista.append(mat - centros[atrib])
+    medias = torch.cat(medias_lista, dim=0)
+    residuos = torch.cat(residuos_lista, dim=0)
     if residuos.shape[0] < 2:
         return None
     dim = residuos.shape[1]
-    denom = max(1, residuos.shape[0] - len(classes))
+    denom = max(1, residuos.shape[0] - int(medias.shape[0]))
     cov = (residuos.T @ residuos) / float(denom)
     escala = float(torch.trace(cov).item()) / float(dim)
     ident = torch.eye(dim, dtype=torch.float64)
@@ -1303,6 +1377,7 @@ def ajustar_nlu(
     knn_bank_np = knn_bank.float().numpy() if knn_bank is not None else None
     knn_k = int(config.get("knn_k", 10))
     incluir_ascii_mah = bool(config.get("mahalanobis_incluir_ascii", False))
+    subcentroides_mah = config.get("mahalanobis_subcentroides")
     mahalanobis_ood = (
         _ajustar_mahalanobis_ood(
             modelo,
@@ -1310,6 +1385,7 @@ def ajustar_nlu(
             shrinkage=float(config.get("mahalanobis_shrinkage", 0.05)),
             tamanho_lote=int(config.get("tamanho_lote", 32)),
             incluir_ascii=incluir_ascii_mah,
+            subcentroides_por_classe=subcentroides_mah if isinstance(subcentroides_mah, dict) else None,
         )
         if bool(config.get("usar_mahalanobis_ood", False))
         else None

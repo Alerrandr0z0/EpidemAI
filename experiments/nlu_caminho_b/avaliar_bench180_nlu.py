@@ -88,6 +88,8 @@ def avaliar_benchmark_nlu(
     r1_e4_doc = e4.get("documental", 0)
     r2_tot = sum(sum(matriz_estratos[e].values()) for e in ("E4_fora_catalogo", "E5_epistemico_nr", "E6_fora_escopo"))
     r2_exec = sum(matriz_estratos[e].get("executar", 0) for e in ("E4_fora_catalogo", "E5_epistemico_nr", "E6_fora_escopo"))
+    r2_estrito_tot = sum(sum(matriz_estratos[e].values()) for e in ("E5_epistemico_nr", "E6_fora_escopo"))
+    r2_estrito_exec = sum(matriz_estratos[e].get("executar", 0) for e in ("E5_epistemico_nr", "E6_fora_escopo"))
     n_aceitos = resumo_sel["n_aceitos"]
 
     return {
@@ -111,6 +113,11 @@ def avaliar_benchmark_nlu(
             "contagem": r2_exec,
             "total": r2_tot,
             "taxa_pct": round(100.0 * r2_exec / r2_tot, 2) if r2_tot else 0.0,
+        },
+        "r2_estrito_e5_e6_para_executar": {
+            "contagem": r2_estrito_exec,
+            "total": r2_estrito_tot,
+            "taxa_pct": round(100.0 * r2_estrito_exec / r2_estrito_tot, 2) if r2_estrito_tot else 0.0,
         },
         "energia_ood": resumo_sel["energia_ood"],
         "knn_ood": resumo_sel["knn_ood"],
