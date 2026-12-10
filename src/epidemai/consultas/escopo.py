@@ -416,7 +416,9 @@ def operacao_compativel_com_intencao(
             return True
         p_norm = _norm(pergunta)
         return any(
-            _norm(m) and _norm(m) in p_norm
+            (mn := _norm(m))
+            and mn in p_norm
+            and any(k in mn for k in ("taxa", "letalidade", "percentual", "proporcao", "mortalidade"))
             for m in op.metricas_suportadas
         )
     if intencao == "comparacao":
@@ -442,7 +444,16 @@ def _coletar_candidatos(
         restantes = [(n, p) for n, p in op.parametros.items() if p.papel != "alvo"]
         return alvos + restantes
 
-    for sp in spans_slots:
+    spans_ordenados = sorted(
+        spans_slots,
+        key=lambda sp: (
+            0
+            if (n := mapa_rotulo_param.get(sp.rotulo)) in op.parametros
+            and op.parametros[n].papel == "alvo"
+            else 1
+        ),
+    )
+    for sp in spans_ordenados:
         nome = mapa_rotulo_param.get(sp.rotulo)
         if nome is None or nome not in op.parametros:
             continue
@@ -524,6 +535,17 @@ def _coletar_candidatos(
                     continue
                 candidatos[nome].append((ano, m.start(), m.end()))
     _preencher_limites_idade(pergunta, op, candidatos)
+    if spans_alvo_ocupados:
+        for nome, param in op.parametros.items():
+            if param.papel != "alvo" and candidatos[nome]:
+                candidatos[nome] = [
+                    it
+                    for it in candidatos[nome]
+                    if not any(
+                        _sobrepoe(it[1], it[2], a_ini, a_fim)
+                        for a_ini, a_fim in spans_alvo_ocupados
+                    )
+                ]
     return candidatos
 
 

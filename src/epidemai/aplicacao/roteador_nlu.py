@@ -72,6 +72,8 @@ def _limpar_item_historico_nlu(conteudo: str) -> str:
         if pos != -1:
             txt = txt[:pos].strip()
             low = txt.lower()
+    if "\n|" in txt:
+        txt = txt.split("\n|", 1)[0].strip()
     txt = " ".join(txt.split())
     if len(txt) > _MAX_CHARS_ITEM_HIST_NLU:
         txt = txt[: _MAX_CHARS_ITEM_HIST_NLU - 1].rstrip() + "…"
@@ -79,10 +81,12 @@ def _limpar_item_historico_nlu(conteudo: str) -> str:
 
 
 def _historico_texto(historico: list[dict[str, Any]]) -> list[str]:
-    """Higieniza e limita o histórico para nunca estourar o orçamento de tokens do NLU."""
+    """Higieniza e limita o histórico (foco em falas do usuário) para o orçamento do NLU."""
     limpos: list[str] = []
     for m in historico:
         if not isinstance(m, dict):
+            continue
+        if m.get("role") == "assistant":
             continue
         item = _limpar_item_historico_nlu(str(m.get("content", "")))
         if item:
@@ -412,10 +416,17 @@ class RoteadorHibridoNLU:
     def decidir(self, pergunta: str, historico: list[dict[str, Any]]) -> DecisaoRoteamento:
         """Executa NLU e retorna a decisão de roteamento tipada (fail-closed)."""
         t0 = time.perf_counter()
-        resultado = self._obter_nlu().predizer(pergunta, _historico_texto(historico))
+        hist_limpo = _historico_texto(historico)
+        nlu = self._obter_nlu()
+        resultado = nlu.predizer(pergunta, hist_limpo)
+        seletiva = resultado.seletiva if isinstance(resultado.seletiva, dict) else {}
+        if hist_limpo and (not bool(seletiva.get("aceito_seletivo", True)) or resultado.anotacao.esclarecimento is not None):
+            sem_hist = nlu.predizer(pergunta, [])
+            if sem_hist.confianca > resultado.confianca and sem_hist.anotacao.componentes:
+                resultado = sem_hist
+                seletiva = resultado.seletiva if isinstance(resultado.seletiva, dict) else {}
         latencia_ms = (time.perf_counter() - t0) * 1000.0
         anotacao = resultado.anotacao
-        seletiva = resultado.seletiva if isinstance(resultado.seletiva, dict) else {}
         aceito = bool(seletiva.get("aceito_seletivo", True))
         confianca = float(resultado.confianca)
         componentes = list(anotacao.componentes)
@@ -427,7 +438,7 @@ class RoteadorHibridoNLU:
                 and len(componentes) >= 2
                 and self._deve_executar_multi()
                 and confianca > 0
-                and (confianca ** (1.0 / len(componentes))) >= 0.65
+                and (confianca ** (1.0 / len(componentes))) >= 0.50
                 and self._provedor_consultas is not None
             ):
                 servico = self._provedor_consultas.obter()
@@ -446,6 +457,35 @@ class RoteadorHibridoNLU:
                             confianca ** (1.0 / len(componentes)),
                         )
                         return self._despachar_multi(componentes, latencia_ms, confianca)
+            if (
+                motivo_rot == "baixa_confianca"
+                and anotacao.esclarecimento is None
+                and len(componentes) == 1
+                and confianca >= 0.70
+                and str(componentes[0].decisao) in ("executar", "clarificar")
+                and self._provedor_consultas is not None
+            ):
+                servico = self._provedor_consultas.obter()
+                if servico is not None and hasattr(servico, "avaliar_consulta"):
+                    av = servico.avaliar_consulta(pergunta, [])
+                    if av.acao == "consultar" and av.pronta and av.resposta is not None:
+                        _LOGGER.info(
+                            "Pedido único de baixa confiança promovido via validação de catálogo (conf=%.3f)",
+                            confianca,
+                        )
+                        return DecisaoRoteamento(
+                            modo="consulta",
+                            resposta_consulta=av.resposta,
+                            telemetria_nlu=_telemetria(
+                                latencia_ms=latencia_ms,
+                                confianca=confianca,
+                                aceito=False,
+                                n_componentes=1,
+                                decisao_nlu="abstencao",
+                                rota_final="CONFIRMAR",
+                                divergencia_nlu_planejador=True,
+                            ),
+                        )
             if motivo_rot in _MOTIVOS_CHECAR_CATALOGO:
                 fora_cat = self._verificar_fora_catalogo(pergunta)
                 if fora_cat is not None:

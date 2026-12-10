@@ -64,7 +64,7 @@ def test_historico_nlu_remove_boilerplate_de_proposta_e_resultado() -> None:
     assert all("Proposta de consulta" not in x for x in limpo)
     assert all("Confirmar consulta" not in x for x in limpo)
     assert all("Restrições fixas" not in x for x in limpo)
-    assert any("2445 casos" in x for x in limpo)
+    assert limpo == ["Quais os 5 bairros com mais casos notificados?"]
     assert sum(len(x) for x in limpo) <= 400
 
 

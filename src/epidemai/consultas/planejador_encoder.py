@@ -121,7 +121,7 @@ class _PareadorBekkoLazy:
                 default=0,
             )
             if matched_len:
-                bonus += 0.10 + 0.004 * min(30, matched_len)
+                bonus += 0.10 + 0.015 * min(30, matched_len)
             ajustados.append(sc + bonus)
         best_idx = max(range(len(ajustados)), key=ajustados.__getitem__)
         return ops[best_idx]
