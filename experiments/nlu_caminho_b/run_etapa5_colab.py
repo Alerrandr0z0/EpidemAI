@@ -280,7 +280,7 @@ def _caminhos_braco(
         raise ValueError("braço inválido")
     if modelo not in MODELOS:
         raise ValueError("modelo inválido")
-    if versao is not None and versao not in ("v4", "v5", "v5_1"):
+    if versao is not None and versao not in ("v4", "v5", "v5_1", "v6"):
         raise ValueError("versão inválida")
     if preset is not None and preset not in ("a1", "a2", "a3"):
         raise ValueError("preset inválido")
@@ -296,6 +296,10 @@ def _caminhos_braco(
 
 def _resolver_dados_dir(trab_dir: Path, versao: str | None = None) -> Path:
     base_cb = trab_dir / "experiments" / "nlu_caminho_b"
+    if versao == "v6":
+        cand_v6 = base_cb / "dados_etapa5_v6"
+        if cand_v6.is_dir():
+            return cand_v6
     if versao == "v5_1":
         cand_v5_1 = base_cb / "dados_etapa5_v5_1"
         if cand_v5_1.is_dir():
@@ -304,10 +308,13 @@ def _resolver_dados_dir(trab_dir: Path, versao: str | None = None) -> Path:
         cand_v5 = base_cb / "dados_etapa5_v5"
         if cand_v5.is_dir():
             return cand_v5
+    cand_v6_auto = base_cb / "dados_etapa5_v6"
     cand_v5_1_auto = base_cb / "dados_etapa5_v5_1"
     cand_v5_auto = base_cb / "dados_etapa5_v5"
     cand_padrao = base_cb / "dados_etapa5"
     if versao is None and not cand_padrao.is_dir():
+        if cand_v6_auto.is_dir():
+            return cand_v6_auto
         if cand_v5_1_auto.is_dir():
             return cand_v5_1_auto
         if cand_v5_auto.is_dir():
@@ -373,7 +380,7 @@ def main() -> int:
     parser.add_argument("--modelo", choices=tuple(MODELOS), default="norberto")
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--braco", choices=("controle", "candidata"), default="candidata")
-    parser.add_argument("--versao", choices=("v4", "v5", "v5_1"), default=None)
+    parser.add_argument("--versao", choices=("v4", "v5", "v5_1", "v6"), default=None)
     parser.add_argument("--preset", choices=("a1", "a2", "a3"), default=None)
     parser.add_argument("--pacote-zip", type=Path, default=None)
     parser.add_argument("--retomar", action="store_true")

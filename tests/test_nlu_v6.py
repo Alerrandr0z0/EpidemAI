@@ -394,3 +394,210 @@ def test_dados_etapa5_v6_integridade_mcd_probe_e_desconfundimento() -> None:
     )
     for cls in ("executar", "clarificar", "fora_escopo", "nao_respondível", "documental"):
         assert ascii_por_classe[cls] >= 25, f"poucos exemplos ASCII em {cls}: {ascii_por_classe}"
+
+
+def test_smoke_cpu_v6_ponta_a_ponta_e_empacotamento(tmp_path: Path) -> None:
+    import zipfile
+
+    import numpy as np
+    from transformers import AutoModel, AutoTokenizer
+
+    from epidemai.nlu.runtime_numpy import MotorNLUNumPy
+    from experiments.dataset_analitico.ciclo_nlu import ajustar_nlu
+    from experiments.dataset_analitico.treinar_nlu_cli import (
+        CAMPOS_CONFIG_OBRIGATORIOS,
+        CAMPOS_CONFIG_OPCIONAIS,
+    )
+    from experiments.nlu_caminho_b.avaliar_bench180_nlu import avaliar_benchmark_nlu
+    from experiments.nlu_caminho_b.avaliar_nlu_split import avaliar_split
+    from experiments.nlu_caminho_b.avaliar_ood_v5 import avaliar_ood_v5
+    from experiments.nlu_caminho_b.empacotar_etapa5 import empacotar_braco
+    from experiments.nlu_caminho_b.run_etapa5_colab import _exportar_fp16
+    from test_nlu_v5_1 import _criar_bert_micro, _exemplo_smoke
+
+    raiz = Path(__file__).resolve().parents[1]
+    cfg_real = json.loads((raiz / "experiments" / "nlu_caminho_b" / "config_cb_v6.json").read_text(encoding="utf-8"))
+    validar_config(cfg_real)
+    assert set(cfg_real.keys()) <= (CAMPOS_CONFIG_OBRIGATORIOS | CAMPOS_CONFIG_OPCIONAIS)
+    assert cfg_real["group_dro_eta"] == 0.0
+    assert cfg_real["amostragem_grupo_alpha"] == pytest.approx(0.85)
+    assert cfg_real["dfr_epocas"] == 3
+    assert cfg_real["mahalanobis_incluir_ascii"] is True
+    assert cfg_real["decodificacao_global_dag"] is True
+    assert cfg_real["modo_confianca_seletiva"] == "margem_dag"
+    assert all(c["margem_dependencia"] == 0.0 for c in cfg_real["candidatos_limiares"])
+    assert cfg_real["calibracao_seletiva"]["candidatos_max_comp"] == [4]
+    assert cfg_real["calibracao_seletiva"]["preservar_classes_seguras_baixa_confianca"] is True
+
+    torch.manual_seed(42)
+    modelo_dir = tmp_path / "modelo_micro_v6"
+    _criar_bert_micro(modelo_dir)
+
+    cfg_micro = {
+        **cfg_real,
+        "modelo": str(modelo_dir),
+        "revisao": "a" * 40,
+        "revisao_tokenizer": "a" * 40,
+        "epocas": 2,
+        "paciencia_epocas": 2,
+        "tamanho_lote": 2,
+        "amp": False,
+        "limite": 32,
+        "orcamento_tokens": 128,
+        "taxa": 1e-3,
+        "taxa_cabecas": 5e-3,
+        "dfr_epocas": 2,
+        "candidatos_limiares": [
+            {"bio": 0.01, "decisao": 0.01, "dependencia": 0.5, "margem_dependencia": 0.0},
+        ],
+        "calibracao_seletiva": {
+            "risco_maximo_indevidas": 1.0,
+            "candidatos_max_comp": [4],
+            "preservar_classes_seguras_baixa_confianca": True,
+            "acao_fallback": "clarificar",
+            "criterio_indevidas": "estrito",
+            "quantil_mahalanobis": 0.995,
+        },
+    }
+    cfg_micro_path = tmp_path / "config_micro_v6.json"
+    cfg_micro_path.write_text(json.dumps(cfg_micro), encoding="utf-8")
+
+    treino_raw = [
+        _exemplo_smoke("tr1", "quantos casos srag sp", "executar", "fam_exec"),
+        _exemplo_smoke("tr2", "quantos casos obitos hoje", "executar", "cf_dataref_rel_hoje"),
+        _exemplo_smoke("tr3", "defina gripe", "documental", "fam_doc"),
+        _exemplo_smoke("tr4", "qual receita xyz", "fora_escopo", "fam_fe"),
+        _exemplo_smoke("tr5", "quantos casos futuro", "nao_respondível", "fam_nr"),
+        _exemplo_smoke("tr6", "quantos casos", "clarificar", "fam_clar"),
+    ]
+    dev_ep_raw = [
+        _exemplo_smoke("ep1", "quantos casos srag", "executar", "fam_ep_exec"),
+        _exemplo_smoke("ep2", "defina srag", "documental", "fam_ep_doc"),
+        _exemplo_smoke("ep3", "qual receita gripe", "fora_escopo", "fam_ep_fe"),
+        _exemplo_smoke("ep4", "quantos obitos futuro", "nao_respondível", "fam_ep_nr"),
+    ]
+    dev_cal_raw = [
+        _exemplo_smoke("ca1", "quantos casos hoje sp", "executar", "cf_dataref_cal"),
+        _exemplo_smoke("ca2", "defina casos", "documental", "fam_cal_doc"),
+        _exemplo_smoke("ca3", "qual receita xyz", "fora_escopo", "fam_cal_fe"),
+        _exemplo_smoke("ca4", "casos futuro", "nao_respondível", "fam_cal_nr"),
+    ]
+
+    tokenizer = AutoTokenizer.from_pretrained(modelo_dir, local_files_only=True, use_fast=True)
+    encoder = AutoModel.from_pretrained(modelo_dir, local_files_only=True)
+    modelo = ModeloNLU(
+        encoder,
+        versao_contrato="2.0.0",
+        dimensao=encoder.config.hidden_size,
+        cabecas_v5=True,
+        cabecas_v6=True,
+        cabecas_v7=True,
+        usar_crf=True,
+        logit_norm_apenas_treino=False,
+    )
+
+    def _prep(rows: list[dict]) -> list[dict]:
+        out = []
+        for row in rows:
+            ex = montar_exemplo(
+                AnotacaoNLU.model_validate(row),
+                tokenizer,
+                limite=32,
+                orcamento_tokens=128,
+                data_referencia="2026-06-15",
+            )
+            ex["familia_id"] = row["familia_id"]
+            out.append(ex)
+        return out
+
+    trn_ex = _prep(treino_raw)
+    cal_ex = _prep(dev_cal_raw)
+    anexar_tokens_ascii_mahalanobis(trn_ex, tokenizer, limite=32, orcamento_tokens=128)
+    anexar_tokens_ascii_mahalanobis(cal_ex, tokenizer, limite=32, orcamento_tokens=128)
+
+    saida_ckpt = tmp_path / "ckpt_v6"
+    resumo = ajustar_nlu(
+        modelo,
+        trn_ex,
+        _prep(dev_ep_raw),
+        config=cfg_micro,
+        saida=saida_ckpt,
+        hashes={"manifesto_treino": "ht", "manifesto_dev": "he", "manifesto_dev_calibracao": "hc"},
+        dev_calibracao=cal_ex,
+    )
+    assert "melhor_epoca" in resumo
+
+    fp16_pt = tmp_path / "melhor_fp16.pt"
+    _exportar_fp16(saida_ckpt / "melhor.pt", fp16_pt)
+    recarregado = torch.load(fp16_pt, map_location="cpu", weights_only=True)
+    assert recarregado["politica_seletiva"]["max_componentes_aceitos"] == 4
+    assert recarregado["politica_seletiva"]["preservar_classes_seguras_baixa_confianca"] is True
+    assert recarregado["mahalanobis_ood"]["medias"].ndim == 2
+    assert recarregado["dfr"]["executado"] is True
+
+    # Paridade MotorNLUNumPy
+    modelo.eval()
+    estados = torch.randn((8, encoder.config.hidden_size), dtype=torch.float32)
+    spans = [(0, 3), (4, 8)]
+    with torch.no_grad():
+        out_pt, _ = modelo.prever_spans_e_embeddings(estados, spans)
+    heads_np = {
+        k: v.detach().cpu().numpy()
+        for k, v in modelo.state_dict().items()
+        if not k.startswith(("encoder.", "relacao_temporal."))
+    }
+    motor = MotorNLUNumPy(
+        infer_request=SimpleNamespace(infer=lambda x: {}),
+        tokenizer=SimpleNamespace(),
+        pesos_heads=heads_np,
+        id_inicio=2,
+        id_fim=3,
+        id_pad=0,
+        cabecas_v5=True,
+        cabecas_v6=True,
+        cabecas_v7=True,
+        usar_crf=True,
+        versao_contrato="2.0.0",
+    )
+    out_np, _ = motor.prever_spans_e_embeddings(estados.numpy(), spans)
+    assert np.allclose(out_np["decisoes"], out_pt["decisoes"].numpy(), atol=1e-4)
+    assert np.allclose(out_np["dependencias"], out_pt["dependencias"].numpy(), atol=1e-4)
+
+    split_path = tmp_path / "split.jsonl"
+    split_path.write_text("\n".join(json.dumps(x) for x in dev_ep_raw) + "\n", encoding="utf-8")
+    res_split = avaliar_split(fp16_pt, modelo_dir, cfg_micro_path, split_path, tamanho_lote=2, data_referencia_padrao="2026-06-15")
+    assert res_split["mahalanobis_ood"]["n"] == 4
+
+    bench_path = tmp_path / "bench.jsonl"
+    bench_rows = [
+        {"id": "b1", "estrato": "E1_catalogo", "decisao_nlu_caminho_b": "executar", "pergunta": "quantos casos srag sp"},
+        {"id": "b2", "estrato": "E4_fora_catalogo", "decisao_nlu_caminho_b": "fora_escopo", "pergunta": "qual receita xyz"},
+    ]
+    bench_path.write_text("\n".join(json.dumps(x) for x in bench_rows) + "\n", encoding="utf-8")
+    assert avaliar_benchmark_nlu(fp16_pt, modelo_dir, cfg_micro_path, bench_path, data_referencia="2026-06-15", tamanho_lote=2)["n"] == 2
+
+    ood_path = tmp_path / "ood.jsonl"
+    ood_rows = [
+        {"id": "o1", "estrato_ood": "in_domain", "pergunta": "quantos casos srag sp"},
+        {"id": "o2", "estrato_ood": "anomalia_entrada", "pergunta": "xyz xyz xyz"},
+    ]
+    ood_path.write_text("\n".join(json.dumps(x) for x in ood_rows) + "\n", encoding="utf-8")
+    assert avaliar_ood_v5(fp16_pt, modelo_dir, cfg_micro_path, ood_path, data_referencia="2026-06-15", tamanho_lote=2)["n"] == 2
+
+    dados_v6 = raiz / "experiments" / "nlu_caminho_b" / "dados_etapa5_v6"
+    if dados_v6.is_dir():
+        for braco in ("candidata", "controle"):
+            dest = tmp_path / f"pacote_v6_{braco}.zip"
+            info = empacotar_braco(
+                braco,
+                dest,
+                dados_dir=dados_v6,
+                config_path=raiz / "experiments" / "nlu_caminho_b" / "config_cb_v6.json",
+                versao="v6",
+            )
+            assert info["dados_subpasta"] == "dados_etapa5_v6"
+            assert info["bytes"] > 0
+            with zipfile.ZipFile(dest, "r") as zf:
+                nomes = set(zf.namelist())
+                assert "config_cb.json" in nomes
+                assert "experiments/nlu_caminho_b/dados_etapa5_v6/dev_transferencia_b.jsonl" in nomes
