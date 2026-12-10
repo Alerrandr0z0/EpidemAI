@@ -1,4 +1,4 @@
-# EpidemAI — stack do serviço de RAG.
+# EpidemAI — stack do serviço de RAG e NLU.
 #
 # Autocontido de propósito: este compose NÃO inclui o SRAGBack nem o
 # SRAGFront. Os três conversam por HTTP e nada mais. Um compose
@@ -7,32 +7,59 @@
 #
 #   docker compose up -d
 #
-# Os pesos do modelo (3,5 GB) e o índice (data/epidemai.db) entram por
-# volume a partir do host: são estado, não artefato de build.
+# Os pesos do LLM (Qwen3.5-0.8B-Q4_K_M.gguf em ~/.local/share/epidemai/models),
+# os encoders OpenVINO INT8 (data/models/) e o índice (data/epidemai.db) entram
+# por volume a partir do host: são estado, não artefato de build.
 
 services:
   llm:
-    build:
-      context: .
-      target: llm
-    image: epidemai-llm:0.2.0
+    image: ghcr.io/ggml-org/llama.cpp:server
     container_name: epidemai-llm
     restart: unless-stopped
     ports:
-      # Exposto para o host porque o SRAGBack roda fora do Docker e o
-      # doctor.sh sonda :8081. Não é o caminho do RAG — esse vai pelo
-      # nome do serviço na rede interna.
+      # Exposto no loopback do host para depuração e doctor.sh (:8081).
+      # Dentro da stack o serviço `api` fala pelo DNS interno (`http://llm:8081/v1`).
       - "127.0.0.1:8081:8081"
     volumes:
-      - ~/.litert-lm:/root/.litert-lm
-      # o meta log (§62.25) persiste no host, igual ao do api
-      - ./data:/srv/data
-    # 4 threads, como llm/config.json. A máquina tem 12 lógicos; deixar o
-    # runtime discovering tudo dá THREADPOISONING (medido em §22).
+      - ${EPIDEMAI_MODELS_DIR:-~/.local/share/epidemai/models}:/models:ro
+    command:
+      - -m
+      - /models/${EPIDEMAI_LLM_MODEL:-Qwen3.5-0.8B-Q4_K_M.gguf}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8081"
+      - --device
+      - none
+      - -ngl
+      - "0"
+      - --no-ui
+      - -c
+      - "5120"
+      - -b
+      - "512"
+      - -ub
+      - "128"
+      - -t
+      - "4"
+      - -tb
+      - "8"
+      - -np
+      - "1"
+      - --reasoning-budget
+      - "0"
+      - --cache-ram
+      - "0"
+      - --ctx-checkpoints
+      - "2"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    # 4 CPUs físicas (i5-12450H): evita thread poisoning medido em CPU híbrida.
     cpus: "4.0"
-    # O llm precisa estar na MESMA rede do api: serviços sem `networks` ficam
-    # na default do compose, e o api declara `rag` — ficariam em redes
-    # distintas e o /status live ia reportar llm_disponivel=false.
     networks:
       - rag
 
@@ -59,48 +86,36 @@ services:
     image: epidemai-api:0.2.0
     container_name: epidemai-api
     restart: unless-stopped
-    # Publicado no loopback do host: o SRAGBack roda FORA do Docker e chega
-    # pelo host. Sem esta linha o container fica inalcançável (o doctor.sh
-    # sonda :8002 e falharia). O bind em 127.0.0.1 mantém o serviço interno —
-    # ele não tem autenticação, então não deve escutar na rede.
+    # Publicado no loopback do host (sem autenticação: nunca expor em 0.0.0.0).
     ports:
       - "127.0.0.1:8002:8002"
-    # O serviço é interno: não tem autenticação e escuta em 0.0.0.0 dentro
-    # do container. Quem fala com ele é o SRAGBack. Não publique em 0.0.0.0
-    # achando que o bind é o controle de acesso.
     depends_on:
       llm:
         condition: service_healthy
     environment:
       EPIDEMAI_LLM_URL: http://llm:8081/v1
+      EPIDEMAI_LLM_MODEL: ${EPIDEMAI_LLM_MODEL:-Qwen3.5-0.8B-Q4_K_M.gguf}
       EPIDEMAI_INDEX: /srv/data/epidemai.db
       EPIDEMAI_DOCS: /srv/docs
       EPIDEMAI_CACHE: /srv/data/cache
       EPIDEMAI_EMBEDDING: hotchpotch/bekko-embedding-v1-a25m
-      # mMiniLM-L6-v2-PT-v2 (Unicamp) no lugar do mMiniLM multilíngue:
-      # mesmo @3/@5 e 2,6x mais barato por par (34,1 vs 87,5 ms medidos no
-      # corpus, PENDENCIAS §49). A janela 512 é a real do modelo — o
-      # tokenizer declara 514 e o XLM-R quebra além (§48.4).
+      EPIDEMAI_EMBEDDING_OPENVINO_DIR: ${EPIDEMAI_EMBEDDING_OPENVINO_DIR:-/srv/data/models/bekko-ov-trim64k-int8}
       EPIDEMAI_CROSS_ENCODER: unicamp-dl/mMiniLM-L6-v2-pt-v2
+      EPIDEMAI_OPENVINO_MODEL: ${EPIDEMAI_OPENVINO_MODEL:-/srv/data/models/mMiniLM-L6-v2-pt-v2-ov-trim64k-int8}
+      EPIDEMAI_RERANK_ENGINE: ${EPIDEMAI_RERANK_ENGINE:-openvino}
       EPIDEMAI_RERANK_MAXLEN: "512"
-      # BM25 real + denso fundidos por RRF: +0,1 ms, cobertura de pool
-      # 17/19 -> 18/19 e @10 de 89,5 para 94,7 (§48/§49).
       EPIDEMAI_FUSAO: rrf
-      # medidos (§62.24 e §62.28): 4 threads do torch no rerank (−32%) e
-      # warmup no boot (−18,5 s no 1º request). O default já é esse, mas
-      # explícito para o compose não depender de default silencioso.
       EPIDEMAI_TORCH_THREADS: "4"
       EPIDEMAI_WARMUP: "1"
-      # Deepsearch (§78): dentro do stack o SearXNG é o serviço `searxng`
-      # (rede rag). No host o default do config já aponta para a mesma
-      # instância publicada em 127.0.0.1:8888.
       EPIDEMAI_SEARXNG: http://searxng:8080
       EPIDEMAI_NLU_ATIVO: ${EPIDEMAI_NLU_ATIVO:-false}
       EPIDEMAI_NLU_MULTI_ATIVO: ${EPIDEMAI_NLU_MULTI_ATIVO:-false}
       EPIDEMAI_CONSULTA_AUTO_CONFIRMAR: ${EPIDEMAI_CONSULTA_AUTO_CONFIRMAR:-false}
       EPIDEMAI_PLANEJADOR_MODO: ${EPIDEMAI_PLANEJADOR_MODO:-llm}
-      EPIDEMAI_NLU_CHECKPOINT: ${EPIDEMAI_NLU_CHECKPOINT:-/srv/data/models/nlu-v6/melhor_fp16.pt}
-      EPIDEMAI_NLU_CONFIG: ${EPIDEMAI_NLU_CONFIG:-}
+      EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML: ${EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML:-/srv/data/models/gliner2-ov-int8/gliner2_encoder_int8.xml}
+      EPIDEMAI_NLU_CHECKPOINT: ${EPIDEMAI_NLU_CHECKPOINT:-/srv/data/models/nlu-caminho-b-v6/melhor_fp16.pt}
+      EPIDEMAI_NLU_OPENVINO_XML: ${EPIDEMAI_NLU_OPENVINO_XML:-/srv/data/models/nlu-caminho-b-v6/openvino_int8/norberto_encoder_int8.xml}
+      EPIDEMAI_NLU_CONFIG: ${EPIDEMAI_NLU_CONFIG:-/srv/data/models/nlu-caminho-b-v6/config_treino.json}
       EPIDEMAI_NLU_SHA256: ${EPIDEMAI_NLU_SHA256:-}
       EPIDEMAI_NLU_BASE: ${EPIDEMAI_NLU_BASE:-Itau-Unibanco/NorBERTo-base}
       EPIDEMAI_NLU_REVISAO: ${EPIDEMAI_NLU_REVISAO:-db73446f89c96044863ea05a39f680524b84bccb}
@@ -109,13 +124,9 @@ services:
     volumes:
       # Código em desenvolvimento montado direto no container
       - ./src:/srv/src
-      # rw, não :ro. O índice é aberto em mode=ro pelo Retriever, mas o
-      # CACHE DE EMBEDDINGS é escrito em data/cache. Com :ro o primeiro
-      # /perguntar sem cache quebrava no np.save após 4 min de encode.
+      # rw, não :ro: cache de embeddings e logs de metadados são gravados em /srv/data.
       - ./data:/srv/data
-      # Sem isto o container baixa bekko e o reranker PT-v2 do HuggingFace no primeiro
-      # request (medido: 181 s de /buscar, quase tudo download, não cálculo).
-      # Com o cache do host montado, os modelos já estão lá.
+      # Cache do HuggingFace do host para evitar downloads no boot/fallback.
       - ~/.cache/huggingface:/root/.cache/huggingface
     networks:
       - rag
@@ -125,6 +136,4 @@ networks:
     driver: bridge
     # O SRAG em container (repo vizinho) alcança o epidemai-api pelo DNS
     # interno: `make rag` do SRAGBack conecta este container à rede
-    # sragback_srag_network em runtime (docker network connect). Nenhuma porta
-    # extra é exposta por isso — a resolução é container a container, atrás da
-    # publicação em loopback do host, que continua sendo o acesso do doctor.
+    # sragback_srag_network em runtime (docker network connect).
