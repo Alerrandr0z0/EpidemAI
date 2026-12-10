@@ -1,8 +1,12 @@
 """Testes unitários e de integração da evolução definitiva v7.0 (SupCon, AFR, Mahalanobis multi-subcentroide e CDA)."""
 from __future__ import annotations
 
+from collections import Counter
+import json
 import math
+from pathlib import Path
 from types import SimpleNamespace
+import unicodedata
 
 import pytest
 import torch
@@ -185,3 +189,75 @@ def test_mahalanobis_multi_subcentroide_e_afr_automatico() -> None:
         validar_config({**cfg_base, "supcon_temperatura": 0.0})
     with pytest.raises(ValueError, match="mahalanobis_subcentroides"):
         validar_config({**cfg_base, "mahalanobis_subcentroides": {"fora_escopo": 0}})
+
+
+def test_dados_etapa5_v7_integridade_mcd_probe_e_cda() -> None:
+    dados_dir = Path(__file__).resolve().parents[1] / "experiments" / "nlu_caminho_b" / "dados_etapa5_v7"
+    if not dados_dir.is_dir():
+        pytest.skip("dados_etapa5_v7 ausente")
+
+    rel = json.loads((dados_dir / "relatorio_generalizacao_v7.json").read_text(encoding="utf-8"))
+    assert rel["versao"] == "v7"
+    assert rel["tamanhos"]["base_v7_preservada"] >= 3700
+    assert rel["tamanhos"]["base_v7_conflitos_e2_removidos"] >= 10
+    assert float(rel["probe_adicionais_vs_dev_b_sem_cf"]["acc_dev_pct"]) <= 62.0
+
+    for nome in ("dev_b_vs_treino", "dev_b_vs_dev_calibracao", "dev_b_vs_dev_epoca"):
+        mcd = rel["mcd_disjuncao"][nome]
+        assert mcd["exQ"] == 0
+        assert mcd["exC"] == 0
+        assert mcd["exEsqC"] == 0
+        assert mcd["seqC_ge_limiar"] == 0
+    assert all(v == 0 for v in rel["mcd_disjuncao"]["colisoes_externas_abertas"].values())
+
+    for split_nome, esperado_min in (
+        ("treino_caminho_b.jsonl", 60),
+        ("dev_epoca.jsonl", 6),
+        ("dev_calibracao.jsonl", 8),
+        ("dev_transferencia_b.jsonl", 10),
+    ):
+        linhas = [
+            json.loads(ln)
+            for ln in (dados_dir / split_nome).read_text(encoding="utf-8").splitlines()
+            if ln.strip()
+        ]
+        cf_fams = Counter(x["familia_id"] for x in linhas if "cf_dataref_" in x["familia_id"])
+        assert len(cf_fams) == 9, f"{split_nome}: esperado 9 celulas CF, obtido {len(cf_fams)}"
+        assert min(cf_fams.values()) >= esperado_min, f"{split_nome}: {cf_fams}"
+
+    treino_rows = [
+        json.loads(ln)
+        for ln in (dados_dir / "treino_caminho_b.jsonl").read_text(encoding="utf-8").splitlines()
+        if ln.strip()
+    ]
+    fams = Counter(r["familia_id"] for r in treino_rows)
+    assert fams["v7_cda_prop_exec"] == 90
+    assert fams["v7_cda_prop_clar"] == 90
+    assert fams["v7_cda_prop_nr_com_per"] + fams["v7_cda_prop_nr_sem_per"] == 90
+    assert fams["v7_cda_var_exec"] == 90
+    assert fams["v7_cda_var_clar"] == 90
+    assert fams["v7_cda_var_nr_com_per"] + fams["v7_cda_var_nr_sem_per"] == 90
+    assert fams["v7_cda_2c_heranca_exec"] + fams["v7_cda_3c_heranca_exec"] == 140
+    assert fams["v7_cda_2c_heranca_nr"] + fams["v7_cda_3c_heranca_nr"] == 140
+    assert fams["v7_e2_agreg_exec"] == 60 and fams["v7_e2_agreg_clar"] == 60
+    assert fams["v7_e2_ativos_exec"] == 60
+    assert fams["v7_pii_ascii_exec"] == 40 and fams["v7_pii_ascii_nr"] == 40
+    assert fams["v7_cda_dom_doc"] == 120 and fams["v7_cda_dom_fe"] == 120
+
+    termos_proibidos = (
+        "troponina", "dimero", "carga viral", "copias/ml", "turistas",
+        "ambulantes", "entregadores", "passageiros em transito",
+    )
+    sinteticos = [r for r in treino_rows if r["id"].startswith("cb_trn_v7_")]
+    for r in sinteticos:
+        txt_ascii = unicodedata.normalize("NFKD", r["entrada"]["pergunta"]).encode("ascii", "ignore").decode("ascii").lower()
+        for termo in termos_proibidos:
+            assert termo not in txt_ascii, f"Contaminação de holdout_150 ({termo}) em {r['id']}"
+
+    ascii_por_classe = Counter(
+        r["componentes"][0]["decisao"]
+        for r in sinteticos
+        if len(r["componentes"]) == 1 and r["entrada"]["pergunta"].isascii()
+    )
+    for cls in ("executar", "clarificar", "fora_escopo", "nao_respondível", "documental"):
+        assert ascii_por_classe[cls] >= 25, f"poucos exemplos ASCII em {cls}: {ascii_por_classe}"
