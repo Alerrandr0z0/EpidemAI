@@ -44,12 +44,58 @@ def _envelope_direto(resposta: str, rota: str, motivo: str) -> dict[str, Any]:
     return criar_envelope_resposta(resposta, selo="SEM_RESPOSTA", rota=rota, motivo=motivo)
 
 
+_PREFIXOS_BOILERPLATE_HIST = (
+    "proposta de consulta.",
+    "confirmar consulta",
+)
+_MARCADORES_CORTE_HIST = (
+    "\nrestrições fixas do provedor:",
+    "\nrestricoes fixas do provedor:",
+    "\nparâmetros desta consulta:",
+    "\nparametros desta consulta:",
+    "\nfonte:",
+)
+_MAX_TURNS_HIST_NLU = 4
+_MAX_CHARS_ITEM_HIST_NLU = 160
+_MAX_CHARS_TOTAL_HIST_NLU = 360
+
+
+def _limpar_item_historico_nlu(conteudo: str) -> str:
+    txt = conteudo.strip()
+    if not txt:
+        return ""
+    low = txt.lower()
+    if any(low.startswith(pref) for pref in _PREFIXOS_BOILERPLATE_HIST):
+        return ""
+    for marcador in _MARCADORES_CORTE_HIST:
+        pos = low.find(marcador)
+        if pos != -1:
+            txt = txt[:pos].strip()
+            low = txt.lower()
+    txt = " ".join(txt.split())
+    if len(txt) > _MAX_CHARS_ITEM_HIST_NLU:
+        txt = txt[: _MAX_CHARS_ITEM_HIST_NLU - 1].rstrip() + "…"
+    return txt
+
+
 def _historico_texto(historico: list[dict[str, Any]]) -> list[str]:
-    return [
-        str(m["content"]).strip()
-        for m in historico
-        if isinstance(m, dict) and str(m.get("content", "")).strip()
-    ]
+    """Higieniza e limita o histórico para nunca estourar o orçamento de tokens do NLU."""
+    limpos: list[str] = []
+    for m in historico:
+        if not isinstance(m, dict):
+            continue
+        item = _limpar_item_historico_nlu(str(m.get("content", "")))
+        if item:
+            limpos.append(item)
+    selecionados: list[str] = []
+    acum = 0
+    for item in reversed(limpos[-_MAX_TURNS_HIST_NLU:]):
+        if selecionados and acum + len(item) > _MAX_CHARS_TOTAL_HIST_NLU:
+            break
+        selecionados.append(item)
+        acum += len(item)
+    selecionados.reverse()
+    return selecionados
 
 
 def _telemetria(

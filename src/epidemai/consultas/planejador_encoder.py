@@ -41,6 +41,14 @@ def _texto_operacao(op: Operacao) -> str:
     return f"{op.rotulo}. {op.descricao} {recorte_pos} Parâmetros: {params}."
 
 
+def _codificar_com_prompt(modelo: Any, textos: list[str], *, prompt_name: str) -> Any:
+    """Usa prompt assimétrico quando o embedder suporta (ex.: Colibri), com fallback seguro."""
+    try:
+        return modelo.encode(textos, normalize_embeddings=True, prompt_name=prompt_name)
+    except TypeError:
+        return modelo.encode(textos, normalize_embeddings=True)
+
+
 class _PareadorBekkoLazy:
     def __init__(
         self,
@@ -70,10 +78,16 @@ class _PareadorBekkoLazy:
             "|".join(f"{o.id}:{txt}" for o, txt in zip(catalogo.operacoes, textos, strict=True)).encode("utf-8")
         ).hexdigest()
         if chave not in self._cache:
-            embs = np.asarray(self._modelo.encode(textos, normalize_embeddings=True), dtype=np.float32)
+            embs = np.asarray(
+                _codificar_com_prompt(self._modelo, textos, prompt_name="document"),
+                dtype=np.float32,
+            )
             self._cache[chave] = (list(catalogo.operacoes), embs)
         ops, op_embs = self._cache[chave]
-        q_emb = np.asarray(self._modelo.encode([pergunta], normalize_embeddings=True), dtype=np.float32)
+        q_emb = np.asarray(
+            _codificar_com_prompt(self._modelo, [pergunta], prompt_name="query"),
+            dtype=np.float32,
+        )
         scores = (op_embs @ q_emb[0]).tolist()
         tem_ano = bool(re.search(r"\b(?:19\d{2}|20[0-3]\d)\b", pergunta))
         p_norm = pergunta.lower()

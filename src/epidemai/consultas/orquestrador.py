@@ -56,9 +56,11 @@ def _qualidade(op: Operacao, qualidade: dict[str, Any]) -> str:
         elif chave not in qualidade:
             partes.append(f"{rotulo} não informado na resposta")
         else:
-            partes.append(f"{rotulo} informado pela fonte: {html.escape(_json(qualidade[chave]))}")
+            partes.append(
+                f"{rotulo} informado pela fonte: {html.escape(_json(qualidade[chave]), quote=False)}"
+            )
     if "avisos" in qualidade:
-        partes.append("Avisos da fonte: " + html.escape(_json(qualidade["avisos"])))
+        partes.append("Avisos da fonte: " + html.escape(_json(qualidade["avisos"]), quote=False))
     return "; ".join(partes)
 
 
@@ -216,7 +218,7 @@ class ServicoConsultas:
             f"Proposta de consulta. Fonte: {op.fonte}.\n"
             f"Operação: {op.id} — {op.descricao}.\n"
             f"Restrições fixas do provedor: {op.recorte_publico};\n"
-            f"Parâmetros desta consulta: {html.escape(_json(plano.argumentos))};\n"
+            f"Parâmetros desta consulta: {html.escape(_json(plano.argumentos), quote=False)};\n"
             "Outros filtros mencionados na pergunta NÃO foram validados; "
             "confirme somente se o escopo mostrado corresponde ao pedido."
         )
@@ -303,7 +305,7 @@ class ServicoConsultas:
             texto = (
                 f"{op.rotulo}: **{resultado['valor']} {op.unidade}**.\n"
                 f"Restrições fixas do provedor: {op.recorte_publico}\n"
-                f"Parâmetros desta consulta: {html.escape(_json(argumentos))}.\n"
+                f"Parâmetros desta consulta: {html.escape(_json(argumentos), quote=False)}.\n"
                 f"Fonte: {op.fonte}.\n{aviso}."
             )
             resposta = _envelope(texto, "DADO_PARCIAL", "CONSULTAR", "consulta_confirmada",

@@ -36,8 +36,19 @@ _ROTULOS_PARAMETRO_PT: dict[str, str] = {
 
 _RE_METRICA_DERIVADA = re.compile(
     r"\b(taxa|letalidade|incid[êe]ncia|mortalidade|m[ée]dia|mediana|percentual|"
-    r"propor[çc][ãa]o|excesso|ranking|s[ée]rie\s+(?:anual|mensal|temporal)|"
-    r"compar(?:e|ar|a[çc][ãa]o)|diferen[çc]a\s+entre)\b",
+    r"percentag\w*|porcentag\w*|propor[çc][ãa]o|excesso|ranking|"
+    r"s[ée]rie\s+(?:anual|mensal|semanal|temporal)|"
+    r"tend[êe]ncia|canal\s+end[êe]mico|"
+    r"evolu[çc][ãa]o\s+(?:semanal|mensal|anual|temporal)|"
+    r"compar(?:e|ar|a[çc][ãa]o)|diferen[çc]a\s+entre|versus|vs\.?|"
+    r"distribui[çc][ãa]o|pareto|"
+    r"quais\s+(?:os|as)\s+\d+|top\s+\d+|"
+    r"(?:mais|menos)\s+(?:casos|notifica[çc][õo]es|[óo]bitos|mortes|interna[çc][õo]es|afetad[oa]s?|registrad[oa]s?)|"
+    r"(?:mais\s+)?predominante\w*|(?:mais\s+)?frequente\w*|"
+    r"(?:maior|menor)\s+(?:n[úu]mero|quantidade|volume|concentra[çc][ãa]o)|"
+    r"por\s+(?:bairro|bairros|v[íi]rus|agente|agentes|sexo|faixa\s+et[áa]ria|idade|"
+    r"ano|anos|m[êe]s|meses|semana|semanas|unidade|unidades|comorbidade|comorbidades|"
+    r"zona|ra[çc]a|escolaridade|ocupa[çc][ãa]o))\b",
     flags=re.IGNORECASE,
 )
 
