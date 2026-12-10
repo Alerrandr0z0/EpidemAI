@@ -7,12 +7,15 @@ import math
 import os
 import platform
 import random
+import re
 import sys
 import time
+import unicodedata
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import torch
+from torch.nn import functional as F
 
 from .avaliacao_nlu_unificado import (
     _associar_tolerante,
@@ -32,7 +35,203 @@ from epidemai.nlu.decodificacao_nlu import (
 )
 from epidemai.nlu.contrato_nlu_unificado import decisoes_para_versao
 from epidemai.nlu.inferencia_nlu import inferir_preparado
-from .treino_nlu import _grupo_dro_macro, calibrar_limiares, perda_multitarefa, treinar_epoca_nlu
+from .treino_nlu import (
+    _grupo_dro_macro,
+    calibrar_limiares,
+    construir_epoca_estratificada,
+    perda_multitarefa,
+    treinar_epoca_nlu,
+)
+
+_RE_DFR_PERIODO = re.compile(
+    r"\b(?:19|20)\d{2}\b|\b(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|"
+    r"setembro|outubro|novembro|dezembro|hoje|ontem|amanha|ano|mes|trimestre|semestre|"
+    r"ultima\s+semana|ultimo\s+mes|este\s+ano|esse\s+ano)\b|\bse\s*\d{1,2}\b|\d{1,2}/\d{1,2}",
+    re.IGNORECASE,
+)
+_RE_DFR_LOCAL = re.compile(
+    r"\b(?:acre|alagoas|amapa|amazonas|bahia|ceara|distrito\s+federal|espirito\s+santo|"
+    r"goias|maranhao|mato\s+grosso|minas\s+gerais|para|paraiba|parana|pernambuco|piaui|"
+    r"rio\s+de\s+janeiro|rio\s+grande|rondonia|roraima|santa\s+catarina|sao\s+paulo|"
+    r"sergipe|tocantins|municipio|estado|capital|cidade|regiao|pais|brasil|"
+    r"ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)\b"
+    r"|[a-z]/[A-Z]{2}\b",
+    re.IGNORECASE,
+)
+
+
+def _celula_confundimento_span(texto: str, eh_multi: bool) -> tuple[bool, bool, bool, bool]:
+    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
+    tem_acento = sem_acento != texto
+    tem_periodo = bool(_RE_DFR_PERIODO.search(sem_acento))
+    tem_local = bool(_RE_DFR_LOCAL.search(sem_acento))
+    return (tem_periodo, tem_local, tem_acento, eh_multi)
+
+
+def _extrair_features_dfr(
+    modelo,
+    treino: list[dict],
+    *,
+    tamanho_lote: int = 32,
+) -> tuple[torch.Tensor, torch.Tensor, list[tuple[bool, bool, bool, bool]]] | None:
+    validos = [
+        ex
+        for ex in treino
+        if ex.get("spans") and isinstance(ex.get("tokens"), dict) and "input_ids" in ex["tokens"] and not ex["tokens"].get("excesso")
+    ]
+    if not validos:
+        return None
+    modo = modelo.training
+    modelo.eval()
+    dispositivo = _dispositivo_modelo(modelo)
+    feats: list[torch.Tensor] = []
+    alvos: list[torch.Tensor] = []
+    celulas: list[tuple[bool, bool, bool, bool]] = []
+    try:
+        with torch.no_grad():
+            for pos in range(0, len(validos), max(1, tamanho_lote)):
+                lote = validos[pos : pos + max(1, tamanho_lote)]
+                if hasattr(modelo, "codificar_lote_tokens"):
+                    tensores = [
+                        {k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                        for ex in lote
+                    ]
+                    codificados = modelo.codificar_lote_tokens(tensores)
+                else:
+                    codificados = [
+                        modelo.codificar_tokens(
+                            **{k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                        )
+                        for ex in lote
+                    ]
+                for ex, (estados, _) in zip(lote, codificados, strict=True):
+                    reunidos = modelo._representar_spans(estados, ex["spans"]).detach().float().cpu()
+                    y = ex["alvos"]["decisoes"].detach().long().cpu()
+                    if reunidos.shape[0] != y.shape[0]:
+                        continue
+                    ouro = ex.get("ouro")
+                    comps = sorted(ouro.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim)) if ouro is not None else []
+                    eh_multi = len(ex["spans"]) > 1
+                    for idx_s in range(reunidos.shape[0]):
+                        yi = int(y[idx_s].item())
+                        if yi < 0:
+                            continue
+                        txt = comps[idx_s].trecho.texto if idx_s < len(comps) else (ouro.entrada.pergunta if ouro else "")
+                        feats.append(reunidos[idx_s])
+                        alvos.append(y[idx_s])
+                        celulas.append(_celula_confundimento_span(txt, eh_multi))
+    finally:
+        modelo.train(modo)
+    if not feats:
+        return None
+    return torch.stack(feats, dim=0), torch.stack(alvos, dim=0), celulas
+
+
+def _pesos_desconfundidos_intra_classe(
+    alvos: torch.Tensor,
+    celulas: list[tuple[bool, bool, bool, bool]],
+) -> torch.Tensor:
+    contagens: dict[int, dict[tuple[bool, bool, bool, bool], int]] = {}
+    totais_cls: dict[int, int] = {}
+    for y_t, cel in zip(alvos.tolist(), celulas, strict=True):
+        y_i = int(y_t)
+        contagens.setdefault(y_i, {})
+        contagens[y_i][cel] = contagens[y_i].get(cel, 0) + 1
+        totais_cls[y_i] = totais_cls.get(y_i, 0) + 1
+    brutos = []
+    for y_t, cel in zip(alvos.tolist(), celulas, strict=True):
+        y_i = int(y_t)
+        n_cls = totais_cls[y_i]
+        n_cels = len(contagens[y_i])
+        n_cel = contagens[y_i][cel]
+        alvo_cel = n_cls / max(1, n_cels)
+        brutos.append(min(6.0, max(0.25, (alvo_cel / max(1, n_cel)) ** 0.75)))
+    soma_bruta_cls: dict[int, float] = {}
+    for y_t, w in zip(alvos.tolist(), brutos, strict=True):
+        soma_bruta_cls[int(y_t)] = soma_bruta_cls.get(int(y_t), 0.0) + w
+    normalizados = [
+        w * (totais_cls[int(y_t)] / max(1e-8, soma_bruta_cls[int(y_t)]))
+        for y_t, w in zip(alvos.tolist(), brutos, strict=True)
+    ]
+    return torch.tensor(normalizados, dtype=torch.float32)
+
+
+def _reponderar_ultima_camada_dfr(
+    modelo,
+    treino: list[dict],
+    *,
+    dev_alvo: list[dict],
+    limiar_ref: LimiaresNLU,
+    kwargs_dev: dict,
+    epocas: int = 3,
+    l2: float = 0.2,
+    tamanho_lote: int = 32,
+    semente: int = 0,
+) -> dict:
+    """Repondera ``modelo.decisao`` via DFR intra-classe com gate estrito de não-regressão."""
+    if epocas <= 0 or not dev_alvo:
+        return {"executado": False, "aceito": False, "motivo": "desabilitado"}
+    extraido = _extrair_features_dfr(modelo, treino, tamanho_lote=tamanho_lote)
+    if extraido is None:
+        return {"executado": False, "aceito": False, "motivo": "sem_spans"}
+    feats, alvos, celulas = extraido
+    pesos = _pesos_desconfundidos_intra_classe(alvos, celulas)
+
+    cod_alvo = _pre_codificar_desenvolvimento(modelo, dev_alvo, tamanho_lote=tamanho_lote)
+    erm_m = _avaliar_desenvolvimento_impl(modelo, dev_alvo, limiar_ref, codificados=cod_alvo, **kwargs_dev)
+    chave_erm = (
+        -int(erm_m["execucoes_indevidas"]),
+        int(erm_m["cadeia_exata"]["acertos"]),
+        -round(float(erm_m["loss"]), 6),
+    )
+
+    w0_orig = modelo.decisao.weight.detach().clone()
+    b0_orig = modelo.decisao.bias.detach().clone()
+    w0 = w0_orig.float().cpu()
+    b0 = b0_orig.float().cpu()
+
+    torch.manual_seed(int(semente))
+    w = torch.nn.Parameter(w0.clone())
+    b = torch.nn.Parameter(b0.clone())
+    opt = torch.optim.AdamW([w, b], lr=2e-3, weight_decay=0.0)
+    passos = max(10, int(epocas) * 15)
+    soma_pesos = pesos.sum().clamp(min=1e-8)
+    for _ in range(passos):
+        opt.zero_grad(set_to_none=True)
+        logits = feats @ w.T + b
+        perda_ce = (F.cross_entropy(logits, alvos, reduction="none") * pesos).sum() / soma_pesos
+        penal_l2 = 0.5 * float(l2) * (torch.sum((w - w0) ** 2) + torch.sum((b - b0) ** 2))
+        perda = perda_ce + penal_l2
+        perda.backward()
+        opt.step()
+
+    with torch.no_grad():
+        modelo.decisao.weight.copy_(w.to(device=w0_orig.device, dtype=w0_orig.dtype))
+        modelo.decisao.bias.copy_(b.to(device=b0_orig.device, dtype=b0_orig.dtype))
+
+    dfr_m = _avaliar_desenvolvimento_impl(modelo, dev_alvo, limiar_ref, codificados=cod_alvo, **kwargs_dev)
+    chave_dfr = (
+        -int(dfr_m["execucoes_indevidas"]),
+        int(dfr_m["cadeia_exata"]["acertos"]),
+        -round(float(dfr_m["loss"]), 6),
+    )
+    aceito = chave_dfr > chave_erm
+    if not aceito:
+        with torch.no_grad():
+            modelo.decisao.weight.copy_(w0_orig)
+            modelo.decisao.bias.copy_(b0_orig)
+
+    return {
+        "executado": True,
+        "aceito": bool(aceito),
+        "n_spans": int(feats.shape[0]),
+        "erm_cadeia": int(erm_m["cadeia_exata"]["acertos"]),
+        "dfr_cadeia": int(dfr_m["cadeia_exata"]["acertos"]),
+        "erm_indevidas": int(erm_m["execucoes_indevidas"]),
+        "dfr_indevidas": int(dfr_m["execucoes_indevidas"]),
+        "erm_loss": round(float(erm_m["loss"]), 6),
+        "dfr_loss": round(float(dfr_m["loss"]), 6),
+    }
 
 
 def _contar_desbloqueios_indevidos(anotacao, previsto) -> int:
@@ -780,12 +979,25 @@ def _ajustar_mahalanobis_ood(
     *,
     shrinkage: float = 0.05,
     tamanho_lote: int = 32,
+    incluir_ascii: bool = False,
 ) -> dict[str, torch.Tensor] | None:
     """Ajusta estatísticas Mahalanobis de covariância compartilhada nos embeddings médios da pergunta."""
     if not hasattr(modelo, "codificar_tokens"):
         return None
-    validos = [ex for ex in treino if isinstance(ex.get("tokens"), dict) and "input_ids" in ex["tokens"]]
-    if len(validos) < 4:
+    amostras: list[tuple[str, dict]] = []
+    for ex in treino:
+        tok = ex.get("tokens")
+        if not isinstance(tok, dict) or "input_ids" not in tok or tok.get("excesso"):
+            continue
+        ouro = ex.get("ouro")
+        comps = ouro.componentes if ouro is not None else []
+        rotulo = comps[0].decisao if len(comps) == 1 else "multi"
+        amostras.append((rotulo, tok))
+        if incluir_ascii:
+            tok_ascii = ex.get("tokens_ascii")
+            if isinstance(tok_ascii, dict) and "input_ids" in tok_ascii and not tok_ascii.get("excesso"):
+                amostras.append((rotulo, tok_ascii))
+    if len(amostras) < 4:
         return None
     modo = modelo.training
     modelo.eval()
@@ -793,28 +1005,25 @@ def _ajustar_mahalanobis_ood(
     por_classe: dict[str, list[torch.Tensor]] = {}
     try:
         with torch.no_grad():
-            for pos in range(0, len(validos), max(1, tamanho_lote)):
-                lote = validos[pos : pos + max(1, tamanho_lote)]
+            for pos in range(0, len(amostras), max(1, tamanho_lote)):
+                lote = amostras[pos : pos + max(1, tamanho_lote)]
                 if hasattr(modelo, "codificar_lote_tokens"):
                     tensores = [
-                        {k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
-                        for ex in lote
+                        {k: tok[k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                        for _, tok in lote
                     ]
                     codificados = modelo.codificar_lote_tokens(tensores)
                 else:
                     codificados = [
                         modelo.codificar_tokens(
-                            **{k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
+                            **{k: tok[k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
                         )
-                        for ex in lote
+                        for _, tok in lote
                     ]
-                for ex, (estados, _) in zip(lote, codificados, strict=True):
-                    emb_np = extrair_embedding_pergunta(estados, ex["tokens"])
+                for (rotulo, tok), (estados, _) in zip(lote, codificados, strict=True):
+                    emb_np = extrair_embedding_pergunta(estados, tok)
                     if emb_np is None:
                         continue
-                    ouro = ex.get("ouro")
-                    comps = ouro.componentes if ouro is not None else []
-                    rotulo = comps[0].decisao if len(comps) == 1 else "multi"
                     por_classe.setdefault(rotulo, []).append(torch.from_numpy(emb_np).double())
     finally:
         modelo.train(modo)
@@ -984,9 +1193,11 @@ def ajustar_nlu(
     for epoca in range(epoca_inicial, total_epocas + 1):
         _verificar_prazo(prazo_monotonic, f"epoca_{epoca}")
         t_epoca = time.monotonic()
-        exemplos_epoca = list(treino)
-        if len(exemplos_epoca) > 1:
-            random.Random(int(config.get("semente", 0)) + epoca).shuffle(exemplos_epoca)
+        exemplos_epoca = construir_epoca_estratificada(
+            treino,
+            alpha=config.get("amostragem_grupo_alpha"),
+            semente=int(config.get("semente", 0)) + epoca,
+        )
         kwargs_treino = _kwargs_epoca_treino(
             config, epoca=epoca, scheduler=scheduler, prazo_monotonic=prazo_monotonic, ao_progresso=ao_progresso
         )
@@ -1035,6 +1246,30 @@ def ajustar_nlu(
 
     assert melhor is not None
     modelo.load_state_dict(melhor["modelo"])
+    if (
+        int(config.get("dfr_epocas", 0)) > 0
+        and hasattr(modelo, "decisao")
+        and hasattr(modelo, "_representar_spans")
+    ):
+        dfr_info = _reponderar_ultima_camada_dfr(
+            modelo,
+            treino,
+            dev_alvo=dev_calibracao if dev_calibracao is not None else desenvolvimento,
+            limiar_ref=candidatos[0],
+            kwargs_dev=kwargs_dev,
+            epocas=int(config.get("dfr_epocas", 0)),
+            l2=float(config.get("dfr_l2", 0.2)),
+            tamanho_lote=int(config.get("tamanho_lote", 32)),
+            semente=int(config.get("semente", 0)),
+        )
+        melhor["dfr"] = dfr_info
+        if dfr_info.get("aceito"):
+            melhor["modelo"] = _estado_para_cpu(modelo.state_dict())
+        _log_progresso(
+            f"[nlu] dfr aceito={dfr_info.get('aceito')} | "
+            f"cadeia={dfr_info.get('erm_cadeia')}->{dfr_info.get('dfr_cadeia')} | "
+            f"indevidas={dfr_info.get('erm_indevidas')}->{dfr_info.get('dfr_indevidas')}"
+        )
     temp_dec = float(config.get("temperatura_decisao", 1.0))
     if bool(config.get("calibrar_temperatura", False)):
         alvo_temp = dev_calibracao if dev_calibracao is not None else desenvolvimento
@@ -1067,11 +1302,14 @@ def ajustar_nlu(
     )
     knn_bank_np = knn_bank.float().numpy() if knn_bank is not None else None
     knn_k = int(config.get("knn_k", 10))
+    incluir_ascii_mah = bool(config.get("mahalanobis_incluir_ascii", False))
     mahalanobis_ood = (
         _ajustar_mahalanobis_ood(
             modelo,
             treino,
+            shrinkage=float(config.get("mahalanobis_shrinkage", 0.05)),
             tamanho_lote=int(config.get("tamanho_lote", 32)),
+            incluir_ascii=incluir_ascii_mah,
         )
         if bool(config.get("usar_mahalanobis_ood", False))
         else None
@@ -1119,6 +1357,24 @@ def ajustar_nlu(
                     m_item = calcular_distancia_mahalanobis(saidas["embedding_pergunta"], mahalanobis_np)
                     if m_item is not None:
                         dists_mah_cal.append(m_item)
+                if (
+                    incluir_ascii_mah
+                    and mahalanobis_np is not None
+                    and hasattr(modelo, "codificar_tokens")
+                    and isinstance(exemplo.get("tokens_ascii"), dict)
+                    and not exemplo["tokens_ascii"].get("excesso")
+                ):
+                    dispositivo_cal = _dispositivo_modelo(modelo)
+                    tok_ascii = exemplo["tokens_ascii"]
+                    args_ascii = {
+                        k: tok_ascii[k].to(dispositivo_cal)
+                        for k in ("input_ids", "attention_mask", "ordem_global")
+                    }
+                    estados_ascii, _ = modelo.codificar_tokens(**args_ascii)
+                    emb_ascii = extrair_embedding_pergunta(estados_ascii, tok_ascii)
+                    m_ascii = calcular_distancia_mahalanobis(emb_ascii, mahalanobis_np)
+                    if m_ascii is not None:
+                        dists_mah_cal.append(m_ascii)
         cal_cfg = dict(config.get("calibracao_seletiva", {}))
         quantil_knn = float(cal_cfg.pop("quantil_knn", 0.99))
         quantil_mah = float(cal_cfg.pop("quantil_mahalanobis", 0.995))

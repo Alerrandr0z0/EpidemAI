@@ -39,7 +39,9 @@ CAMPOS_CONFIG_OPCIONAIS = frozenset({
     "decaimento_cosseno", "cabecas_v5", "cabecas_v6", "cabecas_v7",
     "quebrar_digitos_datas", "logit_norm_tau", "focal_gamma_dep",
     "focal_alpha_dep", "vrex_beta", "peso_relacao_temporal",
-    "group_dro_eta", "rdrop_alpha", "logit_norm_apenas_treino", "usar_mahalanobis_ood",
+    "group_dro_eta", "amostragem_grupo_alpha", "dfr_epocas", "dfr_l2",
+    "rdrop_alpha", "logit_norm_apenas_treino", "usar_mahalanobis_ood",
+    "mahalanobis_incluir_ascii", "mahalanobis_shrinkage",
     "knn_bank_tamanho", "knn_k", "usar_crf",
     "decodificacao_dag", "decodificacao_global_dag",
     "modo_confianca_seletiva", "absorver_spans_ponte",
@@ -96,12 +98,15 @@ def _validar_faixas_numericas_config(config: dict) -> None:
         ("vrex_beta", 0.0, True, None, True),
         ("peso_relacao_temporal", 0.0, True, None, True),
         ("group_dro_eta", 0.0, True, None, True),
+        ("amostragem_grupo_alpha", 0.0, False, 1.0, True),
+        ("dfr_l2", 0.0, True, None, True),
+        ("mahalanobis_shrinkage", 0.0, False, 1.0, False),
         ("rdrop_alpha", 0.0, True, None, True),
     )
     for campo, inf, inc_inf, sup, inc_sup in faixas:
         if campo not in config or (
             config[campo] is None
-            and campo in ("logit_norm_tau", "focal_gamma_dep", "focal_alpha_dep")
+            and campo in ("logit_norm_tau", "focal_gamma_dep", "focal_alpha_dep", "amostragem_grupo_alpha")
         ):
             continue
         val = config[campo]
@@ -150,6 +155,7 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
         "calibrar_temperatura",
         "logit_norm_apenas_treino",
         "usar_mahalanobis_ood",
+        "mahalanobis_incluir_ascii",
     ):
         if campo_bool in config and not isinstance(config[campo_bool], bool):
             raise ValueError(f"configuração inválida em {campo_bool}")
@@ -168,6 +174,10 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
             valor = config[campo_int]
             if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
                 raise ValueError(f"configuração inválida em {campo_int}")
+    if "dfr_epocas" in config:
+        valor = config["dfr_epocas"]
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:
+            raise ValueError("configuração inválida em dfr_epocas")
     if "knn_bank_tamanho" in config:
         valor = config["knn_bank_tamanho"]
         if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:
@@ -493,7 +503,7 @@ def _treinar(resumo: dict, carregador) -> dict:
 
     from epidemai.nlu.modelo_nlu import ModeloNLU
     from .ciclo_nlu import ajustar_nlu
-    from .treino_nlu import montar_exemplo
+    from .treino_nlu import anexar_tokens_ascii_mahalanobis, montar_exemplo
 
     config = resumo["config"]
     timeout_segundos = resumo.get("_timeout_segundos")
@@ -582,6 +592,20 @@ def _treinar(resumo: dict, carregador) -> dict:
                 )
                 for anotacao in anotacoes
             ]
+        if bool(config.get("usar_mahalanobis_ood", False)) and bool(
+            config.get("mahalanobis_incluir_ascii", False)
+        ):
+            for papel_mah in ("treino", "dev_calibracao"):
+                if papel_mah in exemplos:
+                    anexar_tokens_ascii_mahalanobis(
+                        exemplos[papel_mah],
+                        tokenizer,
+                        limite=config["limite"],
+                        orcamento_tokens=config["orcamento_tokens"],
+                        datas_referencia=datas_ref,
+                        usar_data_referencia=usar_dt,
+                        quebrar_digitos_datas=quebrar_dig,
+                    )
         _log(
             f"[nlu] tokenizacao concluida ({len(exemplos['treino'])}+{len(exemplos['desenvolvimento'])}) "
             f"em {time.monotonic() - t_tok:.2f}s"

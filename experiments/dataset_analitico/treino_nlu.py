@@ -8,12 +8,18 @@ import math
 import random
 import re
 import time
+import unicodedata
 from collections.abc import Callable
 
 import torch
 from torch.nn import functional as F
 
-from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao, validar_anotacao
+from epidemai.nlu.contrato_nlu_unificado import (
+    AnotacaoNLU,
+    EntradaNLU,
+    decisoes_para_versao,
+    validar_anotacao,
+)
 from epidemai.nlu.decodificacao_nlu import LimiaresNLU, extrair_spans
 from epidemai.nlu.grafos_nlu import classificar_topologia_componentes
 from epidemai.nlu.tokens_nlu import preparar_entrada
@@ -652,20 +658,141 @@ def _atualizar_pesos_group_dro(
     estado_group_dro: dict[str, float],
     eta: float,
 ) -> list[float]:
+    """Atualiza pesos Group DRO sem colapsar grupos raros ausentes do mini-lote."""
     grupos_lote = [_grupo_dro_macro(ex) for ex in lote]
+    if not grupos_lote:
+        return []
     base_init = (sum(estado_group_dro.values()) / len(estado_group_dro)) if estado_group_dro else 1.0
     por_grupo: dict[str, list[float]] = {}
     for g, perda_val in zip(grupos_lote, perdas_float, strict=True):
         if g not in estado_group_dro:
             estado_group_dro[g] = base_init
         por_grupo.setdefault(g, []).append(perda_val)
-    for g, vals in por_grupo.items():
-        media_g = min(10.0, max(0.0, sum(vals) / len(vals)))
-        estado_group_dro[g] *= math.exp(float(eta) * media_g)
-    soma = sum(max(1e-6, v) for v in estado_group_dro.values())
+    medias_lote = {
+        g: min(10.0, max(0.0, sum(vals) / len(vals)))
+        for g, vals in por_grupo.items()
+    }
+    media_centro = (
+        sum(medias_lote.values()) / len(medias_lote)
+        if len(medias_lote) > 1
+        else next(iter(medias_lote.values()), 0.0)
+    )
+    for g, media_g in medias_lote.items():
+        delta = max(-10.0, min(10.0, float(eta) * (media_g - media_centro)))
+        estado_group_dro[g] *= math.exp(delta)
+    n_grupos = max(1, len(estado_group_dro))
+    soma = sum(max(1e-8, v) for v in estado_group_dro.values())
+    eps = 0.05
     for g in list(estado_group_dro):
-        estado_group_dro[g] = max(1e-6, estado_group_dro[g]) / soma
-    return [estado_group_dro[g] for g in grupos_lote]
+        q_norm = max(1e-8, estado_group_dro[g]) / soma
+        estado_group_dro[g] = (1.0 - eps) * q_norm + eps / n_grupos
+    soma_final = sum(estado_group_dro.values())
+    if soma_final > 0.0:
+        for g in list(estado_group_dro):
+            estado_group_dro[g] /= soma_final
+    return [min(4.0, max(0.25, estado_group_dro[g] * n_grupos)) for g in grupos_lote]
+
+
+def construir_epoca_estratificada(
+    treino: list[dict],
+    *,
+    alpha: float | None = None,
+    semente: int = 0,
+) -> list[dict]:
+    """Ordena época com reamostragem por temperatura ``|G|^alpha`` mantendo ``len(treino)``."""
+    n_total = len(treino)
+    if n_total <= 1:
+        return list(treino)
+    rng = random.Random(semente)
+    if alpha is None or float(alpha) >= 0.999:
+        copia = list(treino)
+        rng.shuffle(copia)
+        return copia
+    alpha_f = float(alpha)
+    if not math.isfinite(alpha_f) or alpha_f <= 0.0 or alpha_f > 1.0:
+        raise ValueError("amostragem_grupo_alpha deve estar em (0, 1]")
+
+    por_grupo: dict[str, list[int]] = {}
+    for idx, ex in enumerate(treino):
+        por_grupo.setdefault(_grupo_dro_macro(ex), []).append(idx)
+    grupos = sorted(por_grupo)
+    pesos = {g: len(por_grupo[g]) ** alpha_f for g in grupos}
+    soma_pesos = sum(pesos.values())
+    piso = 1 if n_total >= len(grupos) else 0
+    cotas = {g: max(piso, int(round(n_total * pesos[g] / soma_pesos))) for g in grupos}
+    diff = n_total - sum(cotas.values())
+    if diff > 0:
+        ordem = sorted(grupos, key=lambda g: (cotas[g], g))
+        for i in range(diff):
+            cotas[ordem[i % len(ordem)]] += 1
+    elif diff < 0:
+        ordem = sorted(grupos, key=lambda g: (-cotas[g], g))
+        restante = -diff
+        i = 0
+        while restante > 0 and i < len(ordem) * max(2, n_total):
+            g = ordem[i % len(ordem)]
+            if cotas[g] > piso:
+                cotas[g] -= 1
+                restante -= 1
+            i += 1
+
+    listas_grupos: list[list[int]] = []
+    for g in grupos:
+        idxs = list(por_grupo[g])
+        rng.shuffle(idxs)
+        alvo_g = cotas[g]
+        if alvo_g <= len(idxs):
+            sel = idxs[:alvo_g]
+        else:
+            sel = list(idxs)
+            while len(sel) < alvo_g:
+                extra = list(idxs)
+                rng.shuffle(extra)
+                sel.extend(extra[: alvo_g - len(sel)])
+        listas_grupos.append(sel)
+
+    combinados = [
+        ((pos + rng.uniform(0.0, 0.5)) / max(1, len(sel)), idx_ex)
+        for sel in listas_grupos
+        for pos, idx_ex in enumerate(sel)
+    ]
+    combinados.sort(key=lambda par: par[0])
+    return [treino[idx_ex] for _, idx_ex in combinados[:n_total]]
+
+
+def anexar_tokens_ascii_mahalanobis(
+    exemplos: list[dict],
+    tokenizer,
+    *,
+    limite: int,
+    orcamento_tokens: int,
+    datas_referencia: dict[str, str] | None = None,
+    usar_data_referencia: bool = False,
+    quebrar_digitos_datas: bool = False,
+) -> int:
+    """Anexa ``tokens_ascii`` (pergunta sem diacríticos) para robustez de Mahalanobis OOD."""
+    anexados = 0
+    for ex in exemplos:
+        ouro = ex.get("ouro")
+        if ouro is None:
+            continue
+        orig = ouro.entrada.pergunta
+        sem_acento = unicodedata.normalize("NFKD", orig).encode("ascii", "ignore").decode("ascii")
+        if sem_acento == orig or not sem_acento.strip():
+            continue
+        dt = datas_referencia.get(ouro.id) if (usar_data_referencia and datas_referencia) else None
+        prep = preparar_entrada(
+            EntradaNLU(pergunta=sem_acento, historico=ouro.entrada.historico),
+            tokenizer,
+            limite=limite,
+            orcamento_tokens=orcamento_tokens,
+            data_referencia=dt,
+            quebrar_digitos_datas=quebrar_digitos_datas,
+        )
+        if not prep["excesso"]:
+            ex["tokens_ascii"] = prep
+            anexados += 1
+    return anexados
 
 
 def _executar_mini_lote_nlu(
