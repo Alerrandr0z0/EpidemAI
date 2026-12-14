@@ -128,8 +128,17 @@ class ModeloNLU(nn.Module):
         versao_contrato: str = "1.0.0",
         logit_norm_tau: float | None = None,
         logit_norm_apenas_treino: bool = False,
+        p_gap_dropout: float = 0.0,
     ):
         super().__init__()
+        if (
+            isinstance(p_gap_dropout, bool)
+            or not isinstance(p_gap_dropout, (int, float))
+            or not math.isfinite(p_gap_dropout)
+            or not (0.0 <= float(p_gap_dropout) <= 0.8)
+        ):
+            raise ValueError("p_gap_dropout deve estar em [0, 0.8]")
+        self.p_gap_dropout = float(p_gap_dropout)
         self.encoder = encoder
         self.versao_contrato = versao_contrato
         self.classes_decisao = decisoes_para_versao(versao_contrato)
@@ -295,7 +304,27 @@ class ModeloNLU(nn.Module):
         for inicio, fim in spans:
             h_inicio = estados[inicio]
             h_fim = estados[fim - 1]
+            usar_gap_esq = not (
+                self.training
+                and self.p_gap_dropout > 0.0
+                and float(torch.rand((), device=estados.device).item()) < self.p_gap_dropout
+            )
+            gap_esq = (
+                self._vetor_gap_esquerdo(estados, spans, inicio)
+                if usar_gap_esq
+                else self.emb_sem_gap.to(dtype=estados.dtype)
+            )
             if self.cabecas_v7:
+                usar_gap_dir = not (
+                    self.training
+                    and self.p_gap_dropout > 0.0
+                    and float(torch.rand((), device=estados.device).item()) < self.p_gap_dropout
+                )
+                gap_dir = (
+                    self._vetor_gap_direito(estados, spans, fim)
+                    if usar_gap_dir
+                    else self.emb_sem_gap_dir.to(dtype=estados.dtype)
+                )
                 seq_span = estados[inicio:fim]
                 pesos = torch.softmax(self.attn_span_nucleo(seq_span).squeeze(-1), dim=0)
                 h_centro = (pesos.unsqueeze(-1) * seq_span).sum(dim=0)
@@ -303,14 +332,14 @@ class ModeloNLU(nn.Module):
                     h_inicio,
                     h_fim,
                     h_centro,
-                    self._vetor_gap_esquerdo(estados, spans, inicio),
-                    self._vetor_gap_direito(estados, spans, fim),
+                    gap_esq,
+                    gap_dir,
                 ]
             else:
                 h_centro = estados[inicio:fim].mean(dim=0)
                 partes = [h_inicio, h_fim, h_centro]
                 if self.cabecas_v6:
-                    partes.append(self._vetor_gap_esquerdo(estados, spans, inicio))
+                    partes.append(gap_esq)
             representacoes.append(h_centro + self.projecao_span(torch.cat(partes, dim=-1)))
         reunidos = torch.stack(representacoes)
         if self.cabecas_v7:

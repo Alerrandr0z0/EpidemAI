@@ -43,6 +43,7 @@ CAMPOS_CONFIG_OPCIONAIS = frozenset({
     "rdrop_alpha", "supcon_alpha", "supcon_temperatura",
     "logit_norm_apenas_treino", "usar_mahalanobis_ood",
     "mahalanobis_incluir_ascii", "mahalanobis_shrinkage", "mahalanobis_subcentroides",
+    "mahalanobis_normalizar_l2", "p_gap_dropout",
     "knn_bank_tamanho", "knn_k", "usar_crf",
     "decodificacao_dag", "decodificacao_global_dag",
     "modo_confianca_seletiva", "absorver_spans_ponte",
@@ -92,6 +93,7 @@ def _validar_faixas_numericas_config(config: dict) -> None:
         ("clip_grad_norm", 0.0, False, None, True),
         ("warmup_proporcao", 0.0, True, 0.5, True),
         ("p_spans_previstos", 0.0, True, 1.0, True),
+        ("p_gap_dropout", 0.0, True, 0.8, True),
         ("encoder_dropout", 0.0, True, 0.5, True),
         ("logit_norm_tau", 0.0, False, None, True),
         ("focal_gamma_dep", 0.0, True, None, True),
@@ -159,6 +161,7 @@ def _validar_pesos_e_flags_config(config: dict) -> None:
         "logit_norm_apenas_treino",
         "usar_mahalanobis_ood",
         "mahalanobis_incluir_ascii",
+        "mahalanobis_normalizar_l2",
     ):
         if campo_bool in config and not isinstance(config[campo_bool], bool):
             raise ValueError(f"configuração inválida em {campo_bool}")
@@ -574,6 +577,8 @@ def _treinar(resumo: dict, carregador) -> dict:
             kwargs_modelo["logit_norm_tau"] = float(config["logit_norm_tau"])
         if "logit_norm_apenas_treino" in config:
             kwargs_modelo["logit_norm_apenas_treino"] = bool(config["logit_norm_apenas_treino"])
+        if "p_gap_dropout" in config:
+            kwargs_modelo["p_gap_dropout"] = float(config["p_gap_dropout"])
         modelo = ModeloNLU(encoder, **kwargs_modelo)
         modelo.to(dispositivo)
         if dispositivo.type == "cuda":

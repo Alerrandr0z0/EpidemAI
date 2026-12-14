@@ -1049,7 +1049,8 @@ def _ajustar_mahalanobis_ood(
     tamanho_lote: int = 32,
     incluir_ascii: bool = False,
     subcentroides_por_classe: dict[str, int] | None = None,
-) -> dict[str, torch.Tensor] | None:
+    normalizar_l2: bool = False,
+) -> dict | None:
     """Ajusta estatísticas Mahalanobis de covariância compartilhada nos embeddings médios da pergunta."""
     if not hasattr(modelo, "codificar_tokens"):
         return None
@@ -1093,7 +1094,13 @@ def _ajustar_mahalanobis_ood(
                     emb_np = extrair_embedding_pergunta(estados, tok)
                     if emb_np is None:
                         continue
-                    por_classe.setdefault(rotulo, []).append(torch.from_numpy(emb_np).double())
+                    v = torch.from_numpy(emb_np).double()
+                    if normalizar_l2:
+                        norma = float(torch.linalg.vector_norm(v).item())
+                        if not math.isfinite(norma) or norma <= 1e-12:
+                            continue
+                        v = v / norma
+                    por_classe.setdefault(rotulo, []).append(v)
     finally:
         modelo.train(modo)
 
@@ -1126,10 +1133,13 @@ def _ajustar_mahalanobis_ood(
     except RuntimeError:
         prec = torch.linalg.pinv(cov_reg)
     prec = 0.5 * (prec + prec.T)
-    return {
+    saida_mah: dict = {
         "medias": medias.float().contiguous(),
         "precisao": prec.float().contiguous(),
     }
+    if normalizar_l2:
+        saida_mah["normalizar_l2"] = True
+    return saida_mah
 
 
 def _registrar_checkpoint_epoca(
@@ -1378,6 +1388,7 @@ def ajustar_nlu(
     knn_k = int(config.get("knn_k", 10))
     incluir_ascii_mah = bool(config.get("mahalanobis_incluir_ascii", False))
     subcentroides_mah = config.get("mahalanobis_subcentroides")
+    normalizar_l2_mah = bool(config.get("mahalanobis_normalizar_l2", False))
     mahalanobis_ood = (
         _ajustar_mahalanobis_ood(
             modelo,
@@ -1386,12 +1397,13 @@ def ajustar_nlu(
             tamanho_lote=int(config.get("tamanho_lote", 32)),
             incluir_ascii=incluir_ascii_mah,
             subcentroides_por_classe=subcentroides_mah if isinstance(subcentroides_mah, dict) else None,
+            normalizar_l2=normalizar_l2_mah,
         )
         if bool(config.get("usar_mahalanobis_ood", False))
         else None
     )
     mahalanobis_np = (
-        {k: v.numpy() for k, v in mahalanobis_ood.items()}
+        {k: (v.numpy() if hasattr(v, "numpy") else v) for k, v in mahalanobis_ood.items()}
         if mahalanobis_ood is not None
         else None
     )
@@ -1452,6 +1464,9 @@ def ajustar_nlu(
                     if m_ascii is not None:
                         dists_mah_cal.append(m_ascii)
         cal_cfg = dict(config.get("calibracao_seletiva", {}))
+        preservar_ood = cal_cfg.pop("preservar_classes_seguras_ood", None)
+        if preservar_ood is not None and not isinstance(preservar_ood, bool):
+            raise ValueError("preservar_classes_seguras_ood deve ser booleano")
         quantil_knn = float(cal_cfg.pop("quantil_knn", 0.99))
         quantil_mah = float(cal_cfg.pop("quantil_mahalanobis", 0.995))
         for chave_seq in ("candidatos_max_comp", "candidatos_tau"):
@@ -1472,6 +1487,8 @@ def ajustar_nlu(
             )
             raise ValueError("calibração seletiva K5 sem política elegível; checkpoint não promovido")
         pol_sel = dict(seletiva["politica_selecionada"])
+        if preservar_ood is not None:
+            pol_sel["preservar_classes_seguras_ood"] = bool(preservar_ood)
         tau_multi = _calibrar_limiar_confianca_multi(
             ouro_cal,
             previsoes_cal,
