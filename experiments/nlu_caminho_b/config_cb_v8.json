@@ -29,7 +29,7 @@
   "rdrop_alpha": 0.2,
   "supcon_alpha": 0.1,
   "supcon_temperatura": 0.15,
-  "p_gap_dropout": 0.30,
+  "p_gap_dropout": 0.15,
   "usar_mahalanobis_ood": true,
   "mahalanobis_incluir_ascii": true,
   "mahalanobis_normalizar_l2": true,

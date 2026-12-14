@@ -124,7 +124,7 @@ def test_pipeline_e2e_v8_micro_bert_empacotamento(tmp_path) -> None:
     raiz = Path(__file__).resolve().parents[1]
     cfg_real = json.loads((raiz / "experiments" / "nlu_caminho_b" / "config_cb_v8.json").read_text(encoding="utf-8"))
     validar_config(cfg_real)
-    assert cfg_real["p_gap_dropout"] == pytest.approx(0.30)
+    assert cfg_real["p_gap_dropout"] == pytest.approx(0.15)
     assert cfg_real["dfr_epocas"] == 0
     assert cfg_real["mahalanobis_normalizar_l2"] is True
     assert "mahalanobis_subcentroides" not in cfg_real
@@ -198,7 +198,7 @@ def test_pipeline_e2e_v8_micro_bert_empacotamento(tmp_path) -> None:
         cabecas_v7=True,
         usar_crf=True,
         logit_norm_apenas_treino=False,
-        p_gap_dropout=0.30,
+        p_gap_dropout=0.15,
     )
 
     def _prep(rows: list[dict]) -> list[dict]:

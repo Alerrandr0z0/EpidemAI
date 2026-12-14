@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import random
 import re
+import sys
 from typing import Any
 import unicodedata
 import zipfile
@@ -693,6 +694,24 @@ def _gerar_pares_cda_multi_heranca(add_multi, vistos: set[str]) -> Counter[str]:
     """140 pares (280 itens 2c/3c) onde c1 herda c0 com preâmbulo anafórico no ligador (fora de c1)."""
     stats: Counter[str] = Counter()
     ligs = ("; para esse recorte, ", "; nesse conjunto, ", "; para esse grupo, ", ". Nesse recorte, ")
+    moldes_c0 = (
+        "Mostre os casos notificados de {ag} em {loc} no ano de {ano}",
+        "Levante os registros de {ag} em {loc} em {ano}",
+        "Consulte as fichas encerradas de {ag} em {loc} em {ano}",
+        "Quantas ocorrências de {ag} foram registradas em {loc} em {ano}",
+        "Verifique o total de notificações de {ag} em {loc} em {ano}",
+    )
+    vars_ficha_c1 = (
+        "calcule a média de idade dos internados",
+        "calcule o total de evoluções para óbito",
+        "calcule a contagem de admissões em UTI",
+        "calcule a média de dias até a notificação",
+    )
+    moldes_c2_doc = (
+        "descreva os critérios diagnósticos de vigilância desse agravo",
+        "explique a definição técnica de caso suspeito desse agravo",
+        "aponte os exames laboratoriais de confirmação desse agravo",
+    )
     for i in range(140):
         ag = _AGRAVOS_TRN[(i * 3) % len(_AGRAVOS_TRN)]
         loc = _LOCAIS_TRN[(i * 5) % len(_LOCAIS_TRN)]
@@ -702,19 +721,24 @@ def _gerar_pares_cda_multi_heranca(add_multi, vistos: set[str]) -> Counter[str]:
         var_ext = _VARIAVEIS_EXTERNAS_TRN[i % len(_VARIAVEIS_EXTERNAS_TRN)]
         dt = _data_espalhada(i + 700, min(2028, ano + 1))
         lig = ligs[i % len(ligs)]
-        c0 = (f"Mostre a distribuição de casos de {ag} em {loc} no ano de {ano}", "executar", [])
+        c0 = (moldes_c0[i % len(moldes_c0)].format(ag=ag, loc=loc, ano=ano), "executar", [])
 
         if i % 2 == 0:
-            c1_ok = (f"informe a proporção de {pop_ok}", "executar", ["c0"])
-            c1_nr = (f"informe a proporção desses casos em relação a {pop_ext}", "nao_respondível", ["c0"])
+            if i % 4 == 0:
+                c1_ok = (f"informe a proporção em relação a {pop_ok}", "executar", ["c0"])
+                c1_nr = (f"informe a proporção em relação a {pop_ext}", "nao_respondível", ["c0"])
+            else:
+                c1_ok = (f"informe a proporção de {pop_ok}", "executar", ["c0"])
+                c1_nr = (f"informe a proporção de {pop_ext}", "nao_respondível", ["c0"])
         else:
-            c1_ok = ("calcule a média de idade dos internados", "executar", ["c0"])
+            c1_ok = (vars_ficha_c1[(i // 2) % len(vars_ficha_c1)], "executar", ["c0"])
             c1_nr = (f"calcule a média de {var_ext}", "nao_respondível", ["c0"])
 
         if i % 3 == 0:
-            c2 = ("descreva os critérios diagnósticos de vigilância desse agravo", "documental", ["c0"])
-            add_multi("v7_cda_3c_heranca_exec", [c0, c1_ok, c2], dt, ligador=lig)
-            add_multi("v7_cda_3c_heranca_nr", [c0, c1_nr, c2], dt, ligador=lig)
+            c2 = (moldes_c2_doc[(i // 3) % len(moldes_c2_doc)], "documental", ["c0"])
+            ligs_3c = [lig, _CONECTORES_V8[i % len(_CONECTORES_V8)]]
+            add_multi("v7_cda_3c_heranca_exec", [c0, c1_ok, c2], dt, ligadores=ligs_3c)
+            add_multi("v7_cda_3c_heranca_nr", [c0, c1_nr, c2], dt, ligadores=ligs_3c)
         else:
             add_multi("v7_cda_2c_heranca_exec", [c0, c1_ok], dt, ligador=lig)
             add_multi("v7_cda_2c_heranca_nr", [c0, c1_nr], dt, ligador=lig)
@@ -919,10 +943,10 @@ def _gerar_pares_cda_dominio_expandido(
     incomodos = (
         "olho seco no computador", "pele ressecada no inverno", "torcicolo ao acordar",
         "cansaço nas pernas", "bolha no calcanhar", "rouquidão leve",
-        "dor nos pés ao caminhar", "queimadura de sol na praia",
+        "dor nos pés ao caminhar", "ardência após sol forte",
     )
     moldes_auto = (
-        "Devo aplicar {prod} em caso de {inc}?",
+        "Devo experimentar {prod} em caso de {inc}?",
         "Vale a pena comprar {prod} sem receita quando sinto {inc}?",
         "Qual opção de {prod} ajuda contra {inc}?",
         "Dica caseira com {prod} resolve {inc}?",
@@ -1160,21 +1184,21 @@ def _gerar_pares_cda_dominio_doc_vs_fe(
         "classificação de gravidade assistencial de {ag}", "protocolo de vigilância sentinela de {ag}",
     )
     temas_fe = (
-        "pontuação e dedução do imposto de renda pessoa física", "recurso administrativo de multa de trânsito",
-        "conserto de fechadura emperrada e dobradiças", "tabela de fretes de transporte rodoviário de carga",
-        "redefinição de senha de conta corporativa no portal", "solicitação de férias e abono no sistema de RH",
-        "configuração de roteador e impressora em rede local", "cálculo de juros compostos em financiamento imobiliário",
+        "cálculo de área de piso cerâmico em reforma residencial", "regulagem de marcha e freios em bicicleta urbana",
+        "manutenção de aquário doméstico de água doce", "organização de acervo fotográfico em disco externo",
+        "recuperação de acesso ao aplicativo de streaming musical", "cadastro de fornecedores no catálogo de compras",
+        "calibração de balança eletrônica de precisão", "cálculo de juros compostos em financiamento imobiliário",
         "prescrição de antibiótico e posologia para uso próprio", "preparo de massa de bolo caseiro e confeitaria",
-        "emissão de segunda via de carteira de habilitação", "instalação de certificado digital e navegador corporativo",
-        "escolha de ferramentas domésticas para manutenção predial", "previsão meteorológica e fuso horário internacional",
-        "cancelamento de passagem aérea e reembolso bancário", "treino muscular e dieta pessoal para ganho de peso",
+        "emissão de segunda via de carteira de habilitação", "atualização de firmware em câmera fotográfica espelhada",
+        "escolha de substrato para cultivo de orquídeas em vaso", "previsão meteorológica e fuso horário internacional",
+        "troca de cordas e afinação de violão acústico", "treino muscular e dieta pessoal para ganho de peso",
     )
     moldes = (
         "Explique as regras de {tema}.",
         "Quais critérios e passos usar para {tema}?",
         "Qual é o procedimento oficial para {tema}?",
         "Me mostra o manual e orientações sobre {tema}.",
-        "tabela orientacoes {tema}",
+        "resumo orientacoes {tema}",
         "guia pratico regras {tema}",
     )
     gerados = 0
@@ -1261,6 +1285,13 @@ def _gerar_bloco_multi_coerente(add_multi) -> Counter[str]:
         add_multi("v8_2c_subfiltro_op", [c0, ("filtre somente os casos graves desse conjunto", "executar", ["c0"])], dt, ligador=conectores[i % len(conectores)])
         add_multi("v8_2c_subfiltro_doc", [c0, ("descreva a definição técnica de investigação desse grupo", "documental", ["c0"])], dt, ligador=conectores[i % len(conectores)])
         stats["n_2c"] += 2
+        if i % 2 == 0:
+            var_nr = _VARIAVEIS_EXTERNAS_TRN[(i * 3) % len(_VARIAVEIS_EXTERNAS_TRN)]
+            add_multi("v8_2c_subfiltro_nr", [c0, (f"filtre somente os casos com {var_nr}", "nao_respondível", ["c0"])], dt, ligador=conectores[(i + 1) % len(conectores)])
+            stats["n_2c"] += 1
+        else:
+            add_multi("v8_2c_subfiltro_clar", [c0, ("separe os casos graves no grupo de interesse", "clarificar", ["c0"])], dt, ligador=conectores[(i + 1) % len(conectores)])
+            stats["n_2c"] += 1
 
     # 2) 180 3c (sub-filtros sem número, divergentes, convergentes + anáfora fim de cláusula, misto_nr, catafórico 3c, recapitulativo)
     for i in range(180):
@@ -1374,11 +1405,11 @@ def _gerar_adicionais_treino_v7() -> tuple[list[AnotacaoNLU], dict[str, str], di
         adicionais.append(_item_1comp(uid, fam, q, dec))
         return uid
 
-    def add_multi(fam: str, partes: list[tuple[str, str, list[str]]], dt: str, *, ligador: str = "; ") -> str:
+    def add_multi(fam: str, partes: list[tuple[str, str, list[str]]], dt: str, *, ligador: str = "; ", ligadores: list[str] | None = None) -> str:
         nonlocal idx
         uid = f"cb_trn_v7_{idx:04d}"
         idx += 1
-        it = _item_multi(uid, fam, partes, ligador=ligador)
+        it = _item_multi(uid, fam, partes, ligador=ligador, ligadores=ligadores)
         adicionais.append(it)
         datas_ref[uid] = dt
         vistos.add(_norm(it.entrada.pergunta))
@@ -1424,11 +1455,19 @@ def _gerar_adicionais_treino_v7() -> tuple[list[AnotacaoNLU], dict[str, str], di
         elif p % 3 == 1:
             base_c0 = (f"Mostre as internações de {ag2} em {loc}", "clarificar", [])
         else:
-            base_c0 = (f"Confira o consumo de energia elétrica do galpão {10 + p}", "fora_escopo", [])
+            temas_fe_cf = (
+                f"Confira o consumo de energia elétrica do galpão {10 + p}",
+                f"Exporte o inventário patrimonial do depósito {10 + p}",
+                f"Baixe a fatura de água encanada do galpão {10 + p}",
+                f"Confira o estoque de papel sulfite da estante {10 + p}",
+                f"Consulte o orçamento de cadeiras ergonômicas lote {10 + p}",
+            )
+            base_c0 = (temas_fe_cf[(p // 3) % len(temas_fe_cf)], "fora_escopo", [])
         per, dt_exec, dt_nr = _formatar_periodo_cf(p * 11 + 3, ano, eixo=_EIXOS_CF[p % 3])
         if dt_exec != dt_nr:
-            add_multi("trn_cf_2c", [base_c0, (f"consulte notificações de {ag} em {loc} {per}", "executar", [])], dt_exec)
-            add_multi("trn_cf_2c", [base_c0, (f"consulte notificações de {ag} em {loc} {per}", "nao_respondível", [])], dt_nr)
+            lig_cf = _CONECTORES_V8[p % len(_CONECTORES_V8)]
+            add_multi("trn_cf_2c", [base_c0, (f"consulte notificações de {ag} em {loc} {per}", "executar", [])], dt_exec, ligador=lig_cf)
+            add_multi("trn_cf_2c", [base_c0, (f"consulte notificações de {ag} em {loc} {per}", "nao_respondível", [])], dt_nr, ligador=lig_cf)
 
     s_ep = _gerar_pares_cda_epistemicos_1c(add1, vistos, datas_ref)
     s_her = _gerar_pares_cda_multi_heranca(add_multi, vistos)
@@ -2016,7 +2055,7 @@ def _salvar_jsonl_e_manifesto(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--forcar", action="store_true", help="Permite sobrescrever artefatos existentes.")
-    args = parser.parse_args([] if argv is None else argv)
+    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
     SAIDA_V8_DIR.mkdir(parents=True, exist_ok=True)
     saidas = (

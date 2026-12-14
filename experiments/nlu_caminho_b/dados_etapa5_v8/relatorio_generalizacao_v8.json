@@ -90,6 +90,20 @@
         "precisao": 1.0
       },
       {
+        "ngram": "mãe",
+        "classe": "nao_respondível",
+        "contagem": 295,
+        "total": 295,
+        "precisao": 1.0
+      },
+      {
+        "ngram": "nome_mãe",
+        "classe": "nao_respondível",
+        "contagem": 295,
+        "total": 295,
+        "precisao": 1.0
+      },
+      {
         "ngram": "atendimento_nem",
         "classe": "nao_respondível",
         "contagem": 294,
@@ -98,20 +112,6 @@
       },
       {
         "ngram": "exato",
-        "classe": "nao_respondível",
-        "contagem": 293,
-        "total": 293,
-        "precisao": 1.0
-      },
-      {
-        "ngram": "mãe",
-        "classe": "nao_respondível",
-        "contagem": 293,
-        "total": 293,
-        "precisao": 1.0
-      },
-      {
-        "ngram": "nome_mãe",
         "classe": "nao_respondível",
         "contagem": 293,
         "total": 293,
@@ -289,24 +289,17 @@
     "top_por_classe": {
       "executar": [
         {
-          "ngram": "separe",
+          "ngram": "liste_notificações",
           "classe": "executar",
-          "contagem": 76,
-          "total": 76,
+          "contagem": 90,
+          "total": 90,
           "precisao": 1.0
         },
         {
-          "ngram": "idade_internados",
+          "ngram": "ocorrências",
           "classe": "executar",
-          "contagem": 70,
-          "total": 70,
-          "precisao": 1.0
-        },
-        {
-          "ngram": "somente_casos",
-          "classe": "executar",
-          "contagem": 68,
-          "total": 68,
+          "contagem": 86,
+          "total": 86,
           "precisao": 1.0
         },
         {
@@ -324,13 +317,6 @@
           "precisao": 1.0
         },
         {
-          "ngram": "liste_notificações",
-          "classe": "executar",
-          "contagem": 60,
-          "total": 60,
-          "precisao": 1.0
-        },
-        {
           "ngram": "mostre_óbitos",
           "classe": "executar",
           "contagem": 60,
@@ -338,24 +324,38 @@
           "precisao": 1.0
         },
         {
+          "ngram": "verifique_total",
+          "classe": "executar",
+          "contagem": 57,
+          "total": 57,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "consulte_fichas",
+          "classe": "executar",
+          "contagem": 56,
+          "total": 56,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "levante_registros",
+          "classe": "executar",
+          "contagem": 56,
+          "total": 56,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "quantas_ocorrências",
+          "classe": "executar",
+          "contagem": 56,
+          "total": 56,
+          "precisao": 1.0
+        },
+        {
           "ngram": "apenas_ativos",
           "classe": "executar",
           "contagem": 49,
           "total": 49,
-          "precisao": 1.0
-        },
-        {
-          "ngram": "casos_confirmação",
-          "classe": "executar",
-          "contagem": 38,
-          "total": 38,
-          "precisao": 1.0
-        },
-        {
-          "ngram": "compare_dois",
-          "classe": "executar",
-          "contagem": 38,
-          "total": 38,
           "precisao": 1.0
         }
       ],
@@ -554,24 +554,24 @@
           "precisao": 1.0
         },
         {
+          "ngram": "mãe",
+          "classe": "nao_respondível",
+          "contagem": 295,
+          "total": 295,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "nome_mãe",
+          "classe": "nao_respondível",
+          "contagem": 295,
+          "total": 295,
+          "precisao": 1.0
+        },
+        {
           "ngram": "atendimento_nem",
           "classe": "nao_respondível",
           "contagem": 294,
           "total": 294,
-          "precisao": 1.0
-        },
-        {
-          "ngram": "exato",
-          "classe": "nao_respondível",
-          "contagem": 293,
-          "total": 293,
-          "precisao": 1.0
-        },
-        {
-          "ngram": "mãe",
-          "classe": "nao_respondível",
-          "contagem": 293,
-          "total": 293,
           "precisao": 1.0
         }
       ],
@@ -588,27 +588,6 @@
           "classe": "documental",
           "contagem": 167,
           "total": 167,
-          "precisao": 1.0
-        },
-        {
-          "ngram": "diagnósticos",
-          "classe": "documental",
-          "contagem": 153,
-          "total": 153,
-          "precisao": 1.0
-        },
-        {
-          "ngram": "critérios_diagnósticos",
-          "classe": "documental",
-          "contagem": 148,
-          "total": 148,
-          "precisao": 1.0
-        },
-        {
-          "ngram": "descreva_critérios",
-          "classe": "documental",
-          "contagem": 135,
-          "total": 135,
           "precisao": 1.0
         },
         {
@@ -633,17 +612,38 @@
           "precisao": 1.0
         },
         {
-          "ngram": "vigilância_desse",
+          "ngram": "diagnósticos",
           "classe": "documental",
-          "contagem": 103,
-          "total": 103,
+          "contagem": 91,
+          "total": 91,
           "precisao": 1.0
         },
         {
-          "ngram": "diagnósticos_vigilância",
+          "ngram": "caso_suspeito",
           "classe": "documental",
-          "contagem": 94,
-          "total": 94,
+          "contagem": 90,
+          "total": 90,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "critérios_diagnósticos",
+          "classe": "documental",
+          "contagem": 86,
+          "total": 86,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "deve_ser",
+          "classe": "documental",
+          "contagem": 83,
+          "total": 83,
+          "precisao": 1.0
+        },
+        {
+          "ngram": "prazo",
+          "classe": "documental",
+          "contagem": 83,
+          "total": 83,
           "precisao": 1.0
         }
       ]
@@ -681,12 +681,12 @@
     "executar_ddmm_insuficiente": []
   },
   "topologia_treino_escopo": {
-    "n_itens": 3528,
+    "n_itens": 3558,
     "topologias": {
       "unico": 2498,
       "independente": 280,
       "divergente": 161,
-      "linear": 356,
+      "linear": 386,
       "convergente": 127,
       "misto": 106
     },
@@ -694,24 +694,24 @@
     "n_conectores_distintos": 24,
     "top5_conectores": [
       [
-        ";",
-        176
+        ". em paralelo,",
+        73
       ],
       [
-        "; para esse recorte,",
-        94
+        ". na sequência,",
+        73
       ],
       [
-        "; para esse grupo,",
-        94
+        "; paralelamente,",
+        71
       ],
       [
-        ". nesse recorte,",
-        94
+        ". ao mesmo tempo,",
+        71
       ],
       [
-        "; nesse conjunto,",
-        92
+        "; em seguida,",
+        71
       ]
     ]
   },
@@ -751,22 +751,22 @@
     ]
   },
   "probe_linear_tfidf": {
-    "n_comps_treino": 14373,
+    "n_comps_treino": 14433,
     "n_comps_dev": 780,
-    "acc_treino_cv_pct": 93.1,
-    "acc_dev_pct": 67.05,
-    "queda_linear_pp": 26.05,
+    "acc_treino_cv_pct": 92.95,
+    "acc_dev_pct": 66.28,
+    "queda_linear_pp": 26.67,
     "recalls_lineares_dev_pct": {
-      "clarificar": 10.0,
+      "clarificar": 11.11,
       "documental": 100.0,
-      "executar": 93.3,
-      "fora_escopo": 35.71,
-      "nao_respondível": 21.48
+      "executar": 92.76,
+      "fora_escopo": 27.14,
+      "nao_respondível": 22.22
     }
   },
   "atalhos_data_referencia": {
     "n_sem_data_ref": 0,
-    "n_atalhos_criticos": 4,
+    "n_atalhos_criticos": 3,
     "n_atalhos_mmdd_criticos": 0,
     "max_precisao_data": 0.9153,
     "max_precisao_mmdd": 0.6,
@@ -788,26 +788,19 @@
       {
         "data_referencia": "2025-01-01",
         "classe": "executar",
-        "contagem": 57,
-        "total": 68,
-        "precisao": 0.8382
-      },
-      {
-        "data_referencia": "2023-05-01",
-        "classe": "executar",
-        "contagem": 62,
-        "total": 77,
-        "precisao": 0.8052
+        "contagem": 59,
+        "total": 72,
+        "precisao": 0.8194
       }
     ],
     "atalhos_mmdd": []
   },
   "versao": "v8",
   "tamanhos": {
-    "treino_total": 7278,
+    "treino_total": 7308,
     "base_v7_preservada": 3750,
     "base_v7_conflitos_e2_removidos": 11,
-    "adicionais_v8": 3528,
+    "adicionais_v8": 3558,
     "dev_epoca": 257,
     "dev_calibracao": 450,
     "dev_transferencia_b": 475
@@ -857,7 +850,7 @@
       "pares_iceberg": 60
     },
     "multi": {
-      "n_2c": 240,
+      "n_2c": 270,
       "n_3c": 180,
       "n_4c": 150
     }
@@ -875,16 +868,16 @@
     "celula_verbal_passado_ddmm": 5
   },
   "probe_adicionais_vs_dev_b_sem_cf": {
-    "n_comps_treino": 5132,
+    "n_comps_treino": 5192,
     "n_comps_dev": 690,
-    "acc_treino_cv_pct": 87.84,
-    "acc_dev_pct": 61.45,
-    "queda_linear_pp": 26.39,
+    "acc_treino_cv_pct": 87.83,
+    "acc_dev_pct": 61.59,
+    "queda_linear_pp": 26.23,
     "recalls_lineares_dev_pct": {
       "clarificar": 10.0,
       "documental": 39.29,
-      "executar": 98.48,
-      "fora_escopo": 8.57,
+      "executar": 100.0,
+      "fora_escopo": 2.86,
       "nao_respondível": 46.67
     }
   },
