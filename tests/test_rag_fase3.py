@@ -11,7 +11,7 @@ from epidemai.rag.recuperacao.retriever import SearchHit
 def test_settings_fase3_defaults(monkeypatch) -> None:
     s = Settings()
     assert s.pool_dedup_jaccard == 0.65
-    assert s.fusao_convexa_alpha == 0.55
+    assert s.fusao_convexa_alpha == 0.65
     assert s.rerank_pool_max == 16
     assert s.coerencia_agravo_penalidade == 3.5
     assert s.expandir_vizinhos is True

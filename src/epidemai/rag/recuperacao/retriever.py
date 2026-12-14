@@ -839,9 +839,18 @@ class Retriever:
         }
 
     def _aplicar_coerencia_agravo(
-        self, pergunta: str, ordem: list[int], ce_scores: dict[int, float]
+        self,
+        pergunta: str,
+        ordem: list[int],
+        ce_scores: dict[int, float],
+        *,
+        penalidade_override: float | None = None,
     ) -> tuple[list[int], dict[int, float]]:
-        penalidade = float(getattr(self.cfg, "coerencia_agravo_penalidade", 0.0) or 0.0)
+        penalidade = (
+            float(penalidade_override)
+            if penalidade_override is not None
+            else float(getattr(self.cfg, "coerencia_agravo_penalidade", 0.0) or 0.0)
+        )
         if penalidade <= 0.0 or not ce_scores or not ordem:
             return ordem, ce_scores
         caps_alvo = self._capitulos_mencionados(pergunta)
@@ -914,17 +923,24 @@ class Retriever:
         topico: str | None,
         trace: RetrievalTrace | None,
     ) -> tuple[list[int], dict[int, float], dict[int, list[str]]]:
-        """Funde Denso + BM25 via Combinação Convexa normalizada (Bruch et al., TOIS 2023)."""
-        alpha = float(getattr(self.cfg, "fusao_convexa_alpha", 0.55))
+        """Funde Denso + BM25 via Combinação Convexa com normalização top-50 / P99 (Bruch et al., TOIS 2023)."""
+        alpha = float(getattr(self.cfg, "fusao_convexa_alpha", 0.65))
         ds = self._scores_brutos(pergunta).astype(np.float64)
-        d_min, d_max = float(ds.min()), float(ds.max())
-        d_norm = (ds - d_min) / max(d_max - d_min, 1e-9)
+        if len(ds) > 50:
+            top_d = np.partition(ds, -50)[-50:]
+            d_min, d_max = float(top_d.min()), float(top_d.max())
+            d_norm = np.clip((ds - d_min) / max(d_max - d_min, 1e-9), 0.0, 1.0)
+        else:
+            d_min, d_max = float(ds.min()), float(ds.max())
+            d_norm = (ds - d_min) / max(d_max - d_min, 1e-9)
 
         inicio = time.perf_counter()
         bs = self._lexical().buscar_scores(pergunta)
         bm25_top: list[int] = []
         if bs is not None and len(bs) == len(self._ids) and float(bs.max()) > 0.0:
-            b_norm = bs.astype(np.float64) / float(bs.max())
+            pos_b = bs[bs > 0]
+            b_hi = float(np.percentile(pos_b, 99)) if len(pos_b) > 5 else float(bs.max())
+            b_norm = np.clip(bs.astype(np.float64) / max(b_hi, 1e-9), 0.0, 1.0)
             kk = min(max(k1, 10), len(bs))
             idx_b = np.argpartition(bs, -kk)[-kk:]
             idx_b = idx_b[np.argsort(bs[idx_b])[::-1]]
@@ -1186,7 +1202,18 @@ class Retriever:
 
         inicio = time.perf_counter()
         if "rerank" not in self.__dict__ and type(self).rerank is Retriever.rerank:
-            rerank, ce_scores = self._rerank_com_scores(pergunta, pool, top_k)
+            if not self.cfg.rerank_enabled:
+                if self.cfg.fusao == "rrf" and getattr(self.cfg, "fusao_convexa_alpha", None) is not None and self._emb_model is not None:
+                    pen_conv = float(getattr(self.cfg, "coerencia_agravo_penalidade_convexo", 0.25) or 0.0)
+                    pool_adj, score = self._aplicar_coerencia_agravo(
+                        pergunta, pool, score, penalidade_override=pen_conv
+                    )
+                    rerank = pool_adj[:top_k]
+                else:
+                    rerank = pool[:top_k]
+                ce_scores = {}
+            else:
+                rerank, ce_scores = self._rerank_com_scores(pergunta, pool, top_k)
         else:
             rerank = self.rerank(pergunta, pool, top_k)
             ce_scores = {}

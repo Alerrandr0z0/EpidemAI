@@ -229,7 +229,7 @@ class Settings:
     # PENDENCIAS §22/§39 (docs/PENDENCIAS.md).
     cross_encoder_model: str = os.environ.get(
         "EPIDEMAI_CROSS_ENCODER", "unicamp-dl/mMiniLM-L6-v2-pt-v2")
-    rerank_enabled: bool = _bool("EPIDEMAI_RERANK", True)
+    rerank_enabled: bool = _bool("EPIDEMAI_RERANK", False)
     openvino_model_dir: Path = field(
         default_factory=lambda: Path(
             os.environ.get("EPIDEMAI_OPENVINO_MODEL", str(_default_openvino_reranker_dir()))
@@ -346,10 +346,13 @@ class Settings:
     pool_dedup: bool = _bool("EPIDEMAI_POOL_DEDUP", True)
     pool_dedup_jaccard: float = _float("EPIDEMAI_POOL_DEDUP_JACCARD", 0.65)
     fusao_convexa_alpha: float | None = field(
-        default_factory=lambda: _float_ou_none_default("EPIDEMAI_FUSAO_CONVEXA_ALPHA", 0.55)
+        default_factory=lambda: _float_ou_none_default("EPIDEMAI_FUSAO_CONVEXA_ALPHA", 0.65)
     )
     rerank_pool_max: int = _int("EPIDEMAI_RERANK_POOL_MAX", 16)
     coerencia_agravo_penalidade: float = _float("EPIDEMAI_COERENCIA_AGRAVO_PENALIDADE", 3.5)
+    coerencia_agravo_penalidade_convexo: float = _float(
+        "EPIDEMAI_COERENCIA_AGRAVO_PENALIDADE_CONVEXO", 0.25
+    )
     expandir_vizinhos: bool = _bool("EPIDEMAI_EXPANDIR_VIZINHOS", True)
     adaptive_k_gap: float | None = field(
         default_factory=lambda: _float_ou_none_default("EPIDEMAI_ADAPTIVE_K_GAP", 6.0)
