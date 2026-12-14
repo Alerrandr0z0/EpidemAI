@@ -1,0 +1,486 @@
+{
+  "versao": 2,
+  "total": 60,
+  "casos": [
+    {
+      "id": "cov-01",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Quais os critérios para definição de caso suspeito de síndrome gripal na vigilância da covid-19?",
+      "trecho_esperado": "síndrome gripal"
+    },
+    {
+      "id": "cov-02",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Como deve ser feita a notificação de SRAG hospitalizado no SIVEP-Gripe?",
+      "trecho_esperado": "SIVEP-Gripe"
+    },
+    {
+      "id": "cov-03",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Qual o período de isolamento recomendado para casos leves de covid-19?",
+      "trecho_esperado": "isolamento"
+    },
+    {
+      "id": "cov-04",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Quais são os exames laboratoriais utilizados para diagnóstico da covid-19, como RT-PCR?",
+      "trecho_esperado": "RT-PCR"
+    },
+    {
+      "id": "cov-05",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Como funciona a vigilância genômica do SARS-CoV-2 no Brasil?",
+      "trecho_esperado": "genômica"
+    },
+    {
+      "id": "cov-06",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "O que caracteriza um caso confirmado de covid-19 por critério clínico-epidemiológico?",
+      "trecho_esperado": "clínico-epidemiológico"
+    },
+    {
+      "id": "cov-07",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Quais grupos são prioritários para a vacinação contra a covid-19 segundo o guia?",
+      "trecho_esperado": "vacinação"
+    },
+    {
+      "id": "cov-08",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Como é realizada a investigação de surtos de covid-19 em instituições fechadas?",
+      "trecho_esperado": "surtos"
+    },
+    {
+      "id": "cov-09",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Quais são os sinais de gravidade da SRAG que indicam necessidade de internação?",
+      "trecho_esperado": "internação"
+    },
+    {
+      "id": "cov-10",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia - Vigilância integrada da Covid-19,",
+      "pergunta": "Como deve ser feita a coleta de swab nasofaríngeo para diagnóstico viral?",
+      "trecho_esperado": "swab"
+    },
+    {
+      "id": "v1-01",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Quais as medidas de prevenção e controle da tuberculose na atenção primária?",
+      "trecho_esperado": "tuberculose"
+    },
+    {
+      "id": "v1-02",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Como é feito o diagnóstico laboratorial da coqueluche?",
+      "trecho_esperado": "coqueluche"
+    },
+    {
+      "id": "v1-03",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Qual a conduta diante de um caso suspeito de sarampo?",
+      "trecho_esperado": "sarampo"
+    },
+    {
+      "id": "v1-04",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Quais os principais sintomas e formas clínicas da difteria?",
+      "trecho_esperado": "difteria"
+    },
+    {
+      "id": "v1-05",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Como é realizada a quimioprofilaxia para contatos de doença meningocócica?",
+      "trecho_esperado": "meningocócica"
+    },
+    {
+      "id": "v1-06",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Quais são as manifestações clínicas do tétano acidental?",
+      "trecho_esperado": "tétano"
+    },
+    {
+      "id": "v1-07",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Como se dá a vigilância da paralisia flácida aguda (poliomielite)?",
+      "trecho_esperado": "paralisia flácida aguda"
+    },
+    {
+      "id": "v1-08",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Quais são as medidas de controle e isolamento para casos de varicela?",
+      "trecho_esperado": "varicela"
+    },
+    {
+      "id": "v1-09",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Como funciona a vigilância epidemiológica da rubéola e síndrome da rubéola congênita?",
+      "trecho_esperado": "rubéola"
+    },
+    {
+      "id": "v1-10",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 1",
+      "pergunta": "Quais são os critérios de notificação imediata de eventos adversos pós-vacinação?",
+      "trecho_esperado": "vacinação"
+    },
+    {
+      "id": "v2-01",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Quais são os sinais de alarme da dengue que exigem hidratação imediata?",
+      "trecho_esperado": "sinais de alarme"
+    },
+    {
+      "id": "v2-02",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Como é feito o diagnóstico diferencial entre dengue, zika e chikungunya?",
+      "trecho_esperado": "chikungunya"
+    },
+    {
+      "id": "v2-03",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Qual o tratamento recomendado para casos graves de leptospirose?",
+      "trecho_esperado": "leptospirose"
+    },
+    {
+      "id": "v2-04",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Quais as medidas de controle vetorial da febre amarela?",
+      "trecho_esperado": "febre amarela"
+    },
+    {
+      "id": "v2-05",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Como deve ser conduzido o paciente com suspeita de malária por Plasmodium falciparum?",
+      "trecho_esperado": "malária"
+    },
+    {
+      "id": "v2-06",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Quais são as manifestações clínicas da leishmaniose visceral?",
+      "trecho_esperado": "leishmaniose visceral"
+    },
+    {
+      "id": "v2-07",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Como é feita a vigilância epidemiológica da doença de Chagas aguda?",
+      "trecho_esperado": "Chagas"
+    },
+    {
+      "id": "v2-08",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Qual a conduta profilática pós-exposição ao vírus da raiva humana?",
+      "trecho_esperado": "raiva"
+    },
+    {
+      "id": "v2-09",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Quais os critérios laboratoriais para confirmação de hantavirose?",
+      "trecho_esperado": "hantavirose"
+    },
+    {
+      "id": "v2-10",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 2",
+      "pergunta": "Como se realiza o diagnóstico e tratamento da esquistossomose mansoni?",
+      "trecho_esperado": "esquistossomose"
+    },
+    {
+      "id": "v3-01",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Quais as orientações para profilaxia antirretroviral pós-exposição (PEP) ao HIV?",
+      "trecho_esperado": "HIV"
+    },
+    {
+      "id": "v3-02",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Como é feito o rastreamento e tratamento da sífilis adquirida e congênita?",
+      "trecho_esperado": "sífilis"
+    },
+    {
+      "id": "v3-03",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Quais são os critérios diagnósticos das hepatites virais B e C?",
+      "trecho_esperado": "hepatites"
+    },
+    {
+      "id": "v3-04",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Como funciona a vigilância de eventos e agravos relacionados ao trabalho?",
+      "trecho_esperado": "trabalho"
+    },
+    {
+      "id": "v3-05",
+      "split": "dev",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Quais são os procedimentos na notificação de intoxicações exógenas por agrotóxicos?",
+      "trecho_esperado": "agrotóxicos"
+    },
+    {
+      "id": "v3-06",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Como é realizada a vigilância epidemiológica da violência interpessoal e autoprovocada?",
+      "trecho_esperado": "violência"
+    },
+    {
+      "id": "v3-07",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Quais são as condutas diante de acidentes por animais peçonhentos, como ofidismo?",
+      "trecho_esperado": "peçonhentos"
+    },
+    {
+      "id": "v3-08",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Como é feita a vigilância da mortalidade materna e infantil?",
+      "trecho_esperado": "mortalidade"
+    },
+    {
+      "id": "v3-09",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Quais os critérios de investigação de surtos de doenças de transmissão hídrica e alimentar?",
+      "trecho_esperado": "alimentar"
+    },
+    {
+      "id": "v3-10",
+      "split": "holdout",
+      "tipo": "dominio",
+      "guide": "Guia de vigilância em saúde - vol. 3",
+      "pergunta": "Quais são os sinais clínicos e a conduta na suspeita de botulismo?",
+      "trecho_esperado": "botulismo"
+    },
+    {
+      "id": "ood-01",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Qual a receita tradicional de bolo de cenoura com cobertura de chocolate?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-02",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como configurar um servidor Nginx com proxy reverso em Docker?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-03",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Quem ganhou a Copa do Mundo de futebol masculino em 2002?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-04",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Qual é a cotação atual do dólar americano em relação ao real?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-05",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como calcular a derivada de uma função exponencial composta?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-06",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Quais são os melhores pontos turísticos para visitar em Paris no inverno?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-07",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como trocar a correia dentada de um motor 1.0 flex?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-08",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Qual a diferença entre programação orientada a objetos e funcional em Python?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-09",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Quais os acordes básicos para tocar violão iniciante?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-10",
+      "split": "dev",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como declarar imposto de renda pessoa física sobre ações na bolsa?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-11",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Qual a distância média entre a Terra e Marte em quilômetros?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-12",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como fazer massa de pizza artesanal com fermentação natural?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-13",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Quais são as regras do xadrez para o movimento roque?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-14",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como otimizar consultas SQL com índices compostos no PostgreSQL?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-15",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Quem escreveu o livro Dom Casmurro e em que ano foi publicado?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-16",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como podar orquídeas phalaenopsis após a floração?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-17",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Qual a diferença entre juros simples e juros compostos?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-18",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como configurar uma VPN WireGuard no Ubuntu Linux?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-19",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Quais são os principais estilos de arquitetura gótica na Europa?",
+      "trecho_esperado": null
+    },
+    {
+      "id": "ood-20",
+      "split": "holdout",
+      "tipo": "ood",
+      "guide": null,
+      "pergunta": "Como treinar um cachorro filhote a fazer as necessidades no lugar certo?",
+      "trecho_esperado": null
+    }
+  ]
+}

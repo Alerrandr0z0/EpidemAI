@@ -899,6 +899,11 @@ class Retriever:
                     if pai in ce_scores and nid not in ce_scores:
                         ce_scores[nid] = ce_scores[pai] - 0.15
                     break
+        if ce_scores:
+            expandidos.sort(
+                key=lambda cid: ce_scores.get(cid, float("-inf")),
+                reverse=True,
+            )
         return expandidos
 
     def _buscar_pool_convexo(

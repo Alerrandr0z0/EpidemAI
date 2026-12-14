@@ -49,13 +49,58 @@ def _canon_numero(n: str) -> str:
     return s
 
 
+_NUMERAIS_EXTENSO: dict[str, str] = {
+    "zero": "0",
+    "dois": "2",
+    "duas": "2",
+    "três": "3",
+    "tres": "3",
+    "quatro": "4",
+    "cinco": "5",
+    "seis": "6",
+    "sete": "7",
+    "oito": "8",
+    "nove": "9",
+    "dez": "10",
+    "onze": "11",
+    "doze": "12",
+    "treze": "13",
+    "catorze": "14",
+    "quatorze": "14",
+    "quinze": "15",
+    "dezesseis": "16",
+    "dezessete": "17",
+    "dezoito": "18",
+    "dezenove": "19",
+    "vinte": "20",
+    "trinta": "30",
+    "quarenta": "40",
+    "cinquenta": "50",
+    "sessenta": "60",
+    "setenta": "70",
+    "oitenta": "80",
+    "noventa": "90",
+    "cem": "100",
+    "cento": "100",
+}
+_RE_NUMERAIS_EXTENSO = re.compile(
+    r"\b(" + "|".join(_NUMERAIS_EXTENSO.keys()) + r")\b",
+    re.IGNORECASE,
+)
+_RE_CID10 = re.compile(r"\b[A-Z]\d{2}(?:\.\d{1,2})?\b")
+
+
 class CitationGuard:
     """Números da resposta precisam existir no contexto recuperado."""
 
     def __init__(self, contexto: str):
         self.contexto = contexto or ""
-        brutos = NUMERO.findall(REFERENCIA.sub(" ", self.contexto))
+        ctx_sem_ref = REFERENCIA.sub(" ", self.contexto)
+        brutos = NUMERO.findall(ctx_sem_ref)
         self.contexto_numeros = set(brutos) | {_canon_numero(n) for n in brutos}
+        for ext in _RE_NUMERAIS_EXTENSO.findall(ctx_sem_ref):
+            self.contexto_numeros.add(_NUMERAIS_EXTENSO[ext.lower()])
+        self.contexto_cid10 = set(_RE_CID10.findall(ctx_sem_ref))
 
     def _tem_lastro(self, n: str) -> bool:
         return n in self.contexto_numeros or _canon_numero(n) in self.contexto_numeros
@@ -65,9 +110,17 @@ class CitationGuard:
             return GuardVerdict(aprovado=False, aviso="resposta vazia")
         # Só referências explícitas são eximidas; números curtos podem ser
         # doses, prazos ou percentuais e também precisam de lastro.
-        numeros = NUMERO.findall(REFERENCIA.sub(" ", resposta))
+        resp_sem_ref = REFERENCIA.sub(" ", resposta)
+        numeros = NUMERO.findall(resp_sem_ref)
         sem_lastro = [n for n in dict.fromkeys(numeros)
                       if not self._tem_lastro(n)]
+        for ext in _RE_NUMERAIS_EXTENSO.findall(resp_sem_ref):
+            dig = _NUMERAIS_EXTENSO[ext.lower()]
+            if not self._tem_lastro(dig) and ext.lower() not in sem_lastro:
+                sem_lastro.append(ext.lower())
+        for cid in _RE_CID10.findall(resp_sem_ref):
+            if cid not in self.contexto_cid10 and cid not in sem_lastro:
+                sem_lastro.append(cid)
         if not sem_lastro:
             return GuardVerdict(aprovado=True)
         return GuardVerdict(
