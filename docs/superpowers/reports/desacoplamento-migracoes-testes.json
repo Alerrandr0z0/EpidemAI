@@ -30,8 +30,8 @@
     {
       "path": "tests/test_context.py",
       "original_sha256": "78debb679cc6f26856de15c3d847ad7f175a07a2431942487700d86a852a0685",
-      "approved_sha256": "1fca59852d2cf6e6039bee65eced1b3c0ce85bcd5181bb00c756b1c993dfcecb",
-      "reviewed_tradeoffs": "Usuário autorizou explicitamente enxugar INSTRUCOES removendo parágrafo global de SRAG e exemplos negativos de LaTeX."
+      "approved_sha256": "b98c99cd4a4cf126e90551e614655f5fac8bbd5232979a45045ce3509ddb4e5a",
+      "reviewed_tradeoffs": "Usuário autorizou explicitamente remover o acoplamento/injeção global de SRAG de INSTRUCOES e INSTRUCOES_CONCISA, substituindo-o por diretrizes agnósticas a agravo alinhadas às normas clínicas OMS/CFM."
     },
     {
       "path": "tests/test_agregacao_selos_analiticos.py",
