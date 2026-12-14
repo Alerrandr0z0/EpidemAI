@@ -110,9 +110,9 @@ llm:  ## sobe o LLM (:8081) com Qwen3.5-0.8B (padrão: gwenedeg --repack; fallba
 	  bash scripts/esperar.sh http://127.0.0.1:8081/v1/models $(ESPERA_LLM) llama-server \
 	    || { echo "  veja: tail -20 $(LOG_LLM)"; exit 1; }; \
 	else \
-	  $(CPU) nohup "$(GWENEDEG_BIN)" serve "$(LLM_GGUF)" --host 127.0.0.1 --port 8081 \
+	  nohup "$(GWENEDEG_BIN)" serve "$(LLM_GGUF)" --host 127.0.0.1 --port 8081 \
 	    --name "$(LLM_MODELO)" --repack -c 5120 --parallel 1 --slots 2 \
-	    --checkpoints 2 --threads 4 \
+	    --checkpoints 2 --threads 8 --lookup 8 --spec auto --spec-calibrate 0 \
 	    > $(LOG_LLM) 2>&1 & \
 	  bash scripts/esperar.sh http://127.0.0.1:8081/v1/models $(ESPERA_LLM) gwenedeg \
 	    || { echo "  veja: tail -20 $(LOG_LLM)"; exit 1; }; \

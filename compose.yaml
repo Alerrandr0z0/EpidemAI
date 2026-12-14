@@ -43,15 +43,21 @@ services:
       - --checkpoints
       - "2"
       - --threads
-      - "4"
+      - "8"
+      - --lookup
+      - "8"
+      - --spec
+      - auto
+      - --spec-calibrate
+      - "0"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8081/health"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 20s
-    # 4 CPUs físicas (i5-12450H): evita thread poisoning medido em CPU híbrida.
-    cpus: "4.0"
+    # Pool pthread do gwenedeg escala em P+E cores sem thread poisoning (8 threads = ~14% menos prefill).
+    cpus: "8.0"
     networks:
       - rag
 
