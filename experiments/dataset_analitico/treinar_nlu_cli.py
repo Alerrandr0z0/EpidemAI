@@ -124,8 +124,8 @@ def _validar_faixas_numericas_config(config: dict) -> None:
 
 
 def _validar_pesos_e_flags_config(config: dict) -> None:
-    classes = decisoes_para_versao(config.get("versao_contrato", "1.0.0"))
-    if config.get("versao_contrato", "1.0.0") == "2.0.0" and "classes_decisao" not in config:
+    classes = decisoes_para_versao(config.get("versao_contrato", "2.0.0"))
+    if ("versao_contrato" in config or "pesos_classes_decisao" in config) and "classes_decisao" not in config:
         raise ValueError("K5 exige classes_decisao canônicas")
     if "classes_decisao" in config and tuple(config["classes_decisao"]) != classes:
         raise ValueError("classes_decisao devem seguir a ordem canônica do contrato")
@@ -291,7 +291,7 @@ def preflight(args) -> dict:
     if manifesto_cal:
         manifestos["dev_calibracao"] = _ler_manifesto(
             Path(manifesto_cal), getattr(args, "sha256_manifesto_dev_calibracao", None))
-    elif config.get("versao_contrato", "1.0.0") == "2.0.0":
+    elif "versao_contrato" in config:
         raise ValueError("K5 exige manifesto dev_calibracao separado")
     for papel, manifesto in manifestos.items():
         if _papeis(manifesto) != {"desenvolvimento" if papel == "dev_calibracao" else papel}:
@@ -305,7 +305,7 @@ def preflight(args) -> dict:
     _validar_separacao_manifestos(manifestos)
     # Usar snapshots dos mesmos bytes verificados, não reabrir dados após carregar o modelo.
     anotacoes = _carregar_anotacoes_manifestos(caminhos, manifestos)
-    versao = config.get("versao_contrato", "1.0.0")
+    versao = config.get("versao_contrato", "2.0.0")
     if any(a.versao != versao for lote in anotacoes.values() for a in lote):
         raise ValueError("versão das anotações diverge de versao_contrato")
 
@@ -565,14 +565,9 @@ def _treinar(resumo: dict, carregador) -> dict:
         monitor.marcar("mover_dispositivo")
         t_dev = time.monotonic()
         kwargs_modelo: dict = {
-            "versao_contrato": config.get("versao_contrato", "1.0.0"),
+            "versao_contrato": config.get("versao_contrato", "2.0.0"),
             "dimensao": encoder.config.hidden_size,
-            "cabecas_v5": bool(config.get("cabecas_v5", False)),
-            "cabecas_v6": bool(config.get("cabecas_v6", False)),
-            "usar_crf": config.get("usar_crf"),
         }
-        if bool(config.get("cabecas_v7", False)):
-            kwargs_modelo["cabecas_v7"] = True
         if config.get("logit_norm_tau") is not None:
             kwargs_modelo["logit_norm_tau"] = float(config["logit_norm_tau"])
         if "logit_norm_apenas_treino" in config:

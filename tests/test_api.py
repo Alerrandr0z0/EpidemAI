@@ -26,10 +26,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from epidemai import api
-from epidemai.api import criar_app
-from epidemai.llm_client import LlmIndisponivel, settings
-from epidemai.pipeline import RagPipeline
+from epidemai.core.config import settings
+from epidemai.http import api
+from epidemai.http.api import criar_app
+from epidemai.rag.geracao.llm_client import LlmIndisponivel
+from epidemai.rag.pipeline import RagPipeline
 
 GUARDA_OK = {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""}
 PERGUNTA = {"mensagem": "prazo de notificação de SRAG?", "historico": []}
@@ -96,7 +97,7 @@ def parse_sse(bruto: str) -> list[dict]:
 # O 503 tem que ser status, não stream quebrado
 # --------------------------------------------------------------------------
 class Test503:
-    DETALHE = "índice RAG indisponível; rode `python -m epidemai.indexar`: sem índice"
+    DETALHE = "índice RAG indisponível; rode `python -m epidemai.rag.indexacao.indexar`: sem índice"
 
     def test_stream_503_antes_do_corpo(self, cliente):
         """O teste que trava a migração (§60.1)."""
@@ -289,7 +290,7 @@ class TestHistoricoCru:
         assert recebido["hist"][0]["content"] == self.CRU      # chega cru
 
         # ...e sai limpo no prompt de verdade
-        from epidemai.llm_client import montar_mensagens
+        from epidemai.rag.geracao.llm_client import montar_mensagens
         msgs = montar_mensagens("q", "CTX", recebido["hist"], "INST")
         assert msgs[1]["content"] == "prazo?"
 
@@ -441,7 +442,7 @@ class TestWarmupDeBoot:
 
     def test_llm_fora_do_ar_nao_derruba(self):
         """O warmup que falha é o LLM fora do ar — e é o mais provável no boot
-        (o wrapper pode subir depois do serviço)."""
+        (o servidor LLM pode subir depois do serviço)."""
         marcas = RagPipeline.warmup(self._pipeline(llm_erro=RuntimeError("503")))
         assert "llm_erro" in marcas and "llm_s" not in marcas
 

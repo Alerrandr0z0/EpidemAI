@@ -15,7 +15,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedGroupKFold
 
-from epidemai.nlu.canon_trecho_nlu import trecho_saneado_v6
+from ..corpus.saneamento_bordas import trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 from epidemai.nlu.grafos_nlu import classificar_topologia_componentes
 

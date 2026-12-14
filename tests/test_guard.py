@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from epidemai.guard import NUMERO, CitationGuard
+from epidemai.rag.geracao.guard import NUMERO, CitationGuard
 
 
 class TestVerificar:

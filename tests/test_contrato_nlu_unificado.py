@@ -30,7 +30,7 @@ def componente(id_: str, texto: str, inicio: int, fim: int, *, decisao: str = "e
 def anotacao(componentes: list[ComponenteNLU], esclarecimento: str | None = None,
              *, pergunta: str = PERGUNTA, historico: list[str] | None = None) -> AnotacaoNLU:
     return AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="exemplo-1",
         familia_id="fam-1",
         entrada=EntradaNLU(pergunta=pergunta, historico=HISTORICO if historico is None else historico),

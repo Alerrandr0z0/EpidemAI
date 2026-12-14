@@ -45,7 +45,7 @@ def test_runtime_snapshot_standalone(tmp_path):
     ambiente = {**os.environ, "PYTHONPATH": str(codigo)}
     processo = subprocess.run(
         [sys.executable, "-c",
-         "import sys; from epidemai.nlu import modelo_nlu, inferencia_nlu, resolucao_mista; "
+         "import sys; from epidemai.nlu import modelo_nlu, inferencia_nlu; "
          "from experiments.dataset_analitico import treinar_nlu_cli; "
          "assert 'epidemai.pipeline' not in sys.modules; "
          "assert all('/src/epidemai' not in str(getattr(m, '__file__', '')) "
@@ -214,9 +214,11 @@ def test_gerar_pacote_kaggle_aceita_chaves_opcionais_config_treino(tmp_path):
 def test_gerar_pacote_kaggle_aceita_novas_opcoes_v2_e_valida(tmp_path):
     args, kwargs = preparar_pacote_fixture(tmp_path)
     config = json.loads(args.config.read_text(encoding="utf-8"))
+    from epidemai.nlu.contrato_nlu_unificado import decisoes_para_versao
     config.update({
+        "classes_decisao": list(decisoes_para_versao("2.0.0")),
         "pesos_classes_bio": [1.5, 4.0, 1.0],
-        "pesos_classes_decisao": [1.0, 1.5, 2.0, 2.0],
+        "pesos_classes_decisao": [1.0, 1.5, 2.0, 2.0, 1.0],
         "label_smoothing_decisao": 0.05,
         "pos_weight_dependencia": 3.0,
         "clip_grad_norm": 1.0,

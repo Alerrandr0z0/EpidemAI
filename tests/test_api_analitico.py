@@ -10,7 +10,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from epidemai.api import app
+from epidemai.http.api import app
 
 
 class DublePipeline:
@@ -36,10 +36,10 @@ class DublePipeline:
 
 @pytest.fixture
 def cliente(monkeypatch):
-    import epidemai.api as api
     import httpx
-    from epidemai.consultas_externas import Catalogo
-    from epidemai.orquestracao_externa import ServicoConsultas
+    from epidemai.consultas.catalogo import Catalogo
+    from epidemai.consultas.orquestrador import ServicoConsultas
+    from epidemai.http import api
 
     class Llm:
         def chat(self, mensagens, max_tokens=300):
@@ -71,7 +71,7 @@ def client(cliente):
 
 @pytest.mark.parametrize("rota", ["/perguntar", "/perguntar-stream"])
 def test_indice_indisponivel_nao_bloqueia_consulta_analitica(monkeypatch, rota, cliente):
-    import epidemai.api as api
+    from epidemai.http import api
 
     class SemIndice(DublePipeline):
         indice_ok = False
@@ -236,7 +236,7 @@ def test_operacao_ausente_nao_emite_cartao_ou_sintese(cliente):
 
 def test_perguntar_consultas_erro_registra_telemetria_e_503(monkeypatch):
     """Falha antes dos headers é 503 sanitizado, nunca zero ou fallback."""
-    from epidemai import api as api_mod
+    from epidemai.http import api as api_mod
 
     monkeypatch.setattr(api_mod, "pipeline", lambda: DublePipeline())
     eventos: list[dict] = []

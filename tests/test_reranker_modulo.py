@@ -1,4 +1,4 @@
-"""A fábrica de cross-encoder preserva janela, dtype e shims."""
+"""A fábrica de cross-encoder preserva janela e dtype."""
 from __future__ import annotations
 
 import sys
@@ -49,27 +49,3 @@ def test_limita_janela_ao_max_position_embeddings(monkeypatch):
 
     ce = criar_cross_encoder("modelo", max_length=600)
     assert ce.max_seq_length == 512
-
-
-def test_gte_recebe_conserto(monkeypatch):
-    _instalar_fake(monkeypatch)
-    import epidemai.rag.recuperacao.compat as compat
-
-    visto = {}
-    monkeypatch.setattr(compat, "consertar_gte", lambda modelo: visto.setdefault("modelo", modelo))
-    from epidemai.rag.recuperacao.reranker import criar_cross_encoder
-
-    ce = criar_cross_encoder("gte-multilingual-reranker-base", max_length=512)
-    assert visto["modelo"] is ce.model
-
-
-def test_trust_remote_aplica_shims(monkeypatch):
-    _instalar_fake(monkeypatch)
-    import epidemai.rag.recuperacao.compat as compat
-
-    chamado = {"valor": False}
-    monkeypatch.setattr(compat, "aplicar_shims", lambda: chamado.update(valor=True))
-    from epidemai.rag.recuperacao.reranker import criar_cross_encoder
-
-    criar_cross_encoder("modelo", trust_remote=True)
-    assert chamado["valor"] is True

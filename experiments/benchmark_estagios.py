@@ -27,7 +27,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 
 def _metadados_ambiente(db: Path, gabarito: Path) -> dict:
     from importlib.metadata import PackageNotFoundError, version
-    from epidemai.rag.recuperacao.openvino_export import _sha256, _snapshot_sha256
+    from epidemai.rag.recuperacao.openvino_export import _snapshot_sha256, sha256_arquivo
 
     versoes = {}
     for pacote in ("numpy", "openvino", "torch", "transformers", "sentence-transformers"):
@@ -37,7 +37,7 @@ def _metadados_ambiente(db: Path, gabarito: Path) -> dict:
             versoes[pacote] = None
     return {
         "corpus_sha256": _snapshot_sha256(db),
-        "gabarito_sha256": _sha256(gabarito),
+        "gabarito_sha256": sha256_arquivo(gabarito),
         "python": platform.python_version(),
         "plataforma": platform.platform(),
         "processador": platform.processor(),
@@ -105,8 +105,8 @@ def _carregar_perguntas(gabarito: Path, limite: int | None) -> list[str]:
 def _nova_pipeline(db: Path, cache_dir: Path | None):
     from dataclasses import replace
 
-    from epidemai.config import Settings
-    from epidemai.pipeline import RagPipeline
+    from epidemai.core.config import Settings
+    from epidemai.rag.pipeline import RagPipeline
 
     cfg = replace(Settings(), index_db=db)
     if cache_dir is not None:
@@ -117,7 +117,7 @@ def _nova_pipeline(db: Path, cache_dir: Path | None):
 def medir_worker(db: Path, gabarito: Path, cache_dir: Path | None,
                  repeticoes: int, limite: int | None) -> dict:
     """Roda o caminho real e devolve medições cruas de um processo."""
-    from epidemai.retrieval import RetrievalTrace
+    from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
     perguntas = _carregar_perguntas(gabarito, limite)
     inicio_processo = time.perf_counter()

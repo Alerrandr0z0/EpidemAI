@@ -1,11 +1,11 @@
 from pathlib import Path
 import pytest
-from epidemai.config import Settings
+from epidemai.core.config import Settings
 
 
 def test_pool_resgata_bm25_apenas_depois_dos_filtros(retriever, monkeypatch):
     from dataclasses import replace
-    from epidemai.retrieval import RetrievalTrace
+    from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
     retriever.cfg = replace(retriever.cfg, top_k_pool=2, top_k_denso=5)
     monkeypatch.setattr(retriever, "buscar_denso", lambda q, k: [4, 5, 6])
@@ -20,7 +20,7 @@ def test_pool_resgata_bm25_apenas_depois_dos_filtros(retriever, monkeypatch):
 
 def test_pool_sem_bm25_e_sem_corte(retriever, monkeypatch):
     from dataclasses import replace
-    from epidemai.retrieval import RetrievalTrace
+    from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
     monkeypatch.setattr(retriever, "buscar_denso", lambda q, k: [4, 5, 6])
     monkeypatch.setattr(retriever, "buscar_bm25", lambda q, k: [])
@@ -55,8 +55,8 @@ def test_pontuar_repassa_rerank_batch(monkeypatch, retriever):
 @pytest.mark.integration
 def test_regressao_acuracia_21_casos_com_pool_20():
     import json
-    from epidemai.pipeline import RagPipeline
-    from epidemai.retrieval import RetrievalTrace
+    from epidemai.rag.pipeline import RagPipeline
+    from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
     cfg = Settings(index_db=Path("data/epidemai.db"))
     assert cfg.top_k_pool == 20
@@ -105,7 +105,7 @@ def test_pool_hibrido_preserva_casos_individuais_do_controle():
     import json
     from dataclasses import replace
     import pytest
-    from epidemai.pipeline import RagPipeline
+    from epidemai.rag.pipeline import RagPipeline
 
     cfg = Settings(index_db=Path("data/epidemai.db"),
                    rerank_engine="openvino")

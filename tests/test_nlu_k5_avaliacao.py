@@ -114,19 +114,6 @@ def test_falha_global_nao_vira_acerto_e_versoes_nao_misturam():
     for nome in ("cadeia_exata", "cadeia_tolerante", "cadeia_operacional"):
         assert res["secundario"][nome] == {"acertos": 0, "total": 1, "taxa": 0.0}
     assert res["secundario"]["canonico"]["cadeia_exata"]["acertos"] == 0
-    with pytest.raises(ValueError, match="versões"):
-        avaliar_pedidos([vazio], [anotacao(None, versao="1.0.0")])
-
-
-def test_k4_preserva_superconjunto_de_dependencias():
-    ouro = anotacao({"a": {"decisao": "executar", "deps": []},
-                     "b": {"decisao": "executar", "deps": []}}, versao="1.0.0")
-    previsto = anotacao({"a": {"decisao": "executar", "deps": []},
-                         "b": {"decisao": "executar", "deps": ["a"]}}, versao="1.0.0")
-    assert not _eh_execucao_indevida(ouro, previsto)
-    assert list(avaliar_pedidos([ouro], [previsto])["decisoes"]) == [
-        "executar", "clarificar", "fora_escopo", "nao_respondível",
-    ]
 
 
 def test_ancestral_transitivo_com_decisao_errada():
@@ -217,7 +204,7 @@ def test_calibracao_rejeita_none_no_teto_obrigatorio():
         calibrar_politica_seletiva([item], [item], [1.0], risco_maximo_indevidas=None)
 
 
-@pytest.mark.parametrize("versao", ["1.0.0", "2.0.0"])
+@pytest.mark.parametrize("versao", ["2.0.0"])
 @pytest.mark.parametrize("teto", [0, 0.0, 1, 1.0])
 @pytest.mark.parametrize("teto_cadeia", [None, 0, 1.0])
 def test_calibracao_aceita_limites_validos(versao, teto, teto_cadeia):

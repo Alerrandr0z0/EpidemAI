@@ -14,13 +14,13 @@ from tests.test_nlu_v7 import _EncV7
 
 def test_modelo_nlu_p_gap_dropout_validacao_e_comportamento() -> None:
     with pytest.raises(ValueError, match="p_gap_dropout"):
-        ModeloNLU(_EncV7(8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0", p_gap_dropout=1.0)
+        ModeloNLU(_EncV7(8), dimensao=8, versao_contrato="2.0.0", p_gap_dropout=1.0)
     with pytest.raises(ValueError, match="p_gap_dropout"):
-        ModeloNLU(_EncV7(8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0", p_gap_dropout=True)  # type: ignore[arg-type]
+        ModeloNLU(_EncV7(8), dimensao=8, versao_contrato="2.0.0", p_gap_dropout=True)  # type: ignore[arg-type]
 
     torch.manual_seed(7)
-    m_zero = ModeloNLU(_EncV7(8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0", p_gap_dropout=0.0)
-    m_drop = ModeloNLU(_EncV7(8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0", p_gap_dropout=0.5)
+    m_zero = ModeloNLU(_EncV7(8), dimensao=8, versao_contrato="2.0.0", p_gap_dropout=0.0)
+    m_drop = ModeloNLU(_EncV7(8), dimensao=8, versao_contrato="2.0.0", p_gap_dropout=0.5)
     m_drop.load_state_dict(m_zero.state_dict())
 
     estados = torch.randn((10, 8), dtype=torch.float32)
@@ -66,7 +66,7 @@ def test_ajustar_mahalanobis_l2_nativo() -> None:
         )
         exemplos.append({"ouro": anot, "tokens": tokens})
 
-    modelo = ModeloNLU(_EncV7(8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0")
+    modelo = ModeloNLU(_EncV7(8), dimensao=8, versao_contrato="2.0.0")
     mah_l2 = _ajustar_mahalanobis_ood(modelo, exemplos, tamanho_lote=4, normalizar_l2=True)
     assert mah_l2 is not None
     assert mah_l2.get("normalizar_l2") is True
@@ -193,10 +193,6 @@ def test_pipeline_e2e_v8_micro_bert_empacotamento(tmp_path) -> None:
         encoder,
         versao_contrato="2.0.0",
         dimensao=encoder.config.hidden_size,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         logit_norm_apenas_treino=False,
         p_gap_dropout=0.15,
     )
@@ -257,10 +253,6 @@ def test_pipeline_e2e_v8_micro_bert_empacotamento(tmp_path) -> None:
         id_inicio=2,
         id_fim=3,
         id_pad=0,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         versao_contrato="2.0.0",
     )
     out_np, _ = motor.prever_spans_e_embeddings(estados.numpy(), spans)

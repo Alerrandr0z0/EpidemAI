@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from epidemai.guard import CitationGuard
-from epidemai import telemetria
+from epidemai.core import telemetria
+from epidemai.rag.geracao.guard import CitationGuard
 
 spec = importlib.util.spec_from_file_location(
     "avaliacao_pendencias", Path(__file__).resolve().parents[1] / "experiments/avaliar_evidencia.py"
@@ -111,7 +111,7 @@ def test_metadados_modelo_incluem_hashes_dos_artefatos(tmp_path):
 
 def test_importar_exportador_nao_altera_caminhos_de_modulos(tmp_path):
     (tmp_path / ".cache/epidemai/export_deps").mkdir(parents=True)
-    codigo = "import sys; antes = list(sys.path); import epidemai.openvino_export; assert sys.path == antes"
+    codigo = "import sys; antes = list(sys.path); import epidemai.rag.recuperacao.openvino_export; assert sys.path == antes"
     subprocess.run(
         [sys.executable, "-c", codigo], env={**os.environ, "HOME": str(tmp_path)}, check=True
     )

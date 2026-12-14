@@ -49,9 +49,6 @@ def _criar_checkpoint_dummy(
     modelo = ModeloNLU(
         _DummyEncoder(8),
         dimensao=8,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        usar_crf=True,
         versao_contrato="2.0.0",
     )
     payload: dict = {"modelo": modelo.state_dict(), "config": cfg}
@@ -250,7 +247,7 @@ def test_servico_nlu_rejeita_temperatura_invalida_e_repassa_data_referencia(tmp_
 def test_servico_nlu_injeta_data_referencia_por_padrao_e_herda_config_artefato(tmp_path: Path, monkeypatch) -> None:
     from datetime import date
     from epidemai.nlu import servico as servico_mod
-    from epidemai.nlu.fabrica import CONFIG_V6
+    from epidemai.nlu.fabrica import CONFIG_V8
 
     _patch_transformers_dummy(monkeypatch)
     ckpt, sha, cfg = _criar_checkpoint_dummy(
@@ -268,7 +265,7 @@ def test_servico_nlu_injeta_data_referencia_por_padrao_e_herda_config_artefato(t
         checkpoint=ckpt,
         base="dummy",
         revisao=cfg["revisao"],
-        config={**CONFIG_V6, "revisao": cfg["revisao"], "versao_contrato": "2.0.0", "classes_decisao": cfg["classes_decisao"]},
+        config={**CONFIG_V8, "revisao": cfg["revisao"], "versao_contrato": "2.0.0", "classes_decisao": cfg["classes_decisao"]},
         sha256_checkpoint=sha,
     )
     assert srv._config["temperatura_decisao"] == pytest.approx(1.75)

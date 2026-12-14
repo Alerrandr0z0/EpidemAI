@@ -31,41 +31,23 @@ def _preparar(pergunta: str = "um dois três quatro cinco seis", limite: int = 1
     )
 
 
-def test_cabecas_v5_false_preserva_assinatura_e_saida_deterministica():
-    torch.manual_seed(13)
-    m_default = ModeloNLU(encoder=EncoderContado(dimensao=8), dimensao=8)
-    torch.manual_seed(13)
-    m_v4 = ModeloNLU(encoder=EncoderContado(dimensao=8), dimensao=8, cabecas_v5=False)
-    assert not hasattr(m_default, "contexto_spans")
-    assert set(m_default.state_dict()) == set(m_v4.state_dict())
-
-    entrada = _preparar()
-    m_default.eval()
-    m_v4.eval()
-    kwargs = {k: entrada[k] for k in ("input_ids", "attention_mask", "ordem_global")}
-    out_def = m_default(**kwargs, spans=[(0, 2), (2, 4), (4, 6)])
-    out_v4 = m_v4(**kwargs, spans=[(0, 2), (2, 4), (4, 6)])
-    for chave in ("bio", "decisoes", "dependencias"):
-        assert torch.allclose(out_def[chave], out_v4[chave])
-
-
 def test_cabecas_v5_formas_gradientes_e_interacao_entre_spans():
     torch.manual_seed(29)
     encoder = EncoderContado(dimensao=16)
-    modelo = ModeloNLU(encoder=encoder, dimensao=16, cabecas_v5=True)
+    modelo = ModeloNLU(encoder=encoder, dimensao=16)
     modelo.train()
     entrada = _preparar(pergunta="a b c d e f g h", limite=16)
     args = {k: entrada[k] for k in ("input_ids", "attention_mask", "ordem_global")}
 
     saidas = modelo(**args, spans=[(0, 2), (2, 4), (4, 6)])
     assert saidas["bio"].shape == (8, 3)
-    assert saidas["decisoes"].shape == (3, 4)
+    assert saidas["decisoes"].shape == (3, 5)
     assert saidas["dependencias"].shape == (3, 3)
     assert (saidas["dependencias"].diagonal() < -1e8).all()
 
     perda = sum(v.sum() for v in saidas.values())
     perda.backward()
-    assert modelo.emb_posicao_span.weight.grad is not None
+    assert modelo.attn_span_nucleo.weight.grad is not None
     assert modelo.emb_distancia.weight.grad is not None
     assert modelo.dependencia_v5[0].weight.grad is not None
     assert any(p.grad is not None and p.grad.abs().sum() > 0 for p in modelo.contexto_spans.parameters())
@@ -80,7 +62,7 @@ def test_cabecas_v5_formas_gradientes_e_interacao_entre_spans():
 
 
 def test_cabecas_v5_sem_spans_retorna_tensores_vazios():
-    modelo = ModeloNLU(encoder=EncoderContado(dimensao=8), dimensao=8, cabecas_v5=True)
+    modelo = ModeloNLU(encoder=EncoderContado(dimensao=8), dimensao=8)
     entrada = _preparar()
     saidas = modelo(
         input_ids=entrada["input_ids"],
@@ -88,7 +70,7 @@ def test_cabecas_v5_sem_spans_retorna_tensores_vazios():
         ordem_global=entrada["ordem_global"],
         spans=[],
     )
-    assert saidas["decisoes"].shape == (0, 4)
+    assert saidas["decisoes"].shape == (0, 5)
     assert saidas["dependencias"].shape == (0, 0)
 
 
@@ -100,7 +82,7 @@ def test_codificar_tokens_e_prever_spans_evita_duplo_encoder_na_inferencia():
             return estados, bio
 
     encoder = EncoderContado(dimensao=8)
-    modelo = ModeloBIOControlado(encoder=encoder, dimensao=8, cabecas_v5=True)
+    modelo = ModeloBIOControlado(encoder=encoder, dimensao=8)
     modelo.eval()
     entrada = EntradaNLU(pergunta="Óbito em SP", historico=[])
     prev = prever_entrada(
@@ -155,7 +137,7 @@ def test_config_v5_aceita_novos_campos_e_rejeita_invalidos():
 def test_codificar_lote_tokens_com_padding_dinamico_equivale_ao_unitario():
     torch.manual_seed(7)
     encoder = EncoderContado(dimensao=8)
-    modelo = ModeloNLU(encoder=encoder, dimensao=8, cabecas_v5=True)
+    modelo = ModeloNLU(encoder=encoder, dimensao=8)
     modelo.eval()
 
     curto = _preparar(pergunta="um dois três", limite=16)
@@ -214,8 +196,7 @@ def test_cabecas_v6_usa_gap_esquerdo_crf_e_estabiliza_bilinear():
 
     torch.manual_seed(42)
     enc = EncoderContado(dimensao=16)
-    modelo = ModeloNLU(enc, dimensao=16, cabecas_v6=True)
-    assert modelo.cabecas_v5 is True and modelo.cabecas_v6 is True and modelo.usar_crf is True
+    modelo = ModeloNLU(enc, dimensao=16)
     assert hasattr(modelo, "crf_bio") and hasattr(modelo, "emb_sem_gap")
     assert hasattr(modelo, "norm_dependente") and hasattr(modelo, "norm_prerequisito")
     modelo.eval()

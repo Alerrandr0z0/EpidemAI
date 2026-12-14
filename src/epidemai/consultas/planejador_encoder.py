@@ -400,12 +400,3 @@ class PlanejadorEncoder:
             mapa,
             score_shadow_min=self._score_shadow_min,
         )
-
-    def verificar_fora_catalogo(self, pergunta: str) -> tuple[str, ...]:
-        """Guarda leve para distinguir clarificação legítima de variável fora do catálogo."""
-        if not self.catalogo.operacoes:
-            return ()
-        plano = self.planejar(pergunta, [])
-        if plano.acao == "nao_suportado":
-            return tuple(plano.restricoes_nao_mapeadas)
-        return ()

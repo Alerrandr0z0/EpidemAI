@@ -7,7 +7,8 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-import unicodedata
+
+from .paginas import norm as _norm_pagina
 
 log = logging.getLogger(__name__)
 _OCR_MOTOR = None
@@ -58,9 +59,7 @@ def _normalizar_texto_pdf(texto: str) -> str:
 
 
 def _norm_chave(texto: str) -> str:
-    s = unicodedata.normalize("NFD", _normalizar_texto_pdf(texto))
-    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
-    return re.sub(r"[^a-z0-9]+", "", s.lower())
+    return _norm_pagina(_normalizar_texto_pdf(texto))
 
 
 def _eh_ruido_pagina(linha: str) -> bool:

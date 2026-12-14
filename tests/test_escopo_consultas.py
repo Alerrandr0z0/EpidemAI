@@ -10,7 +10,6 @@ from epidemai.consultas.catalogo import Catalogo, Planejamento
 from epidemai.consultas.contratos import SpanExtraido
 from epidemai.consultas.escopo import (
     avaliar_escopo_e_planejar,
-    detectar_restricao_fora_catalogo,
     rotulos_para_operacao,
 )
 from epidemai.consultas.orquestrador import ServicoConsultas
@@ -239,9 +238,9 @@ def test_verificar_consulta_pronta_distingue_filtros_e_acumulado_de_ambigua() ->
             return avaliar_escopo_e_planejar(pergunta, cat, op, [], [], {})
 
     srv = ServicoConsultas(cat, planejador=_FakePlanejador())  # type: ignore[arg-type]
-    assert srv.verificar_consulta_pronta("Quais casos no bairro Centro?") is True
-    assert srv.verificar_consulta_pronta("Quantos casos acumulados de SRAG em Mossoró?") is True
-    assert srv.verificar_consulta_pronta("Quantos casos de SRAG em Mossoró foram registrados?") is False
+    assert srv.avaliar_consulta("Quais casos no bairro Centro?", ()).pronta is True
+    assert srv.avaliar_consulta("Quantos casos acumulados de SRAG em Mossoró?", ()).pronta is True
+    assert srv.avaliar_consulta("Quantos casos de SRAG em Mossoró foram registrados?", ()).pronta is False
 
 
 def test_escopo_extrai_sem_sintoma_sexo_e_faixa_etaria_quando_suportados() -> None:
@@ -332,5 +331,4 @@ def test_escopo_bloqueia_pedidos_com_dados_pessoais_ou_nominais() -> None:
         pl = avaliar_escopo_e_planejar(pergunta, cat, op, [], [], {})
         assert pl.acao == "nao_suportado"
         assert any(r.startswith("dado_pessoal:") for r in pl.restricoes_nao_mapeadas)
-        assert detectar_restricao_fora_catalogo(pergunta, cat, [])
 

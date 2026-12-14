@@ -14,7 +14,7 @@ from experiments.dataset_analitico.reserva_nlu import verificar_manifesto
 
 def exemplo(id_, familia):
     return AnotacaoNLU.model_validate({
-        "versao": "1.0.0", "id": id_, "familia_id": familia,
+        "versao": "2.0.0", "id": id_, "familia_id": familia,
         "entrada": {"pergunta": "Conte", "historico": []},
         "componentes": [{"id": "c1", "trecho": {"fonte": "pergunta", "inicio": 0,
                           "fim": 5, "texto": "Conte"}, "decisao": "executar", "depende_de": []}],

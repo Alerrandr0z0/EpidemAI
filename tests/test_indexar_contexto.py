@@ -2,7 +2,7 @@
 import sqlite3
 
 
-from epidemai.indexar import gate, montar_contexto
+from epidemai.rag.indexacao.indexar import gate, montar_contexto
 from epidemai.rag.contrato_indice import IndexIdentity, calcular_corpus_hash, gravar_identidade
 
 FICHAS_TESTE = {"guia-covid": {"titulo": "Guia de vigilância integrada da Covid-19 e outros vírus respiratórios"}}

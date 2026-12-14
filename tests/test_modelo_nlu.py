@@ -39,7 +39,7 @@ def test_encoder_compartilhado_e_formas():
 
     assert encoder.chamadas == 1
     assert saidas["bio"].shape == (8, 3)
-    assert saidas["decisoes"].shape == (2, 4)
+    assert saidas["decisoes"].shape == (2, 5)
     assert saidas["dependencias"].shape == (2, 2)
     assert saidas["dependencias"][0, 0].item() < -1e8
 
@@ -49,7 +49,7 @@ def test_encoder_compartilhado_e_formas():
     assert encoder.embedding.weight.grad.abs().sum() > 0
     assert modelo.bio.weight.grad is not None
     assert modelo.decisao.weight.grad is not None
-    assert modelo.dependencia[0].weight.grad is not None
+    assert modelo.dependencia_v5[0].weight.grad is not None
 
 
 def test_span_cruza_bloco_e_invalido():
@@ -63,7 +63,7 @@ def test_span_cruza_bloco_e_invalido():
         ordem_global=entrada["ordem_global"],
         spans=[(4, 8)],
     )
-    assert saidas["decisoes"].shape == (1, 4)
+    assert saidas["decisoes"].shape == (1, 5)
 
     with pytest.raises(ValueError):
         modelo(
@@ -85,7 +85,7 @@ def test_sem_spans_retorna_tensores_vazios():
         spans=[],
     )
 
-    assert saidas["decisoes"].shape == (0, 4)
+    assert saidas["decisoes"].shape == (0, 5)
     assert saidas["dependencias"].shape == (0, 0)
     assert saidas["bio"].shape == (8, 3)
 

@@ -2,12 +2,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from epidemai.pipeline import RagPipeline
+from epidemai.rag.pipeline import RagPipeline
 
 
 @pytest.mark.parametrize("valor", [-1, float("nan"), float("inf")])
 def test_timeout_de_configuracao_precisa_ser_finito_nao_negativo(valor):
-    from epidemai.config import Settings
+    from epidemai.core.config import Settings
     with pytest.raises(ValueError, match="recuperacao_lock_timeout"):
         Settings(recuperacao_lock_timeout=valor)
 
@@ -33,7 +33,7 @@ def test_buscar_http_expira_com_lock_real_ocupado():
     import threading
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from epidemai import api
+    from epidemai.http import api
 
     pipeline = RagPipeline.__new__(RagPipeline)
     pipeline.cfg = SimpleNamespace(recuperacao_lock_timeout=0.01)

@@ -41,41 +41,15 @@ def formatar_citacao(hit: SearchHit) -> str:
     return " › ".join(partes) if partes else f"chunk {hit.chunk_id}"
 
 
-# Fator caracteres->token medido neste corpus (o tokenizer do gemma-4
-# reproduz `prompt_tokens` do servidor com 0,0% de erro): cada chunk fica
-# entre 3,29 e 3,93 chars/token, mediana ~3,6. O orçamento é mantido em
-# caracteres porque o LLM é externo e o tokenizer não está no caminho de
-# serviço -- então a conta é uma aproximação, e a cobertura foi medida com
-# o orçamento em TOKENS de verdade (§53.4) para saber o que ela vale.
-
-# Medido em `exp_orcamento_tokens.py` (holdout de 29, orçamento 900 tokens):
-#   produção   -- break, 6000 chars, sem teto  -> cobertura 86,2
-#   braço B    -- pula, teto 400 tok, 900 tok  -> cobertura 93,1, ~1,64 s menos
-# O `break` para no PRIMEIRO chunk que não cabe: um chunk grande no meio
-# do pool descarta todo o resto, mesmo cabendo os seguintes. O `pula`
-# tenta o próximo.
+# Fator caracteres->token medido neste corpus: cada chunk fica entre
+# 3,29 e 3,93 chars/token, mediana ~3,6. O orçamento é mantido em caracteres
+# porque o LLM é externo e o tokenizer não está no caminho de serviço —
+# então a conta é uma aproximação calibrada em tokens reais.
 #
-# §54.7 varreu orçamento × teto e o resultado manda no default:
-#
-#   variante                     cob    nº preserv.  cortados  tok
-#   break 6000 SEM teto (antigo)  93,1      89,9%        0      1344
-#   pula  3400 teto  1500         93,1      70,6%        9       748   <- destrói
-#   pula  3400 SEM teto           82,8      71,4%        0       740   <- cobertura cai
-#   pula  4600 teto  3000         93,1      89,1%        2       996   <- teto inútil
-#   pula  4600 SEM teto           93,1      89,9%        0      1000   <- ADOTADO
-#   pula  6000 SEM teto           93,1      89,9%        0      1345   <- igual ao antigo
-#
-# Conclusão: **o teto por chunk não compra nada**. O teto 1500 economizava
-# 8 tokens e cortava 9 dos 27 chunks do gabarito (números 89,9% -> 70,6% —
-# e é por isso que o e2e acusou "número sem lastro": o número NÃO estava no
-# contexto). O teto 3000 economiza 4 tokens e corta 2 chunks. Já o `pula`
-# é o que compra cobertura: sem ele, 3400 chars só dão 82,8%.
-#
-# Em 19 casos de desenvolvimento, 4800 e preenchimento residual elevaram a
-# presença de IDs ouro no contexto. Isso não mede suficiência da evidência,
-# generalização nem latência: são necessárias avaliações independentes.
+# Empacotamento `pula` sem teto por chunk: tenta o próximo chunk quando um
+# bloco grande estoura o orçamento, e em segunda passagem preenche a sobra
+# residual com frase completa.
 ORCAMENTO_CARACTERES = 4800        # ~1330 tokens
-TETO_CARACTERES = None              # ver §54.7: o teto por chunk não compra nada
 
 # A fração residual só vale se pagar um trecho legível. Abaixo disso o
 # fragmento é ruído de chunking e não entra no prompt.
@@ -158,9 +132,6 @@ def comprimir_trecho_extrativo(
 
 def build_context(hits: list[SearchHit],
                   limite_caracteres: int = ORCAMENTO_CARACTERES,
-                  teto_caracteres: int | None = TETO_CARACTERES,
-                  modo: str = "pula",
-                  ordem: str = "score",
                   min_sobra_residual: int = MIN_SOBRA_RESIDUAL,
                   max_blocos: int | None = None,
                   adaptive_k_gap: float | None = None,
@@ -168,50 +139,17 @@ def build_context(hits: list[SearchHit],
                   comprimir_extrativo: bool = False,
                   ) -> tuple[str, list[ContextBlock]]:
     """Monta o bloco de contexto e devolve também os blocos individuais,
-    para o backend poder exibir as fontes ao usuário.
+    para a API poder exibir as fontes ao usuário.
 
-    `modo="pula"` em vez de `break`: o `break` legado encerra o
-    empacotamento no primeiro chunk que não cabe no orçamento, descartando
-    os seguintes mesmo que caibam — foi ele que segurou a cobertura em
-    86,2% (medido, §53.4). Com `pula` sobe para 93,1%.
-
-    `teto_caracteres=None` por default: o teto por chunk **não compra
-    cobertura e corta o gabarito** (§54.7 — 89,9% -> 70,6% dos números
-    preservados com teto 1500). O parâmetro continua existindo porque é o
-    mecanismo de "não deixar um chunk só consumir o orçamento", útil se o
-    orçamento for grande demais para caber em um chunk; no regime medido,
-    ele é ativo e não padrão.
-
-    ### `ordem` — por score ou por relevância÷custo (§63.2)
-
-    `ordem="score"` (default) empacota na ordem do reranker. `ordem="custo"`
-    ordena por `score ÷ caracteres`, para que um chunk **pequeno e relevante**
-    seja tentado antes de um chunk grande: medido, no laço guloso por score o
-    orçamento é gasto por **tamanho**, não por relevância — no #29 o gabarito
-    (rank 4, pequeno) era despejado por um chunk de rank 2 com 2.600 chars, e
-    subir o orçamento piorava a cobertura (§63.2: 5.200 chars dava 28/29 e
-    5.800 dava 27/29). Custo de latência: **zero** — mesmos chunks, outra
-    ordem de tentativa.
-    ### `min_sobra_residual` — segunda passagem (§ empacotamento clínico)
-
-    A primeira passagem é estritamente binária: um chunk entra inteiro ou não
-    entra. Quando sobra espaço que nenhum chunk inteiro consegue usar (o caso
-    do 126 na coleta de SRAG), a segunda passagem preenche a sobra com o
-    começo do melhor chunk pulado — sempre terminando numa frase completa.
-    `modo="break"` mantém o comportamento legado e não preenche resíduo.
+    Usa estratégia ``pula``: quando um chunk não cabe no orçamento restante,
+    tenta o próximo candidato e, em segunda passagem, preenche eventual sobra
+    útil (``min_sobra_residual``) com o início do melhor chunk pulado
+    terminando em frase completa.
     """
     blocos: list[ContextBlock] = []
     pulados: list[SearchHit] = []
     usados = 0
     candidatos = hits
-    if ordem == "custo":
-        def _custo(h: SearchHit) -> int:
-            return max(1, len(h.corpo.strip()) + len(formatar_citacao(h)) + 12)
-
-        candidatos = sorted(
-            hits,
-            key=lambda h: -((h.rerank_score if h.rerank_score is not None else h.score) / _custo(h)),
-        )
     top1_ce = (
         candidatos[0].rerank_score
         if adaptive_k_gap is not None and candidatos and candidatos[0].rerank_score is not None
@@ -241,17 +179,8 @@ def build_context(hits: list[SearchHit],
         # frontend mostraria o documento errado — falha de auditabilidade.
         numero = len(blocos) + 1
         bloco_texto = f"[Fonte {numero}] {cit}\n{corpo}"
-        if teto_caracteres:
-            # o teto corta o CORPO preservando a citação: um bloco truncado
-            # ainda é auditável (a fonte continua nomeada), o que uma
-            # truncagem cega do bloco inteiro não seria.
-            prefixo = f"[Fonte {numero}] {cit}\n"
-            if len(bloco_texto) > teto_caracteres:
-                bloco_texto = prefixo + corpo[:teto_caracteres - len(prefixo)].rstrip()
         separador = 7 if blocos else 0
         if usados + separador + len(bloco_texto) > limite_caracteres:
-            if modo == "break":
-                break
             pulados.append(h)
             continue                     # pula e tenta o próximo
         blocos.append(ContextBlock(texto=bloco_texto, citacao=cit,
@@ -265,8 +194,7 @@ def build_context(hits: list[SearchHit],
     # Não roda no `break` (legado) nem quando a sobra não paga um bloco.
     sobra = limite_caracteres - usados
     if (
-        modo != "break"
-        and pulados
+        pulados
         and sobra >= min_sobra_residual
         and (max_blocos is None or len(blocos) < max_blocos)
     ):
@@ -281,8 +209,6 @@ def build_context(hits: list[SearchHit],
             corpo = h.corpo.strip()
             if comprimir_extrativo and pergunta:
                 corpo = comprimir_trecho_extrativo(corpo, pergunta)
-            if teto_caracteres:
-                corpo = corpo[:max(0, teto_caracteres - len(prefixo))].rstrip()
             trecho = _fechar_na_frase(corpo, espaco)
             if trecho:
                 bloco_texto = prefixo + trecho

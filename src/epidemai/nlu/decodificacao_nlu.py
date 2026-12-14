@@ -8,19 +8,11 @@ from __future__ import annotations
 
 import functools
 import math
-import re
 from typing import Any, Literal
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from .canon_trecho_nlu import (
-    _sanear_regra_ponte,
-    _sanear_regra_preambulo,
-    _sanear_regra_verbo,
-    normalizar_trecho,
-    trecho_canonico,
-)
 from .contrato_nlu_unificado import (
     AnotacaoNLU,
     ComponenteNLU,
@@ -31,7 +23,6 @@ from .contrato_nlu_unificado import (
     validar_anotacao,
 )
 from .grafos_nlu import ordenar_dependencias
-from .pedidos_mistos import Componente, PedidoMisto
 
 MSG_ESTRUTURA = "Não foi possível interpretar a estrutura do pedido; reformule ou detalhe os componentes."
 MSG_EXCESSO = "A entrada excede o orçamento aprovado; reduza o histórico ou detalhe o pedido."
@@ -39,14 +30,6 @@ MSG_DECISAO = "A decisão de um componente é incerta; esclareça o pedido."
 MSG_DEPENDENCIA = "As dependências entre componentes são ambíguas; esclareça a ordem."
 MSG_CICLO = "As dependências entre componentes formam um ciclo; esclareça o pedido."
 MSG_VAZIO = "Não foi possível identificar componentes; reformule o pedido."
-
-JUSTIFICATIVAS = {
-    "executar": "Interpretação descritiva; execução sujeita a contrato, autorização e validação externos.",
-    "clarificar": "Há lacuna que o usuário pode resolver antes de prosseguir.",
-    "fora_escopo": "O pedido está fora do escopo de tarefa.",
-    "nao_respondível": "A informação exigida está estruturalmente indisponível na fonte permitida.",
-    "documental": "Interpretação documental; resposta sujeita à recuperação e verificação em fontes normativas.",
-}
 
 
 class LimiaresNLU(Fechado):
@@ -397,7 +380,7 @@ def aplicar_politica_seletiva(
     }
 
 
-def _clarificar(entrada: EntradaNLU, mensagem: str, versao_contrato: str = "1.0.0") -> AnotacaoNLU:
+def _clarificar(entrada: EntradaNLU, mensagem: str, versao_contrato: str = "2.0.0") -> AnotacaoNLU:
     return AnotacaoNLU(
         versao=versao_contrato, id="predicao", familia_id="nao_atribuida",
         entrada=entrada, componentes=[], esclarecimento=mensagem,
@@ -858,206 +841,13 @@ def calcular_confianca_saidas(
     return max(0.0, min(1.0, min(min_bio, min_dec, min_edge)))
 
 
-_CONECTIVOS_ISOLADOS = frozenset({"agora", "a", "e", "depois", "então", "também", "assim"})
-_REGEX_PONTE_CURTA = re.compile(
-    r"^(?:e\s+)?(?:a partir|com base|juntando|comparando|combinando|cruzando|integrando|somando|usando|"
-    r"dentro|sobre|quanto|com (?:esse|essa|esses|essas|isso|tal|ambos)|unindo|confrontando|consolidando|"
-    r"relacionando|reunindo|agregando|considerando|de posse|diante|tendo|frente|à luz|"
-    r"para (?:tais|esses|essas|estes|estas)\s+\w+|"
-    r"para (?:identificar|calcular|estimar|avaliar|verificar|determinar|descobrir|chegar a))\b",
-    re.IGNORECASE,
-)
-_RE_VERBO_AUTOS = re.compile(
-    r"^(?:junte-se|autue-se|arquive-se|encaminhe-se|remeta-se|solicita-se|requisita-se)$",
-    re.IGNORECASE,
-)
-_RE_AOS_AUTOS = re.compile(r"^\s+aos\s+autos\s+$", re.IGNORECASE)
-_RE_INICIO_VINHETA = re.compile(r"^(?:paciente|tem\s+muita\s+gente)\b", re.IGNORECASE)
-_RE_PREAMBULO_CLINICO = re.compile(
-    r"\b(?:paciente|anos|upa|pa|triagem|febre|dispneia|saturando|acidente|picada|soro|tomar)\b",
-    re.IGNORECASE,
-)
-_RE_PISTA_DIAMANTE_RAZAO = re.compile(
-    r"\b(?:letalidade|propor[cç][aã]o|raz[aã]o|coeficiente|taxa\s+de\s+mortalidade|"
-    r"sobre\s+o\s+total|sobre\s+ess[ea]s|entre\s+ambos|entre\s+eles|entre\s+elas|"
-    r"ambos\s+os|ambas\s+as|as\s+duas|os\s+dois|as\s+tr[eê]s|os\s+tr[eê]s|"
-    r"cruze|cruzando|combinando|integrando|somando|subtraindo|dividindo|diferen[cç]a\s+proporcional)\b",
-    re.IGNORECASE,
-)
-_RE_DIAMANTE_LETALIDADE = re.compile(
-    r"\b(?:letalidade|propor[cç][aã]o\s+d[eo]s?\s+.*?\s+sobre)\b",
-    re.IGNORECASE,
-)
-
-
-def _detectar_fragmentos_especiais_v6(
-    entrada: EntradaNLU,
-    trechos: list[tuple[int, int, str]],
-    indices_ponte: set[int],
-) -> tuple[set[int], bool]:
-    """Detecta preâmbulo clínico descartável ou verbo 'aos autos' cindido em c0."""
-    atualizados = set(indices_ponte)
-    fundir_autos = False
-    if len(trechos) == 2 and not atualizados:
-        (_i0, f0, t0), (i1, f1, t1) = trechos[0], trechos[1]
-        gap = entrada.pergunta[f0:i1]
-        tem_marcador = ":" in gap or bool(_RE_INICIO_VINHETA.match(entrada.pergunta.strip()))
-        tem_interrogacao = t1.strip().endswith("?") or entrada.pergunta[f1:].strip().startswith("?")
-        if (
-            tem_interrogacao
-            and not t0.strip().endswith("?")
-            and tem_marcador
-            and _RE_PREAMBULO_CLINICO.search(entrada.pergunta[:i1])
-        ):
-            atualizados = {0}
-    if len(trechos) >= 2 and 0 not in atualizados:
-        (_i0, f0, t0), (i1, _f1, _t1) = trechos[0], trechos[1]
-        gap = entrada.pergunta[f0:i1]
-        if _RE_VERBO_AUTOS.match(t0.strip()) and _RE_AOS_AUTOS.match(gap):
-            fundir_autos = True
-            atualizados.add(0)
-    return atualizados, fundir_autos
-
-
-def _pos_sanear_trechos_v6(
-    entrada: EntradaNLU, trechos: list[tuple[int, int, str]]
-) -> list[tuple[int, int, str]]:
-    """Aplica a convenção canônica de bordas v6 aos trechos previstos."""
-    novos: list[tuple[int, int, str]] = []
-    prev_fim = 0
-    unico = len(trechos) == 1
-    for ini, fim, txt in trechos:
-        tr = Trecho(fonte="pergunta", inicio=ini, fim=fim, texto=txt)
-        saneado = _sanear_regra_verbo(entrada, tr, prev_fim)
-        if saneado == tr:
-            saneado = _sanear_regra_ponte(entrada, tr)
-        if saneado == tr and prev_fim == 0:
-            saneado = _sanear_regra_preambulo(entrada, tr, prev_fim)
-        if saneado == tr and unico and ini > 0 and entrada.pergunta[:ini].strip().lower() == "para":
-            cand = normalizar_trecho(
-                entrada, Trecho(fonte="pergunta", inicio=0, fim=fim, texto=entrada.pergunta[:fim])
-            )
-            if trecho_canonico(entrada, cand):
-                saneado = cand
-        if saneado.inicio >= prev_fim and saneado.fim <= len(entrada.pergunta):
-            tr = saneado
-        novos.append((tr.inicio, tr.fim, tr.texto))
-        prev_fim = tr.fim
-    return novos
-
-
-_REGEX_PONTE_CATAFORICA = re.compile(
-    r"^(?:e\s+)?(?:considerando|de posse|diante|tendo|frente|à luz)\b",
-    re.IGNORECASE,
-)
-
-
-def _eh_span_ponte_curta(
-    texto: str,
-    *,
-    usar_regex_ponte_curta: bool = True,
-    permitir_ponte_cataforica: bool = True,
-) -> bool:
-    limpo = texto.strip()
-    if not limpo:
-        return False
-    palavras = limpo.split()
-    if len(palavras) == 1 and palavras[0].lower().strip(".,;:?!") in _CONECTIVOS_ISOLADOS:
-        return True
-    if not usar_regex_ponte_curta:
-        return False
-    if not permitir_ponte_cataforica and _REGEX_PONTE_CATAFORICA.match(limpo):
-        return False
-    return len(palavras) <= 6 and bool(_REGEX_PONTE_CURTA.match(limpo))
-
-
-def _identificar_spans_ponte(
-    trechos: list[tuple[int, int, str]],
-    *,
-    usar_regex_ponte_curta: bool = True,
-    permitir_ponte_cataforica: bool = True,
-) -> set[int]:
-    if len(trechos) <= 1:
-        return set()
-    return {
-        k
-        for k, (_, _, texto) in enumerate(trechos[:-1])
-        if _eh_span_ponte_curta(
-            texto,
-            usar_regex_ponte_curta=usar_regex_ponte_curta,
-            permitir_ponte_cataforica=permitir_ponte_cataforica,
-        )
-    }
-
-
-def _resolver_deps_sem_pontes(
-    n: int,
-    arestas: list[tuple[int, int]],
-    drop: set[int],
-) -> list[tuple[int, int]]:
-    por_dep: dict[int, list[int]] = {i: [] for i in range(n)}
-    for dep, pre in arestas:
-        por_dep[dep].append(pre)
-
-    def _alcancaveis(no: int, visitados: set[int]) -> set[int]:
-        saida: set[int] = set()
-        for pre in por_dep[no]:
-            if pre in visitados:
-                continue
-            if pre in drop:
-                saida.update(_alcancaveis(pre, visitados | {pre}))
-            else:
-                saida.add(pre)
-        return saida
-
-    mantidos = [i for i in range(n) if i not in drop]
-    novo_indice = {orig: idx for idx, orig in enumerate(mantidos)}
-    pares_brutos: dict[int, set[int]] = {orig: _alcancaveis(orig, {orig}) for orig in mantidos}
-    for d in sorted(drop):
-        destino = next((m for m in mantidos if m > d), None)
-        if destino is not None:
-            pares_brutos[destino].update(_alcancaveis(d, {d}))
-
-    filtradas: list[tuple[int, int]] = []
-    for dep_orig in mantidos:
-        dep_novo = novo_indice[dep_orig]
-        for pre_orig in sorted(pares_brutos[dep_orig]):
-            if pre_orig != dep_orig and pre_orig in novo_indice:
-                filtradas.append((dep_novo, novo_indice[pre_orig]))
-    return filtradas
-
-
-def _absorver_spans_ponte(
-    trechos: list[tuple[int, int, str]],
-    classes: list[int],
-    arestas: list[tuple[int, int]],
-    indices_ponte: set[int],
-    *,
-    decodificacao_dag: bool,
-) -> tuple[list[tuple[int, int, str]], list[int], list[tuple[int, int]]]:
-    if not indices_ponte or len(indices_ponte) >= len(trechos):
-        return trechos, classes, arestas
-    mantidos = [i for i in range(len(trechos)) if i not in indices_ponte]
-    novas_arestas = _resolver_deps_sem_pontes(len(trechos), arestas, indices_ponte)
-    if _tem_ciclo(len(mantidos), novas_arestas):
-        if not decodificacao_dag:
-            raise ValueError(MSG_CICLO)
-        sem_ciclo: list[tuple[int, int]] = []
-        for aresta in novas_arestas:
-            if not _tem_ciclo(len(mantidos), sem_ciclo + [aresta]):
-                sem_ciclo.append(aresta)
-        novas_arestas = sem_ciclo
-    return [trechos[i] for i in mantidos], [classes[i] for i in mantidos], novas_arestas
-
-
 def _decodificar_decisoes(
     decisoes: np.ndarray | None,
     quantidade: int,
     limiares: LimiaresNLU,
     *,
-    indices_ignorados: set[int],
     fallback_por_componente: bool,
-    versao_contrato: str = "1.0.0",
+    versao_contrato: str = "2.0.0",
     temperatura_decisao: float = 1.0,
 ) -> list[int]:
     temp = validar_temperatura_decisao(temperatura_decisao)
@@ -1069,11 +859,10 @@ def _decodificar_decisoes(
         raise ValueError(MSG_DECISAO)
     max_probs = probabilidades.max(axis=-1)
     classes = probabilidades.argmax(axis=-1).tolist()
-    mantidos = [i for i in range(quantidade) if i not in indices_ignorados]
-    abaixo = [i for i in mantidos if float(max_probs[i].item()) < limiares.decisao]
+    abaixo = [i for i in range(quantidade) if float(max_probs[i].item()) < limiares.decisao]
     if not abaixo:
         return classes
-    if not fallback_por_componente or len(abaixo) == len(mantidos):
+    if not fallback_por_componente or len(abaixo) == quantidade:
         raise ValueError(MSG_DECISAO)
     indice_clarificar = rotulos_contrato.index("clarificar")
     for i in abaixo:
@@ -1086,12 +875,9 @@ def _deve_checar_margem_aresta(
     *,
     decodificacao_dag: bool,
     classes_decisao: list[int] | None,
-    indices_ignorados: set[int] | None,
 ) -> bool:
     if not decodificacao_dag:
         return True
-    if indices_ignorados and dependente in indices_ignorados:
-        return False
     if classes_decisao is not None:
         rotulos = decisoes_para_versao("2.0.0")
         permitidos = {rotulos.index("executar"), rotulos.index("documental")}
@@ -1106,7 +892,6 @@ def _decodificar_arestas_dag(
     *,
     decodificacao_dag: bool,
     classes_decisao: list[int] | None = None,
-    indices_ignorados: set[int] | None = None,
 ) -> list[tuple[int, int]]:
     quantidade = int(probabilidades_dependencia.shape[0])
     candidatas: list[tuple[float, int, int]] = []
@@ -1115,7 +900,6 @@ def _decodificar_arestas_dag(
             dependente,
             decodificacao_dag=decodificacao_dag,
             classes_decisao=classes_decisao,
-            indices_ignorados=indices_ignorados,
         )
         for prerequisito in range(quantidade):
             if dependente == prerequisito:
@@ -1146,7 +930,6 @@ def _decodificar_arestas_dag_global(
     limiares: LimiaresNLU,
     *,
     classes_decisao: list[int] | None = None,
-    indices_ignorados: set[int] | None = None,
 ) -> list[tuple[int, int]]:
     """Seleciona o DAG ótimo dentre os 1/3/25/543 possíveis até 4 componentes."""
     quantidade = int(probabilidades_dependencia.shape[0])
@@ -1156,7 +939,6 @@ def _decodificar_arestas_dag_global(
             limiares,
             decodificacao_dag=True,
             classes_decisao=classes_decisao,
-            indices_ignorados=indices_ignorados,
         )
     melhor = _melhor_dag_global(probabilidades_dependencia, limiares.dependencia)
     for dep, pre in _pares_fronteira_dag(quantidade, melhor):
@@ -1164,104 +946,12 @@ def _decodificar_arestas_dag_global(
             dep,
             decodificacao_dag=True,
             classes_decisao=classes_decisao,
-            indices_ignorados=indices_ignorados,
         ):
             continue
         probabilidade = float(probabilidades_dependencia[dep, pre].item())
         if abs(probabilidade - limiares.dependencia) <= limiares.margem_dependencia:
             raise ValueError(MSG_DEPENDENCIA)
     return list(melhor)
-
-
-def _alcanca_indireto_dag(adj: dict[int, set[int]], origem: int, destino: int) -> bool:
-    visitados: set[int] = set()
-    fila = [v for v in adj[origem] if v != destino]
-    while fila:
-        atual = fila.pop()
-        if atual == destino:
-            return True
-        if atual not in visitados:
-            visitados.add(atual)
-            fila.extend(adj[atual] - visitados)
-    return False
-
-
-def _recuperar_losangos_v6(
-    u: int,
-    n: int,
-    adj: dict[int, set[int]],
-    probs_dep: np.ndarray,
-) -> None:
-    for v in list(adj[u]):
-        for w in list(adj[v]):
-            if w in adj[u] or w >= u or float(probs_dep[u, w].item()) < 0.30:
-                continue
-            candidatas = [(x, y) for x in range(n) for y in adj[x]] + [(u, w)]
-            if not _tem_ciclo(n, candidatas):
-                adj[u].add(w)
-
-
-def _refinar_arestas_transitivas_v6(
-    trechos: list[tuple[int, int, str]],
-    arestas: list[tuple[int, int]],
-    probs_dep: np.ndarray,
-    *,
-    podar_transitivas: bool = True,
-) -> list[tuple[int, int]]:
-    """Remove atalhos transitivos sem pista léxica e recupera losangos de letalidade."""
-    n = len(trechos)
-    if n < 3 or probs_dep.shape[0] != n:
-        return arestas
-    adj: dict[int, set[int]] = {u: set() for u in range(n)}
-    for dep, pre in arestas:
-        adj[dep].add(pre)
-    for u in range(n):
-        texto_u = trechos[u][2]
-        tem_pista_razao = bool(_RE_PISTA_DIAMANTE_RAZAO.search(texto_u))
-        if podar_transitivas:
-            for w in list(adj[u]):
-                if (
-                    _alcanca_indireto_dag(adj, u, w)
-                    and not tem_pista_razao
-                    and float(probs_dep[u, w].item()) < 0.88
-                ):
-                    adj[u].remove(w)
-        if tem_pista_razao and _RE_DIAMANTE_LETALIDADE.search(texto_u):
-            _recuperar_losangos_v6(u, n, adj, probs_dep)
-    return sorted((u, v) for u in range(n) for v in adj[u])
-
-
-def _aplicar_ponte_e_saneamento_v6(
-    entrada: EntradaNLU,
-    trechos: list[tuple[int, int, str]],
-    classes: list[int],
-    arestas: list[tuple[int, int]],
-    probabilidades_dependencia: np.ndarray,
-    *,
-    indices_ponte: set[int],
-    fundir_autos: bool,
-    decodificacao_dag: bool,
-    absorver_spans_ponte: bool,
-    refinar_arestas_transitivas: bool = True,
-    podar_transitivas_fracas: bool = True,
-) -> tuple[list[tuple[int, int, str]], list[int], list[tuple[int, int]]]:
-    """Aplica absorção de pontes, fusão de verbo 'aos autos', redução transitiva e saneamento de bordas."""
-    quantidade = len(trechos)
-    if indices_ponte:
-        old_t0 = trechos[0]
-        old_t1 = trechos[1] if len(trechos) >= 2 else None
-        trechos, classes, arestas = _absorver_spans_ponte(
-            trechos, classes, arestas, indices_ponte, decodificacao_dag=decodificacao_dag,
-        )
-        if fundir_autos and old_t1 is not None and len(trechos) < quantidade:
-            trechos[0] = (old_t0[0], old_t1[1], entrada.pergunta[old_t0[0]:old_t1[1]])
-    elif absorver_spans_ponte and decodificacao_dag and refinar_arestas_transitivas:
-        arestas = _refinar_arestas_transitivas_v6(
-            trechos, arestas, probabilidades_dependencia, podar_transitivas=podar_transitivas_fracas
-        )
-    if absorver_spans_ponte:
-        trechos = _pos_sanear_trechos_v6(entrada, trechos)
-    return trechos, classes, arestas
 
 
 def decodificar(
@@ -1272,14 +962,9 @@ def decodificar(
     *,
     decodificacao_dag: bool = False,
     decodificacao_global_dag: bool = False,
-    absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
-    versao_contrato: str = "1.0.0",
+    versao_contrato: str = "2.0.0",
     temperatura_decisao: float = 1.0,
-    usar_regex_ponte_curta: bool = True,
-    permitir_ponte_cataforica: bool = True,
-    refinar_arestas_transitivas: bool = True,
-    podar_transitivas_fracas: bool = False,
 ) -> AnotacaoNLU:
     """Converte saídas do modelo em anotação ou esclarecimento conservador."""
     decisoes_contrato = decisoes_para_versao(versao_contrato)
@@ -1291,26 +976,12 @@ def decodificar(
                   key=lambda item: item["global"])
     trechos = [(mapa[i]["inicio"], mapa[j - 1]["fim"],
                 entrada.pergunta[mapa[i]["inicio"]:mapa[j - 1]["fim"]]) for i, j in spans]
-    indices_ponte, fundir_autos = (
-        _detectar_fragmentos_especiais_v6(
-            entrada,
-            trechos,
-            _identificar_spans_ponte(
-                trechos,
-                usar_regex_ponte_curta=usar_regex_ponte_curta,
-                permitir_ponte_cataforica=permitir_ponte_cataforica,
-            ),
-        )
-        if absorver_spans_ponte
-        else (set(), False)
-    )
 
     try:
         classes = _decodificar_decisoes(
             _matriz(saidas.get("decisoes")),
             len(trechos),
             limiares,
-            indices_ignorados=indices_ponte,
             fallback_por_componente=fallback_por_componente,
             versao_contrato=versao_contrato,
             temperatura_decisao=temperatura_decisao,
@@ -1327,7 +998,6 @@ def decodificar(
                 probabilidades_dependencia,
                 limiares,
                 classes_decisao=classes,
-                indices_ignorados=indices_ponte,
             )
         else:
             arestas = _decodificar_arestas_dag(
@@ -1335,21 +1005,7 @@ def decodificar(
                 limiares,
                 decodificacao_dag=decodificacao_dag,
                 classes_decisao=classes,
-                indices_ignorados=indices_ponte,
             )
-        trechos, classes, arestas = _aplicar_ponte_e_saneamento_v6(
-            entrada,
-            trechos,
-            classes,
-            arestas,
-            probabilidades_dependencia,
-            indices_ponte=indices_ponte,
-            fundir_autos=fundir_autos,
-            decodificacao_dag=(decodificacao_dag or decodificacao_global_dag),
-            absorver_spans_ponte=absorver_spans_ponte,
-            refinar_arestas_transitivas=refinar_arestas_transitivas,
-            podar_transitivas_fracas=podar_transitivas_fracas,
-        )
     except ValueError as erro:
         return _clarificar(entrada, str(erro), versao_contrato)
 
@@ -1372,26 +1028,4 @@ def decodificar(
     return AnotacaoNLU(
         versao=versao_contrato, id="predicao", familia_id="nao_atribuida",
         entrada=entrada, componentes=componentes, esclarecimento=None,
-    )
-
-
-def para_pedido_misto(previsao: AnotacaoNLU) -> PedidoMisto:
-    if not isinstance(previsao, AnotacaoNLU):
-        raise ValueError("previsão deve ser AnotacaoNLU")
-    previsao = validar_anotacao(previsao)
-    if any(c.decisao == "documental" for c in previsao.componentes):
-        raise ValueError("PedidoMisto histórico não suporta decisão documental")
-    return PedidoMisto(
-        texto=previsao.entrada.pergunta,
-        componentes=[
-            Componente(
-                id=componente.id,
-                texto=componente.trecho.texto,
-                decisao=componente.decisao,
-                justificativa=JUSTIFICATIVAS[componente.decisao],
-                depende_de=list(componente.depende_de),
-            )
-            for componente in previsao.componentes
-        ],
-        esclarecimento_decomposicao=previsao.esclarecimento,
     )

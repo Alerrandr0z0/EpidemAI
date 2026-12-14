@@ -18,14 +18,13 @@ import inspect
 
 from conftest import hit
 
-from epidemai.context import (
+from epidemai.rag.geracao.contexto import (
     ORCAMENTO_CARACTERES,
     SCORE_MINIMO,
-    TETO_CARACTERES,
     build_context,
     formatar_citacao,
 )
-from epidemai.retrieval import TRECHO_UI
+from epidemai.rag.recuperacao.retriever import TRECHO_UI
 
 
 def default_de(nome: str):
@@ -59,54 +58,9 @@ class TestPulaNaoBreak:
         _, blocos = build_context(self._pool(), limite_caracteres=1000)
         assert self._marcas(blocos) == ["A", "C", "D"]
 
-    def test_break_perde_o_gold_depois_do_grao(self):
-        """O comportamento legado, que `break` continua sendo.
-
-        Não é um teste de desejabilidade: `break` segue aceito e segue sendo o
-        que perdia cobertura. Está aqui para que ninguém o reintroduza como
-        default achando que equivale ao `pula`.
-        """
-        _, blocos = build_context(self._pool(), limite_caracteres=1000,
-                                  modo="break")
-        assert self._marcas(blocos) == ["A"]
-
-    def test_default_e_pula(self):
-        assert default_de("modo") == "pula"
-
 
 # --------------------------------------------------------------------------
-# 2. Teto por chunk — §54.7, o que destrói o gabarito
-# --------------------------------------------------------------------------
-class TestTetoPorChunk:
-    """`teto_caracteres=1500` economizava 8 tokens e cortava 9 dos 27 chunks
-    do gabarito: os números preservados caíram de 89,9% para 70,6%. Foi por
-    isso que o e2e acusou "número sem lastro" — o número não estava no
-    contexto. O default virou None e estes testes impedem a volta.
-    """
-
-    def test_default_e_None(self):
-        assert TETO_CARACTERES is None
-        assert default_de("teto_caracteres") is None
-
-    def test_teto_corta_o_corpo_mas_preserva_a_citacao(self):
-        """O corte é no corpo, nunca no cabeçalho: um bloco truncado ainda é
-        auditável, que é o motivo de o corte ser justo. Se alguém passar a
-        truncar o bloco inteiro, este teste quebra."""
-        _, blocos = build_context(
-            [hit(1, corpo="Z" * 5000, capitulo="CAP", titulo="TIT")],
-            limite_caracteres=100_000, teto_caracteres=400)
-        assert blocos[0].texto.startswith("[Fonte 1] G › CAP › TIT\n")
-        assert len(blocos[0].texto) <= 400
-        assert "Z" * 100 in blocos[0].texto
-
-    def test_teto_nao_corta_bloco_que_ja_cabe(self):
-        _, blocos = build_context([hit(1, corpo="Z" * 100)],
-                                  limite_caracteres=100_000, teto_caracteres=400)
-        assert blocos[0].texto.endswith("Z" * 100)
-
-
-# --------------------------------------------------------------------------
-# 3. Orçamento — §60, o ponto Pareto
+# 2. Orçamento — §60, o ponto Pareto
 # --------------------------------------------------------------------------
 class TestOrcamento:
     """4800 chars sem teto: 4600 era o ponto Pareto antigo, mas a medição de
@@ -195,7 +149,7 @@ class TestFracaoResidual:
         assert blocos[1].texto.endswith(".")
 
     def test_quebra_de_linha_e_abreviacao_nao_encerram_fragmento(self):
-        from epidemai.context import _fechar_na_frase
+        from epidemai.rag.geracao.contexto import _fechar_na_frase
         prefixo = "Registro clínico completo do atendimento. " * 6
         texto = prefixo + "Administrar 2\n5 mg. Consultar o Dr. Silva."
         trecho = _fechar_na_frase(texto, texto.index("\n") + 1)
@@ -240,14 +194,6 @@ class TestFracaoResidual:
         assert len(blocos) == 2
         assert blocos[1].chunk_id == 3
         assert blocos[1].texto.endswith(".")
-
-    def test_modo_break_nao_preenche_residual(self):
-        """`break` é o comportamento legado: para no primeiro que não cabe."""
-        _, blocos = build_context(
-            [hit(1, corpo="A" * 100), hit(2, corpo="B" * 2900),
-             hit(3, corpo="C. " * 100)],
-            limite_caracteres=1000, modo="break")
-        assert [b.chunk_id for b in blocos] == [1]
 
 
 # --------------------------------------------------------------------------
@@ -319,7 +265,7 @@ class TestFormatarCitacao:
 
 class TestInstrucoes:
     def test_instrucoes_enxuta_sem_paragrafo_global_srag(self):
-        from epidemai.context import INSTRUCOES, INSTRUCOES_CONCISA
+        from epidemai.rag.geracao.contexto import INSTRUCOES, INSTRUCOES_CONCISA
         assert "SRAG" not in INSTRUCOES
         assert "Síndrome Respiratória Aguda Grave" not in INSTRUCOES
         assert "SRAG" not in INSTRUCOES_CONCISA
@@ -329,12 +275,12 @@ class TestInstrucoes:
         assert "\\text{O}_2" not in INSTRUCOES
 
     def test_instrucoes_proibe_latex(self):
-        from epidemai.context import INSTRUCOES
+        from epidemai.rag.geracao.contexto import INSTRUCOES
         assert "LaTeX" in INSTRUCOES
         assert "Markdown" in INSTRUCOES
 
     def test_sanitizar_saida_latex(self):
-        from epidemai.context import sanitizar_saida_latex
+        from epidemai.rag.geracao.contexto import sanitizar_saida_latex
         entrada = r"hipoxemia ($\text{SpO}_2 \le 94\%$) e saturação de $\text{O}_2$. Miosite com ($\ge 2$ a $3$ vezes)."
         esperado = "hipoxemia (SpO2 ≤ 94%) e saturação de O2. Miosite com (≥ 2 a 3 vezes)."
         assert sanitizar_saida_latex(entrada) == esperado

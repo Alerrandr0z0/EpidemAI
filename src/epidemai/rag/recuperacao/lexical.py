@@ -43,7 +43,7 @@ mantém o RRF com k=60 em vez de pesos treinados).
 
 Exemplo que justifica o canal: "Qual o prazo para notificar um caso de
 SRAG?" — o gabarito é o chunk cujo título é ` QUANDO NOTIFICAR?` e cujo
-corpo diz "notificados dentro do prazo de 24 horas". O denso (bekko) põe
+corpo diz "notificados dentro do prazo de 24 horas". O denso põe
 esse chunk no rank 50; o BM25, no 10.
 """
 from __future__ import annotations

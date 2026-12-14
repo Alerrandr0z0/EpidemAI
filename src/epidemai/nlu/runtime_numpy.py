@@ -9,6 +9,7 @@ import numpy as np
 from .contrato_nlu_unificado import (
     AnotacaoNLU,
     EntradaNLU,
+    decisoes_para_versao,
     expandir_digitos_datas,
     segmentos_entrada,
 )
@@ -189,7 +190,6 @@ def _extrair_estados_ordenados_np(oculto: np.ndarray, ordem_global: np.ndarray) 
 class MotorNLUNumPy:
     """Executor zero-torch de ``ModeloNLU`` sobre encoder OpenVINO + cabeças NumPy."""
 
-    _POS_MAX = 15
     _DIST_MAX = 8
     _JANELA_GAP = 16
 
@@ -202,24 +202,17 @@ class MotorNLUNumPy:
         id_inicio: int,
         id_fim: int,
         id_pad: int,
-        cabecas_v5: bool,
-        cabecas_v6: bool,
-        usar_crf: bool,
-        versao_contrato: str,
-        cabecas_v7: bool = False,
+        versao_contrato: str = "2.0.0",
         logit_norm_tau: float | None = None,
         logit_norm_apenas_treino: bool = False,
         quebrar_digitos_datas: bool = False,
     ) -> None:
+        decisoes_para_versao(versao_contrato)
         self._req = infer_request
         self._tokenizer = tokenizer
         self._id_inicio = int(id_inicio)
         self._id_fim = int(id_fim)
         self._id_pad = int(id_pad)
-        self.cabecas_v7 = bool(cabecas_v7)
-        self.cabecas_v6 = bool(cabecas_v6 or self.cabecas_v7)
-        self.cabecas_v5 = bool(cabecas_v5 or self.cabecas_v6)
-        self.usar_crf = bool(usar_crf)
         self.versao_contrato = versao_contrato
         if logit_norm_tau is not None and (
             isinstance(logit_norm_tau, bool)
@@ -238,7 +231,7 @@ class MotorNLUNumPy:
 
     def _emitir_bio(self, estados: np.ndarray) -> np.ndarray:
         logits = _linear(estados, self._w["bio.weight"], self._w["bio.bias"])
-        if not self.usar_crf or logits.shape[0] == 0:
+        if logits.shape[0] == 0:
             return logits
         logits_f = logits.astype(np.float32)
         trans = self._w["crf_bio.transicoes"] + self._w["crf_bio.mascara_trans"]
@@ -345,39 +338,27 @@ class MotorNLUNumPy:
         for inicio, fim in spans:
             h_inicio = estados[inicio]
             h_fim = estados[fim - 1]
-            if self.cabecas_v7:
-                seq_span = estados[inicio:fim]
-                attn_logits = _linear(
-                    seq_span,
-                    self._w["attn_span_nucleo.weight"],
-                    self._w.get("attn_span_nucleo.bias"),
-                ).squeeze(-1)
-                pesos = _softmax(attn_logits)
-                h_centro = np.sum(pesos[:, None] * seq_span, axis=0)
-                partes = [
-                    h_inicio,
-                    h_fim,
-                    h_centro,
-                    self._vetor_gap_esquerdo(estados, spans, inicio),
-                    self._vetor_gap_direito(estados, spans, fim),
-                ]
-            else:
-                h_centro = np.mean(estados[inicio:fim], axis=0)
-                partes = [h_inicio, h_fim, h_centro]
-                if self.cabecas_v6:
-                    partes.append(self._vetor_gap_esquerdo(estados, spans, inicio))
+            seq_span = estados[inicio:fim]
+            attn_logits = _linear(
+                seq_span,
+                self._w["attn_span_nucleo.weight"],
+                self._w.get("attn_span_nucleo.bias"),
+            ).squeeze(-1)
+            pesos = _softmax(attn_logits)
+            h_centro = np.sum(pesos[:, None] * seq_span, axis=0)
+            partes = [
+                h_inicio,
+                h_fim,
+                h_centro,
+                self._vetor_gap_esquerdo(estados, spans, inicio),
+                self._vetor_gap_direito(estados, spans, fim),
+            ]
             cat = np.concatenate(partes, axis=-1)
             proj = _gelu_exato(_linear(cat, self._w["projecao_span.0.weight"], self._w["projecao_span.0.bias"]))
             proj = _layernorm(proj, self._w["projecao_span.2.weight"], self._w["projecao_span.2.bias"])
             representacoes.append(h_centro + proj)
 
-        reunidos = np.stack(representacoes, axis=0)
-        if self.cabecas_v7:
-            reunidos = self._contexto_spans(reunidos)
-        elif self.cabecas_v5:
-            pos_ids = np.minimum(np.arange(len(spans), dtype=np.int64), self._POS_MAX)
-            reunidos = self._contexto_spans(reunidos + self._w["emb_posicao_span.weight"][pos_ids])
-        return reunidos
+        return self._contexto_spans(np.stack(representacoes, axis=0))
 
     def _calcular_logits_dependencia(self, reunidos: np.ndarray) -> np.ndarray:
         quantidade, dimensao = reunidos.shape
@@ -386,34 +367,32 @@ class MotorNLUNumPy:
 
         dependente = np.broadcast_to(reunidos[:, None, :], (quantidade, quantidade, dimensao))
         prerequisito = np.broadcast_to(reunidos[None, :, :], (quantidade, quantidade, dimensao))
-        if self.cabecas_v5:
-            idx_i = np.arange(quantidade, dtype=np.int64)[:, None]
-            idx_j = np.arange(quantidade, dtype=np.int64)[None, :]
-            dist_ids = np.clip(idx_j - idx_i, -self._DIST_MAX, self._DIST_MAX) + self._DIST_MAX
-            emb_dist = self._w["emb_distancia.weight"][dist_ids]
-            pares_v5 = np.concatenate(
-                [dependente, prerequisito, dependente * prerequisito, np.abs(dependente - prerequisito), emb_dist],
-                axis=-1,
-            ).reshape(quantidade * quantidade, -1)
-            h_mlp = _gelu_exato(_linear(pares_v5, self._w["dependencia_v5.0.weight"], self._w["dependencia_v5.0.bias"]))
-            logits_mlp = _linear(h_mlp, self._w["dependencia_v5.3.weight"], self._w["dependencia_v5.3.bias"])
-        else:
-            pares = np.concatenate([dependente, prerequisito], axis=-1).reshape(quantidade * quantidade, 2 * dimensao)
-            h_mlp = _relu(_linear(pares, self._w["dependencia.0.weight"], self._w["dependencia.0.bias"]))
-            logits_mlp = _linear(h_mlp, self._w["dependencia.2.weight"], self._w["dependencia.2.bias"])
+        idx_i = np.arange(quantidade, dtype=np.int64)[:, None]
+        idx_j = np.arange(quantidade, dtype=np.int64)[None, :]
+        dist_ids = np.clip(idx_j - idx_i, -self._DIST_MAX, self._DIST_MAX) + self._DIST_MAX
+        emb_dist = self._w["emb_distancia.weight"][dist_ids]
+        pares_v5 = np.concatenate(
+            [dependente, prerequisito, dependente * prerequisito, np.abs(dependente - prerequisito), emb_dist],
+            axis=-1,
+        ).reshape(quantidade * quantidade, -1)
+        h_mlp = _gelu_exato(_linear(pares_v5, self._w["dependencia_v5.0.weight"], self._w["dependencia_v5.0.bias"]))
+        logits_mlp = _linear(h_mlp, self._w["dependencia_v5.3.weight"], self._w["dependencia_v5.3.bias"])
 
-        dep_base = _linear(reunidos, self._w["proj_dependente.weight"], self._w["proj_dependente.bias"])
-        pre_base = _linear(reunidos, self._w["proj_prerequisito.weight"], self._w["proj_prerequisito.bias"])
-        if self.cabecas_v6:
-            dep_base = _layernorm(dep_base, self._w["norm_dependente.weight"], self._w["norm_dependente.bias"])
-            pre_base = _layernorm(pre_base, self._w["norm_prerequisito.weight"], self._w["norm_prerequisito.bias"])
+        dep_base = _layernorm(
+            _linear(reunidos, self._w["proj_dependente.weight"], self._w["proj_dependente.bias"]),
+            self._w["norm_dependente.weight"],
+            self._w["norm_dependente.bias"],
+        )
+        pre_base = _layernorm(
+            _linear(reunidos, self._w["proj_prerequisito.weight"], self._w["proj_prerequisito.bias"]),
+            self._w["norm_prerequisito.weight"],
+            self._w["norm_prerequisito.bias"],
+        )
 
         dep_proj = np.broadcast_to(dep_base[:, None, :], (quantidade, quantidade, dimensao)).reshape(-1, dimensao)
         pre_proj = np.broadcast_to(pre_base[None, :, :], (quantidade, quantidade, dimensao)).reshape(-1, dimensao)
         w_bi = self._w["dependencia_bilinear.weight"][0]
-        logits_bilinear = np.sum((dep_proj @ w_bi) * pre_proj, axis=-1, keepdims=True)
-        if self.cabecas_v6:
-            logits_bilinear = logits_bilinear / math.sqrt(dimensao)
+        logits_bilinear = np.sum((dep_proj @ w_bi) * pre_proj, axis=-1, keepdims=True) / math.sqrt(dimensao)
 
         dependencias = (logits_mlp + logits_bilinear).reshape(quantidade, quantidade)
         np.fill_diagonal(dependencias, -1e9)
@@ -443,7 +422,6 @@ class MotorNLUNumPy:
         orcamento_tokens: int,
         decodificacao_dag: bool = False,
         decodificacao_global_dag: bool = False,
-        absorver_spans_ponte: bool = False,
         fallback_por_componente: bool = False,
         data_referencia: str | None = None,
         temperatura_decisao: float = 1.0,
@@ -465,7 +443,6 @@ class MotorNLUNumPy:
             "versao_contrato": self.versao_contrato,
             "decodificacao_dag": decodificacao_dag,
             "decodificacao_global_dag": decodificacao_global_dag,
-            "absorver_spans_ponte": absorver_spans_ponte,
             "fallback_por_componente": fallback_por_componente,
             "temperatura_decisao": temperatura_decisao,
         }

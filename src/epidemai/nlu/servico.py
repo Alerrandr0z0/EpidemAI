@@ -123,11 +123,11 @@ def carregar_pesos_verificados(checkpoint: Path, sha256: str) -> dict:
 
 def validar_config_contrato(config: dict, estado: dict, revisao: str) -> str:
     """Rejeita metadados ou cabeça incompatíveis antes de carregar o encoder."""
-    versao = config.get("versao_contrato", "1.0.0")
+    versao = config.get("versao_contrato", "2.0.0")
     classes = decisoes_para_versao(versao)
-    if versao == "2.0.0" and "classes_decisao" not in config:
+    if "classes_decisao" not in config:
         raise ValueError("K5 exige classes_decisao explícitas e ordenadas")
-    if "classes_decisao" in config and tuple(config["classes_decisao"]) != classes:
+    if tuple(config["classes_decisao"]) != classes:
         raise ValueError("classes_decisao incompatíveis ou fora de ordem")
     if "revisao" in config and config["revisao"] != revisao:
         raise ValueError("revisão da configuração divergente")
@@ -144,15 +144,11 @@ def validar_metadata_checkpoint(pesos: dict, config: dict, revisao: str) -> str:
     embedded = pesos.get("config", {})
     if not isinstance(embedded, dict):
         raise ValueError("config do checkpoint deve ser dicionário")
-    if versao == "2.0.0" and not all(
-        chave in embedded for chave in ("versao_contrato", "classes_decisao")
-    ):
+    if not all(chave in embedded for chave in ("versao_contrato", "classes_decisao")):
         raise ValueError("checkpoint K5 exige versão e classes_decisao explícitas")
-    if "versao_contrato" in embedded and embedded["versao_contrato"] != versao:
+    if embedded["versao_contrato"] != versao:
         raise ValueError("versão do checkpoint divergente")
-    if "classes_decisao" in embedded and embedded["classes_decisao"] != list(
-        decisoes_para_versao(versao)
-    ) and embedded["classes_decisao"] != decisoes_para_versao(versao):
+    if embedded["classes_decisao"] != list(decisoes_para_versao(versao)) and embedded["classes_decisao"] != decisoes_para_versao(versao):
         raise ValueError("classes_decisao do checkpoint divergentes")
     if "revisao" in embedded and embedded["revisao"] != revisao:
         raise ValueError("revisão do checkpoint divergente")
@@ -206,8 +202,6 @@ def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
         "fallback_por_componente",
         "decodificacao_dag",
         "decodificacao_global_dag",
-        "absorver_spans_ponte",
-        "cabecas_v7",
         "quebrar_digitos_datas",
         "logit_norm_apenas_treino",
     ):
@@ -227,14 +221,6 @@ def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
     if "aplicar_gate_energia" not in res and "aplicar_gate_energia" in cfg_ckpt:
         res["aplicar_gate_energia"] = bool(cfg_ckpt["aplicar_gate_energia"])
     return res
-
-
-def _detectar_flags_arquitetura(config: dict, estado: dict) -> tuple[bool, bool, bool, bool]:
-    v7 = bool(config.get("cabecas_v7", False)) or "attn_span_nucleo.weight" in estado
-    v6 = bool(config.get("cabecas_v6", False)) or v7 or "emb_sem_gap" in estado
-    v5 = bool(config.get("cabecas_v5", False)) or v6 or any(k.startswith("contexto_spans.") for k in estado)
-    crf = bool(config["usar_crf"]) if "usar_crf" in config else any(k.startswith("crf_bio.") for k in estado)
-    return v5, v6, v7, crf
 
 
 def _carregar_knn_bank_ov(ov_dir: Path, meta: dict) -> np.ndarray | None:
@@ -337,7 +323,7 @@ class ServicoNLU:
                 from .modelo_nlu import ModeloNLU
 
                 pesos = carregar_pesos_verificados(checkpoint, sha256_checkpoint)
-                validar_metadata_checkpoint(pesos, config, revisao)
+                versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
                 encoder_config = AutoConfig.from_pretrained(base, **offline)
                 encoder = AutoModel.from_config(encoder_config, trust_remote_code=False)
                 self._tokenizer = AutoTokenizer.from_pretrained(base, use_fast=True, **offline)
@@ -345,17 +331,10 @@ class ServicoNLU:
                     raise ValueError("tokenizer fast com offsets é obrigatório")
                 estado = pesos["modelo"]
                 cfg_efetivo = _mesclar_config_artefato(config, pesos)
-                v5, v6, v7, crf = _detectar_flags_arquitetura(cfg_efetivo, estado)
-                versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
                 kwargs_mod: dict[str, Any] = {
                     "dimensao": encoder.config.hidden_size,
-                    "cabecas_v5": v5,
-                    "cabecas_v6": v6,
-                    "usar_crf": crf,
                     "versao_contrato": versao_contrato,
                 }
-                if v7:
-                    kwargs_mod["cabecas_v7"] = True
                 if cfg_efetivo.get("logit_norm_tau") is not None:
                     kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
                 if cfg_efetivo.get("logit_norm_apenas_treino") is not None:
@@ -426,7 +405,6 @@ class ServicoNLU:
                 str(caminho_ov), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
             )
             cfg_efetivo = _mesclar_config_artefato(config, meta)
-            v5, v6, v7, crf = _detectar_flags_arquitetura(cfg_efetivo, estado_heads)
             self._knn_bank = _carregar_knn_bank_ov(ov_dir, meta)
             self._mahalanobis_ood = _carregar_mahalanobis_ov(ov_dir, meta)
             self._motor_numpy = MotorNLUNumPy(
@@ -436,10 +414,6 @@ class ServicoNLU:
                 id_inicio=int(especiais["inicio"]),
                 id_fim=int(especiais["fim"]),
                 id_pad=int(especiais["pad"]),
-                cabecas_v5=v5,
-                cabecas_v6=v6,
-                cabecas_v7=v7,
-                usar_crf=crf,
                 versao_contrato=versao_contrato,
                 logit_norm_tau=cfg_efetivo.get("logit_norm_tau"),
                 logit_norm_apenas_treino=bool(cfg_efetivo.get("logit_norm_apenas_treino", False)),
@@ -505,16 +479,10 @@ class ServicoNLU:
                 str(caminho_ov), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
             )
             cfg_efetivo = _mesclar_config_artefato(config, meta)
-            v5, v6, v7, crf = _detectar_flags_arquitetura(cfg_efetivo, estado_heads)
             kwargs_mod: dict[str, Any] = {
                 "dimensao": int(meta["hidden_size"]),
-                "cabecas_v5": v5,
-                "cabecas_v6": v6,
-                "usar_crf": crf,
                 "versao_contrato": versao_contrato,
             }
-            if v7:
-                kwargs_mod["cabecas_v7"] = True
             if cfg_efetivo.get("logit_norm_tau") is not None:
                 kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
             if cfg_efetivo.get("logit_norm_apenas_treino") is not None:
@@ -553,7 +521,6 @@ class ServicoNLU:
             for k in (
                 "decodificacao_dag",
                 "decodificacao_global_dag",
-                "absorver_spans_ponte",
                 "fallback_por_componente",
             )
         }

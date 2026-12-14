@@ -25,23 +25,16 @@ from __future__ import annotations
 import re
 import sqlite3
 import subprocess
-import unicodedata
 from pathlib import Path
 
-from epidemai.rag.contrato_indice import (
-    FICHAS as FICHAS,
-    _CONDICAO_POR_CAPITULO as _CONDICAO_POR_CAPITULO,
-    montar_contexto as montar_contexto,
-)
+from epidemai.core.texto import normalizar_texto
 
 
 NUM_IMPRESSO = re.compile(r"^\s*(\d{2,4})\s*$")
 
 
 def norm(s: str) -> str:
-    s = unicodedata.normalize("NFD", s or "")
-    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
-    return re.sub(r"[^a-z0-9]+", "", s.lower())
+    return re.sub(r"[^a-z0-9]+", "", normalizar_texto(s or ""))
 
 
 def paginas_do_pdf(pdf: Path) -> tuple[list[str], dict[int, int]]:

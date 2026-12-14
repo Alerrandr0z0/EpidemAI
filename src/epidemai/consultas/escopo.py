@@ -6,6 +6,8 @@ import re
 import unicodedata
 from typing import Any
 
+from epidemai.core.texto import remover_acentos
+
 from .catalogo import Catalogo, Operacao, Parametro, Planejamento, Primitivo, ValorArgumento
 from .contratos import SpanExtraido
 
@@ -101,8 +103,6 @@ _RE_NEGACAO_JANELA = re.compile(
     r"(?:\s+(?:os?|as?|um|uma|d[eoa]s?))*$"
 )
 
-
-from epidemai.core.texto import remover_acentos
 
 def _norm(texto: str) -> str:
     txt = remover_acentos(texto)
@@ -657,24 +657,6 @@ def _coletar_restricoes(
         if not _coberto_por_escopo_fixo(m.group(0), escopo_pos):
             restricoes.append(f"recorte_demografico:{m.group(0)}")
     return list(dict.fromkeys(restricoes))
-
-
-def detectar_restricao_fora_catalogo(
-    pergunta: str,
-    catalogo: Catalogo,
-    spans_shadow: list[SpanExtraido],
-    *,
-    score_min: float = 0.35,
-) -> tuple[str, ...]:
-    """Verifica se a pergunta contém restrição/variável claramente fora de todas as operações."""
-    if not catalogo.operacoes:
-        return ()
-    for op in catalogo.operacoes:
-        if not _coletar_restricoes(pergunta, op, spans_shadow, [], False, score_min):
-            return ()
-    return tuple(
-        _coletar_restricoes(pergunta, catalogo.operacoes[0], spans_shadow, [], False, score_min)
-    )
 
 
 def avaliar_escopo_e_planejar(

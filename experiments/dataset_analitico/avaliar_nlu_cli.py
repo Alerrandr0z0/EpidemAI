@@ -314,7 +314,7 @@ _ARQUIVOS_SNAPSHOT_MODELO = {
 def _validar_metadata_consumidor(checkpoint: dict, config: dict) -> str:
     from epidemai.nlu.contrato_nlu_unificado import decisoes_para_versao
     from epidemai.nlu.servico import validar_metadata_checkpoint
-    versao = config.get("versao_contrato", "1.0.0")
+    versao = config.get("versao_contrato", "2.0.0")
     embedded = checkpoint.get("config", {})
     if not isinstance(embedded, dict):
         raise ValueError("config do checkpoint deve ser dicionário")
@@ -371,38 +371,13 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
 
     estado_modelo = checkpoint["modelo"]
     cfg_ckpt = checkpoint.get("config") if isinstance(checkpoint.get("config"), dict) else {}
-    cabecas_v7 = (
-        bool(config_treino.get("cabecas_v7", False))
-        or bool(cfg_ckpt.get("cabecas_v7", False))
-        or "attn_span_nucleo.weight" in estado_modelo
-    )
-    cabecas_v6 = (
-        bool(config_treino.get("cabecas_v6", False))
-        or cabecas_v7
-        or "emb_sem_gap" in estado_modelo
-    )
-    cabecas_v5 = (
-        bool(config_treino.get("cabecas_v5", False))
-        or cabecas_v6
-        or any(chave.startswith("contexto_spans.") for chave in estado_modelo)
-    )
-    usar_crf = (
-        bool(config_treino["usar_crf"])
-        if "usar_crf" in config_treino
-        else any(chave.startswith("crf_bio.") for chave in estado_modelo)
-    )
     logit_norm_tau = config_treino.get("logit_norm_tau")
     if logit_norm_tau is None:
         logit_norm_tau = cfg_ckpt.get("logit_norm_tau", checkpoint.get("logit_norm_tau"))
     kwargs_modelo: dict = {
         "versao_contrato": versao,
         "dimensao": encoder.config.hidden_size,
-        "cabecas_v5": cabecas_v5,
-        "cabecas_v6": cabecas_v6,
-        "usar_crf": usar_crf,
     }
-    if cabecas_v7:
-        kwargs_modelo["cabecas_v7"] = True
     if logit_norm_tau is not None:
         kwargs_modelo["logit_norm_tau"] = float(logit_norm_tau)
     if "logit_norm_apenas_treino" in config_treino or "logit_norm_apenas_treino" in cfg_ckpt:
@@ -420,7 +395,6 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     orcamento_tokens = config_treino["orcamento_tokens"]
     decodificacao_dag = bool(config_treino.get("decodificacao_dag", False))
     decodificacao_global_dag = bool(config_treino.get("decodificacao_global_dag", False))
-    absorver_spans_ponte = bool(config_treino.get("absorver_spans_ponte", False))
     fallback_por_componente = bool(config_treino.get("fallback_por_componente", False))
     quebrar_digitos_datas = bool(
         config_treino.get("quebrar_digitos_datas", cfg_ckpt.get("quebrar_digitos_datas", False))
@@ -454,7 +428,6 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             limiares_validados,
             decodificacao_dag=decodificacao_dag,
             decodificacao_global_dag=decodificacao_global_dag,
-            absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
             temperatura_decisao=temperatura_decisao,
         )

@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import pytest
 
-from epidemai import llm_client
-from epidemai.llm_client import (
+from epidemai.rag.geracao import llm_client
+from epidemai.rag.geracao.llm_client import (
     LIMITE_PROMPT_TOKENS,
     MAIOR_RESPOSTA_LEGITIMA_TOK,
     MAX_TOKENS_NOMINAL,
@@ -383,7 +383,7 @@ class TestThreadsDoTorch:
         """O número tem que estar em `torch.get_num_threads()` de verdade —
         não só na config. Um default só documentado não muda nada."""
         torch = pytest.importorskip("torch")
-        from epidemai.retrieval import Retriever
+        from epidemai.rag.recuperacao.retriever import Retriever
         antes = torch.get_num_threads()
         try:
             retriever = Retriever(cfg, carregar_modelo=False)
@@ -395,8 +395,8 @@ class TestThreadsDoTorch:
 
 # ---------- higienização de histórico e injeção seletiva ----------
 
-from epidemai.llm_client import _higienizar_historico_documental
-from epidemai.context import INSTRUCOES
+from epidemai.rag.geracao.contexto import INSTRUCOES
+from epidemai.rag.geracao.llm_client import _higienizar_historico_documental
 
 CARTAO_ANALITICO = (
     "Vigilância Epidemiológica · Mossoró/RN\n"
@@ -484,47 +484,3 @@ def test_montar_mensagens_modo_padrao_mantem_cartao():
     assistant_msgs = [m for m in msgs if m.get("role") == "assistant"]
     assert any("SIVEP-Gripe Mossoró (snapshot" in m["content"]
                for m in assistant_msgs)
-
-
-class TestToolCalling:
-    def test_completar_tool_parse_resposta_correta(self, monkeypatch):
-        import httpx
-        from epidemai.llm_client import LlmClient
-
-        cliente = LlmClient()
-
-        fake_resposta = {
-            "choices": [
-                {
-                    "message": {
-                        "role": "assistant",
-                        "content": None,
-                        "tool_calls": [
-                            {
-                                "id": "call_123",
-                                "type": "function",
-                                "function": {
-                                    "name": "consultar_dados_srag",
-                                    "arguments": '{"metrica": "casos_notificados", "filtros": {"anos_epi": [2024]}}',
-                                },
-                            }
-                        ],
-                    }
-                }
-            ]
-        }
-
-        class MockResponse:
-            status_code = 200
-
-            def json(self):
-                return fake_resposta
-
-        monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: MockResponse())
-
-        nome, args = cliente.completar_tool(
-            mensagens=[{"role": "user", "content": "quantos casos em 2024?"}],
-            tools=[{"type": "function", "function": {"name": "consultar_dados_srag"}}],
-        )
-        assert nome == "consultar_dados_srag"
-        assert args == {"metrica": "casos_notificados", "filtros": {"anos_epi": [2024]}}

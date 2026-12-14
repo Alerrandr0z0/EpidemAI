@@ -1,8 +1,7 @@
-"""Wrapper OpenVINO CPU zero-torch para modelos de embeddings (ex.: Bekko)."""
+"""Wrapper OpenVINO CPU zero-torch para modelos de embeddings."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-import hashlib
 import json
 import logging
 from pathlib import Path
@@ -10,6 +9,8 @@ import threading
 from typing import Any
 
 import numpy as np
+
+from .openvino_export import sha256_arquivo, sha256_arquivos
 
 log = logging.getLogger(__name__)
 
@@ -104,23 +105,11 @@ class OpenVinoEmbedder:
         if self._manifesto_cache is not None:
             return dict(self._manifesto_cache)
         xml_path = self._localizar_xml()
-        h_modelo = hashlib.sha256()
-        for arq in (xml_path, xml_path.with_suffix(".bin")):
-            if arq.is_file():
-                with arq.open("rb") as f:
-                    for bloco in iter(lambda: f.read(1024 * 1024), b""):
-                        h_modelo.update(bloco)
+        arqs_modelo = [arq for arq in (xml_path, xml_path.with_suffix(".bin")) if arq.is_file()]
         tok_path = self.modelo_dir / "tokenizer.json"
-        if tok_path.is_file():
-            h_tok = hashlib.sha256()
-            with tok_path.open("rb") as f:
-                for bloco in iter(lambda: f.read(1024 * 1024), b""):
-                    h_tok.update(bloco)
-            tok_rev = h_tok.hexdigest()
-        else:
-            tok_rev = "unknown"
+        tok_rev = sha256_arquivo(tok_path) if tok_path.is_file() else "unknown"
         self._manifesto_cache = {
-            "embedding_revision": h_modelo.hexdigest(),
+            "embedding_revision": sha256_arquivos(*arqs_modelo),
             "tokenizer_name": self.modelo_dir.name,
             "tokenizer_class": "OpenVinoEmbedder",
             "tokenizer_revision": tok_rev,
@@ -184,7 +173,6 @@ def exportar_embedder_openvino(
     frequencias: dict[int, int] | None = None,
 ) -> Path:
     """Exporta um encoder HuggingFace com mean pooling + L2 para OpenVINO FP16."""
-    import hashlib
     import json
     import openvino as ov
     import torch
@@ -262,7 +250,7 @@ def exportar_embedder_openvino(
         bin_path = xml_path.with_suffix(".bin")
         info_trim["quantizado_int8"] = bool(quantizar_int8)
         info_trim["bin_bytes"] = bin_path.stat().st_size
-        info_trim["bin_sha256"] = hashlib.sha256(bin_path.read_bytes()).hexdigest()
+        info_trim["bin_sha256"] = sha256_arquivo(bin_path)
         (out_dir / "manifesto_trim.json").write_text(
             json.dumps(info_trim, ensure_ascii=False, indent=2), encoding="utf-8"
         )

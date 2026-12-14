@@ -49,28 +49,14 @@ def carregar_modelo_nlu_checkpoint(
     encoder = AutoModel.from_config(enc_cfg)
     tokenizer = AutoTokenizer.from_pretrained(modelo_dir, local_files_only=True, use_fast=True)
 
-    cabecas_v7 = bool(cfg_ckpt.get("cabecas_v7", cfg.get("cabecas_v7", False))) or "attn_span_nucleo.weight" in estado
-    cabecas_v6 = bool(cfg_ckpt.get("cabecas_v6", cfg.get("cabecas_v6", False))) or cabecas_v7 or "emb_sem_gap" in estado
-    cabecas_v5 = (
-        bool(cfg_ckpt.get("cabecas_v5", cfg.get("cabecas_v5", False)))
-        or cabecas_v6
-        or any(k.startswith("contexto_spans.") for k in estado)
-    )
-    usar_crf = cfg_ckpt.get("usar_crf", cfg.get("usar_crf"))
-    logit_norm_tau = cfg_ckpt.get("logit_norm_tau", cfg.get("logit_norm_tau", ckpt.get("logit_norm_tau")))
+    logit_norm_tau = cfg_ckpt.get("logit_norm_tau", cfg.get("logit_norm_tau"))
     logit_norm_apenas_treino = bool(
         cfg_ckpt.get("logit_norm_apenas_treino", cfg.get("logit_norm_apenas_treino", False))
     )
-
     kwargs_modelo: dict[str, Any] = {
         "versao_contrato": cfg_ckpt.get("versao_contrato", cfg.get("versao_contrato", "2.0.0")),
         "dimensao": encoder.config.hidden_size,
-        "cabecas_v5": cabecas_v5,
-        "cabecas_v6": cabecas_v6,
-        "usar_crf": usar_crf,
     }
-    if cabecas_v7:
-        kwargs_modelo["cabecas_v7"] = True
     if logit_norm_tau is not None:
         kwargs_modelo["logit_norm_tau"] = float(logit_norm_tau)
     if logit_norm_apenas_treino:
@@ -123,7 +109,6 @@ def carregar_modelo_nlu_checkpoint(
                 "quebrar_digitos_datas",
                 "decodificacao_dag",
                 "decodificacao_global_dag",
-                "absorver_spans_ponte",
                 "fallback_por_componente",
                 "modo_confianca_seletiva",
                 "aplicar_gate_energia",
@@ -132,9 +117,6 @@ def carregar_modelo_nlu_checkpoint(
             )
             if k in cfg_ckpt
         },
-        "cabecas_v5": cabecas_v5,
-        "cabecas_v6": cabecas_v6,
-        "cabecas_v7": cabecas_v7,
         "logit_norm_tau": float(logit_norm_tau) if logit_norm_tau is not None else None,
         "logit_norm_apenas_treino": logit_norm_apenas_treino,
         "quebrar_digitos_datas": bool(
@@ -191,7 +173,6 @@ def inferir_lote_nlu(
     opcoes = {
         "decodificacao_dag": bool(cfg_ef.get("decodificacao_dag", False)),
         "decodificacao_global_dag": bool(cfg_ef.get("decodificacao_global_dag", False)),
-        "absorver_spans_ponte": bool(cfg_ef.get("absorver_spans_ponte", False)),
         "fallback_por_componente": bool(cfg_ef.get("fallback_por_componente", False)),
         "temperatura_decisao": temp_dec,
     }

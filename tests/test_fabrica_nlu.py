@@ -56,14 +56,10 @@ def test_defaults_e_singleton_por_configuracao(fabrica):
     assert primeiro.parametros == {
         "checkpoint": fabrica.settings.nlu_checkpoint,
         "base": "base-local", "revisao": "revisao-local",
-        "config": {
-            "limite": 384, "orcamento_tokens": 4096, "cabecas_v5": True,
-            "cabecas_v6": True, "usar_crf": True, "decodificacao_dag": True,
-            "absorver_spans_ponte": True, "fallback_por_componente": True,
-        },
+        "config": fabrica.CONFIG_V8,
         "sha256_checkpoint": "hash-local", "timeout": 12,
     }
-    assert primeiro.parametros["config"] is not fabrica.CONFIG_V6
+    assert primeiro.parametros["config"] is not fabrica.CONFIG_V8
     fabrica.settings.nlu_base = "outra-base"
     assert fabrica.obter_servico_nlu() is not primeiro
 

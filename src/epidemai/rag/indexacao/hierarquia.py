@@ -28,7 +28,8 @@ título casa com o número do capítulo do sumário.
 from __future__ import annotations
 
 import re
-import unicodedata
+
+from epidemai.core.texto import normalizar_texto
 
 CELULA_TOC = re.compile(r"^\|\s*([^|]{3,110}?)\s*\|\s*(\d{1,4})\s*\|\s*$")
 # O Docling deixa caracteres de controle (\x08 = backspace) dentro das
@@ -48,9 +49,7 @@ HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.M)
 
 def norm(s: str) -> str:
     """Minúsculas, sem acento, só alfanumérico — para comparar dois títulos."""
-    s = unicodedata.normalize("NFD", s or "")
-    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
-    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+    return re.sub(r"[^a-z0-9]+", " ", normalizar_texto(s or "")).strip()
 
 
 def celulas(md: str):

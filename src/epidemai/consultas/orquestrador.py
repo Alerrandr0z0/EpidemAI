@@ -608,21 +608,6 @@ class ServicoConsultas:
             )
         return AvaliacaoConsulta(acao=acao, pronta=False, resposta=None)
 
-    def verificar_fora_catalogo(self, pergunta: str) -> dict[str, Any] | None:
-        """Retorna recusa NAO_RESPONDIVEL quando há restrição fora do catálogo."""
-        if self._planejador is None:
-            return None
-        av = self.avaliar_consulta(pergunta, ())
-        if av.acao == "nao_suportado":
-            return av.resposta
-        return None
-
-    def verificar_consulta_pronta(self, pergunta: str) -> bool:
-        """Indica se o planejador já resolve uma operação com parâmetros explícitos ou acumulada."""
-        if self._planejador is None:
-            return False
-        return self.avaliar_consulta(pergunta, ()).pronta
-
     def responder(
         self,
         pergunta: str,

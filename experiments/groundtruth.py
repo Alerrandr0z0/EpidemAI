@@ -29,7 +29,7 @@ import argparse
 import json
 from pathlib import Path
 
-from epidemai.retrieval import Retriever
+from epidemai.rag.recuperacao.retriever import Retriever
 
 # Termos que devem aparecer na resposta para ela ser aceita como gabarito.
 # Não é o bastante sozinha (foi o defeito anterior) — é um FILTRO de

@@ -1,29 +1,13 @@
 """
 CLIENTE DO LLM
 ==============
-Fala HTTP com o LiteRT-LM (gemma-4-E2B) em :8081. Quem monta o prompt é quem sabe
-o que foi recuperado. O LLM é uma dependência do serviço, como um banco:
-o EpidemAI não o sobe, só o chama.
+Fala HTTP com o servidor OpenAI-compatible local (gwenedeg/llama-server) em :8081.
+Quem monta o prompt é quem sabe o que foi recuperado. O LLM é uma dependência
+do serviço, como um banco: o EpidemAI não o sobe, só o chama.
 
-O timeout default é generoso (600 s) porque a geração em CPU é lenta. Os
-números que valem — medidos com o **bench do motor** (`enable_benchmark`), não
-por divisão de tempo total (§62.20) — com MTP ligado e 8 threads:
-
-    prefill .............. ~2,6 ms/token de prompt (~385 tok/s)
-    decode ............... **~21 ms/token (~47 tok/s)**
-    custo por request .... 0,85 s no servidor HTTP, ~0,40 s no wrapper (§62.13)
-
-🔴 **Correção (§62.20).** Este cabeçalho afirmava `decode ~82,8 ms/token
-(≈12 tok/s)`. Esse número é **E2E por token de resposta**: ele dividia o tempo
-TOTAL da chamada (retrieval + prefill + piso do wrapper + decode) pelo número
-de tokens gerados, então carregava no "decode" custos que não são de decode.
-O bench do motor separa as fases: o decode real é **~21 ms/token**, quase 4×
-melhor do que o cabeçalho dizia. A consequência prática: **o gargalo não é a
-taxa de geração** — é o **número de tokens** que o modelo escreve (mediana de
-141 tokens no holdout, com cauda de 556), mais o prefill.
-
-E o tempo total depende do que o modelo escreve, então comparar duas chamadas
-sem controlar o tamanho da resposta não mede nada.
+O timeout default é generoso (600 s) porque a geração em CPU é lenta. O tempo
+total depende principalmente do número de tokens gerados mais o prefill;
+comparar duas chamadas sem controlar o tamanho da resposta não mede nada.
 """
 from __future__ import annotations
 
@@ -39,86 +23,26 @@ from epidemai.core.config import Settings, settings
 
 log = logging.getLogger(__name__)
 
-# `max_tokens` que vai no corpo do request. **O que ele vale depende de quem
-# serve** — e isso mudou no §62.18:
-#
-# Contra o `litert-lm serve` (oficial) é **NÃO É UM TETO**, medido:
-#
-#     max_tokens=  8 -> completion_tokens=189   chars=795  finish='stop'
-#     max_tokens= 64 -> completion_tokens=189   chars=795  finish='stop'
-#     max_tokens=900 -> completion_tokens=189   chars=795  finish='stop'
-#
-# Idêntico nos três: o servidor ignora o campo e o modelo emite EOS sozinho.
-# A #15 do holdout entrou em laço de repetição e gerou 7.060 tokens — 401,8 s
-# de CPU ocupada — e o `max_tokens=900` não pararia nada.
-#
-# Contra o **wrapper** (`epidemai/wrapper_litert.py`, que é o LLM de produção
-# desde o §62.18) é um **teto de verdade**: vira `max_output_tokens` da
-# conversa, que a biblioteca respeita (medido: teto 40 parou em 43 tokens; no
-# holdout, a #14 saiu em 4.066 chars contra 13.325 sem teto). A diferença de
-# texto é uma e só, e é a desejável — corta repetição degenerada antes de ela
-# queimar 400 s.
-#
-# Por que **700** (medido, 2026-10-18, §62.23): o teto precisa ficar acima
-# da maior resposta **legítima** com folga, e abaixo do足够 para matar a cauda
-# patológica. Tokenização EXATA das 29 respostas do holdout
-# (`exp_tokens_exatos.py`, `Engine.tokenize`, não estimativa por chars):
-#
-#     maior resposta inteira .... **607 tok** (#20; 2156 chars, 3,55 ch/tok)
-#     mediana .................. 124 tok      p90 .... 253 tok
-#     resposta patológica ...... 902 tok quando cortada pelo teto de 900
-#
-#     teto 600 -> CORTA a #20 (607) -- proposal rejeitada pela medicao
-#     teto 700 -> 0 cortes, margem 1,15x, e poupa 200 tok (4,4 s) na cauda
-#
-# O critério é "zero respostas legítimas cortadas, com margem declarada", não
-# "o número mais alto que cabe na tabela". 1,07x (650) seria capaz de cortar
-# uma resposta legítima de 650 tokens com a mesma brutalidade do teto — e o
-# corte sai no meio da frase, que é pior que os 4,4 s que economiza.
-#
-# Se um dia o LLM voltar a ser o servidor oficial, este número volta a ser
-# placebo (o servidor ignora `max_tokens`) e a proteção do §62.4 — janela +
-# guard — continua sendo a única.
+# Teto de geração por resposta (700 tokens): fica acima da maior resposta
+# legítima medida (607 tokens, com folga de 1,15x) e limita caudas
+# degeneradas de repetição.
 MAX_TOKENS_NOMINAL = 700
 
-# Maior resposta legítima medida, em tokens exatos. Existe para o teste de
-# Characterization verificar que o teto continua acima dela: mudar o teto
-# para baixo sem re-medir é o erro que o §62.23 já cometeu uma vez (900 → 600
-# teria cortado a #20).
+# Maior resposta legítima medida, em tokens exatos. Existe para caracterização
+# verificar que o teto continua acima dela.
 MAIOR_RESPOSTA_LEGITIMA_TOK = 607
 
 # --- orçamento de tokens do prompt ----------------------------------------
-# `max_num_tokens` do llm/config.json cobre PROMPT **e** RESPOSTA juntos, e
-# estourá-lo não é truncar: é erro. Medido em 2026-10-17 com um prompt de
-# 46.458 chars contra a janela de 8192:
-#
-#     HTTP 500  RuntimeError: INVALID_ARGUMENT: Input token ids are too long.
-#     Exceeding the maximum number of tokens allowed: 8427 >= 8192
-#
-# O caminho de produção está limitado por construção — contexto 4.600 chars
-# (context.ORCAMENTO_CARACTERES) + instruções + pergunta 2.000 chars
-# (api.Mensagem) — EXCETO o histórico: `api.Mensagem.content` aceita 8.000
-# chars e `n_historico` = 6, então o histórico sozinho pode passar da janela.
-# Com o histórico zerado o prompt fica em ~2.400 tokens, ou seja o corte tem
-# teto garantido: nenhum prompt fica acima do limite por causa dele.
-# Ver §62 do PENDENCIAS (janela 8192 -> 4096: -2,80 s de TTFT medidos).
-JANELA_SERVIDOR_TOKENS = 4096        # llm/config.json: max_num_tokens
+# A janela do servidor cobre PROMPT e RESPOSTA juntos. O caminho de produção
+# limita contexto (contexto.ORCAMENTO_CARACTERES) + instruções + pergunta
+# (api.Mensagem), exceto histórico longo; por isso `_cortar_historico`
+# descarta os turnos mais antigos antes de estourar o limite.
+JANELA_SERVIDOR_TOKENS = 4096
 RESERVA_GERACAO_TOKENS = 1024        # >= 637 = maior resposta legítima medida
 LIMITE_PROMPT_TOKENS = JANELA_SERVIDOR_TOKENS - RESERVA_GERACAO_TOKENS
-# Imagem no prompt (§66): a imagem vira soft tokens do encoder de visão. O
-# valor exato depende do bundle (`vision_tokens_per_image`); 512 é conservador
-# e mantém o pior prompt de produção (contexto 4.600 + pergunta 2.000 +
-# instruções) abaixo do limite. Sem esta conta o `_cortar_historico` acharia
-# que o prompt cabe e o engine devolveria HTTP 500 por janela.
 TOKENS_MIDIA_IMAGEM = 512
-# Estimativa grosseira de propósito, e POR EXCESSO: a razão medida no prompt
-# de produção é 3,90 chars/token (4.592 chars -> 1.178 tokens do usage), e o
-# divisor aqui é 3,4 — ou seja, a estimativa erra ~15% PARA CIMA, que é o lado
-# seguro (o outro lado é HTTP 500 na cara do usuário). Texto repetitivo ainda
-# rende mais chars por token (46.458 -> 8.427 = 5,5), reforçando o excesso.
-# O limite desta estimativa: texto denso em números/códigos tokeniza mais
-# fino e pode render mais tokens do que a conta por chars. Ela reduz o risco,
-# não o elimina — quem elimina é o teste de integração com histórico gigante.
+# Estimativa conservadora de chars/token usada como fallback quando `cfg.llm_chars_por_token`
+# não é informado explicitamente pelo chamador.
 CHARS_POR_TOKEN = 3.4
 
 
@@ -172,7 +96,7 @@ def _cortar_historico(
 
 
 class LlmIndisponivel(RuntimeError):
-    """O LiteRT-LM não respondeu a tempo ou não está no ar."""
+    """O servidor LLM não respondeu a tempo ou não está no ar."""
 
 
 class LlmClient:
@@ -204,7 +128,7 @@ class LlmClient:
             1º token, do POST            5,1-7,0 s
             ganho percebido vs não-stream 3,4-5,2 s
 
-        O SSE do LiteRT-LM manda `data: {...}` e termina com `data: [DONE]`.
+        O SSE OpenAI-compatible manda `data: {...}` e termina com `data: [DONE]`.
         Cada chunk vem em `choices[0].delta.content` — pode ser string vazia
         no primeiro (role) e None no fim. Devolve string (não delta) para o
         consumidor acumular.
@@ -277,58 +201,6 @@ class LlmClient:
         experimentos medidos (§51, e2e) consomem string."""
         partes = [p for p in self.chat_stream(mensagens, max_tokens, deadline=deadline)]
         return "".join(partes)
-
-    def completar_tool(
-        self,
-        mensagens: list[dict],
-        tools: list[dict],
-        max_tokens: int = 200,
-        tool_choice: str | dict[str, Any] = "auto",
-    ) -> tuple[str | None, dict[str, Any] | None]:
-        """Executa chamada estruturada solicitando invocação de ferramenta ao modelo.
-
-        Retorna (nome_da_tool, argumentos_dict) ou (None, None) se nenhuma ferramenta
-        foi acionada ou se a resposta for textual pura.
-        """
-        try:
-            r = httpx.post(
-                f"{self.cfg.llm_url}/chat/completions",
-                json={
-                    "model": self.modelo,
-                    "messages": mensagens,
-                    "tools": tools,
-                    "tool_choice": tool_choice,
-                    "max_tokens": max_tokens,
-                    "temperature": 0.0,
-                    "stream": False,
-                },
-                timeout=min(self.cfg.llm_timeout, 15.0),
-            )
-            if r.status_code != 200:
-                log.warning("LLM tool call devolveu status %d: %s", r.status_code, r.text[:200])
-                return None, None
-
-            dados = r.json()
-            choices = dados.get("choices", [])
-            if not choices:
-                return None, None
-
-            msg = choices[0].get("message", {})
-            tool_calls = msg.get("tool_calls", [])
-            if not tool_calls:
-                return None, None
-
-            primeira_tool = tool_calls[0].get("function", {})
-            nome = primeira_tool.get("name")
-            args_str = primeira_tool.get("arguments", "{}")
-            if isinstance(args_str, dict):
-                args = args_str
-            else:
-                args = json.loads(args_str)
-            return nome, args
-        except Exception as e:
-            log.warning("Falha ao invocar tool calling no LLM: %s", e)
-            return None, None
 
 
 
@@ -430,7 +302,7 @@ def _higienizar_historico_documental(historico: list[dict] | None) -> list[dict]
     Substitui tabelas e cartões telegráficos por um marcador neutro
     "[Consulta analítica sobre dados locais]", preservando as perguntas
     do usuário e a integridade de alternância user/assistant.
-    Evita in-context style mimicry em modelos pequenos (Gemma-4-E2B).
+    Evita in-context style mimicry em modelos compactos.
     """
     if not historico:
         return []

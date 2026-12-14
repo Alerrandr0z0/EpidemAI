@@ -9,7 +9,8 @@ import pytest
 from epidemai.aplicacao.contratos import DecisaoRoteamento
 from epidemai.aplicacao.orquestrador_chat import ProvedorConsultasConfig
 from epidemai.aplicacao.roteador_nlu import RoteadorHibridoNLU
-from epidemai.config import Settings
+from epidemai.consultas.contratos import AvaliacaoConsulta
+from epidemai.core.config import Settings
 from epidemai.nlu import fabrica
 from epidemai.nlu.contrato_nlu_unificado import (
     AnotacaoNLU,
@@ -106,14 +107,18 @@ def test_roteador_clarificar_com_shadow_fora_catalogo_vira_nao_respondivel() -> 
     pergunta = "Quantos casos de dengue em gestantes?"
     nlu = SimpleNamespace(predizer=lambda q, h: _resultado_nlu(q, ["clarificar"]))
     servico = SimpleNamespace(
-        verificar_fora_catalogo=lambda q: {
-            "resposta": "Escopo não suportado.",
-            "selo": "SEM_RESPOSTA",
-            "fontes": [],
-            "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
-            "rota": "NAO_RESPONDIVEL",
-            "motivo": "unsupported_by_catalog",
-        }
+        avaliar_consulta=lambda q, h=(): AvaliacaoConsulta(
+            acao="nao_suportado",
+            pronta=False,
+            resposta={
+                "resposta": "Escopo não suportado.",
+                "selo": "SEM_RESPOSTA",
+                "fontes": [],
+                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                "rota": "NAO_RESPONDIVEL",
+                "motivo": "unsupported_by_catalog",
+            },
+        )
     )
     roteador = RoteadorHibridoNLU(
         lambda: nlu, provedor_consultas=SimpleNamespace(obter=lambda: servico)
@@ -129,8 +134,18 @@ def test_roteador_clarificar_com_operacao_autossuficiente_vira_confirmar() -> No
     pergunta = "Qual é a letalidade acumulada de SRAG em Mossoró?"
     nlu = SimpleNamespace(predizer=lambda q, h: _resultado_nlu(q, ["clarificar"]))
     servico = SimpleNamespace(
-        verificar_fora_catalogo=lambda q: None,
-        verificar_consulta_pronta=lambda q: True,
+        avaliar_consulta=lambda q, h=(): AvaliacaoConsulta(
+            acao="consultar",
+            pronta=True,
+            resposta={
+                "resposta": "Confirmar consulta.",
+                "selo": "SEM_RESPOSTA",
+                "fontes": [],
+                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                "rota": "CONFIRMAR",
+                "motivo": "confirmation_required",
+            },
+        )
     )
     roteador = RoteadorHibridoNLU(
         lambda: nlu, provedor_consultas=SimpleNamespace(obter=lambda: servico)
@@ -412,21 +427,26 @@ def test_orquestrador_multi_pergunta_executa_subpedidos_combinados() -> None:
     )
     prep = orq.preparar(pergunta, [], tem_imagem=False)
     resp = orq.responder(prep, pergunta, [])
-    assert resp["rota"] == "CLARIFICAR"
+    assert resp["rota"] == "CONFIRMAR"
     assert len(prep.subpedidos) == 2
-    assert resp["motivo"] == "multi_component_requires_split"
-    assert resp["selo"] == "SEM_RESPOSTA"
+    assert resp["motivo"] == "confirmation_required"
+    assert resp["proposta_consulta"]["operacao"] == "plano_composto"
+    assert len(resp["proposta_consulta"]["passos"]) == 2
 
 
 def test_roteador_guarda_pos_abstencao_cobre_absteve_modelo():
     provedor = SimpleNamespace(
         obter=lambda: SimpleNamespace(
-            verificar_fora_catalogo=lambda q: {
-                "resposta": "Dado pessoal protegido.",
-                "rota": "NAO_RESPONDIVEL",
-                "selo": "NAO_RESPONDIVEL",
-                "motivo": "out_of_catalog",
-            }
+            avaliar_consulta=lambda q, h=(): AvaliacaoConsulta(
+                acao="nao_suportado",
+                pronta=False,
+                resposta={
+                    "resposta": "Dado pessoal protegido.",
+                    "rota": "NAO_RESPONDIVEL",
+                    "selo": "NAO_RESPONDIVEL",
+                    "motivo": "out_of_catalog",
+                },
+            )
         )
     )
     rot = RoteadorHibridoNLU(
@@ -460,14 +480,18 @@ def test_roteador_energia_ood_e_baixa_confianca_acionam_guarda_catalogo() -> Non
         )
     )
     servico = SimpleNamespace(
-        verificar_fora_catalogo=lambda q: {
-            "resposta": "Fora do catálogo.",
-            "selo": "SEM_RESPOSTA",
-            "fontes": [],
-            "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
-            "rota": "NAO_RESPONDIVEL",
-            "motivo": "unsupported_by_catalog",
-        }
+        avaliar_consulta=lambda q, h=(): AvaliacaoConsulta(
+            acao="nao_suportado",
+            pronta=False,
+            resposta={
+                "resposta": "Fora do catálogo.",
+                "selo": "SEM_RESPOSTA",
+                "fontes": [],
+                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
+                "rota": "NAO_RESPONDIVEL",
+                "motivo": "unsupported_by_catalog",
+            },
+        )
     )
     dec_nr = RoteadorHibridoNLU(
         lambda: nlu_ood, provedor_consultas=SimpleNamespace(obter=lambda: servico)

@@ -13,8 +13,6 @@ import statistics
 import time
 from pathlib import Path
 
-import numpy as np
-
 from epidemai.core.config import Settings
 from epidemai.rag.geracao.guard import CitationGuard
 from epidemai.rag.recuperacao.lexical import BM25Lexical, sem_acento

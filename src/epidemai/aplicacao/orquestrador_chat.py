@@ -18,7 +18,6 @@ from .contratos import (
     SubpedidoRoteamento,
 )
 
-_LIMITE_CATALOGO_BYTES = 256 * 1024
 _MSG_FORA_ESCOPO_SUB = (
     "Fora do escopo de vigilância epidemiológica atendido pelo EpidemAI."
 )
@@ -168,19 +167,7 @@ class OrquestradorChat:
                     "rota": "NAO_RESPONDIVEL",
                     "motivo": "catalog_empty",
                 }
-            if hasattr(servico, "responder_analitico"):
-                return cast(dict[str, Any], servico.responder_analitico(pergunta, historico))
-            resultado = servico.responder(pergunta, historico, confirmacao=None)
-            if resultado is None:
-                return {
-                    "resposta": "Não foi possível concluir a consulta. Esclareça o pedido.",
-                    "selo": "SEM_RESPOSTA",
-                    "fontes": [],
-                    "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
-                    "rota": "CLARIFICAR",
-                    "motivo": "clarification_required",
-                }
-            return cast(dict[str, Any], resultado)
+            return cast(dict[str, Any], cast(Any, servico).responder_analitico(pergunta, historico))
         except ConfiguracaoConsultasIndisponivel:
             raise
         except Exception as exc:
@@ -223,27 +210,10 @@ class OrquestradorChat:
                 "motivo": "catalog_empty",
             }
         if verificar_clarificar:
-            if hasattr(servico, "avaliar_consulta"):
-                av = servico.avaliar_consulta(texto, [])
-                if av.acao == "nao_suportado" and av.resposta is not None:
-                    return cast(dict[str, Any], av.resposta)
-                if not av.pronta or av.resposta is None:
-                    return {
-                        "resposta": "Não foi possível concluir este subpedido. Esclareça ou informe o recorte.",
-                        "selo": "SEM_RESPOSTA",
-                        "fontes": [],
-                        "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
-                        "rota": "CLARIFICAR",
-                        "motivo": "clarification_required",
-                    }
+            av = servico.avaliar_consulta(texto, [])
+            if av.acao == "nao_suportado" and av.resposta is not None:
                 return cast(dict[str, Any], av.resposta)
-            if hasattr(servico, "verificar_fora_catalogo"):
-                fora = servico.verificar_fora_catalogo(texto)
-                if fora is not None:
-                    return cast(dict[str, Any], fora)
-            if hasattr(servico, "verificar_consulta_pronta") and not servico.verificar_consulta_pronta(
-                texto
-            ):
+            if not av.pronta or av.resposta is None:
                 return {
                     "resposta": "Não foi possível concluir este subpedido. Esclareça ou informe o recorte.",
                     "selo": "SEM_RESPOSTA",
@@ -252,21 +222,8 @@ class OrquestradorChat:
                     "rota": "CLARIFICAR",
                     "motivo": "clarification_required",
                 }
-        resp = (
-            cast(dict[str, Any], servico.responder_analitico(texto, []))
-            if hasattr(servico, "responder_analitico")
-            else cast(dict[str, Any] | None, servico.responder(texto, [], confirmacao=None))
-        )
-        if resp is None:
-            return {
-                "resposta": "Não foi possível concluir este subpedido. Esclareça o pedido.",
-                "selo": "SEM_RESPOSTA",
-                "fontes": [],
-                "guard": {"aprovado": True, "numeros_sem_lastro": [], "aviso": ""},
-                "rota": "CLARIFICAR",
-                "motivo": "clarification_required",
-            }
-        return resp
+            return cast(dict[str, Any], av.resposta)
+        return cast(dict[str, Any], servico.responder_analitico(texto, []))
 
     def _executar_multi(
         self,
@@ -274,13 +231,11 @@ class OrquestradorChat:
     ) -> dict[str, Any]:
         ordenados = _ordenar_subpedidos(subpedidos)
         precisa_consultas = any(s.decisao in ("executar", "clarificar") for s in ordenados)
-        servico = self._provedor_consultas.obter() if precisa_consultas else None
+        servico: Any = self._provedor_consultas.obter() if precisa_consultas else None
         if (
             servico is not None
             and len(ordenados) >= 2
             and all(s.decisao in ("executar", "clarificar") for s in ordenados)
-            and hasattr(servico, "planejar_subpedido")
-            and hasattr(servico, "propor_plano_composto")
         ):
             planejados: list[dict[str, Any]] = []
             todos_ok = True

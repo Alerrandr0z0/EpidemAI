@@ -7,7 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from epidemai.nlu.canon_trecho_nlu import (
+from .corpus.saneamento_bordas import (
     _REGEX_PONTE_COMA_V6 as _REGEX_PONTE_COMA_V6,
     _VERBOS_COMANDO_V6 as _VERBOS_COMANDO_V6,
     _construir_trecho_valido as _construir_trecho_valido,

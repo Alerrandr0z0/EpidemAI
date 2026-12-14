@@ -7,9 +7,7 @@ from epidemai.nlu.contrato_nlu_unificado import EntradaNLU
 from epidemai.nlu.decodificacao_nlu import (
     LimiaresNLU,
     decodificar,
-    para_pedido_misto,
 )
-from epidemai.nlu.resolucao_mista import resolver_pedido
 from epidemai.nlu.tokens_nlu import preparar_entrada
 from test_tokens_nlu import TokenizerFalso
 
@@ -36,7 +34,7 @@ def logits_bio(labels: list[int]) -> torch.Tensor:
 def logits_decisoes(classes: list[int]) -> torch.Tensor:
     linhas = []
     for classe in classes:
-        linha = [-10.0, -10.0, -10.0, -10.0]
+        linha = [-10.0, -10.0, -10.0, -10.0, -10.0]
         linha[classe] = 10.0
         linhas.append(linha)
     return torch.tensor(linhas)
@@ -100,43 +98,6 @@ def test_dependencia_ambigua_ou_ciclica_esclarece():
     )
     assert previsao.componentes == []
     assert "ciclo" in previsao.esclarecimento.lower()
-
-
-def test_parcial_nao_autoriza():
-    pergunta = "Óbito em SP e casos"
-    tokens = tokens_de(pergunta)
-    bio = logits_bio([1, 0, 1, 0, 1])
-    decisoes = logits_decisoes([0, 2, 0])
-    dependencias = logits_dependencias([[-10.0, -10.0, -10.0], [-10.0, -10.0, -10.0], [-10.0, 10.0, -10.0]])
-
-    previsao = decodificar(
-        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes, dependencias), LIMIARES,
-    )
-    assert [c.decisao for c in previsao.componentes] == ["executar", "fora_escopo", "executar"]
-    assert previsao.componentes[2].depende_de == ["c1"]
-
-    pedido = para_pedido_misto(previsao)
-    estados = {item["id"]: item["estado"] for item in resolver_pedido(pedido, resultados={})}
-
-    assert estados["c0"] == "aguardando_resultado"
-    assert estados["c1"] == "recusa"
-    assert estados["c2"] == "bloqueado"
-    assert all("resultado" not in item["conteudo"].lower() for item in resolver_pedido(pedido, resultados={}))
-
-
-def test_para_pedido_misto_de_esclarecimento_nao_cria_componentes():
-    pergunta = "Óbito em SP"
-    tokens = tokens_de(pergunta)
-    previsao = decodificar(
-        EntradaNLU(pergunta=pergunta, historico=[]),
-        tokens,
-        saidas(torch.zeros(3, 3), logits_decisoes([0, 0]), logits_dependencias([[0.0, 0.0], [0.0, 0.0]])),
-        LIMIARES,
-    )
-    pedido = para_pedido_misto(previsao)
-
-    assert pedido.componentes == []
-    assert pedido.esclarecimento_decomposicao == previsao.esclarecimento
 
 
 def test_limiares_invalidos():
@@ -347,47 +308,12 @@ def test_politica_seletiva_valida_e_roteia_por_confianca_e_componentes():
     assert meta_abst_mod["motivo_roteamento"] == "absteve_modelo"
 
 
-def test_absorver_spans_ponte_transfere_dependencias_e_mantem_dag():
-    pergunta = "Casos SP com base nisso calcule"
-    tokens = tokens_de(pergunta)
-    # 6 tokens: Casos(B) SP(I) com(B) base(I) nisso(I) calcule(B)
-    bio = logits_bio([1, 2, 1, 2, 2, 1])
-    # ponte (c1='com base nisso') depende de c0; c2 ('calcule') veio sem aresta direta
-    decisoes = logits_decisoes([0, 0, 0])
-    deps = logits_dependencias([
-        [-10.0, -10.0, -10.0],
-        [10.0, -10.0, -10.0],
-        [-10.0, -10.0, -10.0],
-    ])
-    sem_abs = decodificar(
-        EntradaNLU(pergunta=pergunta, historico=[]),
-        tokens,
-        saidas(bio, decisoes, deps),
-        LIMIARES,
-        decodificacao_dag=True,
-        absorver_spans_ponte=False,
-    )
-    assert [c.trecho.texto for c in sem_abs.componentes] == ["Casos SP", "com base nisso", "calcule"]
-
-    com_abs = decodificar(
-        EntradaNLU(pergunta=pergunta, historico=[]),
-        tokens,
-        saidas(bio, decisoes, deps),
-        LIMIARES,
-        decodificacao_dag=True,
-        absorver_spans_ponte=True,
-    )
-    assert com_abs.esclarecimento is None
-    assert [c.trecho.texto for c in com_abs.componentes] == ["Casos SP", "calcule"]
-    assert com_abs.componentes[1].depende_de == ["c0"]
-
-
 def test_fallback_por_componente_e_margem_em_nao_executavel():
     pergunta = "Óbito em SP"
     tokens = tokens_de(pergunta)
     bio = logits_bio([1, 0, 1])
     # c0 confiante (executar), c1 incerto (< 0.5)
-    decisoes_mistas = torch.tensor([[10.0, -10.0, -10.0, -10.0], [0.1, 0.0, 0.0, 0.0]])
+    decisoes_mistas = torch.tensor([[10.0, -10.0, -10.0, -10.0, -10.0], [0.1, 0.0, 0.0, 0.0, 0.0]])
     deps = logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])
 
     global_clar = decodificar(
@@ -403,7 +329,7 @@ def test_fallback_por_componente_e_margem_em_nao_executavel():
     assert [c.decisao for c in gradual.componentes] == ["executar", "clarificar"]
 
     # Todos incertos -> esclarecimento global mesmo com fallback_por_componente=True
-    todos_incertos = torch.zeros((2, 4))
+    todos_incertos = torch.zeros((2, 5))
     assert decodificar(
         EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, todos_incertos, deps), LIMIARES,
         fallback_por_componente=True,
@@ -424,76 +350,6 @@ def test_fallback_por_componente_e_margem_em_nao_executavel():
     )
     assert [c.decisao for c in aceito_dag.componentes] == ["executar", "fora_escopo"]
     assert aceito_dag.componentes[1].depende_de == ["c0"]
-
-
-def test_pos_decodificacao_v6_autos_preambulo_bordas_e_reducao_transitiva():
-    from epidemai.nlu.decodificacao_nlu import (
-        _pos_sanear_trechos_v6,
-        _refinar_arestas_transitivas_v6,
-    )
-
-    # 1. Fusão de verbo administrativo cindido antes de " aos autos "
-    p_autos = "Junte-se aos autos o laudo medico"
-    toks_autos = tokens_de(p_autos)
-    # tokens: ["Junte", "-", "se", "aos", "autos", "o", "laudo", "medico"] -> 8 tokens
-    bio_autos = logits_bio([1, 2, 2, 0, 0, 1, 2, 2])
-    res_autos = decodificar(
-        EntradaNLU(pergunta=p_autos, historico=[]),
-        toks_autos,
-        saidas(bio_autos, logits_decisoes([0, 2]), logits_dependencias([[-10.0, -10.0], [10.0, -10.0]])),
-        LIMIARES,
-        decodificacao_dag=True,
-        absorver_spans_ponte=True,
-    )
-    assert len(res_autos.componentes) == 1
-    assert res_autos.componentes[0].trecho.texto == p_autos
-    assert res_autos.componentes[0].decisao == "fora_escopo"
-
-    # 2. Absorção de preâmbulo clínico antes de pergunta interrogativa
-    p_clin = "Paciente 68 anos: qual dose tomar?"
-    toks_clin = tokens_de(p_clin)
-    # tokens: ["Paciente", "68", "anos", ":", "qual", "dose", "tomar", "?"] -> 8 tokens
-    bio_clin = logits_bio([1, 2, 2, 0, 1, 2, 2, 2])
-    res_clin = decodificar(
-        EntradaNLU(pergunta=p_clin, historico=[]),
-        toks_clin,
-        saidas(bio_clin, logits_decisoes([2, 2]), logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])),
-        LIMIARES,
-        decodificacao_dag=True,
-        absorver_spans_ponte=True,
-    )
-    assert [c.trecho.texto for c in res_clin.componentes] == ["qual dose tomar"]
-
-    # 3. Normalização canônica v6 de bordas (_pos_sanear_trechos_v6)
-    p_borda = "Informe os casos e com base nisso, calcule a media"
-    ent_borda = EntradaNLU(pergunta=p_borda, historico=[])
-    i_casos = p_borda.index("os casos")
-    f_casos = i_casos + len("os casos")
-    i_ponte = p_borda.index("com base nisso, calcule a media")
-    saneados = _pos_sanear_trechos_v6(
-        ent_borda,
-        [(i_casos, f_casos, "os casos"), (i_ponte, len(p_borda), p_borda[i_ponte:])],
-    )
-    assert [t[2] for t in saneados] == ["Informe os casos", "calcule a media"]
-
-    # 4. Redução transitiva seletiva sem pista vs recuperação de losango em letalidade
-    trechos_sem_pista = [(0, 10, "busque A"), (12, 22, "filtre B"), (24, 34, "liste B")]
-    probs_podar = torch.tensor([[0.0, 0.0, 0.0], [0.95, 0.0, 0.0], [0.72, 0.95, 0.0]])
-    assert _refinar_arestas_transitivas_v6(trechos_sem_pista, [(1, 0), (2, 0), (2, 1)], probs_podar) == [(1, 0), (2, 1)]
-
-    trechos_letal = [(0, 10, "busque A"), (12, 22, "apure obitos"), (24, 45, "calcule a letalidade")]
-    probs_rec = torch.tensor([[0.0, 0.0, 0.0], [0.95, 0.0, 0.0], [0.35, 0.95, 0.0]])
-    assert _refinar_arestas_transitivas_v6(trechos_letal, [(1, 0), (2, 1)], probs_rec) == [(1, 0), (2, 0), (2, 1)]
-
-
-def test_pos_sanear_remove_preambulo_cortesia_e_justificativa_documental():
-    from epidemai.nlu.decodificacao_nlu import JUSTIFICATIVAS, _pos_sanear_trechos_v6
-
-    assert "documental" in JUSTIFICATIVAS and JUSTIFICATIVAS["documental"].strip()
-    pergunta = "Por favor, conte os casos em 2024"
-    ent = EntradaNLU(pergunta=pergunta, historico=[])
-    saneados = _pos_sanear_trechos_v6(ent, [(0, len(pergunta), pergunta)])
-    assert [t[2] for t in saneados] == ["conte os casos em 2024"]
 
 
 def test_dags_validos_enumeracao_exata_543():
@@ -584,8 +440,8 @@ def test_temperatura_decisao_e_energia_ood_politica_seletiva():
     bio = logits_bio([1, 0, 1])
     deps = logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])
     # Logits moderados vs logits baixos (OOD)
-    dec_ind = torch.tensor([[4.0, 0.0, 0.0, 0.0], [4.0, 0.0, 0.0, 0.0]])
-    dec_ood = torch.tensor([[0.3, 0.25, 0.2, 0.1], [4.0, 0.0, 0.0, 0.0]])
+    dec_ind = torch.tensor([[4.0, 0.0, 0.0, 0.0, 0.0], [4.0, 0.0, 0.0, 0.0, 0.0]])
+    dec_ood = torch.tensor([[0.3, 0.25, 0.2, 0.1, 0.05], [4.0, 0.0, 0.0, 0.0, 0.0]])
 
     conf_t1 = calcular_confianca_saidas(saidas(bio, dec_ind, deps), spans, temperatura_decisao=1.0)
     conf_t2 = calcular_confianca_saidas(saidas(bio, dec_ind, deps), spans, temperatura_decisao=2.0)
@@ -645,8 +501,8 @@ def test_gate_energia_desligado_por_padrao_preserva_telemetria_e_servico(tmp_pat
     spans = [(0, 1), (2, 3)]
     bio = logits_bio([1, 0, 1])
     deps = logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])
-    dec_ind = torch.tensor([[4.0, 0.0, 0.0, 0.0], [4.0, 0.0, 0.0, 0.0]])
-    dec_ood = torch.tensor([[0.3, 0.25, 0.2, 0.1], [4.0, 0.0, 0.0, 0.0]])
+    dec_ind = torch.tensor([[4.0, 0.0, 0.0, 0.0, 0.0], [4.0, 0.0, 0.0, 0.0, 0.0]])
+    dec_ood = torch.tensor([[0.3, 0.25, 0.2, 0.1, 0.05], [4.0, 0.0, 0.0, 0.0, 0.0]])
     e_ood = calcular_energia_decisoes(saidas(bio, dec_ood, deps), spans, temperatura_decisao=1.0)
     anot = decodificar(EntradaNLU(pergunta="Óbito em SP", historico=[]), tokens, saidas(bio, dec_ind, deps), LIMIARES)
 
@@ -681,9 +537,9 @@ def test_gate_energia_desligado_por_padrao_preserva_telemetria_e_servico(tmp_pat
     cfg = {
         "limite": 64, "orcamento_tokens": 128, "versao_contrato": "2.0.0",
         "classes_decisao": ["executar", "clarificar", "fora_escopo", "nao_respondível", "documental"],
-        "revisao": revisao, "cabecas_v5": True, "cabecas_v6": True, "usar_crf": True,
+        "revisao": revisao,
     }
-    modelo = ModeloNLU(_DummyEnc(), dimensao=8, cabecas_v5=True, cabecas_v6=True, usar_crf=True, versao_contrato="2.0.0")
+    modelo = ModeloNLU(_DummyEnc(), dimensao=8, versao_contrato="2.0.0")
     ckpt = tmp_path / "cand.pt"
     torch.save({
         "modelo": modelo.state_dict(),
@@ -716,36 +572,3 @@ def test_gate_energia_desligado_por_padrao_preserva_telemetria_e_servico(tmp_pat
     res_ativo = srv_ativo.predizer("Óbito em SP", [], data_referencia="2026-12-07")
     assert res_ativo.seletiva["aceito_seletivo"] is False
     assert res_ativo.seletiva["motivo_roteamento"] == "energia_ood"
-
-    # Sem poda transitiva por padrão em decodificar preserva c2->c0 em elipse divergente (<0.88)
-    p_div = "Busque A depois B depois C"
-    tok_div = tokens_de(p_div)
-    bio_div = logits_bio([1, 2, 0, 1, 0, 1])
-    dec_div = logits_decisoes([0, 0, 0])
-    logit_070 = math.log(0.70 / 0.30)
-    logit_095 = math.log(0.95 / 0.05)
-    deps_div = logits_dependencias([
-        [-10.0, -10.0, -10.0],
-        [logit_095, -10.0, -10.0],
-        [logit_070, logit_070, -10.0],
-    ])
-    padrao_div = decodificar(
-        EntradaNLU(pergunta=p_div, historico=[]),
-        tok_div,
-        saidas(bio_div, dec_div, deps_div),
-        LIMIARES,
-        decodificacao_dag=True,
-        absorver_spans_ponte=True,
-    )
-    assert padrao_div.componentes[2].depende_de == ["c0", "c1"]
-
-    com_poda_div = decodificar(
-        EntradaNLU(pergunta=p_div, historico=[]),
-        tok_div,
-        saidas(bio_div, dec_div, deps_div),
-        LIMIARES,
-        decodificacao_dag=True,
-        absorver_spans_ponte=True,
-        podar_transitivas_fracas=True,
-    )
-    assert com_poda_div.componentes[2].depende_de == ["c1"]

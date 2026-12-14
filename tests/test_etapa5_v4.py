@@ -273,7 +273,7 @@ def test_auditoria_data_referencia_detecta_atalho_e_gates_rejeitam_faltantes(tmp
     monkeypatch.setattr(transformers.AutoModel, "from_config", classmethod(lambda cls, *a, **kw: SimpleNamespace(config=SimpleNamespace(hidden_size=8))))
     monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", classmethod(lambda cls, *a, **kw: TokenizerEspacoInicial()))
 
-    modelo = ModeloNLU(torch.nn.Identity(), dimensao=8, cabecas_v5=True, cabecas_v6=True, usar_crf=True, versao_contrato="2.0.0")
+    modelo = ModeloNLU(torch.nn.Identity(), dimensao=8, versao_contrato="2.0.0")
     ckpt_p = tmp_path / "ckpt.pt"
     torch.save(
         {"modelo": modelo.state_dict(), "limiares": {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.05}, "config": {"usar_data_referencia": True}},

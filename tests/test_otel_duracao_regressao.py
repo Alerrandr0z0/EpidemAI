@@ -1,4 +1,4 @@
-from epidemai import telemetria
+from epidemai.core import telemetria
 
 
 def test_span_envuelve_operacao_sem_atributos_sensiveis(monkeypatch):
@@ -29,7 +29,7 @@ def test_span_recuperacao_inclui_carregamento_embeddings(monkeypatch):
     import threading
     from contextlib import contextmanager
     from types import SimpleNamespace
-    from epidemai.pipeline import RagPipeline
+    from epidemai.rag.pipeline import RagPipeline
 
     eventos = []
 
@@ -51,7 +51,6 @@ def test_span_recuperacao_inclui_carregamento_embeddings(monkeypatch):
     p._retriever = Retriever()
     p._lock = threading.Lock()
     p.cfg = SimpleNamespace()
-    monkeypatch.setattr(p, "_identificar_topico_busca", lambda *args: None)
     monkeypatch.setattr(telemetria, "span_otel", span)
     p.recuperar("pergunta", timeout=0.1)
     assert eventos == ["inicio", "carregar", "buscar", "fim"]

@@ -46,22 +46,6 @@ def test_metadata_consumidor_aceita_candidatos_distintos_e_rejeita_semantica():
         _validar_metadata_consumidor(checkpoint, config)
 
 
-def test_metadata_k4_localizador_nao_define_arquitetura():
-    from experiments.dataset_analitico.avaliar_nlu_cli import _validar_metadata_consumidor
-    config = {"modelo": "org/encoder", "revisao": "mesmo-commit",
-              "cabecas_v5": True, "cabecas_v6": True, "usar_crf": True}
-    checkpoint = {"config": {**config, "modelo": "/local/snapshot/encoder"},
-                  "modelo": {"decisao.weight": torch.zeros(4, 8), "decisao.bias": torch.zeros(4)}}
-    assert _validar_metadata_consumidor(checkpoint, config) == "1.0.0"
-    checkpoint["config"]["revisao"] = "outro-commit"
-    with pytest.raises(ValueError, match="revisao"):
-        _validar_metadata_consumidor(checkpoint, config)
-    checkpoint["config"]["revisao"] = config["revisao"]
-    checkpoint["config"]["cabecas_v6"] = False
-    with pytest.raises(ValueError, match="arquitetura"):
-        _validar_metadata_consumidor(checkpoint, config)
-
-
 def test_contador_k5_doc_e_pergunta_estrita():
     from test_contrato_nlu_unificado import anotacao, componente
     ouro = anotacao([componente("a", "Óbito", 0, 5)], pergunta="Óbito", historico=[])

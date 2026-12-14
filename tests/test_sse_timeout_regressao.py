@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from epidemai import api
+from epidemai.http import api
 
 
 def test_stream_timeout_e_evento_sem_detalhes_da_excecao(monkeypatch):

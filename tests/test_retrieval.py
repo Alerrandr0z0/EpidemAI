@@ -19,7 +19,7 @@ import pytest
 
 from conftest import LINHAS
 
-from epidemai.retrieval import RetrievalTrace, consulta_ancora
+from epidemai.rag.recuperacao.retriever import RetrievalTrace, consulta_ancora
 
 
 # --------------------------------------------------------------------------
@@ -269,29 +269,6 @@ class TestScoreCompartilhado:
         assert chamadas == ["dengue"]
 
 
-class TestFiltroTopico:
-    def test_incompativel_srag_com_dengue_e_tuberculose(self, retriever):
-        retriever._capitulo_cache = {
-            1: "influenza sazonal",
-            2: "dengue, chikungunya e zika",
-            3: "tuberculose",
-            4: "vigilância das síndromes gripais",
-        }
-        assert retriever._eh_incompativel_com_topico(1, "SRAG") is False
-        assert retriever._eh_incompativel_com_topico(4, "SRAG") is False
-        assert retriever._eh_incompativel_com_topico(2, "SRAG") is True
-        assert retriever._eh_incompativel_com_topico(3, "SRAG") is True
-        assert retriever._eh_incompativel_com_topico(2, None) is False
-
-    def test_incompativel_dengue_com_influenza(self, retriever):
-        retriever._capitulo_cache = {
-            1: "influenza sazonal",
-            2: "dengue, chikungunya e zika",
-        }
-        assert retriever._eh_incompativel_com_topico(2, "Dengue") is False
-        assert retriever._eh_incompativel_com_topico(1, "Dengue") is True
-
-
 def test_trace_observa_estagios_sem_mudar_resultado(retriever):
     sem_trace = retriever.buscar("tratamento da dengue")
     trace = RetrievalTrace()
@@ -369,7 +346,7 @@ def test_cache_com_manifesto_correto_e_reutilizado(retriever):
 
 
 def test_ancora_mapeia_indicacao_vacinal_para_a_secao_do_corpus():
-    from epidemai.retrieval import consulta_ancora
+    from epidemai.rag.recuperacao.retriever import consulta_ancora
 
     esperado = "indicação vacina influenza"
     assert consulta_ancora("Quem tem direito à vacina contra influenza?") == esperado

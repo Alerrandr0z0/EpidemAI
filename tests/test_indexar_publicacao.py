@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from epidemai import indexar
+from epidemai.rag.indexacao import indexar
 from epidemai.rag.contrato_indice import IndexIdentity, calcular_corpus_hash, gravar_identidade
 
 
@@ -125,7 +125,7 @@ def test_lock_exclusivo_segundo_indexador_falha_sem_tocar_indice(tmp_path):
 
 def test_precomputacao_registra_identidade_real_de_embedding(tmp_path, monkeypatch):
     from types import SimpleNamespace
-    from epidemai import retrieval
+    from epidemai.rag.recuperacao import retriever as retrieval
 
     candidato = tmp_path / "candidato.db"
 

@@ -1,5 +1,5 @@
 import pytest
-from epidemai.config import Settings
+from epidemai.core.config import Settings
 
 
 def test_top_k_pool_default_e_vinte_e_customizavel():
@@ -16,14 +16,14 @@ def test_rerank_batch_default_e_vinte_e_customizavel():
 
 def test_rerank_batch_le_variavel_ambiente(monkeypatch):
     import importlib
-    import epidemai.config
+    import epidemai.core.config as cfg_mod
     monkeypatch.setenv("EPIDEMAI_RERANK_BATCH", "16")
-    importlib.reload(epidemai.config)
+    importlib.reload(cfg_mod)
     try:
-        assert epidemai.config.Settings().rerank_batch == 16
+        assert cfg_mod.Settings().rerank_batch == 16
     finally:
         monkeypatch.delenv("EPIDEMAI_RERANK_BATCH", raising=False)
-        importlib.reload(epidemai.config)
+        importlib.reload(cfg_mod)
 
 
 

@@ -45,7 +45,7 @@ def test_predizer_uma_passagem_e_libera_lock(monkeypatch):
     def inferir(modelo, entrada, *a, **kw):
         chamadas.append(entrada)
         return AnotacaoNLU(
-            versao="1.0.0", id="runtime", familia_id="runtime",
+            versao="2.0.0", id="runtime", familia_id="runtime",
             entrada=entrada, componentes=[], esclarecimento="Esclareça o pedido.",
         ), None, []
 

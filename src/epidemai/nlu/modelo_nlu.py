@@ -112,7 +112,6 @@ def _validar_logit_norm_tau(valor: float | None) -> float | None:
 class ModeloNLU(nn.Module):
     """Um encoder e três saídas: limites, decisões por span e arestas."""
 
-    _POS_MAX = 15
     _DIST_MAX = 8
     _JANELA_GAP = 16
 
@@ -121,11 +120,7 @@ class ModeloNLU(nn.Module):
         encoder: nn.Module,
         dimensao: int,
         *,
-        cabecas_v5: bool = False,
-        cabecas_v6: bool = False,
-        cabecas_v7: bool = False,
-        usar_crf: bool | None = None,
-        versao_contrato: str = "1.0.0",
+        versao_contrato: str = "2.0.0",
         logit_norm_tau: float | None = None,
         logit_norm_apenas_treino: bool = False,
         p_gap_dropout: float = 0.0,
@@ -142,19 +137,13 @@ class ModeloNLU(nn.Module):
         self.encoder = encoder
         self.versao_contrato = versao_contrato
         self.classes_decisao = decisoes_para_versao(versao_contrato)
-        self.cabecas_v7 = bool(cabecas_v7)
-        self.cabecas_v6 = bool(cabecas_v6 or self.cabecas_v7)
-        self.cabecas_v5 = bool(cabecas_v5 or self.cabecas_v6)
-        self.usar_crf = bool(self.cabecas_v6 if usar_crf is None else usar_crf)
         self.logit_norm_tau = _validar_logit_norm_tau(logit_norm_tau)
         self.logit_norm_apenas_treino = bool(logit_norm_apenas_treino)
         self.bio = nn.Linear(dimensao, 3)
-        if self.usar_crf:
-            self.crf_bio = CRFLinealBIO()
+        self.crf_bio = CRFLinealBIO()
         self.decisao = nn.Linear(dimensao, len(self.classes_decisao))
-        fator_span = 5 if self.cabecas_v7 else (4 if self.cabecas_v6 else 3)
         self.projecao_span = nn.Sequential(
-            nn.Linear(fator_span * dimensao, dimensao),
+            nn.Linear(5 * dimensao, dimensao),
             nn.GELU(),
             nn.LayerNorm(dimensao),
         )
@@ -164,53 +153,40 @@ class ModeloNLU(nn.Module):
         self._inicializar_cabecas_relacionais(dimensao)
 
     def _inicializar_cabecas_relacionais(self, dimensao: int) -> None:
-        if self.cabecas_v5:
-            nhead = next(h for h in (8, 4, 2, 1) if dimensao % h == 0)
-            dim_dist = max(4, dimensao // 4)
-            dim_oculta_dep = max(16, dimensao // 2)
-            if not self.cabecas_v7:
-                self.emb_posicao_span = nn.Embedding(self._POS_MAX + 1, dimensao)
-            camada = nn.TransformerEncoderLayer(
-                d_model=dimensao,
-                nhead=nhead,
-                dim_feedforward=dimensao,
-                dropout=0.25,
-                batch_first=True,
-                norm_first=True,
-            )
-            norm_final = nn.LayerNorm(dimensao) if self.cabecas_v6 else None
-            num_layers = 2 if self.cabecas_v7 else 1
-            self.contexto_spans = nn.TransformerEncoder(
-                camada, num_layers=num_layers, norm=norm_final, enable_nested_tensor=False,
-            )
-            self.emb_distancia = nn.Embedding(2 * self._DIST_MAX + 1, dim_dist)
-            self.dependencia_v5 = nn.Sequential(
-                nn.Linear(4 * dimensao + dim_dist, dim_oculta_dep),
-                nn.GELU(),
-                nn.Dropout(0.25),
-                nn.Linear(dim_oculta_dep, 1),
-            )
-            if self.cabecas_v6:
-                self.emb_sem_gap = nn.Parameter(torch.zeros(dimensao))
-                if not self.cabecas_v7:
-                    nn.init.normal_(self.emb_posicao_span.weight, mean=0.0, std=0.02)
-                nn.init.normal_(self.emb_distancia.weight, mean=0.0, std=0.02)
-                self.norm_dependente = nn.LayerNorm(dimensao)
-                self.norm_prerequisito = nn.LayerNorm(dimensao)
-            if self.cabecas_v7:
-                self.attn_span_nucleo = nn.Linear(dimensao, 1)
-                self.emb_sem_gap_dir = nn.Parameter(torch.zeros(dimensao))
-                self.relacao_temporal = nn.Linear(2 * dimensao, 4)
-        else:
-            self.dependencia = nn.Sequential(
-                nn.Linear(2 * dimensao, dimensao),
-                nn.ReLU(),
-                nn.Linear(dimensao, 1),
-            )
+        nhead = next(h for h in (8, 4, 2, 1) if dimensao % h == 0)
+        dim_dist = max(4, dimensao // 4)
+        dim_oculta_dep = max(16, dimensao // 2)
+        camada = nn.TransformerEncoderLayer(
+            d_model=dimensao,
+            nhead=nhead,
+            dim_feedforward=dimensao,
+            dropout=0.25,
+            batch_first=True,
+            norm_first=True,
+        )
+        self.contexto_spans = nn.TransformerEncoder(
+            camada,
+            num_layers=2,
+            norm=nn.LayerNorm(dimensao),
+            enable_nested_tensor=False,
+        )
+        self.emb_distancia = nn.Embedding(2 * self._DIST_MAX + 1, dim_dist)
+        nn.init.normal_(self.emb_distancia.weight, mean=0.0, std=0.02)
+        self.dependencia_v5 = nn.Sequential(
+            nn.Linear(4 * dimensao + dim_dist, dim_oculta_dep),
+            nn.GELU(),
+            nn.Dropout(0.25),
+            nn.Linear(dim_oculta_dep, 1),
+        )
+        self.emb_sem_gap = nn.Parameter(torch.zeros(dimensao))
+        self.emb_sem_gap_dir = nn.Parameter(torch.zeros(dimensao))
+        self.norm_dependente = nn.LayerNorm(dimensao)
+        self.norm_prerequisito = nn.LayerNorm(dimensao)
+        self.attn_span_nucleo = nn.Linear(dimensao, 1)
+        self.relacao_temporal = nn.Linear(2 * dimensao, 4)
 
     def _emitir_bio(self, estados: torch.Tensor) -> torch.Tensor:
-        logits = self.bio(estados)
-        return self.crf_bio(logits) if self.usar_crf else logits
+        return self.crf_bio(self.bio(estados))
 
     def codificar_tokens(self, input_ids, attention_mask, ordem_global) -> tuple[torch.Tensor, torch.Tensor]:
         """Executa o encoder uma vez e retorna (estados_ordenados, logits_bio)."""
@@ -314,40 +290,28 @@ class ModeloNLU(nn.Module):
                 if usar_gap_esq
                 else self.emb_sem_gap.to(dtype=estados.dtype)
             )
-            if self.cabecas_v7:
-                usar_gap_dir = not (
-                    self.training
-                    and self.p_gap_dropout > 0.0
-                    and float(torch.rand((), device=estados.device).item()) < self.p_gap_dropout
-                )
-                gap_dir = (
-                    self._vetor_gap_direito(estados, spans, fim)
-                    if usar_gap_dir
-                    else self.emb_sem_gap_dir.to(dtype=estados.dtype)
-                )
-                seq_span = estados[inicio:fim]
-                pesos = torch.softmax(self.attn_span_nucleo(seq_span).squeeze(-1), dim=0)
-                h_centro = (pesos.unsqueeze(-1) * seq_span).sum(dim=0)
-                partes = [
-                    h_inicio,
-                    h_fim,
-                    h_centro,
-                    gap_esq,
-                    gap_dir,
-                ]
-            else:
-                h_centro = estados[inicio:fim].mean(dim=0)
-                partes = [h_inicio, h_fim, h_centro]
-                if self.cabecas_v6:
-                    partes.append(gap_esq)
+            usar_gap_dir = not (
+                self.training
+                and self.p_gap_dropout > 0.0
+                and float(torch.rand((), device=estados.device).item()) < self.p_gap_dropout
+            )
+            gap_dir = (
+                self._vetor_gap_direito(estados, spans, fim)
+                if usar_gap_dir
+                else self.emb_sem_gap_dir.to(dtype=estados.dtype)
+            )
+            seq_span = estados[inicio:fim]
+            pesos = torch.softmax(self.attn_span_nucleo(seq_span).squeeze(-1), dim=0)
+            h_centro = (pesos.unsqueeze(-1) * seq_span).sum(dim=0)
+            partes = [
+                h_inicio,
+                h_fim,
+                h_centro,
+                gap_esq,
+                gap_dir,
+            ]
             representacoes.append(h_centro + self.projecao_span(torch.cat(partes, dim=-1)))
-        reunidos = torch.stack(representacoes)
-        if self.cabecas_v7:
-            reunidos = self.contexto_spans(reunidos.unsqueeze(0)).squeeze(0)
-        elif self.cabecas_v5:
-            pos_ids = torch.arange(len(spans), device=estados.device).clamp(max=self._POS_MAX)
-            reunidos = self.contexto_spans((reunidos + self.emb_posicao_span(pos_ids)).unsqueeze(0)).squeeze(0)
-        return reunidos
+        return self.contexto_spans(torch.stack(representacoes).unsqueeze(0)).squeeze(0)
 
     def _calcular_logits_dependencia(self, reunidos: torch.Tensor) -> torch.Tensor:
         quantidade, dimensao = reunidos.shape
@@ -356,34 +320,25 @@ class ModeloNLU(nn.Module):
 
         dependente = reunidos.unsqueeze(1).expand(quantidade, quantidade, dimensao)
         prerequisito = reunidos.unsqueeze(0).expand(quantidade, quantidade, dimensao)
-        if self.cabecas_v5:
-            idx_i = torch.arange(quantidade, device=reunidos.device).unsqueeze(1).expand(quantidade, quantidade)
-            idx_j = torch.arange(quantidade, device=reunidos.device).unsqueeze(0).expand(quantidade, quantidade)
-            dist_ids = (idx_j - idx_i).clamp(-self._DIST_MAX, self._DIST_MAX) + self._DIST_MAX
-            emb_dist = self.emb_distancia(dist_ids)
-            pares_v5 = torch.cat(
-                [dependente, prerequisito, dependente * prerequisito, (dependente - prerequisito).abs(), emb_dist],
-                dim=-1,
-            ).reshape(quantidade * quantidade, -1)
-            logits_mlp = self.dependencia_v5(pares_v5)
-        else:
-            pares = torch.cat([dependente, prerequisito], dim=-1).reshape(quantidade * quantidade, 2 * dimensao)
-            logits_mlp = self.dependencia(pares)
+        idx_i = torch.arange(quantidade, device=reunidos.device).unsqueeze(1).expand(quantidade, quantidade)
+        idx_j = torch.arange(quantidade, device=reunidos.device).unsqueeze(0).expand(quantidade, quantidade)
+        dist_ids = (idx_j - idx_i).clamp(-self._DIST_MAX, self._DIST_MAX) + self._DIST_MAX
+        emb_dist = self.emb_distancia(dist_ids)
+        pares_v5 = torch.cat(
+            [dependente, prerequisito, dependente * prerequisito, (dependente - prerequisito).abs(), emb_dist],
+            dim=-1,
+        ).reshape(quantidade * quantidade, -1)
+        logits_mlp = self.dependencia_v5(pares_v5)
 
-        dep_base = self.proj_dependente(reunidos)
-        pre_base = self.proj_prerequisito(reunidos)
-        if self.cabecas_v6:
-            dep_base = self.norm_dependente(dep_base)
-            pre_base = self.norm_prerequisito(pre_base)
+        dep_base = self.norm_dependente(self.proj_dependente(reunidos))
+        pre_base = self.norm_prerequisito(self.proj_prerequisito(reunidos))
         dep_proj = (
             dep_base.unsqueeze(1).expand(quantidade, quantidade, dimensao).reshape(quantidade * quantidade, dimensao)
         )
         pre_proj = (
             pre_base.unsqueeze(0).expand(quantidade, quantidade, dimensao).reshape(quantidade * quantidade, dimensao)
         )
-        logits_bilinear = self.dependencia_bilinear(dep_proj, pre_proj)
-        if self.cabecas_v6:
-            logits_bilinear = logits_bilinear / math.sqrt(dimensao)
+        logits_bilinear = self.dependencia_bilinear(dep_proj, pre_proj) / math.sqrt(dimensao)
 
         dependencias = (logits_mlp + logits_bilinear).reshape(quantidade, quantidade)
         diagonal = torch.eye(quantidade, dtype=torch.bool, device=dependencias.device)
@@ -402,7 +357,7 @@ class ModeloNLU(nn.Module):
         spans: list[tuple[int, int]],
     ) -> torch.Tensor:
         """Cabeça auxiliar restrita ao treino para {passado, corrente, futuro, atemporal}."""
-        if not self.cabecas_v7 or not spans or span_data_ref is None:
+        if not spans or span_data_ref is None:
             return estados.new_zeros((len(spans), 4))
         dt_ini, dt_fim = span_data_ref
         if not (0 <= dt_ini < dt_fim <= estados.shape[0]):

@@ -17,13 +17,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 import epidemai.rag.deepsearch as ds
-from epidemai import api
-from epidemai.api import criar_app
+from epidemai.http import api
+from epidemai.http.api import criar_app
 from epidemai.rag.deepsearch import (INSTRUCOES_WEB, MENSAGEM_SEM_RESPOSTA,
                                  BlocoFonte, PaginaWeb,
                                  DeepsearchService, _recusa_com_dado,
                                  autoridade, empacotar)
-from epidemai.llm_client import LlmIndisponivel
+from epidemai.rag.geracao.llm_client import LlmIndisponivel
 
 
 def test_fetch_interrompe_download_ao_ultrapassar_limite(monkeypatch):

@@ -34,7 +34,7 @@ def _anotacao(
             "depende_de": deps,
         })
     return AnotacaoNLU.model_validate({
-        "versao": "1.0.0",
+        "versao": "2.0.0",
         "id": id_,
         "familia_id": f"fam-{id_}",
         "entrada": {"pergunta": pergunta, "historico": historico or []},

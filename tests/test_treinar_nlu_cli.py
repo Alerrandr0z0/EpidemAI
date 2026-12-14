@@ -16,7 +16,7 @@ from experiments.dataset_analitico.treinar_nlu_cli import principal
 
 def anotacao(id_: str = "exemplo-1", familia: str = "fam-1") -> AnotacaoNLU:
     return AnotacaoNLU(
-        versao="1.0.0", id=id_, familia_id=familia,
+        versao="2.0.0", id=id_, familia_id=familia,
         entrada=EntradaNLU(pergunta="Óbito em SP", historico=[]),
         componentes=[ComponenteNLU(
             id="c0", trecho=Trecho(fonte="pergunta", inicio=0, fim=5, texto="Óbito"),
@@ -477,7 +477,7 @@ def test_config_v6_dropout_encoder_e_saneamento_nlu():
     i_ponte = pergunta.index("com base")
     f_calc = pergunta.index(".")
     bruta = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="san-1",
         familia_id="fam-san-1",
         entrada=EntradaNLU(pergunta=pergunta, historico=[]),

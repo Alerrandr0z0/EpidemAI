@@ -18,8 +18,7 @@ from .treinar_nlu_cli import (
 
 _RUNTIME = (
     "__init__.py", "contrato_nlu_unificado.py", "canon_trecho_nlu.py", "grafos_nlu.py",
-    "decodificacao_nlu.py", "pedidos_mistos.py", "modelo_nlu.py", "tokens_nlu.py",
-    "inferencia_nlu.py", "resolucao_mista.py",
+    "decodificacao_nlu.py", "modelo_nlu.py", "tokens_nlu.py", "inferencia_nlu.py",
 )
 _CODIGO = (
     "__init__.py", "treinar_nlu_cli.py", "reserva_nlu.py",

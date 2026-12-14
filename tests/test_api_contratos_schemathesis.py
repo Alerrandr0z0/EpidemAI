@@ -7,8 +7,8 @@ import schemathesis
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from epidemai.api import router
-from epidemai.pipeline import RagPipeline
+from epidemai.http.api import router
+from epidemai.rag.pipeline import RagPipeline
 
 # App leve para testes contratuais sem rodar o lifespan real
 app_teste = FastAPI(title="EpidemAI Teste")
@@ -21,7 +21,7 @@ def cliente():
 
 
 def test_timeout_recuperacao_em_buscar_retorna_504(cliente, monkeypatch):
-    from epidemai import api
+    from epidemai.http import api
 
     duble_pipeline = MagicMock(spec=RagPipeline)
     duble_pipeline.indice_ok = True
@@ -35,7 +35,7 @@ def test_timeout_recuperacao_em_buscar_retorna_504(cliente, monkeypatch):
 
 
 def test_timeout_recuperacao_em_perguntar_retorna_504(cliente, monkeypatch):
-    from epidemai import api
+    from epidemai.http import api
     from types import SimpleNamespace
 
     monkeypatch.setattr(api, "obter_servico_consultas",
@@ -73,7 +73,7 @@ def test_contrato_schemathesis_buscar_sem_500_ou_nao_tratado(case):
         "blocos": [],
         "chunks": [],
     }
-    with patch("epidemai.api.pipeline", return_value=duble_pipeline):
+    with patch("epidemai.http.api.pipeline", return_value=duble_pipeline):
         response = case.call()
         assert response.status_code != 500
 
@@ -88,8 +88,8 @@ def test_contrato_schemathesis_perguntar_sem_erro_interno(case):
         "resposta": "Sem evidência", "selo": "SEM_RESPOSTA",
         "guard": {"aprovado": True}, "recuperacao": {"n_hits": 0}, "fontes": [],
     }
-    with patch("epidemai.api.pipeline", return_value=pipeline), patch(
-        "epidemai.api.obter_servico_consultas",
+    with patch("epidemai.http.api.pipeline", return_value=pipeline), patch(
+        "epidemai.http.api.obter_servico_consultas",
         return_value=SimpleNamespace(responder=lambda *a, **kw: None),
     ):
         response = case.call()

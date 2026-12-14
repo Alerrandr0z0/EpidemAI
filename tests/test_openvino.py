@@ -382,9 +382,9 @@ def test_gerar_pares_calibracao_exclui_gabarito(tmp_path):
 @pytest.mark.integration
 def test_validacao_end_to_end_openvino_retencao_acuracia():
     import json
-    from epidemai.config import Settings
-    from epidemai.pipeline import RagPipeline
-    from epidemai.retrieval import RetrievalTrace
+    from epidemai.core.config import Settings
+    from epidemai.rag.pipeline import RagPipeline
+    from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
     model_dir = Path("data/models/unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8")
     if not (model_dir / "openvino_model_int8.xml").is_file() and not (model_dir / "openvino_model.xml").is_file():
