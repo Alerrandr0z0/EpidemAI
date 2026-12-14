@@ -435,13 +435,16 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
         if "<!-- image -->" in md_texto:
             pdf_origem = docs / (md.stem + ".pdf")
             md_texto, stats_fig = recuperar_texto_figuras(
-                md_texto, pdf_origem if pdf_origem.exists() else None
+                md_texto,
+                pdf_origem if pdf_origem.exists() else None,
+                ocr_cache=Path("data/cache/ocr_figuras.json"),
             )
             if stats_fig["marcadores_total"]:
                 log(
                     f"    figuras ({nome[:36]}): "
                     f"{stats_fig['figuras_recuperadas']}/{stats_fig['marcadores_total']} "
-                    f"recuperadas (+{stats_fig['palavras_recuperadas']} palavras)"
+                    f"recuperadas (ocr={stats_fig.get('figuras_ocr', 0)}, "
+                    f"+{stats_fig['palavras_recuperadas']} palavras)"
                 )
         segs = _fundir_segmentos_curtos(parse_markdown(md_texto))
         aceitos = 0

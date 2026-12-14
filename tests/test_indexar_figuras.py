@@ -95,3 +95,48 @@ def test_limpar_e_gate_rejeitam_marcador_de_imagem_residual() -> None:
     )
     assert gate(db) is False
     db.close()
+
+
+def test_recuperar_figura_vetorial_curta_com_ancora_figura():
+    from epidemai.rag.indexacao.figuras import recuperar_texto_figuras
+
+    pad = "\n".join(f"Paragrafo introdutorio numero {i} sobre vigilancia." for i in range(40))
+    md = pad + "\n## FIGURA 1 - Ciclos de transmissao\n<!-- image -->\nFonte: MS.\n"
+    paginas = [
+        "Paragrafo introdutorio numero 39 sobre vigilancia.\n"
+        "FIGURA 1 - Ciclos de transmissao\n"
+        "Ciclo silvestre aereo\nCiclo urbano\nFonte: MS."
+    ]
+    saida, stats = recuperar_texto_figuras(md, paginas=paginas, usar_ocr=False)
+    assert "<!-- image -->" not in saida
+    assert "Ciclo silvestre aereo" in saida
+    assert stats["figuras_recuperadas"] == 1
+
+
+def test_recuperar_figura_raster_via_ocr_fallback(monkeypatch, tmp_path):
+    from epidemai.rag.indexacao import figuras
+
+    pdf_fake = tmp_path / "guia.pdf"
+    pdf_fake.write_bytes(b"%PDF-1.4")
+    pad = "\n".join(f"Linha previa {i} sobre toxoplasmose clinica." for i in range(40))
+    md = pad + "\n## FIGURA 1 - Ciclo evolutivo do Toxoplasma gondii\n<!-- image -->\nFonte: CDC.\n"
+    paginas = [
+        "Linha previa 39 sobre toxoplasmose clinica.\n"
+        "FIGURA 1 - Ciclo evolutivo do Toxoplasma gondii\n"
+        "Fonte: CDC."
+    ]
+    monkeypatch.setattr(figuras, "_paginas_com_raster", lambda _p, min_dim=200: {0})
+    monkeypatch.setattr(
+        figuras,
+        "_ocr_pagina_pdf",
+        lambda _p, _idx, **kw: [
+            "FIGURA 1 - Ciclo evolutivo do Toxoplasma gondii",
+            "Os oocistos sao eliminados nas fezes do gato durante uma a tres semanas",
+            "Esporozoitos infectam hospedeiros intermediarios no ambiente",
+        ],
+    )
+    saida, stats = figuras.recuperar_texto_figuras(md, pdf=pdf_fake, paginas=paginas, usar_ocr=True)
+    assert "[Texto extraído da figura (OCR)]" in saida
+    assert "oocistos sao eliminados" in saida
+    assert stats["figuras_ocr"] == 1
+    assert stats["palavras_ocr"] >= 12
