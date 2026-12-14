@@ -218,9 +218,7 @@ class RagPipeline:
         descarta o chunk grande que não cabe — sem essa troca, a âncora era
         inserida no fim e o `pula` a descartava por falta de espaço.
         """
-        ordem = ("custo" if (self.cfg.expansao_consultas
-                             and consulta_ancora(pergunta))
-                 else "score")
+        ordem = "score"
         limite_raw = getattr(self.cfg, "contexto_orcamento_chars", ORCAMENTO_CARACTERES)
         limite = limite_raw if isinstance(limite_raw, int) and not isinstance(limite_raw, bool) else ORCAMENTO_CARACTERES
         max_blocos_raw = getattr(self.cfg, "contexto_max_blocos", None)
@@ -272,13 +270,19 @@ class RagPipeline:
             return {"erro": self.erro_indice or "índice RAG indisponível"}
         t0 = time.perf_counter()
         with self._lock:
-            if not getattr(
+            if hasattr(self._retriever, "warmup_embeddings"):
+                self._retriever.warmup_embeddings()
+            elif not getattr(
                 self._retriever,
                 "embeddings_carregados",
                 getattr(self._retriever, "_V", None) is not None,
             ):
                 self._retriever.carregar_embeddings()
             marcas["embeddings_s"] = round(time.perf_counter() - t0, 2)
+            if hasattr(self._retriever, "warmup_lexical"):
+                t_bm = time.perf_counter()
+                self._retriever.warmup_lexical()
+                marcas["bm25_s"] = round(time.perf_counter() - t_bm, 2)
             if self.cfg.rerank_enabled:
                 t1 = time.perf_counter()
                 try:

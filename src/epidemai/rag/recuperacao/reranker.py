@@ -74,12 +74,13 @@ def obter_openvino_reranker_compartilhado(cfg: Any) -> Any:
     from .openvino_reranker import OpenVinoReranker
 
     ordenar_comprimento = bool(getattr(cfg, "rerank_ordenar_comprimento", False))
+    ov_batch = int(getattr(cfg, "openvino_rerank_batch", cfg.rerank_batch))
     chave = (
         str(cfg.openvino_model_dir),
         str(cfg.cross_encoder_model),
         int(cfg.torch_threads),
         int(cfg.rerank_max_length),
-        int(cfg.rerank_batch),
+        ov_batch,
         str(cfg.openvino_latency_hint),
         str(cfg.openvino_cache_dir),
         ordenar_comprimento,
@@ -91,7 +92,7 @@ def obter_openvino_reranker_compartilhado(cfg: Any) -> Any:
                 tokenizer_id=cfg.cross_encoder_model,
                 threads=cfg.torch_threads,
                 max_length=cfg.rerank_max_length,
-                batch_size=cfg.rerank_batch,
+                batch_size=ov_batch,
                 latency_hint=cfg.openvino_latency_hint,
                 cache_dir=cfg.openvino_cache_dir,
                 ordenar_por_comprimento=ordenar_comprimento,

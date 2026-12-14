@@ -60,6 +60,16 @@ def _float_ou_none(name: str) -> float | None:
     return float(v) if v else None
 
 
+def _float_ou_none_default(name: str, default: float | None) -> float | None:
+    v = os.environ.get(name)
+    if v is None:
+        return default
+    v = v.strip()
+    if v.lower() in ("", "0", "off", "none", "false"):
+        return None
+    return float(v)
+
+
 def _path_ou_none(name: str, default: str) -> Path | None:
     """Caminho por env — com forma de DESLIGAR: "", "0", "off" ou "none"."""
     v = os.environ.get(name)
@@ -237,9 +247,13 @@ class Settings:
         )
     )
     rerank_batch: int = _int("EPIDEMAI_RERANK_BATCH", 20)
+    openvino_rerank_batch: int = _int("EPIDEMAI_OPENVINO_RERANK_BATCH", 1)
     rerank_ordenar_comprimento: bool = _bool("EPIDEMAI_RERANK_ORDENAR_COMPRIMENTO", True)
     rerank_limiar_minimo: float | None = field(
-        default_factory=lambda: _float_ou_none("EPIDEMAI_RERANK_LIMIAR")
+        default_factory=lambda: _float_ou_none_default("EPIDEMAI_RERANK_LIMIAR", -0.5)
+    )
+    denso_limiar_minimo: float | None = field(
+        default_factory=lambda: _float_ou_none_default("EPIDEMAI_DENSO_LIMIAR", 0.46)
     )
 
 
@@ -330,6 +344,7 @@ class Settings:
     # "@3 +5,3 pp" que a §50.10 atribuía ao dedup era artefato da chave
     # bugada: com a chave certa o @3 fica em 84,2 e o que sobe é o @4.
     pool_dedup: bool = _bool("EPIDEMAI_POOL_DEDUP", True)
+    pool_dedup_jaccard: float = _float("EPIDEMAI_POOL_DEDUP_JACCARD", 0.50)
     # Chunks de BIBLIOGRAFIA fora do pool (§51.3). São seções de referência
     # ("REFERÊNCIAS", "SUMÁRIO", "LISTA DE SIGLAS"): 141 chunks = 6,4% do
     # corpus, e ZERO delas é gabarito de qualquer uma das 19 perguntas. Elas
@@ -457,6 +472,10 @@ class Settings:
                           DeprecationWarning, stacklevel=2)
         if self.rerank_batch <= 0:
             raise ValueError("rerank_batch deve ser positivo")
+        if self.openvino_rerank_batch <= 0:
+            raise ValueError("openvino_rerank_batch deve ser positivo")
+        if not math.isfinite(self.pool_dedup_jaccard) or not 0.0 <= self.pool_dedup_jaccard <= 1.0:
+            raise ValueError("pool_dedup_jaccard deve estar em [0, 1]")
         if self.top_k_pool < 0:
             raise ValueError("top_k_pool não pode ser negativo")
         if self.planejador_modo not in {"llm", "encoder"}:
@@ -492,6 +511,8 @@ class Settings:
             raise ValueError("llm_presence_penalty deve ser finito")
         if self.rerank_limiar_minimo is not None and not math.isfinite(self.rerank_limiar_minimo):
             raise ValueError("rerank_limiar_minimo deve ser finito")
+        if self.denso_limiar_minimo is not None and not math.isfinite(self.denso_limiar_minimo):
+            raise ValueError("denso_limiar_minimo deve ser finito")
 
 
     def garantir_dirs(self) -> None:

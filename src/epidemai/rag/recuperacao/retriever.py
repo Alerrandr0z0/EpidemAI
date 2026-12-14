@@ -548,6 +548,18 @@ class Retriever:
             bundle = self._hippo_bundle = (W, ents, chunk_ent, lex)
         return bundle
 
+    def warmup_embeddings(self) -> None:
+        """Carrega embeddings e compila o modelo OpenVINO no boot."""
+        if self._V is None:
+            self.carregar_embeddings()
+        if self._emb_model is not None:
+            self._vetor_query("aquecimento")
+
+    def warmup_lexical(self) -> None:
+        """Constrói o índice BM25 em memória no boot."""
+        if getattr(self.cfg, "fusao", "rrf") == "rrf":
+            self._lexical()
+
     def _rerank_com_scores(
         self, pergunta: str, candidatos: list[int], k: int
     ) -> tuple[list[int], dict[int, float]]:
@@ -562,7 +574,8 @@ class Retriever:
                     "SELECT id, texto FROM chunks WHERE id IN (%s)"
                     % ",".join("?" * len(candidatos)), candidatos))
                 pares = [(pergunta, textos.get(c, "")) for c in candidatos]
-                scores = ov_motor.predict(pares, batch_size=self.cfg.rerank_batch)
+                ov_batch = getattr(self.cfg, "openvino_rerank_batch", self.cfg.rerank_batch)
+                scores = ov_motor.predict(pares, batch_size=ov_batch)
             except (FileNotFoundError, RuntimeError, ModuleNotFoundError) as exc:
                 if isinstance(exc, ModuleNotFoundError) and not (
                     exc.name == "openvino" or (exc.name or "").startswith("openvino.")
@@ -691,18 +704,54 @@ class Retriever:
             cache[cid] = k
         return k
 
+    def _shingles_dedup(self, cid: int) -> frozenset[tuple[str, ...]]:
+        cache = getattr(self, "_shingle_cache", None)
+        if cache is None:
+            cache = self._shingle_cache = {}
+        sh = cache.get(cid)
+        if sh is None:
+            row = self.db.execute("SELECT corpo FROM chunks WHERE id=?", (cid,)).fetchone()
+            palavras = self._normalizar(row[0] if row else "").split()
+            sh = (
+                frozenset(zip(*(palavras[i:] for i in range(5))))
+                if len(palavras) >= 5
+                else frozenset()
+            )
+            cache[cid] = sh
+        return sh
+
+    def _eh_quase_duplicata(
+        self, cid: int, aceitos: list[frozenset[tuple[str, ...]]], limiar: float
+    ) -> bool:
+        if not (0.0 < limiar <= 1.0):
+            return False
+        sh = self._shingles_dedup(cid)
+        if len(sh) < 8:
+            return False
+        for prev in aceitos:
+            if len(prev) < 8:
+                continue
+            uniao = len(sh | prev)
+            if uniao and (len(sh & prev) / uniao) >= limiar:
+                return True
+        return False
+
     def _sem_duplicatas(self, ordem: list[int]) -> list[int]:
-        """Mantém o primeiro representante de cada texto quase idêntico, na
-        ordem em que chegam (que é a ordem do RRF). Gêmeos disputam vaga no
-        prompt: medido (§50.10) — tirar 1,9 par por consulta e subir o @3 de
-        84,2 para 89,5 sem mexer no @5."""
+        """Mantém o primeiro representante de cada texto idêntico ou quase idêntico."""
         vistos: set[str] = set()
+        shingles_aceitos: list[frozenset[tuple[str, ...]]] = []
+        limiar_jac = float(getattr(self.cfg, "pool_dedup_jaccard", 0.50))
         fica: list[int] = []
         for cid in ordem:
             k = self._chave_dedup(cid)
             if k in vistos:
                 continue
+            if self._eh_quase_duplicata(cid, shingles_aceitos, limiar_jac):
+                continue
             vistos.add(k)
+            sh = self._shingles_dedup(cid) if 0.0 < limiar_jac <= 1.0 else frozenset()
+            if len(sh) >= 8:
+                shingles_aceitos.append(sh)
             fica.append(cid)
         return fica or list(ordem)
 
@@ -895,6 +944,14 @@ class Retriever:
             if cid in linhas
         ]
 
+    def _passou_gate_denso(self, pergunta: str) -> bool:
+        """Pré-gate OOD no canal denso: aborta antes do reranker quando max(cos) < limiar."""
+        limiar = getattr(self.cfg, "denso_limiar_minimo", None)
+        if limiar is None or self._emb_model is None:
+            return True
+        scores = self._scores_brutos(pergunta)
+        return len(scores) > 0 and float(np.max(scores)) >= float(limiar)
+
     def buscar(self, pergunta: str, top_k: int | None = None,
                topico: str | None = None,
                trace: RetrievalTrace | None = None) -> list[SearchHit]:
@@ -915,6 +972,13 @@ class Retriever:
         if trace is not None:
             trace.denso = list(denso)
             trace.tempos_ms["denso"] = (time.perf_counter() - inicio) * 1000
+
+        if not self._passou_gate_denso(pergunta):
+            if trace is not None:
+                trace.pool_rerank = []
+                trace.rerank = []
+                trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
+            return []
 
         if self.cfg.fusao == "rrf":
             pool, score, origens = self._buscar_pool_rrf(

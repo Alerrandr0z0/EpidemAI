@@ -162,7 +162,10 @@ def build_context(hits: list[SearchHit],
         def _custo(h: SearchHit) -> int:
             return max(1, len(h.corpo.strip()) + len(formatar_citacao(h)) + 12)
 
-        candidatos = sorted(hits, key=lambda h: -(h.score / _custo(h)))
+        candidatos = sorted(
+            hits,
+            key=lambda h: -((h.rerank_score if h.rerank_score is not None else h.score) / _custo(h)),
+        )
     for h in candidatos:
         if max_blocos is not None and len(blocos) >= max_blocos:
             break
