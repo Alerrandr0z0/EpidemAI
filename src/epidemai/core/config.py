@@ -117,7 +117,7 @@ def _default_nlu_checkpoint() -> Path:
     env_ckpt = os.environ.get("EPIDEMAI_NLU_CHECKPOINT", "").strip()
     if env_ckpt:
         return Path(env_ckpt)
-    for nome in ("nlu-caminho-b-v7", "nlu-caminho-b-v6"):
+    for nome in ("nlu-caminho-b-v8", "nlu-caminho-b-v7", "nlu-caminho-b-v6"):
         cand = RAIZ / "data" / "models" / nome / "melhor_fp16.pt"
         if cand.is_file():
             return cand
