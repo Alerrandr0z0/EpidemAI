@@ -41,14 +41,20 @@ def main() -> None:
         if c["tipo"] == "dominio":
             span = (c["trecho_esperado"] or "").lower()
             guide = (c["guide"] or "").lower()
+            hit_span = any(
+                span in f"{h.titulo or ''} {h.contexto or ''} {h.corpo or ''}".lower()
+                for h in hits[:5]
+            )
             hit_top5 = any(
                 span in f"{h.titulo or ''} {h.contexto or ''} {h.corpo or ''}".lower()
                 and guide in (h.guia or "").lower()
                 for h in hits[:5]
             )
             acertou = (not absteve) and hit_top5
+            acertou_span = (not absteve) and hit_span
         else:
             acertou = absteve
+            acertou_span = absteve
 
         resultados.append(
             {
@@ -57,6 +63,7 @@ def main() -> None:
                 "tipo": c["tipo"],
                 "guide": c["guide"],
                 "acertou": acertou,
+                "acertou_span": acertou_span,
                 "absteve": absteve,
                 "motivo_abstencao": getattr(trace, "abstencao_motivo", None),
                 "n_hits": len(hits),
@@ -72,6 +79,8 @@ def main() -> None:
             "total": len(sub),
             "dominio_total": len(dom),
             "dominio_hit5": sum(1 for r in dom if r["acertou"]),
+            "dominio_guia_estrito_hit5": sum(1 for r in dom if r["acertou"]),
+            "dominio_span_hit5": sum(1 for r in dom if r["acertou_span"]),
             "dominio_cobertura": round(sum(1 for r in dom if r["acertou"]) / max(1, len(dom)), 4),
             "falsas_abstencoes": sum(1 for r in dom if r["absteve"]),
             "ood_total": len(ood),
