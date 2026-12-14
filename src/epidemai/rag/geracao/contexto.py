@@ -120,6 +120,7 @@ def build_context(hits: list[SearchHit],
                   ordem: str = "score",
                   min_sobra_residual: int = MIN_SOBRA_RESIDUAL,
                   max_blocos: int | None = None,
+                  adaptive_k_gap: float | None = None,
                   ) -> tuple[str, list[ContextBlock]]:
     """Monta o bloco de contexto e devolve também os blocos individuais,
     para o backend poder exibir as fontes ao usuário.
@@ -166,11 +167,21 @@ def build_context(hits: list[SearchHit],
             hits,
             key=lambda h: -((h.rerank_score if h.rerank_score is not None else h.score) / _custo(h)),
         )
+    top1_ce = (
+        candidatos[0].rerank_score
+        if adaptive_k_gap is not None and candidatos and candidatos[0].rerank_score is not None
+        else None
+    )
     for h in candidatos:
         if max_blocos is not None and len(blocos) >= max_blocos:
             break
         if h.score < SCORE_MINIMO:
             continue
+        if top1_ce is not None and len(blocos) >= 1 and h.rerank_score is not None:
+            if top1_ce >= 3.0 and h.rerank_score < 0.0:
+                break
+            if (top1_ce - h.rerank_score) > adaptive_k_gap and not (len(blocos) == 1 and top1_ce < 6.0):
+                break
         cit = formatar_citacao(h)
         # o contexto (guia > capitulo > secao) é prefixado no chunk porque
         # Contextual Retrieval; aqui repetimos a citação como cabeçalho para

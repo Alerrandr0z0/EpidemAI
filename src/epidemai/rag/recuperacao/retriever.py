@@ -603,6 +603,7 @@ class Retriever:
                 ce_scores[ordem[i]] = float(s2[i])
             topo = [ordem[:k2][i] for i in np.argsort(s2)[::-1]]
             ordem = topo + ordem[k2:]        # nada é perdido, só atrasado
+        ordem, ce_scores = self._aplicar_coerencia_agravo(pergunta, ordem, ce_scores)
         return ordem[:k], ce_scores
 
     def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]:
@@ -798,6 +799,182 @@ class Retriever:
         if trace is not None:
             trace.hippo = [cid for cid, _ in hippo]
 
+    _TERMOS_GENERICOS_CAP = frozenset({
+        "saude", "vigilancia", "sindrome", "aguda", "grave", "doenca", "doencas",
+        "febre", "virus", "outros", "sazonal", "acidental", "humana", "humano",
+        "congenita", "importancia", "publica", "integrada", "respiratorios",
+        "animais", "peconhentos", "acidentes", "acidente", "cronica", "cronicas",
+        "infeccao", "infecciosa", "agravo", "agravos", "brasil", "sobre",
+    })
+    _SIGLAS_CAP = frozenset({"srag", "vsr", "hiv", "zika", "covid", "peste", "raiva", "aids"})
+
+    def _indice_capitulos(self) -> dict[str, set[str]]:
+        cache = getattr(self, "_cap_termos_cache", None)
+        if cache is None:
+            rows = list(self.db.execute("SELECT DISTINCT capitulo FROM chunks WHERE capitulo IS NOT NULL AND TRIM(capitulo) != ''"))
+            cache = {}
+            for row in rows:
+                cap = row[0] if row and isinstance(row[0], str) else ""
+                if not cap:
+                    continue
+                cap_n = sem_acento(cap).strip()
+                palavras = re.findall(r"[a-z0-9]+", cap_n)
+                termos = {
+                    p for p in palavras
+                    if (len(p) >= 5 or p in self._SIGLAS_CAP) and p not in self._TERMOS_GENERICOS_CAP
+                }
+                if termos:
+                    cache[cap_n] = termos
+            self._cap_termos_cache = cache
+        return cache
+
+    def _capitulos_mencionados(self, pergunta: str) -> set[str]:
+        p_norm = sem_acento(pergunta)
+        tokens = set(re.findall(r"[a-z0-9]+", p_norm))
+        if not tokens:
+            return set()
+        return {
+            cap for cap, termos in self._indice_capitulos().items()
+            if termos & tokens
+        }
+
+    def _aplicar_coerencia_agravo(
+        self, pergunta: str, ordem: list[int], ce_scores: dict[int, float]
+    ) -> tuple[list[int], dict[int, float]]:
+        penalidade = float(getattr(self.cfg, "coerencia_agravo_penalidade", 0.0) or 0.0)
+        if penalidade <= 0.0 or not ce_scores or not ordem:
+            return ordem, ce_scores
+        caps_alvo = self._capitulos_mencionados(pergunta)
+        if not caps_alvo:
+            return ordem, ce_scores
+        rows = dict(list(self.db.execute(
+            "SELECT id, LOWER(COALESCE(capitulo, '')) FROM chunks WHERE id IN (%s)" % ",".join("?" * len(ordem)),
+            ordem,
+        )))
+        caps_cand = {cid: sem_acento(rows.get(cid, "")).strip() for cid in ordem}
+        if not any(c in caps_alvo for c in caps_cand.values()):
+            return ordem, ce_scores
+        ajustados = dict(ce_scores)
+        for cid in ordem:
+            if caps_cand.get(cid) not in caps_alvo:
+                ajustados[cid] = ajustados[cid] - penalidade
+        nova_ordem = sorted(ordem, key=lambda cid: ajustados.get(cid, float("-inf")), reverse=True)
+        return nova_ordem, ajustados
+
+    def _expandir_vizinhos_adjacentes(
+        self, ordem: list[int], ce_scores: dict[int, float], denso_top: list[int]
+    ) -> list[int]:
+        if not getattr(self.cfg, "expandir_vizinhos", True) or self._emb_model is None or not ordem:
+            return ordem
+        denso_set = set(denso_top)
+        presentes = set(ordem)
+        expandidos = list(ordem)
+        pais = ordem[:2]
+        ids_consulta = list({cid for p in pais for cid in (p - 1, p, p + 1) if cid > 0})
+        meta = {
+            r[0]: (r[1] or "", r[2] or "", r[3] or "", r[4] or 0)
+            for r in self.db.execute(
+                "SELECT id, guide, capitulo, titulo, janela FROM chunks WHERE id IN (%s)"
+                % ",".join("?" * len(ids_consulta)),
+                ids_consulta,
+            )
+        }
+        for pai in pais:
+            if pai not in meta:
+                continue
+            g_p, cap_p, tit_p, jan_p = meta[pai]
+            sec_p = tit_p.split("›")[0].strip().casefold()
+            for nid in (pai + 1, pai - 1):
+                if nid in presentes or nid not in meta:
+                    continue
+                g_n, cap_n, tit_n, jan_n = meta[nid]
+                if g_n != g_p or cap_n != cap_p:
+                    continue
+                sec_n = tit_n.split("›")[0].strip().casefold()
+                mesma_sec = bool(sec_p and sec_p == sec_n)
+                cont_jan = (tit_n == tit_p and abs(jan_n - jan_p) == 1)
+                if mesma_sec or cont_jan or nid in denso_set:
+                    expandidos.append(nid)
+                    presentes.add(nid)
+                    if pai in ce_scores and nid not in ce_scores:
+                        ce_scores[nid] = ce_scores[pai] - 0.15
+                    break
+        return expandidos
+
+    def _buscar_pool_convexo(
+        self,
+        pergunta: str,
+        k1: int,
+        top_k: int,
+        topico: str | None,
+        trace: RetrievalTrace | None,
+    ) -> tuple[list[int], dict[int, float], dict[int, list[str]]]:
+        """Funde Denso + BM25 via Combinação Convexa normalizada (Bruch et al., TOIS 2023)."""
+        alpha = float(getattr(self.cfg, "fusao_convexa_alpha", 0.55))
+        ds = self._scores_brutos(pergunta).astype(np.float64)
+        d_min, d_max = float(ds.min()), float(ds.max())
+        d_norm = (ds - d_min) / max(d_max - d_min, 1e-9)
+
+        inicio = time.perf_counter()
+        bs = self._lexical().buscar_scores(pergunta)
+        bm25_top: list[int] = []
+        if bs is not None and len(bs) == len(self._ids) and float(bs.max()) > 0.0:
+            b_norm = bs.astype(np.float64) / float(bs.max())
+            kk = min(max(k1, 10), len(bs))
+            idx_b = np.argpartition(bs, -kk)[-kk:]
+            idx_b = idx_b[np.argsort(bs[idx_b])[::-1]]
+            bm25_top = [self._ids[i] for i in idx_b if bs[i] > 0]
+        else:
+            b_norm = np.zeros_like(d_norm)
+        if trace is not None:
+            trace.bm25 = list(bm25_top)
+            trace.tempos_ms["bm25"] = (time.perf_counter() - inicio) * 1000
+
+        comb = alpha * d_norm + (1.0 - alpha) * b_norm
+        n_cand = min(max(k1, 30), len(comb))
+        idx_c = np.argpartition(comb, -n_cand)[-n_cand:]
+        idx_c = idx_c[np.argsort(comb[idx_c])[::-1]]
+
+        score: dict[int, float] = {self._ids[i]: float(comb[i]) for i in idx_c}
+        for cid in bm25_top[:10]:
+            if cid not in score:
+                pos_id = self._ids.index(cid)
+                score[cid] = float(comb[pos_id])
+
+        denso_set = set(trace.denso) if trace is not None else set()
+        bm25_set = set(bm25_top)
+        origens: dict[int, list[str]] = {}
+        for cid in score:
+            orgs = []
+            if cid in denso_set:
+                orgs.append("denso")
+            if cid in bm25_set:
+                orgs.append("bm25")
+            origens[cid] = orgs or ["convexo"]
+
+        inicio_hippo = time.perf_counter()
+        self._fundir_hippo(pergunta, score, origens, trace)
+        if trace is not None:
+            trace.tempos_ms["hippo"] = (time.perf_counter() - inicio_hippo) * 1000
+
+        ordem = sorted(score, key=score.get, reverse=True)
+        if trace is not None:
+            trace.fundido = list(ordem)
+        inicio_filtros = time.perf_counter()
+        ordem = self._aplicar_filtros_pool(ordem, top_k, topico)
+        if trace is not None:
+            trace.filtrado = list(ordem)
+            trace.tempos_ms["filtros"] = (time.perf_counter() - inicio_filtros) * 1000
+
+        pool_max = int(getattr(self.cfg, "rerank_pool_max", 16))
+        if self.cfg.rerank_enabled and pool_max > 0:
+            pool = ordem[:pool_max]
+        elif self.cfg.top_k_pool > 0:
+            pool = ordem[:self.cfg.top_k_pool]
+        else:
+            pool = ordem
+        return pool, score, origens
+
     def _buscar_pool_rrf(
         self,
         pergunta: str,
@@ -981,9 +1158,15 @@ class Retriever:
             return []
 
         if self.cfg.fusao == "rrf":
-            pool, score, origens = self._buscar_pool_rrf(
-                pergunta, denso, k1, top_k, topico, trace
-            )
+            alpha_conv = getattr(self.cfg, "fusao_convexa_alpha", None)
+            if alpha_conv is not None and self._emb_model is not None:
+                pool, score, origens = self._buscar_pool_convexo(
+                    pergunta, k1, top_k, topico, trace
+                )
+            else:
+                pool, score, origens = self._buscar_pool_rrf(
+                    pergunta, denso, k1, top_k, topico, trace
+                )
         else:
             pool, score, origens = self._buscar_pool_denso(
                 pergunta, denso, top_k, topico, trace
@@ -1023,6 +1206,7 @@ class Retriever:
             rerank = self._aplicar_ancora_bm25(
                 ancora, k1, top_k, rerank, score, origens
             )
+        rerank = self._expandir_vizinhos_adjacentes(rerank, ce_scores, denso)
         if trace is not None:
             trace.rerank = list(rerank)
 

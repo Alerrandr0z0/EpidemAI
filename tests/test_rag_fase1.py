@@ -14,7 +14,7 @@ def test_settings_fase1_defaults_e_desligamento(monkeypatch) -> None:
     s = Settings()
     assert s.rerank_batch == 20
     assert s.openvino_rerank_batch == 1
-    assert s.pool_dedup_jaccard == 0.50
+    assert s.pool_dedup_jaccard == 0.65
     assert s.denso_limiar_minimo == 0.46
     assert s.rerank_limiar_minimo == -0.5
 

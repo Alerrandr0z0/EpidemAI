@@ -344,7 +344,16 @@ class Settings:
     # "@3 +5,3 pp" que a §50.10 atribuía ao dedup era artefato da chave
     # bugada: com a chave certa o @3 fica em 84,2 e o que sobe é o @4.
     pool_dedup: bool = _bool("EPIDEMAI_POOL_DEDUP", True)
-    pool_dedup_jaccard: float = _float("EPIDEMAI_POOL_DEDUP_JACCARD", 0.50)
+    pool_dedup_jaccard: float = _float("EPIDEMAI_POOL_DEDUP_JACCARD", 0.65)
+    fusao_convexa_alpha: float | None = field(
+        default_factory=lambda: _float_ou_none_default("EPIDEMAI_FUSAO_CONVEXA_ALPHA", 0.55)
+    )
+    rerank_pool_max: int = _int("EPIDEMAI_RERANK_POOL_MAX", 16)
+    coerencia_agravo_penalidade: float = _float("EPIDEMAI_COERENCIA_AGRAVO_PENALIDADE", 3.5)
+    expandir_vizinhos: bool = _bool("EPIDEMAI_EXPANDIR_VIZINHOS", True)
+    adaptive_k_gap: float | None = field(
+        default_factory=lambda: _float_ou_none_default("EPIDEMAI_ADAPTIVE_K_GAP", 6.0)
+    )
     # Chunks de BIBLIOGRAFIA fora do pool (§51.3). São seções de referência
     # ("REFERÊNCIAS", "SUMÁRIO", "LISTA DE SIGLAS"): 141 chunks = 6,4% do
     # corpus, e ZERO delas é gabarito de qualquer uma das 19 perguntas. Elas
@@ -513,6 +522,21 @@ class Settings:
             raise ValueError("rerank_limiar_minimo deve ser finito")
         if self.denso_limiar_minimo is not None and not math.isfinite(self.denso_limiar_minimo):
             raise ValueError("denso_limiar_minimo deve ser finito")
+        self._validar_fase3()
+
+    def _validar_fase3(self) -> None:
+        if self.fusao_convexa_alpha is not None and (
+            not math.isfinite(self.fusao_convexa_alpha) or not 0.0 <= self.fusao_convexa_alpha <= 1.0
+        ):
+            raise ValueError("fusao_convexa_alpha deve estar em [0, 1]")
+        if self.rerank_pool_max < 0:
+            raise ValueError("rerank_pool_max não pode ser negativo")
+        if not math.isfinite(self.coerencia_agravo_penalidade) or self.coerencia_agravo_penalidade < 0.0:
+            raise ValueError("coerencia_agravo_penalidade deve ser não negativo")
+        if self.adaptive_k_gap is not None and (
+            not math.isfinite(self.adaptive_k_gap) or self.adaptive_k_gap <= 0.0
+        ):
+            raise ValueError("adaptive_k_gap deve ser positivo")
 
 
     def garantir_dirs(self) -> None:

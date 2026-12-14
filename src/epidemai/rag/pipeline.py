@@ -223,11 +223,18 @@ class RagPipeline:
         limite = limite_raw if isinstance(limite_raw, int) and not isinstance(limite_raw, bool) else ORCAMENTO_CARACTERES
         max_blocos_raw = getattr(self.cfg, "contexto_max_blocos", None)
         max_blocos = max_blocos_raw if isinstance(max_blocos_raw, int) and not isinstance(max_blocos_raw, bool) else None
+        adaptive_k_raw = getattr(self.cfg, "adaptive_k_gap", None)
+        adaptive_k = (
+            float(adaptive_k_raw)
+            if isinstance(adaptive_k_raw, (int, float)) and not isinstance(adaptive_k_raw, bool)
+            else None
+        )
         contexto, blocos = build_context(
             hits,
             limite_caracteres=limite,
             ordem=ordem,
             max_blocos=max_blocos,
+            adaptive_k_gap=adaptive_k,
         )
         if trace is not None:
             trace.contexto = [b.chunk_id for b in blocos]
