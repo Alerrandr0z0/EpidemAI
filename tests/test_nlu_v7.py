@@ -494,3 +494,121 @@ def test_smoke_cpu_v7_ponta_a_ponta_e_empacotamento(tmp_path: Path) -> None:
                 zf.extractall(extr)
             assert _resolver_dados_dir(extr, "v7") == extr / "experiments" / "nlu_caminho_b" / "dados_etapa5_v7"
             assert _resolver_dados_dir(extr, None) == extr / "experiments" / "nlu_caminho_b" / "dados_etapa5_v7"
+
+
+def test_politica_seletiva_preserva_classes_seguras_ood_sem_afetar_legado() -> None:
+    from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
+    from epidemai.nlu.decodificacao_nlu import PoliticaSeletivaNLU, aplicar_politica_seletiva
+
+    def _anot(uid: str, texto: str, pares: list[tuple[str, str]]) -> AnotacaoNLU:
+        comps = []
+        pos = 0
+        for idx, (sub, dec) in enumerate(pares):
+            ini = texto.find(sub, pos)
+            if ini < 0:
+                ini = 0
+            fim = ini + len(sub)
+            pos = fim
+            comps.append(
+                ComponenteNLU(
+                    id=f"c{idx}",
+                    trecho=Trecho(fonte="pergunta", inicio=ini, fim=fim, texto=sub),
+                    decisao=dec,
+                    depende_de=[],
+                )
+            )
+        return AnotacaoNLU(
+            versao="2.0.0",
+            id=uid,
+            familia_id="teste",
+            entrada=EntradaNLU(pergunta=texto, historico=[]),
+            componentes=comps,
+            esclarecimento=None,
+        )
+
+    pol_legado = PoliticaSeletivaNLU(tau_mahalanobis=3.0)
+    assert "preservar_classes_seguras_ood" not in pol_legado.model_dump(exclude_none=True)
+    anot_fe = _anot("fe_leg", "receita bolo", [("receita bolo", "fora_escopo")])
+    _, meta_leg = aplicar_politica_seletiva(
+        anot_fe, confianca_cadeia=0.95, politica=pol_legado, distancia_mahalanobis=4.5
+    )
+    assert meta_leg["aceito_seletivo"] is False
+    assert meta_leg["motivo_roteamento"] == "mahalanobis_ood"
+
+    pol_asym = PoliticaSeletivaNLU(
+        limiar_confianca=0.5,
+        max_componentes_aceitos=4,
+        tau_mahalanobis=3.0,
+        preservar_classes_seguras_ood=True,
+    )
+    assert pol_asym.model_dump(exclude_none=True)["preservar_classes_seguras_ood"] is True
+
+    for dec in ("fora_escopo", "nao_respondível", "clarificar"):
+        anot = _anot(f"seg_{dec}", "consulta teste", [("consulta teste", dec)])
+        pred_out, meta = aplicar_politica_seletiva(
+            anot, confianca_cadeia=0.95, politica=pol_asym, distancia_mahalanobis=4.5
+        )
+        assert meta["aceito_seletivo"] is True
+        assert meta["motivo_roteamento"] == "aceito"
+        assert pred_out.componentes[0].decisao == dec
+
+    for dec in ("executar", "documental"):
+        anot = _anot(f"act_{dec}", "consulta teste", [("consulta teste", dec)])
+        ajustada, meta = aplicar_politica_seletiva(
+            anot, confianca_cadeia=0.95, politica=pol_asym, distancia_mahalanobis=4.5
+        )
+        assert meta["aceito_seletivo"] is False
+        assert meta["motivo_roteamento"] == "mahalanobis_ood"
+        assert ajustada.componentes[0].decisao == "clarificar"
+
+    anot_mista = _anot(
+        "mista_ood",
+        "casos dengue 2024 e receita bolo",
+        [("casos dengue 2024", "executar"), ("receita bolo", "fora_escopo")],
+    )
+    _, meta_mista = aplicar_politica_seletiva(
+        anot_mista, confianca_cadeia=0.95, politica=pol_asym, distancia_mahalanobis=4.5
+    )
+    assert meta_mista["aceito_seletivo"] is False
+    assert meta_mista["motivo_roteamento"] == "mahalanobis_ood"
+
+    with pytest.raises(ValueError, match="preservar_classes_seguras_ood"):
+        PoliticaSeletivaNLU(preservar_classes_seguras_ood="sim")  # type: ignore[arg-type]
+
+
+def test_mahalanobis_l2_invariancia_escala_e_carregamento(tmp_path: Path) -> None:
+    import hashlib
+    import numpy as np
+    from safetensors.numpy import save_file
+    from epidemai.nlu.servico import _carregar_mahalanobis_ckpt, _carregar_mahalanobis_ov
+
+    medias = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float32)
+    precisao = np.eye(3, dtype=np.float32)
+    vec = np.array([0.6, 0.8, 0.0], dtype=np.float32)
+
+    mah_l2 = {"medias": medias, "precisao": precisao, "normalizar_l2": True}
+    mah_raw = {"medias": medias, "precisao": precisao}
+
+    d1 = calcular_distancia_mahalanobis(vec, mah_l2)
+    d2 = calcular_distancia_mahalanobis(10.0 * vec, mah_l2)
+    d_raw = calcular_distancia_mahalanobis(10.0 * vec, mah_raw)
+    assert d1 is not None and d2 is not None and d_raw is not None
+    assert d1 == pytest.approx(d2, rel=1e-6)
+    assert d_raw != pytest.approx(d1, rel=1e-2)
+    assert calcular_distancia_mahalanobis(np.zeros(3, dtype=np.float32), mah_l2) is None
+
+    ckpt_mah = _carregar_mahalanobis_ckpt({"mahalanobis_ood": mah_l2})
+    assert ckpt_mah is not None and ckpt_mah.get("normalizar_l2") is True
+
+    mah_path = tmp_path / "mahalanobis_ood.safetensors"
+    save_file({"medias": medias, "precisao": precisao}, str(mah_path))
+    sha = hashlib.sha256(mah_path.read_bytes()).hexdigest()
+    ov_mah = _carregar_mahalanobis_ov(
+        tmp_path,
+        {
+            "mahalanobis_ood_arquivo": "mahalanobis_ood.safetensors",
+            "mahalanobis_ood_sha256": sha,
+            "mahalanobis_ood_normalizar_l2": True,
+        },
+    )
+    assert ov_mah is not None and ov_mah.get("normalizar_l2") is True

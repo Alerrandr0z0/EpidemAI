@@ -96,14 +96,14 @@ def carregar_modelo_nlu_checkpoint(
         else (np.asarray(knn_raw, dtype=np.float32) if knn_raw is not None else None)
     )
     mah_raw = ckpt.get("mahalanobis_ood")
-    mahalanobis_np = (
-        {
+    mahalanobis_np: dict[str, Any] | None = None
+    if isinstance(mah_raw, dict) and "medias" in mah_raw and "precisao" in mah_raw:
+        mahalanobis_np = {
             k: v.detach().cpu().float().numpy() if isinstance(v, torch.Tensor) else np.asarray(v, dtype=np.float32)
             for k, v in (("medias", mah_raw["medias"]), ("precisao", mah_raw["precisao"]))
         }
-        if isinstance(mah_raw, dict) and "medias" in mah_raw and "precisao" in mah_raw
-        else None
-    )
+        if bool(mah_raw.get("normalizar_l2", False)):
+            mahalanobis_np["normalizar_l2"] = True
 
     pol_raw = ckpt.get("politica_seletiva")
     politica_seletiva: PoliticaSeletivaNLU | None = None

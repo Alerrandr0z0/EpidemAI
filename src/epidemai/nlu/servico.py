@@ -254,7 +254,7 @@ def _carregar_knn_bank_ov(ov_dir: Path, meta: dict) -> np.ndarray | None:
     return np.asarray(load_file(str(knn_path))["knn_bank"], dtype=np.float32)
 
 
-def _carregar_mahalanobis_ov(ov_dir: Path, meta: dict) -> dict[str, np.ndarray] | None:
+def _carregar_mahalanobis_ov(ov_dir: Path, meta: dict) -> dict[str, Any] | None:
     sha_esp = meta.get("mahalanobis_ood_sha256")
     nome_arq = meta.get("mahalanobis_ood_arquivo") or ("mahalanobis_ood.safetensors" if sha_esp else None)
     if not nome_arq:
@@ -267,20 +267,26 @@ def _carregar_mahalanobis_ov(ov_dir: Path, meta: dict) -> dict[str, np.ndarray] 
     from safetensors.numpy import load_file
 
     dados = load_file(str(mah_path))
-    return {
+    res: dict[str, Any] = {
         "medias": np.asarray(dados["medias"], dtype=np.float32),
         "precisao": np.asarray(dados["precisao"], dtype=np.float32),
     }
+    if bool(meta.get("mahalanobis_ood_normalizar_l2", False)):
+        res["normalizar_l2"] = True
+    return res
 
 
-def _carregar_mahalanobis_ckpt(pesos: dict) -> dict[str, np.ndarray] | None:
+def _carregar_mahalanobis_ckpt(pesos: dict) -> dict[str, Any] | None:
     raw = pesos.get("mahalanobis_ood")
     if not isinstance(raw, dict) or "medias" not in raw or "precisao" not in raw:
         return None
-    return {
+    res: dict[str, Any] = {
         k: v.detach().cpu().float().numpy() if hasattr(v, "detach") else np.asarray(v, dtype=np.float32)
         for k, v in (("medias", raw["medias"]), ("precisao", raw["precisao"]))
     }
+    if bool(raw.get("normalizar_l2", False)):
+        res["normalizar_l2"] = True
+    return res
 
 
 class ServicoNLU:
@@ -295,7 +301,7 @@ class ServicoNLU:
         _validar_parametros_servico(timeout, revisao, config)
         self._motor_numpy: Any = None
         self._knn_bank: np.ndarray | None = None
-        self._mahalanobis_ood: dict[str, np.ndarray] | None = None
+        self._mahalanobis_ood: dict[str, Any] | None = None
 
         xml_cfg = config.get("openvino_encoder_xml")
         caminho_ov = openvino_xml or (Path(xml_cfg) if xml_cfg else None)

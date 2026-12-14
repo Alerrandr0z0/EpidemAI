@@ -85,6 +85,7 @@ class PoliticaSeletivaNLU(BaseModel):
     tau_mahalanobis: float | None = None
     limiar_confianca_multi: float | None = None
     preservar_classes_seguras_baixa_confianca: bool | None = None
+    preservar_classes_seguras_ood: bool | None = None
 
     @field_validator("preservar_classes_seguras_baixa_confianca", mode="before")
     @classmethod
@@ -93,6 +94,15 @@ class PoliticaSeletivaNLU(BaseModel):
             return None
         if not isinstance(valor, bool):
             raise ValueError("preservar_classes_seguras_baixa_confianca deve ser booleano")
+        return valor
+
+    @field_validator("preservar_classes_seguras_ood", mode="before")
+    @classmethod
+    def preservar_classes_seguras_ood_valido(cls, valor: bool | None) -> bool | None:
+        if valor is None:
+            return None
+        if not isinstance(valor, bool):
+            raise ValueError("preservar_classes_seguras_ood deve ser booleano")
         return valor
 
     @field_validator("aplicar_gate_energia", mode="before")
@@ -260,8 +270,10 @@ def _motivo_rejeicao_seletiva(
     exigir_conf = tem_acionavel or not bool(politica.preservar_classes_seguras_baixa_confianca)
     if exigir_conf and conf_f < limiar_conf:
         return "baixa_confianca"
+    exigir_ood = tem_acionavel or not bool(politica.preservar_classes_seguras_ood)
     if (
-        politica.tau_mahalanobis is not None
+        exigir_ood
+        and politica.tau_mahalanobis is not None
         and distancia_mahalanobis is not None
         and float(distancia_mahalanobis) > float(politica.tau_mahalanobis)
     ):
@@ -798,7 +810,13 @@ def calcular_distancia_mahalanobis(
         return None
     if not (np.isfinite(vec2).all() and np.isfinite(medias).all() and np.isfinite(precisao).all()):
         return None
-    diff = vec2.astype(np.float64) - medias.astype(np.float64)
+    v64 = vec2.astype(np.float64)
+    if bool(mahalanobis_ood.get("normalizar_l2", False)):
+        norma = float(np.linalg.norm(v64))
+        if not math.isfinite(norma) or norma <= 1e-12:
+            return None
+        v64 = v64 / norma
+    diff = v64 - medias.astype(np.float64)
     quad = np.sum((diff @ precisao.astype(np.float64)) * diff, axis=-1)
     return float(math.sqrt(max(0.0, float(np.min(quad)))))
 

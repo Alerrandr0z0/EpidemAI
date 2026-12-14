@@ -124,6 +124,8 @@ def exportar_norberto_int8(
             "mahalanobis_ood_arquivo": "mahalanobis_ood.safetensors",
             "mahalanobis_ood_sha256": _sha256_arquivo(mah_path),
         }
+        if bool(mah_raw.get("normalizar_l2", False)):
+            mah_meta["mahalanobis_ood_normalizar_l2"] = True
 
     from huggingface_hub import snapshot_download
     from transformers import AutoTokenizer
