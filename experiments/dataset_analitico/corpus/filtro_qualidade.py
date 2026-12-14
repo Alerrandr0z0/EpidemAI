@@ -10,7 +10,7 @@ import tempfile
 from typing import Any
 import unicodedata
 
-from epidemai.nlu.canon_trecho_nlu import trecho_saneado_v6
+from .saneamento_bordas import trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 
 from .verificador_documental import (

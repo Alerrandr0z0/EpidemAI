@@ -128,16 +128,12 @@ def _criar_preditor_real(ckpt_path: Path, modelo_dir: Path, config_path: Path) -
         encoder,
         versao_contrato=cfg.get("versao_contrato", "2.0.0"),
         dimensao=encoder.config.hidden_size,
-        cabecas_v5=bool(cfg.get("cabecas_v5", False)),
-        cabecas_v6=bool(cfg.get("cabecas_v6", False)),
-        usar_crf=cfg.get("usar_crf"),
     )
     modelo.load_state_dict(ckpt["modelo"], strict=True)
     modelo.float().eval()
     lim = LimiaresNLU.model_validate(ckpt["limiares"])
     dag = bool(cfg.get("decodificacao_dag", False))
     dag_global = bool(cfg.get("decodificacao_global_dag", False))
-    absorver = bool(cfg.get("absorver_spans_ponte", False))
     fallback = bool(cfg.get("fallback_por_componente", False))
 
     def predizer(pergunta: str) -> Any:
@@ -151,7 +147,6 @@ def _criar_preditor_real(ckpt_path: Path, modelo_dir: Path, config_path: Path) -
                 lim,
                 decodificacao_dag=dag,
                 decodificacao_global_dag=dag_global,
-                absorver_spans_ponte=absorver,
                 fallback_por_componente=fallback,
             )
         return anot

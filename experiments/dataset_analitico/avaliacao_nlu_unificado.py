@@ -37,7 +37,7 @@ def _versao_pares(pares) -> str:
     versoes = {a.versao for par in pares for a in par}
     if len(versoes) > 1:
         raise ValueError("versões NLU incompatíveis; avalie K4 e K5 separadamente")
-    return next(iter(versoes), "1.0.0")
+    return next(iter(versoes), "2.0.0")
 
 
 def _iou_caracteres(a, b) -> float:
@@ -358,7 +358,7 @@ def _validar_desenho_iid(desenho: dict | None, total: int) -> None:
         raise ValueError("desenho incompatível ou amostra incompleta")
 
 
-def _validar_registro_independente(registro: dict, familias: set[str], *, versao: str = "1.0.0") -> tuple[str, str | None]:
+def _validar_registro_independente(registro: dict, familias: set[str], *, versao: str = "2.0.0") -> tuple[str, str | None]:
     familia = registro.get("familia_id")
     indice = registro.get("componente_indice")
     verdadeiro = registro.get("decisao_ouro")
@@ -376,7 +376,7 @@ def _validar_registro_independente(registro: dict, familias: set[str], *, versao
     return verdadeiro, previsto
 
 
-def relatorio_recall_independente(registros: list[dict], *, desenho: dict | None = None, versao: str = "1.0.0") -> dict:
+def relatorio_recall_independente(registros: list[dict], *, desenho: dict | None = None, versao: str = "2.0.0") -> dict:
     """Contagens e, opcionalmente, referência nominal sob desenho IID declarado."""
     classes = {d: {"total": 0, "acertos": 0} for d in decisoes_para_versao(versao)}
     _validar_desenho_iid(desenho, len(registros))
@@ -762,18 +762,3 @@ def calibrar_politica_seletiva(
         "resumo_selecionado": escolhido,
         "candidatos_avaliados": avaliados,
     }
-
-
-def avaliar_apresentacao(ouro: AnotacaoNLU, apresentacao: list[dict], *,
-                         resultados_autorizados: dict[str, str]) -> dict:
-    """Compara apresentação com o resolvedor puro e resultados externos permitidos.
-
-    Não julga veracidade clínica nem interpreta prosa livre: qualquer desvio de
-    conteúdo/estado (inclusive alegação causal acrescentada) reprova a fixture.
-    """
-    from epidemai.nlu.decodificacao_nlu import para_pedido_misto
-    from epidemai.nlu.resolucao_mista import resolver_pedido
-    pedido = para_pedido_misto(validar_anotacao(ouro))
-    esperado = resolver_pedido(pedido, resultados=resultados_autorizados)
-    return {"correta": apresentacao == esperado, "esperado": esperado,
-            "limite": "Resultados são fornecidos e autorizados pelo chamador; não valida sua veracidade."}

@@ -4,12 +4,20 @@ import threading
 from typing import Any
 
 from ..core.config import settings
+from .contrato_nlu_unificado import decisoes_para_versao
 
 
-CONFIG_V6 = {
-    "limite": 384, "orcamento_tokens": 4096, "cabecas_v5": True,
-    "cabecas_v6": True, "usar_crf": True, "decodificacao_dag": True,
-    "absorver_spans_ponte": True, "fallback_por_componente": True,
+CONFIG_V8 = {
+    "versao_contrato": "2.0.0",
+    "classes_decisao": list(decisoes_para_versao("2.0.0")),
+    "limite": 384,
+    "orcamento_tokens": 4096,
+    "cabecas_v5": True,
+    "cabecas_v6": True,
+    "cabecas_v7": True,
+    "usar_crf": True,
+    "decodificacao_dag": True,
+    "decodificacao_global_dag": True,
 }
 _lock = threading.Lock()
 _servicos: dict[tuple, Any] = {}
@@ -18,7 +26,7 @@ _servicos: dict[tuple, Any] = {}
 def obter_servico_nlu():
     """Singleton por configuração; carregar somente sob demanda e offline."""
     cfg = settings
-    config = json.loads(cfg.nlu_config.read_text()) if cfg.nlu_config else dict(CONFIG_V6)
+    config = json.loads(cfg.nlu_config.read_text()) if cfg.nlu_config else dict(CONFIG_V8)
     limiar_override = getattr(cfg, "nlu_limiar_confianca", None)
     ov_xml = getattr(cfg, "nlu_openvino_xml", None)
     chave = (

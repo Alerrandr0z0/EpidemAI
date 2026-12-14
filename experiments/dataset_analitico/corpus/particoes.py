@@ -11,7 +11,8 @@ from typing import Any
 
 import yaml
 
-from epidemai.nlu.canon_trecho_nlu import trecho_canonico, trecho_saneado_v6
+from epidemai.nlu.canon_trecho_nlu import trecho_canonico
+from .saneamento_bordas import trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao
 from epidemai.nlu.grafos_nlu import TOPOLOGIAS, classificar_topologia_componentes, ordenar_dependencias
 

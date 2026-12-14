@@ -246,7 +246,7 @@ def test_mahalanobis_incluir_ascii_e_dfr_fail_safe() -> None:
     n_anexados = anexar_tokens_ascii_mahalanobis(exemplos, tok, limite=32, orcamento_tokens=64)
     assert n_anexados == 4
 
-    modelo = ModeloNLU(_EncAscii(dimensao=8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0")
+    modelo = ModeloNLU(_EncAscii(dimensao=8), dimensao=8, versao_contrato="2.0.0")
     mah_orig = _ajustar_mahalanobis_ood(modelo, exemplos, shrinkage=0.05, tamanho_lote=2, incluir_ascii=False)
     mah_ascii = _ajustar_mahalanobis_ood(modelo, exemplos, shrinkage=0.05, tamanho_lote=2, incluir_ascii=True)
     assert mah_orig is not None and mah_ascii is not None
@@ -489,10 +489,6 @@ def test_smoke_cpu_v6_ponta_a_ponta_e_empacotamento(tmp_path: Path) -> None:
         encoder,
         versao_contrato="2.0.0",
         dimensao=encoder.config.hidden_size,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         logit_norm_apenas_treino=False,
     )
 
@@ -553,10 +549,6 @@ def test_smoke_cpu_v6_ponta_a_ponta_e_empacotamento(tmp_path: Path) -> None:
         id_inicio=2,
         id_fim=3,
         id_pad=0,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         versao_contrato="2.0.0",
     )
     out_np, _ = motor.prever_spans_e_embeddings(estados.numpy(), spans)

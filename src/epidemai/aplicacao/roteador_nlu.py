@@ -140,22 +140,6 @@ class RoteadorHibridoNLU:
     def _deve_executar_multi(self) -> bool:
         return self._multi_ativo is not None and bool(self._multi_ativo())
 
-    def _verificar_fora_catalogo(self, pergunta: str) -> dict[str, Any] | None:
-        if self._provedor_consultas is None:
-            return None
-        servico = self._provedor_consultas.obter()
-        if servico is not None and hasattr(servico, "verificar_fora_catalogo"):
-            return servico.verificar_fora_catalogo(pergunta)  # type: ignore[no-any-return]
-        return None
-
-    def _consulta_autossuficiente(self, pergunta: str) -> bool:
-        if self._provedor_consultas is None:
-            return False
-        servico = self._provedor_consultas.obter()
-        if servico is not None and hasattr(servico, "verificar_consulta_pronta"):
-            return bool(servico.verificar_consulta_pronta(pergunta))
-        return False
-
     def _decidir_direto(
         self,
         *,
@@ -342,8 +326,10 @@ class RoteadorHibridoNLU:
                     _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
                 ),
             )
-        servico = self._provedor_consultas.obter() if self._provedor_consultas is not None else None
-        if servico is not None and hasattr(servico, "avaliar_consulta"):
+        servico: Any = (
+            self._provedor_consultas.obter() if self._provedor_consultas is not None else None
+        )
+        if servico is not None:
             av = servico.avaliar_consulta(pergunta, [])
             if av.acao == "nao_suportado" and av.resposta is not None:
                 return self._decidir_direto(
@@ -373,34 +359,6 @@ class RoteadorHibridoNLU:
                         rota_final="CONFIRMAR",
                         divergencia_nlu_planejador=True,
                     ),
-                )
-        else:
-            fora_cat = self._verificar_fora_catalogo(pergunta)
-            if fora_cat is not None:
-                return self._decidir_direto(
-                    modo="resposta_direta",
-                    rota_final="NAO_RESPONDIVEL",
-                    decisao_nlu=decisao,
-                    latencia_ms=latencia_ms,
-                    confianca=confianca,
-                    aceito=True,
-                    n_componentes=1,
-                    resposta_direta=fora_cat,
-                )
-            if self._consulta_autossuficiente(pergunta):
-                _LOGGER.info(
-                    "Divergência NLU vs PlanejadorEncoder: decisao_nlu=%s promovida para CONFIRMAR (autossuficiente)",
-                    decisao,
-                )
-                return self._decidir_direto(
-                    modo="consulta",
-                    rota_final="CONFIRMAR",
-                    decisao_nlu=decisao,
-                    latencia_ms=latencia_ms,
-                    confianca=confianca,
-                    aceito=True,
-                    n_componentes=1,
-                    divergencia_nlu_planejador=True,
                 )
         return self._decidir_direto(
             modo="resposta_direta",
@@ -441,8 +399,8 @@ class RoteadorHibridoNLU:
                 and (confianca ** (1.0 / len(componentes))) >= 0.50
                 and self._provedor_consultas is not None
             ):
-                servico = self._provedor_consultas.obter()
-                if servico is not None and hasattr(servico, "planejar_subpedido"):
+                servico: Any = self._provedor_consultas.obter()
+                if servico is not None:
                     analiticos = [
                         c for c in componentes if str(c.decisao) in ("executar", "clarificar")
                     ]
@@ -466,7 +424,7 @@ class RoteadorHibridoNLU:
                 and self._provedor_consultas is not None
             ):
                 servico = self._provedor_consultas.obter()
-                if servico is not None and hasattr(servico, "avaliar_consulta"):
+                if servico is not None:
                     av = servico.avaliar_consulta(pergunta, [])
                     if av.acao == "consultar" and av.pronta and av.resposta is not None:
                         _LOGGER.info(
@@ -486,19 +444,21 @@ class RoteadorHibridoNLU:
                                 divergencia_nlu_planejador=True,
                             ),
                         )
-            if motivo_rot in _MOTIVOS_CHECAR_CATALOGO:
-                fora_cat = self._verificar_fora_catalogo(pergunta)
-                if fora_cat is not None:
-                    return self._decidir_direto(
-                        modo="resposta_direta",
-                        rota_final="NAO_RESPONDIVEL",
-                        decisao_nlu="abstencao",
-                        latencia_ms=latencia_ms,
-                        confianca=confianca,
-                        aceito=False,
-                        n_componentes=len(componentes),
-                        resposta_direta=fora_cat,
-                    )
+            if motivo_rot in _MOTIVOS_CHECAR_CATALOGO and self._provedor_consultas is not None:
+                servico = self._provedor_consultas.obter()
+                if servico is not None:
+                    av = servico.avaliar_consulta(pergunta, [])
+                    if av.acao == "nao_suportado" and av.resposta is not None:
+                        return self._decidir_direto(
+                            modo="resposta_direta",
+                            rota_final="NAO_RESPONDIVEL",
+                            decisao_nlu="abstencao",
+                            latencia_ms=latencia_ms,
+                            confianca=confianca,
+                            aceito=False,
+                            n_componentes=len(componentes),
+                            resposta_direta=av.resposta,
+                        )
             motivo = _MOTIVOS_ABSTENCAO.get(str(motivo_rot), "nlu_abstention")
             msg = anotacao.esclarecimento or _MSG_CLARIFICAR
             return self._decidir_direto(

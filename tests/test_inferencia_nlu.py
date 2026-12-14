@@ -17,7 +17,7 @@ class ModeloRoteiro(nn.Module):
         self.spans_recebidos.append(spans)
         bio = torch.tensor([[10., -10., -10.], [10., -10., -10.],
                             [-10., 10., -10.], [-10., -10., 10.], [-10., -10., 10.]])
-        return {"bio": bio, "decisoes": torch.tensor([[10., -10., -10., -10.]])[:len(spans)],
+        return {"bio": bio, "decisoes": torch.tensor([[10., -10., -10., -10., -10.]])[:len(spans)],
                 "dependencias": torch.full((len(spans), len(spans)), -10.)}
 
 
@@ -57,7 +57,7 @@ def test_inferir_lote_preparado_agrupa_encoder_e_preserva_excesso():
 
     torch.manual_seed(5)
     enc = EncContado()
-    modelo = ModeloNLU(enc, dimensao=8, cabecas_v5=True)
+    modelo = ModeloNLU(enc, dimensao=8)
     modelo.train()
     lim = LimiaresNLU(bio=0.5, decisao=0.25, dependencia=0.5, margem_dependencia=0.0)
     entradas = [

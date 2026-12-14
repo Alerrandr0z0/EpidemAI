@@ -10,7 +10,7 @@ from typing import Any
 
 from transformers import AutoTokenizer
 
-from epidemai.nlu.canon_trecho_nlu import trecho_saneado_v6
+from .saneamento_bordas import trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import (
     AnotacaoNLU,
     ComponenteNLU,
@@ -585,11 +585,14 @@ def construir_corpus_v7_e2b(
 
     raw_v6 = Path(v6_treino_path).read_bytes()
     sha_v6 = hashlib.sha256(raw_v6).hexdigest()
-    anots_v6 = [
-        AnotacaoNLU.model_validate_json(l)
-        for l in raw_v6.decode("utf-8").replace("\r\n", "\n").split("\n")
-        if l.strip()
-    ]
+    anots_v6 = []
+    for l in raw_v6.decode("utf-8").replace("\r\n", "\n").split("\n"):
+        if not l.strip():
+            continue
+        obj = json.loads(l)
+        if obj.get("versao") == "1.0.0":
+            obj["versao"] = "2.0.0"
+        anots_v6.append(AnotacaoNLU.model_validate(obj))
     res_mig = selecionar_estoque_v6_submodular(
         anots_v6, revisoes_fronteira, sha256_legado=sha_v6, conflitos_nao_revisados=conflitos_abertos,
     )

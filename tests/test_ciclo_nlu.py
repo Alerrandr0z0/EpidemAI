@@ -17,7 +17,7 @@ class ModeloSemDependencia(nn.Module):
     def forward(self, input_ids, attention_mask, ordem_global, spans):
         n = len(spans)
         return {"bio": torch.tensor([[-10., 10., -10.], [10., -10., -10.], [-10., 10., -10.]]),
-                "decisoes": torch.tensor([[-10., 10., -10., -10.], [10., -10., -10., -10.]])[:n],
+                "decisoes": torch.tensor([[-10., 10., -10., -10., -10.], [10., -10., -10., -10., -10.]])[:n],
                 "dependencias": torch.full((n, n), -10.)}
 
 
@@ -242,9 +242,9 @@ def test_ajustar_nlu_retomar_deterministico_e_rejeita_divergencia(tmp_path):
         ],
     }
 
-    torch.manual_seed(77)
     modelo_continuo = ModeloNLU(EncoderFalso(dimensao=8), dimensao=8)
     estado_inicial = {k: v.detach().clone() for k, v in modelo_continuo.state_dict().items()}
+    torch.manual_seed(77)
     res_continuo = ciclo_nlu.ajustar_nlu(
         modelo_continuo, [exemplo], [exemplo],
         config=config, saida=tmp_path / "continuo", hashes={"config": "h1"},
@@ -305,7 +305,7 @@ def test_calibracao_cacheada_equivale_a_avaliacao_direta(tmp_path):
     ouro = anotacao([componente("a", "Óbito", 0, 5, decisao="executar")],
                     pergunta="Óbito em SP", historico=[])
     exemplo = montar_exemplo(ouro, TokenizerFalso(), limite=32, orcamento_tokens=100)
-    modelo = ModeloNLU(EncoderFalso(dimensao=8), dimensao=8, cabecas_v5=True)
+    modelo = ModeloNLU(EncoderFalso(dimensao=8), dimensao=8)
     cands = [
         LimiaresNLU(bio=0.4, decisao=0.4, dependencia=0.5, margem_dependencia=0.1),
         LimiaresNLU(bio=0.6, decisao=0.5, dependencia=0.6, margem_dependencia=0.05),
@@ -328,7 +328,7 @@ def test_scheduler_e_ajuste_consideram_tamanho_lote(tmp_path):
     from epidemai.nlu.modelo_nlu import ModeloNLU
     from test_modelo_nlu import EncoderFalso
 
-    modelo = ModeloNLU(EncoderFalso(dimensao=8), dimensao=8, cabecas_v5=True)
+    modelo = ModeloNLU(EncoderFalso(dimensao=8), dimensao=8)
     opt = torch.optim.AdamW(modelo.parameters(), lr=1e-3)
     sched = criar_scheduler_nlu(
         opt,
@@ -425,7 +425,7 @@ def test_contar_desbloqueios_indevidos_operacional_ignora_filho_bloqueado():
         historico=[],
     )
     assert _contar_desbloqueios_indevidos_operacional(ouro, pred_bloq) == 0
-    assert _contar_desbloqueios_indevidos_operacional(ouro, pred_desbloq) == 2
+    assert _contar_desbloqueios_indevidos_operacional(ouro, pred_desbloq) == 1
 
 
 def test_contar_desbloqueios_indevidos_operacional_respeita_fecho_transitivo():

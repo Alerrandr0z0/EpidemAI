@@ -4,8 +4,11 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from epidemai.consultas_externas import (
-    Catalogo, ConsultaExternaIndisponivel, executar, planejar,
+from epidemai.consultas.catalogo import (
+    Catalogo,
+    ConsultaExternaIndisponivel,
+    executar,
+    planejar,
 )
 
 

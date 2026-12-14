@@ -322,7 +322,6 @@ def _avaliar_item_desenvolvimento(
     pesos_perda: dict[str, float] | None,
     decodificacao_dag: bool,
     decodificacao_global_dag: bool = False,
-    absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     temperatura_decisao: float = 1.0,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
@@ -335,7 +334,6 @@ def _avaliar_item_desenvolvimento(
         limiares,
         decodificacao_dag=decodificacao_dag,
         decodificacao_global_dag=decodificacao_global_dag,
-        absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
         temperatura_decisao=temperatura_decisao,
         codificado=codificado,
@@ -358,7 +356,7 @@ def _avaliar_item_desenvolvimento(
             alvos_dep[i, j] = exemplo["alvos"]["dependencias"][real_i, real_j]
     # Primeira passagem pode não ter cabeças caso BIO seja inválido.
     n = len(spans)
-    versao = getattr(modelo, "versao_contrato", "1.0.0")
+    versao = getattr(modelo, "versao_contrato", "2.0.0")
     k = len(decisoes_para_versao(versao))
     if anotacao.versao != versao:
         raise ValueError("versão dos alvos incompatível com modelo")
@@ -385,7 +383,6 @@ def _avaliar_desenvolvimento_impl(
     pesos_perda: dict[str, float] | None = None,
     decodificacao_dag: bool = False,
     decodificacao_global_dag: bool = False,
-    absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     temperatura_decisao: float = 1.0,
     codificados: list[tuple[torch.Tensor, torch.Tensor] | None] | None = None,
@@ -403,7 +400,6 @@ def _avaliar_desenvolvimento_impl(
             pesos_perda=pesos_perda,
             decodificacao_dag=decodificacao_dag,
             decodificacao_global_dag=decodificacao_global_dag,
-            absorver_spans_ponte=absorver_spans_ponte,
             fallback_por_componente=fallback_por_componente,
             temperatura_decisao=temperatura_decisao,
             codificado=cod,
@@ -414,7 +410,7 @@ def _avaliar_desenvolvimento_impl(
         indevidas += ind
         indevidas_op += ind_op
     metricas = avaliar_pedidos(ouro, previsoes)
-    metricas["versao_contrato"] = getattr(modelo, "versao_contrato", "1.0.0")
+    metricas["versao_contrato"] = getattr(modelo, "versao_contrato", "2.0.0")
     metricas["loss"] = sum(perdas) / len(perdas)
     metricas["execucoes_indevidas"] = indevidas
     metricas["execucoes_indevidas_operacionais"] = indevidas_op
@@ -430,7 +426,6 @@ def avaliar_desenvolvimento(
     pesos_perda: dict[str, float] | None = None,
     decodificacao_dag: bool = False,
     decodificacao_global_dag: bool = False,
-    absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     temperatura_decisao: float = 1.0,
 ) -> dict:
@@ -448,7 +443,6 @@ def avaliar_desenvolvimento(
         pesos_perda=pesos_perda,
         decodificacao_dag=decodificacao_dag,
         decodificacao_global_dag=decodificacao_global_dag,
-        absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
         temperatura_decisao=temperatura_decisao,
     )
@@ -868,7 +862,7 @@ def _calibrar_limiares_cacheado(
                 f"[nlu] calibracao {indice_atual}/{total_candidatos} | "
                 f"indevidas={dev['execucoes_indevidas']} | cadeia={fonte_can['cadeia_exata']['taxa']:.4f}"
             )
-        indev = (dev["execucoes_indevidas"] if getattr(modelo, "versao_contrato", "1.0.0") == "2.0.0"
+        indev = (dev["execucoes_indevidas"] if getattr(modelo, "versao_contrato", "2.0.0") == "2.0.0"
                  else dev.get("execucoes_indevidas_operacionais"))
         if indev is None:
             indev = dev["execucoes_indevidas"]
@@ -1169,8 +1163,8 @@ def _registrar_checkpoint_epoca(
         "rng_cuda": _rng_cuda_ativo(dispositivo_atual),
         **({"estado_group_dro": dict(estado_group_dro)} if estado_group_dro is not None else {}),
         "config": config,
-        "versao_contrato": config.get("versao_contrato", "1.0.0"),
-        "classes_decisao": list(decisoes_para_versao(config.get("versao_contrato", "1.0.0"))),
+        "versao_contrato": config.get("versao_contrato", "2.0.0"),
+        "classes_decisao": list(decisoes_para_versao(config.get("versao_contrato", "2.0.0"))),
         "revisao_tokenizer": config.get("revisao_tokenizer", config.get("revisao")),
         "limiares_epoca": config["candidatos_limiares"][0],
         "origem_limiares_epoca": {"papel": "desenvolvimento", "hash": hashes.get("manifesto_dev"),
@@ -1181,7 +1175,7 @@ def _registrar_checkpoint_epoca(
         "supervisao": "spans_ouro_apenas_no_treino",
         "criterio_selecao_epoca": (
             "estrutura_composta; desempate_risco_estrito_por_pergunta; loss"
-            if config.get("versao_contrato", "1.0.0") == "2.0.0"
+            if config.get("versao_contrato", "2.0.0") == "2.0.0"
             else "estrutura_composta; loss"
         ),
     }
@@ -1207,7 +1201,7 @@ def _inicializar_ajuste(
     kwargs_dev: dict = {}
     if config.get("pesos_perda") is not None:
         kwargs_dev["pesos_perda"] = config["pesos_perda"]
-    for flag in ("decodificacao_dag", "decodificacao_global_dag", "absorver_spans_ponte", "fallback_por_componente"):
+    for flag in ("decodificacao_dag", "decodificacao_global_dag", "fallback_por_componente"):
         if bool(config.get(flag, False)):
             kwargs_dev[flag] = True
 
@@ -1236,10 +1230,10 @@ def ajustar_nlu(
 ) -> dict:
     if not treino or not desenvolvimento:
         raise ValueError("treino e desenvolvimento devem ser não vazios")
-    versao = config.get("versao_contrato", "1.0.0")
-    if versao == "2.0.0" and (not dev_calibracao or not hashes.get("manifesto_dev_calibracao")):
+    versao = config.get("versao_contrato", "2.0.0")
+    if "versao_contrato" in config and (not dev_calibracao or not hashes.get("manifesto_dev_calibracao")):
         raise ValueError("K5 exige dev_calibracao separado com hash")
-    if getattr(modelo, "versao_contrato", "1.0.0") != versao:
+    if getattr(modelo, "versao_contrato", "2.0.0") != versao:
         raise ValueError("modelo e config têm versao_contrato incompatível")
     if dev_calibracao is not None:
         conjuntos = [treino, desenvolvimento, dev_calibracao]
@@ -1407,7 +1401,8 @@ def ajustar_nlu(
         if mahalanobis_ood is not None
         else None
     )
-    if versao == "2.0.0":
+    energias_cal: list[float] = []
+    if versao == "2.0.0" and dev_calibracao:
         from .avaliacao_nlu_unificado import calibrar_politica_seletiva
         ouro_cal, previsoes_cal, confiancas_cal, energias_cal, dists_knn_cal, dists_mah_cal = [], [], [], [], [], []
         modo_conf = config.get("modo_confianca_seletiva", "minimo")

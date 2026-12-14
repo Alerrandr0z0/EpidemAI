@@ -16,7 +16,6 @@ def inferir_preparado(
     *,
     decodificacao_dag: bool = False,
     decodificacao_global_dag: bool = False,
-    absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
     versao_contrato: str | None = None,
@@ -25,7 +24,7 @@ def inferir_preparado(
     incluir_embedding_pergunta: bool = False,
 ):
     """Retorna anotação e logits; reutiliza estados do encoder quando o modelo suporta."""
-    versao_modelo = getattr(modelo, "versao_contrato", "1.0.0")
+    versao_modelo = getattr(modelo, "versao_contrato", "2.0.0")
     versao = versao_modelo if versao_contrato is None else versao_contrato
     decisoes_para_versao(versao)
     if versao != versao_modelo:
@@ -34,7 +33,6 @@ def inferir_preparado(
         "versao_contrato": versao,
         "decodificacao_dag": decodificacao_dag,
         "decodificacao_global_dag": decodificacao_global_dag,
-        "absorver_spans_ponte": absorver_spans_ponte,
         "fallback_por_componente": fallback_por_componente,
         "temperatura_decisao": temperatura_decisao,
     }
@@ -87,7 +85,6 @@ def prever_entrada(
     limiares: LimiaresNLU,
     decodificacao_dag: bool = False,
     decodificacao_global_dag: bool = False,
-    absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     data_referencia: str | None = None,
     temperatura_decisao: float = 1.0,
@@ -106,7 +103,6 @@ def prever_entrada(
         limiares,
         decodificacao_dag=decodificacao_dag,
         decodificacao_global_dag=decodificacao_global_dag,
-        absorver_spans_ponte=absorver_spans_ponte,
         fallback_por_componente=fallback_por_componente,
         temperatura_decisao=temperatura_decisao,
     )[0]
@@ -121,7 +117,6 @@ def inferir_lote_preparado(
     *,
     decodificacao_dag: bool = False,
     decodificacao_global_dag: bool = False,
-    absorver_spans_ponte: bool = False,
     fallback_por_componente: bool = False,
     tamanho_lote: int = 32,
     temperatura_decisao: float = 1.0,
@@ -158,7 +153,6 @@ def inferir_lote_preparado(
                 limiares,
                 decodificacao_dag=decodificacao_dag,
                 decodificacao_global_dag=decodificacao_global_dag,
-                absorver_spans_ponte=absorver_spans_ponte,
                 fallback_por_componente=fallback_por_componente,
                 codificado=cod,
                 temperatura_decisao=temperatura_decisao,

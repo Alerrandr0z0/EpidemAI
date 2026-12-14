@@ -98,8 +98,8 @@ def _registrar(base: Path | None, sal_env: str, campos: dict[str, Any]) -> None:
                      "nlu_latencia_ms", "nlu_confianca", "nlu_aceito", "nlu_n_componentes"}
         categorias = {
             "rota": {"perguntar", "perguntar-stream", "deepsearch", "deepsearch-stream"},
-            "selo": set(get_args(SeloEpistemico)) | {"SEM RESPOSTA", "ANALITICO", "ANALÍTICO"},
-            "erro": {"analitico", "consultas", "nlu", "pipeline", "LlmIndisponivel",
+            "selo": set(get_args(SeloEpistemico)),
+            "erro": {"consultas", "nlu", "pipeline", "LlmIndisponivel",
                      "BuscaIndisponivel", "prazo_excedido", "ocupado"},
             "nlu_decisao": {"executar", "clarificar", "fora_escopo", "nao_respondível",
                             "documental", "multi", "abstencao"},
@@ -137,33 +137,3 @@ def span_otel(nome: str, atributos: dict[str, Any]) -> Iterator[Any]:
                 if chave in permitidos and type(valor) in (int, float, bool):
                     span.set_attribute(chave, valor)
         yield span
-
-
-def registrar_span_otel(nome: str, atributos: dict[str, Any]) -> dict[str, Any]:
-    """Emite span OpenTelemetry opcional e sanitizado.
-
-    Campos permitidos: métricas numéricas e contadores de forma.
-    Texto clínico bruto ou PII são estritamente descartados.
-    """
-    chaves_permitidas = {
-        "latencia_ms", "hits", "n_hits", "chars", "ctx_chars",
-        "total_s", "recuperacao_s", "status_code", "concluiu", "guard_ok"
-    }
-    sanitizados = {
-        k: v for k, v in atributos.items()
-        if k in chaves_permitidas and isinstance(v, (int, float, bool))
-    }
-
-    try:
-        from opentelemetry import trace
-        tracer = trace.get_tracer("epidemai")
-        with tracer.start_as_current_span(nome) as span:
-            for k, v in sanitizados.items():
-                span.set_attribute(k, v)
-    except (ImportError, Exception):
-        pass
-
-    return {
-        "nome": nome,
-        "atributos": sanitizados,
-    }

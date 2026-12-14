@@ -24,7 +24,7 @@ def componente(id_: str, texto: str, inicio: int, fim: int) -> ComponenteNLU:
 def anotacao(id_: str = "exemplo-1", familia_id: str = "fam-1",
              componentes: list[ComponenteNLU] | None = None) -> AnotacaoNLU:
     return AnotacaoNLU(
-        versao="1.0.0", id=id_, familia_id=familia_id,
+        versao="2.0.0", id=id_, familia_id=familia_id,
         entrada=EntradaNLU(pergunta=PERGUNTA, historico=[]),
         componentes=componentes or [componente("c1", "Óbito", 0, 5)],
         esclarecimento=None,
@@ -235,7 +235,7 @@ def test_desacordo_ia_exige_resolucao_e_terceiro_contexto():
 
 def test_revisao_global_sem_indice_ficticio():
     a = AnotacaoNLU(
-        versao="1.0.0", id="global", familia_id="fam-global",
+        versao="2.0.0", id="global", familia_id="fam-global",
         entrada=EntradaNLU(pergunta="E destes quais?", historico=[]),
         componentes=[], esclarecimento="A qual grupo você se refere?",
     )

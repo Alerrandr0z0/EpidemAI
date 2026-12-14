@@ -34,7 +34,6 @@ from epidemai.nlu.modelo_nlu import ModeloNLU
 from epidemai.nlu.runtime_numpy import MotorNLUNumPy, preparar_entrada_rust
 from epidemai.nlu.servico import (
     ServicoNLU,
-    _detectar_flags_arquitetura,
     _mesclar_config_artefato,
 )
 from epidemai.nlu.tokens_nlu import preparar_entrada
@@ -185,21 +184,15 @@ def test_cabecas_v7_gap_direito_logit_norm_e_paridade_numpy() -> None:
     modelo = ModeloNLU(
         enc,
         dimensao=16,
-        cabecas_v7=True,
         versao_contrato="2.0.0",
         logit_norm_tau=0.05,
     )
-    assert modelo.cabecas_v7 is True and modelo.cabecas_v6 is True and modelo.cabecas_v5 is True
     assert not hasattr(modelo, "emb_posicao_span")
     assert hasattr(modelo, "attn_span_nucleo") and hasattr(modelo, "emb_sem_gap_dir")
     assert hasattr(modelo, "relacao_temporal")
     assert len(modelo.contexto_spans.layers) == 2
 
-    # Autodetecção de arquitetura preserva v6=False para v7 e v7=True pela presença de attn_span_nucleo.weight
     estado = modelo.state_dict()
-    assert _detectar_flags_arquitetura({}, estado) == (True, True, True, True)
-    modelo_v6 = ModeloNLU(_EncLinear(dimensao=16), dimensao=16, cabecas_v6=True, versao_contrato="2.0.0")
-    assert _detectar_flags_arquitetura({}, modelo_v6.state_dict()) == (True, True, False, True)
 
     modelo.eval()
     tok = TokenizerFalso()
@@ -230,10 +223,6 @@ def test_cabecas_v7_gap_direito_logit_norm_e_paridade_numpy() -> None:
         id_inicio=101,
         id_fim=102,
         id_pad=0,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         versao_contrato="2.0.0",
         logit_norm_tau=0.05,
     )
@@ -257,7 +246,6 @@ def test_focal_loss_vrex_e_relacao_temporal_no_treino() -> None:
     modelo = ModeloNLU(
         enc,
         dimensao=16,
-        cabecas_v7=True,
         versao_contrato="2.0.0",
         logit_norm_tau=0.04,
     )
@@ -388,7 +376,7 @@ def test_cli_campos_v7_e_calibracao_canonica_knn_bank(tmp_path: Path, monkeypatc
 
     # Construção de coreset knn_bank em ajustar_nlu fica em ckpt["knn_bank"], fora de ckpt["modelo"]
     torch.manual_seed(11)
-    modelo = ModeloNLU(_EncLinear(dimensao=8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0", logit_norm_tau=0.05)
+    modelo = ModeloNLU(_EncLinear(dimensao=8), dimensao=8, versao_contrato="2.0.0", logit_norm_tau=0.05)
     with torch.no_grad():
         modelo.bio.weight.zero_()
         modelo.bio.bias.copy_(torch.tensor([0.0, 6.0, 0.0]))
@@ -545,7 +533,7 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
 
     D = 16
     revisao = "c" * 40
-    modelo = ModeloNLU(_EncLinear(dimensao=D), dimensao=D, cabecas_v7=True, versao_contrato="2.0.0", logit_norm_tau=0.04)
+    modelo = ModeloNLU(_EncLinear(dimensao=D), dimensao=D, versao_contrato="2.0.0", logit_norm_tau=0.04)
     modelo.eval()
     ckpt_path = tmp_path / "melhor.pt"
     knn_bank = torch.randn((128, D), dtype=torch.float16)
@@ -610,7 +598,6 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
         sha256_checkpoint=ckpt_sha,
     )
     assert srv._motor_numpy is not None
-    assert srv._motor_numpy.cabecas_v7 is True
     assert srv._motor_numpy.logit_norm_tau == pytest.approx(0.04)
     assert srv._motor_numpy.quebrar_digitos_datas is True
     assert srv._knn_bank is not None and srv._knn_bank.shape == (128, D)
@@ -618,14 +605,13 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
 
     # Benchmark rápido de latência CPU NumPy das cabeças v7 + k-NN (1024x768)
     D_bench = 768
-    m_bench = ModeloNLU(_EncLinear(dimensao=D_bench), dimensao=D_bench, cabecas_v7=True, versao_contrato="2.0.0", logit_norm_tau=0.04)
+    m_bench = ModeloNLU(_EncLinear(dimensao=D_bench), dimensao=D_bench, versao_contrato="2.0.0", logit_norm_tau=0.04)
     heads_b = {k: v.detach().cpu().numpy() for k, v in m_bench.state_dict().items() if not k.startswith(("encoder.", "relacao_temporal."))}
     motor_b = MotorNLUNumPy(
         infer_request=SimpleNamespace(infer=lambda x: {}),
         tokenizer=SimpleNamespace(),
         pesos_heads=heads_b,
         id_inicio=1, id_fim=2, id_pad=3,
-        cabecas_v5=True, cabecas_v6=True, cabecas_v7=True, usar_crf=True,
         versao_contrato="2.0.0", logit_norm_tau=0.04,
     )
     est_np = np.random.randn(24, D_bench).astype(np.float32)
@@ -650,7 +636,7 @@ def test_exportar_norberto_int8_exporta_knn_bank_e_omite_relacao_temporal(tmp_pa
     from experiments.nlu_caminho_b import exportar_int8_stack
 
     D = 8
-    modelo = ModeloNLU(_EncLinear(dimensao=D), dimensao=D, cabecas_v7=True, versao_contrato="2.0.0", logit_norm_tau=0.04)
+    modelo = ModeloNLU(_EncLinear(dimensao=D), dimensao=D, versao_contrato="2.0.0", logit_norm_tau=0.04)
     ckpt = tmp_path / "melhor_fp16.pt"
     knn_bank = torch.randn((16, D), dtype=torch.float16)
     torch.save({
@@ -685,8 +671,10 @@ def test_exportar_norberto_int8_exporta_knn_bank_e_omite_relacao_temporal(tmp_pa
         lambda src, dst: (dst.write_text("<net/>"), dst.with_suffix(".bin").write_bytes(b"1234"), {"comprimido": True})[2],
     )
 
+    src_xml = tmp_path / "src.xml"
+    src_xml.write_text("<net/>", encoding="utf-8")
     destino = tmp_path / "ov_out"
-    res = exportar_int8_stack.exportar_norberto_int8(ckpt_path=ckpt, src_xml=tmp_path / "src.xml", destino=destino)
+    res = exportar_int8_stack.exportar_norberto_int8(ckpt_path=ckpt, src_xml=src_xml, destino=destino)
     assert Path(res["destino"]).exists()
     heads_carregadas = load_np(str(destino / "norberto_heads.safetensors"))
     assert not any(k.startswith("relacao_temporal.") for k in heads_carregadas)

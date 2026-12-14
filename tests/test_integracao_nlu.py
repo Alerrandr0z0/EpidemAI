@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from epidemai import api
+from epidemai.http import api
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU
 
 

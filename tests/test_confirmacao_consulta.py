@@ -5,8 +5,8 @@ import json
 import httpx
 import pytest
 
-from epidemai.consultas_externas import Catalogo
-from epidemai.orquestracao_externa import ServicoConsultas
+from epidemai.consultas.catalogo import Catalogo
+from epidemai.consultas.orquestrador import ServicoConsultas
 
 
 class LLM:

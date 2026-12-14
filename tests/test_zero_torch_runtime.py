@@ -21,9 +21,6 @@ def test_motor_nlu_numpy_paridade_com_pytorch() -> None:
     modelo = ModeloNLU(
         torch.nn.Identity(),
         dimensao=hidden,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        usar_crf=True,
         versao_contrato="2.0.0",
     )
     modelo.eval()
@@ -40,9 +37,6 @@ def test_motor_nlu_numpy_paridade_com_pytorch() -> None:
         id_inicio=3,
         id_fim=4,
         id_pad=5,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        usar_crf=True,
         versao_contrato="2.0.0",
     )
 

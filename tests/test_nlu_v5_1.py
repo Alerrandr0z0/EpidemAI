@@ -59,7 +59,6 @@ def test_logit_norm_apenas_treino_e_paridade_numpy() -> None:
     modelo = ModeloNLU(
         enc,
         dimensao=16,
-        cabecas_v7=True,
         versao_contrato="2.0.0",
         logit_norm_tau=0.04,
         logit_norm_apenas_treino=True,
@@ -90,10 +89,6 @@ def test_logit_norm_apenas_treino_e_paridade_numpy() -> None:
         id_inicio=101,
         id_fim=102,
         id_pad=0,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         versao_contrato="2.0.0",
         logit_norm_tau=0.04,
         logit_norm_apenas_treino=True,
@@ -166,7 +161,7 @@ def test_mahalanobis_ood_extracao_politica_e_roteador() -> None:
     assert dec.resposta_direta["motivo"] == "nlu_ood_mahalanobis"
 
     # Também extrai embedding_pergunta via inferir_preparado
-    modelo = ModeloNLU(_EncoderFalsoOOD(dimensao=16), dimensao=16, cabecas_v7=True, versao_contrato="2.0.0")
+    modelo = ModeloNLU(_EncoderFalsoOOD(dimensao=16), dimensao=16, versao_contrato="2.0.0")
     limiares = LimiaresNLU(bio=0.01, decisao=0.01, dependencia=0.5, margem_dependencia=0.0)
     _, saidas, _ = inferir_preparado(modelo, ent, tokens, limiares, incluir_embedding_pergunta=True)
     assert saidas is not None and "embedding_pergunta" in saidas
@@ -222,7 +217,7 @@ def test_group_dro_positivos_rdrop_reuso_e_mahalanobis_weights_only(tmp_path) ->
     assert estado_dro["1c:fora_escopo"] > estado_dro["1c:executar"]
 
     enc = _ContadorEncoder(dimensao=16)
-    modelo = ModeloNLU(enc, dimensao=16, cabecas_v7=True, versao_contrato="2.0.0")
+    modelo = ModeloNLU(enc, dimensao=16, versao_contrato="2.0.0")
     opt = torch.optim.AdamW(modelo.parameters(), lr=1e-3)
     loss_ep = treinar_epoca_nlu(
         modelo,
@@ -453,10 +448,6 @@ def test_smoke_cpu_v5_1_ponta_a_ponta_e_empacotamento(tmp_path: Path) -> None:
         encoder,
         versao_contrato=cfg_micro["versao_contrato"],
         dimensao=encoder.config.hidden_size,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         logit_norm_apenas_treino=False,
     )
 

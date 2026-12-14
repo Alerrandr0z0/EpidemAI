@@ -111,7 +111,7 @@ def _validar_formas_alvos_perda(
     alvo_decisao: torch.Tensor,
     alvo_dependencia: torch.Tensor,
     *,
-    versao_contrato: str = "1.0.0",
+    versao_contrato: str = "2.0.0",
 ) -> None:
     if alvo_bio.ndim != 1 or alvo_decisao.ndim != 1 or alvo_dependencia.ndim != 2:
         raise ValueError("alvos devem ter uma dimensão, exceto dependências")
@@ -209,7 +209,7 @@ def perda_multitarefa(
     saidas: dict[str, torch.Tensor],
     alvos: dict[str, torch.Tensor],
     *,
-    versao_contrato: str = "1.0.0",
+    versao_contrato: str = "2.0.0",
     pesos: dict[str, float] | None = None,
     pesos_classes_bio: tuple[float, float, float] | list[float] | None = None,
     pesos_classes_decisao: tuple[float, ...] | list[float] | None = None,
@@ -614,7 +614,7 @@ def _calcular_perda_exemplo_nlu(
     preparado: tuple[dict[str, torch.Tensor], dict[str, torch.Tensor]] | None = None,
     coletar_embeddings_spans: list[tuple[torch.Tensor, torch.Tensor]] | None = None,
 ) -> torch.Tensor:
-    if "ouro" in exemplo and exemplo["ouro"].versao != getattr(modelo, "versao_contrato", "1.0.0"):
+    if "ouro" in exemplo and exemplo["ouro"].versao != getattr(modelo, "versao_contrato", "2.0.0"):
         raise ValueError("versão dos alvos incompatível com modelo")
     entradas, alvos = preparado if preparado is not None else _preparar_supervisao_passo(exemplo, dispositivo)
     estados = None
@@ -649,7 +649,6 @@ def _calcular_perda_exemplo_nlu(
         peso_relacao_temporal > 0.0
         and estados is not None
         and exemplo["spans"]
-        and getattr(modelo, "cabecas_v7", False)
         and hasattr(modelo, "prever_relacao_temporal")
     ):
         span_dt, alvos_temp = _extrair_contexto_temporal(exemplo)
@@ -978,7 +977,7 @@ def treinar_epoca_nlu(
     exemplos_vistos = 0
     rng = random.Random(semente_jitter)
     kwargs_perda = {
-        "versao_contrato": getattr(modelo, "versao_contrato", "1.0.0"),
+        "versao_contrato": getattr(modelo, "versao_contrato", "2.0.0"),
         "pesos": pesos_perda,
         "pesos_classes_bio": pesos_classes_bio,
         "pesos_classes_decisao": pesos_classes_decisao,

@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from .grafos_nlu import ordenar_dependencias
 
-DECISOES = ("executar", "clarificar", "fora_escopo", "nao_respondível")
+DECISOES = ("executar", "clarificar", "fora_escopo", "nao_respondível", "documental")
 _FONTE = re.compile(r"^(pergunta|historico:\d+)$")
 _RE_DIGITOS_DATA_ANO = re.compile(
     r"\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|(?:19|20)\d{2})\b"
@@ -24,12 +24,10 @@ _RE_DIGITOS_DATA_ANO = re.compile(
 _RE_BLOCO_DIGITOS = re.compile(r"\d+")
 
 
-def decisoes_para_versao(versao: str = "1.0.0") -> tuple[str, ...]:
-    """Ordem imutável das colunas de decisão de cada contrato suportado."""
-    if versao == "1.0.0":
-        return DECISOES
+def decisoes_para_versao(versao: str = "2.0.0") -> tuple[str, ...]:
+    """Ordem imutável das colunas de decisão do contrato NLU."""
     if versao == "2.0.0":
-        return DECISOES + ("documental",)
+        return DECISOES
     raise ValueError(f"versão de contrato NLU não suportada: {versao}")
 
 
@@ -116,7 +114,7 @@ class ComponenteNLU(Fechado):
 
 
 class AnotacaoNLU(Fechado):
-    versao: Literal["1.0.0", "2.0.0"]
+    versao: Literal["2.0.0"]
     id: str
     familia_id: str
     entrada: EntradaNLU

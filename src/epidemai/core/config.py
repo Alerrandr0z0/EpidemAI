@@ -1,21 +1,9 @@
 """
 Configuração — tudo por variável de ambiente, nada hardcoded.
 
-Os defaults vêm das MEDIÇÕES, não de suposição:
-
-  EMBEDDING_MODEL ..... hotchpotch/bekko-embedding-v1-a25m
-      Escolhido por recall, não por leaderboard. No índice saneado:
-      76,7% recall@5 contra 65,8% do e5-small (§22 do plano).
-      O bekko é #4 no MTEB global e o e5-small é #9 — o ranking não previa,
-      a medição no corpus sim.
-
-  CROSS_ENCODER ...... cross-encoder/ms-marco-MiniLM-L6-v2
-      Medido: 620 ms para 20 pares em CPU, 4% do orçamento de 15 s.
-      AINDA NÃO medido em recall — ver RERANK_ENABLED.
-
-  LLM_MAX_TOKENS ..... 6144
-      Medido: +17% de decode contra 8192, e cabe o pior caso de
-      compactação (3200 tokens de conversa + 2048 de saída = 5248).
+Os defaults vêm das medições no corpus (ver ``docs/PENDENCIAS.md``):
+- Embedding padrão: ``colibri-32k-ov-int8`` (OpenVINO INT8) quando presente.
+- Cross-encoder padrão: ``unicamp-dl/mMiniLM-L6-v2-pt-v2`` (OpenVINO INT8).
 """
 import json
 import os
@@ -116,11 +104,7 @@ def _default_nlu_checkpoint() -> Path:
     env_ckpt = os.environ.get("EPIDEMAI_NLU_CHECKPOINT", "").strip()
     if env_ckpt:
         return Path(env_ckpt)
-    for nome in ("nlu-caminho-b-v8", "nlu-caminho-b-v7", "nlu-caminho-b-v6"):
-        cand = RAIZ / "data" / "models" / nome / "melhor_fp16.pt"
-        if cand.is_file():
-            return cand
-    return RAIZ / "data" / "models" / "nlu-v6" / "melhor_fp16.pt"
+    return RAIZ / "data" / "models" / "nlu-caminho-b-v8" / "melhor_fp16.pt"
 
 
 def _default_nlu_openvino_xml() -> Path | None:
@@ -151,7 +135,7 @@ def _default_nlu_sha256() -> str:
                 return sha.strip()
         except (OSError, ValueError):
             pass
-    return "c39f093c528a5d6090a9d68c87aba98fd84a1e0d9828d673b5675da15c5f8a98"
+    return ""
 
 
 @dataclass(frozen=True)
@@ -275,22 +259,6 @@ class Settings:
     # Verificado nos três modelos em uso (2026-10-16): bekko fp32, pt-v2 fp32,
     # gte fp16. Vazio = deixa o modelo decidir (o que se quiser em GPU).
     rerank_dtype: str = os.environ.get("EPIDEMAI_RERANK_DTYPE", "float32")
-    # Segundo estágio OPCIONAL da cascata: reordena só os K primeiros do
-    # primeiro reranker (medido em exp_frenteira_hibrida). Vazio = desligado.
-    # pt-v2 2->gte sobre o pool RRF: @1 63,2 / @3 84,2 a 1786 ms (o mesmo
-    # custo do mmarco solo de antes, @1 47,4). Não é o default porque o @1
-    # não entra no prompt (top_k_final=5) e o ganho de 3 perguntas não é
-    # estatisticamente significativo (§43) — é o que se liga se o objetivo
-    # passar a ser ordenação de topo.
-    rerank_2_model: str = os.environ.get("EPIDEMAI_RERANK_2", "")
-    rerank_2_k: int = _int("EPIDEMAI_RERANK_2_K", 2)
-    # Janela do 2º estágio: 0 = a do modelo. O gte tem 8192 (foi assim que foi
-    # medido no §49); herdar os 512 do pt-v2 mudaria a medição.
-    rerank_2_max_length: int = _int("EPIDEMAI_RERANK_2_MAXLEN", 0)
-    # Código remoto para o 2º estágio: desligado por padrão como o 1º. O gte
-    # precisa (compat.py conserta os incompatibilidades do transformers-5),
-    # então ligá-lo é uma decisão explícita de quem configura.
-    rerank_2_trust_remote: bool = _bool("EPIDEMAI_RERANK_2_TRUST_REMOTE", False)
 
     # --- recuperação
     # Threads do torch, que é o gargalo da recuperação: o cross-encoder são
@@ -421,11 +389,6 @@ class Settings:
     # --- LLM (servido pelo backend, apenas o contrato importa aqui)
     llm_url: str = os.environ.get("EPIDEMAI_LLM_URL", "http://127.0.0.1:8081/v1")
     llm_model: str = os.environ.get("EPIDEMAI_LLM_MODEL", "Qwen3.5-0.8B-Q4_K_M.gguf")
-    # `llm_max_tokens` foi REMOVIDO em 2026-10-17. Ele era lido por ninguém e
-    # o valor 6144 sugeria um teto de geração que não existe: medido agora,
-    # o LiteRT-LM ignora `max_tokens` no corpo do request (8 devolve 189
-    # tokens). O único teto real é `max_num_tokens` no llm/config.json, do
-    # lado do servidor. Ver llm_client.MAX_TOKENS_NOMINAL.
     llm_timeout: int = _int("EPIDEMAI_LLM_TIMEOUT", 600)
     contexto_orcamento_chars: int = _int("EPIDEMAI_CONTEXTO_ORCAMENTO_CHARS", 4800)
     contexto_max_blocos: int | None = field(

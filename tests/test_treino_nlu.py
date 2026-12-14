@@ -23,7 +23,7 @@ PERGUNTA = "Óbito em SP"
 
 def anotacao() -> AnotacaoNLU:
     return AnotacaoNLU(
-        versao="1.0.0", id="exemplo-1", familia_id="fam-1",
+        versao="2.0.0", id="exemplo-1", familia_id="fam-1",
         entrada=EntradaNLU(pergunta=PERGUNTA, historico=[]),
         componentes=[
             ComponenteNLU(
@@ -41,7 +41,7 @@ def anotacao() -> AnotacaoNLU:
 
 def test_perda_mascarada():
     bio = torch.tensor([[0.2, -0.3, 0.5], [3.0, 1.0, -2.0], [0.1, 0.7, -0.4]], requires_grad=True)
-    decisoes = torch.tensor([[0.2, -0.1, 0.4, 0.0], [1.0, 0.2, -0.3, 0.1]], requires_grad=True)
+    decisoes = torch.tensor([[0.2, -0.1, 0.4, 0.0, -0.2], [1.0, 0.2, -0.3, 0.1, 0.0]], requires_grad=True)
     dependencias = torch.tensor([[0.0, 0.7], [-0.4, 0.0]], requires_grad=True)
     alvos = {
         "bio": torch.tensor([0, -100, 2]),
@@ -67,7 +67,7 @@ def test_perda_mascarada():
 
     mascarado = perda_multitarefa(
         {"bio": torch.tensor([[0.2, -0.3, 0.5], [100.0, -100.0, 0.0], [0.1, 0.7, -0.4]]),
-         "decisoes": torch.tensor([[0.2, -0.1, 0.4, 0.0], [1.0, 0.2, -0.3, 0.1]]),
+         "decisoes": torch.tensor([[0.2, -0.1, 0.4, 0.0, -0.2], [1.0, 0.2, -0.3, 0.1, 0.0]]),
          "dependencias": torch.tensor([[0.0, 0.7], [-0.4, 0.0]])},
         alvos,
     )
@@ -76,7 +76,7 @@ def test_perda_mascarada():
 
 def test_perda_tudo_mascarado_zera_sem_nan():
     bio = torch.randn(2, 3, requires_grad=True)
-    decisoes = torch.randn(1, 4, requires_grad=True)
+    decisoes = torch.randn(1, 5, requires_grad=True)
     dependencias = torch.randn(1, 1, requires_grad=True)
     perda = perda_multitarefa(
         {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
@@ -91,7 +91,7 @@ def test_perda_tudo_mascarado_zera_sem_nan():
 def test_perda_rejeita_formas_incompativeis():
     with pytest.raises(ValueError):
         perda_multitarefa(
-            {"bio": torch.zeros(2, 3), "decisoes": torch.zeros(0, 4), "dependencias": torch.zeros(0, 0)},
+            {"bio": torch.zeros(2, 3), "decisoes": torch.zeros(0, 5), "dependencias": torch.zeros(0, 0)},
             {"bio": torch.zeros(3, dtype=torch.long), "decisoes": torch.zeros(0, dtype=torch.long),
              "dependencias": torch.zeros(0, 0)},
         )
@@ -110,7 +110,7 @@ def test_treino_e_decodificacao_preservam_spans_com_espaco_inicial():
     ouro = anotacao()
     exemplo = montar_exemplo(ouro, TokenizerEspacoInicial(), limite=32, orcamento_tokens=200)
     bio = torch.tensor([[-10., 10., -10.], [10., -10., -10.], [-10., 10., -10.]])
-    decisoes = torch.tensor([[10., -10., -10., -10.], [-10., 10., -10., -10.]])
+    decisoes = torch.tensor([[10., -10., -10., -10., -10.], [-10., 10., -10., -10., -10.]])
     dependencias = torch.tensor([[-10., -10.], [10., -10.]])
     previsto = decodificar(ouro.entrada, exemplo["tokens"],
                            {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
@@ -144,7 +144,7 @@ class ModeloFalso(nn.Module):
         escala = input_ids.float().mean()
         return {
             "bio": self.p * escala * torch.tensor([[1.0, 0.0, -1.0]]),
-            "decisoes": self.p * escala * torch.tensor([[1.0, 0.0, 0.0, 0.0]]),
+            "decisoes": self.p * escala * torch.tensor([[1.0, 0.0, 0.0, 0.0, 0.0]]),
             "dependencias": self.p * escala * torch.zeros(1, 1),
         }
 
@@ -236,7 +236,7 @@ def test_montar_exemplo_revalida_texto_e_nao_normaliza():
 
 def test_perda_multitarefa_com_pesos_customizados_e_validacao():
     bio = torch.tensor([[0.2, -0.3, 0.5], [3.0, 1.0, -2.0]])
-    decisoes = torch.tensor([[0.2, -0.1, 0.4, 0.0], [1.0, 0.2, -0.3, 0.1]])
+    decisoes = torch.tensor([[0.2, -0.1, 0.4, 0.0, -0.2], [1.0, 0.2, -0.3, 0.1, 0.0]])
     dependencias = torch.tensor([[0.0, 0.7], [-0.4, 0.0]])
     alvos = {
         "bio": torch.tensor([0, 2]),
@@ -285,12 +285,12 @@ def test_treinar_epoca_com_jitter_spans_e_pesos():
             fator = float(spans[0][1] - spans[0][0])
             return {
                 "bio": self.p * torch.tensor([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]),
-                "decisoes": self.p * fator * torch.tensor([[1.0, 0.0, 0.0, 0.0]]),
+                "decisoes": self.p * fator * torch.tensor([[1.0, 0.0, 0.0, 0.0, 0.0]]),
                 "dependencias": self.p * torch.zeros(1, 1),
             }
 
     anotacao_multi = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="ex-jitter",
         familia_id="fam-jitter",
         entrada=EntradaNLU(pergunta="Óbito em SP", historico=[]),
@@ -330,7 +330,7 @@ def test_treinar_epoca_com_jitter_spans_e_pesos():
 
 def test_perda_multitarefa_aplica_pos_weight_pesos_decisao_e_smoothing():
     bio = torch.tensor([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
-    decisoes = torch.tensor([[2.0, 0.5, 0.1, 0.1], [0.1, 2.0, 0.1, 0.1]])
+    decisoes = torch.tensor([[2.0, 0.5, 0.1, 0.1, 0.1], [0.1, 2.0, 0.1, 0.1, 0.1]])
     dependencias = torch.tensor([[0.0, -2.0], [2.0, 0.0]])
     alvos = {
         "bio": torch.tensor([0, 1]),
@@ -343,7 +343,7 @@ def test_perda_multitarefa_aplica_pos_weight_pesos_decisao_e_smoothing():
         {"bio": bio, "decisoes": decisoes, "dependencias": dependencias},
         alvos,
         pos_weight_dependencia=4.0,
-        pesos_classes_decisao=[1.0, 3.0, 1.0, 1.0],
+        pesos_classes_decisao=[1.0, 3.0, 1.0, 1.0, 1.0],
         label_smoothing_decisao=0.1,
     )
     assert float(com_pos_weight) > float(base)
@@ -377,12 +377,12 @@ def test_treinar_epoca_com_clip_grad_norm_e_scheduler():
         def forward(self, input_ids, attention_mask, ordem_global, spans):
             return {
                 "bio": self.p * torch.tensor([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
-                "decisoes": self.p * torch.tensor([[1.0, 0.0, 0.0, 0.0]]),
+                "decisoes": self.p * torch.tensor([[1.0, 0.0, 0.0, 0.0, 0.0]]),
                 "dependencias": self.p * torch.zeros(1, 1),
             }
 
     anotacao_multi = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="ex-clip",
         familia_id="fam-clip",
         entrada=EntradaNLU(pergunta="Óbito em SP", historico=[]),
@@ -449,7 +449,7 @@ def test_alinhar_spans_previstos_e_treino_agendado():
             return (self.emb(input_ids),)
 
     ex = montar_exemplo(anotacao(), TokenizerFalso(), limite=32, orcamento_tokens=200)
-    modelo = ModeloNLU(EncDummy(), dimensao=8, cabecas_v5=True)
+    modelo = ModeloNLU(EncDummy(), dimensao=8)
     opt = torch.optim.SGD(modelo.parameters(), lr=0.05)
     loss = treinar_epoca_nlu(
         modelo, [ex], opt, acumulacao=1, p_spans_previstos=1.0, semente_jitter=1,
@@ -472,7 +472,7 @@ def test_treinar_epoca_nlu_com_tamanho_lote_equivale_a_acumulacao():
 
     ex1 = montar_exemplo(anotacao(), TokenizerFalso(), limite=32, orcamento_tokens=200)
     anot2_mod = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="ex-lote-2",
         familia_id="fam-lote-2",
         entrada=EntradaNLU(pergunta="Internação em 2024", historico=[]),
@@ -490,13 +490,13 @@ def test_treinar_epoca_nlu_com_tamanho_lote_equivale_a_acumulacao():
 
     torch.manual_seed(11)
     enc_seq = EncLoteContado()
-    m_seq = ModeloNLU(enc_seq, dimensao=8, cabecas_v5=False)
+    m_seq = ModeloNLU(enc_seq, dimensao=8)
     opt_seq = torch.optim.SGD(m_seq.parameters(), lr=0.1)
     loss_seq = treinar_epoca_nlu(m_seq, [ex1, ex2], opt_seq, acumulacao=2, tamanho_lote=1)
 
     torch.manual_seed(11)
     enc_lote = EncLoteContado()
-    m_lote = ModeloNLU(enc_lote, dimensao=8, cabecas_v5=False)
+    m_lote = ModeloNLU(enc_lote, dimensao=8)
     opt_lote = torch.optim.SGD(m_lote.parameters(), lr=0.1)
     loss_lote = treinar_epoca_nlu(m_lote, [ex1, ex2], opt_lote, acumulacao=1, tamanho_lote=2)
 
@@ -514,7 +514,7 @@ def test_treinar_epoca_nlu_com_tamanho_lote_equivale_a_acumulacao():
 
 def test_label_smoothing_dependencia_suaviza_alvos_e_valida_limites():
     bio = torch.tensor([[0.2, -0.3, 0.5], [3.0, 1.0, -2.0]])
-    decisoes = torch.tensor([[0.5, -0.1, 0.2, 0.0], [-0.2, 0.8, 0.1, -0.3]])
+    decisoes = torch.tensor([[0.5, -0.1, 0.2, 0.0, 0.0], [-0.2, 0.8, 0.1, -0.3, 0.0]])
     dependencias = torch.tensor([[0.0, 2.5], [-1.5, 0.0]], requires_grad=True)
     alvos = {
         "bio": torch.tensor([0, 2]),

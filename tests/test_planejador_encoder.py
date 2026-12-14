@@ -127,5 +127,7 @@ def test_verificar_fora_catalogo_ignora_slot_valido_do_catalogo() -> None:
         }
     )
     planejador = PlanejadorEncoder(cat, pareador=_PareadorFake(), extrator=extrator)
-    assert planejador.verificar_fora_catalogo(p_faltante) == ()
-    assert planejador.verificar_fora_catalogo(p_fora) == ("shadow:gestantes",)
+    assert planejador.planejar(p_faltante, []).acao != "nao_suportado"
+    pl_fora = planejador.planejar(p_fora, [])
+    assert pl_fora.acao == "nao_suportado"
+    assert pl_fora.restricoes_nao_mapeadas == ["shadow:gestantes"]

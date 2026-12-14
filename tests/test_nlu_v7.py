@@ -91,7 +91,7 @@ def test_supcon_spans_separa_clusters_e_integra_treino() -> None:
         montar_exemplo(_anot("s4", "trocar senha computador", "fora_escopo"), tok, limite=32, orcamento_tokens=64),
     ]
     torch.manual_seed(3)
-    modelo = ModeloNLU(_EncV7(8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0")
+    modelo = ModeloNLU(_EncV7(8), dimensao=8, versao_contrato="2.0.0")
     opt = torch.optim.AdamW(modelo.parameters(), lr=1e-3)
     loss_ep = treinar_epoca_nlu(
         modelo, exemplos, opt, tamanho_lote=4, supcon_alpha=0.15, supcon_temperatura=0.15
@@ -124,7 +124,7 @@ def test_mahalanobis_multi_subcentroide_e_afr_automatico() -> None:
         montar_exemplo(_anot(f"ex_{i}", f"casos dengue natal {2020 + i}", "executar"), tok, limite=32, orcamento_tokens=64)
         for i in range(4)
     ]
-    modelo = ModeloNLU(_EncV7(8), dimensao=8, cabecas_v7=True, versao_contrato="2.0.0")
+    modelo = ModeloNLU(_EncV7(8), dimensao=8, versao_contrato="2.0.0")
     mah_unico = _ajustar_mahalanobis_ood(modelo, exemplos, tamanho_lote=4)
     mah_multi = _ajustar_mahalanobis_ood(
         modelo, exemplos, tamanho_lote=4, subcentroides_por_classe={"fora_escopo": 2}
@@ -372,10 +372,6 @@ def test_smoke_cpu_v7_ponta_a_ponta_e_empacotamento(tmp_path: Path) -> None:
         encoder,
         versao_contrato="2.0.0",
         dimensao=encoder.config.hidden_size,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         logit_norm_apenas_treino=False,
     )
 
@@ -438,10 +434,6 @@ def test_smoke_cpu_v7_ponta_a_ponta_e_empacotamento(tmp_path: Path) -> None:
         id_inicio=2,
         id_fim=3,
         id_pad=0,
-        cabecas_v5=True,
-        cabecas_v6=True,
-        cabecas_v7=True,
-        usar_crf=True,
         versao_contrato="2.0.0",
     )
     out_np, _ = motor.prever_spans_e_embeddings(estados.numpy(), spans)

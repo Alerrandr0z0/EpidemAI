@@ -6,9 +6,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from epidemai import api, orquestracao_externa
-from epidemai.consultas_externas import Catalogo
-from epidemai.orquestracao_externa import ServicoConsultas
+from epidemai.consultas import orquestrador as orquestracao_externa
+from epidemai.consultas.catalogo import Catalogo
+from epidemai.consultas.orquestrador import ServicoConsultas
+from epidemai.http import api
 
 
 @pytest.fixture

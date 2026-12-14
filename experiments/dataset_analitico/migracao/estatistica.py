@@ -16,7 +16,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.model_selection import StratifiedKFold
 from sklearn.svm import LinearSVC
 
-from epidemai.nlu.canon_trecho_nlu import trecho_saneado_v6
+from ..corpus.saneamento_bordas import trecho_saneado_v6
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, decisoes_para_versao
 from epidemai.nlu.grafos_nlu import classificar_topologia_componentes
 from ..corpus.acervo_documental import carregar_paragrafos_acervo_2024 as _carregar_paragrafos_acervo_2024

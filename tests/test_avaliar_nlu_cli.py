@@ -355,7 +355,7 @@ def _preparar_checkpoint_real_sintetico(tmp_path: Path):
     from tokenizers.processors import TemplateProcessing
     from transformers import DebertaV2Config, DebertaV2Model, PreTrainedTokenizerFast
 
-    from epidemai.nlu.contrato_nlu_unificado import EntradaNLU
+    from epidemai.nlu.contrato_nlu_unificado import EntradaNLU, decisoes_para_versao
     from epidemai.nlu.modelo_nlu import ModeloNLU
     from experiments.dataset_analitico.populacao_nlu import dimensionar_avaliacao, sortear_familias
 
@@ -387,14 +387,12 @@ def _preparar_checkpoint_real_sintetico(tmp_path: Path):
         intermediate_size=16,
     )
     cfg.save_pretrained(modelo_dir)
-    modelo = ModeloNLU(DebertaV2Model(cfg), dimensao=8)
-    ckpt_path = tmp_path / "melhor.pt"
-    torch.save({"epoca": 3, "modelo": modelo.state_dict()}, ckpt_path)
-
     limiares = {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.1}
     config_treino = {
         "modelo": "sintetico/debertinha",
         "revisao": "rev-1",
+        "versao_contrato": "2.0.0",
+        "classes_decisao": list(decisoes_para_versao("2.0.0")),
         "epocas": 3,
         "taxa": 1e-4,
         "acumulacao": 1,
@@ -403,6 +401,9 @@ def _preparar_checkpoint_real_sintetico(tmp_path: Path):
         "semente": 42,
         "candidatos_limiares": [limiares],
     }
+    modelo = ModeloNLU(DebertaV2Model(cfg), dimensao=8)
+    ckpt_path = tmp_path / "melhor.pt"
+    torch.save({"epoca": 3, "modelo": modelo.state_dict(), "config": config_treino}, ckpt_path)
     config_path = tmp_path / "config_treino.json"
     config_path.write_text(json.dumps(config_treino), encoding="utf-8")
     codigo_path = tmp_path / "inferencia_nlu.py"

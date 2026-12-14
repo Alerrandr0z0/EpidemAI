@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from epidemai import api
+from epidemai.http import api
 
 
 @pytest.fixture
@@ -129,7 +129,7 @@ def test_documental_e_busca_exigem_indice(monkeypatch, cliente):
 
 
 def test_singleton_conteudo_e_config_llm(monkeypatch, tmp_path):
-    from epidemai import orquestracao_externa
+    from epidemai.consultas import fabrica as consultas_fabrica
     manifesto = tmp_path / "capacidades.json"
     manifesto.write_text('{"operacoes": []}')
     cfg = SimpleNamespace(capacidades_path=manifesto, llm_url="local", llm_model="a")
@@ -137,8 +137,8 @@ def test_singleton_conteudo_e_config_llm(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "_consultas_chave", None)
     monkeypatch.setattr(api, "_consultas_servico", None)
     monkeypatch.setattr(api, "LlmClient", lambda cfg: object())
-    monkeypatch.setattr(orquestracao_externa, "ServicoConsultas",
-                        lambda *args: object())
+    monkeypatch.setattr(consultas_fabrica, "ServicoConsultas",
+                        lambda *args, **kwargs: object())
     primeiro = api.obter_servico_consultas()
     assert api.obter_servico_consultas() is primeiro
     manifesto.write_text('{"operacoes": []}\n')
@@ -168,7 +168,7 @@ def test_manifesto_snapshot_unica_coerente_com_digest(monkeypatch, cliente, tmp_
     import hashlib
     from contextlib import contextmanager
     from pathlib import Path
-    from epidemai.consultas_externas import Catalogo
+    from epidemai.consultas.catalogo import Catalogo
 
     manifesto = tmp_path / "mutavel.json"
     operacao = dict(id="contar", descricao="Contagem", url="https://dados.test/total",
@@ -224,8 +224,8 @@ def test_manifesto_invalido_503_sanitizado(monkeypatch, cliente, tmp_path):
 def test_wiring_servico_real_proposta_confirmacao(monkeypatch, cliente, endpoint, status):
     """LLM e transporte são falsos; assinatura, validação e execução são reais."""
     import httpx
-    from epidemai.consultas_externas import Catalogo
-    from epidemai.orquestracao_externa import ServicoConsultas
+    from epidemai.consultas.catalogo import Catalogo
+    from epidemai.consultas.orquestrador import ServicoConsultas
 
     chamadas_llm, chamadas_http = [], []
     catalogo = Catalogo.model_validate({"operacoes": [{
@@ -311,7 +311,8 @@ def test_wiring_servico_real_proposta_confirmacao(monkeypatch, cliente, endpoint
 @pytest.mark.parametrize("endpoint", ["/perguntar", "/perguntar-stream"])
 def test_mudanca_recorte_invalida_confirmacao_assinada(monkeypatch, cliente, tmp_path, endpoint):
     import httpx
-    from epidemai import orquestracao_externa
+    from epidemai.consultas import fabrica as consultas_fabrica
+    from epidemai.consultas.orquestrador import ServicoConsultas as ServicoConsultasReal
 
     manifesto = tmp_path / "capacidades.json"
     op = dict(id="contar", descricao="Contagem", url="https://dados.test/total",
@@ -334,7 +335,6 @@ def test_mudanca_recorte_invalida_confirmacao_assinada(monkeypatch, cliente, tmp
         return httpx.Response(200, json={"total": 7})
 
     monkeypatch.setattr(api, "LlmClient", lambda cfg: SimpleNamespace(chat=chat))
-    servico_real = orquestracao_externa.ServicoConsultas
 
     def corpo(resposta):
         assert resposta.status_code == 200
@@ -345,8 +345,8 @@ def test_mudanca_recorte_invalida_confirmacao_assinada(monkeypatch, cliente, tmp
         return resposta.json()
 
     with httpx.Client(transport=httpx.MockTransport(transportar)) as http:
-        monkeypatch.setattr(orquestracao_externa, "ServicoConsultas",
-                            lambda catalogo, llm: servico_real(catalogo, llm, client=http))
+        monkeypatch.setattr(consultas_fabrica, "ServicoConsultas",
+                            lambda catalogo, llm, **kw: ServicoConsultasReal(catalogo, llm, client=http, **kw))
         proposta = corpo(cliente.post(endpoint, json={"mensagem": "Quantos registros?"}))
         assert proposta["proposta_consulta"]["recorte_publico"] == op["recorte_publico"]
         op["recorte_publico"] = "Unidade fictícia Beta; somente encerrados"

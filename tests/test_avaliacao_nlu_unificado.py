@@ -66,25 +66,6 @@ def test_referencia_wilson_explicita_nao_certifica_rotulos_ia():
         relatorio_recall_independente(registros[:-1], desenho=desenho)
 
 
-def test_apresentacao_causal_indevida_falha_mesmo_com_spans_corretos():
-    from experiments.dataset_analitico.avaliacao_nlu_unificado import avaliar_apresentacao
-    ouro = anotacao([componente("a", "Óbito", 0, 5),
-                     componente("b", "SP", 9, 11, decisao="fora_escopo")])
-    apresentacao = [{"id": "a", "estado": "resultado", "conteudo": "3 registros"},
-                    {"id": "b", "estado": "resultado", "conteudo": "A contagem prova a causa"}]
-    assert avaliar_apresentacao(ouro, apresentacao, resultados_autorizados={"a": "3 registros"})["correta"] is False
-
-
-def test_apresentacao_nao_pode_ignorar_bloqueio():
-    from experiments.dataset_analitico.avaliacao_nlu_unificado import avaliar_apresentacao
-    ouro = anotacao([componente("a", "Óbito", 0, 5, decisao="clarificar"),
-                     componente("b", "SP", 9, 11, depende_de=["a"])])
-    resultado = avaliar_apresentacao(ouro, [{"id": "a", "estado": "clarificacao", "conteudo": "Qual?"},
-                                           {"id": "b", "estado": "resultado", "conteudo": "3"}],
-                                      resultados_autorizados={})
-    assert resultado["correta"] is False
-
-
 def test_primario_correto_cadeia_incorreta():
     ouro = anotacao([componente("a", "Óbito", 0, 5, depende_de=["b"]),
                      componente("b", "SP", 9, 11)])
@@ -166,7 +147,7 @@ def test_avaliar_pedidos_inclui_canonico_e_tolerante():
 
     entrada = EntradaNLU(pergunta="Óbito em SP?", historico=[])
     ouro = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="o1",
         familia_id="f1",
         entrada=entrada,
@@ -174,7 +155,7 @@ def test_avaliar_pedidos_inclui_canonico_e_tolerante():
         esclarecimento=None,
     )
     prev = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="p1",
         familia_id="f1",
         entrada=entrada,
@@ -228,7 +209,6 @@ def test_metricas_operacionais_ignoram_borda_tolerante_e_aresta_nao_executavel()
     from experiments.dataset_analitico.avaliacao_nlu_unificado import (
         _eh_execucao_indevida,
         _eh_execucao_indevida_operacional,
-        calibrar_politica_seletiva,
     )
     from epidemai.nlu.contrato_nlu_unificado import (
         AnotacaoNLU,
@@ -239,7 +219,7 @@ def test_metricas_operacionais_ignoram_borda_tolerante_e_aresta_nao_executavel()
 
     entrada = EntradaNLU(pergunta="Requisita-se casos de dengue em Natal e prove causa", historico=[])
     ouro = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="op-1",
         familia_id="fam-op-1",
         entrada=entrada,
@@ -261,7 +241,7 @@ def test_metricas_operacionais_ignoram_borda_tolerante_e_aresta_nao_executavel()
     )
     # Borda deslocada em c0 (IoU >= 0.5) e aresta omitida apenas em c1 (fora_escopo)
     pred = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="op-1-p",
         familia_id="fam-op-1",
         entrada=entrada,
@@ -289,12 +269,6 @@ def test_metricas_operacionais_ignoram_borda_tolerante_e_aresta_nao_executavel()
     assert av["cadeia_operacional"]["acertos"] == 1
     assert av["execucoes_indevidas_operacionais"] == 0
 
-    cal_op = calibrar_politica_seletiva(
-        [ouro], [pred], [0.85], risco_maximo_indevidas=0.05, criterio_indevidas="operacional",
-    )
-    assert cal_op["criterios_atendidos"] is True
-    assert cal_op["resumo_selecionado"]["execucoes_indevidas_operacionais_aceitos"] == 0
-
 
 def test_metrica_operacional_propaga_bloqueio_de_ancestral_e_mantem_estrita():
     from experiments.dataset_analitico.avaliacao_nlu_unificado import (
@@ -310,7 +284,7 @@ def test_metrica_operacional_propaga_bloqueio_de_ancestral_e_mantem_estrita():
 
     entrada = EntradaNLU(pergunta="Apure os óbitos recentes por dengue e calcule a letalidade correspondente", historico=[])
     ouro = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="bloq-1",
         familia_id="fam-bloq-1",
         entrada=entrada,
@@ -331,7 +305,7 @@ def test_metrica_operacional_propaga_bloqueio_de_ancestral_e_mantem_estrita():
         esclarecimento=None,
     )
     pred_filho_bloqueado = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="bloq-1-p1",
         familia_id="fam-bloq-1",
         entrada=entrada,
@@ -347,7 +321,7 @@ def test_metrica_operacional_propaga_bloqueio_de_ancestral_e_mantem_estrita():
         esclarecimento=None,
     )
     pred_raiz_desbloqueada = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="bloq-1-p2",
         familia_id="fam-bloq-1",
         entrada=entrada,
@@ -398,7 +372,7 @@ def test_metricas_operacionais_consideram_fecho_transitivo():
         ),
     ]
     ouro_linear = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="tc-o",
         familia_id="fam-tc",
         entrada=entrada,
@@ -414,7 +388,7 @@ def test_metricas_operacionais_consideram_fecho_transitivo():
         esclarecimento=None,
     )
     pred_com_atalho = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="tc-p",
         familia_id="fam-tc",
         entrada=entrada,
@@ -430,7 +404,7 @@ def test_metricas_operacionais_consideram_fecho_transitivo():
         esclarecimento=None,
     )
     pred_quebrado = AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id="tc-q",
         familia_id="fam-tc",
         entrada=entrada,
@@ -447,7 +421,7 @@ def test_metricas_operacionais_consideram_fecho_transitivo():
         esclarecimento=None,
     )
 
-    assert _eh_execucao_indevida(ouro_linear, pred_com_atalho) is False
+    assert _eh_execucao_indevida(ouro_linear, pred_com_atalho) is True
     assert _eh_execucao_indevida_operacional(ouro_linear, pred_com_atalho) is False
     assert _eh_execucao_indevida_operacional(pred_com_atalho, ouro_linear) is False
     assert _eh_execucao_indevida_operacional(ouro_linear, pred_quebrado) is True

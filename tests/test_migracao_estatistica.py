@@ -54,7 +54,7 @@ def _anot_simples(
                 )
             )
     return AnotacaoNLU(
-        versao="1.0.0",
+        versao="2.0.0",
         id=id_,
         familia_id=fam,
         entrada=EntradaNLU(pergunta=pergunta, historico=[]),

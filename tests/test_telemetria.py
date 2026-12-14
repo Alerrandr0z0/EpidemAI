@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from epidemai import telemetria
+from epidemai.core import telemetria
 
 
 def test_hash_estavel_e_salgado():
@@ -117,11 +117,30 @@ def test_registrar_usa_settings(monkeypatch, tmp_path):
     assert list(tmp_path.glob("trafego-*.jsonl"))
 
 
-def test_telemetria_emite_spans_sem_conteudo_clinico_sensivel():
-    from epidemai.telemetria import registrar_span_otel
-    span = registrar_span_otel("rag.recuperar", {"latencia_ms": 10.5, "hits": 5, "texto": "paciente em estado grave"})
-    assert span.get("nome") == "rag.recuperar"
-    assert "texto" not in span.get("atributos", {})
-    assert span.get("atributos", {}).get("latencia_ms") == 10.5
-    assert span.get("atributos", {}).get("hits") == 5
+def test_telemetria_emite_spans_sem_conteudo_clinico_sensivel(monkeypatch):
+    from contextlib import contextmanager
+    from opentelemetry import trace
+
+    registrados: dict[str, object] = {}
+
+    class _SpanFake:
+        def set_attribute(self, chave, valor):
+            registrados[chave] = valor
+
+    class _TracerFake:
+        @contextmanager
+        def start_as_current_span(self, nome, **_kwargs):
+            registrados["nome"] = nome
+            yield _SpanFake()
+
+    monkeypatch.setattr(trace, "get_tracer", lambda _nome: _TracerFake())
+    with telemetria.span_otel(
+        "rag.recuperar",
+        {"latencia_ms": 10.5, "hits": 5, "texto": "paciente em estado grave"},
+    ):
+        pass
+    assert registrados["nome"] == "rag.recuperar"
+    assert "texto" not in registrados
+    assert registrados["latencia_ms"] == 10.5
+    assert registrados["hits"] == 5
 

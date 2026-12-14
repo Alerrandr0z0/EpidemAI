@@ -3,7 +3,7 @@ import torch
 from test_modelo_nlu import EncoderFalso, preparar
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, EntradaNLU, decisoes_para_versao
-from epidemai.nlu.decodificacao_nlu import LimiaresNLU, decodificar, para_pedido_misto
+from epidemai.nlu.decodificacao_nlu import LimiaresNLU, decodificar
 from epidemai.nlu.modelo_nlu import ModeloNLU
 from epidemai.nlu.servico import validar_config_contrato
 
@@ -17,7 +17,9 @@ def anotacao(versao="2.0.0"):
 
 
 def test_contrato_versionado_unicode_e_revalidacao():
-    assert decisoes_para_versao("2.0.0") == decisoes_para_versao("1.0.0") + ("documental",)
+    assert decisoes_para_versao("2.0.0") == (
+        "executar", "clarificar", "fora_escopo", "nao_respondível", "documental",
+    )
     assert AnotacaoNLU.model_validate(anotacao()).componentes[0].decisao == "documental"
     with pytest.raises(ValueError):
         AnotacaoNLU.model_validate(anotacao("1.0.0"))
@@ -30,24 +32,23 @@ def test_contrato_versionado_unicode_e_revalidacao():
     with pytest.raises(ValueError):
         AnotacaoNLU.model_validate(ruim)
     with pytest.raises(ValueError):
+        decisoes_para_versao("1.0.0")
+    with pytest.raises(ValueError):
         decisoes_para_versao("3.0.0")
-    with pytest.raises(ValueError, match="documental"):
-        para_pedido_misto(AnotacaoNLU.model_validate(anotacao()))
 
 
-@pytest.mark.parametrize("versao,k", [("1.0.0", 4), ("2.0.0", 5)])
+@pytest.mark.parametrize("versao,k", [("2.0.0", 5)])
 def test_forward_tiny(versao, k):
-    modelo = ModeloNLU(EncoderFalso(), 8, versao_contrato=versao, cabecas_v6=True)
+    modelo = ModeloNLU(EncoderFalso(), 8, versao_contrato=versao)
     tok = preparar()
     saidas = modelo(**{c: tok[c] for c in ("input_ids", "attention_mask", "ordem_global")},
                     spans=[(0, 2)])
     assert saidas["decisoes"].shape == (1, k)
     saidas["decisoes"].sum().backward()
     assert modelo.decisao.weight.grad is not None
-    assert modelo.usar_crf
 
 
-@pytest.mark.parametrize("versao,k", [("1.0.0", 4), ("2.0.0", 5)])
+@pytest.mark.parametrize("versao,k", [("2.0.0", 5)])
 def test_decoder_versao_e_mismatch(versao, k):
     entrada = EntradaNLU(pergunta="um", historico=[])
     tokens = preparar("um")
@@ -79,18 +80,6 @@ def test_config_loader_sem_remap():
             validar_config_contrato(config | alteracao, estado, "a" * 40)
     with pytest.raises(ValueError):
         validar_config_contrato({}, estado, "a" * 40)
-
-
-def test_k4_default_preserva_pesos_e_outputs():
-    torch.manual_seed(123)
-    antigo = ModeloNLU(EncoderFalso(), 8).eval()
-    novo = ModeloNLU(EncoderFalso(), 8, versao_contrato="1.0.0").eval()
-    novo.load_state_dict(antigo.state_dict(), strict=True)
-    tok = preparar()
-    args = {c: tok[c] for c in ("input_ids", "attention_mask", "ordem_global")}
-    a, b = antigo(**args, spans=[(0, 2)]), novo(**args, spans=[(0, 2)])
-    for chave in a:
-        assert torch.equal(a[chave], b[chave])
 
 
 def test_documental_margem_segura_dag():
@@ -160,7 +149,8 @@ def test_servico_rejeita_metadata_checkpoint_antes_encoder(tmp_path, embedded):
 def test_metadata_checkpoint_legacy_e_parametros_nao_semanticos():
     from epidemai.nlu.servico import validar_metadata_checkpoint
     legacy = {"modelo": ModeloNLU(EncoderFalso(), 8).state_dict()}
-    assert validar_metadata_checkpoint(legacy, {}, "a" * 40) == "1.0.0"
+    with pytest.raises(ValueError, match="classes_decisao"):
+        validar_metadata_checkpoint(legacy, {}, "a" * 40)
     config = dict(versao_contrato="2.0.0",
                   classes_decisao=list(decisoes_para_versao("2.0.0")),
                   limiar=.8, epoch=10)
