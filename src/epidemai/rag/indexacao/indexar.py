@@ -43,6 +43,7 @@ from epidemai.rag.contrato_indice import (
     montar_contexto as montar_contexto,
     validar_indice,
 )
+from .figuras import recuperar_texto_figuras
 from .hierarquia import rastrear
 from .paginas import paginar
 
@@ -167,10 +168,10 @@ def parse_markdown(md: str) -> list[tuple[int, str, str, list[str]]]:
 def limpar(corpo: str) -> str:
     out = []
     for ln in corpo.split("\n"):
-        s = ln.strip()
+        s = ln.replace("<!-- image -->", "").strip()
         if not s or TAB_SEP.match(s) or (s.isdigit() and len(s) <= 4):
             continue
-        out.append(ln.rstrip())
+        out.append(ln.replace("<!-- image -->", "").rstrip())
     return "\n".join(out)
 
 
@@ -264,8 +265,13 @@ def gate(db: sqlite3.Connection) -> bool:
         "SELECT COUNT(*) FROM chunks WHERE UPPER(TRIM(titulo)) IN (%s)"
         % ",".join("?" * len(FRONT_MATTER)), list(FRONT_MATTER)).fetchone()[0]
     log(f"  front-matter no indice {fm}")
+    img_marc = db.execute(
+        "SELECT COUNT(*) FROM chunks WHERE texto LIKE '%<!-- image -->%'"
+    ).fetchone()[0]
+    log(f"  marcadores <!-- image --> {img_marc}")
     falhas = []
     if fm: falhas.append(f"{fm} chunks de front-matter (SUMÁRIO/LISTA DE SIGLAS)")
+    if img_marc: falhas.append(f"{img_marc} chunks com marcador <!-- image --> residual")
     if tot == 0: falhas.append("índice vazio")
     if peq / max(tot, 1) > 0.10: falhas.append(f"{100*peq/tot:.0f}% de chunks pequenos")
     if dig_ruido: falhas.append(f"{len(dig_ruido)} títulos-valor-de-tabela")
@@ -312,7 +318,19 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
     log("  indexando:")
     for md in mds:
         nome = md.stem[:40]
-        segs = parse_markdown(md.read_text(encoding="utf-8"))
+        md_texto = md.read_text(encoding="utf-8")
+        if "<!-- image -->" in md_texto:
+            pdf_origem = docs / (md.stem + ".pdf")
+            md_texto, stats_fig = recuperar_texto_figuras(
+                md_texto, pdf_origem if pdf_origem.exists() else None
+            )
+            if stats_fig["marcadores_total"]:
+                log(
+                    f"    figuras ({nome[:36]}): "
+                    f"{stats_fig['figuras_recuperadas']}/{stats_fig['marcadores_total']} "
+                    f"recuperadas (+{stats_fig['palavras_recuperadas']} palavras)"
+                )
+        segs = parse_markdown(md_texto)
         aceitos = 0
         for nivel, tit, corpo_bruto, trilha in segs:
             if CREDITO.match(tit):
