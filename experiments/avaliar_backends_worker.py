@@ -13,9 +13,9 @@ from pathlib import Path
 from experiments.avaliar import (_commit_atual, _gravar_json_atomico, _identidade_indice,
     _percentis, aplicar_assinaturas_baseline, carregar_casos, validar_gabarito_por_conteudo)
 from experiments.reranker_backends import criar
-from epidemai.config import Settings
-from epidemai.pipeline import RagPipeline
-from epidemai.retrieval import RetrievalTrace
+from epidemai.core.config import Settings
+from epidemai.rag.pipeline import RagPipeline
+from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
 
 def _memoria() -> dict[str, int]:
@@ -36,7 +36,7 @@ def executar(db: Path, gabarito: Path, assinaturas: Path, variante: str,
     aplicar_assinaturas_baseline(casos, assinaturas)
     manifesto = validar_gabarito_por_conteudo(db, casos)
     cfg = dataclasses.replace(Settings(), index_db=db, cache_dir=cache,
-                              hippo_enabled=False, rerank_engine="cross-encoder")
+                              rerank_engine="cross-encoder")
     pipeline = RagPipeline(cfg, carregar_modelo=False)
     retriever = pipeline._retriever
     if retriever is None:

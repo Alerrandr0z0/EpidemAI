@@ -13,7 +13,7 @@ import uuid
 from pathlib import Path
 
 from avaliar import Variant, executar_variantes
-from epidemai.indexar import IndexBuildLock, publicar_candidato, validar_candidato
+from epidemai.rag.indexacao.indexar import IndexBuildLock, publicar_candidato, validar_candidato
 
 HISTORICAL_COMMIT = "fe9c9ab233ff3035ebbc8996e455c844eda61d86"
 
@@ -42,7 +42,7 @@ def _controle_legado(controle: Path) -> bool:
 def _build(docs: Path, candidato: Path, cache_dir: Path) -> None:
     env = os.environ.copy()
     env["EPIDEMAI_CACHE"] = str(cache_dir)
-    subprocess.run([sys.executable, "-m", "epidemai.indexar", "build",
+    subprocess.run([sys.executable, "-m", "epidemai.rag.indexacao.indexar", "build",
                     "--docs", str(docs), "--output", str(candidato),
                     "--precomputar-embeddings"], check=True, env=env)
 

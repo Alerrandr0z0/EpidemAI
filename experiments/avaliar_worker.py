@@ -12,9 +12,9 @@ from avaliar import (
     _percentis, aplicar_assinaturas_baseline, calcular_metricas, carregar_casos,
     validar_gabarito_por_conteudo,
 )
-from epidemai.config import Settings
-from epidemai.pipeline import RagPipeline
-from epidemai.retrieval import RetrievalTrace
+from epidemai.core.config import Settings
+from epidemai.rag.pipeline import RagPipeline
+from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
 
 def _memoria() -> dict[str, int]:
@@ -30,10 +30,8 @@ def _memoria() -> dict[str, int]:
 def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
                     variante: str, cache_dir: Path, *,
                     historical_control: bool = False) -> dict:
-    if variante not in {"default", "hippo"}:
+    if variante != "default":
         raise ValueError(f"variante desconhecida: {variante}")
-    if historical_control and variante != "default":
-        raise ValueError("controle histórico só aceita motor padrão")
     casos = carregar_casos(gabarito)
     if not casos:
         raise ValueError("nenhum caso ativo")
@@ -41,14 +39,12 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
     manifesto = validar_gabarito_por_conteudo(db, casos)
     cfg = dataclasses.replace(
         Settings(), index_db=db, cache_dir=cache_dir,
-        hippo_enabled=variante == "hippo",
         rerank_engine="cross-encoder",
     )
     rss: dict[str, int | None] = {
         "imports": _memoria().get("VmRSS"),
         "apos_embeddings": None,
         "apos_reranker": None,
-        "apos_hippo": None,
     }
     pipeline = RagPipeline(cfg, carregar_modelo=False)
     retriever = pipeline._retriever
@@ -69,8 +65,6 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
 
     observar("carregar_embeddings", "apos_embeddings")
     observar("_ce", "apos_reranker")
-    if variante == "hippo":
-        observar("_hippo", "apos_hippo")
 
     inicio = time.perf_counter()
     pipeline.recuperar(casos[0].pergunta, trace=RetrievalTrace())
@@ -83,8 +77,6 @@ def executar_worker(db: Path, gabarito: Path, assinaturas: Path,
                    show_progress_bar=False)
     else:
         retriever.warmup_reranker()
-    if variante == "hippo":
-        retriever._hippo()
     rss["aquecido"] = _memoria().get("VmRSS")
 
     ranks = {}
@@ -133,7 +125,7 @@ if __name__ == "__main__":
     ap.add_argument("--gabarito", type=Path, required=True)
     ap.add_argument("--assinaturas", type=Path, required=True)
     ap.add_argument("--saida", type=Path, required=True)
-    ap.add_argument("--variant", choices=("default", "hippo"), required=True)
+    ap.add_argument("--variant", choices=("default",), required=True)
     ap.add_argument("--cache", type=Path, default=Settings().cache_dir)
     ap.add_argument("--historical-control", action="store_true")
     args = ap.parse_args()

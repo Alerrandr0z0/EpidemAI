@@ -21,9 +21,9 @@ from pathlib import Path
 
 import numpy as np
 
-from epidemai.config import Settings
-from epidemai.pipeline import RagPipeline
-from epidemai.retrieval import RetrievalTrace
+from epidemai.core.config import Settings
+from epidemai.rag.pipeline import RagPipeline
+from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
 
 @dataclass
@@ -184,7 +184,6 @@ def _configuracao(cfg: Settings) -> dict[str, object]:
         "rrf_k",
         "pool_sem_backmatter",
         "pool_dedup",
-        "hippo_enabled",
     )
     return {nome: getattr(cfg, nome) for nome in nomes if hasattr(cfg, nome)}
 
@@ -237,7 +236,6 @@ def run(
                 "trace": {
                     "bm25": trace.bm25,
                     "denso": trace.denso,
-                    "hippo": trace.hippo,
                     "fundido": trace.fundido,
                     "filtrado": trace.filtrado,
                     "pool_rerank": trace.pool_rerank,

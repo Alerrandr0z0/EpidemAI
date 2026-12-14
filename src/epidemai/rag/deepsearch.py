@@ -215,7 +215,7 @@ class BlocoFonte:
 # ---------------------------------------------------------------- fetch ----
 
 def _pdf_texto(dados: bytes, *, deadline: float | None = None) -> str:
-    """pdftotext já é dependência do projeto (SIVEP, `indexar.py`); zero nova
+    """pdftotext já é dependência do projeto (`indexar.py`); zero nova
     instalação. `-l 60` limita a páginas — o PDF de boletim tem sumário de
     centenas de páginas não relevantes."""
     with tempfile.NamedTemporaryFile(suffix=".pdf") as tmp:
@@ -312,7 +312,7 @@ def coletar_fontes(resultado: ResultadoWeb, *, deadline: float | None = None) ->
 # §87: fatias densas de ~800 chars (em vez de 2300):
 # 1) Elimina truncamento cego no CE (janela 512 tokens ≈ 1500 chars).
 # 2) CE 3x mais rápido (atenção quadrática sobre 180 tokens em vez de 512).
-# 3) Contexto empacota 5–6 blocos de 4–5 domínios distintos em 4600 chars (em vez de 2).
+# 3) Contexto empacota 5–6 blocos de 4–5 domínios distintos em 4800 chars (em vez de 2).
 LIMITE_CHUNK_WEB = 800
 
 
@@ -323,7 +323,7 @@ def _fatiar_web(texto: str, limite: int = LIMITE_CHUNK_WEB) -> list[str]:
     unidade de `\n` (linhas/tabelas do Docling), mas o `_texto_bs4`
     devolve o texto corrido numa ÚNICA linha — unidades de 7k-26k chars
     nunca eram partidas, `empacotar` pulava TODAS (nenhuma cabia no
-    orçamento de 4600) e a rodada terminava `blocos=0` com páginas
+    orçamento de 4800) e a rodada terminava `blocos=0` com páginas
     perfeitas na mão ("sem match lexical", motivo falso). Com fatias de
     frase: cabem no orçamento e o CE ranqueia PARÁGRAFO, não página.
     """
@@ -364,7 +364,6 @@ def _ajusta_scores(pool: list[int], scores: list[float],
 
 class _Reranker:
     """Cross-encoder de produção, delegado ao cache compartilhado por processo."""
-    _ce = None
 
     def __init__(self, cfg: Settings):
         self.cfg = cfg
@@ -683,8 +682,7 @@ class DeepsearchService:
         recuperação real é esperar."""
         t0 = time.perf_counter()
         _tempo_restante(deadline, 30)
-        resultados, t_busca = (self._buscar(consulta, deadline=deadline)
-                               if deadline is not None else self._buscar(consulta))
+        resultados, _ = self._buscar(consulta, deadline=deadline)
         if not resultados:
             resultados = self._relaxar_busca(consulta, passos, deadline=deadline)
         passos["busca"] = round(time.perf_counter() - t0, 2)
@@ -696,15 +694,13 @@ class DeepsearchService:
         """§85.2: vazio do motor → tenta relaxações; se nada, sonda."""
         for k, cand in enumerate(_relaxacoes(consulta), 1):
             _tempo_restante(deadline, 30)
-            res, _ = (self._buscar(cand, deadline=deadline)
-                      if deadline is not None else self._buscar(cand))
+            res, _ = self._buscar(cand, deadline=deadline)
             if res:
                 passos["motor_relaxada"] = k
                 passos["consulta_relaxada"] = cand
                 return res
         _tempo_restante(deadline, 30)
-        res, _ = (self._buscar(CONSULTA_SONDA_MOTOR, deadline=deadline)
-                  if deadline is not None else self._buscar(CONSULTA_SONDA_MOTOR))
+        res, _ = self._buscar(CONSULTA_SONDA_MOTOR, deadline=deadline)
         passos["motor_sonda"] = "sem_match" if res else "vazio"
         return []
 
@@ -739,11 +735,11 @@ class DeepsearchService:
             pool = [c for c, s in bm25.buscar(consulta,
                                               self.cfg.deepsearch_top_pool)]
         passos["pool"] = len(pool)
-        ordem, scores = [], []
+        ordem: list[int] = []
         textos_por_id = dict(docs)
         if pool:
             _tempo_restante(deadline, 600)
-            ordem, scores = self.reranker.rerank(
+            ordem, _ = self.reranker.rerank(
                 pergunta, pool, textos_por_id, paginas=meta,
                 bonus_autoridade=self.cfg.deepsearch_bonus_autoridade)
             ordem = ordem[: self.cfg.deepsearch_top_contexto]
@@ -753,6 +749,46 @@ class DeepsearchService:
         contexto, blocos = empacotar(ordem, textos_por_id, meta)
         passos["blocos"] = len(blocos)
         return pags, contexto, blocos
+
+    def _chars_por_token(self) -> float:
+        cpt = getattr(self.cfg, "llm_chars_por_token", 2.8)
+        return float(cpt) if isinstance(cpt, (int, float)) and not isinstance(cpt, bool) else 2.8
+
+    def _preparar_deadline(self, deadline: float | None) -> float:
+        if deadline is not None:
+            return deadline
+        novo = time.monotonic() + self.cfg.deepsearch_timeout
+        ok, motivo = self.disponivel(timeout=_tempo_restante(novo, 2.0))
+        if not ok:
+            raise BuscaIndisponivel(motivo)
+        return novo
+
+    def _finalizar_resposta(
+        self,
+        texto: str,
+        contexto: str,
+        blocos: list[BlocoFonte],
+        passos: dict,
+        pags: list[PaginaWeb],
+        pergunta: str,
+        guard_obj: CitationGuard | None = None,
+    ) -> dict:
+        verificador = guard_obj or CitationGuard(contexto)
+        if eh_recusa(texto):
+            guard = verificador.verificar(texto)
+            if _recusa_com_dado(texto, len(blocos)):
+                # recusa com lastro: mantém o texto cru com selo PARCIAL —
+                # o guard VIAJA, não apaga (§49); eco de ano da pergunta
+                # (§77.7) aparece como aviso, não como recusa canônica.
+                return _payload_web(texto, blocos, guard, passos, pags, selo="PARCIAL")
+            return _payload_sem_resposta(
+                "o modelo recusou, sem dado citado no texto",
+                passos,
+                pags,
+                blocos=blocos,
+                pergunta=pergunta,
+            )
+        return _payload_web(texto, blocos, verificador.verificar(texto), passos, pags)
 
     def pesquisar(self, pergunta: str, instructions: str = INSTRUCOES_WEB, *,
                   deadline: float | None = None) -> dict:
@@ -765,32 +801,23 @@ class DeepsearchService:
 
     def _pesquisar(self, pergunta: str, instructions: str = INSTRUCOES_WEB, *,
                    deadline: float | None = None) -> dict:
-        if deadline is None:
-            deadline = time.monotonic() + self.cfg.deepsearch_timeout
-            ok, motivo = self.disponivel(timeout=_tempo_restante(deadline, 2.0))
-            if not ok:
-                raise BuscaIndisponivel(motivo)
+        deadline = self._preparar_deadline(deadline)
         passos: dict = {}
         pags, contexto, blocos = self._monta_contexto(pergunta, pergunta, passos, deadline=deadline)
         if not blocos:
             return _payload_sem_resposta("sem match lexical na web",
                                          passos, pags, pergunta=pergunta)
-        msgs = montar_mensagens(pergunta, contexto, [], instructions, n_historico=0)
+        msgs = montar_mensagens(
+            pergunta,
+            contexto,
+            [],
+            instructions,
+            n_historico=0,
+            chars_por_token=self._chars_por_token(),
+        )
         _tempo_restante(deadline, 600)
         resposta = sanitizar_saida_latex(self.llm.chat(msgs, deadline=deadline))
-        if eh_recusa(resposta):
-            guard = CitationGuard(contexto).verificar(resposta)
-            if _recusa_com_dado(resposta, len(blocos)):
-                # recusa com lastro: mantém o texto cru com selo PARCIAL —
-                # o guard VIAJA, não apaga (§49); eco de ano da pergunta
-                # (§77.7) aparece como aviso, não como recusa canônica.
-                return _payload_web(resposta, blocos, guard, passos, pags,
-                                    selo="PARCIAL")
-            return _payload_sem_resposta(
-                "o modelo recusou, sem dado citado no texto", passos, pags,
-                blocos=blocos, pergunta=pergunta)
-        guard = CitationGuard(contexto).verificar(resposta)
-        return _payload_web(resposta, blocos, guard, passos, pags)
+        return self._finalizar_resposta(resposta, contexto, blocos, passos, pags, pergunta)
 
     def pesquisar_stream(self, pergunta: str,
                          instructions: str = INSTRUCOES_WEB, *,
@@ -808,11 +835,7 @@ class DeepsearchService:
         """Mesmo protocolo de `/perguntar-stream` (inicio/delta/aviso_guard/fim)
         mais os eventos `passo`: um CEDO (§84, direto após a busca, antes do
         fetch que domina a espera) e um completo antes do `inicio`."""
-        if deadline is None:
-            deadline = time.monotonic() + self.cfg.deepsearch_timeout
-            ok, motivo = self.disponivel(timeout=_tempo_restante(deadline, 2.0))
-            if not ok:
-                raise BuscaIndisponivel(motivo)
+        deadline = self._preparar_deadline(deadline)
         passos: dict = {}
         resultados = self._fase_busca(pergunta, passos, deadline=deadline)
         # §84: PASSO aninhado ({"tipo":"passo","passos":{...}}) — o mesmo
@@ -830,7 +853,14 @@ class DeepsearchService:
         yield {"tipo": "passo", "passos": {**passos}}
         yield {"tipo": "inicio", "fontes": [b.como_dict() for b in blocos],
                "contexto_chars": len(contexto)}
-        msgs = montar_mensagens(pergunta, contexto, [], instructions, n_historico=0)
+        msgs = montar_mensagens(
+            pergunta,
+            contexto,
+            [],
+            instructions,
+            n_historico=0,
+            chars_por_token=self._chars_por_token(),
+        )
         parcial, vistos = "", set()
         guard_parcial = CitationGuard(contexto)
         try:
@@ -861,22 +891,18 @@ class DeepsearchService:
             return
 
         parcial_limpo = sanitizar_saida_latex(parcial)
-        if eh_recusa(parcial_limpo):
-            guard = guard_parcial.verificar(parcial_limpo)
-            if _recusa_com_dado(parcial_limpo, len(blocos)):
-                # §49 no caminho da recusa: o guard VIAJA, não apaga —
-                # eco de ano da pergunta (§77.7) vira aviso, não recusa.
-                yield {"tipo": "fim", **_payload_web(parcial_limpo, blocos, guard,
-                                                     passos, pags,
-                                                     selo="PARCIAL")}
-                return
-            yield {"tipo": "fim", **_payload_sem_resposta(
-                "o modelo recusou, sem dado citado no texto", passos, pags,
-                blocos=blocos, pergunta=pergunta)}
-            return
-        yield {"tipo": "fim", **_payload_web(parcial_limpo, blocos,
-                                             guard_parcial.verificar(parcial_limpo),
-                                             passos, pags)}
+        yield {
+            "tipo": "fim",
+            **self._finalizar_resposta(
+                parcial_limpo,
+                contexto,
+                blocos,
+                passos,
+                pags,
+                pergunta,
+                guard_obj=guard_parcial,
+            ),
+        }
 
 
 _service: DeepsearchService | None = None

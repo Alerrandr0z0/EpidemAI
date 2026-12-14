@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 
 from avaliar import carregar_casos, _rrf
-from epidemai.retrieval import Retriever
+from epidemai.rag.recuperacao.retriever import Retriever
 
 
 def pool_de_trabalho(r: Retriever, perguntas: list[str], k: int = 20):

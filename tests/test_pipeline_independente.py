@@ -7,7 +7,7 @@ import sys
 def test_import_pipeline_nao_carrega_parser_analitico():
     codigo = """
 import sys
-import epidemai.pipeline
+import epidemai.rag.pipeline
 proibidos = {
     'estado_conversacional', 'padroes_consulta', 'roteador', 'resolvedor',
     'parametrizacao', 'query_spec', 'vocabulario', 'analitico',

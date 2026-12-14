@@ -118,8 +118,8 @@ def test_validar_indice_encapsula_attribute_error_quando_texto_e_null():
 
 
 def test_runtime_recusa_indice_sem_metadata(tmp_path):
-    from epidemai.config import Settings
-    from epidemai.retrieval import Retriever
+    from epidemai.core.config import Settings
+    from epidemai.rag.recuperacao.retriever import Retriever
 
     caminho = tmp_path / "legado.db"
     db = sqlite3.connect(caminho)

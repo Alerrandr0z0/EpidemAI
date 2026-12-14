@@ -6,9 +6,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from conftest import hit
-from epidemai.api import router
-from epidemai.config import Settings
-from epidemai.pipeline import RagPipeline
+from epidemai.core.config import Settings
+from epidemai.http.api import router
+from epidemai.rag.pipeline import RagPipeline
 from epidemai.rag.geracao.cache_resposta import (
     MAX_CHARS_ADMISSAO_CACHE,
     CacheRespostaExacta,
@@ -166,7 +166,7 @@ def test_chave_muda_com_parametros_llm():
 
 def test_api_respeita_header_cache_control_no_cache(monkeypatch):
     from types import SimpleNamespace
-    from epidemai import api
+    from epidemai.http import api
 
     app = FastAPI()
     app.include_router(router)

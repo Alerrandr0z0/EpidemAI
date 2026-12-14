@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from epidemai.guard import CitationGuard
+from epidemai.rag.geracao.guard import CitationGuard
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -190,12 +190,12 @@ def _estado_git() -> tuple[str, bool]:
 
 
 def _metadados_entradas(db: Path, evidencia: Path, respostas: Path) -> dict:
-    from epidemai.rag.recuperacao.openvino_export import _sha256, _snapshot_sha256
+    from epidemai.rag.recuperacao.openvino_export import _snapshot_sha256, sha256_arquivo
 
     return {
         "indice_snapshot_sha256": _snapshot_sha256(db),
-        "evidencia_sha256": _sha256(evidencia),
-        "respostas_sha256": _sha256(respostas),
+        "evidencia_sha256": sha256_arquivo(evidencia),
+        "respostas_sha256": sha256_arquivo(respostas),
     }
 
 
@@ -208,12 +208,12 @@ def _rastrear_contexto(contexto: str, incluir: bool) -> dict:
 
 
 def _metadados_modelos(cfg) -> dict:
-    from epidemai.rag.recuperacao.openvino_export import _sha256
+    from epidemai.rag.recuperacao.openvino_export import sha256_arquivo
 
     nomes = ("openvino_model_int8.xml", "openvino_model_int8.bin",
              "openvino_model.xml", "openvino_model.bin", "tokenizer.json",
              "tokenizer_config.json", "config.json")
-    artefatos = {nome: _sha256(cfg.openvino_model_dir / nome) for nome in nomes
+    artefatos = {nome: sha256_arquivo(cfg.openvino_model_dir / nome) for nome in nomes
                  if (cfg.openvino_model_dir / nome).is_file()}
     return {"embedding": cfg.embedding_model, "cross_encoder": cfg.cross_encoder_model,
             "rerank_engine": cfg.rerank_engine, "artefatos_sha256": artefatos,
@@ -279,8 +279,8 @@ def run(evidencia_path: Path, respostas_path: Path, db: Path,
     respostas = carregar_respostas(respostas_path)
 
     from dataclasses import replace
-    from epidemai.config import Settings
-    from epidemai.pipeline import RagPipeline
+    from epidemai.core.config import Settings
+    from epidemai.rag.pipeline import RagPipeline
 
     cfg = replace(Settings(), index_db=db)
     if cache_dir is not None:
@@ -290,7 +290,7 @@ def run(evidencia_path: Path, respostas_path: Path, db: Path,
     detalhes_evidencia = []
     latencias = []
     for caso in anotacoes["casos"]:
-        from epidemai.retrieval import RetrievalTrace
+        from epidemai.rag.recuperacao.retriever import RetrievalTrace
         trace = RetrievalTrace()
         inicio = time.perf_counter()
         hits = pipeline.recuperar(caso.pergunta, trace=trace)
@@ -307,7 +307,7 @@ def run(evidencia_path: Path, respostas_path: Path, db: Path,
         })
 
     for recusa in anotacoes["recusas"]:
-        from epidemai.retrieval import RetrievalTrace
+        from epidemai.rag.recuperacao.retriever import RetrievalTrace
         trace = RetrievalTrace()
         inicio = time.perf_counter()
         hits = pipeline.recuperar(recusa["pergunta"], trace=trace)

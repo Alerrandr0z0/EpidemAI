@@ -40,8 +40,8 @@ from pathlib import Path
 
 from avaliar import carregar_casos
 from remapear import remapear
-from epidemai.config import Settings
-from epidemai.retrieval import Retriever
+from epidemai.core.config import Settings
+from epidemai.rag.recuperacao.retriever import Retriever
 
 TAMANHOS = [150, 250, 350, 450, 600]   # palavras por chunk
 # parents[1] = a raiz do EpidemAI. Era parents[2] quando este arquivo morava em
@@ -128,7 +128,7 @@ def indexar_com(tamanho: int, workdir: Path) -> Path:
     cache = workdir / "cache"
     cache.mkdir(exist_ok=True)
 
-    import epidemai.indexar as ix
+    import epidemai.rag.indexacao.indexar as ix
     original = ix.MAX_PAL_CHUNK
     ix.MAX_PAL_CHUNK = tamanho
     ix.MAX_CHARS_CHUNK = max(2000, tamanho * 9)
@@ -231,21 +231,11 @@ def _carregar_ce(rr: dict):
     """Constrói o cross-encoder UMA vez e reaproveita entre tamanhos."""
     if not rr["rerank"]:
         return None
-    # o jina traz código remoto que importa símbolos movidos no transformers 5.x
-    from epidemai.rag.recuperacao.compat import aplicar_shims, consertar_gte
-    for s in aplicar_shims():
-        print(f"        [shim] {s}")
     from sentence_transformers import CrossEncoder
     kw = dict(rr.get("ce_kw") or {})
     if rr["maxlen"]:
         kw["max_length"] = rr["maxlen"]
-    ce = CrossEncoder(rr["modelo"], trust_remote_code=rr["trust"], **kw)
-    # o gte precisa de reparo DEPOIS de carregado: buffers persistent=False com lixo
-    # (meta device no 5.x) e get_extended_attention_mask removido. Ver §39.
-    if "gte-multilingual-reranker-base" in rr["modelo"]:
-        for s in consertar_gte(ce.model):
-            print(f"        [gte] {s}")
-    return ce
+    return CrossEncoder(rr["modelo"], trust_remote_code=rr["trust"], **kw)
 
 
 def main() -> None:

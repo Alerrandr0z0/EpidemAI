@@ -1,8 +1,8 @@
 """
 API HTTP DO EPIDEMAI
 ====================
-O serviço. Antes o RAG só existia como lib importada pelo SRAGBack; agora é
-um processo próprio que qualquer cliente pode chamar — inclusive sem Python.
+O serviço HTTP do EpidemAI: um processo próprio que qualquer cliente pode
+chamar — inclusive sem Python.
 
     GET  /health          liveness, não toca índice nem modelo
     GET  /status          forma pública do endpoint de status
@@ -156,11 +156,10 @@ class Mensagem(BaseModel):
 
 
 class Imagem(BaseModel):
-    """Imagem da pergunta atual; o front manda base64 sem o prefixo data:.
+    """Imagem da pergunta atual; o cliente manda base64 sem o prefixo data:.
 
-    O limite de tamanho é a primeira barreira; o wrapper valida a magic bytes
-    e o teto real (6 MB) antes de enfileirar. O `media_type` declarado precisa
-    bater com o conteúdo — o wrapper confere.
+    O limite de tamanho (8.1M chars) restringe o payload base64 a ~6 MB
+    decodificados.
     """
 
     media_type: Literal["image/png", "image/jpeg", "image/webp"] = "image/jpeg"
@@ -206,9 +205,6 @@ def _preparo_requisicao(request: Request, p: Any) -> PreparoAtendimento:
     preparo = getattr(request.state, "preparo", None)
     if isinstance(preparo, PreparoAtendimento):
         return preparo
-    resposta_consulta = getattr(request.state, "resposta_consulta", None)
-    if resposta_consulta is not None:
-        return PreparoAtendimento(modo="consulta", resposta_consulta=resposta_consulta)
     return PreparoAtendimento(modo="rag", pipeline=p)
 
 
@@ -243,7 +239,6 @@ def exige_indice(request: Request, req: Requisicao | None = None):
     mensagem. `/buscar` ganhou a dica de reindexar, que antes não tinha.
     """
     request.state.inicio_requisicao = time.perf_counter()
-    request.state.resposta_consulta = None
     request.state.preparo = None
     container = _obter_container(request)
     permitir_consultas = (
@@ -273,7 +268,7 @@ def exige_indice(request: Request, req: Requisicao | None = None):
     except IndiceRagIndisponivel as exc:
         raise HTTPException(
             status_code=503,
-            detail=f"índice RAG indisponível; rode `python -m epidemai.indexar`: {exc.erro_indice}",
+            detail=f"índice RAG indisponível; rode `python -m epidemai.rag.indexacao.indexar`: {exc.erro_indice}",
         ) from exc
     except RoteamentoNluIndisponivel as exc:
         if req is not None:
@@ -285,10 +280,7 @@ def exige_indice(request: Request, req: Requisicao | None = None):
             )
         raise HTTPException(503, "serviço NLU indisponível") from exc
     request.state.preparo = preparo
-    if preparo.modo == "consulta" and preparo.resposta_consulta is not None:
-        request.state.resposta_consulta = dict(preparo.resposta_consulta)
-        return None
-    if preparo.modo == "resposta_direta":
+    if preparo.modo in ("consulta", "resposta_direta"):
         return None
     return preparo.pipeline
 
@@ -325,8 +317,7 @@ def perguntar(req: Requisicao, request: Request, p=Depends(exige_indice)) -> dic
 
     ok = False
     try:
-        # historico vai como dict: o LLM só precisa de role/content, e assim o
-        # pipeline não depende de pydantic nem de nada do SRAGBack.
+        # historico vai como dict: o LLM só precisa de role/content, sem depender de pydantic.
         resultado = orquestrador.responder(
             preparo,
             req.mensagem,
@@ -403,15 +394,15 @@ async def perguntar_stream(req: Requisicao, request: Request, p=Depends(exige_in
     A versão nativa (`response_class=EventSourceResponse` + endpoint com
     `yield`) dá framing e keep-alive, mas **não propaga o disconnect**: o
     `_sse_producer_cm` do FastAPI roda o gerador numa task desacoplada da
-    resposta e só a encerra quando o corpo termina. Medido em 2026-10-21 com
-    o wrapper: o cliente fechou no 3º delta e a geração ainda produziu 1000
+    resposta e só a encerra quando o corpo termina. Medido em 2026-10-21:
+    o cliente fechou no 3º delta e a geração ainda produziu 1000
     chars, sem `abandonado` — igual com gerador síncrono e async, e
     `is_disconnected` não via o evento porque o listener da resposta o
     consome.
 
     Aqui o `StreamingResponse` itera um gerador **async** direto. No
     disconnect o Starlette cancela a task e o `finally` fecha o pipeline
-    (GeneratorExit até o `httpx.stream` do LlmClient) — o wrapper abandona.
+    (GeneratorExit até o `httpx.stream` do LlmClient) — o servidor LLM abandona.
     O framing continua por `format_sse_event`, com o mesmo JSON e `data:`.
     O que se perde é o ping de 15 s: o maior silêncio real é o prefill
     (~2,7 s) e o nginx tem `proxy_read_timeout 600s`; se algum cliente for
@@ -498,7 +489,7 @@ async def perguntar_stream(req: Requisicao, request: Request, p=Depends(exige_in
         finally:
             # No disconnect o Starlette cancela este gerador async; o
             # `finally` fecha o pipeline, que leva GeneratorExit até o
-            # `httpx.stream` do LlmClient e faz o wrapper abandonar o motor.
+            # `httpx.stream` do LlmClient e faz o servidor LLM abandonar a geração.
             try:
                 iterador.close()
             except Exception:

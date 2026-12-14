@@ -1,11 +1,11 @@
 """
-RETRIEVAL HÍBRIDO — denso (bekko) + BM25 + RRF + reranker PT
-===========================================================
+RETRIEVAL HÍBRIDO — denso + BM25 + RRF/convexo + reranker PT
+============================================================
 Por que este arranjo, e não outro (tudo medido em exp_frenteira_hibrida,
 data/sweep/hibrido_fronteira.json, 19 perguntas com gabarito verificado):
 
   BM25 real ......... @1 52,6  @20 89,5  @50 100,0   0,1 ms  (§48)
-  denso (bekko) ...... @1 52,6  @20 89,5             83 ms
+  denso ............. @1 52,6  @20 89,5             83 ms
   mMiniLM-L6-v2-pt-v2  @1 42,1  @3 84,2  @5 89,5     34,1 ms/par  (§49)
 
 BM25 e denso erram diferente: BM25 acerta o termo exato ("prazo",
@@ -36,6 +36,7 @@ import numpy as np
 
 from epidemai.core.config import Settings, settings
 from .lexical import BM25Lexical, sem_acento
+from .openvino_export import sha256_arquivo
 from . import reranker
 
 log = logging.getLogger(__name__)
@@ -131,21 +132,21 @@ def consulta_ancora(pergunta: str) -> str | None:
 
 
 class Retriever:
-    """Busca híbrida: denso (bekko) + BM25 (lexical.py) + RRF + cross-encoder."""
+    """Busca híbrida: denso + BM25 (lexical.py) + fusão + cross-encoder."""
 
     def __init__(self, cfg: Settings | None = None, carregar_modelo: bool = True):
         self.cfg = cfg or settings
         if not self.cfg.index_db.exists():
             raise FileNotFoundError(
                 f"índice não encontrado: {self.cfg.index_db}\n"
-                "Rode: python -m epidemai.indexar"
+                "Rode: python -m epidemai.rag.indexacao.indexar"
             )
         # check_same_thread=False e' obrigatorio: o FastAPI atende cada request
         # numa thread do pool, e a conexao nasce na thread que subiu o app.
         # Sem isso o SQLite recusa com "SQLite objects created in a thread can
-        # only be used in that same thread" no primeiro POST /api/chat.
+        # only be used in that same thread" no primeiro POST /perguntar.
         # Seguro porque a conexao e' somente-leitura (mode=ro) e todo acesso
-        # passa pelo lock do RagService, que serializa as consultas.
+        # passa pelo lock do RagPipeline, que serializa as consultas.
         self.db = sqlite3.connect(
             f"file:{self.cfg.index_db}?mode=ro", uri=True, check_same_thread=False
         )
@@ -279,14 +280,6 @@ class Retriever:
         config = getattr(self._emb_model, "_model_config", None)
         return str(getattr(config, "_commit_hash", None) or "unknown")
 
-    @staticmethod
-    def _hash_arquivo(caminho: Path) -> str:
-        h = hashlib.sha256()
-        with caminho.open("rb") as arquivo:
-            for bloco in iter(lambda: arquivo.read(1024 * 1024), b""):
-                h.update(bloco)
-        return h.hexdigest()
-
     def _gravar_cache_embeddings(self, cache: Path, manifesto: dict) -> None:
         """Escreve dados e manifesto separadamente; hash detecta interrupção."""
         caminhos: list[Path] = []
@@ -297,7 +290,7 @@ class Retriever:
                 np.save(arq, self._V)
                 arq.flush()
                 os.fsync(arq.fileno())
-            manifesto = {**manifesto, "arquivo_sha256": self._hash_arquivo(dados_tmp)}
+            manifesto = {**manifesto, "arquivo_sha256": sha256_arquivo(dados_tmp)}
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cache.parent,
                                              suffix=".json.tmp", delete=False) as arq:
                 meta_tmp = Path(arq.name)
@@ -361,7 +354,7 @@ class Retriever:
             try:
                 manifesto = json.loads(cache.with_suffix(".json").read_text(encoding="utf-8"))
                 valido = (all(manifesto.get(k) == v for k, v in esperado.items())
-                          and manifesto.get("arquivo_sha256") == self._hash_arquivo(cache))
+                          and manifesto.get("arquivo_sha256") == sha256_arquivo(cache))
                 if valido:
                     V = np.load(cache, allow_pickle=False)
                     if V.ndim == 2 and len(V) == len(ids):
@@ -448,18 +441,16 @@ class Retriever:
 
     # ---------- rerank ----------
     def _ce(self, nome: str, trust: bool, max_len: int, dtype: str | None = None):
-        """CrossEncoder por nome, com cache — a cascata (§49) usa dois.
+        """CrossEncoder por nome, com cache.
 
         A janela nunca pode passar de max_position_embeddings-2: o tokenizer
         do mMiniLM-PT-v2 declara 514 e o XLM-R estoura além disso ("index 514
         out of bounds"). A guarda existe porque o default do tokenizer pode
         ser maior que a janela real do modelo; o config já manda 512.
 
-        `dtype` é explícito porque o DEFAULT É ARMADILHA: o torch é fp32, mas o
-        `gte-multilingual-reranker-base` declara `torch_dtype: float16` no
-        próprio config e sai em meia precisão — nesta CPU (AVX2+VNNI, sem
-        FP16 de hardware) isso custa 4,6x (§41). Verificado nos três modelos:
-        bekko fp32, pt-v2 fp32, gte fp16. `cfg.rerank_dtype` manda float32.
+        `dtype` é explícito porque modelos com `torch_dtype: float16` no
+        config executam muito mais lento nesta CPU (AVX2+VNNI, sem FP16 de
+        hardware). `cfg.rerank_dtype` manda float32.
         """
         cache = getattr(self, "_ce_models", None)
         if cache is None:      # construções manuais (avaliar.py) sem __init__
@@ -504,9 +495,6 @@ class Retriever:
                       "experimental": False, "backend": "unknown", "precision": "unknown",
                       "loaded": self.cfg.cross_encoder_model in getattr(self, "_ce_models", {})}
         status["enabled"] = self.cfg.rerank_enabled
-        status["second_stage_loaded"] = bool(
-            self.cfg.rerank_2_model
-            and self.cfg.rerank_2_model in getattr(self, "_ce_models", {}))
         return status
 
     def warmup_reranker(self) -> dict[str, object]:
@@ -530,11 +518,6 @@ class Retriever:
                           self.cfg.rerank_max_length)
             ce.predict([("aquecimento", "texto de aquecimento")], batch_size=1,
                        show_progress_bar=False)
-        if self.cfg.rerank_2_model and self.cfg.rerank_2_k > 0:
-            ce2 = self._ce(self.cfg.rerank_2_model, self.cfg.rerank_2_trust_remote,
-                           self.cfg.rerank_2_max_length)
-            ce2.predict([("aquecimento", "texto de aquecimento")], batch_size=1,
-                        show_progress_bar=False)
         return self.reranker_status()
 
     def warmup_embeddings(self) -> None:
@@ -581,24 +564,11 @@ class Retriever:
             scores = self._pontuar(ce, pergunta, candidatos)
         ce_scores = {candidatos[i]: float(scores[i]) for i in range(len(candidatos))}
         ordem = [candidatos[i] for i in np.argsort(scores)[::-1]]
-
-        if self.cfg.rerank_2_model and self.cfg.rerank_2_k > 0:
-            k2 = min(self.cfg.rerank_2_k, len(ordem))
-            ce2 = self._ce(self.cfg.rerank_2_model,
-                           self.cfg.rerank_2_trust_remote,
-                           self.cfg.rerank_2_max_length)
-            s2 = self._pontuar(ce2, pergunta, ordem[:k2])
-            for i in range(k2):
-                ce_scores[ordem[i]] = float(s2[i])
-            topo = [ordem[:k2][i] for i in np.argsort(s2)[::-1]]
-            ordem = topo + ordem[k2:]        # nada é perdido, só atrasado
         ordem, ce_scores = self._aplicar_coerencia_agravo(pergunta, ordem, ce_scores)
         return ordem[:k], ce_scores
 
     def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]:
-        """1º reranker ordena o pool inteiro; 2º (opcional, cascata §49)
-        reordena só os K primeiros — o score de um par não depende do
-        conjunto, então cortar antes não muda o score de ninguém."""
+        """Reordena o pool de candidatos via Cross-Encoder e devolve os ``k`` primeiros."""
         ordem, _ = self._rerank_com_scores(pergunta, candidatos, k)
         return ordem
 
@@ -626,42 +596,6 @@ class Retriever:
             v = Retriever._normalizar(row[0] if row else "") in self._BACKMATTER
             cache[cid] = v
         return v
-
-    _AGRAVOS_NAO_RESPIRATORIOS = {
-        "dengue", "chikungunya", "zika", "tuberculose", "hanseniase", "meningite",
-        "meningococica", "malaria", "leptospirose", "raiva", "peste", "colera",
-        "botulismo", "chagas", "leishmaniose", "esporotricose", "histoplasmose",
-        "varicela", "sarampo", "rubeola", "tetano", "coqueluche", "difteria",
-        "febre amarela", "febre maculosa", "poliomielite", "caxumba", "rotavirose",
-        "ofidico", "escorpionismo", "araneismo",
-    }
-
-    def _eh_incompativel_com_topico(self, cid: int, topico: str | None) -> bool:
-        if not topico:
-            return False
-        cache = getattr(self, "_capitulo_cache", None)
-        if cache is None:
-            rows = self.db.execute(
-                "SELECT id, LOWER(COALESCE(capitulo, '')) FROM chunks"
-            ).fetchall()
-            cache = self._capitulo_cache = dict(rows)
-        cap = cache.get(cid, "")
-        if not cap:
-            return False
-
-        topico_u = topico.upper()
-        if topico_u in {"SRAG", "COVID-19", "INFLUENZA", "VSR"}:
-            return any(a in cap for a in self._AGRAVOS_NAO_RESPIRATORIOS)
-
-        for a in self._AGRAVOS_NAO_RESPIRATORIOS:
-            if a in topico.lower():
-                if any(r in cap for r in ("influenza", "covid", "sindrome gripal", "respiratorio")):
-                    return True
-                outros = self._AGRAVOS_NAO_RESPIRATORIOS - {a}
-                if a in {"dengue", "chikungunya", "zika"}:
-                    outros = outros - {"dengue", "chikungunya", "zika"}
-                return any(o in cap for o in outros)
-        return False
 
     def _sem_backmatter(self, ordem: list[int]) -> list[int]:
         return [cid for cid in ordem if not self._eh_backmatter(cid)]
@@ -745,20 +679,12 @@ class Retriever:
             fica.append(cid)
         return fica or list(ordem)
 
-    def _aplicar_filtros_pool(
-        self, ordem: list[int], top_k: int, topico: str | None
-    ) -> list[int]:
-        """Remove backmatter, duplicatas e itens incompatíveis com o tópico ativo."""
+    def _aplicar_filtros_pool(self, ordem: list[int]) -> list[int]:
+        """Remove backmatter e duplicatas do pool."""
         if self.cfg.pool_sem_backmatter:
             ordem = self._sem_backmatter(ordem)
         if self.cfg.pool_dedup:
             ordem = self._sem_duplicatas(ordem)
-        if topico:
-            ordem_filtrada = [
-                cid for cid in ordem if not self._eh_incompativel_com_topico(cid, topico)
-            ]
-            if len(ordem_filtrada) >= top_k:
-                ordem = ordem_filtrada
         return ordem
 
     _TERMOS_GENERICOS_CAP = frozenset({
@@ -935,11 +861,12 @@ class Retriever:
                 orgs.append("bm25")
             origens[cid] = orgs or ["convexo"]
 
+        _ = top_k, topico
         ordem = sorted(score, key=score.get, reverse=True)
         if trace is not None:
             trace.fundido = list(ordem)
         inicio_filtros = time.perf_counter()
-        ordem = self._aplicar_filtros_pool(ordem, top_k, topico)
+        ordem = self._aplicar_filtros_pool(ordem)
         if trace is not None:
             trace.filtrado = list(ordem)
             trace.tempos_ms["filtros"] = (time.perf_counter() - inicio_filtros) * 1000
@@ -983,12 +910,13 @@ class Retriever:
         # melhores resultados lexicais que sobreviveram aos filtros:
         # o chunk 1398 (dengue) é BM25-20 e cai fora do prefixo RRF-20.
         # Dedup e filtros permanecem ANTES da seleção de candidatos.
+        _ = top_k, topico
         corte = self.cfg.top_k_pool if self.cfg.top_k_pool > 0 else len(score)
         ordem = sorted(score, key=score.get, reverse=True)
         if trace is not None:
             trace.fundido = list(ordem)
         inicio_filtros = time.perf_counter()
-        ordem = self._aplicar_filtros_pool(ordem, top_k, topico)
+        ordem = self._aplicar_filtros_pool(ordem)
         if trace is not None:
             trace.filtrado = list(ordem)
             trace.tempos_ms["filtros"] = (time.perf_counter() - inicio_filtros) * 1000
@@ -1012,8 +940,9 @@ class Retriever:
         # serve para ordenar e para o limiar de contexto em context.py
         # (SCORE_MINIMO=1e-4: passa para os dois tipos de score, mas
         # um limiar futuro precisa saber em que escala está).
+        _ = top_k, topico
         sims = self._similaridade(pergunta)
-        pool = self._aplicar_filtros_pool(list(denso), top_k, topico)
+        pool = self._aplicar_filtros_pool(list(denso))
         score = {
             cid: float(sims.get(cid, 0.0)) if sims else 1.0
             for cid in denso

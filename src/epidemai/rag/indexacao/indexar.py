@@ -16,8 +16,8 @@ Pipeline:
        --sqlite--> FTS5 (external content) + cache de embeddings
 
 Uso:
-    python -m epidemai.indexar              # indexa e roda o gate
-    python -m epidemai.indexar --forcar     # reindexa embeddings
+    python -m epidemai.rag.indexacao.indexar              # indexa e roda o gate
+    python -m epidemai.rag.indexacao.indexar --forcar     # reindexa embeddings
 """
 from __future__ import annotations
 
@@ -38,7 +38,6 @@ from epidemai.rag.contrato_indice import (
     IndexIdentity,
     IndexIncompativel,
     SECOES_SEM_CAPITULO,
-    _CONDICAO_POR_CAPITULO as _CONDICAO_POR_CAPITULO,
     calcular_corpus_hash,
     gravar_identidade,
     montar_contexto as montar_contexto,
@@ -411,10 +410,8 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
         return False
     log(f"  {len(guias)} guias")
 
-    from epidemai.core.config import Settings
-
     log("  convertendo com docling (preserva tabelas; ~6-16 min por PDF em CPU):")
-    mds = converter_com_docling(guias, Settings().cache_dir / "md")
+    mds = converter_com_docling(guias, settings.cache_dir / "md")
 
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(db_path)

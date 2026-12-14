@@ -112,8 +112,7 @@ def _payload_sem_resposta(hits) -> dict:
 
 
 def _payload_documental(resposta: str, blocos, guard, hits) -> dict:
-    """Contrato de resposta de `/perguntar` e do evento `fim` do stream —
-    a forma que SRAGFront consome e que NÃO pode mudar."""
+    """Contrato de resposta de `/perguntar` e do evento `fim` do stream."""
     return {
         "resposta": resposta,
         "selo": "DOCUMENTAL",
@@ -189,10 +188,6 @@ class RagPipeline:
                 status["index_identity"] = asdict(identidade)
         return status
 
-    def _identificar_topico_busca(self, pergunta: str, historico: list[dict] | None) -> str | None:
-        """Não infere tópicos: o retrieval recebe somente evidência textual."""
-        return None
-
     # ---------- recuperação ----------
     def recuperar(self, pergunta: str, historico: list[dict] | None = None,
                   trace: RetrievalTrace | None = None,
@@ -210,23 +205,17 @@ class RagPipeline:
                     getattr(self._retriever, "_V", None) is not None,
                 ):
                     self._retriever.carregar_embeddings()
-                topico = self._identificar_topico_busca(pergunta, historico)
                 return self._retriever.buscar(
-                    _ancorar_pergunta(pergunta, historico), topico=topico,
-                    trace=trace)
+                    _ancorar_pergunta(pergunta, historico),
+                    topico=None,
+                    trace=trace,
+                )
             finally:
                 self._lock.release()
 
     def _empacotar(self, pergunta: str, hits,
                    trace: RetrievalTrace | None = None):
-        """Contexto do caminho normal é por score; com âncora, por custo.
-
-        A âncora lexical é um chunk pequeno e exato que o reranker pode
-        rebaixar. O empacotamento por custo (§63.2) o mantém no orçamento e
-        descarta o chunk grande que não cabe — sem essa troca, a âncora era
-        inserida no fim e o `pula` a descartava por falta de espaço.
-        """
-        ordem = "score"
+        """Empacota os hits por ordem de score respeitando orçamento e limites."""
         limite_raw = getattr(self.cfg, "contexto_orcamento_chars", ORCAMENTO_CARACTERES)
         limite = limite_raw if isinstance(limite_raw, int) and not isinstance(limite_raw, bool) else ORCAMENTO_CARACTERES
         max_blocos_raw = getattr(self.cfg, "contexto_max_blocos", None)
@@ -240,7 +229,6 @@ class RagPipeline:
         contexto, blocos = build_context(
             hits,
             limite_caracteres=limite,
-            ordem=ordem,
             max_blocos=max_blocos,
             adaptive_k_gap=adaptive_k,
             pergunta=pergunta,
@@ -272,9 +260,9 @@ class RagPipeline:
     def warmup(self) -> dict:
         """Carrega o que hoje só entra no primeiro request (§62.28).
 
-        Medido no log de metadados: o primeiro POST paga **23,2 s** de carga
-        (embedding bekko + cross-encoder pt-v2) e mais ~4 s de kernel frio do
-        motor — o serviço sobe em 4 s e o primeiro usuário paga a diferença.
+        Medido no log de metadados: o primeiro POST paga a carga fria do
+        modelo de embedding e do cross-encoder mais o kernel do motor — o
+        serviço sobe rápido e o primeiro usuário pagaria a diferença.
         Aqui a diferença é paga no boot, uma vez, por deploy.
 
         Idempotente e nunca fatally: LLM fora do ar só vira `llm_erro`, porque
@@ -379,6 +367,33 @@ class RagPipeline:
             chave, payload, forcar_promocao=ignorar_cache
         )
 
+    def _preparar_chamada_llm(
+        self,
+        pergunta: str,
+        contexto: str,
+        historico: list[dict] | None,
+        midia: dict | None,
+        *,
+        ignorar_cache: bool,
+    ) -> tuple[list[dict], str | None, dict | None]:
+        n_hist_raw = getattr(self.cfg, "llm_n_historico", 6)
+        n_hist = n_hist_raw if isinstance(n_hist_raw, int) and not isinstance(n_hist_raw, bool) else 6
+        cpt_raw = getattr(self.cfg, "llm_chars_por_token", 2.8)
+        cpt = float(cpt_raw) if isinstance(cpt_raw, (int, float)) and not isinstance(cpt_raw, bool) else 2.8
+        mensagens = montar_mensagens(
+            pergunta,
+            contexto,
+            historico,
+            self._instrucoes(pergunta),
+            n_historico=n_hist,
+            midia=midia,
+            modo="documental",
+            chars_por_token=cpt,
+        )
+        chave_cache = self._chave_cache_elegivel(mensagens, historico, midia)
+        cached = self._consultar_cache_resposta(chave_cache, ignorar_cache=ignorar_cache)
+        return mensagens, chave_cache, cached
+
     # ---------- pipeline completo ----------
     def responder_stream(
         self,
@@ -464,23 +479,9 @@ class RagPipeline:
                                    "chunks": [h.como_dict() for h in hits]}}
             return
 
-        pergunta_prompt = pergunta
-        n_hist_raw = getattr(self.cfg, "llm_n_historico", 6)
-        n_hist = n_hist_raw if isinstance(n_hist_raw, int) and not isinstance(n_hist_raw, bool) else 6
-        cpt_raw = getattr(self.cfg, "llm_chars_por_token", 3.4)
-        cpt = float(cpt_raw) if isinstance(cpt_raw, (int, float)) and not isinstance(cpt_raw, bool) else 3.4
-        mensagens = montar_mensagens(
-            pergunta_prompt,
-            contexto,
-            historico,
-            self._instrucoes(pergunta),
-            n_historico=n_hist,
-            midia=midia,
-            modo="documental",
-            chars_por_token=cpt,
+        mensagens, chave_cache, cached = self._preparar_chamada_llm(
+            pergunta, contexto, historico, midia, ignorar_cache=ignorar_cache
         )
-        chave_cache = self._chave_cache_elegivel(mensagens, historico, midia)
-        cached = self._consultar_cache_resposta(chave_cache, ignorar_cache=ignorar_cache)
         if cached is not None:
             yield {"tipo": "inicio", "n_hits": len(hits), "fontes": fontes,
                    "contexto_chars": len(contexto)}
@@ -555,23 +556,9 @@ class RagPipeline:
             # RN06 — ver `_payload_sem_resposta`.
             return _payload_sem_resposta(hits)
 
-        pergunta_prompt = pergunta
-        n_hist_raw = getattr(self.cfg, "llm_n_historico", 6)
-        n_hist = n_hist_raw if isinstance(n_hist_raw, int) and not isinstance(n_hist_raw, bool) else 6
-        cpt_raw = getattr(self.cfg, "llm_chars_por_token", 3.4)
-        cpt = float(cpt_raw) if isinstance(cpt_raw, (int, float)) and not isinstance(cpt_raw, bool) else 3.4
-        mensagens = montar_mensagens(
-            pergunta_prompt,
-            contexto,
-            historico,
-            self._instrucoes(pergunta),
-            n_historico=n_hist,
-            midia=midia,
-            modo="documental",
-            chars_por_token=cpt,
+        mensagens, chave_cache, cached = self._preparar_chamada_llm(
+            pergunta, contexto, historico, midia, ignorar_cache=ignorar_cache
         )
-        chave_cache = self._chave_cache_elegivel(mensagens, historico, midia)
-        cached = self._consultar_cache_resposta(chave_cache, ignorar_cache=ignorar_cache)
         if cached is not None:
             return cached
         resposta = sanitizar_saida_latex(self.llm.chat(mensagens))

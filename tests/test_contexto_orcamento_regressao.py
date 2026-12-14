@@ -1,5 +1,5 @@
 from conftest import hit
-from epidemai.context import build_context
+from epidemai.rag.geracao.contexto import build_context
 
 
 def test_separadores_entram_no_orcamento_do_contexto():

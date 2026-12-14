@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from conftest import hit
 
-from epidemai import settings
-from epidemai.context import INSTRUCOES, INSTRUCOES_ANCORA, SEM_RESPOSTA
-from epidemai.pipeline import RagPipeline
+from epidemai.core.config import settings
+from epidemai.rag.geracao.contexto import INSTRUCOES, INSTRUCOES_ANCORA, SEM_RESPOSTA
+from epidemai.rag.pipeline import RagPipeline
 
 
 class FakeLlm:
@@ -99,7 +99,7 @@ def test_stream_documental_nao_muda():
 
 # ---------- gated retrieval: dependência conversacional ----------
 
-from epidemai.pipeline import _ancorar_pergunta
+from epidemai.rag.pipeline import _ancorar_pergunta
 
 
 def test_ancorar_pergunta_sem_historico():
@@ -150,7 +150,7 @@ from unittest.mock import MagicMock
 
 
 def _fake_hits(texto="Critério de notificação de SRAG hospitalizados."):
-    from epidemai.retrieval import SearchHit
+    from epidemai.rag.recuperacao.retriever import SearchHit
     return [SearchHit(
         chunk_id=484, score=0.9, titulo="NOTIFICAÇÃO",
         contexto="Guia vol.1", corpo=texto, guia="Guia vol.1",
@@ -214,7 +214,7 @@ def test_followup_anafora_plural():
 
 
 def test_pipeline_responder_limpa_latex():
-    from epidemai.pipeline import RagPipeline
+    from epidemai.rag.pipeline import RagPipeline
 
     pipe = RagPipeline.__new__(RagPipeline)
     pipe.cfg = MagicMock()
@@ -235,7 +235,7 @@ def test_pipeline_responder_limpa_latex():
 
 
 def test_pipeline_recuperar_nao_infere_topico_ao_retriever():
-    from epidemai.pipeline import RagPipeline
+    from epidemai.rag.pipeline import RagPipeline
 
     pipe = RagPipeline.__new__(RagPipeline)
     pipe._lock = __import__("threading").Lock()
@@ -256,7 +256,7 @@ def test_pipeline_recuperar_nao_infere_topico_ao_retriever():
 
 
 def test_pipeline_recuperar_repassa_o_mesmo_trace_ao_retriever():
-    from epidemai.retrieval import RetrievalTrace
+    from epidemai.rag.recuperacao.retriever import RetrievalTrace
 
     pipe = RagPipeline.__new__(RagPipeline)
     pipe._lock = __import__("threading").Lock()
@@ -271,7 +271,7 @@ def test_pipeline_recuperar_repassa_o_mesmo_trace_ao_retriever():
 
 
 def test_pipeline_responder_preserva_pergunta_sem_topico_inventado():
-    from epidemai.pipeline import RagPipeline
+    from epidemai.rag.pipeline import RagPipeline
 
     pipe = RagPipeline.__new__(RagPipeline)
     pipe.cfg = MagicMock()
@@ -303,7 +303,7 @@ def test_pipeline_responder_preserva_pergunta_sem_topico_inventado():
 def test_pipeline_recuperar_respeita_timeout_no_lock():
     import threading
     import pytest
-    from epidemai.pipeline import RagPipeline
+    from epidemai.rag.pipeline import RagPipeline
 
     pipe = RagPipeline.__new__(RagPipeline)
     pipe.erro_indice = ""

@@ -19,12 +19,9 @@ def criar_cross_encoder(
     max_length: int = 0,
     dtype: str = "",
 ) -> Any:
-    """CrossEncoder com janela real, dtype explícito e compat transformers-5."""
+    """CrossEncoder com janela real e dtype explícito."""
     from sentence_transformers import CrossEncoder
 
-    if trust_remote:
-        from .compat import aplicar_shims
-        aplicar_shims()
     extra: dict[str, Any] = {"max_length": max_length} if max_length else {}
     if dtype:
         extra["model_kwargs"] = {"dtype": dtype}
@@ -39,9 +36,6 @@ def criar_cross_encoder(
             ce.max_seq_length = mpe - 2
         else:
             ce.max_length = mpe - 2
-    if "gte-multilingual" in nome:
-        from .compat import consertar_gte
-        consertar_gte(ce.model)
     return ce
 
 

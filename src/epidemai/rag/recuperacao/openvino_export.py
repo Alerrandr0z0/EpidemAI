@@ -15,12 +15,22 @@ import tempfile
 log = logging.getLogger(__name__)
 
 
-def _sha256(path: Path) -> str:
+def sha256_arquivos(*caminhos: Path) -> str:
+    """Calcula SHA-256 concatenado em streaming de um ou mais arquivos."""
     digest = hashlib.sha256()
-    with path.open("rb") as arquivo:
-        for bloco in iter(lambda: arquivo.read(1024 * 1024), b""):
-            digest.update(bloco)
+    for caminho in caminhos:
+        with caminho.open("rb") as arquivo:
+            for bloco in iter(lambda: arquivo.read(1024 * 1024), b""):
+                digest.update(bloco)
     return digest.hexdigest()
+
+
+def sha256_arquivo(caminho: Path) -> str:
+    """Calcula SHA-256 em streaming de um arquivo."""
+    return sha256_arquivos(caminho)
+
+
+_sha256 = sha256_arquivo
 
 
 def _snapshot_sha256(db_path: Path) -> str:
@@ -41,7 +51,7 @@ def _snapshot_sha256(db_path: Path) -> str:
         finally:
             copia.close()
             origem.close()
-        return _sha256(destino)
+        return sha256_arquivo(destino)
     finally:
         destino.unlink(missing_ok=True)
 
@@ -85,12 +95,12 @@ def metadados_exportacao(db_path: Path, gabarito_path: Path, output_dir: Path,
         "model_revision": revisao,
         "corpus_sha256": _snapshot_sha256(db_path),
         "corpus_snapshot": "sqlite-backup",
-        "gabarito_sha256": _sha256(gabarito_path),
+        "gabarito_sha256": sha256_arquivo(gabarito_path),
         "gold_exclusions": sorted(exclusoes),
         "calibration_samples": amostras,
         "calibration_stats": stats,
         "dependencies": versoes, "python": sys.version.split()[0],
-        "artefatos_sha256": {nome: _sha256(output_dir / nome) for nome in arquivos
+        "artefatos_sha256": {nome: sha256_arquivo(output_dir / nome) for nome in arquivos
                               if (output_dir / nome).is_file()},
     }
 

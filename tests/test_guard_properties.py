@@ -4,8 +4,9 @@ from __future__ import annotations
 import re
 from hypothesis import given, strategies as st
 
-from epidemai.context import SearchHit, build_context, _fechar_na_frase
-from epidemai.guard import CitationGuard
+from epidemai.rag.geracao.contexto import _fechar_na_frase, build_context
+from epidemai.rag.geracao.guard import CitationGuard
+from epidemai.rag.recuperacao.retriever import SearchHit
 
 
 # Estratégia para números clínicos com unidades comuns

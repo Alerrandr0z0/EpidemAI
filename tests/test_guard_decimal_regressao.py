@@ -1,4 +1,4 @@
-from epidemai.guard import CitationGuard
+from epidemai.rag.geracao.guard import CitationGuard
 
 
 def test_decimal_com_ponto_nao_e_lastreado_por_inteiros_separados():
