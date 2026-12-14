@@ -21,6 +21,7 @@ DADOS_POR_VERSAO = {
     "v5_1": DIR_CAMINHO_B / "dados_etapa5_v5_1",
     "v6": DIR_CAMINHO_B / "dados_etapa5_v6",
     "v7": DIR_CAMINHO_B / "dados_etapa5_v7",
+    "v8": DIR_CAMINHO_B / "dados_etapa5_v8",
 }
 CONFIG_POR_VERSAO = {
     "v4": DIR_CAMINHO_B / "config_cb_v4.json",
@@ -28,6 +29,7 @@ CONFIG_POR_VERSAO = {
     "v5_1": DIR_CAMINHO_B / "config_cb_v5_1.json",
     "v6": DIR_CAMINHO_B / "config_cb_v6.json",
     "v7": DIR_CAMINHO_B / "config_cb_v7.json",
+    "v8": DIR_CAMINHO_B / "config_cb_v8.json",
 }
 PRESETS_V5 = ("a1", "a2", "a3")
 ARQUIVOS_CEGOS_PROIBIDOS = (
@@ -105,7 +107,9 @@ def empacotar_braco(
     if not config_path.is_file():
         raise FileNotFoundError(f"Configuração ausente: {config_path}")
 
-    if versao == "v7":
+    if versao == "v8":
+        subpasta_dados = "dados_etapa5_v8"
+    elif versao == "v7":
         subpasta_dados = "dados_etapa5_v7"
     elif versao == "v6":
         subpasta_dados = "dados_etapa5_v6"
@@ -197,7 +201,7 @@ def empacotar_braco(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--saida-dir", type=Path, default=Path("/tmp"))
-    parser.add_argument("--versao", choices=("v4", "v5", "v5_1", "v6", "v7"), default=None)
+    parser.add_argument("--versao", choices=("v4", "v5", "v5_1", "v6", "v7", "v8"), default=None)
     parser.add_argument("--preset", choices=("a1", "a2", "a3", "todos"), default=None)
     parser.add_argument("--braco", choices=("controle", "candidata", "ambos"), default=None)
     parser.add_argument("--dados-dir", type=Path, default=None)
