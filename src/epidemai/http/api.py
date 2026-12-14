@@ -304,6 +304,11 @@ def status(request: Request) -> dict:
     return _obter_container(request).status()
 
 
+def _ignorar_cache_request(request: Request) -> bool:
+    cc = request.headers.get("cache-control", "").lower()
+    return "no-cache" in cc or "no-store" in cc
+
+
 @router.post("/perguntar")
 def perguntar(req: Requisicao, request: Request, p=Depends(exige_indice)) -> dict:
     t0 = getattr(request.state, "inicio_requisicao", None) or time.perf_counter()
@@ -322,7 +327,13 @@ def perguntar(req: Requisicao, request: Request, p=Depends(exige_indice)) -> dic
     try:
         # historico vai como dict: o LLM só precisa de role/content, e assim o
         # pipeline não depende de pydantic nem de nada do SRAGBack.
-        resultado = orquestrador.responder(preparo, req.mensagem, hist, midia=_midia(req))
+        resultado = orquestrador.responder(
+            preparo,
+            req.mensagem,
+            hist,
+            midia=_midia(req),
+            ignorar_cache=_ignorar_cache_request(request),
+        )
         ok = True
     except TimeoutError as e:
         raise HTTPException(status_code=504, detail="timeout na recuperação RAG") from e
@@ -433,6 +444,7 @@ async def perguntar_stream(req: Requisicao, request: Request, p=Depends(exige_in
         hist,
         midia=_midia(req),
         latencia_consulta_s=latencia_consulta,
+        ignorar_cache=_ignorar_cache_request(request),
     )
 
     def proximo_evento():

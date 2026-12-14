@@ -458,6 +458,12 @@ class Settings:
     # ociosa no boot; `EPIDEMAI_WARMUP=off` volta ao comportamento preguiçoso.
     warmup_boot: bool = _bool("EPIDEMAI_WARMUP", True)
 
+    # --- cache exato pós-retrieval com admissão por qualidade e 2-hit/Best-of-2
+    cache_resposta_ativo: bool = _bool("EPIDEMAI_CACHE_RESPOSTA", True)
+    cache_resposta_max_itens: int = _int("EPIDEMAI_CACHE_RESPOSTA_MAX", 128)
+    cache_resposta_ttl_s: float = _float("EPIDEMAI_CACHE_RESPOSTA_TTL_S", 7200.0)
+    cache_resposta_dois_hits: bool = _bool("EPIDEMAI_CACHE_RESPOSTA_DOIS_HITS", True)
+
     # --- observabilidade (§62.25)
     # Log de metadados de FORMA — hash salgado da mensagem, tamanho do
     # histórico, n_hits, chars da resposta e duração por fase. NUNCA payload:
@@ -532,6 +538,13 @@ class Settings:
             not math.isfinite(self.adaptive_k_gap) or self.adaptive_k_gap <= 0.0
         ):
             raise ValueError("adaptive_k_gap deve ser positivo")
+        self._validar_cache_resposta()
+
+    def _validar_cache_resposta(self) -> None:
+        if self.cache_resposta_max_itens < 0:
+            raise ValueError("cache_resposta_max_itens não pode ser negativo")
+        if not math.isfinite(self.cache_resposta_ttl_s) or self.cache_resposta_ttl_s < 0.0:
+            raise ValueError("cache_resposta_ttl_s deve ser finito e não negativo")
 
 
     def garantir_dirs(self) -> None:

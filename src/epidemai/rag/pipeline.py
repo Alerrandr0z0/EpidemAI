@@ -38,6 +38,12 @@ from .geracao.contexto import (
     build_context,
     sanitizar_saida_latex,
 )
+from .geracao.cache_resposta import (
+    CacheRespostaExacta,
+    chave_cache_resposta,
+    criar_cache_resposta_de_cfg,
+    requisicao_elegivel_cache,
+)
 from .geracao.guard import CitationGuard
 from .geracao.llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .geracao.recusa import eh_recusa
@@ -140,6 +146,7 @@ class RagPipeline:
         self.erro_indice: str | None = None
         self.llm: ClienteLLMProtocol = llm if llm is not None else LlmClient(self.cfg)
         self._lock = threading.Lock()
+        self._cache_respostas: CacheRespostaExacta | None = None
         self._retriever: RecuperadorDocumental | None = retriever
         if retriever is not None:
             self.indice_ok = True
@@ -337,8 +344,50 @@ class RagPipeline:
             "chunks": [h.como_dict() for h in hits],
         }
 
+    def _obter_cache_respostas(self) -> CacheRespostaExacta:
+        cache = getattr(self, "_cache_respostas", None)
+        if cache is None:
+            cache = criar_cache_resposta_de_cfg(self.cfg)
+            self._cache_respostas = cache
+        return cache
+
+    def _chave_cache_elegivel(
+        self,
+        mensagens: list[dict],
+        historico: list[dict] | None,
+        midia: dict | None,
+    ) -> str | None:
+        if not requisicao_elegivel_cache(self.cfg, historico, midia):
+            return None
+        return chave_cache_resposta(mensagens, self.cfg)
+
+    def _consultar_cache_resposta(self, chave: str | None, *, ignorar_cache: bool) -> dict | None:
+        if chave is None or ignorar_cache:
+            return None
+        return self._obter_cache_respostas().consultar(chave)
+
+    def _registrar_cache_resposta(
+        self,
+        chave: str | None,
+        payload: dict,
+        *,
+        ignorar_cache: bool,
+    ) -> None:
+        if chave is None:
+            return
+        self._obter_cache_respostas().registrar(
+            chave, payload, forcar_promocao=ignorar_cache
+        )
+
     # ---------- pipeline completo ----------
-    def responder_stream(self, pergunta: str, historico=None, midia=None):
+    def responder_stream(
+        self,
+        pergunta: str,
+        historico=None,
+        midia=None,
+        *,
+        ignorar_cache: bool = False,
+    ):
         """Itera a resposta token a token e emite os eventos no fim.
 
         O ganho é de **latência percebida** (§54.1), e o que ele vale no
@@ -430,6 +479,15 @@ class RagPipeline:
             modo="documental",
             chars_por_token=cpt,
         )
+        chave_cache = self._chave_cache_elegivel(mensagens, historico, midia)
+        cached = self._consultar_cache_resposta(chave_cache, ignorar_cache=ignorar_cache)
+        if cached is not None:
+            yield {"tipo": "inicio", "n_hits": len(hits), "fontes": fontes,
+                   "contexto_chars": len(contexto)}
+            if cached.get("resposta"):
+                yield {"tipo": "delta", "texto": cached["resposta"]}
+            yield {"tipo": "fim", **cached}
+            return
         yield {"tipo": "inicio", "n_hits": len(hits), "fontes": fontes,
                "contexto_chars": len(contexto)}
 
@@ -478,9 +536,18 @@ class RagPipeline:
         guard = guard_parcial.verificar(resposta)
         if not guard.aprovado:
             log.warning("stream: guard reprovou: %s", guard.numeros_sem_lastro)
-        yield {"tipo": "fim", **_payload_documental(resposta, blocos, guard, hits)}
+        payload = _payload_documental(resposta, blocos, guard, hits)
+        self._registrar_cache_resposta(chave_cache, payload, ignorar_cache=ignorar_cache)
+        yield {"tipo": "fim", **payload}
 
-    def responder(self, pergunta: str, historico=None, midia=None) -> dict:
+    def responder(
+        self,
+        pergunta: str,
+        historico=None,
+        midia=None,
+        *,
+        ignorar_cache: bool = False,
+    ) -> dict:
         hits = self._recuperar_seguro(pergunta, historico)
         contexto, blocos = self._empacotar(pergunta, hits)
 
@@ -503,6 +570,10 @@ class RagPipeline:
             modo="documental",
             chars_por_token=cpt,
         )
+        chave_cache = self._chave_cache_elegivel(mensagens, historico, midia)
+        cached = self._consultar_cache_resposta(chave_cache, ignorar_cache=ignorar_cache)
+        if cached is not None:
+            return cached
         resposta = sanitizar_saida_latex(self.llm.chat(mensagens))
         if eh_recusa(resposta):
             log.info("recusa convertida em SEM_RESPOSTA")
@@ -513,7 +584,9 @@ class RagPipeline:
             # o guard NÃO reescreve a resposta: marca e deixa o usuário ver
             log.warning("guard reprovou: %s", guard.numeros_sem_lastro)
 
-        return _payload_documental(resposta, blocos, guard, hits)
+        payload = _payload_documental(resposta, blocos, guard, hits)
+        self._registrar_cache_resposta(chave_cache, payload, ignorar_cache=ignorar_cache)
+        return payload
 
 
 _pipeline: RagPipeline | None = None

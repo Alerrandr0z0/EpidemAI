@@ -498,6 +498,7 @@ class OrquestradorChat:
         historico: list[dict[str, Any]],
         *,
         midia: dict[str, Any] | None = None,
+        ignorar_cache: bool = False,
     ) -> dict[str, Any]:
         """Executa a resposta síncrona correspondente ao preparo selecionado."""
         if preparo.modo == "consulta":
@@ -505,6 +506,11 @@ class OrquestradorChat:
         if preparo.modo == "resposta_direta":
             return dict(preparo.resposta_direta or {})
         pipe = preparo.pipeline if preparo.pipeline is not None else self._obter_pipeline()
+        if ignorar_cache:
+            return cast(
+                dict[str, Any],
+                pipe.responder(pergunta, historico, midia=midia, ignorar_cache=True),  # type: ignore[call-arg]
+            )
         return cast(dict[str, Any], pipe.responder(pergunta, historico, midia=midia))
 
     def responder_stream(
@@ -515,6 +521,7 @@ class OrquestradorChat:
         *,
         midia: dict[str, Any] | None = None,
         latencia_consulta_s: float | None = None,
+        ignorar_cache: bool = False,
     ) -> Iterator[dict[str, Any]]:
         """Executa o stream de eventos correspondente ao preparo selecionado."""
         if preparo.modo == "consulta":
@@ -528,6 +535,13 @@ class OrquestradorChat:
                 latencia_total_s=latencia_consulta_s,
             )
         pipe = preparo.pipeline if preparo.pipeline is not None else self._obter_pipeline()
+        if ignorar_cache:
+            return cast(
+                Iterator[dict[str, Any]],
+                pipe.responder_stream(
+                    pergunta, historico, midia=midia, ignorar_cache=True  # type: ignore[call-arg]
+                ),
+            )
         return cast(Iterator[dict[str, Any]], pipe.responder_stream(pergunta, historico, midia=midia))
 
     def buscar(
