@@ -111,9 +111,9 @@ services:
       EPIDEMAI_CONSULTA_AUTO_CONFIRMAR: ${EPIDEMAI_CONSULTA_AUTO_CONFIRMAR:-false}
       EPIDEMAI_PLANEJADOR_MODO: ${EPIDEMAI_PLANEJADOR_MODO:-llm}
       EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML: ${EPIDEMAI_PLANEJADOR_ENCODER_OPENVINO_XML:-/srv/data/models/gliner2-ov-int8/gliner2_encoder_int8.xml}
-      EPIDEMAI_NLU_CHECKPOINT: ${EPIDEMAI_NLU_CHECKPOINT:-/srv/data/models/nlu-caminho-b-v6/melhor_fp16.pt}
-      EPIDEMAI_NLU_OPENVINO_XML: ${EPIDEMAI_NLU_OPENVINO_XML:-/srv/data/models/nlu-caminho-b-v6/openvino_int8/norberto_encoder_int8.xml}
-      EPIDEMAI_NLU_CONFIG: ${EPIDEMAI_NLU_CONFIG:-/srv/data/models/nlu-caminho-b-v6/config_treino.json}
+      EPIDEMAI_NLU_CHECKPOINT: ${EPIDEMAI_NLU_CHECKPOINT:-/srv/data/models/nlu-caminho-b-v8/melhor_fp16.pt}
+      EPIDEMAI_NLU_OPENVINO_XML: ${EPIDEMAI_NLU_OPENVINO_XML:-/srv/data/models/nlu-caminho-b-v8/openvino_int8/norberto_encoder_int8.xml}
+      EPIDEMAI_NLU_CONFIG: ${EPIDEMAI_NLU_CONFIG:-/srv/data/models/nlu-caminho-b-v8/config_treino.json}
       EPIDEMAI_NLU_SHA256: ${EPIDEMAI_NLU_SHA256:-}
       EPIDEMAI_NLU_BASE: ${EPIDEMAI_NLU_BASE:-Itau-Unibanco/NorBERTo-base}
       EPIDEMAI_NLU_REVISAO: ${EPIDEMAI_NLU_REVISAO:-db73446f89c96044863ea05a39f680524b84bccb}

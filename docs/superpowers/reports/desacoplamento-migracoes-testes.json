@@ -34,6 +34,12 @@
       "reviewed_tradeoffs": "Usuário autorizou explicitamente remover o acoplamento/injeção global de SRAG de INSTRUCOES e INSTRUCOES_CONCISA, substituindo-o por diretrizes agnósticas a agravo alinhadas às normas clínicas OMS/CFM."
     },
     {
+      "path": "tests/test_imports_publicos.py",
+      "original_sha256": "8a05e0cbf72677ab63347fcedfef699b02075f2c2145ad2de41c70186986ee70",
+      "approved_sha256": "2bf107e82722b3b7bf60ed2655ac2c6a0b6210ae69e8a1c3bb1ef161069de613",
+      "reviewed_tradeoffs": "Asserts de importação migrados dos shims de raiz removidos (epidemai.{config,context,guard,llm_client,pipeline,retrieval,api}) para os módulos canônicos em epidemai.{core,rag,http}, mantendo a verificação de lazy export e isolamento de rede."
+    },
+    {
       "path": "tests/test_agregacao_selos_analiticos.py",
       "deleted": true,
       "original_sha256": "d96f3ef8d45a323537d3ab4af03c355b8e24b0e964896d47632b727c2ef30ae1",

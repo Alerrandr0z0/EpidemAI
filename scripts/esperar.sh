@@ -31,7 +31,7 @@ done
 
 printf " NÃO ficou pronto em %ss\n" "$limite"
 # Dica específica: o log é o que diz se travou carregando modelo ou morreu.
-[ -f /tmp/epidemai-llm.log ] && { [ "$rotulo" = "gwenedeg" ] || [ "$rotulo" = "llama-server" ] || [ "$rotulo" = "LiteRT-LM" ]; } \
+[ -f /tmp/epidemai-llm.log ] && { [ "$rotulo" = "gwenedeg" ] || [ "$rotulo" = "llama-server" ]; } \
   && printf "  último do log: %s\n" "$(tail -1 /tmp/epidemai-llm.log)"
 [ -f /tmp/epidemai.log ] && [ "$rotulo" = "EpidemAI" ] \
   && printf "  último do log: %s\n" "$(tail -1 /tmp/epidemai.log)"

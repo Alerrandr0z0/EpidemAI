@@ -37,8 +37,8 @@ sys.path.insert(0, str(RAIZ / "src"))
 # tests/test_telemetria.py.
 os.environ["EPIDEMAI_LOG_METADADOS"] = "off"
 
-from epidemai.config import Settings  # noqa: E402
-from epidemai.retrieval import Retriever, SearchHit  # noqa: E402
+from epidemai.core.config import Settings  # noqa: E402
+from epidemai.rag.recuperacao.retriever import Retriever, SearchHit  # noqa: E402
 
 # Colunas da tabela `chunks` que o Retriever lê. O esquema real está em
 # indexar.py:327; aqui basta o que o SELECT de `_corpus()` e `_eh_backmatter`

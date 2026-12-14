@@ -14,6 +14,7 @@ CAMINHOS_MIGRAVEIS = frozenset({
     "tests/test_api_analitico.py",
     "tests/test_context.py",
     "tests/test_guard.py",
+    "tests/test_imports_publicos.py",
     "tests/test_integracao_nlu.py",
     "tests/test_pipeline.py",
 })

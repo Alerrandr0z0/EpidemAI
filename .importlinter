@@ -36,7 +36,6 @@ forbidden_modules =
     torch
     transformers
     sentence_transformers
-    litert_lm
     epidemai.nlu
     epidemai.rag
     epidemai.consultas
@@ -90,4 +89,3 @@ forbidden_modules =
     fastapi
     starlette
     epidemai.http
-    epidemai.api

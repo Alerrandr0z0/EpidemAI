@@ -29,7 +29,7 @@ dependencies = [
 [project.optional-dependencies]
 # cross-encoder roda em CPU ao lado do LLM; medido em 620 ms para 20 pares.
 # O extra `rerank` foi REMOVIDO em 2026-10-19: `sentence-transformers` já é
-# dependência obrigatória de produção (retrieval.py importa o CrossEncoder
+# dependência obrigatória de produção (reranker.py importa o CrossEncoder
 # no caminho de toda pergunta), então um extra "opcional" para ela era
 # documentação enganosa — ninguém em `grep` instala esse extra.
 openvino = ["openvino>=2024.0"]
@@ -89,10 +89,6 @@ disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
 module = [
-    "epidemai.guard",
-    "epidemai.context",
-    "epidemai.config",
-    "epidemai.telemetria",
     "epidemai.core.config",
     "epidemai.core.telemetria",
     "epidemai.core.contratos",
@@ -101,7 +97,6 @@ module = [
     "epidemai.nlu.contratos",
     "epidemai.rag.contratos",
     "epidemai.rag.contrato_indice",
-    "epidemai.rag.recuperacao.compat",
     "epidemai.rag.recuperacao.reranker",
     "epidemai.rag.geracao.guard",
     "epidemai.rag.geracao.contexto",
@@ -119,6 +114,7 @@ disallow_untyped_defs = true
 [project.scripts]
 # `epidemai-serve` é atalho para `uvicorn epidemai.http.api:app`
 epidemai-serve = "epidemai.http.api:servir"
+epidemai-indexar = "epidemai.rag.indexacao.indexar:main"
 
 [build-system]
 requires = ["hatchling"]

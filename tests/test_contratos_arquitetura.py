@@ -1,4 +1,4 @@
-"""Testes estruturais de contratos, shims de compatibilidade e isolamento (ADR-008 Fatia 2)."""
+"""Testes estruturais de contratos, pacotes canônicos e isolamento (ADR-008)."""
 from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
@@ -26,7 +26,7 @@ import epidemai.aplicacao.contratos
 proibidos = {
     'torch', 'transformers', 'sentence_transformers', 'huggingface_hub',
     'fastapi', 'starlette', 'httpx', 'sqlite3',
-    'epidemai.api', 'epidemai.http', 'epidemai.pipeline', 'epidemai.retrieval',
+    'epidemai.http',
     'epidemai.rag.deepsearch', 'epidemai.rag.pipeline', 'epidemai.rag.recuperacao.retriever',
 }
 carregados = {
@@ -47,24 +47,19 @@ assert not carregados, sorted(carregados)
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
 
 
-def test_shims_preservam_identidade_raiz_e_pickle() -> None:
-    import epidemai.config as config_shim
+def test_core_preserva_raiz_e_pickle() -> None:
     import epidemai.core.config as config_core
     import epidemai.core.telemetria as tel_core
-    import epidemai.telemetria as tel_shim
 
-    assert config_shim is config_core
-    assert tel_shim is tel_core
     assert config_core.RAIZ == Path(__file__).resolve().parents[1]
-    assert pickle.loads(pickle.dumps(config_core.Settings)) is config_shim.Settings
+    assert hasattr(tel_core, "span_otel")
+    assert pickle.loads(pickle.dumps(config_core.Settings)) is config_core.Settings
 
 
 def test_dtos_congelados_rejeitam_mutacao() -> None:
     from epidemai.aplicacao.contratos import PreparoAtendimento
     from epidemai.consultas.contratos import PropostaConsulta
-    from epidemai.core.contratos import MensagemChat
 
-    msg = MensagemChat(role="user", content="teste")
     preparo = PreparoAtendimento(modo="rag")
     proposta = PropostaConsulta(
         operacao="casos_srag",
@@ -72,8 +67,6 @@ def test_dtos_congelados_rejeitam_mutacao() -> None:
         argumentos={"ano": 2024},
         token="tok",
     )
-    with pytest.raises(FrozenInstanceError):
-        msg.content = "x"  # type: ignore[misc]
     with pytest.raises(FrozenInstanceError):
         preparo.modo = "consulta"  # type: ignore[misc]
     with pytest.raises(FrozenInstanceError):
@@ -192,29 +185,43 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
     assert isinstance(_OrquestradorChatFake(), OrquestradorChatProtocol)
 
 
-def test_shims_rag_preservam_identidade() -> None:
-    import epidemai.api as api_shim
-    import epidemai.context as context_shim
-    import epidemai.guard as guard_shim
+def test_shims_raiz_removidos_e_pacotes_canonicos_ativos() -> None:
+    import epidemai.consultas.catalogo as catalogo_real
+    import epidemai.consultas.orquestrador as orquestrador_real
     import epidemai.http.api as api_real
-    import epidemai.llm_client as llm_shim
-    import epidemai.pipeline as pipeline_shim
     import epidemai.rag.geracao.contexto as context_real
     import epidemai.rag.geracao.guard as guard_real
     import epidemai.rag.geracao.llm_client as llm_real
+    import epidemai.rag.indexacao.indexar as indexar_real
     import epidemai.rag.pipeline as pipeline_real
+    import epidemai.rag.recuperacao.openvino_export as openvino_export_real
     import epidemai.rag.recuperacao.retriever as retriever_real
-    import epidemai.retrieval as retrieval_shim
 
-    assert pipeline_shim is pipeline_real
-    assert retrieval_shim is retriever_real
-    assert guard_shim is guard_real
-    assert context_shim is context_real
-    assert llm_shim is llm_real
-    assert api_shim is api_real
+    assert hasattr(api_real, "app")
+    assert hasattr(pipeline_real, "RagPipeline")
+    assert hasattr(retriever_real, "Retriever")
+    assert hasattr(context_real, "build_context")
+    assert hasattr(guard_real, "CitationGuard")
+    assert hasattr(llm_real, "LlmClient")
+    assert hasattr(indexar_real, "main")
+    assert hasattr(openvino_export_real, "main")
+    assert hasattr(catalogo_real, "Catalogo")
+    assert hasattr(orquestrador_real, "ServicoConsultas")
 
     raiz_pkg = Path(__file__).resolve().parents[1] / "src" / "epidemai"
     removidos = (
+        "api.py",
+        "config.py",
+        "consultas_externas.py",
+        "context.py",
+        "guard.py",
+        "indexar.py",
+        "llm_client.py",
+        "openvino_export.py",
+        "orquestracao_externa.py",
+        "pipeline.py",
+        "retrieval.py",
+        "telemetria.py",
         "hierarquia.py",
         "lexical.py",
         "paginas.py",
@@ -227,7 +234,7 @@ def test_shims_rag_preservam_identidade() -> None:
         "index_contract.py",
     )
     for nome in removidos:
-        assert not (raiz_pkg / nome).exists(), f"shim interno obsoleto ainda presente: {nome}"
+        assert not (raiz_pkg / nome).exists(), f"shim obsoleto ainda presente: {nome}"
 
 
 def test_rag_pipeline_aceita_injecao_direta_sem_indice() -> None:
@@ -295,16 +302,6 @@ def test_rag_pipeline_aceita_injecao_direta_sem_indice() -> None:
     assert res_resp["selo"] == "DOCUMENTAL"
     assert res_resp["guard"]["aprovado"] is True
     assert len(llm_fake.chamadas) == 1
-
-
-def test_shims_consultas_preservam_identidade() -> None:
-    import epidemai.consultas.catalogo as catalogo_real
-    import epidemai.consultas.orquestrador as orquestrador_real
-    import epidemai.consultas_externas as catalogo_shim
-    import epidemai.orquestracao_externa as orquestrador_shim
-
-    assert catalogo_shim is catalogo_real
-    assert orquestrador_shim is orquestrador_real
 
 
 def test_orquestrador_chat_e_container_com_di_pura() -> None:

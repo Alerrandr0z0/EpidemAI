@@ -8,12 +8,11 @@ Separação de responsabilidades (revista em 2026-10-15):
                      /perguntar, não por import.
   Consumidores ...... falam com o EpidemAI via HTTP/REST, sem importar o pacote.
 
-O LLM (gemma-4-E2B via LiteRT-LM) NÃO é responsabilidade desta lib. O
+O servidor LLM (gwenedeg/llama-server) NÃO é responsabilidade desta lib. O
 serviço fala com ele em :8081 por HTTP. Aqui só entra texto já recuperado.
 
 Rodar o serviço:
     python -m uvicorn epidemai.http.api:app --port 8002
-    # ou pelo alias público compatível: python -m uvicorn epidemai.api:app --port 8002
 """
 
 __version__ = "0.2.0"
@@ -36,11 +35,7 @@ _EXPORTS = {
 
 
 def __getattr__(name: str):
-    """Resolve exports sem inicializar o RAG ao importar o pacote.
-
-    A factory deve ser importada de ``epidemai.pipeline``; no pacote,
-    ``pipeline`` designa somente o submódulo, sem sombra por reexport.
-    """
+    """Resolve exports canônicos sem inicializar o RAG ao importar o pacote."""
     module_name = _EXPORTS.get(name)
     if module_name is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

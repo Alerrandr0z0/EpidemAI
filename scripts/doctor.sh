@@ -69,8 +69,6 @@ npy=$(ls data/cache/emb_*.npy 2>/dev/null | wc -l)
 # 5. modelos OpenVINO INT8 locais
 if [ -f data/models/colibri-32k-ov-int8/openvino_model_int8.xml ]; then
   verde "embedding OpenVINO INT8 (colibri-32k-ov-int8)"
-elif [ -f data/models/bekko-ov-trim64k-int8/bekko_int8.xml ]; then
-  verde "embedding OpenVINO INT8 (bekko-ov-trim64k-int8)"
 else
   aviso "embedding OpenVINO INT8 ausente (fallback PyTorch)"
 fi
@@ -80,12 +78,10 @@ fi
 [ -f data/models/gliner2-ov-int8/gliner2_encoder_int8.xml ] \
   && verde "planejador OpenVINO INT8 (gliner2-ov-int8)" \
   || aviso "planejador GLiNER2 OpenVINO INT8 ausente"
-if [ -f data/models/nlu-caminho-b-v7/openvino_int8/norberto_encoder_int8.xml ]; then
-  verde "NLU OpenVINO INT8 (nlu-caminho-b-v7)"
-elif [ -f data/models/nlu-caminho-b-v6/openvino_int8/norberto_encoder_int8.xml ]; then
-  verde "NLU OpenVINO INT8 (nlu-caminho-b-v6)"
+if [ -f data/models/nlu-caminho-b-v8/openvino_int8/norberto_encoder_int8.xml ]; then
+  verde "NLU OpenVINO INT8 (nlu-caminho-b-v8)"
 else
-  aviso "NLU OpenVINO INT8 v6/v7 ausente"
+  aviso "NLU OpenVINO INT8 (nlu-caminho-b-v8) ausente"
 fi
 
 # 6. LLM (gwenedeg --repack padrão + llama-server fallback + GGUF Qwen3.5-0.8B)

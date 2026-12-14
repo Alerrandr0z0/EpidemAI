@@ -1,7 +1,7 @@
 ﻿# EpidemAI — serviço de RAG para vigilância epidemiológica
 #
 # Cadeia (quatro processos, nenhum acoplamento de código entre os repos):
-#   LiteRT-LM  :8081  modelo local (gemma-4-E2B)
+#   LLM        :8081  servidor local (gwenedeg/llama-server com Qwen3.5-0.8B)
 #   EpidemAI   :8002  este repo. Recupera, monta contexto, chama o LLM,
 #                     roda o guard. É o dono da resposta.
 #   SRAGBack   :8001  expõe POST /api/chat como proxy do EpidemAI
@@ -49,7 +49,7 @@ export EPIDEMAI_CACHE  := $(CACHE)
 
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-llama llm-parar \
         indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
-        benchmark doctor instalar limpar-cache limpar-legado status dev-chat \
+        benchmark doctor instalar limpar-cache limpar-legado status \
         test-fast test-all build lint format-check type-check audit arquitetura complexidade profile-memory export-openvino \
         verificar-testes
 
@@ -70,7 +70,7 @@ reiniciar: parar  ## derruba e sobe de novo
 	@$(MAKE) --no-print-directory subir
 
 status:  ## mostra o que está no ar agora
-	@for p in "8081 llama-server" "8002 EpidemAI"; do \
+	@for p in "8081 LLM" "8002 EpidemAI"; do \
 	  set -- $$p; \
 	  if ss -lnt 2>/dev/null | grep -q ":$$1 "; then echo "  ok     :$$1 $$2"; \
 	  else echo "  fora   :$$1 $$2"; fi; \
@@ -88,7 +88,7 @@ serve:  ## sobe a API do RAG (:8002) e espera o /health
 	fi
 
 serve-parar:  ## derruba a API do RAG
-	@pids=$$(pgrep -f "uvicorn epidema[i]\.(http\.)?api:app" 2>/dev/null); \
+	@pids=$$(pgrep -f "uvicorn epidema[i]\.http\.api:app" 2>/dev/null); \
 	for p in $$pids; do kill $$p 2>/dev/null; done; \
 	for p in $$pids; do \
 	  for i in $$(seq 1 20); do kill -0 $$p 2>/dev/null || break; sleep 0.5; done; \
@@ -134,7 +134,7 @@ llm-llama:  ## sobe explicitamente o fallback estável llama-server (:8081)
 	@$(MAKE) --no-print-directory llm LLM_ENGINE=llama
 
 llm-parar:  ## derruba o servidor do LLM
-	@pids=$$(pgrep -f "gwenede[g] serve.*8081" 2>/dev/null; pgrep -f "llama-serve[r].*8081" 2>/dev/null; pgrep -f "litert-[l]m" 2>/dev/null; pgrep -f "wrapper_[l]itert" 2>/dev/null); \
+	@pids=$$(pgrep -f "gwenede[g] serve.*8081" 2>/dev/null; pgrep -f "llama-serve[r].*8081" 2>/dev/null); \
 	for p in $$pids; do kill $$p 2>/dev/null; done; \
 	for p in $$pids; do \
 	  for i in $$(seq 1 40); do kill -0 $$p 2>/dev/null || break; sleep 0.5; done; \
@@ -184,13 +184,11 @@ format-check:  ## verifica formatação no escopo incremental documentado
 
 type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	@uv run --locked --all-extras mypy --follow-imports=skip --ignore-missing-imports \
-	  src/epidemai/config.py src/epidemai/guard.py src/epidemai/context.py \
-	  src/epidemai/telemetria.py \
 	  src/epidemai/core/config.py src/epidemai/core/telemetria.py \
 	  src/epidemai/core/contratos.py src/epidemai/core/texto.py src/epidemai/core/vocab_trim.py src/epidemai/nlu/contratos.py \
 	  src/epidemai/rag/contratos.py src/epidemai/consultas/contratos.py \
 	  src/epidemai/aplicacao/contratos.py \
-	  src/epidemai/rag/contrato_indice.py src/epidemai/rag/recuperacao/compat.py \
+	  src/epidemai/rag/contrato_indice.py \
 	  src/epidemai/rag/recuperacao/reranker.py src/epidemai/rag/geracao/guard.py \
 	  src/epidemai/rag/geracao/contexto.py \
 	  src/epidemai/consultas/catalogo.py src/epidemai/consultas/fabrica.py src/epidemai/consultas/orquestrador.py \
