@@ -32,6 +32,7 @@ from .geracao.contexto import (
     INSTRUCOES,
     INSTRUCOES_ANCORA,
     INSTRUCOES_CONCISA,
+    INSTRUCOES_QUOTE_BEFORE_ANSWER,
     ORCAMENTO_CARACTERES,
     SEM_RESPOSTA,
     build_context,
@@ -235,6 +236,8 @@ class RagPipeline:
             ordem=ordem,
             max_blocos=max_blocos,
             adaptive_k_gap=adaptive_k,
+            pergunta=pergunta,
+            comprimir_extrativo=bool(getattr(self.cfg, "contexto_compressao_extrativa", False)),
         )
         if trace is not None:
             trace.contexto = [b.chunk_id for b in blocos]
@@ -253,6 +256,8 @@ class RagPipeline:
             if getattr(self.cfg, "llm_prompt_conciso", False)
             else INSTRUCOES
         )
+        if getattr(self.cfg, "llm_quote_before_answer", False):
+            base = base + INSTRUCOES_QUOTE_BEFORE_ANSWER
         if self.cfg.expansao_consultas and consulta_ancora(pergunta):
             return base + INSTRUCOES_ANCORA
         return base

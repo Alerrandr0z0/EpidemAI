@@ -350,6 +350,9 @@ class Settings:
         "EPIDEMAI_COERENCIA_AGRAVO_PENALIDADE_CONVEXO", 0.25
     )
     expandir_vizinhos: bool = _bool("EPIDEMAI_EXPANDIR_VIZINHOS", True)
+    contexto_compressao_extrativa: bool = _bool("EPIDEMAI_CONTEXTO_COMPRESSAO", True)
+    llm_quote_before_answer: bool = _bool("EPIDEMAI_LLM_QUOTE_BEFORE_ANSWER", False)
+    llm_grammar_gbnf: bool = _bool("EPIDEMAI_LLM_GRAMMAR_GBNF", False)
     adaptive_k_gap: float | None = field(
         default_factory=lambda: _float_ou_none_default("EPIDEMAI_ADAPTIVE_K_GAP", 6.0)
     )

@@ -88,10 +88,39 @@ _RE_NUMERAIS_EXTENSO = re.compile(
     re.IGNORECASE,
 )
 _RE_CID10 = re.compile(r"\b[A-Z]\d{2}(?:\.\d{1,2})?\b")
+_ENTIDADES_CLINICAS_CRITICAS = (
+    "intravenosa",
+    "endovenosa",
+    "intramuscular",
+    "subcutânea",
+    "subcutanea",
+    "intradérmica",
+    "intradermica",
+    "inalatória",
+    "inalatoria",
+    "oseltamivir",
+    "penicilina",
+    "doxiciclina",
+    "rifampicina",
+    "ceftriaxona",
+    "ampicilina",
+    "azitromicina",
+    "cloroquina",
+    "primaquina",
+    "anfotericina",
+    "ivermectina",
+    "ácido acetilsalicílico",
+    "acido acetilsalicilico",
+    "aspirina",
+)
+_RE_ENTIDADE_CLINICA = re.compile(
+    r"\b(" + "|".join(re.escape(e) for e in _ENTIDADES_CLINICAS_CRITICAS) + r")\b",
+    re.IGNORECASE,
+)
 
 
 class CitationGuard:
-    """Números da resposta precisam existir no contexto recuperado."""
+    """Números, códigos CID-10 e entidades clínicas críticas precisam existir no contexto."""
 
     def __init__(self, contexto: str):
         self.contexto = contexto or ""
@@ -101,6 +130,7 @@ class CitationGuard:
         for ext in _RE_NUMERAIS_EXTENSO.findall(ctx_sem_ref):
             self.contexto_numeros.add(_NUMERAIS_EXTENSO[ext.lower()])
         self.contexto_cid10 = set(_RE_CID10.findall(ctx_sem_ref))
+        self.contexto_clinico = {e.lower() for e in _RE_ENTIDADE_CLINICA.findall(ctx_sem_ref)}
 
     def _tem_lastro(self, n: str) -> bool:
         return n in self.contexto_numeros or _canon_numero(n) in self.contexto_numeros
@@ -121,6 +151,10 @@ class CitationGuard:
         for cid in _RE_CID10.findall(resp_sem_ref):
             if cid not in self.contexto_cid10 and cid not in sem_lastro:
                 sem_lastro.append(cid)
+        for ent in _RE_ENTIDADE_CLINICA.findall(resp_sem_ref):
+            ent_l = ent.lower()
+            if ent_l not in self.contexto_clinico and ent_l not in sem_lastro:
+                sem_lastro.append(ent_l)
         if not sem_lastro:
             return GuardVerdict(aprovado=True)
         return GuardVerdict(

@@ -113,6 +113,38 @@ def _fechar_na_frase(texto: str, limite: int) -> str:
 
 
 
+_RE_SENTENCA = re.compile(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9\-])")
+_RE_TOKEN_EXT = re.compile(r"\w{3,}", re.UNICODE)
+
+
+def comprimir_trecho_extrativo(
+    corpo: str,
+    pergunta: str,
+    *,
+    max_sentencas: int = 5,
+    min_chars: int = 600,
+) -> str:
+    """Seleciona sentenças mais relevantes para a pergunta em chunks longos de prosa (< 2 ms)."""
+    txt = (corpo or "").strip()
+    if not txt or len(txt) <= min_chars or "|" in txt or not (pergunta or "").strip():
+        return txt
+    sents = [s.strip() for s in _RE_SENTENCA.split(txt) if s.strip()]
+    if len(sents) <= max_sentencas:
+        return txt
+    q_toks = {t.lower() for t in _RE_TOKEN_EXT.findall(pergunta)}
+    if not q_toks:
+        return txt
+    scored = []
+    for idx, s in enumerate(sents):
+        if idx == 0:
+            continue
+        s_toks = {t.lower() for t in _RE_TOKEN_EXT.findall(s)}
+        scored.append((len(q_toks & s_toks), -idx, idx))
+    scored.sort(reverse=True)
+    escolhidos = sorted([0] + [idx for _, _, idx in scored[: max(1, max_sentencas - 1)]])
+    return " ".join(sents[i] for i in escolhidos)
+
+
 def build_context(hits: list[SearchHit],
                   limite_caracteres: int = ORCAMENTO_CARACTERES,
                   teto_caracteres: int | None = TETO_CARACTERES,
@@ -121,6 +153,8 @@ def build_context(hits: list[SearchHit],
                   min_sobra_residual: int = MIN_SOBRA_RESIDUAL,
                   max_blocos: int | None = None,
                   adaptive_k_gap: float | None = None,
+                  pergunta: str | None = None,
+                  comprimir_extrativo: bool = False,
                   ) -> tuple[str, list[ContextBlock]]:
     """Monta o bloco de contexto e devolve também os blocos individuais,
     para o backend poder exibir as fontes ao usuário.
@@ -187,6 +221,8 @@ def build_context(hits: list[SearchHit],
         # Contextual Retrieval; aqui repetimos a citação como cabeçalho para
         # o modelo conseguir citar e o usuário conseguir auditar
         corpo = h.corpo.strip()
+        if comprimir_extrativo and pergunta:
+            corpo = comprimir_trecho_extrativo(corpo, pergunta)
         # Numeração pela POSIÇÃO no contexto, não pelo índice em `hits`.
         # Se um hit do meio cai abaixo de SCORE_MINIMO, o índice deixaria um
         # buraco: o contexto teria [Fonte 1],[Fonte 3],... enquanto a lista
@@ -232,6 +268,8 @@ def build_context(hits: list[SearchHit],
             if espaco < MIN_TRECHO_RESIDUAL:
                 continue
             corpo = h.corpo.strip()
+            if comprimir_extrativo and pergunta:
+                corpo = comprimir_trecho_extrativo(corpo, pergunta)
             if teto_caracteres:
                 corpo = corpo[:max(0, teto_caracteres - len(prefixo))].rstrip()
             trecho = _fechar_na_frase(corpo, espaco)
@@ -286,6 +324,18 @@ def sanitizar_saida_latex(texto: str) -> str:
     t = re.sub(r"\$([^\$]+)\$", r"\1", t)
     t = t.replace("\\", "")
     return t
+
+INSTRUCOES_QUOTE_BEFORE_ANSWER = (
+    "\n- Ancoragem literal (Quote-Before-Answer): inicie citando um trecho curto "
+    "literal do contexto no formato `Evidência: \"...\" [Fonte N]` e, em seguida, "
+    "escreva `Resposta:` com a síntese objetiva."
+)
+
+GRAMATICA_QUOTE_BEFORE_ANSWER = (
+    'root ::= "Evidência: \\"" quote "\\" [Fonte " [1-9] "]\\n\\nResposta: " answer\n'
+    'quote ::= [^"\\n]{10,240}\n'
+    'answer ::= [^\\x00]{10,1800}\n'
+)
 
 INSTRUCOES_CONCISA = """Você é um assistente técnico de apoio à vigilância em saúde e epidemiologia do Brasil (SUS).
 Responda SEMPRE em português do Brasil, usando EXCLUSIVAMENTE os trechos fornecidos.

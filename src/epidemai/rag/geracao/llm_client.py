@@ -240,6 +240,12 @@ class LlmClient:
             payload["chat_template_kwargs"] = {
                 "enable_thinking": bool(self.cfg.llm_enable_thinking)
             }
+        if getattr(self.cfg, "llm_grammar_gbnf", False) and getattr(
+            self.cfg, "llm_quote_before_answer", False
+        ):
+            from .contexto import GRAMATICA_QUOTE_BEFORE_ANSWER
+
+            payload["grammar"] = GRAMATICA_QUOTE_BEFORE_ANSWER
         with httpx.stream(
             "POST", f"{self.cfg.llm_url}/chat/completions",
             json=payload,
