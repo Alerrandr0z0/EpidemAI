@@ -58,7 +58,7 @@ def test_regressao_acuracia_21_casos_com_pool_20():
     from epidemai.pipeline import RagPipeline
     from epidemai.retrieval import RetrievalTrace
 
-    cfg = Settings(index_db=Path("data/epidemai.db"), hippo_enabled=False)
+    cfg = Settings(index_db=Path("data/epidemai.db"))
     assert cfg.top_k_pool == 20
     assert cfg.rerank_batch == 20
 
@@ -107,7 +107,7 @@ def test_pool_hibrido_preserva_casos_individuais_do_controle():
     import pytest
     from epidemai.pipeline import RagPipeline
 
-    cfg = Settings(index_db=Path("data/epidemai.db"), hippo_enabled=False,
+    cfg = Settings(index_db=Path("data/epidemai.db"),
                    rerank_engine="openvino")
     if not (cfg.openvino_model_dir / "openvino_model_int8.xml").is_file():
         pytest.skip("modelo OpenVINO INT8 indisponível")

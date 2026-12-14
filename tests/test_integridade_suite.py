@@ -58,6 +58,7 @@ CAMINHOS_LEGADO_DESCARTADOS = frozenset({
     "tests/test_treinar_cli.py",
     "tests/test_treino_debertinha.py",
     "tests/test_vocabulario.py",
+    "tests/test_hippo.py",
 })
 
 

@@ -221,7 +221,6 @@ def test_shims_rag_preservam_identidade() -> None:
         "wrapper_litert.py",
         "compat.py",
         "reranker.py",
-        "hippo.py",
         "recusa.py",
         "openvino_reranker.py",
         "deepsearch.py",

@@ -87,7 +87,6 @@ class RetrievalTrace:
 
     bm25: list[int] = field(default_factory=list)
     denso: list[int] = field(default_factory=list)
-    hippo: list[int] = field(default_factory=list)
     fundido: list[int] = field(default_factory=list)
     filtrado: list[int] = field(default_factory=list)
     pool_rerank: list[int] = field(default_factory=list)
@@ -538,16 +537,6 @@ class Retriever:
                         show_progress_bar=False)
         return self.reranker_status()
 
-    def _hippo(self):
-        bundle = getattr(self, "_hippo_bundle", None)
-        if bundle is None:
-            from .hippo import construir_grafo, carregar_lexico
-            corpus = list(self.db.execute("SELECT id, corpo FROM chunks ORDER BY id"))
-            lex = carregar_lexico()
-            W, ents, chunk_ent = construir_grafo(corpus, lex)
-            bundle = self._hippo_bundle = (W, ents, chunk_ent, lex)
-        return bundle
-
     def warmup_embeddings(self) -> None:
         """Carrega embeddings e compila o modelo OpenVINO no boot."""
         if self._V is None:
@@ -772,33 +761,6 @@ class Retriever:
                 ordem = ordem_filtrada
         return ordem
 
-    def _fundir_hippo(
-        self,
-        pergunta: str,
-        score: dict[int, float],
-        origens: dict[int, list[str]],
-        trace: RetrievalTrace | None,
-    ) -> None:
-        """Executa expansão HippoRAG via PageRank personalizado quando habilitada."""
-        if not getattr(self.cfg, "hippo_enabled", False):
-            return
-        from .hippo import sementes_da_pergunta, difundir_pagerank, ranquear_chunks
-
-        W, ents, chunk_ent, lex = self._hippo()
-        sem_nomes = sementes_da_pergunta(pergunta, ents, lex)
-        if not sem_nomes:
-            return
-        sem_idx = {ents[k]: w for k, w in sem_nomes.items() if k in ents}
-        p = difundir_pagerank(sem_idx, W)
-        hippo = ranquear_chunks(
-            p, chunk_ent, excluir=set(score), top_k=self.cfg.hippo_top_k
-        )
-        for pos, (cid, _) in enumerate(hippo, start=1):
-            score[cid] = 1.0 / (self.cfg.rrf_k + pos)
-            origens[cid] = ["hippo"]
-        if trace is not None:
-            trace.hippo = [cid for cid, _ in hippo]
-
     _TERMOS_GENERICOS_CAP = frozenset({
         "saude", "vigilancia", "sindrome", "aguda", "grave", "doenca", "doencas",
         "febre", "virus", "outros", "sazonal", "acidental", "humana", "humano",
@@ -973,11 +935,6 @@ class Retriever:
                 orgs.append("bm25")
             origens[cid] = orgs or ["convexo"]
 
-        inicio_hippo = time.perf_counter()
-        self._fundir_hippo(pergunta, score, origens, trace)
-        if trace is not None:
-            trace.tempos_ms["hippo"] = (time.perf_counter() - inicio_hippo) * 1000
-
         ordem = sorted(score, key=score.get, reverse=True)
         if trace is not None:
             trace.fundido = list(ordem)
@@ -1005,7 +962,7 @@ class Retriever:
         topico: str | None,
         trace: RetrievalTrace | None,
     ) -> tuple[list[int], dict[int, float], dict[int, list[str]]]:
-        """Funde BM25 + denso (+ HippoRAG opcional) por RRF e filtra o pool para rerank."""
+        """Funde BM25 + denso por RRF e filtra o pool para rerank."""
         # Fusão por RANQUE (Cormack 2009): não precisa calibrar escala
         # entre BM25 (ilimitado) e cosseno. k=60 é o default medido como
         # near-optimal; pesos afinados vencem em 20/20 indexações (arXiv
@@ -1021,11 +978,6 @@ class Retriever:
             for pos, cid in enumerate(lista, start=1):
                 score[cid] = score.get(cid, 0.0) + 1.0 / (self.cfg.rrf_k + pos)
                 origens.setdefault(cid, []).append(nome)
-
-        inicio_hippo = time.perf_counter()
-        self._fundir_hippo(pergunta, score, origens, trace)
-        if trace is not None:
-            trace.tempos_ms["hippo"] = (time.perf_counter() - inicio_hippo) * 1000
 
         # O prefixo RRF limita candidatos, mas não deve descartar os
         # melhores resultados lexicais que sobreviveram aos filtros:

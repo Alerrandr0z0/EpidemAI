@@ -390,7 +390,7 @@ def test_validacao_end_to_end_openvino_retencao_acuracia():
     if not (model_dir / "openvino_model_int8.xml").is_file() and not (model_dir / "openvino_model.xml").is_file():
         pytest.skip("modelo OpenVINO ainda não exportado")
 
-    cfg = Settings(index_db=Path("data/epidemai.db"), hippo_enabled=False, rerank_engine="openvino")
+    cfg = Settings(index_db=Path("data/epidemai.db"), rerank_engine="openvino")
     pipeline = RagPipeline(cfg, carregar_modelo=False)
     retriever = pipeline._retriever
     retriever.carregar_embeddings()

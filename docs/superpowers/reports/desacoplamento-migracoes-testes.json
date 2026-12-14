@@ -272,6 +272,12 @@
       "deleted": true,
       "original_sha256": "dc87b51787c12e40ee712fd14ace2a4b1bd5983679a0f7e475087fec9767218f",
       "reviewed_tradeoffs": "Suíte exclusiva do legado experimental v1-v5/DeBERTinha/Bi-Encoder desconectado do pipeline ativo K5/NorBERTo."
+    },
+    {
+      "path": "tests/test_hippo.py",
+      "deleted": true,
+      "original_sha256": "477a9c5c1f562b23ca00f4c1e7a54e87c686c4a8d4acf61cb052f75540527612",
+      "reviewed_tradeoffs": "Usuário autorizou explicitamente remover o HippoRAG (desabilitado e sem ganho sobre Colibri + BM25S + topk_minmax) e sua suíte exclusiva."
     }
   ]
 }
