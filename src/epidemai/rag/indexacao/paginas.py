@@ -77,9 +77,6 @@ def paginar(db: sqlite3.Connection, fontes: dict[str, tuple[Path, Path]]) -> dic
             resumo[nome] = -1
             continue
         paginas_texto, impressas = paginas_do_pdf(pdf)
-        if not impressas:
-            resumo[nome] = -1
-            continue
 
         # âncora: o sumário declara a página impressa de cada capítulo.
         # Só entram âncoras cujo nome aparece UMA vez no PDF — assim a
@@ -97,10 +94,17 @@ def paginar(db: sqlite3.Connection, fontes: dict[str, tuple[Path, Path]]) -> dic
         n = 0
         for cid, corpo in db.execute(
                 "SELECT id, corpo FROM chunks WHERE guide=?", (nome,)):
-            s = norm(corpo)[:120]
-            if not s:
+            corpo_n = norm(corpo)
+            if not corpo_n:
                 continue
-            idx = next((i for i, txt in enumerate(paginas_texto, 1) if s in txt), None)
+            ancoras = [corpo_n[:100]]
+            if len(corpo_n) >= 140:
+                ancoras.append(corpo_n[40:140])
+                ancoras.append(corpo_n[-120:-20])
+            idx = next(
+                (i for anc in ancoras for i, txt in enumerate(paginas_texto, 1) if anc in txt),
+                None,
+            )
             if idx is None:
                 continue
             db.execute("UPDATE chunks SET pagina=? WHERE id=?",
@@ -111,12 +115,24 @@ def paginar(db: sqlite3.Connection, fontes: dict[str, tuple[Path, Path]]) -> dic
     return resumo
 
 
+_RE_TOC_PONTOS = re.compile(
+    r"^\|\s*(\d+(?:\.\d+)*\s+[A-ZÀ-Ú][^|.]{4,120}?)\.{3,}\s*(\d{1,4})?\s*\|\s*(\d{1,4})?"
+)
+
+
 def _itens_sumario(md: str):
     """(nome, página impressa) de cada item de sumário, do markdown."""
     from .hierarquia import CELULA_TOC, CONTROLE, CAPITULO
     dentro = False
     for ln in md.split("\n"):
-        m = CELULA_TOC.match(CONTROLE.sub("", ln).strip())
+        limpa = CONTROLE.sub("", ln).strip()
+        m_pts = _RE_TOC_PONTOS.match(limpa)
+        if m_pts:
+            pag_str = m_pts.group(2) or m_pts.group(3)
+            if pag_str:
+                yield (m_pts.group(1).strip(), int(pag_str))
+            continue
+        m = CELULA_TOC.match(limpa)
         if not m:
             continue
         celula, pag = m.group(1).strip(), int(m.group(2))

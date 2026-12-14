@@ -317,7 +317,7 @@ class Settings:
     # 8192 -> 2,1 docs/s; 768 -> 8,1 docs/s com batch 8. Batch pequeno vence
     # porque os chunks são curtos (mediana 302 tokens) e um lote grande só
     # acumula sequências curtas.
-    embed_max_length: int = _int("EPIDEMAI_EMBED_MAXLEN", 768)
+    embed_max_length: int = _int("EPIDEMAI_EMBED_MAXLEN", 1024)
     embed_batch: int = _int("EPIDEMAI_EMBED_BATCH", 8)
     top_k_denso: int = _int("EPIDEMAI_TOPK_DENSO", 20)
     top_k_final: int = _int("EPIDEMAI_TOPK_FINAL", 5)

@@ -3,9 +3,9 @@
   "pergunta": "Quais sinais definem um caso de síndrome gripal?",
   "tema": "definicao de caso",
   "gabarito": [
-   148,
-   350,
-   484
+   191,
+   412,
+   596
   ],
   "nota": "as tres definicoes de SG que existem nos guias (vigilancia universal e SG/SRAG do vol.1)"
  },
@@ -13,7 +13,7 @@
   "pergunta": "O que caracteriza um caso de SRAG?",
   "tema": "definicao de caso",
   "gabarito": [
-   484
+   596
   ],
   "nota": "unico chunk com os criterios de SRAG (dispneia, SpO2, torao, alteracao do estado mental)"
  },
@@ -21,9 +21,9 @@
   "pergunta": "Quais sinais indicam gravidade em SRAG?",
   "tema": "definicao de caso",
   "gabarito": [
-   124,
-   458,
-   484
+   164,
+   564,
+   596
   ],
   "nota": "sinais de agravamento + criterios de SRAG. O gabarito v1 ([15,32]) nao tinha nenhum destes"
  },
@@ -31,9 +31,9 @@
   "pergunta": "Quais casos devem ser notificados no Sivep-Gripe?",
   "tema": "notificacao",
   "gabarito": [
-   43,
-   152,
-   488
+   61,
+   196,
+   601
   ],
   "nota": "v1 apontava para LISTA DE SIGLAS e SUMARIO"
  },
@@ -41,10 +41,10 @@
   "pergunta": "Qual o prazo para notificar um caso de SRAG?",
   "tema": "notificacao",
   "gabarito": [
-   8,
    9,
-   42,
-   349
+   16,
+   60,
+   411
   ],
   "nota": "24h e tambem a resposta, em tres lugares: #42 'QUANDO NOTIFICAR?' (canonica), #8/#9 tabela 'No contexto de Srag por covid-19: notificacao em ate 24 horas' e #345 'notificacao imediata, ou seja, em ate 24 horas' (Sivep). A nota antiga ('unico chunk com o prazo') estava ERRADA (§50.9)"
  },
@@ -52,9 +52,9 @@
   "pergunta": "Quando o paciente com SRAG deve ser coletado para teste?",
   "tema": "diagnostico",
   "gabarito": [
-   126,
-   460,
-   516
+   166,
+   568,
+   631
   ],
   "nota": "janela de coleta (ate o 7o dia) + coleta de amostras. pergunta tinha texto corrompido no v1"
  },
@@ -62,9 +62,9 @@
   "pergunta": "Quais exames laboratoriais devem ser solicitados?",
   "tema": "diagnostico",
   "gabarito": [
-   37,
-   126,
-   460
+   55,
+   166,
+   568
   ],
   "excluir": true,
   "nota": "EXCLUIDA: nao diz para qual doenca. v1 trazia sarampo/caxumba por coocorrencia"
@@ -73,8 +73,8 @@
   "pergunta": "Quais são as indicações para internação em UTI?",
   "tema": "internacao",
   "gabarito": [
-   135,
-   470
+   176,
+   579
   ],
   "nota": "as duas copias da secao 3.5.5"
  },
@@ -82,10 +82,10 @@
   "pergunta": "Em que hipótese a internação em UTI é indicada para SRAG?",
   "tema": "internacao",
   "gabarito": [
-   134,
-   135,
-   469,
-   470
+   175,
+   176,
+   578,
+   579
   ],
   "nota": "criterios de UTI + secao de manejo do SRAG que indica internacao"
  },
@@ -93,7 +93,7 @@
   "pergunta": "Quais CID-10 devem ser usados para classificar SRAG por covid?",
   "tema": "classificacao",
   "gabarito": [
-   112
+   145
   ],
   "nota": "secao 2.12. v1 apontava para Elaboracao, LISTA DE SIGLAS e SUMARIO"
  },
@@ -108,11 +108,11 @@
   "pergunta": "O que é síndrome pós-covid?",
   "tema": "pos-covid",
   "gabarito": [
-   90,
-   91,
-   92,
-   93,
-   97
+   120,
+   121,
+   122,
+   124,
+   128
   ],
   "nota": "capitulo 2.10 CONDIÇÕES PÓS-COVID"
  },
@@ -120,8 +120,8 @@
   "pergunta": "O que é síndrome inflamatória multissistêmica?",
   "tema": "inflamatoria",
   "gabarito": [
-   99,
-   104
+   131,
+   136
   ],
   "nota": "SIM-P e SIM-A. v1 tinha 3 chunks de lixo entre os 5"
  },
@@ -129,11 +129,10 @@
   "pergunta": "Quais critérios definem surto de síndrome gripal?",
   "tema": "surto",
   "gabarito": [
-   47,
-   150,
-   185,
-   357,
-   486
+   66,
+   193,
+   233,
+   419
   ],
   "nota": "as varias secoes de surto de SG nos 4 guias"
  },
@@ -141,10 +140,10 @@
   "pergunta": "Quem tem direito à vacina contra influenza?",
   "tema": "vacinacao",
   "gabarito": [
-   163,
-   164,
-   497,
-   498
+   207,
+   208,
+   610,
+   611
   ],
   "nota": "O corpus tem a lista em 164 (vol. integrado) e 494 (vol. 1), e a política de grupos prioritários em 163 e 493."
  },
@@ -152,10 +151,10 @@
   "pergunta": "Quais grupos de risco devem ser vacinados contra influenza?",
   "tema": "vacinacao",
   "gabarito": [
-   163,
-   164,
-   497,
-   498
+   207,
+   208,
+   610,
+   611
   ],
   "nota": "O corpus tem a lista em 164 (vol. integrado) e 494 (vol. 1), e a política de grupos prioritários em 163 e 493."
  },
@@ -163,8 +162,8 @@
   "pergunta": "Quais as complicações da leptospirose?",
   "tema": "leptospirose",
   "gabarito": [
-   1893,
-   1894
+   2274,
+   2276
   ],
   "nota": "FASE TARDIA + COMPLICAÇÕES do capitulo leptospirose (1851-1881)"
  },
@@ -172,9 +171,9 @@
   "pergunta": "O que é a peste e como se previne?",
   "tema": "peste",
   "gabarito": [
-   1930,
-   1931,
-   1943
+   2315,
+   2316,
+   2330
   ],
   "nota": "PESTE BUBONICA + MEDIDAS DE PREVENÇÃO. v1 tinha so MEDIDAS DE PREVENÇÃO"
  },
@@ -182,7 +181,7 @@
   "pergunta": "Qual o tratamento da peste?",
   "tema": "peste",
   "gabarito": [
-   1936
+   2321
   ],
   "nota": "v1 tinha so o 1895"
  },
@@ -190,8 +189,8 @@
   "pergunta": "Como se diagnostica escorpionismo?",
   "tema": "escorpionismo",
   "gabarito": [
-   2039,
-   2042
+   2504,
+   2507
   ],
   "nota": "DIAGNÓSTICO (clinico-epidemiologico) + agentes causais"
  },
@@ -199,9 +198,9 @@
   "pergunta": "O que é leptospirose e como se transmite?",
   "tema": "leptospirose",
   "gabarito": [
-   1888,
-   1889,
-   1890
+   2269,
+   2270,
+   2271
   ],
   "nota": "DESCRIÇÃO + AGENTE ETIOLÓGICO + RESERVATÓRIOS"
  },
@@ -209,7 +208,7 @@
   "pergunta": "Qual a definição de caso de dengue no Brasil?",
   "tema": "dengue",
   "gabarito": [
-   1409
+   1706
   ],
   "nota": "definicao de caso suspeito = #1398 (febre + exantema/leucopenia etc; id do data/epidemai.db). A nota antiga ('nao ha secao definicao de caso') estava ERRADA - a secao existe (§50.1); #1399/#1400 sao classificacao (com sinais de alarme / grave), nao a definicao"
  },
@@ -217,14 +216,14 @@
   "pergunta": "Quando iniciar o tratamento antiviral na influenza?",
   "tema": "tratamento",
   "gabarito": [
-   130,
-   131,
-   133,
-   137,
-   465,
-   466,
-   468,
-   472
+   171,
+   172,
+   174,
+   178,
+   574,
+   575,
+   577,
+   581
   ],
   "nota": "AUDITADO (secao 51.2). Gabarito antigo = [130,461] = MANEJO CLINICO, que responde PARA QUEM usar antiviral (lista de condicoes e fatores de risco) e diz 'tratamento precoce' SEM JANELA. A pergunta e QUANDO. A janela esta em #137/#468 ('iniciado em ate 48 horas do inicio dos sintomas'), #133/#464 ('preferencialmente nas primeiras 48 horas') e #131/#462 ('beneficios mesmo se iniciado em ate 5 dias'). Terceira anotacao errada da mesma classe da 50.1 (dengue) e da 50.9 (SRAG): a nota descrevia uma secao que responde outra pergunta. #130/#461 foram mantidos por nao estarem errados - apenas respondem para quem."
  },

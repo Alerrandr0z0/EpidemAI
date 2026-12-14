@@ -37,6 +37,7 @@ from epidemai.rag.contrato_indice import (
     SCHEMA_VERSION,
     IndexIdentity,
     IndexIncompativel,
+    SECOES_SEM_CAPITULO,
     _CONDICAO_POR_CAPITULO as _CONDICAO_POR_CAPITULO,
     calcular_corpus_hash,
     gravar_identidade,
@@ -48,22 +49,11 @@ from .hierarquia import rastrear
 from .paginas import paginar
 
 MIN_CORPO_PAL = 60
-MAX_PAL_CHUNK = 450
-SOBREPOSICAO = 60
-# Limite de CARACTERES, além do de palavras. Contar palavras não limita
-# caracteres: uma célula de tabela é uma "palavra" só e pode ter 300 chars.
-# Medido no índice com o tokenizer do reranker (mmarco, janela 512):
-#
-#   sem cap de chars ....... 25,9% dos chunks acima de 512 tokens  (p90 749)
-#   cap 4000 (adotado) ..... só os 3% patológicos saem; max 11.684 -> ~4.000
-#   cap 2500 ............... 9,1% acima de 512, mas parte 19% do corpus
-#   cap 2000 ............... 1,8% acima de 512, mas parte 27% do corpus
-#
-# Caps agressivosfragmentam tabela ao meio: o chunk que continha a resposta
-# vira dois, e metade fica sendo ruído disputando o top-5. Não foi medido
-# qual dos dois efeitos domina — por isso o cap conservador, e a lacuna
-# fica registrada em vez de fingida resolvida.
-MAX_CHARS_CHUNK = 4000
+MAX_PAL_CHUNK = 320
+SOBREPOSICAO = 45
+# Limite de CARACTERES, além do de palavras, calibrado para caber na janela de
+# 512 tokens do reranker (mMiniLM) e permitir 3-4 blocos inteiros em 4800 chars.
+MAX_CHARS_CHUNK = 2400
 
 HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
 TAB_SEP = re.compile(r"^\|[\s:|-]+\|\s*$")
@@ -81,6 +71,15 @@ FRONT_MATTER = {
     "EQUIPE DE COLABORADORES", "FICHA TECNICA", "ELABORACAO", "APRESENTACAO",
     "SUMARIO", "INTRODUÇÃO GERAL",
 }
+
+BACK_MATTER = {
+    "REFERÊNCIAS", "REFERENCIAS", "REFERÊNCIAS BIBLIOGRÁFICAS",
+    "BIBLIOGRAFIA", "GLOSSÁRIO", "GLOSSARIO", "SUMÁRIO GERAL",
+    "LISTA DE SIGLAS E ABREVIATURAS",
+}
+
+_RE_GLIFO_BULLET = re.compile(r"(?:^|(?<=\s)|(?<=-\s)|(?<=·\s))[}`]+(?=\s*\w)")
+_RE_SECAO_NUM = re.compile(r"^\d+\.\d+(?:\.\d+)*\s+\S")
 
 
 def log(msg: str) -> None:
@@ -165,9 +164,21 @@ def parse_markdown(md: str) -> list[tuple[int, str, str, list[str]]]:
     return segs
 
 
+def _limpar_glifo_pdf(texto: str) -> str:
+    """Remove soft-hyphens, glifos de ícone (`}`, `` ` ``) e espaços horizontais excessivos."""
+    t = (texto or "").replace("\u00ad", "")
+    linhas = []
+    for ln in t.split("\n"):
+        ln = _RE_GLIFO_BULLET.sub("", ln)
+        if "|" not in ln:
+            ln = re.sub(r"[ \t]{2,}", " ", ln)
+        linhas.append(ln.rstrip())
+    return "\n".join(linhas)
+
+
 def limpar(corpo: str) -> str:
     out = []
-    for ln in corpo.split("\n"):
+    for ln in _limpar_glifo_pdf(corpo).split("\n"):
         s = ln.replace("<!-- image -->", "").strip()
         if not s or TAB_SEP.match(s) or (s.isdigit() and len(s) <= 4):
             continue
@@ -188,6 +199,98 @@ def _n_pal(pedaco: str) -> int:
     return len(_UNIDADE.sub(" ", pedaco).split())
 
 
+def _enriquecer_titulo_multinivel(tit: str, secao_pai: str) -> tuple[str, str]:
+    """Preserva seção numerada pai no título de subseções não numeradas."""
+    if _RE_SECAO_NUM.match(tit):
+        return tit, tit
+    if secao_pai and secao_pai.casefold() not in tit.casefold():
+        combinado = f"{secao_pai} › {tit}"
+        return (combinado[:120].rstrip() if len(combinado) > 120 else combinado), secao_pai
+    return tit, secao_pai
+
+
+def _sanitizar_titulo_numerico(tit: str) -> str:
+    if re.match(r"^\d", tit) and not re.match(r"^\d+\.\d+", tit) and not re.match(r"^\d+\.\s", tit):
+        return f"Item {tit}"
+    return tit
+
+
+def _fundir_segmentos_curtos(
+    segs: list[tuple[int, str, str, list[str]]],
+) -> list[tuple[int, str, str, list[str]]]:
+    """Funde seções clínicas curtas (< MIN_CORPO_PAL) com vizinhos do mesmo capítulo."""
+    saida: list[tuple[int, str, str, list[str]]] = []
+    cap_atual = ""
+    secao_pai = ""
+    pend_tit = ""
+    pend_partes: list[str] = []
+    pend_pal = 0
+
+    def _flush() -> None:
+        nonlocal pend_tit, pend_partes, pend_pal
+        if not pend_partes:
+            return
+        bloco = "\n\n".join(pend_partes)
+        if saida and saida[-1][3][0] == cap_atual and len(saida[-1][3]) > 1:
+            n_prev = contar_palavras(saida[-1][2])
+            if n_prev + pend_pal <= MAX_PAL_CHUNK + 60 and len(saida[-1][2]) + len(bloco) <= MAX_CHARS_CHUNK + 400:
+                nv, t_prev, c_prev, tr_prev = saida[-1]
+                saida[-1] = (nv, t_prev, f"{c_prev}\n\n{bloco}", tr_prev)
+                pend_tit, pend_partes, pend_pal = "", [], 0
+                return
+        if pend_pal >= 3:
+            tr = [cap_atual, pend_tit] if cap_atual else [pend_tit]
+            saida.append((len(tr), pend_tit, bloco, tr))
+        pend_tit, pend_partes, pend_pal = "", [], 0
+
+    for _nivel, tit_raw, corpo_bruto, trilha_raw in segs:
+        tit = _limpar_glifo_pdf(re.sub(r"\s+[a-z]$", "", tit_raw)).strip()
+        if not tit or CREDITO.match(tit):
+            continue
+        tit_up = tit.upper().strip()
+        if tit_up in FRONT_MATTER or tit_up in BACK_MATTER:
+            continue
+        cap = trilha_raw[0] if len(trilha_raw) > 1 else ""
+        if not cap and tit_up not in SECOES_SEM_CAPITULO:
+            continue
+        if cap != cap_atual:
+            _flush()
+            cap_atual = cap
+            secao_pai = ""
+
+        tit_enr, secao_pai = _enriquecer_titulo_multinivel(tit, secao_pai)
+        tit_final = _sanitizar_titulo_numerico(tit_enr)
+        corpo = limpar(corpo_bruto)
+        npal = contar_palavras(corpo)
+        if npal == 0:
+            continue
+
+        if npal < MIN_CORPO_PAL:
+            trecho_curto = f"{tit}: {corpo}"
+            if pend_partes and (pend_pal + npal > MAX_PAL_CHUNK or sum(len(x) for x in pend_partes) + len(trecho_curto) > MAX_CHARS_CHUNK):
+                _flush()
+            if not pend_tit:
+                pend_tit = tit_final
+            pend_partes.append(trecho_curto)
+            pend_pal += npal
+            if pend_pal >= MIN_CORPO_PAL:
+                _flush()
+            continue
+
+        if pend_partes:
+            bloco_pend = "\n\n".join(pend_partes)
+            if pend_pal + npal <= MAX_PAL_CHUNK and len(bloco_pend) + len(corpo) + 2 <= MAX_CHARS_CHUNK:
+                corpo = f"{bloco_pend}\n\n{corpo}"
+                pend_tit, pend_partes, pend_pal = "", [], 0
+            else:
+                _flush()
+        tr = [cap, tit_final] if cap else [tit_final]
+        saida.append((len(tr), tit_final, corpo, tr))
+
+    _flush()
+    return saida
+
+
 def fatiar(t: str) -> list[str]:
     """Divide um segmento em pedaços de no máximo MAX_PAL_CHUNK palavras.
 
@@ -201,24 +304,31 @@ def fatiar(t: str) -> list[str]:
     Aqui a unidade é a célula da tabela ou a palavra do texto, e o orçamento é
     contado da mesma forma que o gate.
     """
-    unidades: list[str] = []
+    unidades: list[tuple[str, str | None]] = []
     linhas = t.split("\n")
+    cab_atual: str | None = None
     for idx_linha, linha in enumerate(linhas):
+        ls = linha.strip()
+        if ls.startswith("|") and ls.count("|") >= 2:
+            if cab_atual is None and not TAB_SEP.match(ls):
+                cab_atual = ls
+        elif ls:
+            cab_atual = None
         partes_linha = [p for p in re.split(r"(?<=\|)\s*", linha) if p.strip()]
         if not partes_linha:
             continue
         if idx_linha < len(linhas) - 1:
             partes_linha[-1] = partes_linha[-1] + "\n"
-        unidades.extend(partes_linha)
+        for p_txt in partes_linha:
+            unidades.append((p_txt, cab_atual))
 
     partes: list[str] = []
     atual: list[str] = []
     n, c = 0, 0
-    for u in unidades:
+    for u, cab_tabela in unidades:
         nu, cu = _n_pal(u), len(u)
         if atual and (n + nu > MAX_PAL_CHUNK or c + cu > MAX_CHARS_CHUNK):
             partes.append("".join(atual).strip())
-            # sobreposição: leva as últimas palavras do pedaço anterior
             carry: list[str] = []
             nc = 0
             for x in reversed(atual):
@@ -227,6 +337,10 @@ def fatiar(t: str) -> list[str]:
                     break
                 carry.insert(0, x)
                 nc += nx
+            if cab_tabela and cab_tabela not in "".join(carry):
+                cab_linha = cab_tabela + "\n"
+                carry.insert(0, cab_linha)
+                nc += _n_pal(cab_linha)
             atual, n = carry, nc
             c = sum(len(x) for x in atual)
         atual.append(u)
@@ -314,7 +428,6 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
             secao TEXT, titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER,
             n_palavras INTEGER, texto TEXT, pagina INTEGER);
     """)
-    front_matter = 0
     log("  indexando:")
     for md in mds:
         nome = md.stem[:40]
@@ -330,19 +443,9 @@ def _construir_indice(docs: Path, db_path: Path) -> bool:
                     f"{stats_fig['figuras_recuperadas']}/{stats_fig['marcadores_total']} "
                     f"recuperadas (+{stats_fig['palavras_recuperadas']} palavras)"
                 )
-        segs = parse_markdown(md_texto)
+        segs = _fundir_segmentos_curtos(parse_markdown(md_texto))
         aceitos = 0
-        for nivel, tit, corpo_bruto, trilha in segs:
-            if CREDITO.match(tit):
-                continue
-            tit = re.sub(r"\s+[a-z]$", "", tit).strip()
-            trilha = [*trilha[:-1], tit]
-            if tit.upper().strip() in FRONT_MATTER:
-                front_matter += 1
-                continue
-            corpo = limpar(corpo_bruto)
-            if contar_palavras(corpo) < MIN_CORPO_PAL:
-                continue
+        for nivel, tit, corpo, trilha in segs:
             capitulo = trilha[0] if len(trilha) > 1 else ""
             ctx = montar_contexto(nome, trilha)
             for j, jan in enumerate(fatiar(corpo)):
