@@ -20,8 +20,8 @@ def test_compressao_extrativa_reduz_prosa_longa_e_preserva_tabela():
         "O fluxo administrativo de arquivos segue normas gerais da secretaria estadual de saúde.",
         "Outras considerações logísticas de transporte de insumos variam conforme o município.",
     ]
-    texto_longo = " ".join(sents)
-    assert len(texto_longo) > 600
+    texto_longo = " ".join(sents) + " " + ("Informação adicional administrativa de apoio local. " * 12)
+    assert len(texto_longo) > 1200
     comp = comprimir_trecho_extrativo(
         texto_longo,
         "Quais os sinais de alarme da dengue e hidratação?",

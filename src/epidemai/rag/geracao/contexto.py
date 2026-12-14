@@ -115,18 +115,25 @@ def _fechar_na_frase(texto: str, limite: int) -> str:
 
 _RE_SENTENCA = re.compile(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9\-])")
 _RE_TOKEN_EXT = re.compile(r"\w{3,}", re.UNICODE)
+_RE_LISTA_MD = re.compile(r"(?:^|\n)\s*(?:[-•*]|\d+\.)\s+")
 
 
 def comprimir_trecho_extrativo(
     corpo: str,
     pergunta: str,
     *,
-    max_sentencas: int = 5,
-    min_chars: int = 600,
+    max_sentencas: int = 8,
+    min_chars: int = 1200,
 ) -> str:
     """Seleciona sentenças mais relevantes para a pergunta em chunks longos de prosa (< 2 ms)."""
     txt = (corpo or "").strip()
-    if not txt or len(txt) <= min_chars or "|" in txt or not (pergunta or "").strip():
+    if (
+        not txt
+        or len(txt) <= min_chars
+        or "|" in txt
+        or _RE_LISTA_MD.search(txt)
+        or not (pergunta or "").strip()
+    ):
         return txt
     sents = [s.strip() for s in _RE_SENTENCA.split(txt) if s.strip()]
     if len(sents) <= max_sentencas:
@@ -134,14 +141,18 @@ def comprimir_trecho_extrativo(
     q_toks = {t.lower() for t in _RE_TOKEN_EXT.findall(pergunta)}
     if not q_toks:
         return txt
+    obrigatorios = {0} | {i for i, s in enumerate(sents) if any(ch.isdigit() for ch in s)}
+    if len(obrigatorios) >= max_sentencas:
+        return txt
     scored = []
     for idx, s in enumerate(sents):
-        if idx == 0:
+        if idx in obrigatorios:
             continue
         s_toks = {t.lower() for t in _RE_TOKEN_EXT.findall(s)}
         scored.append((len(q_toks & s_toks), -idx, idx))
     scored.sort(reverse=True)
-    escolhidos = sorted([0] + [idx for _, _, idx in scored[: max(1, max_sentencas - 1)]])
+    vagas = max(1, max_sentencas - len(obrigatorios))
+    escolhidos = sorted(obrigatorios | {idx for _, _, idx in scored[:vagas]})
     return " ".join(sents[i] for i in escolhidos)
 
 
