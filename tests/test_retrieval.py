@@ -323,3 +323,16 @@ def test_ancora_mapeia_indicacao_vacinal_para_a_secao_do_corpus():
     assert consulta_ancora(
         "Quais grupos de risco devem ser vacinados contra influenza?") == esperado
     assert consulta_ancora("Qual o prazo para notificar um caso de SRAG?") is None
+
+
+def test_expandir_vizinhos_preserva_ordem_e_origens_sem_trace(retriever, monkeypatch):
+    from dataclasses import replace
+
+    retriever.cfg = replace(retriever.cfg, denso_limiar_minimo=None, expandir_vizinhos=True)
+    retriever._emb_model = object()
+    monkeypatch.setattr(retriever, "buscar_denso", lambda _q, _k: [4, 5])
+    monkeypatch.setattr(retriever, "_buscar_pool_convexo", lambda _q, _k, _t, denso=None: ([4, 5], {4: 0.9, 5: 0.7}, {4: ["denso"], 5: ["denso"]}))
+    monkeypatch.setattr(retriever, "_aplicar_coerencia_agravo", lambda _q, p, s: (p, s))
+    hits = retriever.buscar("dengue", top_k=2, trace=None)
+    assert [h.chunk_id for h in hits[:2]] == [4, 5]
+    assert "denso" in hits[0].origens

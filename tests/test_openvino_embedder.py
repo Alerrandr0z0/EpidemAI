@@ -132,3 +132,40 @@ def test_retriever_seleciona_openvino_embedder_e_pareador_nao_importa_st(
     pareador = _PareadorBekkoLazy(obter_modelo_embedding=lambda: _EmbFake())
     op = pareador.selecionar("casos", cat)
     assert op is not None
+
+
+def test_pareador_sem_callback_usa_openvino_local_sem_sentence_transformers(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "openvino_model_int8.xml").write_text("<net/>", encoding="utf-8")
+    (tmp_path / "tokenizer.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(OpenVinoEmbedder, "encode", lambda self, textos, **_kw: np.ones((len(textos), 4), dtype=np.float32))
+    pareador = _PareadorBekkoLazy("colibri-32k-ov-int8", embedding_openvino_dir=tmp_path)
+    cat = Catalogo.model_validate(
+        {
+            "operacoes": [
+                {
+                    "id": "op1",
+                    "descricao": "Casos.",
+                    "recorte_publico": "Brasil.",
+                    "url": "http://127.0.0.1:9999/op1",
+                    "parametros": {},
+                    "campo_resultado": "total",
+                    "rotulo": "Op1",
+                    "unidade": "casos",
+                    "fonte": "provedor-teste",
+                },
+                {
+                    "id": "op2",
+                    "descricao": "Óbitos.",
+                    "recorte_publico": "Brasil.",
+                    "url": "http://127.0.0.1:9999/op2",
+                    "parametros": {},
+                    "campo_resultado": "total",
+                    "rotulo": "Op2",
+                    "unidade": "óbitos",
+                    "fonte": "provedor-teste",
+                },
+            ]
+        }
+    )
+    assert pareador.selecionar("casos", cat) is not None
+    assert isinstance(pareador._modelo, OpenVinoEmbedder)

@@ -137,7 +137,7 @@ def exportar_embedder_openvino(
 
     out_dir = Path(destino)
     out_dir.mkdir(parents=True, exist_ok=True)
-    xml_path = out_dir / "bekko_fp16.xml"
+    xml_path = out_dir / "openvino_model.xml"
 
     tok = AutoTokenizer.from_pretrained(modelo_id, local_files_only=True)
     tok.save_pretrained(str(out_dir))
@@ -197,9 +197,9 @@ def exportar_embedder_openvino(
     ov.save_model(ov_model, str(xml_path), compress_to_fp16=True)
 
     if quantizar_int8:
-        from ...core.openvino_runtime import comprimir_pesos_openvino_int8
+        from epidemai.core.openvino_runtime import comprimir_pesos_openvino_int8
 
-        xml_int8 = out_dir / "bekko_int8.xml"
+        xml_int8 = out_dir / "openvino_model_int8.xml"
         comprimir_pesos_openvino_int8(xml_path, xml_int8)
         xml_path = xml_int8
 

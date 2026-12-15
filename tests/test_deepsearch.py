@@ -807,3 +807,21 @@ def test_relato_termos_ausentes_sem_perguntas(monkeypatch):
     msg = fim["feedback"]["mensagem"]
     assert "oropouche" in msg or "formosa" in msg
     assert "'quantos'" not in msg and "'ocorreram'" not in msg
+
+
+def test_deepsearch_ranking_hibrido_e_chave_rerank(monkeypatch):
+    import numpy as np
+
+    class _EmbFake:
+        def encode(self, textos, **_kw):
+            out = []
+            for t in textos:
+                out.append([1.0, 0.0] if "alvo" in t.lower() else [0.0, 1.0])
+            return np.asarray(out, dtype=np.float32)
+
+    srv = _servico(monkeypatch, chunk="trecho alvo sobre dengue")
+    srv._obter_modelo_embedding = lambda: _EmbFake()
+    fim = list(srv.pesquisar_stream("alvo"))[-1]
+    assert fim["selo"] == "WEB"
+    assert "pool_rank" in fim["passos"]
+    assert fim["passos"]["rerank"] == fim["passos"]["pool_rank"]

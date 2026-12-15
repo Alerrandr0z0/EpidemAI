@@ -11,6 +11,35 @@ from epidemai.rag.recuperacao.retriever import SearchHit
 def test_settings_fase1_defaults() -> None:
     s = Settings()
     assert s.pool_dedup_jaccard == 0.65
+    assert s.denso_limiar_minimo == 0.46
+
+
+def test_settings_denso_limiar_desliga_por_env(monkeypatch) -> None:
+    monkeypatch.setenv("EPIDEMAI_DENSO_LIMIAR", "off")
+    assert Settings().denso_limiar_minimo is None
+
+
+def test_pre_gate_denso_aborta_ood_sem_chamar_bm25(retriever, monkeypatch) -> None:
+    import numpy as np
+    from epidemai.rag.recuperacao.retriever import RetrievalTrace
+
+    retriever.cfg = replace(retriever.cfg, denso_limiar_minimo=0.46)
+    retriever._emb_model = object()
+    monkeypatch.setattr(retriever, "_scores_brutos", lambda _q: np.array([0.21, 0.35], dtype=np.float32))
+    monkeypatch.setattr(retriever, "buscar_denso", lambda _q, _k: [4, 5])
+    chamou_bm25 = False
+
+    def _bm25_proibido(*_a, **_kw):
+        nonlocal chamou_bm25
+        chamou_bm25 = True
+        return np.zeros(len(retriever._ids), dtype=np.float32)
+
+    monkeypatch.setattr(retriever._lexical(), "buscar_scores", _bm25_proibido)
+    trace = RetrievalTrace()
+    assert retriever.buscar("receita de bolo de cenoura", trace=trace) == []
+    assert not chamou_bm25
+    assert trace.pool == []
+    assert trace.selecionados == []
 
 
 def test_sem_duplicatas_remove_near_duplicate_jaccard_e_preserva_distintos(retriever, monkeypatch) -> None:

@@ -300,7 +300,7 @@
     {
       "path": "tests/test_config.py",
       "original_sha256": "7185c6994ce000c879d6aedd07aa2324b6ee0ce473a700083dc965c5a39748dc",
-      "approved_sha256": "395cda6483e8f262451cd2ea5212b91389fc1c81296063641bacc0a2b75b92ec",
+      "approved_sha256": "76658a046cfdc1562a8ec7a8336bb9414b3ad8ea93148c478f679faf802a7c57",
       "reviewed_tradeoffs": "Migrados imports/asserções de Settings e mypy/pyproject.toml para os módulos canônicos e campos vivos (removidos campos mortos de reranker/RRF/flags)."
     },
     {
@@ -348,7 +348,7 @@
     {
       "path": "tests/test_retrieval.py",
       "original_sha256": "6beb07e227d3641c0b7cc79eea643266615a09c558a6757aa8208eee128d6e64",
-      "approved_sha256": "03c8d756b87d605296b397a44d0bb083efad4cc7a7d04c0cb6c735a7591a0b75",
+      "approved_sha256": "470693cfd183a190985504653e0618710f7383a4e2fca96ecc9216a3cb3f2708",
       "reviewed_tradeoffs": "Removido TestFiltroTopico e testes RRF/reranker após adoção de fusão convexa pura e atualização de RetrievalTrace (pool/selecionados)."
     },
     {
@@ -384,7 +384,7 @@
     {
       "path": "tests/test_openvino.py",
       "original_sha256": "a107e079f8eb6ee9f5cc149a8072fab1f6f7d558d953712e18af1540d465dfb1",
-      "approved_sha256": "a67a93159a43405abd220de8cbc5e42b75e8b375140bdf24f453b23ba2225c1a",
+      "approved_sha256": "eb59bc40b4936bccd75e05bebdd22f68b9ffd65ea370dec3ff4d22d35abf5997",
       "reviewed_tradeoffs": "Removidos testes unitários do OpenVinoReranker/Cross-Encoder aposentado (#928); preservados testes ativos de exportação e embedder OpenVINO INT8."
     },
     {

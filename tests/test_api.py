@@ -415,7 +415,7 @@ class TestWarmupDeBoot:
     def _pipeline(self, llm_erro=None, sem_indice=False):
         calls: list = []
         p = SimpleNamespace(
-            cfg=SimpleNamespace(rerank_enabled=False),
+            cfg=SimpleNamespace(),
             _lock=threading.Lock(),
             _retriever=None if sem_indice else self._retriever(calls),
             indice_ok=not sem_indice,

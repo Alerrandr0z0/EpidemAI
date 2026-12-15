@@ -56,11 +56,53 @@ class _PareadorBekkoLazy:
         self,
         modelo_nome: str = "colibri-32k-ov-int8",
         obter_modelo_embedding: Callable[[], Any] | None = None,
+        *,
+        embedding_openvino_dir: Path | None = None,
+        torch_threads: int = 4,
     ) -> None:
         self._modelo_nome = modelo_nome
         self._obter_modelo_embedding = obter_modelo_embedding
+        self._embedding_openvino_dir = embedding_openvino_dir
+        self._torch_threads = int(torch_threads)
         self._modelo: Any = None
         self._cache: dict[str, tuple[list[Operacao], Any]] = {}
+
+    def _resolver_modelo(self) -> Any:
+        if self._modelo is not None:
+            return self._modelo
+        if self._obter_modelo_embedding is not None:
+            try:
+                self._modelo = self._obter_modelo_embedding()
+            except Exception:  # noqa: BLE001
+                log.warning("Embedder compartilhado indisponível; usando fallback local.", exc_info=True)
+        if self._modelo is None:
+            from epidemai.core.config import settings
+            from epidemai.core.openvino_embedder import OpenVinoEmbedder
+
+            ov_dir = self._embedding_openvino_dir
+            if ov_dir is None:
+                cand = Path(self._modelo_nome)
+                if cand.is_dir() and (cand / "tokenizer.json").is_file():
+                    ov_dir = cand
+                elif self._modelo_nome == "colibri-32k-ov-int8":
+                    ov_dir = settings.embedding_openvino_dir
+            if ov_dir is not None and Path(ov_dir).is_dir() and (Path(ov_dir) / "tokenizer.json").is_file():
+                try:
+                    emb = OpenVinoEmbedder(ov_dir, threads=self._torch_threads)
+                    emb._localizar_xml()
+                    self._modelo = emb
+                except Exception:  # noqa: BLE001
+                    log.warning("OpenVinoEmbedder indisponível em %s; usando SentenceTransformer.", ov_dir, exc_info=True)
+        if self._modelo is None:
+            from sentence_transformers import SentenceTransformer
+
+            nome_hf = (
+                self._modelo_nome
+                if "/" in self._modelo_nome or Path(self._modelo_nome).is_dir()
+                else "hotchpotch/bekko-embedding-v1-a25m"
+            )
+            self._modelo = SentenceTransformer(nome_hf, local_files_only=True)
+        return self._modelo
 
     def selecionar(self, pergunta: str, catalogo: Catalogo) -> Operacao | None:
         if not catalogo.operacoes:
@@ -69,25 +111,20 @@ class _PareadorBekkoLazy:
             return catalogo.operacoes[0]
         import numpy as np
 
-        if self._modelo is None and self._obter_modelo_embedding is not None:
-            self._modelo = self._obter_modelo_embedding()
-        if self._modelo is None:
-            from sentence_transformers import SentenceTransformer
-
-            self._modelo = SentenceTransformer(self._modelo_nome, local_files_only=True)
+        modelo = self._resolver_modelo()
         textos = [_texto_operacao(o) for o in catalogo.operacoes]
         chave = hashlib.sha256(
             "|".join(f"{o.id}:{txt}" for o, txt in zip(catalogo.operacoes, textos, strict=True)).encode("utf-8")
         ).hexdigest()
         if chave not in self._cache:
             embs = np.asarray(
-                _codificar_com_prompt(self._modelo, textos, prompt_name="document"),
+                _codificar_com_prompt(modelo, textos, prompt_name="document"),
                 dtype=np.float32,
             )
             self._cache[chave] = (list(catalogo.operacoes), embs)
         ops, op_embs = self._cache[chave]
         q_emb = np.asarray(
-            _codificar_com_prompt(self._modelo, [pergunta], prompt_name="query"),
+            _codificar_com_prompt(modelo, [pergunta], prompt_name="query"),
             dtype=np.float32,
         )
         scores = (op_embs @ q_emb[0]).tolist()
@@ -340,11 +377,15 @@ class PlanejadorEncoder:
         score_shadow_min: float = 0.35,
         obter_modelo_embedding: Callable[[], Any] | None = None,
         openvino_xml: Path | None = None,
+        embedding_openvino_dir: Path | None = None,
         torch_threads: int = 4,
     ) -> None:
         self.catalogo = catalogo
         self._pareador: PareadorOperacao = pareador or _PareadorBekkoLazy(
-            modelo_embedding, obter_modelo_embedding=obter_modelo_embedding
+            modelo_embedding,
+            obter_modelo_embedding=obter_modelo_embedding,
+            embedding_openvino_dir=embedding_openvino_dir,
+            torch_threads=torch_threads,
         )
         self._extrator: ExtratorSpans = extrator or _ExtratorGLiNER2Lazy(
             modelo_extrator, openvino_xml=openvino_xml, torch_threads=torch_threads

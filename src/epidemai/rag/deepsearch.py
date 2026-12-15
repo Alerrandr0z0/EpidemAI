@@ -3,15 +3,18 @@ Deepsearch: pesquisa web via SearXNG com fetch paralelo, BM25, empacotamento e g
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 import ipaddress
 import logging
+from pathlib import Path
 import re
 import subprocess
 import tempfile
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -497,10 +500,46 @@ def _recusa_com_dado(texto: str, n_blocos: int) -> bool:
 class DeepsearchService:
     """Pesquisa web via SearXNG com BM25 e verificação de lastro."""
 
-    def __init__(self, cfg: Settings | None = None, llm: ClienteLLMProtocol | None = None):
+    def __init__(
+        self,
+        cfg: Settings | None = None,
+        llm: ClienteLLMProtocol | None = None,
+        *,
+        obter_modelo_embedding: Callable[[], Any] | None = None,
+    ):
         self.cfg = cfg or settings
         self.llm: ClienteLLMProtocol = llm if llm is not None else LlmClient(self.cfg)
+        self._obter_modelo_embedding = obter_modelo_embedding
+        self._embedder_local: Any = None
         self._admissao = threading.BoundedSemaphore(1)
+
+    def _obter_embedder(self) -> Any:
+        if self._obter_modelo_embedding is not None:
+            try:
+                emb = self._obter_modelo_embedding()
+                if emb is not None:
+                    return emb
+            except Exception:  # noqa: BLE001
+                log.warning("deepsearch: embedder compartilhado indisponível", exc_info=True)
+        if self._embedder_local is not None:
+            return self._embedder_local
+        ov_dir = getattr(self.cfg, "embedding_openvino_dir", None)
+        if ov_dir is not None and Path(ov_dir).is_dir() and (Path(ov_dir) / "tokenizer.json").is_file():
+            try:
+                from epidemai.core.openvino_embedder import OpenVinoEmbedder
+
+                emb = OpenVinoEmbedder(
+                    ov_dir,
+                    max_length=getattr(self.cfg, "embed_max_length", 1024) or 768,
+                    threads=getattr(self.cfg, "torch_threads", 4),
+                    batch_size=getattr(self.cfg, "embed_batch", 8),
+                )
+                emb._localizar_xml()
+                self._embedder_local = emb
+                return self._embedder_local
+            except Exception:  # noqa: BLE001
+                log.warning("deepsearch: OpenVinoEmbedder indisponível em %s", ov_dir, exc_info=True)
+        return None
 
     def disponivel(self, timeout: float = 2.0) -> tuple[bool, str]:
         if not self.cfg.searxng_url:
@@ -598,9 +637,46 @@ class DeepsearchService:
         textos_por_id = dict(docs)
         if bm25_resultados:
             _tempo_restante(deadline, 600)
+            bm25_scores = [float(s) for _, s in bm25_resultados]
+            scores_base = bm25_scores
+            embedder = self._obter_embedder()
+            if embedder is not None:
+                try:
+                    import numpy as np
+
+                    textos_pool = [textos_por_id[c] for c in pool]
+                    try:
+                        embs_doc = np.asarray(
+                            embedder.encode(textos_pool, normalize_embeddings=True, prompt_name="document"),
+                            dtype=np.float64,
+                        )
+                        emb_q = np.asarray(
+                            embedder.encode([pergunta], normalize_embeddings=True, prompt_name="query")[0],
+                            dtype=np.float64,
+                        )
+                    except TypeError:
+                        embs_doc = np.asarray(
+                            embedder.encode(textos_pool, normalize_embeddings=True),
+                            dtype=np.float64,
+                        )
+                        emb_q = np.asarray(
+                            embedder.encode([pergunta], normalize_embeddings=True)[0],
+                            dtype=np.float64,
+                        )
+                    d_raw = embs_doc @ emb_q
+                    d_min, d_max = float(d_raw.min()), float(d_raw.max())
+                    d_norm = (d_raw - d_min) / max(d_max - d_min, 1e-9)
+                    b_arr = np.asarray(bm25_scores, dtype=np.float64)
+                    b_pos = b_arr[b_arr > 0]
+                    b_hi = float(np.percentile(b_pos, 99)) if len(b_pos) > 5 else float(b_arr.max())
+                    b_norm = np.clip(b_arr / max(b_hi, 1e-9), 0.0, 1.0)
+                    alpha = float(getattr(self.cfg, "fusao_convexa_alpha", 0.65))
+                    scores_base = (alpha * d_norm + (1.0 - alpha) * b_norm).tolist()
+                except Exception:  # noqa: BLE001
+                    log.warning("deepsearch: falha no ranqueamento denso; usando BM25 puro", exc_info=True)
             scores = _ajusta_scores(
                 pool,
-                [float(s) for _, s in bm25_resultados],
+                scores_base,
                 meta,
                 self.cfg.deepsearch_bonus_autoridade,
             )
@@ -608,6 +684,7 @@ class DeepsearchService:
             ordem = [pool[i] for i in possiveis[: self.cfg.deepsearch_top_contexto]]
             _tempo_restante(deadline, 600)
         passos["pool_rank"] = round(time.perf_counter() - t0, 2)
+        passos["rerank"] = passos["pool_rank"]
         passos["blocos"] = None
         contexto, blocos = empacotar(ordem, textos_por_id, meta)
         passos["blocos"] = len(blocos)

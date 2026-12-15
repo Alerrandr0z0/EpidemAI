@@ -109,3 +109,13 @@ def test_caminhos_openvino_desligaveis_por_env(monkeypatch):
 
 
 
+
+
+def test_path_ou_none_default_vazio_e_presence_penalty_zero(monkeypatch):
+    from epidemai.core.config import Settings, _path_ou_none
+
+    monkeypatch.delenv("EPIDEMAI_VAR_INEXISTENTE", raising=False)
+    assert _path_ou_none("EPIDEMAI_VAR_INEXISTENTE", "") is None
+
+    monkeypatch.setenv("EPIDEMAI_LLM_PRESENCE_PENALTY", "0.0")
+    assert Settings().llm_presence_penalty == 0.0

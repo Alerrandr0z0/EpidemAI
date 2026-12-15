@@ -47,11 +47,34 @@ def _float_ou_none(name: str) -> float | None:
     return float(v) if v else None
 
 
+def _int_ou_none_default(name: str, default: int | None) -> int | None:
+    v = os.environ.get(name)
+    if v is None:
+        return default
+    v = v.strip()
+    if v.lower() in ("", "0", "off", "none", "false"):
+        return None
+    return int(v)
+
+
+def _float_ou_none_default(
+    name: str, default: float | None, *, zero_desliga: bool = True
+) -> float | None:
+    v = os.environ.get(name)
+    if v is None:
+        return default
+    v = v.strip()
+    desligadores = ("", "0", "off", "none", "false") if zero_desliga else ("", "off", "none", "false")
+    if v.lower() in desligadores:
+        return None
+    return float(v)
+
+
 def _path_ou_none(name: str, default: str) -> Path | None:
     """Caminho por env — aceita '', '0', 'off' ou 'none' para desligar."""
     v = os.environ.get(name)
     if v is None:
-        return Path(default)
+        return Path(default) if default.strip() else None
     v = v.strip()
     if v.lower() in ("", "0", "off", "none"):
         return None
@@ -192,6 +215,9 @@ class Settings:
     top_k_denso: int = _int("EPIDEMAI_TOPK_DENSO", 20)
     top_k_final: int = _int("EPIDEMAI_TOPK_FINAL", 5)
     top_k_pool: int = _int("EPIDEMAI_TOPK_POOL", 20)
+    denso_limiar_minimo: float | None = field(
+        default_factory=lambda: _float_ou_none_default("EPIDEMAI_DENSO_LIMIAR", 0.46, zero_desliga=True)
+    )
     recuperacao_lock_timeout: float = _float("EPIDEMAI_RECUPERACAO_LOCK_TIMEOUT", 30.0)
     pool_dedup: bool = _bool("EPIDEMAI_POOL_DEDUP", True)
     pool_dedup_jaccard: float = _float("EPIDEMAI_POOL_DEDUP_JACCARD", 0.65)
@@ -222,18 +248,26 @@ class Settings:
     llm_timeout: int = _int("EPIDEMAI_LLM_TIMEOUT", 600)
     contexto_orcamento_chars: int = _int("EPIDEMAI_CONTEXTO_ORCAMENTO_CHARS", 4800)
     contexto_max_blocos: int | None = field(
-        default_factory=lambda: _int_ou_none("EPIDEMAI_CONTEXTO_MAX_BLOCOS") or 4
+        default_factory=lambda: _int_ou_none_default("EPIDEMAI_CONTEXTO_MAX_BLOCOS", 4)
     )
     llm_chars_por_token: float = _float("EPIDEMAI_LLM_CHARS_POR_TOKEN", 2.8)
     llm_n_historico: int = _int("EPIDEMAI_LLM_N_HISTORICO", 2)
     llm_temperature: float = _float("EPIDEMAI_LLM_TEMPERATURE", 0.1)
-    llm_top_k: int | None = field(default_factory=lambda: _int_ou_none("EPIDEMAI_LLM_TOP_K") or 20)
-    llm_top_p: float | None = field(default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_TOP_P") or 0.8)
+    llm_top_k: int | None = field(
+        default_factory=lambda: _int_ou_none_default("EPIDEMAI_LLM_TOP_K", 20)
+    )
+    llm_top_p: float | None = field(
+        default_factory=lambda: _float_ou_none_default("EPIDEMAI_LLM_TOP_P", 0.8, zero_desliga=True)
+    )
     llm_repeat_penalty: float | None = field(
-        default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_REPEAT_PENALTY") or 1.0
+        default_factory=lambda: _float_ou_none_default(
+            "EPIDEMAI_LLM_REPEAT_PENALTY", 1.0, zero_desliga=True
+        )
     )
     llm_presence_penalty: float | None = field(
-        default_factory=lambda: _float_ou_none("EPIDEMAI_LLM_PRESENCE_PENALTY") or 0.8
+        default_factory=lambda: _float_ou_none_default(
+            "EPIDEMAI_LLM_PRESENCE_PENALTY", 0.8, zero_desliga=False
+        )
     )
     llm_enable_thinking: bool | None = field(
         default_factory=lambda: (
@@ -265,6 +299,8 @@ class Settings:
             raise ValueError("pool_dedup_jaccard deve estar em [0, 1]")
         if self.top_k_pool < 0:
             raise ValueError("top_k_pool não pode ser negativo")
+        if self.denso_limiar_minimo is not None and not math.isfinite(self.denso_limiar_minimo):
+            raise ValueError("denso_limiar_minimo deve ser finito")
         if self.planejador_modo not in {"llm", "encoder"}:
             raise ValueError(f"planejador_modo inválido: {self.planejador_modo!r}")
         if self.planejador_modo == "encoder" and not self.nlu_ativo:

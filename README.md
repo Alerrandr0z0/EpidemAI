@@ -95,10 +95,8 @@ caracterização standalone, não como alternativa de produção.
 Importar `epidemai` ou `epidemai.nlu` não inicializa a cadeia RAG. Os reexports
 de classes e configurações são carregados quando acessados.
 
-**Migração:** a função antes importada por `from epidemai import pipeline`
-agora deve ser importada por `from epidemai.pipeline import pipeline`.
-O nome `epidemai.pipeline` identifica o módulo; o import antigo não falha
-imediatamente, mas retorna um módulo, não uma função chamável.
+**Layout canônico:** a função `pipeline()` deve ser importada de
+`from epidemai.rag.pipeline import pipeline` (e a API HTTP está em `epidemai.http.api`).
 Os endpoints REST não mudaram.
 
 ## Rodar
@@ -144,7 +142,7 @@ PYTHONPATH=src .venv/bin/python -m uvicorn srag.api.main:app --port 8001
 Duas armadilhas que custaram tentativa e erro, já corrigidas no Dockerfile e
 no compose:
 
-1. **`--host 0.0.0.0` é obrigatório no container.** O default do litert-lm é
+1. **`--host 0.0.0.0` é obrigatório no container.** O default do servidor LLM (`gwenedeg`/`llama-server`) é
    `127.0.0.1`, que dentro do container é o loopback *dele*: nem o port
    mapping nem o serviço `api` alcançam. Verificado escutando `0100007F:1F91`.
 2. **O cache do HuggingFace precisa ser montado.** Sem ele o container baixa
@@ -199,19 +197,15 @@ frontend, que é a segunda camada.
 
 ```
 src/epidemai/        o serviço — é isso que entra no wheel
-  api.py             rotas HTTP
-  pipeline.py        recuperar → contexto → LLM → guard
-  llm_client.py      cliente do LiteRT-LM
-  retrieval.py       busca densa + BM25 (FTS5) + rerank
-  reranker.py        fábrica do cross-encoder de rerank
-  context.py         montagem de contexto e o selo
-  guard.py           citation guard
-  indexar.py         ingestão dos PDFs + gate de higiene
-  hierarquia.py      sumário do PDF → capítulo
-  paginas.py         pdftotext + offset medido
+  http/api.py        rotas HTTP
+  aplicacao/         container, orquestrador e roteador NLU
+  core/              configuração, contratos, telemetria e OpenVINO
+  rag/pipeline.py    recuperar → contexto → LLM → guard
+  rag/recuperacao/   busca densa (Colibri-32k OV INT8) + BM25S + fusão convexa
+  rag/geracao/       montagem de contexto, cliente LLM, cache e citation guard
+  rag/indexacao/     ingestão dos PDFs + gate de higiene
 experiments/         scripts de medição. NÃO entram no wheel.
   avaliar.py         recall@k no gabarito verificado
-  exp_*.py           experimentos abertos (chunk, janela, rerankers)
 docs/README.md       índice da documentação viva e histórica
 docs/PENDENCIAS.md   o que ainda não foi medido
 docs/archive/        investigações, revisões e planos arquivados

@@ -38,7 +38,7 @@ jobs:
         run: make type-check
 
       - name: Testes rápidos
-        run: uv run --locked --all-extras pytest -m "not slow and not integration" -v
+        run: PYTHONPATH=src:experiments uv run --locked --all-extras pytest -m "not slow and not integration" -v
 
       - name: Auditoria de dependências
         run: make audit

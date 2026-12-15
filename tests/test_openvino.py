@@ -86,3 +86,16 @@ def test_metadados_incluem_exclusoes_ouro_e_estatisticas_dos_pares(tmp_path):
         "max_chars": 150,
         "median_chars": 90.0,
     }
+
+
+def test_openvino_export_cli_help_executa_sem_import_error() -> None:
+    import subprocess
+    import sys
+
+    res = subprocess.run(
+        [sys.executable, "src/epidemai/rag/recuperacao/openvino_export.py", "--help"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert res.returncode == 0, res.stderr

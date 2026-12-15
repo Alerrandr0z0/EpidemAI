@@ -503,7 +503,11 @@ class Retriever:
         return nova_ordem, ajustados
 
     def _expandir_vizinhos_adjacentes(
-        self, ordem: list[int], scores: dict[int, float], denso_top: list[int]
+        self,
+        ordem: list[int],
+        scores: dict[int, float] | None,
+        denso_top: list[int],
+        origens: dict[int, list[str]] | None = None,
     ) -> list[int]:
         if not getattr(self.cfg, "expandir_vizinhos", True) or self._emb_model is None or not ordem:
             return ordem
@@ -537,8 +541,10 @@ class Retriever:
                 if mesma_sec or cont_jan or nid in denso_set:
                     expandidos.append(nid)
                     presentes.add(nid)
-                    if pai in scores and nid not in scores:
+                    if scores is not None and pai in scores and nid not in scores:
                         scores[nid] = scores[pai] - 0.15
+                    if origens is not None:
+                        origens.setdefault(nid, ["vizinho"])
                     break
         if scores:
             expandidos.sort(key=lambda cid: scores.get(cid, float("-inf")), reverse=True)
@@ -550,6 +556,7 @@ class Retriever:
         pergunta: str,
         k1: int,
         trace: RetrievalTrace | None,
+        denso: list[int] | None = None,
     ) -> tuple[list[int], dict[int, float], dict[int, list[str]]]:
         """Funde Denso + BM25 via combinação convexa com normalização top-50 / P99."""
         alpha = float(getattr(self.cfg, "fusao_convexa_alpha", 0.65))
@@ -594,7 +601,7 @@ class Retriever:
             if cid not in score and cid in id_para_pos:
                 score[cid] = float(comb[id_para_pos[cid]])
 
-        denso_set = set(trace.denso) if trace is not None else set()
+        denso_set = set(denso) if denso is not None else (set(trace.denso) if trace is not None else set())
         bm25_set = set(bm25_top)
         origens: dict[int, list[str]] = {}
         for cid in score:
@@ -671,6 +678,14 @@ class Retriever:
             if cid in linhas
         ]
 
+    def _passou_gate_denso(self, pergunta: str) -> bool:
+        """Pré-gate OOD no canal denso: aborta quando max(cos) < limiar."""
+        limiar = getattr(self.cfg, "denso_limiar_minimo", None)
+        if limiar is None or self._emb_model is None:
+            return True
+        scores = self._scores_brutos(pergunta)
+        return len(scores) > 0 and float(np.max(scores)) >= float(limiar)
+
     def buscar(
         self,
         pergunta: str,
@@ -690,7 +705,14 @@ class Retriever:
             trace.denso = list(denso)
             trace.tempos_ms["denso"] = (time.perf_counter() - inicio) * 1000
 
-        pool, score, origens = self._buscar_pool_convexo(pergunta, k1, trace)
+        if not self._passou_gate_denso(pergunta):
+            if trace is not None:
+                trace.pool = []
+                trace.selecionados = []
+                trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
+            return []
+
+        pool, score, origens = self._buscar_pool_convexo(pergunta, k1, trace, denso=denso)
         if trace is not None:
             trace.pool = list(pool)
         if not pool:
@@ -704,7 +726,7 @@ class Retriever:
         ancora = consulta_ancora(pergunta)
         if ancora:
             selecionados = self._aplicar_ancora_bm25(ancora, k1, top_k, selecionados, score, origens)
-        selecionados = self._expandir_vizinhos_adjacentes(selecionados, score, denso)
+        selecionados = self._expandir_vizinhos_adjacentes(selecionados, {}, denso, origens)
         if trace is not None:
             trace.selecionados = list(selecionados)
 

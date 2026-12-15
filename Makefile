@@ -230,7 +230,7 @@ profile-memory:  ## executa profiling de memória com memray
 
 export-openvino:  ## exporta INT8 em ambiente uv isolado (exige OUTPUT vazio)
 	@test -n "$(OUTPUT)" || (echo "  defina OUTPUT como diretório vazio"; exit 1)
-	@uv run --project tools/openvino-export --locked python src/epidemai/rag/recuperacao/openvino_export.py --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --output "$(OUTPUT)"
+	@PYTHONPATH=src uv run --project tools/openvino-export --locked python -m epidemai.rag.recuperacao.openvino_export --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --output "$(OUTPUT)"
 
 limpar-cache:  ## apaga os embeddings em cache (recalcula do zero)
 	@rm -f $(CACHE)/emb_*.npy && echo "  cache limpo"

@@ -88,6 +88,7 @@ class ProvedorConsultasConfig:
                             ),
                             obter_modelo_embedding=self._obter_modelo_embedding,
                             openvino_xml=openvino_xml,
+                            embedding_openvino_dir=getattr(cfg, "embedding_openvino_dir", None),
                             torch_threads=getattr(cfg, "torch_threads", 4),
                         )
                         self.servico = ServicoConsultas(
