@@ -214,7 +214,6 @@ def test_deepsearch_reranker_usa_cache_compartilhado_openvino(monkeypatch) -> No
     from epidemai.core.config import Settings
     from epidemai.rag.deepsearch import _Reranker
 
-    monkeypatch.setattr(_Reranker, "_ce", None)
     chamado = {}
 
     class _OvFake:

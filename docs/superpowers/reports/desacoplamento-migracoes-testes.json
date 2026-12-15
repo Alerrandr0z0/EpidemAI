@@ -1,37 +1,37 @@
 {
   "baseline_commit": "62d16d540411cb8f1aa04aa6f5c55d40d7e0173d",
-  "reason": "Migrações revisadas do desacoplamento HTTP/RAG (ADR-008) e descarte de 40 suítes exclusivas de legado desconectado (29 SRAG/SQL na Fatia 1 do ADR-008 + 11 do legado experimental v1-v5/DeBERTinha/Bi-Encoder em experiments/dataset_analitico).",
-  "user_authorization": "Usuário autorizou explicitamente (1-ok no ADR-008 e Sim na refatoração de coesão de experiments/) o descarte dos módulos legados desconectados e suas suítes exclusivas, mantendo fail-closed para qualquer outro teste.",
+  "reason": "Migrações revisadas do desacoplamento HTTP/RAG (ADR-008), remoção do legado LiteRT-LM/K4/pre-v8/shims de raiz e descarte de 43 suítes exclusivas de legado desconectado.",
+  "user_authorization": "Usuário autorizou explicitamente (ADR-008, limpeza de legado LiteRT-LM/HippoRAG/K4/pre-v8/shims e refatoração de coesão de experiments/) o descarte dos módulos legados desconectados e suas suítes/casos exclusivos, além da migração para pacotes canônicos, mantendo fail-closed para qualquer outro teste.",
   "entries": [
     {
       "path": "tests/test_api_analitico.py",
       "original_sha256": "8558003cc735aec8de7ff3d56ea70a9702a446aebaa96426414bfc82d7d21297",
-      "approved_sha256": "9adec7b07972bcfd754c696e4e6a9735302a8952a68ccf897fc4b78dfdb63c13",
-      "reviewed_tradeoffs": "Preserva os 19 testes ativos do contrato HTTP /analitico; remove apenas 15 testes standalone do pacote legado SRAG/SQL desconectado conforme Fatia 1 do ADR-008."
+      "approved_sha256": "f0e89fbc616eddf2b0e56a75c3737e70cefc5d2d65d6e961c2e1450f174ece57",
+      "reviewed_tradeoffs": "Preserva os testes ativos do contrato HTTP /analitico com imports migrados para pacotes canônicos (epidemai.http.api, epidemai.consultas.*); remove apenas testes standalone do pacote legado SRAG/SQL desconectado."
     },
     {
       "path": "tests/test_integracao_nlu.py",
       "original_sha256": "35187ef748d32cfaf5db4c1e33d01e6dab9252dafbf46947b5c17862988586bd",
-      "approved_sha256": "d549ab226bece4f8ba04477b8a62373cedb8e77fca8a76c6ea6371cc16387b09",
-      "reviewed_tradeoffs": "Fronteira HTTP substitui composição NLU interna por serviço de consultas externo e contrato de anotação NLU v7 sem importar módulos SRAG/SQL legados (Fatia 1 do ADR-008)."
+      "approved_sha256": "f8d880f880ba3cf989da7af108dec0e275673b5f23cec281dd8b13890e50563c",
+      "reviewed_tradeoffs": "Fronteira HTTP substitui composição NLU interna por serviço de consultas externo e contrato de anotação NLU v8 sem importar módulos SRAG/SQL legados nem shims de raiz."
     },
     {
       "path": "tests/test_pipeline.py",
       "original_sha256": "5c9deb4a7b7275400fcbb0d1dc17476c212a8fee56f827a7b803c3ee16141df5",
-      "approved_sha256": "aa7d1e43145fd39cabc3abe17e61cacd2dd54578f0dd14e6efcb2bd4ac8c5390",
-      "reviewed_tradeoffs": "Asserts de expansão SRAG/default clínico migrados explicitamente para bibliotecas documentais sem imports do parser/SQL analítico legado."
+      "approved_sha256": "3285d738311266e18a96d1b35964bb09280449eb43e99f6fd75511d3469d7f07",
+      "reviewed_tradeoffs": "Asserts migrados para pacotes canônicos (epidemai.core.config, epidemai.rag.*) e comportamento agnóstico a agravo/tópico."
     },
     {
       "path": "tests/test_guard.py",
       "original_sha256": "d13a7fc86234befa834cc57b34a2c1db9cb60f344f11afdc2f571252e4704cdf",
-      "approved_sha256": "0034f37f0fc964861b48dc8cd920b3b0ebd0c2a5455168262cd307ef68b8e723",
-      "reviewed_tradeoffs": "Usuário autorizou explicitamente remover testes desatualizados de defeito conhecido (1.234 vs 1234) e falso positivo em [Fonte N] no verificar_parcial, substituindo-os por asserções do comportamento corrigido."
+      "approved_sha256": "e9d87431559525e6d3d8809a8b586823e9de308d810e8d65fde4113f1f755752",
+      "reviewed_tradeoffs": "Migra imports para epidemai.rag.geracao.guard e substitui testes de defeito conhecido (1.234 vs 1234 e [Fonte N]) por asserções do comportamento corrigido."
     },
     {
       "path": "tests/test_context.py",
       "original_sha256": "78debb679cc6f26856de15c3d847ad7f175a07a2431942487700d86a852a0685",
-      "approved_sha256": "b98c99cd4a4cf126e90551e614655f5fac8bbd5232979a45045ce3509ddb4e5a",
-      "reviewed_tradeoffs": "Usuário autorizou explicitamente remover o acoplamento/injeção global de SRAG de INSTRUCOES e INSTRUCOES_CONCISA, substituindo-o por diretrizes agnósticas a agravo alinhadas às normas clínicas OMS/CFM."
+      "approved_sha256": "c2fc38c98613adf9bd2186833361a5216e8f352d4212ddfcab60ad67671511da",
+      "reviewed_tradeoffs": "Remove acoplamento global de SRAG em INSTRUCOES, casos obsoletos de modo='break' e TetoPorChunk/teto_caracteres removidos de geracao/contexto.py, e migra imports para epidemai.rag.geracao.contexto."
     },
     {
       "path": "tests/test_imports_publicos.py",
@@ -284,6 +284,96 @@
       "deleted": true,
       "original_sha256": "477a9c5c1f562b23ca00f4c1e7a54e87c686c4a8d4acf61cb052f75540527612",
       "reviewed_tradeoffs": "Usuário autorizou explicitamente remover o HippoRAG (desabilitado e sem ganho sobre Colibri + BM25S + topk_minmax) e sua suíte exclusiva."
+    },
+    {
+      "path": "tests/test_avaliacao_nlu_unificado.py",
+      "original_sha256": "b1781ee7aa0d6633cbf9367240564ab4f621bccb2a4d9b9405b4457cc80a4bca",
+      "approved_sha256": "6514d685c120744e3bbd7587bb846271a2be4f8de3ca8858a9ca7f07dab1f232",
+      "reviewed_tradeoffs": "Removidos casos legados pre-v8/apresentação causal e atualizadas versões/asserções para o contrato v8/K5."
+    },
+    {
+      "path": "tests/test_ciclo_nlu.py",
+      "original_sha256": "668603fb3de342a1b78b7286ba05888b83a22f374672215058148a7d151dc7e7",
+      "approved_sha256": "941e0f4149065d98ce119894cdc12a85ebc0be6edc61b303ccc7360a4892bc3e",
+      "reviewed_tradeoffs": "Atualizadas formas de saída e asserção operacional para o contrato canônico v8/K5 (5 classes de decisão)."
+    },
+    {
+      "path": "tests/test_config.py",
+      "original_sha256": "7185c6994ce000c879d6aedd07aa2324b6ee0ce473a700083dc965c5a39748dc",
+      "approved_sha256": "d5cb8c9ccf1bb61c1fca6b1016b571cee1a43279cdfc1c986fa2f3ba835a4f32",
+      "reviewed_tradeoffs": "Migrados imports e asserções de configuração/mypy em pyproject.toml dos shims removidos (epidemai.{config,guard,context,telemetria}) para os módulos canônicos em epidemai.{core,rag}."
+    },
+    {
+      "path": "tests/test_decodificacao_nlu.py",
+      "original_sha256": "1c8a2830ec69a7d4aa9a97df3f60d18f48d17d738593786f6f81eabd884f7a20",
+      "approved_sha256": "224147756c40defaccd2f845a81c9b63007a6e4fae5d78a981dd103c962d81e7",
+      "reviewed_tradeoffs": "Removidos casos legados de pedidos_mistos/resolucao_mista, ponte v6 (absorver_spans_ponte) e pós-decodificação v6; ajustado para K5/v8."
+    },
+    {
+      "path": "tests/test_llm_client.py",
+      "original_sha256": "14cfdd6a91f9b76872e1d948718c4bc92beb1675cf9765c782900a33977eab39",
+      "approved_sha256": "cf1ef1b27342051bf4ba9c9c77f90e5b86318ca6527ae1bc6a3f2805c6c0682b",
+      "reviewed_tradeoffs": "Removido TestToolCalling.test_completar_tool_parse_resposta_correta após remoção de LlmClient.completar_tool."
+    },
+    {
+      "path": "tests/test_llm_tipagem_regressao.py",
+      "original_sha256": "e0bd0c3ba6d34a885e38b67e1d7e6c46da597b678c8cfbc2ecf5956760074685",
+      "approved_sha256": "2493a05b649ac38d086f7a4c9610f1f35f1112ae5d140aa7dab64e450d9f62f8",
+      "reviewed_tradeoffs": "Substituído test_assinatura_de_ferramenta_resolve_anotacoes (completar_tool) por test_assinatura_de_chat_resolve_anotacoes (LlmClient.chat)."
+    },
+    {
+      "path": "tests/test_modelo_nlu.py",
+      "original_sha256": "d7cb584fefb580cdbcf6f9a62d3ad88b637f62818479b0d09b75fde30b33f4a4",
+      "approved_sha256": "c962f2795b29ad5544d22fbcc7653573271153210863a635dbb6a8ad4087a4a0",
+      "reviewed_tradeoffs": "Atualizadas formas de saída de decisão (K4->K5) e atributo dependencia_v5 conforme consolidação v8 de ModeloNLU."
+    },
+    {
+      "path": "tests/test_modelo_nlu_v5.py",
+      "original_sha256": "dcfc61af568aa40fc2dc2cbb99405035d980504469f3984deaec087768914f7c",
+      "approved_sha256": "0381b7f4894efce7dceee52b0ef32df1b388c8a5814794a4eac18f11cbf2fe60",
+      "reviewed_tradeoffs": "Removido test_cabecas_v5_false_preserva_assinatura_e_saida_deterministica e flags pre-v8 após consolidação de ModeloNLU em v8/K5."
+    },
+    {
+      "path": "tests/test_pendencias_revisao.py",
+      "original_sha256": "028cadc316fd260d06bf92d3b6ae29923640673f5ba4b8d284c00bba3ff015eb",
+      "approved_sha256": "79cf0dcbbd598aa938a697e244e8569458817dd36e6746d918621afb66bc3138",
+      "reviewed_tradeoffs": "Migrado caminho de import no teste de subprocesso de epidemai.openvino_export para epidemai.rag.recuperacao.openvino_export."
+    },
+    {
+      "path": "tests/test_reranker_modulo.py",
+      "original_sha256": "e1a1c074349bab95d582cead354bf95bda783ff6b5b4baff6973491abf939536",
+      "approved_sha256": "37cdbef6e8fd62c834f09f4632012c5b7d30da736aafcbd1c09249cec33278ee",
+      "reviewed_tradeoffs": "Removidos test_gte_recebe_conserto e test_trust_remote_aplica_shims após remoção de compat.py e hooks mortos em reranker.py."
+    },
+    {
+      "path": "tests/test_retrieval.py",
+      "original_sha256": "6beb07e227d3641c0b7cc79eea643266615a09c558a6757aa8208eee128d6e64",
+      "approved_sha256": "28fbcef49c1a88e9a0dcbd4c406853cb925cd0135e30385ea36466d54a8605ce",
+      "reviewed_tradeoffs": "Removido TestFiltroTopico após remoção do filtro morto por tópico em retriever.py e migrados imports para epidemai.rag.recuperacao.retriever."
+    },
+    {
+      "path": "tests/test_telemetria.py",
+      "original_sha256": "5a38e0c17b6f6f4f8683da2fb20b8aa353a53a407ce7d574677f49efa2155ed3",
+      "approved_sha256": "72c3916892d45602f09937b7b61375048b338ba6eaeceeb4f1998f82e46b685a",
+      "reviewed_tradeoffs": "Atualizado test_telemetria_emite_spans_sem_conteudo_clinico_sensivel do legado registrar_span_otel para o span_otel canônico."
+    },
+    {
+      "path": "tests/test_pedidos_mistos.py",
+      "deleted": true,
+      "original_sha256": "e38db387edb43079dd46bfdb040d30c20cd8a266d75d8ec9c69d12425d7d2e21",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado removido pedidos_mistos.py descartada na consolidação NLU v8."
+    },
+    {
+      "path": "tests/test_resolucao_mista.py",
+      "deleted": true,
+      "original_sha256": "1bfc140f4a328bcb1890bbc3ebd7bade64a6e17e36a8c39c17243c23eae12ea7",
+      "reviewed_tradeoffs": "Suíte exclusiva do legado removido resolucao_mista.py descartada na consolidação NLU v8."
+    },
+    {
+      "path": "tests/test_wrapper_litert.py",
+      "deleted": true,
+      "original_sha256": "ab83b0af4319acce15f81a91781af6e474b7e9eafe4ebf78b37871b8c743fed6",
+      "reviewed_tradeoffs": "Suíte exclusiva do wrapper LiteRT-LM (wrapper_litert.py) descartada após migração para gwenedeg/llama-server."
     }
   ]
 }

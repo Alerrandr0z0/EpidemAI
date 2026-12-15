@@ -76,7 +76,12 @@ def test_configuracao_mypy_ativa_em_pyproject():
     assert mypy.get("python_version") == "3.12"
     overrides = mypy.get("overrides", [])
     modulos = {m for o in overrides for m in o.get("module", [])}
-    for m in ("epidemai.guard", "epidemai.context", "epidemai.config", "epidemai.telemetria"):
+    for m in (
+        "epidemai.rag.geracao.guard",
+        "epidemai.rag.geracao.contexto",
+        "epidemai.core.config",
+        "epidemai.core.telemetria",
+    ):
         assert m in modulos
 
 

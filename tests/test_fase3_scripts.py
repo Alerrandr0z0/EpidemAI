@@ -68,6 +68,7 @@ def _criar_modelo_bert_micro(destino: Path) -> Path:
         intermediate_size=32,
         max_position_embeddings=128,
     )
+    torch.manual_seed(42)
     BertModel(cfg).save_pretrained(destino)
     return destino
 

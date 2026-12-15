@@ -12,11 +12,23 @@ RAIZ = Path(__file__).resolve().parent.parent
 MANIFESTO_MIGRACOES = Path("docs/superpowers/reports/desacoplamento-migracoes-testes.json")
 CAMINHOS_MIGRAVEIS = frozenset({
     "tests/test_api_analitico.py",
+    "tests/test_avaliacao_nlu_unificado.py",
+    "tests/test_ciclo_nlu.py",
+    "tests/test_config.py",
     "tests/test_context.py",
+    "tests/test_decodificacao_nlu.py",
     "tests/test_guard.py",
     "tests/test_imports_publicos.py",
     "tests/test_integracao_nlu.py",
+    "tests/test_llm_client.py",
+    "tests/test_llm_tipagem_regressao.py",
+    "tests/test_modelo_nlu.py",
+    "tests/test_modelo_nlu_v5.py",
+    "tests/test_pendencias_revisao.py",
     "tests/test_pipeline.py",
+    "tests/test_reranker_modulo.py",
+    "tests/test_retrieval.py",
+    "tests/test_telemetria.py",
 })
 CAMINHOS_LEGADO_DESCARTADOS = frozenset({
     "tests/test_agregacao_selos_analiticos.py",
@@ -44,10 +56,12 @@ CAMINHOS_LEGADO_DESCARTADOS = frozenset({
     "tests/test_padroes_consulta.py",
     "tests/test_parametrizacao_nlu.py",
     "tests/test_parser_parametrizacao.py",
+    "tests/test_pedidos_mistos.py",
     "tests/test_piloto_nlu.py",
     "tests/test_query_spec_contrato.py",
     "tests/test_queryspec_p0_regressoes.py",
     "tests/test_registro_campos.py",
+    "tests/test_resolucao_mista.py",
     "tests/test_resolvedor.py",
     "tests/test_reuso_analise_request.py",
     "tests/test_roteador.py",
@@ -59,6 +73,7 @@ CAMINHOS_LEGADO_DESCARTADOS = frozenset({
     "tests/test_treinar_cli.py",
     "tests/test_treino_debertinha.py",
     "tests/test_vocabulario.py",
+    "tests/test_wrapper_litert.py",
     "tests/test_hippo.py",
 })
 
