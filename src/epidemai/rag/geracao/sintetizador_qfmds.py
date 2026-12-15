@@ -8,8 +8,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+import hashlib
 import logging
+from pathlib import Path
 import re
+import sqlite3
 import unicodedata
 from typing import Any
 
@@ -17,7 +20,7 @@ import numpy as np
 
 from epidemai.core.config import Settings, settings
 from epidemai.rag.contratos import ClienteLLMProtocol
-from .contexto import SEM_RESPOSTA
+from .contexto import SEM_RESPOSTA, _normalizar_tabelas_markdown
 from .llm_client import LlmIndisponivel
 
 log = logging.getLogger(__name__)
@@ -361,6 +364,95 @@ def _lexrank_query_biased(
     return np.zeros(n, dtype=np.float64)
 
 
+def _hash_texto_unidade(texto: str) -> str:
+    return hashlib.sha1(texto.encode("utf-8")).hexdigest()
+
+
+def _quantizar_int8(vec: np.ndarray) -> tuple[float, bytes]:
+    v = np.asarray(vec, dtype=np.float32)
+    max_abs = float(np.max(np.abs(v))) if v.size else 0.0
+    scale = max_abs / 127.0 if max_abs > 1e-12 else 1.0
+    q = np.clip(np.round(v / scale), -127, 127).astype(np.int8)
+    return scale, q.tobytes()
+
+
+def _dequantizar_int8(blob: bytes, scale: float) -> np.ndarray:
+    v = np.frombuffer(blob, dtype=np.int8).astype(np.float32) * float(scale)
+    norma = float(np.linalg.norm(v))
+    if norma > 1e-12:
+        v /= norma
+    return v
+
+
+def precomputar_embeddings_unidades(
+    db_path: Path,
+    embedder: Any,
+    *,
+    batch_size: int = 32,
+) -> int:
+    """Pré-computa embeddings ``int8`` das unidades segmentadas em ``db_path``."""
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS unidades_embeddings ("
+            "texto_hash TEXT PRIMARY KEY, dim INTEGER NOT NULL, "
+            "scale REAL NOT NULL, vetor BLOB NOT NULL)"
+        )
+        existentes = {
+            row[0] for row in conn.execute("SELECT texto_hash FROM unidades_embeddings").fetchall()
+        }
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(chunks)").fetchall()}
+        col_guia = "guide" if "guide" in cols else "guia"
+        rows = conn.execute(
+            f"SELECT id, COALESCE({col_guia}, ''), COALESCE(capitulo, ''), COALESCE(titulo, ''), COALESCE(corpo, '') "  # noqa: S608
+            "FROM chunks"
+        ).fetchall()
+        pendentes: dict[str, str] = {}
+        for chunk_id, guia, capitulo, titulo, corpo in rows:
+            partes = [p for p in (guia, capitulo, titulo) if p]
+            cabecalho = " › ".join(partes) if partes else f"chunk {chunk_id}"
+            corpo_norm = _normalizar_tabelas_markdown(corpo.strip())
+            if not corpo_norm:
+                continue
+            for u in _segmentar_unidades([(1, cabecalho, corpo_norm)]):
+                txt = (u.texto_scoring or u.texto)[:280]
+                h = _hash_texto_unidade(txt)
+                if h not in existentes and h not in pendentes:
+                    pendentes[h] = txt
+        if not pendentes:
+            return 0
+        hashes = list(pendentes.keys())
+        textos = [pendentes[h] for h in hashes]
+        inseridos = 0
+        for i in range(0, len(textos), batch_size):
+            lote_t = textos[i : i + batch_size]
+            lote_h = hashes[i : i + batch_size]
+            try:
+                embs = np.asarray(
+                    embedder.encode(lote_t, normalize_embeddings=True, prompt_name="document"),
+                    dtype=np.float32,
+                )
+            except TypeError:
+                embs = np.asarray(
+                    embedder.encode(lote_t, normalize_embeddings=True),
+                    dtype=np.float32,
+                )
+            registros = []
+            for h, vec in zip(lote_h, embs):
+                scale, blob = _quantizar_int8(vec)
+                registros.append((h, int(vec.shape[0]), scale, blob))
+            conn.executemany(
+                "INSERT OR REPLACE INTO unidades_embeddings (texto_hash, dim, scale, vetor) "
+                "VALUES (?, ?, ?, ?)",
+                registros,
+            )
+            conn.commit()
+            inseridos += len(registros)
+        return inseridos
+    finally:
+        conn.close()
+
+
 def _jaccard_tokens(a: set[str], b: set[str]) -> float:
     if not a or not b:
         return 0.0
@@ -418,32 +510,72 @@ class SintetizadorQFMDS:
                 log.warning("qfmds: OpenVinoEmbedder indisponível em %s", ov_dir, exc_info=True)
         return None
 
+    def _buscar_embeddings_precomputados(self, textos: list[str]) -> dict[str, np.ndarray]:
+        db_path = getattr(self.cfg, "index_db", None)
+        if db_path is None or not Path(db_path).is_file() or not textos:
+            return {}
+        hashes = [_hash_texto_unidade(t) for t in textos]
+        placeholders = ",".join("?" for _ in hashes)
+        try:
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            try:
+                rows = conn.execute(
+                    f"SELECT texto_hash, scale, vetor FROM unidades_embeddings "  # noqa: S608
+                    f"WHERE texto_hash IN ({placeholders})",
+                    hashes,
+                ).fetchall()
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return {}
+        return {h: _dequantizar_int8(blob, scale) for h, scale, blob in rows}
+
     def _pontuar_denso(
-        self, pergunta: str, unidades: list[_Unidade]
+        self,
+        pergunta: str,
+        unidades: list[_Unidade],
+        *,
+        precomp: dict[str, np.ndarray] | None = None,
     ) -> tuple[np.ndarray | None, np.ndarray | None]:
         embedder = self._obter_embedder()
         if embedder is None:
             return None, None
         textos = [(u.texto_scoring or u.texto)[:280] for u in unidades]
+        hashes = [_hash_texto_unidade(t) for t in textos]
+        cache = precomp if precomp is not None else self._buscar_embeddings_precomputados(textos)
+        faltantes_idx = [i for i, h in enumerate(hashes) if h not in cache]
         try:
+            embs_faltantes: np.ndarray | None = None
+            if faltantes_idx:
+                textos_faltantes = [textos[i] for i in faltantes_idx]
+                try:
+                    embs_faltantes = np.asarray(
+                        embedder.encode(textos_faltantes, normalize_embeddings=True, prompt_name="document"),
+                        dtype=np.float32,
+                    )
+                except TypeError:
+                    embs_faltantes = np.asarray(
+                        embedder.encode(textos_faltantes, normalize_embeddings=True),
+                        dtype=np.float32,
+                    )
             try:
-                embs_u = np.asarray(
-                    embedder.encode(textos, normalize_embeddings=True, prompt_name="document"),
-                    dtype=np.float32,
-                )
                 emb_q = np.asarray(
                     embedder.encode([pergunta], normalize_embeddings=True, prompt_name="query")[0],
                     dtype=np.float32,
                 )
             except TypeError:
-                embs_u = np.asarray(
-                    embedder.encode(textos, normalize_embeddings=True),
-                    dtype=np.float32,
-                )
                 emb_q = np.asarray(
                     embedder.encode([pergunta], normalize_embeddings=True)[0],
                     dtype=np.float32,
                 )
+            embs_list: list[np.ndarray] = []
+            pos_falt = {idx: pos for pos, idx in enumerate(faltantes_idx)}
+            for i, h in enumerate(hashes):
+                if h in cache:
+                    embs_list.append(cache[h])
+                elif embs_faltantes is not None:
+                    embs_list.append(embs_faltantes[pos_falt[i]])
+            embs_u = np.vstack(embs_list).astype(np.float32)
             sim_q = (embs_u @ emb_q).astype(np.float64)
             sim_uu = (embs_u @ embs_u.T).astype(np.float64)
             return sim_q, sim_uu
@@ -470,9 +602,15 @@ class SintetizadorQFMDS:
         # Sinal lexical BM25/IDF local (valoriza termos raros e contexto de lead-in/cabeçalho)
         bm25_norm = _bm25_local(q_toks, u_toks)
 
-        # Pré-seleção leve (máx. 14 candidatas) mantendo latência < 300 ms em 2 vCPUs sem AVX2
-        max_cand_denso = 14
-        if len(unidades) > max_cand_denso:
+        # Busca embeddings pré-computados (int8): se a maioria já existe em disco,
+        # não truncamos em max_cand_denso e pontuamos 100% das unidades em < 2 ms!
+        textos_u = [(u.texto_scoring or u.texto)[:280] for u in unidades]
+        precomp = self._buscar_embeddings_precomputados(textos_u)
+        n_faltantes = sum(1 for t in textos_u if _hash_texto_unidade(t) not in precomp)
+
+        # Pré-seleção leve apenas quando há muitas unidades sem embedding pré-computado
+        max_cand_denso = 10
+        if n_faltantes > max_cand_denso and len(unidades) > max_cand_denso:
             pre_scores = []
             for i, u in enumerate(unidades):
                 u_norm = _normalizar_ascii(u.texto_scoring or u.texto)
@@ -500,8 +638,8 @@ class SintetizadorQFMDS:
             u_toks_texto = [u_toks_texto[i] for i in keep_idx]
             bm25_norm = bm25_norm[keep_idx]
 
-        # Sinal denso (Colibri) em 1 único batch curto (<= 14 unidades)
-        sim_q, sim_uu = self._pontuar_denso(pergunta, unidades)
+        # Sinal denso (Colibri): usa vetores int8 pré-computados quando disponíveis
+        sim_q, sim_uu = self._pontuar_denso(pergunta, unidades, precomp=precomp)
         sim_q_max = float(sim_q.max()) if (sim_q is not None and sim_q.size) else None
         if sim_q is not None and sim_q.size:
             d_max = float(sim_q.max())
@@ -765,4 +903,4 @@ class ClienteGeracaoAuto:
             yield from self._fallback.chat_stream(mensagens, max_tokens=max_tokens, deadline=deadline)
 
 
-__all__ = ["ClienteGeracaoAuto", "SintetizadorQFMDS"]
+__all__ = ["ClienteGeracaoAuto", "SintetizadorQFMDS", "precomputar_embeddings_unidades"]

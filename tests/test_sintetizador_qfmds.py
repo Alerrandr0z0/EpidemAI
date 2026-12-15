@@ -199,3 +199,69 @@ def test_qfmds_manejo_lista_numerada_e_citation_guard():
     veredito_aluc = guard.verificar("6. Administrar 500 mg de dipirona [Fonte 1].")
     assert veredito_aluc.aprovado is False
     assert "500" in veredito_aluc.numeros_sem_lastro
+
+
+def test_qfmds_embeddings_precomputados_int8_e_zero_encode_online(tmp_path):
+    import sqlite3
+    import numpy as np
+    from epidemai.core.config import Settings
+    from epidemai.rag.geracao.sintetizador_qfmds import (
+        _dequantizar_int8,
+        _quantizar_int8,
+        precomputar_embeddings_unidades,
+    )
+
+    # 1. Fidelidade de quantização int8
+    rng = np.random.default_rng(42)
+    v = rng.normal(size=128).astype(np.float32)
+    v /= np.linalg.norm(v)
+    scale, blob = _quantizar_int8(v)
+    v_rec = _dequantizar_int8(blob, scale)
+    assert float(np.dot(v, v_rec)) > 0.999
+
+    # 2. Banco SQLite temporário com chunks + pré-computação
+    db = tmp_path / "mini.db"
+    conn = sqlite3.connect(str(db))
+    conn.execute(
+        "CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, capitulo TEXT, titulo TEXT, corpo TEXT)"
+    )
+    conn.execute(
+        "INSERT INTO chunks VALUES (1, 'Guia', 'Cap', 'Vacinação', ?)",
+        (
+            "Grupos prioritários para vacinação contra influenza:\n"
+            "- Gestantes.\n"
+            "- Idosos.\n"
+            "- Puérperas.\n",
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+    chamadas: list[tuple[str | None, int]] = []
+
+    class _FakeEmbedder:
+        def encode(self, textos, normalize_embeddings=True, prompt_name=None):
+            chamadas.append((prompt_name, len(textos)))
+            out = np.ones((len(textos), 16), dtype=np.float32)
+            out /= np.linalg.norm(out, axis=-1, keepdims=True)
+            return out
+
+    emb = _FakeEmbedder()
+    n_ins = precomputar_embeddings_unidades(db, emb, batch_size=8)
+    assert n_ins == 3
+    chamadas.clear()
+
+    cfg = Settings(index_db=db)
+    s = SintetizadorQFMDS(cfg=cfg, obter_modelo_embedding=lambda: emb)
+    ctx = (
+        "[Fonte 1] Guia › Cap › Vacinação\n"
+        "Grupos prioritários para vacinação contra influenza:\n"
+        "- Gestantes.\n"
+        "- Idosos.\n"
+        "- Puérperas.\n"
+    )
+    resp = s.sintetizar("Quais grupos de risco devem ser vacinados contra influenza?", ctx)
+    assert "Gestantes" in resp
+    assert "Idosos" in resp
+    # Nenhuma chamada 'document' online: apenas 1 chamada 'query'!
+    assert chamadas == [("query", 1)]

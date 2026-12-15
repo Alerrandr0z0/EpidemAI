@@ -153,6 +153,14 @@ class OpenVinoEmbedder:
         if not textos:
             return np.empty((0, 0), dtype=np.float32)
 
+        cache_key = (textos[0], bool(normalize_embeddings)) if (len(textos) == 1 and prompt_name == "query") else None
+        if cache_key is not None:
+            qcache = getattr(self, "_query_cache", None)
+            if qcache is not None and cache_key in qcache:
+                qcache.move_to_end(cache_key)
+                cached = qcache[cache_key]
+                return cached[0].copy() if unico else cached.copy()
+
         self._carregar()
         bs = max(1, int(batch_size or self.batch_size))
         blocos: list[np.ndarray] = []
@@ -167,6 +175,17 @@ class OpenVinoEmbedder:
                 out = out / np.maximum(normas, 1e-12)
             blocos.append(out)
         mat = np.concatenate(blocos, axis=0) if len(blocos) > 1 else blocos[0]
+        if cache_key is not None:
+            from collections import OrderedDict
+
+            qcache = getattr(self, "_query_cache", None)
+            if qcache is None:
+                qcache = OrderedDict()
+                self._query_cache = qcache
+            qcache[cache_key] = mat.copy()
+            qcache.move_to_end(cache_key)
+            while len(qcache) > 32:
+                qcache.popitem(last=False)
         return mat[0] if unico else mat
 
 
