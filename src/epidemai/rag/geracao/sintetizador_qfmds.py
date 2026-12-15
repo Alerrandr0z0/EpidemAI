@@ -821,9 +821,13 @@ class SintetizadorQFMDS:
             if pede_grave and _RE_SO_LEVE.search(u_norm) and not _RE_GRAVE.search(u_norm):
                 bonus -= 0.22
             if agravos_q:
-                agravos_u = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", u_norm)}
+                u_txt_norm = _normalizar_ascii(u.texto)
+                agravos_u_txt = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", u_txt_norm)}
+                agravos_u = agravos_u_txt or {
+                    ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", u_norm)
+                }
                 if agravos_u and not (agravos_u & agravos_q):
-                    bonus -= 0.30
+                    bonus -= 0.35
             if d_norm is not None:
                 relevancias[i] = (
                     0.52 * d_norm[i]
@@ -835,16 +839,19 @@ class SintetizadorQFMDS:
             else:
                 relevancias[i] = 0.78 * bm25_norm[i] + 0.22 * prior_bloco + bonus
 
-        # Orçamento adaptativo por intenção
+        # Orçamento adaptativo por intenção (objetividade: limita blocos distintos)
         if pede_lista or pede_manejo:
-            max_u = max(self._max_unidades, 10)
-            orcamento_chars = max(self._orcamento_resposta_chars, 1450)
+            max_u = max(self._max_unidades, 8)
+            orcamento_chars = max(self._orcamento_resposta_chars, 1300)
+            max_blocos_resp = 3
         elif pede_num or pede_def:
-            max_u = min(self._max_unidades, 4)
-            orcamento_chars = min(self._orcamento_resposta_chars, 800)
+            max_u = min(self._max_unidades, 3)
+            orcamento_chars = min(self._orcamento_resposta_chars, 700)
+            max_blocos_resp = 2
         else:
             max_u = self._max_unidades
             orcamento_chars = self._orcamento_resposta_chars
+            max_blocos_resp = 3
 
         # Seleção gulosa submodular (Facility Location + Query Coverage) com
         # relaxamento de redundância entre itens irmãos do mesmo grupo (lista/tabela).
@@ -875,6 +882,17 @@ class SintetizadorQFMDS:
                     and any(unidades[j].grupo_id == u_cand.grupo_id for j in escolhidos)
                 )
                 if escolhidos:
+                    if (
+                        u_cand.pos_bloco not in contagem_bloco
+                        and len(contagem_bloco) >= max_blocos_resp
+                    ):
+                        continue
+                    if (
+                        pede_num
+                        and len(escolhidos) >= 2
+                        and _RE_TEM_VALOR_QUANTITATIVO.search(unidades[escolhidos[0]].texto)
+                    ):
+                        continue
                     limiar_rel = 0.50 if irmao_escolhido else 0.58
                     if rel_lider is not None and float(relevancias[idx]) < max(0.30, limiar_rel * rel_lider):
                         continue
@@ -892,7 +910,11 @@ class SintetizadorQFMDS:
                     max_sim = 0.0
 
                 ganho_cov = float(np.maximum(cobertura_atual, sim_mat[:, idx]).mean() - cobertura_atual.mean())
-                ganho_aspecto = 0.10 / float(np.sqrt(1.0 + contagem_bloco.get(u_cand.pos_bloco, 0)))
+                ganho_aspecto = (
+                    0.04 / float(np.sqrt(1.0 + contagem_bloco.get(u_cand.pos_bloco, 0)))
+                    if u_cand.pos_bloco < 4
+                    else 0.0
+                )
                 # Coerência discursiva conjunta (G-FLOW): favorece continuidade na mesma
                 # seção e unidades adjacentes, evitando saltos entre fontes desconexas.
                 bonus_coesao = 0.0
@@ -1012,22 +1034,31 @@ class SintetizadorQFMDS:
             return f"{txt} [Fonte {u.fonte_n}]."
 
         secoes_renderizadas: list[str] = []
+        ultimo_subtitulo = ""
         for pb in ordem_blocos:
             itens_bloco = sorted(grupos[pb], key=lambda u: u.pos_unidade)
             sub = _formatar_subtitulo(itens_bloco[0].cabecalho)
             linhas_bloco: list[str] = []
-            if mostrar_subtitulo and sub:
+            if mostrar_subtitulo and sub and sub != ultimo_subtitulo:
                 # Evita repetir se o próprio primeiro texto já abre com o título
                 if not _normalizar_ascii(itens_bloco[0].texto).startswith(_normalizar_ascii(sub)[:20]):
                     linhas_bloco.append(f"**{sub}**")
+            ultimo_subtitulo = sub
 
             lead_emitido = ""
+            textos_emitidos: set[str] = set()
             num_seq = 0
             for u in itens_bloco:
                 if u.tipo == "item":
-                    if u.lead_in and u.lead_in != lead_emitido:
+                    lead_norm = _normalizar_ascii(u.lead_in) if u.lead_in else ""
+                    if (
+                        u.lead_in
+                        and u.lead_in != lead_emitido
+                        and lead_norm not in textos_emitidos
+                    ):
                         linhas_bloco.append(f"{u.lead_in} [Fonte {u.fonte_n}]")
                         lead_emitido = u.lead_in
+                        textos_emitidos.add(lead_norm)
                     if u.numerada:
                         num_seq += 1
                         linhas_bloco.append(f"{num_seq}. {_citar(u)}")
@@ -1036,6 +1067,7 @@ class SintetizadorQFMDS:
                 else:
                     num_seq = 0
                     linhas_bloco.append(_citar(u))
+                textos_emitidos.add(_normalizar_ascii(u.texto))
             secoes_renderizadas.append("\n".join(linhas_bloco))
 
         corpo_final = "\n\n".join(secoes_renderizadas)
