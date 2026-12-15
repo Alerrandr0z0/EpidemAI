@@ -175,10 +175,12 @@ class RagPipeline:
                     getattr(self._retriever, "_V", None) is not None,
                 ):
                     self._retriever.carregar_embeddings()
+                kwargs_busca: dict = {"topico": None, "trace": trace}
+                if getattr(self, "geracao_modo", "llm") == "qfmds":
+                    kwargs_busca["top_k"] = max(int(getattr(self.cfg, "top_k_final", 6) or 6), 16)
                 return self._retriever.buscar(
                     _ancorar_pergunta(pergunta, historico),
-                    topico=None,
-                    trace=trace,
+                    **kwargs_busca,
                 )
             finally:
                 self._lock.release()
@@ -201,6 +203,9 @@ class RagPipeline:
             if isinstance(max_blocos_raw, int) and not isinstance(max_blocos_raw, bool)
             else None
         )
+        if getattr(self, "geracao_modo", "llm") == "qfmds":
+            limite = max(limite, 24000)
+            max_blocos = max(max_blocos, 16) if max_blocos is not None else 16
         contexto, blocos = build_context(
             hits,
             limite_caracteres=limite,
