@@ -329,7 +329,37 @@ class SintetizadorQFMDS:
         lex_max = float(lex_raw.max()) if lex_raw.size else 0.0
         lex_norm = lex_raw / lex_max if lex_max > 0 else lex_raw
 
-        # Sinal denso (Colibri)
+        # Pré-seleção leve (máx. 8 candidatas) para evitar N batches densos em CPUs fracas:
+        # mantém a primeira unidade de cada bloco + melhores por lexical/intenção.
+        max_cand_denso = 8
+        if len(unidades) > max_cand_denso:
+            pre_scores = []
+            for i, u in enumerate(unidades):
+                u_norm = _normalizar_ascii(u.texto)
+                prior_b = 1.0 / (1.0 + 0.15 * u.pos_bloco)
+                b_pre = 0.0
+                if u.pos_unidade == 0:
+                    b_pre += 0.15
+                if pede_num and _RE_TEM_TEMPO_OU_NUM.search(u.texto):
+                    b_pre += 0.12
+                if pede_lista and u.tipo == "item":
+                    b_pre += 0.10
+                if pede_def and _RE_DEFINIDOR.search(u_norm):
+                    b_pre += 0.12
+                if "[texto extraido da figura]" in u_norm:
+                    b_pre -= 0.15
+                if agravos_q:
+                    agravos_u = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", u_norm)}
+                    if agravos_u and not (agravos_u & agravos_q):
+                        b_pre -= 0.30
+                pre_scores.append((0.70 * float(lex_norm[i]) + 0.30 * prior_b + b_pre, -i, i))
+            pre_scores.sort(reverse=True)
+            keep_idx = sorted(i for _, _, i in pre_scores[:max_cand_denso])
+            unidades = [unidades[i] for i in keep_idx]
+            u_toks = [u_toks[i] for i in keep_idx]
+            lex_norm = lex_norm[keep_idx]
+
+        # Sinal denso (Colibri) em 1 único batch curto (<= 8 unidades)
         sim_q, sim_uu = self._pontuar_denso(pergunta, unidades)
         sim_q_max = float(sim_q.max()) if (sim_q is not None and sim_q.size) else None
         if sim_q is not None and sim_q.size:
