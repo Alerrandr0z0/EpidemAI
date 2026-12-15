@@ -88,7 +88,7 @@ def test_documental_margem_segura_dag():
     for classe in (0, 4):
         with pytest.raises(ValueError):
             _decodificar_arestas_dag(torch.tensor([[0., .5], [0., 0.]]), lim,
-                                    decodificacao_dag=True, classes_decisao=[classe, 1])
+                                    classes_decisao=[classe, 1])
 
 
 def test_inferencia_propaga_versao_ate_fallback():

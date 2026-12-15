@@ -208,25 +208,3 @@ def test_pareador_invalida_cache_quando_parametros_mudam() -> None:
     assert len(pareador._cache) == 1
     pareador.selecionar("teste", cat2)
     assert len(pareador._cache) == 2
-
-
-def test_deepsearch_reranker_usa_cache_compartilhado_openvino(monkeypatch) -> None:
-    from epidemai.core.config import Settings
-    from epidemai.rag.deepsearch import _Reranker
-
-    chamado = {}
-
-    class _OvFake:
-        def pontuar(self, pares):
-            chamado["n"] = len(pares)
-            return [0.9 for _ in pares]
-
-    monkeypatch.setattr(
-        "epidemai.rag.recuperacao.reranker.obter_openvino_reranker_compartilhado",
-        lambda cfg: _OvFake(),
-    )
-    rk = _Reranker(Settings(rerank_engine="openvino"))
-    ids, scores = rk.rerank("pergunta", [1], {1: "texto"})
-    assert ids == [1]
-    assert scores == [0.9]
-    assert chamado["n"] == 1

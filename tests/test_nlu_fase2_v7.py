@@ -28,7 +28,6 @@ from epidemai.nlu.decodificacao_nlu import (
     PoliticaSeletivaNLU,
     aplicar_politica_seletiva,
     calcular_confianca_saidas,
-    calcular_distancia_knn,
 )
 from epidemai.nlu.modelo_nlu import ModeloNLU
 from epidemai.nlu.runtime_numpy import MotorNLUNumPy, preparar_entrada_rust
@@ -309,11 +308,11 @@ def test_focal_loss_vrex_e_relacao_temporal_no_treino() -> None:
     assert not torch.equal(antes_temp, modelo.relacao_temporal.weight.detach())
 
 
-def test_cli_campos_v7_e_calibracao_canonica_knn_bank(tmp_path: Path, monkeypatch) -> None:
+def test_cli_campos_v7_e_calibracao_canonica(tmp_path: Path, monkeypatch) -> None:
     esperados = {
         "cabecas_v7", "quebrar_digitos_datas", "logit_norm_tau",
         "focal_gamma_dep", "focal_alpha_dep", "vrex_beta",
-        "peso_relacao_temporal", "knn_bank_tamanho", "knn_k",
+        "peso_relacao_temporal",
     }
     assert esperados <= CAMPOS_CONFIG_OPCIONAIS
     cfg_base = {
@@ -326,15 +325,12 @@ def test_cli_campos_v7_e_calibracao_canonica_knn_bank(tmp_path: Path, monkeypatc
         "orcamento_tokens": 128,
         "semente": 42,
         "candidatos_limiares": [{"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.0}],
-        "cabecas_v7": True,
         "quebrar_digitos_datas": True,
         "logit_norm_tau": 0.04,
         "focal_gamma_dep": 2.0,
         "focal_alpha_dep": 0.7,
         "vrex_beta": 1.0,
         "peso_relacao_temporal": 0.3,
-        "knn_bank_tamanho": 64,
-        "knn_k": 5,
         "modo_confianca_seletiva": "margem_decisao",
     }
     validar_config(cfg_base)
@@ -342,7 +338,6 @@ def test_cli_campos_v7_e_calibracao_canonica_knn_bank(tmp_path: Path, monkeypatc
         {**cfg_base, "logit_norm_tau": 0.0},
         {**cfg_base, "focal_alpha_dep": 1.0},
         {**cfg_base, "vrex_beta": -0.1},
-        {**cfg_base, "knn_k": 0},
     ):
         with pytest.raises(ValueError):
             validar_config(ruim)
@@ -372,77 +367,14 @@ def test_cli_campos_v7_e_calibracao_canonica_knn_bank(tmp_path: Path, monkeypatc
         usar_metrica_canonica=False,
     )
     assert escolhido_leg == cands[1]
-    monkeypatch.undo()
-
-    # Construção de coreset knn_bank em ajustar_nlu fica em ckpt["knn_bank"], fora de ckpt["modelo"]
-    torch.manual_seed(11)
-    modelo = ModeloNLU(_EncLinear(dimensao=8), dimensao=8, versao_contrato="2.0.0", logit_norm_tau=0.05)
-    with torch.no_grad():
-        modelo.bio.weight.zero_()
-        modelo.bio.bias.copy_(torch.tensor([0.0, 6.0, 0.0]))
-        modelo.decisao.weight.zero_()
-        modelo.decisao.bias.copy_(torch.tensor([0.0, 0.0, 6.0, 0.0, 0.0]))  # fora_escopo
-    tok = TokenizerFalso()
-    exemplos = []
-    for papel in ("tr", "dv", "ca"):
-        anot = AnotacaoNLU(
-            versao="2.0.0", id=papel, familia_id=f"f_{papel}",
-            entrada=EntradaNLU(pergunta="Receita", historico=[]),
-            componentes=[ComponenteNLU(id="c0", trecho=Trecho(fonte="pergunta", inicio=0, fim=7, texto="Receita"), decisao="fora_escopo", depende_de=[])],
-            esclarecimento=None,
-        )
-        exemplos.append(montar_exemplo(anot, tok, limite=16, orcamento_tokens=64))
-    cfg_run = {
-        "versao_contrato": "2.0.0",
-        "classes_decisao": list(decisoes_para_versao("2.0.0")),
-        "modelo": "fake",
-        "revisao": "a" * 40,
-        "epocas": 1,
-        "acumulacao": 1,
-        "taxa": 1e-3,
-        "semente": 11,
-        "cabecas_v7": True,
-        "logit_norm_tau": 0.05,
-        "knn_bank_tamanho": 16,
-        "knn_k": 1,
-        "candidatos_limiares": [{"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.0}],
-    }
-    hashes = {"config": "h", "manifesto_dev": "hd", "manifesto_dev_calibracao": "hc"}
-    ciclo_nlu.ajustar_nlu(
-        modelo, [exemplos[0]], [exemplos[1]], dev_calibracao=[exemplos[2]],
-        config=cfg_run, hashes=hashes, saida=tmp_path / "run_v7",
-    )
-    ckpt = torch.load(tmp_path / "run_v7" / "melhor.pt", weights_only=True)
-    assert "knn_bank" in ckpt and ckpt["knn_bank"].ndim == 2 and ckpt["knn_bank"].shape[1] == 8
-    assert not any(k.startswith("knn_bank") for k in ckpt["modelo"])
-    assert "tau_knn" in ckpt["politica_seletiva"]
 
 
-def test_deep_knn_seletividade_por_aridade_e_roteador() -> None:
-    # Deep k-NN: fora_escopo bem-formado ID próximo ao bank passa; gibberish distante é rejeitado
-    rng = np.random.default_rng(123)
-    bank = np.zeros((20, 16), dtype=np.float32)
-    bank[:10, 0] = 1.0  # cluster executar
-    bank[10:, 1] = 1.0  # cluster fora_escopo
-    bank = bank + 0.02 * rng.normal(size=bank.shape).astype(np.float32)
-
-    emb_fora_id = np.zeros((1, 16), dtype=np.float32)
-    emb_fora_id[0, 1] = 1.0
-    emb_gibberish = np.zeros((1, 16), dtype=np.float32)
-    emb_gibberish[0, 12] = 1.0
-
-    dist_id = calcular_distancia_knn(emb_fora_id, bank, k=5)
-    dist_oob = calcular_distancia_knn(emb_gibberish, bank, k=5)
-    assert dist_id is not None and dist_oob is not None
-    assert dist_id < 0.05 and dist_oob > 0.8
-
+def test_seletividade_por_aridade_e_roteador() -> None:
     pol = PoliticaSeletivaNLU(
         limiar_confianca=0.5,
         limiar_confianca_multi=0.85,
         max_componentes_aceitos=4,
         acao_fallback="clarificar",
-        tau_knn=0.25,
-        knn_k=5,
     )
     anot_fe = AnotacaoNLU(
         versao="2.0.0", id="fe", familia_id="ffe",
@@ -450,11 +382,8 @@ def test_deep_knn_seletividade_por_aridade_e_roteador() -> None:
         componentes=[ComponenteNLU(id="c0", trecho=Trecho(fonte="pergunta", inicio=0, fim=15, texto="Receita de bolo"), decisao="fora_escopo", depende_de=[])],
         esclarecimento=None,
     )
-    _, meta_fe = aplicar_politica_seletiva(anot_fe, confianca_cadeia=0.9, politica=pol, distancia_knn=dist_id)
+    _, meta_fe = aplicar_politica_seletiva(anot_fe, confianca_cadeia=0.9, politica=pol)
     assert meta_fe["aceito_seletivo"] is True and meta_fe["motivo_roteamento"] == "aceito"
-
-    _, meta_gib = aplicar_politica_seletiva(anot_fe, confianca_cadeia=0.9, politica=pol, distancia_knn=dist_oob)
-    assert meta_gib["aceito_seletivo"] is False and meta_gib["motivo_roteamento"] == "knn_ood"
 
     # calcular_confianca_saidas com margem_decisao mede p_(1) - p_(2) pós-LogitNorm
     saidas_m = {
@@ -524,7 +453,7 @@ def test_deep_knn_seletividade_por_aridade_e_roteador() -> None:
         logger_rot.removeHandler(cap)
 
 
-def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Path, monkeypatch) -> None:
+def test_servico_nlu_carrega_cpu_numpy_e_benchmark(tmp_path: Path, monkeypatch) -> None:
     from safetensors.torch import save_file
     from tokenizers import Tokenizer, models, pre_tokenizers
 
@@ -536,7 +465,6 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
     modelo = ModeloNLU(_EncLinear(dimensao=D), dimensao=D, versao_contrato="2.0.0", logit_norm_tau=0.04)
     modelo.eval()
     ckpt_path = tmp_path / "melhor.pt"
-    knn_bank = torch.randn((128, D), dtype=torch.float16)
     cfg_ckpt = {
         "limite": 64, "orcamento_tokens": 128, "versao_contrato": "2.0.0",
         "classes_decisao": list(decisoes_para_versao("2.0.0")),
@@ -545,14 +473,13 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
     }
     torch.save({
         "modelo": modelo.state_dict(),
-        "knn_bank": knn_bank,
         "config": cfg_ckpt,
         "limiares": {"bio": 0.5, "decisao": 0.2, "dependencia": 0.5, "margem_dependencia": 0.0},
-        "politica_seletiva": {"limiar_confianca": 0.1, "max_componentes_aceitos": 4, "acao_fallback": "clarificar", "tau_knn": 1.9, "knn_k": 5},
+        "politica_seletiva": {"limiar_confianca": 0.1, "max_componentes_aceitos": 4, "acao_fallback": "clarificar", "tau_knn": None, "knn_k": None},
     }, ckpt_path)
     ckpt_sha = hashlib.sha256(ckpt_path.read_bytes()).hexdigest()
 
-    # Monta diretório OpenVINO sintético com norberto_heads.safetensors (sem relacao_temporal) + knn_bank.safetensors
+    # Monta diretório OpenVINO sintético com norberto_heads.safetensors (sem relacao_temporal)
     ov_dir = tmp_path / "ov"
     ov_dir.mkdir()
     ov_xml = ov_dir / "norberto_encoder_int8.xml"
@@ -560,8 +487,6 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
     heads = {k: v.contiguous() for k, v in modelo.state_dict().items() if not k.startswith(("encoder.", "relacao_temporal."))}
     heads_path = ov_dir / "norberto_heads.safetensors"
     save_file(heads, str(heads_path))
-    knn_path = ov_dir / "knn_bank.safetensors"
-    save_file({"knn_bank": knn_bank.contiguous()}, str(knn_path))
 
     vocab = {"[UNK]": 0, "[CLS]": 1, "[SEP]": 2, "[PAD]": 3, "Casos": 4, "2026": 5, "2": 6, "0": 7, "6": 8}
     tok = Tokenizer(models.WordLevel(vocab=vocab, unk_token="[UNK]"))
@@ -571,15 +496,13 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
     meta = {
         "checkpoint_sha256": ckpt_sha,
         "heads_sha256": hashlib.sha256(heads_path.read_bytes()).hexdigest(),
-        "knn_bank_arquivo": "knn_bank.safetensors",
-        "knn_bank_sha256": hashlib.sha256(knn_path.read_bytes()).hexdigest(),
         "hidden_size": D,
         "token_especiais": {"inicio": 1, "fim": 2, "pad": 3},
         "config": cfg_ckpt,
         "logit_norm_tau": 0.04,
         "quebrar_digitos_datas": True,
         "limiares": {"bio": 0.5, "decisao": 0.2, "dependencia": 0.5, "margem_dependencia": 0.0},
-        "politica_seletiva": {"limiar_confianca": 0.1, "max_componentes_aceitos": 4, "acao_fallback": "clarificar", "tau_knn": 1.9, "knn_k": 5},
+        "politica_seletiva": {"limiar_confianca": 0.1, "max_componentes_aceitos": 4, "acao_fallback": "clarificar", "tau_knn": None, "knn_k": None},
     }
     (ov_dir / "norberto_meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
@@ -600,10 +523,8 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
     assert srv._motor_numpy is not None
     assert srv._motor_numpy.logit_norm_tau == pytest.approx(0.04)
     assert srv._motor_numpy.quebrar_digitos_datas is True
-    assert srv._knn_bank is not None and srv._knn_bank.shape == (128, D)
     assert _mesclar_config_artefato({"limite": 64, "orcamento_tokens": 128}, meta)["logit_norm_tau"] == pytest.approx(0.04)
 
-    # Benchmark rápido de latência CPU NumPy das cabeças v7 + k-NN (1024x768)
     D_bench = 768
     m_bench = ModeloNLU(_EncLinear(dimensao=D_bench), dimensao=D_bench, versao_contrato="2.0.0", logit_norm_tau=0.04)
     heads_b = {k: v.detach().cpu().numpy() for k, v in m_bench.state_dict().items() if not k.startswith(("encoder.", "relacao_temporal."))}
@@ -615,20 +536,18 @@ def test_servico_nlu_carrega_v7_com_knn_bank_e_benchmark_cpu_numpy(tmp_path: Pat
         versao_contrato="2.0.0", logit_norm_tau=0.04,
     )
     est_np = np.random.randn(24, D_bench).astype(np.float32)
-    bank_np = np.random.randn(1024, D_bench).astype(np.float32)
     spans_b = [(0, 6), (7, 14), (15, 22)]
     tempos_ms: list[float] = []
     for _ in range(30):
         t0 = time.perf_counter()
         _ = motor_b._emitir_bio(est_np)
-        _, embs_b = motor_b.prever_spans_e_embeddings(est_np, spans_b)
-        _ = calcular_distancia_knn(embs_b, bank_np, k=10)
+        _ = motor_b.prever_spans(est_np, spans_b)
         tempos_ms.append((time.perf_counter() - t0) * 1000.0)
     p95_ms = float(np.percentile(tempos_ms, 95))
-    assert p95_ms < 250.0, f"Cabeças v7 + k-NN NumPy acima do esperado: p95={p95_ms:.2f}ms"
+    assert p95_ms < 250.0, f"Cabeças v8 NumPy acima do esperado: p95={p95_ms:.2f}ms"
 
 
-def test_exportar_norberto_int8_exporta_knn_bank_e_omite_relacao_temporal(tmp_path: Path, monkeypatch) -> None:
+def test_exportar_norberto_int8_omite_relacao_temporal(tmp_path: Path, monkeypatch) -> None:
     from safetensors.numpy import load_file as load_np
     from tokenizers import Tokenizer, models, pre_tokenizers
     import huggingface_hub
@@ -638,10 +557,8 @@ def test_exportar_norberto_int8_exporta_knn_bank_e_omite_relacao_temporal(tmp_pa
     D = 8
     modelo = ModeloNLU(_EncLinear(dimensao=D), dimensao=D, versao_contrato="2.0.0", logit_norm_tau=0.04)
     ckpt = tmp_path / "melhor_fp16.pt"
-    knn_bank = torch.randn((16, D), dtype=torch.float16)
     torch.save({
         "modelo": {k: v for k, v in modelo.state_dict().items()},
-        "knn_bank": knn_bank,
         "config": {
             "modelo": "Itau-Unibanco/NorBERTo-base",
             "revisao": "a" * 40,
@@ -650,7 +567,7 @@ def test_exportar_norberto_int8_exporta_knn_bank_e_omite_relacao_temporal(tmp_pa
             "quebrar_digitos_datas": True,
         },
         "limiares": {"bio": 0.5, "decisao": 0.5, "dependencia": 0.5, "margem_dependencia": 0.0},
-        "politica_seletiva": {"limiar_confianca": 0.4, "tau_knn": 0.5, "knn_k": 5},
+        "politica_seletiva": {"limiar_confianca": 0.4},
     }, ckpt)
 
     snap_dir = tmp_path / "snap"
@@ -679,16 +596,13 @@ def test_exportar_norberto_int8_exporta_knn_bank_e_omite_relacao_temporal(tmp_pa
     heads_carregadas = load_np(str(destino / "norberto_heads.safetensors"))
     assert not any(k.startswith("relacao_temporal.") for k in heads_carregadas)
     assert "attn_span_nucleo.weight" in heads_carregadas
-    assert (destino / "knn_bank.safetensors").is_file()
     meta = json.loads((destino / "norberto_meta.json").read_text(encoding="utf-8"))
-    assert meta["knn_bank_arquivo"] == "knn_bank.safetensors"
-    assert len(meta["knn_bank_sha256"]) == 64
     assert meta["logit_norm_tau"] == pytest.approx(0.04)
     assert meta["quebrar_digitos_datas"] is True
 
 
 def test_norberto_real_tokenizer_simetria_2024_vs_2026() -> None:
-    tok_path = Path("data/models/nlu-caminho-b-v3_2/openvino_int8/tokenizer.json")
+    tok_path = Path("data/models/nlu-caminho-b-v8/openvino_int8/tokenizer.json")
     if not tok_path.is_file():
         pytest.skip("tokenizer.json local do NorBERTo ausente")
     from tokenizers import Tokenizer

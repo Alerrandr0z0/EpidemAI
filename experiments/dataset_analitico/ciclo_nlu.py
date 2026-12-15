@@ -28,7 +28,6 @@ from epidemai.nlu.decodificacao_nlu import (
     PoliticaSeletivaNLU,
     aplicar_politica_seletiva,
     calcular_confianca_saidas,
-    calcular_distancia_knn,
     calcular_distancia_mahalanobis,
     calcular_energia_decisoes,
     extrair_embedding_pergunta,
@@ -320,9 +319,6 @@ def _avaliar_item_desenvolvimento(
     limiares: LimiaresNLU,
     *,
     pesos_perda: dict[str, float] | None,
-    decodificacao_dag: bool,
-    decodificacao_global_dag: bool = False,
-    fallback_por_componente: bool = False,
     temperatura_decisao: float = 1.0,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
 ) -> tuple[object, object, float, int, int]:
@@ -332,9 +328,6 @@ def _avaliar_item_desenvolvimento(
         anotacao.entrada,
         exemplo["tokens"],
         limiares,
-        decodificacao_dag=decodificacao_dag,
-        decodificacao_global_dag=decodificacao_global_dag,
-        fallback_por_componente=fallback_por_componente,
         temperatura_decisao=temperatura_decisao,
         codificado=codificado,
     )
@@ -381,9 +374,6 @@ def _avaliar_desenvolvimento_impl(
     limiares: LimiaresNLU,
     *,
     pesos_perda: dict[str, float] | None = None,
-    decodificacao_dag: bool = False,
-    decodificacao_global_dag: bool = False,
-    fallback_por_componente: bool = False,
     temperatura_decisao: float = 1.0,
     codificados: list[tuple[torch.Tensor, torch.Tensor] | None] | None = None,
 ) -> dict:
@@ -398,9 +388,6 @@ def _avaliar_desenvolvimento_impl(
             exemplo,
             limiares,
             pesos_perda=pesos_perda,
-            decodificacao_dag=decodificacao_dag,
-            decodificacao_global_dag=decodificacao_global_dag,
-            fallback_por_componente=fallback_por_componente,
             temperatura_decisao=temperatura_decisao,
             codificado=cod,
         )
@@ -424,9 +411,6 @@ def avaliar_desenvolvimento(
     limiares: LimiaresNLU,
     *,
     pesos_perda: dict[str, float] | None = None,
-    decodificacao_dag: bool = False,
-    decodificacao_global_dag: bool = False,
-    fallback_por_componente: bool = False,
     temperatura_decisao: float = 1.0,
 ) -> dict:
     """Loss end-to-end: BIO + cabeças em spans previstos + penalidade de omissão.
@@ -441,9 +425,6 @@ def avaliar_desenvolvimento(
         exemplos,
         limiares,
         pesos_perda=pesos_perda,
-        decodificacao_dag=decodificacao_dag,
-        decodificacao_global_dag=decodificacao_global_dag,
-        fallback_por_componente=fallback_por_componente,
         temperatura_decisao=temperatura_decisao,
     )
 
@@ -875,80 +856,6 @@ def _calibrar_limiares_cacheado(
     return calibrar_limiares(candidatos, avaliar), avaliacoes
 
 
-@torch.no_grad()
-def _construir_knn_bank(
-    modelo,
-    treino: list[dict],
-    *,
-    tamanho_max: int = 1024,
-    semente: int = 0,
-    tamanho_lote: int = 32,
-) -> torch.Tensor | None:
-    """Extrai coreset L2-normalizado (FP16) de embeddings por span para Deep k-NN."""
-    if tamanho_max <= 0 or not (hasattr(modelo, "codificar_tokens") and hasattr(modelo, "_representar_spans")):
-        return None
-    validos = [ex for ex in treino if ex.get("spans") and isinstance(ex.get("tokens"), dict) and "input_ids" in ex["tokens"]]
-    if not validos:
-        return None
-    modo = modelo.training
-    modelo.eval()
-    dispositivo = _dispositivo_modelo(modelo)
-    por_classe: dict[str, list[torch.Tensor]] = {}
-    try:
-        for pos in range(0, len(validos), max(1, tamanho_lote)):
-            lote = validos[pos : pos + max(1, tamanho_lote)]
-            if hasattr(modelo, "codificar_lote_tokens"):
-                tensores = [
-                    {k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")}
-                    for ex in lote
-                ]
-                codificados = modelo.codificar_lote_tokens(tensores)
-            else:
-                codificados = [
-                    modelo.codificar_tokens(**{k: ex["tokens"][k].to(dispositivo) for k in ("input_ids", "attention_mask", "ordem_global")})
-                    for ex in lote
-                ]
-            for ex, (estados, _) in zip(lote, codificados, strict=True):
-                reunidos = modelo._representar_spans(estados, ex["spans"]).detach().float().cpu()
-                normas = torch.linalg.vector_norm(reunidos, ord=2, dim=-1, keepdim=True).clamp(min=1e-12)
-                norm_vecs = reunidos / normas
-                ouro = ex.get("ouro")
-                comps = sorted(ouro.componentes, key=lambda c: (c.trecho.inicio, c.trecho.fim)) if ouro is not None else []
-                for idx_s in range(norm_vecs.shape[0]):
-                    rotulo = comps[idx_s].decisao if idx_s < len(comps) else "desconhecido"
-                    por_classe.setdefault(rotulo, []).append(norm_vecs[idx_s])
-    finally:
-        modelo.train(modo)
-
-    if not por_classe:
-        return None
-    total_spans = sum(len(v) for v in por_classe.values())
-    rng = random.Random(semente)
-    selecionados: list[torch.Tensor] = []
-    if total_spans <= tamanho_max:
-        for cls in sorted(por_classe):
-            selecionados.extend(por_classe[cls])
-    else:
-        classes_ord = sorted(por_classe)
-        restante = tamanho_max
-        quotas: dict[str, int] = {}
-        for idx_c, cls in enumerate(classes_ord):
-            if idx_c == len(classes_ord) - 1:
-                quotas[cls] = min(len(por_classe[cls]), restante)
-            else:
-                q = max(1, round(tamanho_max * len(por_classe[cls]) / total_spans))
-                q = min(q, len(por_classe[cls]), max(1, restante - (len(classes_ord) - 1 - idx_c)))
-                quotas[cls] = q
-                restante -= q
-        for cls in classes_ord:
-            itens = list(por_classe[cls])
-            rng.shuffle(itens)
-            selecionados.extend(itens[: quotas[cls]])
-    if not selecionados:
-        return None
-    return torch.stack(selecionados, dim=0).half().contiguous()
-
-
 def _calibrar_limiar_confianca_multi(
     ouro_cal: list,
     previsoes_cal: list,
@@ -1201,9 +1108,6 @@ def _inicializar_ajuste(
     kwargs_dev: dict = {}
     if config.get("pesos_perda") is not None:
         kwargs_dev["pesos_perda"] = config["pesos_perda"]
-    for flag in ("decodificacao_dag", "decodificacao_global_dag", "fallback_por_componente"):
-        if bool(config.get(flag, False)):
-            kwargs_dev[flag] = True
 
     epoca_inicial, historico, melhor, estado_group_dro = 1, [], None, None
     if retomar and (saida / "ultimo.pt").is_file() and (saida / "melhor.pt").is_file():
@@ -1366,20 +1270,6 @@ def ajustar_nlu(
         prazo_monotonic=prazo_monotonic, ao_progresso=ao_progresso,
         usar_metrica_canonica=bool(config.get("calibracao_metrica_canonica", True)),
     )
-    tamanho_bank = int(config.get("knn_bank_tamanho", 1024 if config.get("cabecas_v7", False) else 0))
-    knn_bank = (
-        _construir_knn_bank(
-            modelo,
-            treino,
-            tamanho_max=tamanho_bank,
-            semente=int(config.get("semente", 0)),
-            tamanho_lote=int(config.get("tamanho_lote", 32)),
-        )
-        if tamanho_bank > 0
-        else None
-    )
-    knn_bank_np = knn_bank.float().numpy() if knn_bank is not None else None
-    knn_k = int(config.get("knn_k", 10))
     incluir_ascii_mah = bool(config.get("mahalanobis_incluir_ascii", False))
     subcentroides_mah = config.get("mahalanobis_subcentroides")
     normalizar_l2_mah = bool(config.get("mahalanobis_normalizar_l2", False))
@@ -1404,14 +1294,12 @@ def ajustar_nlu(
     energias_cal: list[float] = []
     if versao == "2.0.0" and dev_calibracao:
         from .avaliacao_nlu_unificado import calibrar_politica_seletiva
-        ouro_cal, previsoes_cal, confiancas_cal, energias_cal, dists_knn_cal, dists_mah_cal = [], [], [], [], [], []
+        ouro_cal, previsoes_cal, confiancas_cal, energias_cal, dists_mah_cal = [], [], [], [], []
         modo_conf = config.get("modo_confianca_seletiva", "minimo")
         modelo.eval()
         with torch.no_grad():
             for exemplo in dev_calibracao:
                 kwargs_inf = {k: v for k, v in kwargs_dev.items() if k != "pesos_perda"}
-                if knn_bank_np is not None:
-                    kwargs_inf["incluir_embeddings_spans"] = True
                 if mahalanobis_np is not None:
                     kwargs_inf["incluir_embedding_pergunta"] = True
                 previsto, saidas, spans_cal = inferir_preparado(
@@ -1432,10 +1320,6 @@ def ajustar_nlu(
                     e_item = calcular_energia_decisoes(saidas, spans_cal, temperatura_decisao=temp_dec)
                     if e_item is not None:
                         energias_cal.append(e_item)
-                    if knn_bank_np is not None and "embeddings_spans" in saidas:
-                        d_item = calcular_distancia_knn(saidas["embeddings_spans"], knn_bank_np, k=knn_k)
-                        if d_item is not None:
-                            dists_knn_cal.append(d_item)
                 if saidas is not None and mahalanobis_np is not None and "embedding_pergunta" in saidas:
                     m_item = calcular_distancia_mahalanobis(saidas["embedding_pergunta"], mahalanobis_np)
                     if m_item is not None:
@@ -1462,7 +1346,7 @@ def ajustar_nlu(
         preservar_ood = cal_cfg.pop("preservar_classes_seguras_ood", None)
         if preservar_ood is not None and not isinstance(preservar_ood, bool):
             raise ValueError("preservar_classes_seguras_ood deve ser booleano")
-        quantil_knn = float(cal_cfg.pop("quantil_knn", 0.99))
+        cal_cfg.pop("quantil_knn", None)
         quantil_mah = float(cal_cfg.pop("quantil_mahalanobis", 0.995))
         for chave_seq in ("candidatos_max_comp", "candidatos_tau"):
             if isinstance(cal_cfg.get(chave_seq), list):
@@ -1493,13 +1377,6 @@ def ajustar_nlu(
         )
         if tau_multi is not None:
             pol_sel["limiar_confianca_multi"] = tau_multi
-        if dists_knn_cal and (bool(config.get("cabecas_v7", False)) or "knn_k" in config or "knn_bank_tamanho" in config):
-            s_dists = sorted(dists_knn_cal)
-            idx_q = min(len(s_dists) - 1, max(0, int(math.ceil(quantil_knn * len(s_dists))) - 1))
-            tau_knn_cal = round(float(s_dists[idx_q]), 6)
-            pol_sel["tau_knn"] = tau_knn_cal
-            pol_sel["knn_k"] = knn_k
-            melhor["tau_knn_cal"] = tau_knn_cal
         if dists_mah_cal and mahalanobis_ood is not None:
             s_mah = sorted(dists_mah_cal)
             idx_m = min(len(s_mah) - 1, max(0, int(math.ceil(quantil_mah * len(s_mah))) - 1))
@@ -1508,8 +1385,6 @@ def ajustar_nlu(
             melhor["tau_mahalanobis_cal"] = tau_mah_cal
         melhor["politica_seletiva"] = pol_sel
         melhor["calibracao_seletiva"] = seletiva
-    if knn_bank is not None:
-        melhor["knn_bank"] = knn_bank
     if mahalanobis_ood is not None:
         melhor["mahalanobis_ood"] = mahalanobis_ood
     energia_p95 = (

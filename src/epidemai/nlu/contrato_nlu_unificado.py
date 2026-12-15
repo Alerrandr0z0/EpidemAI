@@ -274,6 +274,98 @@ def expandir_digitos_datas(
     return novos_ids, novos_offsets
 
 
+def normalizar_offsets_tokens(
+    texto: str,
+    ids: list[int],
+    offsets: list[tuple[int, int]],
+    *,
+    quebrar_digitos_datas: bool = False,
+    codificar_trecho: Callable[[str], list[int]] | None = None,
+) -> tuple[list[int], list[tuple[int, int]]]:
+    """Normaliza bordas com espaço em tokens não vazios e expande dígitos de datas se solicitado."""
+    normalizados: list[tuple[int, int]] = []
+    for inicio, fim in offsets:
+        if not (0 <= inicio < fim <= len(texto)):
+            raise ValueError("offset de token inválido")
+        # Tokens inteiramente de espaço mantêm o intervalo para preservar alinhamento.
+        if texto[inicio:fim].strip():
+            while inicio < fim and texto[inicio].isspace():
+                inicio += 1
+            while fim > inicio and texto[fim - 1].isspace():
+                fim -= 1
+        normalizados.append((inicio, fim))
+    if quebrar_digitos_datas:
+        if codificar_trecho is None:
+            raise ValueError("codificar_trecho é obrigatório quando quebrar_digitos_datas=True")
+        return expandir_digitos_datas(texto, ids, normalizados, codificar_trecho)
+    return ids, normalizados
+
+
+def montar_blocos_entrada(
+    entrada: EntradaNLU,
+    codificar_fn: Callable[[str], tuple[list[int], list[tuple[int, int]]]],
+    *,
+    id_inicio: int,
+    id_fim: int,
+    id_pad: int,
+    limite: int,
+    orcamento_tokens: int,
+    data_referencia: str | None = None,
+) -> dict:
+    """Monta blocos com padding e mapa global de offsets sem truncar o orçamento."""
+    if isinstance(limite, bool) or not isinstance(limite, int) or limite < 3:
+        raise ValueError("limite deve ser inteiro >= 3")
+    if isinstance(orcamento_tokens, bool) or not isinstance(orcamento_tokens, int) or orcamento_tokens <= 0:
+        raise ValueError("orçamento deve ser inteiro positivo")
+
+    segmentos = segmentos_entrada(entrada, data_referencia=data_referencia)
+    itens: list[tuple[int, dict | None]] = []
+    global_ = 0
+    for indice, (fonte, texto) in enumerate(segmentos):
+        if indice:
+            itens.append((id_fim, None))
+        ids, offsets = codificar_fn(texto)
+        for id_, (inicio, fim) in zip(ids, offsets, strict=True):
+            itens.append((id_, {
+                "fonte": fonte,
+                "inicio": inicio,
+                "fim": fim,
+                "texto": texto[inicio:fim],
+                "global": global_,
+            }))
+            global_ += 1
+
+    if not itens:
+        raise ValueError("entrada sem tokens")
+
+    capacidade = limite - 2
+    blocos = [itens[i : i + capacidade] for i in range(0, len(itens), capacidade)]
+    input_ids: list[list[int]] = []
+    attention_mask: list[list[int]] = []
+    ordem_global: list[list[int]] = []
+    mapa_tokens: list[list[dict | None]] = []
+    tokens_reais = 0
+
+    for bloco in blocos:
+        ids_bloco = [id_inicio, *[item[0] for item in bloco], id_fim]
+        ordem_bloco = [-1, *[item[1]["global"] if item[1] else -1 for item in bloco], -1]
+        mapa_bloco = [None, *[item[1] for item in bloco], None]
+        tokens_reais += len(ids_bloco)
+        faltam = limite - len(ids_bloco)
+        input_ids.append(ids_bloco + [id_pad] * faltam)
+        attention_mask.append([1] * len(ids_bloco) + [0] * faltam)
+        ordem_global.append(ordem_bloco + [-1] * faltam)
+        mapa_tokens.append(mapa_bloco + [None] * faltam)
+
+    return {
+        "input_ids": input_ids,
+        "attention_mask": attention_mask,
+        "ordem_global": ordem_global,
+        "mapa_tokens": mapa_tokens,
+        "excesso": tokens_reais > orcamento_tokens,
+    }
+
+
 def validar_anotacao(anotacao: AnotacaoNLU) -> AnotacaoNLU:
     """Revalida a anotação e devolve uma cópia validada."""
     if not isinstance(anotacao, AnotacaoNLU):

@@ -1,4 +1,4 @@
-"""Avalia um checkpoint NLU em um split AnotacaoNLU (Spans F1, Arestas F1, Cadeia exata, 5 classes, R1, k-NN e seletivo v5)."""
+"""Avalia um checkpoint NLU em um split AnotacaoNLU (Spans F1, Arestas F1, Cadeia exata, 5 classes, R1 e seletivo v8)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from epidemai.nlu.decodificacao_nlu import (
     PoliticaSeletivaNLU,
     aplicar_politica_seletiva,
     calcular_confianca_saidas,
-    calcular_distancia_knn,
     calcular_distancia_mahalanobis,
     calcular_energia_decisoes,
 )
@@ -37,7 +36,7 @@ def carregar_modelo_nlu_checkpoint(
     modelo_dir: Path,
     config_path: Path,
 ) -> dict[str, Any]:
-    """Carrega checkpoint NLU (v3.2/v4/v5/v7) com autodetecção de cabecas_v7, LogitNorm, dígitos e k-NN."""
+    """Carrega checkpoint NLU v8 com LogitNorm, dígitos e Mahalanobis++."""
     cfg = json.loads(config_path.read_text(encoding="utf-8"))
     ckpt_bytes = ckpt_path.read_bytes()
     sha256_ckpt = hashlib.sha256(ckpt_bytes).hexdigest()
@@ -75,12 +74,6 @@ def carregar_modelo_nlu_checkpoint(
     modelo.to(dispositivo).eval()
 
     limiares = LimiaresNLU.model_validate(ckpt["limiares"])
-    knn_raw = ckpt.get("knn_bank")
-    knn_bank_np = (
-        knn_raw.detach().cpu().float().numpy()
-        if isinstance(knn_raw, torch.Tensor)
-        else (np.asarray(knn_raw, dtype=np.float32) if knn_raw is not None else None)
-    )
     mah_raw = ckpt.get("mahalanobis_ood")
     mahalanobis_np: dict[str, Any] | None = None
     if isinstance(mah_raw, dict) and "medias" in mah_raw and "precisao" in mah_raw:
@@ -94,7 +87,8 @@ def carregar_modelo_nlu_checkpoint(
     pol_raw = ckpt.get("politica_seletiva")
     politica_seletiva: PoliticaSeletivaNLU | None = None
     if isinstance(pol_raw, dict):
-        pol_dados = dict(pol_raw)
+        campos_pol = set(PoliticaSeletivaNLU.model_fields)
+        pol_dados = {k: v for k, v in pol_raw.items() if k in campos_pol}
         if "limiar_energia" not in pol_dados and ckpt.get("energia_p95_cal") is not None:
             pol_dados["limiar_energia"] = float(ckpt["energia_p95_cal"])
         politica_seletiva = PoliticaSeletivaNLU.model_validate(pol_dados)
@@ -107,13 +101,9 @@ def carregar_modelo_nlu_checkpoint(
                 "temperatura_decisao",
                 "usar_data_referencia",
                 "quebrar_digitos_datas",
-                "decodificacao_dag",
-                "decodificacao_global_dag",
-                "fallback_por_componente",
                 "modo_confianca_seletiva",
                 "aplicar_gate_energia",
                 "limiar_energia",
-                "knn_k",
             )
             if k in cfg_ckpt
         },
@@ -130,11 +120,9 @@ def carregar_modelo_nlu_checkpoint(
         "dispositivo": dispositivo,
         "limiares": limiares,
         "cfg_efetivo": cfg_efetivo,
-        "knn_bank_np": knn_bank_np,
         "mahalanobis_np": mahalanobis_np,
         "politica_seletiva": politica_seletiva,
         "energia_p95_cal": ckpt.get("energia_p95_cal"),
-        "tau_knn_cal": ckpt.get("tau_knn_cal"),
         "tau_mahalanobis_cal": ckpt.get("tau_mahalanobis_cal"),
         "sha256_ckpt": sha256_ckpt,
         "sha256_config": hashlib.sha256(config_path.read_bytes()).hexdigest(),
@@ -148,7 +136,7 @@ def inferir_lote_nlu(
     datas_referencia: list[str | None] | None = None,
     tamanho_lote: int = 32,
 ) -> list[tuple]:
-    """Executa inferência NLU em lote preservando `embeddings_spans` quando há `knn_bank`."""
+    """Executa inferência NLU em lote preservando `embedding_pergunta` quando há Mahalanobis++."""
     modelo = bundle["modelo"]
     tokenizer = bundle["tokenizer"]
     cfg_ef = bundle["cfg_efetivo"]
@@ -170,24 +158,16 @@ def inferir_lote_nlu(
         for e, dt in zip(entradas, dts, strict=True)
     ]
 
-    opcoes = {
-        "decodificacao_dag": bool(cfg_ef.get("decodificacao_dag", False)),
-        "decodificacao_global_dag": bool(cfg_ef.get("decodificacao_global_dag", False)),
-        "fallback_por_componente": bool(cfg_ef.get("fallback_por_componente", False)),
-        "temperatura_decisao": temp_dec,
-    }
-
-    precisa_knn = bundle["knn_bank_np"] is not None
     precisa_mah = bundle.get("mahalanobis_np") is not None
     with torch.inference_mode():
-        if not (precisa_knn or precisa_mah):
+        if not precisa_mah:
             return inferir_lote_preparado(
                 modelo,
                 entradas,
                 tokens,
                 limiares,
                 tamanho_lote=tamanho_lote,
-                **opcoes,
+                temperatura_decisao=temp_dec,
             )
 
         codificados: list[tuple[torch.Tensor, torch.Tensor] | None] = [None] * len(entradas)
@@ -209,9 +189,8 @@ def inferir_lote_nlu(
                 tok,
                 limiares,
                 codificado=cod,
-                incluir_embeddings_spans=precisa_knn,
                 incluir_embedding_pergunta=precisa_mah,
-                **opcoes,
+                temperatura_decisao=temp_dec,
             )
             for entrada, tok, cod in zip(entradas, tokens, codificados, strict=True)
         ]
@@ -223,15 +202,13 @@ def aplicar_seletividade_lote(
     *,
     politica_override: PoliticaSeletivaNLU | None = None,
 ) -> tuple[list[AnotacaoNLU], list[dict[str, Any]], dict[str, Any]]:
-    """Calcula confiança, energia livre, distância k-NN e aplica política seletiva v5."""
+    """Calcula confiança, energia livre, Mahalanobis++ e aplica política seletiva."""
     cfg_ef = bundle["cfg_efetivo"]
     limiares = bundle["limiares"]
-    knn_bank_np = bundle["knn_bank_np"]
     mahalanobis_np = bundle.get("mahalanobis_np")
     politica = politica_override or bundle["politica_seletiva"]
     temp_dec = float(cfg_ef.get("temperatura_decisao", 1.0))
     modo_conf = str(cfg_ef.get("modo_confianca_seletiva", "minimo"))
-    knn_k = int((politica.knn_k if politica and politica.knn_k is not None else None) or cfg_ef.get("knn_k") or 10)
     lim_eng = (
         politica.limiar_energia
         if politica is not None and politica.limiar_energia is not None
@@ -244,7 +221,6 @@ def aplicar_seletividade_lote(
     )
 
     energias: list[float] = []
-    dists_knn: list[float] = []
     dists_mah: list[float] = []
     preds_sel: list[AnotacaoNLU] = []
     metas: list[dict[str, Any]] = []
@@ -270,17 +246,6 @@ def aplicar_seletividade_lote(
         e_val = calcular_energia_decisoes(saidas_it, spans_it, temperatura_decisao=temp_dec) if pronta else None
         if e_val is not None:
             energias.append(e_val)
-        d_val = (
-            calcular_distancia_knn(
-                saidas_it.get("embeddings_spans") if isinstance(saidas_it, dict) else None,
-                knn_bank_np,
-                k=knn_k,
-            )
-            if (pronta and knn_bank_np is not None)
-            else None
-        )
-        if d_val is not None:
-            dists_knn.append(d_val)
         m_val = (
             calcular_distancia_mahalanobis(
                 saidas_it.get("embedding_pergunta") if isinstance(saidas_it, dict) else None,
@@ -299,7 +264,6 @@ def aplicar_seletividade_lote(
             energia_max=e_val,
             limiar_energia=lim_eng,
             aplicar_gate_energia=gate_energia,
-            distancia_knn=d_val,
             distancia_mahalanobis=m_val,
         )
         preds_sel.append(ajustada)
@@ -307,9 +271,7 @@ def aplicar_seletividade_lote(
         motivos[meta["motivo_roteamento"]] += 1
 
     energias_ord = sorted(energias)
-    dists_ord = sorted(dists_knn)
     mah_ord = sorted(dists_mah)
-    tau_knn = pol_efetiva.tau_knn if pol_efetiva.tau_knn is not None else bundle.get("tau_knn_cal")
     tau_mah = (
         pol_efetiva.tau_mahalanobis
         if pol_efetiva.tau_mahalanobis is not None
@@ -334,18 +296,6 @@ def aplicar_seletividade_lote(
             "acima_limiar_pct": (
                 round(100.0 * sum(1 for e in energias_ord if e > float(lim_eng)) / len(energias_ord), 2)
                 if (energias_ord and lim_eng is not None)
-                else None
-            ),
-        },
-        "knn_ood": {
-            "n": len(dists_ord),
-            "knn_k": knn_k if knn_bank_np is not None else None,
-            "tau_knn": tau_knn,
-            "p50": round(dists_ord[len(dists_ord) // 2], 4) if dists_ord else None,
-            "p95": round(dists_ord[min(len(dists_ord) - 1, int(0.95 * len(dists_ord)))], 4) if dists_ord else None,
-            "acima_tau_pct": (
-                round(100.0 * sum(1 for d in dists_ord if d > float(tau_knn)) / len(dists_ord), 2)
-                if (dists_ord and tau_knn is not None)
                 else None
             ),
         },
@@ -489,15 +439,13 @@ def avaliar_split(
         "sha256_ckpt": bundle["sha256_ckpt"],
         "sha256_config": bundle["sha256_config"],
         "sha256_split": hashlib.sha256(split_path.read_bytes()).hexdigest(),
-        "cabecas_v7": cfg_ef["cabecas_v7"],
         "quebrar_digitos_datas": cfg_ef["quebrar_digitos_datas"],
         "logit_norm_tau": cfg_ef["logit_norm_tau"],
         "temperatura_decisao": temp_dec,
         "energia_ood": resumo_sel["energia_ood"],
-        "knn_ood": resumo_sel["knn_ood"],
         "mahalanobis_ood": resumo_sel["mahalanobis_ood"],
         "seletivo_v5": {
-            **{k: v for k, v in resumo_sel.items() if k not in ("energia_ood", "knn_ood", "mahalanobis_ood")},
+            **{k: v for k, v in resumo_sel.items() if k not in ("energia_ood", "mahalanobis_ood")},
             "cadeia_exata_aceitos_pct": cadeia_aceitos_pct,
             "execucoes_indevidas_aceitos": indev_aceitos,
         },

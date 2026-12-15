@@ -14,13 +14,9 @@ def inferir_preparado(
     tokens: dict,
     limiares: LimiaresNLU,
     *,
-    decodificacao_dag: bool = False,
-    decodificacao_global_dag: bool = False,
-    fallback_por_componente: bool = False,
     codificado: tuple[torch.Tensor, torch.Tensor] | None = None,
     versao_contrato: str | None = None,
     temperatura_decisao: float = 1.0,
-    incluir_embeddings_spans: bool = False,
     incluir_embedding_pergunta: bool = False,
 ):
     """Retorna anotação e logits; reutiliza estados do encoder quando o modelo suporta."""
@@ -29,15 +25,10 @@ def inferir_preparado(
     decisoes_para_versao(versao)
     if versao != versao_modelo:
         raise ValueError("versão do modelo incompatível com inferência")
-    opcoes = {
-        "versao_contrato": versao,
-        "decodificacao_dag": decodificacao_dag,
-        "decodificacao_global_dag": decodificacao_global_dag,
-        "fallback_por_componente": fallback_por_componente,
-        "temperatura_decisao": temperatura_decisao,
-    }
+    opcoes = {"versao_contrato": versao, "temperatura_decisao": temperatura_decisao}
     if tokens["excesso"]:
         return decodificar(entrada, tokens, {}, limiares, **opcoes), None, []
+
     modo = modelo.training
     modelo.eval()
     try:
@@ -53,11 +44,7 @@ def inferir_preparado(
                 spans = extrair_spans(entrada, tokens, bio, limiares)
             except ValueError:
                 return decodificar(entrada, tokens, primeira, limiares, **opcoes), primeira, []
-            if incluir_embeddings_spans and hasattr(modelo, "prever_spans_e_embeddings"):
-                saidas_spans, emb_spans = modelo.prever_spans_e_embeddings(estados, spans)
-                segunda = {"bio": bio, **saidas_spans, "embeddings_spans": emb_spans}
-            else:
-                segunda = {"bio": bio, **modelo.prever_spans(estados, spans)}
+            segunda = {"bio": bio, **modelo.prever_spans(estados, spans)}
             if emb_pergunta is not None:
                 segunda["embedding_pergunta"] = emb_pergunta
             return decodificar(entrada, tokens, segunda, limiares, **opcoes), segunda, spans
@@ -68,7 +55,6 @@ def inferir_preparado(
         except ValueError:
             return decodificar(entrada, tokens, primeira, limiares, **opcoes), primeira, []
         segunda = modelo(**argumentos, spans=spans)
-        # A decisão estrutural é da primeira passagem, não uma nova divisão.
         segunda["bio"] = primeira["bio"]
         return decodificar(entrada, tokens, segunda, limiares, **opcoes), segunda, spans
     finally:
@@ -83,9 +69,6 @@ def prever_entrada(
     limite: int,
     orcamento_tokens: int,
     limiares: LimiaresNLU,
-    decodificacao_dag: bool = False,
-    decodificacao_global_dag: bool = False,
-    fallback_por_componente: bool = False,
     data_referencia: str | None = None,
     temperatura_decisao: float = 1.0,
 ):
@@ -101,9 +84,6 @@ def prever_entrada(
         entrada,
         tokens,
         limiares,
-        decodificacao_dag=decodificacao_dag,
-        decodificacao_global_dag=decodificacao_global_dag,
-        fallback_por_componente=fallback_por_componente,
         temperatura_decisao=temperatura_decisao,
     )[0]
 
@@ -115,9 +95,6 @@ def inferir_lote_preparado(
     tokens_lote: list[dict],
     limiares: LimiaresNLU,
     *,
-    decodificacao_dag: bool = False,
-    decodificacao_global_dag: bool = False,
-    fallback_por_componente: bool = False,
     tamanho_lote: int = 32,
     temperatura_decisao: float = 1.0,
 ) -> list[tuple]:
@@ -151,9 +128,6 @@ def inferir_lote_preparado(
                 entrada,
                 tok,
                 limiares,
-                decodificacao_dag=decodificacao_dag,
-                decodificacao_global_dag=decodificacao_global_dag,
-                fallback_por_componente=fallback_por_componente,
                 codificado=cod,
                 temperatura_decisao=temperatura_decisao,
             )
