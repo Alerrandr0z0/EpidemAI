@@ -131,3 +131,71 @@ def test_qfmds_filtra_referencia_quadro_e_outro_agravo() -> None:
     assert "Quadro 15" not in resp
     assert "chikungunya" not in resp.lower()
     assert "febre entre 2 e 7 dias" in resp
+
+
+def test_qfmds_tabela_linearizada_e_normalizacao_padding():
+    from epidemai.rag.geracao.contexto import _normalizar_tabelas_markdown
+
+    tabela_padded = (
+        "| Agravo                    | Prazo de notificação         |\n"
+        "| ------------------------- | ---------------------------- |\n"
+        "| SRAG                      | 24 horas                     |\n"
+    )
+    compacta = _normalizar_tabelas_markdown(tabela_padded)
+    assert len(compacta) < len(tabela_padded)
+    assert "| SRAG | 24 horas |" in compacta
+
+    ctx = f"[Fonte 1] Guia › 1.3 SISTEMAS DE VIGILÂNCIA\n{compacta}"
+    s = SintetizadorQFMDS(obter_modelo_embedding=lambda: None)
+    resp = s.sintetizar("Qual o prazo para notificar um caso de SRAG?", ctx)
+    assert "24 horas" in resp
+    assert "Prazo de notificação" in resp
+    assert "[Fonte 1]" in resp
+
+
+def test_qfmds_lista_itens_curtos_com_lead_in_preservados():
+    ctx = (
+        "[Fonte 1] Guia › 3.7.1 VACINAÇÃO › INDICAÇÃO\n"
+        "Grupos prioritários para vacinação contra influenza:\n"
+        "- Gestantes.\n"
+        "- Idosos.\n"
+        "- Puérperas.\n"
+        "- Crianças de 6 meses a menores de 6 anos.\n"
+        "- Trabalhadores da saúde.\n"
+    )
+    s = SintetizadorQFMDS(obter_modelo_embedding=lambda: None)
+    resp = s.sintetizar("Quais grupos de risco devem ser vacinados contra influenza?", ctx)
+    assert "Gestantes" in resp
+    assert "Idosos" in resp
+    assert "Puérperas" in resp
+    assert "Grupos prioritários" in resp
+
+
+def test_qfmds_manejo_lista_numerada_e_citation_guard():
+    from epidemai.rag.geracao.guard import CitationGuard
+
+    ctx = (
+        "[Fonte 1] Guia › LEPTOSPIROSE › MANEJO CLÍNICO\n"
+        "Conduta em casos graves de leptospirose:\n"
+        "1. Internar imediatamente o paciente em unidade de terapia intensiva.\n"
+        "2. Iniciar antibioticoterapia endovenosa com penicilina cristalina.\n"
+        "3. Monitorar função renal e balanço hídrico rigoroso.\n"
+        "4. Avaliar necessidade de suporte ventilatório mecânico.\n"
+        "5. Controlar distúrbios eletrolíticos e acidose metabólica.\n"
+        "6. Acompanhar sinais de hemorragia pulmonar.\n"
+    )
+    s = SintetizadorQFMDS(obter_modelo_embedding=lambda: None)
+    resp = s.sintetizar("Como deve ser feito o manejo clínico de casos graves de leptospirose?", ctx)
+    assert "1. Internar imediatamente" in resp
+    assert "2. Iniciar antibioticoterapia" in resp
+    assert "6. Acompanhar sinais" in resp
+
+    # Mesmo quando o contexto original não tem o número '6' no texto (ex.: lista com bullets),
+    # marcadores ordinais de início de linha não devem gerar falso positivo no CitationGuard.
+    guard = CitationGuard("[Fonte 1] Internar o paciente e acompanhar sinais de hemorragia pulmonar.")
+    veredito = guard.verificar("6. Acompanhar sinais de hemorragia pulmonar [Fonte 1].")
+    assert veredito.aprovado is True
+    # Números no corpo da frase continuam exigindo lastro
+    veredito_aluc = guard.verificar("6. Administrar 500 mg de dipirona [Fonte 1].")
+    assert veredito_aluc.aprovado is False
+    assert "500" in veredito_aluc.numeros_sem_lastro

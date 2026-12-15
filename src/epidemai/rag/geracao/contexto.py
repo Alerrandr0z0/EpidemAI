@@ -19,6 +19,26 @@ _ABREVIACAO = re.compile(r"\b(?:dr|dra|sr|sra|prof|profa|etc|ex|pág|nº)\.$", r
 _RE_SENTENCA = re.compile(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9\-])")
 _RE_TOKEN_EXT = re.compile(r"\w{3,}", re.UNICODE)
 _RE_LISTA_MD = re.compile(r"(?:^|\n)\s*(?:[-•*]|\d+\.)\s+")
+_RE_ESPACOS_HORIZ = re.compile(r"[ \t]{2,}")
+
+
+def _normalizar_tabelas_markdown(texto: str) -> str:
+    """Compacta padding excessivo em tabelas Markdown preservando células e separadores."""
+    if "|" not in texto:
+        return texto
+    linhas_out: list[str] = []
+    for linha in texto.splitlines():
+        s = linha.strip()
+        if s.startswith("|") and s.endswith("|") and s.count("|") >= 2:
+            celulas = [c.strip() for c in s[1:-1].split("|")]
+            if celulas and all(c and set(c) <= {"-", ":"} for c in celulas):
+                linhas_out.append("| " + " | ".join("---" for _ in celulas) + " |")
+            else:
+                limpas = [_RE_ESPACOS_HORIZ.sub(" ", c) for c in celulas]
+                linhas_out.append("| " + " | ".join(limpas) + " |")
+        else:
+            linhas_out.append(linha)
+    return "\n".join(linhas_out)
 
 
 @dataclass
@@ -107,7 +127,7 @@ def build_context(
         if h.score < SCORE_MINIMO:
             continue
         cit = formatar_citacao(h)
-        corpo = h.corpo.strip()
+        corpo = _normalizar_tabelas_markdown(h.corpo.strip())
         if comprimir_extrativo and pergunta:
             corpo = comprimir_trecho_extrativo(corpo, pergunta)
         numero = len(blocos) + 1
@@ -137,7 +157,7 @@ def build_context(
             espaco = sobra - separador - len(prefixo)
             if espaco < MIN_TRECHO_RESIDUAL:
                 continue
-            corpo = h.corpo.strip()
+            corpo = _normalizar_tabelas_markdown(h.corpo.strip())
             if comprimir_extrativo and pergunta:
                 corpo = comprimir_trecho_extrativo(corpo, pergunta)
             trecho = _fechar_na_frase(corpo, espaco)

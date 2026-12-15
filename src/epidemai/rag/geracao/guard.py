@@ -138,9 +138,11 @@ class CitationGuard:
     def verificar(self, resposta: str) -> GuardVerdict:
         if not resposta.strip():
             return GuardVerdict(aprovado=False, aviso="resposta vazia")
-        # Só referências explícitas são eximidas; números curtos podem ser
-        # doses, prazos ou percentuais e também precisam de lastro.
+        # Só referências explícitas e marcadores ordinais de lista Markdown no início
+        # de linha (ex.: "1. ", "6) ") são eximidos; números no corpo da frase
+        # (doses, prazos, percentuais) continuam exigindo lastro.
         resp_sem_ref = REFERENCIA.sub(" ", resposta)
+        resp_sem_ref = re.sub(r"(?m)^\s*\d+[.)]\s+", " ", resp_sem_ref)
         numeros = NUMERO.findall(resp_sem_ref)
         sem_lastro = [n for n in dict.fromkeys(numeros)
                       if not self._tem_lastro(n)]
@@ -168,7 +170,8 @@ class CitationGuard:
         """Veredito sobre um PREFIXO da resposta durante streaming."""
         if not parcial.strip():
             return GuardVerdict(aprovado=True, aviso="parcial vazio")
-        numeros = NUMERO.findall(REFERENCIA.sub(" ", parcial))
+        parcial_sem_ref = re.sub(r"(?m)^\s*\d+[.)]\s+", " ", REFERENCIA.sub(" ", parcial))
+        numeros = NUMERO.findall(parcial_sem_ref)
         sem_lastro = [n for n in dict.fromkeys(numeros)
                       if not self._tem_lastro(n)]
         if sem_lastro:

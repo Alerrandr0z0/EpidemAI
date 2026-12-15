@@ -45,9 +45,13 @@ _RE_INT_NUMERICA = re.compile(
 _RE_INT_LISTA = re.compile(
     r"\b(?:quais|sinais|sintomas|criterios|grupos|indicacoes|fatores|exames|medidas|condutas|tratamento|manejo)\b"
 )
+_RE_INT_MANEJO = re.compile(
+    r"\b(?:manejo|tratamento|conduta|condutas|protocolo|abordagem|terapia|antibiotico|medicamento|como deve ser feito)\b"
+)
 _RE_INT_DEFINICAO = re.compile(
     r"\b(?:o que e|definicao|define|caracteriza|conceito|significa)\b"
 )
+_RE_LISTA_NUMERADA = re.compile(r"^\s*\d+[.)]\s+")
 _RE_TEM_TEMPO_OU_NUM = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:h|hs|hora|horas|dia|dias|semana|semanas|mes|meses|ano|anos|mg|ml|kg|%|°c)?\b",
     re.I,
@@ -74,6 +78,10 @@ class _Unidade:
     tipo: str  # "prosa" | "item" | "tabela"
     pos_bloco: int
     pos_unidade: int
+    lead_in: str = ""
+    numerada: bool = False
+    grupo_id: int = -1
+    texto_scoring: str = ""
 
 
 def _normalizar_ascii(texto: str) -> str:
@@ -168,50 +176,189 @@ def _dividir_sentencas(paragrafo: str) -> list[str]:
     return fundidas
 
 
+def _eh_separador_tabela(raw: str) -> bool:
+    celulas = [c.strip() for c in raw[1:-1].split("|")]
+    return bool(celulas) and all(c and set(c) <= {"-", ":"} for c in celulas)
+
+
+def _extrair_celulas_tabela(raw: str) -> list[str]:
+    return [re.sub(r"\s+", " ", c.strip()) for c in raw[1:-1].split("|")]
+
+
 def _segmentar_unidades(blocos: list[tuple[int, str, str]]) -> list[_Unidade]:
     unidades: list[_Unidade] = []
+    proximo_grupo = 0
     for pos_bloco, (fonte_n, cabecalho, corpo) in enumerate(blocos):
         pos_u = 0
         linhas = corpo.splitlines()
         buf_prosa: list[str] = []
+        ultimo_lead_in = ""
+        grupo_lista_atual = -1
+        grupo_tabela_atual = -1
+        cabecalho_tabela: list[str] | None = None
 
         def _descarregar_prosa() -> None:
-            nonlocal pos_u
+            nonlocal pos_u, ultimo_lead_in
             if not buf_prosa:
                 return
             paragrafo = " ".join(buf_prosa).strip()
             buf_prosa.clear()
-            for sent in _dividir_sentencas(paragrafo):
+            sents = _dividir_sentencas(paragrafo)
+            for idx_s, sent in enumerate(sents):
                 limpa = _limpar_texto_unidade(sent)
+                if idx_s == len(sents) - 1 and limpa.endswith(":") and len(limpa) >= 10:
+                    ultimo_lead_in = limpa
                 if not _eh_ruido_ou_cabecalho_solto(limpa):
-                    unidades.append(_Unidade(fonte_n, cabecalho, limpa, "prosa", pos_bloco, pos_u))
+                    unidades.append(
+                        _Unidade(
+                            fonte_n,
+                            cabecalho,
+                            limpa,
+                            "prosa",
+                            pos_bloco,
+                            pos_u,
+                            texto_scoring=f"{cabecalho}: {limpa}" if cabecalho else limpa,
+                        )
+                    )
                     pos_u += 1
 
-        for linha in linhas:
+        n_linhas = len(linhas)
+        for idx_l, linha in enumerate(linhas):
             raw = linha.strip()
             if not raw:
                 _descarregar_prosa()
+                grupo_lista_atual = -1
+                grupo_tabela_atual = -1
+                cabecalho_tabela = None
                 continue
-            if raw.startswith("|") and raw.endswith("|"):
+            if raw.startswith("|") and raw.endswith("|") and raw.count("|") >= 2:
                 _descarregar_prosa()
-                if set(raw.replace("|", "").replace("-", "").replace(":", "").strip()) == set():
+                grupo_lista_atual = -1
+                if _eh_separador_tabela(raw):
                     continue
-                limpa = _limpar_texto_unidade(raw)
-                if len(limpa) >= 16:
-                    unidades.append(_Unidade(fonte_n, cabecalho, limpa, "tabela", pos_bloco, pos_u))
+                celulas = _extrair_celulas_tabela(raw)
+                prox_raw = linhas[idx_l + 1].strip() if idx_l + 1 < n_linhas else ""
+                if prox_raw.startswith("|") and prox_raw.endswith("|") and _eh_separador_tabela(prox_raw):
+                    cabecalho_tabela = celulas
+                    grupo_tabela_atual = proximo_grupo
+                    proximo_grupo += 1
+                    continue
+                if grupo_tabela_atual < 0:
+                    grupo_tabela_atual = proximo_grupo
+                    proximo_grupo += 1
+                if cabecalho_tabela and len(cabecalho_tabela) == len(celulas):
+                    pares = [f"{h}: {v}" for h, v in zip(cabecalho_tabela, celulas) if v]
+                    limpa = "; ".join(pares)
+                else:
+                    limpa = " | ".join(c for c in celulas if c)
+                limpa = _limpar_texto_unidade(limpa)
+                if len(limpa) >= 8:
+                    prefixo = ultimo_lead_in or cabecalho
+                    scoring = f"{prefixo} — {limpa}" if prefixo else limpa
+                    unidades.append(
+                        _Unidade(
+                            fonte_n,
+                            cabecalho,
+                            limpa,
+                            "tabela",
+                            pos_bloco,
+                            pos_u,
+                            lead_in=ultimo_lead_in,
+                            grupo_id=grupo_tabela_atual,
+                            texto_scoring=scoring,
+                        )
+                    )
                     pos_u += 1
                 continue
+            grupo_tabela_atual = -1
+            cabecalho_tabela = None
             m_item = _RE_LISTA_ITEM.match(raw)
             if m_item:
                 _descarregar_prosa()
+                if grupo_lista_atual < 0:
+                    grupo_lista_atual = proximo_grupo
+                    proximo_grupo += 1
+                numerada = bool(_RE_LISTA_NUMERADA.match(raw))
                 limpa = _limpar_texto_unidade(m_item.group(1))
-                if len(limpa) >= 16:
-                    unidades.append(_Unidade(fonte_n, cabecalho, limpa, "item", pos_bloco, pos_u))
+                if len(limpa) >= 3:
+                    prefixo = ultimo_lead_in or cabecalho
+                    scoring = f"{prefixo} {limpa}".strip() if prefixo else limpa
+                    unidades.append(
+                        _Unidade(
+                            fonte_n,
+                            cabecalho,
+                            limpa,
+                            "item",
+                            pos_bloco,
+                            pos_u,
+                            lead_in=ultimo_lead_in,
+                            numerada=numerada,
+                            grupo_id=grupo_lista_atual,
+                            texto_scoring=scoring,
+                        )
+                    )
                     pos_u += 1
                 continue
+            grupo_lista_atual = -1
+            if not raw.endswith(":"):
+                ultimo_lead_in = ""
             buf_prosa.append(raw)
         _descarregar_prosa()
     return unidades
+
+
+def _bm25_local(q_toks: set[str], u_toks: list[set[str]], k1: float = 1.2, b: float = 0.75) -> np.ndarray:
+    """BM25 leve sobre as unidades do contexto para valorizar termos raros (IDF local)."""
+    n_docs = len(u_toks)
+    if n_docs == 0 or not q_toks:
+        return np.zeros(n_docs, dtype=np.float64)
+    avgdl = sum(len(ut) for ut in u_toks) / max(n_docs, 1)
+    avgdl = max(avgdl, 1.0)
+    df: dict[str, int] = {}
+    for t in q_toks:
+        df[t] = sum(1 for ut in u_toks if t in ut)
+    scores = np.zeros(n_docs, dtype=np.float64)
+    for i, ut in enumerate(u_toks):
+        dl = len(ut)
+        if dl == 0:
+            continue
+        s = 0.0
+        for t in q_toks:
+            if t not in ut:
+                continue
+            idf = np.log((n_docs - df[t] + 0.5) / (df[t] + 0.5) + 1.0)
+            tf = 1.0
+            s += idf * ((tf * (k1 + 1.0)) / (tf + k1 * (1.0 - b + b * (dl / avgdl))))
+        scores[i] = s
+    s_max = float(scores.max()) if scores.size else 0.0
+    return scores / s_max if s_max > 0 else scores
+
+
+def _lexrank_query_biased(
+    sim_uu: np.ndarray,
+    rel_base: np.ndarray,
+    *,
+    damping: float = 0.25,
+    iters: int = 12,
+) -> np.ndarray:
+    """Centralidade Query-Biased LexRank para promover evidências corroboradas entre fontes."""
+    n = sim_uu.shape[0]
+    if n < 3:
+        return np.zeros(n, dtype=np.float64)
+    adj = np.clip(sim_uu.astype(np.float64), 0.0, 1.0).copy()
+    np.fill_diagonal(adj, 0.0)
+    row_sum = adj.sum(axis=1, keepdims=True)
+    trans = np.divide(adj, row_sum, out=np.full_like(adj, 1.0 / n), where=row_sum > 1e-9)
+    q_vec = np.clip(rel_base.astype(np.float64), 0.0, None)
+    q_sum = float(q_vec.sum())
+    q_dist = q_vec / q_sum if q_sum > 1e-9 else np.full(n, 1.0 / n, dtype=np.float64)
+    p = q_dist.copy()
+    for _ in range(iters):
+        p = (1.0 - damping) * (trans.T @ p) + damping * q_dist
+    p_min, p_max = float(p.min()), float(p.max())
+    if p_max > p_min:
+        return (p - p_min) / (p_max - p_min)
+    return np.zeros(n, dtype=np.float64)
 
 
 def _jaccard_tokens(a: set[str], b: set[str]) -> float:
@@ -277,7 +424,7 @@ class SintetizadorQFMDS:
         embedder = self._obter_embedder()
         if embedder is None:
             return None, None
-        textos = [u.texto for u in unidades]
+        textos = [(u.texto_scoring or u.texto)[:280] for u in unidades]
         try:
             try:
                 embs_u = np.asarray(
@@ -311,39 +458,32 @@ class SintetizadorQFMDS:
             return []
         q_norm = _normalizar_ascii(pergunta)
         q_toks = _tokens_conteudo(pergunta)
-        u_toks = [_tokens_conteudo(u.texto) for u in unidades]
+        u_toks = [_tokens_conteudo(u.texto_scoring or u.texto) for u in unidades]
+        u_toks_texto = [_tokens_conteudo(u.texto) for u in unidades]
 
         pede_num = bool(_RE_INT_NUMERICA.search(q_norm))
         pede_lista = bool(_RE_INT_LISTA.search(q_norm))
+        pede_manejo = bool(_RE_INT_MANEJO.search(q_norm))
         pede_def = bool(_RE_INT_DEFINICAO.search(q_norm))
         agravos_q = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", q_norm)}
 
-        # Sinal lexical normalizado
-        lex_raw = np.array(
-            [
-                (len(q_toks & ut) / max(len(q_toks), 1)) if q_toks else 0.0
-                for ut in u_toks
-            ],
-            dtype=np.float64,
-        )
-        lex_max = float(lex_raw.max()) if lex_raw.size else 0.0
-        lex_norm = lex_raw / lex_max if lex_max > 0 else lex_raw
+        # Sinal lexical BM25/IDF local (valoriza termos raros e contexto de lead-in/cabeçalho)
+        bm25_norm = _bm25_local(q_toks, u_toks)
 
-        # Pré-seleção leve (máx. 8 candidatas) para evitar N batches densos em CPUs fracas:
-        # mantém a primeira unidade de cada bloco + melhores por lexical/intenção.
-        max_cand_denso = 8
+        # Pré-seleção leve (máx. 14 candidatas) mantendo latência < 300 ms em 2 vCPUs sem AVX2
+        max_cand_denso = 14
         if len(unidades) > max_cand_denso:
             pre_scores = []
             for i, u in enumerate(unidades):
-                u_norm = _normalizar_ascii(u.texto)
+                u_norm = _normalizar_ascii(u.texto_scoring or u.texto)
                 prior_b = 1.0 / (1.0 + 0.15 * u.pos_bloco)
                 b_pre = 0.0
                 if u.pos_unidade == 0:
-                    b_pre += 0.15
-                if pede_num and _RE_TEM_TEMPO_OU_NUM.search(u.texto):
                     b_pre += 0.12
-                if pede_lista and u.tipo == "item":
-                    b_pre += 0.10
+                if pede_num and _RE_TEM_TEMPO_OU_NUM.search(u.texto):
+                    b_pre += 0.15
+                if (pede_lista or pede_manejo) and u.tipo == "item":
+                    b_pre += 0.14
                 if pede_def and _RE_DEFINIDOR.search(u_norm):
                     b_pre += 0.12
                 if "[texto extraido da figura]" in u_norm:
@@ -352,31 +492,46 @@ class SintetizadorQFMDS:
                     agravos_u = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", u_norm)}
                     if agravos_u and not (agravos_u & agravos_q):
                         b_pre -= 0.30
-                pre_scores.append((0.70 * float(lex_norm[i]) + 0.30 * prior_b + b_pre, -i, i))
+                pre_scores.append((0.70 * float(bm25_norm[i]) + 0.30 * prior_b + b_pre, -i, i))
             pre_scores.sort(reverse=True)
             keep_idx = sorted(i for _, _, i in pre_scores[:max_cand_denso])
             unidades = [unidades[i] for i in keep_idx]
             u_toks = [u_toks[i] for i in keep_idx]
-            lex_norm = lex_norm[keep_idx]
+            u_toks_texto = [u_toks_texto[i] for i in keep_idx]
+            bm25_norm = bm25_norm[keep_idx]
 
-        # Sinal denso (Colibri) em 1 único batch curto (<= 8 unidades)
+        # Sinal denso (Colibri) em 1 único batch curto (<= 14 unidades)
         sim_q, sim_uu = self._pontuar_denso(pergunta, unidades)
         sim_q_max = float(sim_q.max()) if (sim_q is not None and sim_q.size) else None
         if sim_q is not None and sim_q.size:
-            d_min, d_max = float(sim_q.min()), float(sim_q.max())
-            d_norm = (sim_q - d_min) / max(d_max - d_min, 1e-9) if d_max > d_min else np.ones_like(sim_q)
+            d_max = float(sim_q.max())
+            d_norm = np.clip(sim_q / d_max, 0.0, 1.0) if d_max > 1e-9 else np.ones_like(sim_q)
         else:
             d_norm = None
+
+        rel_base = np.zeros(len(unidades), dtype=np.float64)
+        for i, u in enumerate(unidades):
+            prior_bloco = 1.0 / (1.0 + 0.15 * u.pos_bloco)
+            if d_norm is not None:
+                rel_base[i] = 0.62 * d_norm[i] + 0.30 * bm25_norm[i] + 0.08 * prior_bloco
+            else:
+                rel_base[i] = 0.80 * bm25_norm[i] + 0.20 * prior_bloco
+
+        lexrank_norm = (
+            _lexrank_query_biased(sim_uu, rel_base)
+            if sim_uu is not None and len(unidades) >= 3
+            else np.zeros(len(unidades), dtype=np.float64)
+        )
 
         relevancias = np.zeros(len(unidades), dtype=np.float64)
         for i, u in enumerate(unidades):
             prior_bloco = 1.0 / (1.0 + 0.15 * u.pos_bloco)
             bonus = 0.0
-            u_norm = _normalizar_ascii(u.texto)
+            u_norm = _normalizar_ascii(u.texto_scoring or u.texto)
             if pede_num and _RE_TEM_TEMPO_OU_NUM.search(u.texto):
+                bonus += 0.14
+            if (pede_lista or pede_manejo) and u.tipo == "item":
                 bonus += 0.12
-            if pede_lista and u.tipo == "item":
-                bonus += 0.10
             if pede_def and _RE_DEFINIDOR.search(u_norm):
                 bonus += 0.12
             if "[texto extraido da figura]" in u_norm:
@@ -386,48 +541,90 @@ class SintetizadorQFMDS:
                 if agravos_u and not (agravos_u & agravos_q):
                     bonus -= 0.30
             if d_norm is not None:
-                relevancias[i] = 0.60 * d_norm[i] + 0.30 * lex_norm[i] + 0.10 * prior_bloco + bonus
+                relevancias[i] = (
+                    0.52 * d_norm[i]
+                    + 0.28 * bm25_norm[i]
+                    + 0.12 * lexrank_norm[i]
+                    + 0.08 * prior_bloco
+                    + bonus
+                )
             else:
-                relevancias[i] = 0.80 * lex_norm[i] + 0.20 * prior_bloco + bonus
+                relevancias[i] = 0.78 * bm25_norm[i] + 0.22 * prior_bloco + bonus
 
-        # MMR iterativo com controle de redundância, corte de relevância e orçamento
+        # Orçamento adaptativo por intenção
+        if pede_lista or pede_manejo:
+            max_u = max(self._max_unidades, 10)
+            orcamento_chars = max(self._orcamento_resposta_chars, 1450)
+        elif pede_num or pede_def:
+            max_u = min(self._max_unidades, 4)
+            orcamento_chars = min(self._orcamento_resposta_chars, 800)
+        else:
+            max_u = self._max_unidades
+            orcamento_chars = self._orcamento_resposta_chars
+
+        # Seleção gulosa submodular (Facility Location + Query Coverage) com
+        # relaxamento de redundância entre itens irmãos do mesmo grupo (lista/tabela).
+        n_u = len(unidades)
+        sim_mat = (
+            np.clip(sim_uu.astype(np.float64), 0.0, 1.0)
+            if sim_uu is not None
+            else np.array(
+                [[_jaccard_tokens(u_toks_texto[a], u_toks_texto[b]) for b in range(n_u)] for a in range(n_u)],
+                dtype=np.float64,
+            )
+        )
+        cobertura_atual = np.zeros(n_u, dtype=np.float64)
+
         escolhidos: list[int] = []
         usados_chars = 0
-        candidatos = list(range(len(unidades)))
+        candidatos = list(range(n_u))
         rel_lider: float | None = None
 
-        while candidatos and len(escolhidos) < self._max_unidades:
+        while candidatos and len(escolhidos) < max_u:
             melhor_idx = None
-            melhor_mmr = float("-inf")
+            melhor_ganho = float("-inf")
             for idx in candidatos:
+                u_cand = unidades[idx]
+                irmao_escolhido = (
+                    u_cand.grupo_id >= 0
+                    and any(unidades[j].grupo_id == u_cand.grupo_id for j in escolhidos)
+                )
                 if escolhidos:
-                    if rel_lider is not None and float(relevancias[idx]) < max(0.35, 0.58 * rel_lider):
+                    limiar_rel = 0.45 if irmao_escolhido else 0.58
+                    if rel_lider is not None and float(relevancias[idx]) < max(0.30, limiar_rel * rel_lider):
                         continue
-                    if sim_q is not None and sim_q_max is not None:
+                    if sim_q is not None and sim_q_max is not None and not irmao_escolhido:
                         if float(sim_q[idx]) < max(0.32, sim_q_max - 0.14):
                             continue
-                    if sim_uu is not None:
-                        max_sim = max(float(sim_uu[idx, j]) for j in escolhidos)
-                    else:
-                        max_sim = max(_jaccard_tokens(u_toks[idx], u_toks[j]) for j in escolhidos)
-                    jac = max(_jaccard_tokens(u_toks[idx], u_toks[j]) for j in escolhidos)
-                    if max_sim >= 0.84 or jac >= 0.62:
+                    max_sim = max(float(sim_mat[idx, j]) for j in escolhidos)
+                    jac = max(_jaccard_tokens(u_toks_texto[idx], u_toks_texto[j]) for j in escolhidos)
+                    if not irmao_escolhido and (max_sim >= 0.84 or jac >= 0.62):
+                        continue
+                    if irmao_escolhido and jac >= 0.85:
                         continue
                 else:
                     max_sim = 0.0
-                mmr = self._mmr_lambda * float(relevancias[idx]) - (1.0 - self._mmr_lambda) * max_sim
-                if mmr > melhor_mmr:
-                    melhor_mmr = mmr
+
+                ganho_cov = float(np.maximum(cobertura_atual, sim_mat[:, idx]).mean() - cobertura_atual.mean())
+                fator_red = 0.35 if irmao_escolhido else 1.0
+                ganho = (
+                    self._mmr_lambda * float(relevancias[idx])
+                    + 0.20 * ganho_cov
+                    - (1.0 - self._mmr_lambda) * fator_red * max_sim
+                )
+                if ganho > melhor_ganho:
+                    melhor_ganho = ganho
                     melhor_idx = idx
             if melhor_idx is None:
                 break
             candidatos.remove(melhor_idx)
             tam = len(unidades[melhor_idx].texto) + 16
-            if escolhidos and usados_chars + tam > self._orcamento_resposta_chars:
+            if escolhidos and usados_chars + tam > orcamento_chars:
                 continue
             if rel_lider is None:
                 rel_lider = float(relevancias[melhor_idx])
             escolhidos.append(melhor_idx)
+            cobertura_atual = np.maximum(cobertura_atual, sim_mat[:, melhor_idx])
             usados_chars += tam
 
         return [(unidades[i], float(relevancias[i])) for i in escolhidos]
@@ -437,14 +634,12 @@ class SintetizadorQFMDS:
     ) -> str:
         if not selecionadas:
             return SEM_RESPOSTA
-        q_norm = _normalizar_ascii(pergunta)
-        pede_lista = bool(_RE_INT_LISTA.search(q_norm))
 
-        # A primeira unidade mais relevante abre a resposta; demais seguem em ordem
-        # natural de bloco/posição para leitura fluida e sem saltos.
+        # Ordenação preservando discurso: fonte mais relevante primeiro,
+        # mantendo (pos_bloco, pos_unidade) intactos dentro de cada bloco.
         lider, _ = selecionadas[0]
-        restantes = [u for u, _ in selecionadas[1:]]
-        restantes.sort(key=lambda u: (u.pos_bloco, u.pos_unidade))
+        ordenadas = [u for u, _ in selecionadas]
+        ordenadas.sort(key=lambda u: (0 if u.pos_bloco == lider.pos_bloco else 1, u.pos_bloco, u.pos_unidade))
 
         def _citar(u: _Unidade) -> str:
             txt = u.texto.rstrip()
@@ -452,21 +647,38 @@ class SintetizadorQFMDS:
                 return f"{txt[:-1]} [Fonte {u.fonte_n}]{txt[-1]}"
             return f"{txt} [Fonte {u.fonte_n}]."
 
-        # Se todas (ou maioria) forem itens de lista e a pergunta pedir lista/critérios
-        n_itens = sum(1 for u, _ in selecionadas if u.tipo == "item")
-        if pede_lista and n_itens >= 2 and lider.tipo == "item":
-            ordenados = [u for u, _ in selecionadas]
-            ordenados.sort(key=lambda u: (u.pos_bloco, u.pos_unidade))
-            linhas = [f"- {_citar(u)}" for u in ordenados]
+        # Se todas (ou maioria) forem itens de lista, renderizar com lead-in e marcador adequado
+        n_itens = sum(1 for u in ordenadas if u.tipo == "item")
+        if n_itens >= 2 and (ordenadas[0].tipo == "item" or n_itens >= len(ordenadas) - 1):
+            linhas: list[str] = []
+            lead_emitido = ""
+            num_seq = 0
+            for u in ordenadas:
+                if u.tipo == "item" and u.lead_in and u.lead_in != lead_emitido:
+                    linhas.append(f"{u.lead_in} [Fonte {u.fonte_n}]")
+                    lead_emitido = u.lead_in
+                if u.tipo == "item" and u.numerada:
+                    num_seq += 1
+                    linhas.append(f"{num_seq}. {_citar(u)}")
+                else:
+                    linhas.append(f"- {_citar(u)}")
             return "\n".join(linhas)
 
-        partes: list[str] = [_citar(lider)]
+        if len(ordenadas) == 2 and all(u.tipo == "prosa" for u in ordenadas):
+            return f"{_citar(ordenadas[0])} {_citar(ordenadas[1])}"
+
+        partes: list[str] = [_citar(ordenadas[0])]
+        restantes = ordenadas[1:]
         if restantes:
-            if len(restantes) == 1 and restantes[0].tipo == "prosa" and lider.tipo == "prosa":
-                partes.append(_citar(restantes[0]))
-                return " ".join(partes)
-            bullets = [f"- {_citar(u)}" for u in restantes]
-            partes.append("\n".join(bullets))
+            linhas_r: list[str] = []
+            num_seq = 0
+            for u in restantes:
+                if u.tipo == "item" and u.numerada:
+                    num_seq += 1
+                    linhas_r.append(f"{num_seq}. {_citar(u)}")
+                else:
+                    linhas_r.append(f"- {_citar(u)}")
+            partes.append("\n".join(linhas_r))
         return "\n\n".join(partes)
 
     def sintetizar(self, pergunta: str, contexto: str) -> str:
