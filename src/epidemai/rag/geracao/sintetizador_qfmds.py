@@ -411,15 +411,46 @@ def _dequantizar_int8(blob: bytes, scale: float) -> np.ndarray:
     return v
 
 
+def _serializar_vetor(vec: np.ndarray, *, dtype: str = "float32") -> tuple[float, bytes]:
+    v = np.asarray(vec, dtype=np.float32)
+    norma = float(np.linalg.norm(v))
+    if norma > 1e-12:
+        v = v / norma
+    if dtype == "int8":
+        return _quantizar_int8(v)
+    if dtype == "float16":
+        return 1.0, v.astype(np.float16).tobytes()
+    return 1.0, v.astype(np.float32).tobytes()
+
+
+def _desserializar_vetor(blob: bytes, scale: float, dim: int) -> np.ndarray:
+    n_bytes = len(blob)
+    if n_bytes == dim * 4:
+        v = np.frombuffer(blob, dtype=np.float32).copy()
+    elif n_bytes == dim * 2:
+        v = np.frombuffer(blob, dtype=np.float16).astype(np.float32)
+    else:
+        return _dequantizar_int8(blob, scale)
+    norma = float(np.linalg.norm(v))
+    if norma > 1e-12:
+        v /= norma
+    return v
+
+
 def precomputar_embeddings_unidades(
     db_path: Path,
     embedder: Any,
     *,
     batch_size: int = 32,
+    dtype: str = "float32",
+    recriar: bool = False,
 ) -> int:
-    """Pré-computa embeddings ``int8`` das unidades segmentadas em ``db_path``."""
+    """Pré-computa embeddings das unidades segmentadas em ``db_path`` (padrão ``float32`` sem quantização)."""
     conn = sqlite3.connect(str(db_path))
     try:
+        if recriar:
+            conn.execute("DROP TABLE IF EXISTS unidades_embeddings")
+            conn.execute("DROP TABLE IF EXISTS unidades_chunks")
         conn.execute(
             "CREATE TABLE IF NOT EXISTS unidades_embeddings ("
             "texto_hash TEXT PRIMARY KEY, dim INTEGER NOT NULL, "
@@ -479,7 +510,7 @@ def precomputar_embeddings_unidades(
                 )
             registros = []
             for h, vec in zip(lote_h, embs):
-                scale, blob = _quantizar_int8(vec)
+                scale, blob = _serializar_vetor(vec, dtype=dtype)
                 registros.append((h, int(vec.shape[0]), scale, blob))
             conn.executemany(
                 "INSERT OR REPLACE INTO unidades_embeddings (texto_hash, dim, scale, vetor) "
@@ -560,7 +591,7 @@ class SintetizadorQFMDS:
             conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
             try:
                 rows = conn.execute(
-                    f"SELECT texto_hash, scale, vetor FROM unidades_embeddings "  # noqa: S608
+                    f"SELECT texto_hash, dim, scale, vetor FROM unidades_embeddings "  # noqa: S608
                     f"WHERE texto_hash IN ({placeholders})",
                     hashes,
                 ).fetchall()
@@ -568,7 +599,7 @@ class SintetizadorQFMDS:
                 conn.close()
         except sqlite3.Error:
             return {}
-        return {h: _dequantizar_int8(blob, scale) for h, scale, blob in rows}
+        return {h: _desserializar_vetor(blob, scale, int(dim)) for h, dim, scale, blob in rows}
 
     def _pontuar_denso(
         self,

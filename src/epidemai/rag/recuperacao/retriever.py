@@ -345,13 +345,24 @@ class Retriever:
         posicoes: list[int] = []
         for cid, dim, scale, blob in rows:
             pos = id_para_pos.get(int(cid))
-            if pos is None or int(dim) != dim_esperada:
+            dim_i = int(dim)
+            if pos is None or dim_i != dim_esperada:
                 continue
-            arr = np.frombuffer(blob, dtype=np.int8)
-            if arr.shape[0] != dim_esperada:
+            n_bytes = len(blob)
+            if n_bytes == dim_i * 4:
+                arr = np.frombuffer(blob, dtype=np.float32)
+                norma = float(np.linalg.norm(arr))
+                escala_efetiva = 1.0 / norma if norma > 1e-12 else 1.0
+            elif n_bytes == dim_i * 2:
+                arr = np.frombuffer(blob, dtype=np.float16).astype(np.float32)
+                norma = float(np.linalg.norm(arr))
+                escala_efetiva = 1.0 / norma if norma > 1e-12 else 1.0
+            elif n_bytes == dim_i:
+                arr = np.frombuffer(blob, dtype=np.int8)
+                norma = float(np.linalg.norm(arr.astype(np.float32))) * float(scale)
+                escala_efetiva = float(scale) / norma if norma > 1e-12 else float(scale)
+            else:
                 continue
-            norma = float(np.linalg.norm(arr.astype(np.float32))) * float(scale)
-            escala_efetiva = float(scale) / norma if norma > 1e-12 else float(scale)
             vetores.append(arr)
             scales.append(escala_efetiva)
             posicoes.append(pos)
