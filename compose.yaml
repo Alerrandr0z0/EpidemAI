@@ -93,6 +93,7 @@ services:
     environment:
       EPIDEMAI_LLM_URL: http://llm:8081/v1
       EPIDEMAI_LLM_MODEL: ${EPIDEMAI_LLM_MODEL:-Qwen3.5-0.8B-Q4_K_M.gguf}
+      EPIDEMAI_GERACAO_MODO: ${EPIDEMAI_GERACAO_MODO:-llm}
       EPIDEMAI_INDEX: /srv/data/epidemai.db
       EPIDEMAI_DOCS: /srv/docs
       EPIDEMAI_CACHE: /srv/data/cache

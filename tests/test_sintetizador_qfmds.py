@@ -78,3 +78,56 @@ def test_settings_e_pipeline_selecionam_modo_qfmds() -> None:
     assert isinstance(p.llm, SintetizadorQFMDS)
     assert p.status()["geracao_modo"] == "qfmds"
     assert p.llm_disponivel() is True
+
+
+def test_cliente_geracao_auto_faz_fallback_para_qfmds_em_llm_indisponivel() -> None:
+    from types import SimpleNamespace
+    from epidemai.rag.geracao.llm_client import LlmIndisponivel
+    from epidemai.rag.geracao.sintetizador_qfmds import ClienteGeracaoAuto
+
+    class _LlmFora:
+        def disponivel(self, timeout: float = 5.0) -> bool:
+            _ = timeout
+            return False
+
+        def chat(self, mensagens, max_tokens: int = 2048, *, deadline=None) -> str:
+            _ = (mensagens, max_tokens, deadline)
+            raise LlmIndisponivel("offline")
+
+        def chat_stream(self, mensagens, max_tokens: int = 2048, *, deadline=None):
+            _ = (mensagens, max_tokens, deadline)
+            raise LlmIndisponivel("offline")
+            yield ""
+
+    fallback = SintetizadorQFMDS(obter_modelo_embedding=lambda: _EmbFake())
+    auto = ClienteGeracaoAuto(_LlmFora(), fallback)
+    assert auto.disponivel() is True
+    assert auto.llm_primario_disponivel() is False
+
+    contexto = (
+        "[Fonte 1] Guia › SRAG\n"
+        "A notificação de casos de SRAG deve ser realizada em até 24 horas a partir da suspeita."
+    )
+    msgs = montar_mensagens("Qual o prazo para notificar SRAG?", contexto, [], "Instruções.")
+    assert "24 horas" in auto.chat(msgs)
+    assert "24 horas" in "".join(auto.chat_stream(msgs))
+
+    cfg = Settings(geracao_modo="auto")
+    p = RagPipeline(cfg, retriever=SimpleNamespace(embeddings_carregados=True))
+    assert isinstance(p.llm, ClienteGeracaoAuto)
+    assert p.status()["geracao_modo"] == "auto"
+
+
+def test_qfmds_filtra_referencia_quadro_e_outro_agravo() -> None:
+    contexto = (
+        "[Fonte 1] Guia › Dengue\n"
+        "A indicação para esse grupo está destacada no Quadro 15.\n"
+        "Caso suspeito de dengue é o indivíduo com febre entre 2 e 7 dias.\n"
+        "Óbito por chikungunya é todo paciente que morreu por chikungunya."
+    )
+    msgs = montar_mensagens("Qual a definição de caso de dengue?", contexto, [], "Instruções.")
+    s = SintetizadorQFMDS(obter_modelo_embedding=lambda: _EmbFake())
+    resp = s.chat(msgs)
+    assert "Quadro 15" not in resp
+    assert "chikungunya" not in resp.lower()
+    assert "febre entre 2 e 7 dias" in resp

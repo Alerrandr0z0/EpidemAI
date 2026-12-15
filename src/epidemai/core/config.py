@@ -306,7 +306,7 @@ class Settings:
             raise ValueError("denso_limiar_minimo deve ser finito")
         if self.planejador_modo not in {"llm", "encoder"}:
             raise ValueError(f"planejador_modo inválido: {self.planejador_modo!r}")
-        if self.geracao_modo not in {"llm", "qfmds"}:
+        if self.geracao_modo not in {"llm", "qfmds", "auto"}:
             raise ValueError(f"geracao_modo inválido: {self.geracao_modo!r}")
         if self.planejador_modo == "encoder" and not self.nlu_ativo:
             raise ValueError("planejador_modo='encoder' exige nlu_ativo=True")

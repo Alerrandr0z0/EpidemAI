@@ -28,7 +28,7 @@ from .geracao.contexto import (
 from .geracao.guard import CitationGuard
 from .geracao.llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .geracao.recusa import eh_recusa
-from .geracao.sintetizador_qfmds import SintetizadorQFMDS
+from .geracao.sintetizador_qfmds import ClienteGeracaoAuto, SintetizadorQFMDS
 from .recuperacao.retriever import RetrievalTrace, Retriever, consulta_ancora
 
 log = logging.getLogger(__name__)
@@ -114,13 +114,18 @@ class RagPipeline:
                 log.warning("índice RAG indisponível: %s", e)
         if llm is not None:
             self.llm: ClienteLLMProtocol = llm
-        elif getattr(self.cfg, "geracao_modo", "llm") == "qfmds":
-            self.llm = SintetizadorQFMDS(
-                self.cfg,
-                obter_modelo_embedding=self.obter_modelo_embedding if self._retriever is not None else None,
-            )
         else:
-            self.llm = LlmClient(self.cfg)
+            modo_ger = getattr(self.cfg, "geracao_modo", "llm")
+            obter_emb = self.obter_modelo_embedding if self._retriever is not None else None
+            if modo_ger == "qfmds":
+                self.llm = SintetizadorQFMDS(self.cfg, obter_modelo_embedding=obter_emb)
+            elif modo_ger == "auto":
+                self.llm = ClienteGeracaoAuto(
+                    LlmClient(self.cfg),
+                    SintetizadorQFMDS(self.cfg, obter_modelo_embedding=obter_emb),
+                )
+            else:
+                self.llm = LlmClient(self.cfg)
 
     def llm_disponivel(self) -> bool:
         return self.llm.disponivel()

@@ -16,7 +16,9 @@ from typing import Any
 import numpy as np
 
 from epidemai.core.config import Settings, settings
+from epidemai.rag.contratos import ClienteLLMProtocol
 from .contexto import SEM_RESPOSTA
+from .llm_client import LlmIndisponivel
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +55,15 @@ _RE_TEM_TEMPO_OU_NUM = re.compile(
 _RE_DEFINIDOR = re.compile(
     r"\b(?:define-se|caracterizad[oa]|individuo com|paciente com|caso suspeito|caso confirmado|e uma?|consiste em)\b"
 )
+_RE_SO_REFERENCIA_QUADRO = re.compile(
+    r"\b(?:destacad[oa]\s+no\s+quadro|apresentad[oa]s?\s+no\s+quadro|ver\s+quadro|conforme\s+quadro|na\s+tabela\s+\d+|no\s+quadro\s+\d+)\b"
+)
+_AGRAVOS_COMUNS = frozenset({
+    "dengue", "chikungunya", "zika", "influenza", "covid", "srag", "leptospirose",
+    "tuberculose", "malaria", "sarampo", "rubeola", "meningite", "febre amarela",
+    "hepatite", "raiva", "peste", "escorpionismo", "ofidico", "chagas", "hanseniase",
+    "sifilis", "mpox", "oropouche", "botulismo", "tetano", "coqueluche", "difteria",
+})
 
 
 @dataclass(frozen=True)
@@ -82,9 +93,15 @@ def _eh_ruido_ou_cabecalho_solto(texto: str) -> bool:
         return True
     if t.endswith(":"):
         return True
+    t_norm = _normalizar_ascii(t)
+    if len(t) < 120 and _RE_SO_REFERENCIA_QUADRO.search(t_norm):
+        return True
     # Títulos curtos sem verbo nem pontuação final (ex.: "Categorias de risco clínico e indicações...")
-    if len(t) < 95 and not re.search(r"[.!?]", t) and not _RE_TEM_TEMPO_OU_NUM.search(t):
-        if not re.search(r"\b(?:deve|devem|pode|podem|e|sao|foi|ocorre|ocorrem|realizada|considerado|caracterizado|solicitar|notificado)\b", _normalizar_ascii(t)):
+    if len(t) < 110 and not re.search(r"[.!?]", t) and not _RE_TEM_TEMPO_OU_NUM.search(t):
+        if not re.search(
+            r"\b(?:deve|devem|pode|podem|e|sao|foi|ocorre|ocorrem|realizada|considerado|caracterizado|solicitar|notificado)\b",
+            t_norm,
+        ):
             return True
     return False
 def _limpar_texto_unidade(texto: str) -> str:
@@ -299,6 +316,7 @@ class SintetizadorQFMDS:
         pede_num = bool(_RE_INT_NUMERICA.search(q_norm))
         pede_lista = bool(_RE_INT_LISTA.search(q_norm))
         pede_def = bool(_RE_INT_DEFINICAO.search(q_norm))
+        agravos_q = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", q_norm)}
 
         # Sinal lexical normalizado
         lex_raw = np.array(
@@ -313,6 +331,7 @@ class SintetizadorQFMDS:
 
         # Sinal denso (Colibri)
         sim_q, sim_uu = self._pontuar_denso(pergunta, unidades)
+        sim_q_max = float(sim_q.max()) if (sim_q is not None and sim_q.size) else None
         if sim_q is not None and sim_q.size:
             d_min, d_max = float(sim_q.min()), float(sim_q.max())
             d_norm = (sim_q - d_min) / max(d_max - d_min, 1e-9) if d_max > d_min else np.ones_like(sim_q)
@@ -332,21 +351,31 @@ class SintetizadorQFMDS:
                 bonus += 0.12
             if "[texto extraido da figura]" in u_norm:
                 bonus -= 0.15
+            if agravos_q:
+                agravos_u = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", u_norm)}
+                if agravos_u and not (agravos_u & agravos_q):
+                    bonus -= 0.30
             if d_norm is not None:
                 relevancias[i] = 0.60 * d_norm[i] + 0.30 * lex_norm[i] + 0.10 * prior_bloco + bonus
             else:
                 relevancias[i] = 0.80 * lex_norm[i] + 0.20 * prior_bloco + bonus
 
-        # MMR iterativo com controle de redundância e orçamento de caracteres
+        # MMR iterativo com controle de redundância, corte de relevância e orçamento
         escolhidos: list[int] = []
         usados_chars = 0
         candidatos = list(range(len(unidades)))
+        rel_lider: float | None = None
 
         while candidatos and len(escolhidos) < self._max_unidades:
             melhor_idx = None
             melhor_mmr = float("-inf")
             for idx in candidatos:
                 if escolhidos:
+                    if rel_lider is not None and float(relevancias[idx]) < max(0.35, 0.58 * rel_lider):
+                        continue
+                    if sim_q is not None and sim_q_max is not None:
+                        if float(sim_q[idx]) < max(0.32, sim_q_max - 0.14):
+                            continue
                     if sim_uu is not None:
                         max_sim = max(float(sim_uu[idx, j]) for j in escolhidos)
                     else:
@@ -366,6 +395,8 @@ class SintetizadorQFMDS:
             tam = len(unidades[melhor_idx].texto) + 16
             if escolhidos and usados_chars + tam > self._orcamento_resposta_chars:
                 continue
+            if rel_lider is None:
+                rel_lider = float(relevancias[melhor_idx])
             escolhidos.append(melhor_idx)
             usados_chars += tam
 
@@ -446,4 +477,50 @@ class SintetizadorQFMDS:
             yield linha
 
 
-__all__ = ["SintetizadorQFMDS"]
+class ClienteGeracaoAuto:
+    """Usa o LLM primário quando disponível e cai automaticamente para QFMDS em falha/ausência."""
+
+    def __init__(self, primario: ClienteLLMProtocol, fallback: SintetizadorQFMDS) -> None:
+        self._primario = primario
+        self._fallback = fallback
+
+    def disponivel(self, timeout: float = 5.0) -> bool:
+        _ = timeout
+        return True
+
+    def llm_primario_disponivel(self, timeout: float = 2.0) -> bool:
+        return self._primario.disponivel(timeout=timeout)
+
+    def chat(
+        self,
+        mensagens: list[dict[str, Any]],
+        max_tokens: int = 2048,
+        *,
+        deadline: float | None = None,
+    ) -> str:
+        try:
+            return self._primario.chat(mensagens, max_tokens=max_tokens, deadline=deadline)
+        except LlmIndisponivel as exc:
+            log.warning("geracao_modo=auto: LLM indisponível (%s); usando fallback QFMDS.", exc)
+            return self._fallback.chat(mensagens, max_tokens=max_tokens, deadline=deadline)
+
+    def chat_stream(
+        self,
+        mensagens: list[dict[str, Any]],
+        max_tokens: int = 2048,
+        *,
+        deadline: float | None = None,
+    ) -> Iterator[str]:
+        emitiu = False
+        try:
+            for chunk in self._primario.chat_stream(mensagens, max_tokens=max_tokens, deadline=deadline):
+                emitiu = True
+                yield chunk
+        except LlmIndisponivel as exc:
+            if emitiu:
+                raise
+            log.warning("geracao_modo=auto (stream): LLM indisponível (%s); usando fallback QFMDS.", exc)
+            yield from self._fallback.chat_stream(mensagens, max_tokens=max_tokens, deadline=deadline)
+
+
+__all__ = ["ClienteGeracaoAuto", "SintetizadorQFMDS"]
