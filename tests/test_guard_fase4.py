@@ -57,7 +57,7 @@ def test_expandir_vizinhos_ordena_por_ce_scores():
     ce_scores = {1: 5.0, 3: 1.0}
     ordenados = retriever._expandir_vizinhos_adjacentes(
         [1, 3],
-        ce_scores=ce_scores,
+        scores=ce_scores,
         denso_top=[],
     )
     assert ordenados == [1, 2, 3]

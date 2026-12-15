@@ -1,7 +1,7 @@
 {
   "baseline_commit": "62d16d540411cb8f1aa04aa6f5c55d40d7e0173d",
-  "reason": "Migrações revisadas do desacoplamento HTTP/RAG (ADR-008), remoção do legado LiteRT-LM/K4/pre-v8/shims de raiz e descarte de 43 suítes exclusivas de legado desconectado.",
-  "user_authorization": "Usuário autorizou explicitamente (ADR-008, limpeza de legado LiteRT-LM/HippoRAG/K4/pre-v8/shims e refatoração de coesão de experiments/) o descarte dos módulos legados desconectados e suas suítes/casos exclusivos, além da migração para pacotes canônicos, mantendo fail-closed para qualquer outro teste.",
+  "reason": "Migrações revisadas do desacoplamento HTTP/RAG (ADR-008), remoção do legado LiteRT-LM/K4/pre-v8/shims de raiz, remoção do cross-encoder/reranker e flags mortas pós-fusão convexa e linearização Wave 2 (HTTP/RAG/NLU v8), além do descarte de suítes exclusivas de legado desconectado.",
+  "user_authorization": "Usuário autorizou explicitamente (ADR-008, limpeza de legado LiteRT-LM/HippoRAG/K4/pre-v8/shims, remoção do reranker cross-encoder em favor de fusão convexa pura e linearização Wave 2) o descarte dos módulos legados desconectados e suas suítes/casos exclusivos, além da migração para pacotes canônicos e contratos v8, mantendo fail-closed para qualquer outro teste.",
   "entries": [
     {
       "path": "tests/test_api_analitico.py",
@@ -18,8 +18,8 @@
     {
       "path": "tests/test_pipeline.py",
       "original_sha256": "5c9deb4a7b7275400fcbb0d1dc17476c212a8fee56f827a7b803c3ee16141df5",
-      "approved_sha256": "3285d738311266e18a96d1b35964bb09280449eb43e99f6fd75511d3469d7f07",
-      "reviewed_tradeoffs": "Asserts migrados para pacotes canônicos (epidemai.core.config, epidemai.rag.*) e comportamento agnóstico a agravo/tópico."
+      "approved_sha256": "6e444ad3927164603bd63bd7f070559f40da7eb47345c43605d65a129bfca13e",
+      "reviewed_tradeoffs": "Asserts migrados para pacotes canônicos, comportamento agnóstico a agravo/tópico (consulta_ancora) e status sem reranker/flags mortas."
     },
     {
       "path": "tests/test_guard.py",
@@ -30,8 +30,8 @@
     {
       "path": "tests/test_context.py",
       "original_sha256": "78debb679cc6f26856de15c3d847ad7f175a07a2431942487700d86a852a0685",
-      "approved_sha256": "c2fc38c98613adf9bd2186833361a5216e8f352d4212ddfcab60ad67671511da",
-      "reviewed_tradeoffs": "Remove acoplamento global de SRAG em INSTRUCOES, casos obsoletos de modo='break' e TetoPorChunk/teto_caracteres removidos de geracao/contexto.py, e migra imports para epidemai.rag.geracao.contexto."
+      "approved_sha256": "479bd4e2917c0307904d7c6809bbc7bfbb1a963327ae915f28f61db5d9c25370",
+      "reviewed_tradeoffs": "Remove acoplamento global de SRAG em INSTRUCOES, casos obsoletos de modo=break, TetoPorChunk/teto_caracteres e constantes mortas quote-before-answer/concisa."
     },
     {
       "path": "tests/test_imports_publicos.py",
@@ -294,20 +294,20 @@
     {
       "path": "tests/test_ciclo_nlu.py",
       "original_sha256": "668603fb3de342a1b78b7286ba05888b83a22f374672215058148a7d151dc7e7",
-      "approved_sha256": "941e0f4149065d98ce119894cdc12a85ebc0be6edc61b303ccc7360a4892bc3e",
-      "reviewed_tradeoffs": "Atualizadas formas de saída e asserção operacional para o contrato canônico v8/K5 (5 classes de decisão)."
+      "approved_sha256": "4357be17adcfb125df25f8223aef50453e2feebbce89cbc7d6d6496a732e67a9",
+      "reviewed_tradeoffs": "Atualizadas formas de saída (K5), assinatura sem cabecas_v5/decodificacao_dag e asserção operacional para o contrato canônico v8/K5."
     },
     {
       "path": "tests/test_config.py",
       "original_sha256": "7185c6994ce000c879d6aedd07aa2324b6ee0ce473a700083dc965c5a39748dc",
-      "approved_sha256": "d5cb8c9ccf1bb61c1fca6b1016b571cee1a43279cdfc1c986fa2f3ba835a4f32",
-      "reviewed_tradeoffs": "Migrados imports e asserções de configuração/mypy em pyproject.toml dos shims removidos (epidemai.{config,guard,context,telemetria}) para os módulos canônicos em epidemai.{core,rag}."
+      "approved_sha256": "395cda6483e8f262451cd2ea5212b91389fc1c81296063641bacc0a2b75b92ec",
+      "reviewed_tradeoffs": "Migrados imports/asserções de Settings e mypy/pyproject.toml para os módulos canônicos e campos vivos (removidos campos mortos de reranker/RRF/flags)."
     },
     {
       "path": "tests/test_decodificacao_nlu.py",
       "original_sha256": "1c8a2830ec69a7d4aa9a97df3f60d18f48d17d738593786f6f81eabd884f7a20",
-      "approved_sha256": "224147756c40defaccd2f845a81c9b63007a6e4fae5d78a981dd103c962d81e7",
-      "reviewed_tradeoffs": "Removidos casos legados de pedidos_mistos/resolucao_mista, ponte v6 (absorver_spans_ponte) e pós-decodificação v6; ajustado para K5/v8."
+      "approved_sha256": "7a7f96570b5b0209cbe1c1408773a66b625ce8513c7bff61587f2fa616f105dd",
+      "reviewed_tradeoffs": "Removidos casos legados de pedidos_mistos/resolucao_mista, ponte v6, pós-decodificação v6 e flags/fallback pre-v8; ajustado para DAG global único v8/K5."
     },
     {
       "path": "tests/test_llm_client.py",
@@ -336,20 +336,20 @@
     {
       "path": "tests/test_pendencias_revisao.py",
       "original_sha256": "028cadc316fd260d06bf92d3b6ae29923640673f5ba4b8d284c00bba3ff015eb",
-      "approved_sha256": "79cf0dcbbd598aa938a697e244e8569458817dd36e6746d918621afb66bc3138",
-      "reviewed_tradeoffs": "Migrado caminho de import no teste de subprocesso de epidemai.openvino_export para epidemai.rag.recuperacao.openvino_export."
+      "approved_sha256": "66328fc01dc8f72ebb4c6ec8758a2e5cabbf6b38a4c59e6c1f92d1cdc649c773",
+      "reviewed_tradeoffs": "Migrado caminho de import de epidemai.openvino_export e campos de metadados de Settings após remoção de cross_encoder/reranker."
     },
     {
       "path": "tests/test_reranker_modulo.py",
       "original_sha256": "e1a1c074349bab95d582cead354bf95bda783ff6b5b4baff6973491abf939536",
-      "approved_sha256": "37cdbef6e8fd62c834f09f4632012c5b7d30da736aafcbd1c09249cec33278ee",
-      "reviewed_tradeoffs": "Removidos test_gte_recebe_conserto e test_trust_remote_aplica_shims após remoção de compat.py e hooks mortos em reranker.py."
+      "reviewed_tradeoffs": "Suíte exclusiva de epidemai.rag.recuperacao.reranker descartada após remoção do módulo de reranker (#928).",
+      "deleted": true
     },
     {
       "path": "tests/test_retrieval.py",
       "original_sha256": "6beb07e227d3641c0b7cc79eea643266615a09c558a6757aa8208eee128d6e64",
-      "approved_sha256": "28fbcef49c1a88e9a0dcbd4c406853cb925cd0135e30385ea36466d54a8605ce",
-      "reviewed_tradeoffs": "Removido TestFiltroTopico após remoção do filtro morto por tópico em retriever.py e migrados imports para epidemai.rag.recuperacao.retriever."
+      "approved_sha256": "03c8d756b87d605296b397a44d0bb083efad4cc7a7d04c0cb6c735a7591a0b75",
+      "reviewed_tradeoffs": "Removido TestFiltroTopico e testes RRF/reranker após adoção de fusão convexa pura e atualização de RetrievalTrace (pool/selecionados)."
     },
     {
       "path": "tests/test_telemetria.py",
@@ -374,6 +374,48 @@
       "deleted": true,
       "original_sha256": "ab83b0af4319acce15f81a91781af6e474b7e9eafe4ebf78b37871b8c743fed6",
       "reviewed_tradeoffs": "Suíte exclusiva do wrapper LiteRT-LM (wrapper_litert.py) descartada após migração para gwenedeg/llama-server."
+    },
+    {
+      "path": "tests/test_avaliar.py",
+      "original_sha256": "561d9593fa953b06a03f2cc3549a8b2a524b580c3044cce6211d43b8f5990909",
+      "approved_sha256": "9444bf4122caf969e70f93015a08c255bb1573a1ab7145fbddde472d520f2f6f",
+      "reviewed_tradeoffs": "Atualizado para fusão convexa/BM25S sem reranker cross-encoder em experiments/avaliar.py e remover caso histórico exclusivo de cross-encoder."
+    },
+    {
+      "path": "tests/test_openvino.py",
+      "original_sha256": "a107e079f8eb6ee9f5cc149a8072fab1f6f7d558d953712e18af1540d465dfb1",
+      "approved_sha256": "a67a93159a43405abd220de8cbc5e42b75e8b375140bdf24f453b23ba2225c1a",
+      "reviewed_tradeoffs": "Removidos testes unitários do OpenVinoReranker/Cross-Encoder aposentado (#928); preservados testes ativos de exportação e embedder OpenVINO INT8."
+    },
+    {
+      "path": "tests/test_retrieval_pool_batch.py",
+      "original_sha256": "68648daf159e0fbf1c716b38a1bdb5648e761c8122e4f9ccccfb6579aeed25d0",
+      "approved_sha256": "bff07d851cad32fa61267bce64bfaa50e509346cbaaa5a26b2ce2e407eff23c4",
+      "reviewed_tradeoffs": "Atualizados casos de pool híbrido/convexo sem rerank_batch/rerank_score/reranker_status após aposentadoria do reranker (#928)."
+    },
+    {
+      "path": "tests/test_avaliar_backends.py",
+      "deleted": true,
+      "original_sha256": "dd7526f9ae9fe5cf8e83ee10a1e04c3455598fc165443f0831726c450e25e064",
+      "reviewed_tradeoffs": "Suíte exclusiva do script experiments/avaliar_backends.py (rerankers) descartada após aposentadoria do reranker (#928)."
+    },
+    {
+      "path": "tests/test_benchmark_openvino_variantes.py",
+      "deleted": true,
+      "original_sha256": "2c7317fceca24be2838106e937222d9002c08cdfe865ea47017d05a3c1329569",
+      "reviewed_tradeoffs": "Suíte exclusiva de benchmark_openvino_variantes.py (reranker OpenVINO) descartada após aposentadoria do reranker (#928)."
+    },
+    {
+      "path": "tests/test_openvino_config_regressao.py",
+      "deleted": true,
+      "original_sha256": "b6405ce3e5b0c72da89450da32336b0b6ad2d23bb9fed24cbb70776ac3be748f",
+      "reviewed_tradeoffs": "Suíte exclusiva das flags de configuração OpenVINO do reranker removidas de Settings (#928)."
+    },
+    {
+      "path": "tests/test_reranker_backends.py",
+      "deleted": true,
+      "original_sha256": "f523b997c0a247d81adaff3f4763c7fa08b3765fbb028163a79895cf791f48e3",
+      "reviewed_tradeoffs": "Suíte exclusiva de experiments/reranker_backends.py descartada após aposentadoria do reranker (#928)."
     }
   ]
 }
