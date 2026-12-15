@@ -265,3 +265,34 @@ def test_qfmds_embeddings_precomputados_int8_e_zero_encode_online(tmp_path):
     assert "Idosos" in resp
     # Nenhuma chamada 'document' online: apenas 1 chamada 'query'!
     assert chamadas == [("query", 1)]
+
+    # Verifica tabela unidades_chunks (Parent-Child)
+    conn_v = sqlite3.connect(str(db))
+    n_vinc = conn_v.execute("SELECT COUNT(*) FROM unidades_chunks WHERE chunk_id = 1").fetchone()[0]
+    conn_v.close()
+    assert n_vinc == 3
+
+
+def test_qfmds_realizacao_facetada_e_gate_numerico():
+    s = SintetizadorQFMDS(obter_modelo_embedding=lambda: None)
+    # 1. Duas fontes distintas devem aparecer separadas por subtítulo de seção
+    ctx_multi = (
+        "[Fonte 1] Guia › DENGUE › CASO DESCARTADO\n"
+        "Critérios de descarte:\n"
+        "- Diagnóstico laboratorial negativo para dengue e positivo para outra doença.\n"
+        "\n---\n\n"
+        "[Fonte 2] Guia › DENGUE › CASO CONFIRMADO\n"
+        "Critérios laboratoriais de caso confirmado de dengue:\n"
+        "- ELISA NS1 reagente para dengue.\n"
+    )
+    resp = s.sintetizar("Quais são os critérios de definição de caso de dengue?", ctx_multi)
+    assert "**Caso descartado**" in resp
+    assert "**Caso confirmado**" in resp
+
+    # 2. Gate de respondibilidade: pergunta de prazo sem número nos trechos
+    ctx_sem_num = (
+        "[Fonte 1] Guia › VIGILÂNCIA › NOTIFICAÇÃO\n"
+        "Os casos graves deverão ser notificados individualmente no sistema oficial de vigilância.\n"
+    )
+    resp_num = s.sintetizar("Qual o prazo para notificar um caso de SRAG?", ctx_sem_num)
+    assert "não informam explicitamente o prazo ou valor numérico" in resp_num

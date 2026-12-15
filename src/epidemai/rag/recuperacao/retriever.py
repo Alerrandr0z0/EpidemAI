@@ -318,12 +318,72 @@ class Retriever:
             return self._emb_model.encode([pergunta], normalize_embeddings=True, prompt_name="query")[0]
         return self._emb_model.encode([pergunta], normalize_embeddings=True)[0]
 
+    def _carregar_unidades_parent_child(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+        """Carrega matriz int8 de unidades pré-computadas (Parent-Child) se disponível no SQLite."""
+        cache = getattr(self, "_unidades_pc_cache", False)
+        if cache is not False:
+            return cache
+        if self._V is None or self._V.size == 0 or not self._ids:
+            self._unidades_pc_cache = None
+            return None
+        dim_esperada = int(self._V.shape[1])
+        id_para_pos = {cid: pos for pos, cid in enumerate(self._ids)}
+        try:
+            rows = self.db.execute(
+                "SELECT uc.chunk_id, ue.dim, ue.scale, ue.vetor "
+                "FROM unidades_chunks uc "
+                "JOIN unidades_embeddings ue ON ue.texto_hash = uc.texto_hash"
+            ).fetchall()
+        except sqlite3.Error:
+            self._unidades_pc_cache = None
+            return None
+        if not rows:
+            self._unidades_pc_cache = None
+            return None
+        vetores: list[np.ndarray] = []
+        scales: list[float] = []
+        posicoes: list[int] = []
+        for cid, dim, scale, blob in rows:
+            pos = id_para_pos.get(int(cid))
+            if pos is None or int(dim) != dim_esperada:
+                continue
+            arr = np.frombuffer(blob, dtype=np.int8)
+            if arr.shape[0] != dim_esperada:
+                continue
+            norma = float(np.linalg.norm(arr.astype(np.float32))) * float(scale)
+            escala_efetiva = float(scale) / norma if norma > 1e-12 else float(scale)
+            vetores.append(arr)
+            scales.append(escala_efetiva)
+            posicoes.append(pos)
+        if not vetores:
+            self._unidades_pc_cache = None
+            return None
+        mat_u = np.vstack(vetores)
+        arr_scales = np.asarray(scales, dtype=np.float32)
+        arr_pos = np.asarray(posicoes, dtype=np.int32)
+        self._unidades_pc_cache = (mat_u, arr_scales, arr_pos)
+        return self._unidades_pc_cache
+
+    def _scores_unidades_parent_child(self, q_vec: np.ndarray) -> np.ndarray | None:
+        dados = self._carregar_unidades_parent_child()
+        if dados is None:
+            return None
+        mat_u, arr_scales, arr_pos = dados
+        u_sim = (mat_u.astype(np.float32) @ q_vec.astype(np.float32)) * arr_scales
+        chunk_max = np.full(len(self._ids), -1.0, dtype=np.float32)
+        np.maximum.at(chunk_max, arr_pos, u_sim)
+        return chunk_max
+
     def _scores_brutos(self, pergunta: str) -> np.ndarray:
         """Cosseno por posição na matriz de embeddings, memoizado por consulta."""
         cache = getattr(self, "_score_cache", None)
         if cache and cache[0] == pergunta:
             return cache[1]
-        v = self._V @ self._vetor_query(pergunta)
+        q_vec = self._vetor_query(pergunta)
+        v = self._V @ q_vec
+        u_max = self._scores_unidades_parent_child(q_vec)
+        if u_max is not None:
+            v = np.maximum(v, 0.94 * u_max)
         self._score_cache = (pergunta, v)
         return v
 

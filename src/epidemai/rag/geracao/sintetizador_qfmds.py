@@ -59,6 +59,10 @@ _RE_TEM_TEMPO_OU_NUM = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:h|hs|hora|horas|dia|dias|semana|semanas|mes|meses|ano|anos|mg|ml|kg|%|°c)?\b",
     re.I,
 )
+_RE_TEM_VALOR_QUANTITATIVO = re.compile(
+    r"(?<![-\w])\d+(?:[.,]\d+)?\s*(?:h|hs|hora|horas|dia|dias|semana|semanas|mes|meses|ano|anos|mg|ml|kg|%|°c)\b",
+    re.I,
+)
 _RE_DEFINIDOR = re.compile(
     r"\b(?:define-se|caracterizad[oa]|individuo com|paciente com|caso suspeito|caso confirmado|e uma?|consiste em)\b"
 )
@@ -115,6 +119,28 @@ def _eh_ruido_ou_cabecalho_solto(texto: str) -> bool:
         ):
             return True
     return False
+def _titulo_curto(cabecalho: str) -> str:
+    """Extrai o título curto da seção a partir do cabeçalho hierárquico ``Guia › Cap › Seção``."""
+    partes = [p.strip() for p in cabecalho.split("›") if p.strip()]
+    if not partes:
+        return ""
+    ultimo = partes[-1]
+    if len(ultimo) < 14 and len(partes) >= 2:
+        ultimo = f"{partes[-2]} — {ultimo}"
+    return ultimo[:80]
+
+
+def _formatar_subtitulo(cabecalho: str) -> str:
+    """Formata o subtítulo de seção para exibição coesa (remove numeração inicial e CAPS excessivo)."""
+    curto = _titulo_curto(cabecalho)
+    if not curto:
+        return ""
+    limpo = re.sub(r"^\d+(?:\.\d+)*\s+", "", curto).strip()
+    if limpo.isupper() and len(limpo) > 6:
+        limpo = limpo[0] + limpo[1:].lower()
+    return limpo
+
+
 def _limpar_texto_unidade(texto: str) -> str:
     txt = re.sub(r"::\s*", ": ", texto)
     txt = re.sub(r"\s+", " ", txt).strip()
@@ -212,6 +238,7 @@ def _segmentar_unidades(blocos: list[tuple[int, str, str]]) -> list[_Unidade]:
                 if idx_s == len(sents) - 1 and limpa.endswith(":") and len(limpa) >= 10:
                     ultimo_lead_in = limpa
                 if not _eh_ruido_ou_cabecalho_solto(limpa):
+                    t_curto = _titulo_curto(cabecalho)
                     unidades.append(
                         _Unidade(
                             fonte_n,
@@ -220,7 +247,7 @@ def _segmentar_unidades(blocos: list[tuple[int, str, str]]) -> list[_Unidade]:
                             "prosa",
                             pos_bloco,
                             pos_u,
-                            texto_scoring=f"{cabecalho}: {limpa}" if cabecalho else limpa,
+                            texto_scoring=f"{limpa} ({t_curto})" if t_curto else limpa,
                         )
                     )
                     pos_u += 1
@@ -256,8 +283,8 @@ def _segmentar_unidades(blocos: list[tuple[int, str, str]]) -> list[_Unidade]:
                     limpa = " | ".join(c for c in celulas if c)
                 limpa = _limpar_texto_unidade(limpa)
                 if len(limpa) >= 8:
-                    prefixo = ultimo_lead_in or cabecalho
-                    scoring = f"{prefixo} — {limpa}" if prefixo else limpa
+                    prefixo = ultimo_lead_in or _titulo_curto(cabecalho)
+                    scoring = f"{limpa} ({prefixo})" if prefixo else limpa
                     unidades.append(
                         _Unidade(
                             fonte_n,
@@ -284,8 +311,8 @@ def _segmentar_unidades(blocos: list[tuple[int, str, str]]) -> list[_Unidade]:
                 numerada = bool(_RE_LISTA_NUMERADA.match(raw))
                 limpa = _limpar_texto_unidade(m_item.group(1))
                 if len(limpa) >= 3:
-                    prefixo = ultimo_lead_in or cabecalho
-                    scoring = f"{prefixo} {limpa}".strip() if prefixo else limpa
+                    prefixo = ultimo_lead_in or _titulo_curto(cabecalho)
+                    scoring = f"{limpa} ({prefixo})" if prefixo else limpa
                     unidades.append(
                         _Unidade(
                             fonte_n,
@@ -398,6 +425,11 @@ def precomputar_embeddings_unidades(
             "texto_hash TEXT PRIMARY KEY, dim INTEGER NOT NULL, "
             "scale REAL NOT NULL, vetor BLOB NOT NULL)"
         )
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS unidades_chunks ("
+            "texto_hash TEXT NOT NULL, chunk_id INTEGER NOT NULL, "
+            "PRIMARY KEY (texto_hash, chunk_id))"
+        )
         existentes = {
             row[0] for row in conn.execute("SELECT texto_hash FROM unidades_embeddings").fetchall()
         }
@@ -408,6 +440,7 @@ def precomputar_embeddings_unidades(
             "FROM chunks"
         ).fetchall()
         pendentes: dict[str, str] = {}
+        vinculos: list[tuple[str, int]] = []
         for chunk_id, guia, capitulo, titulo, corpo in rows:
             partes = [p for p in (guia, capitulo, titulo) if p]
             cabecalho = " › ".join(partes) if partes else f"chunk {chunk_id}"
@@ -417,8 +450,15 @@ def precomputar_embeddings_unidades(
             for u in _segmentar_unidades([(1, cabecalho, corpo_norm)]):
                 txt = (u.texto_scoring or u.texto)[:280]
                 h = _hash_texto_unidade(txt)
+                vinculos.append((h, int(chunk_id)))
                 if h not in existentes and h not in pendentes:
                     pendentes[h] = txt
+        if vinculos:
+            conn.executemany(
+                "INSERT OR IGNORE INTO unidades_chunks (texto_hash, chunk_id) VALUES (?, ?)",
+                vinculos,
+            )
+            conn.commit()
         if not pendentes:
             return 0
         hashes = list(pendentes.keys())
@@ -744,10 +784,27 @@ class SintetizadorQFMDS:
                     max_sim = 0.0
 
                 ganho_cov = float(np.maximum(cobertura_atual, sim_mat[:, idx]).mean() - cobertura_atual.mean())
+                # Coerência discursiva conjunta (G-FLOW): favorece continuidade na mesma
+                # seção e unidades adjacentes, evitando saltos entre fontes desconexas.
+                bonus_coesao = 0.0
+                if escolhidos:
+                    mesmo_bloco = any(unidades[j].pos_bloco == u_cand.pos_bloco for j in escolhidos)
+                    adjacente = any(
+                        unidades[j].pos_bloco == u_cand.pos_bloco
+                        and abs(unidades[j].pos_unidade - u_cand.pos_unidade) == 1
+                        for j in escolhidos
+                    )
+                    if adjacente:
+                        bonus_coesao += 0.10
+                    elif mesmo_bloco:
+                        bonus_coesao += 0.05
+                    elif (pede_num or pede_def) and len({unidades[j].pos_bloco for j in escolhidos}) >= 2:
+                        bonus_coesao -= 0.05
                 fator_red = 0.35 if irmao_escolhido else 1.0
                 ganho = (
                     self._mmr_lambda * float(relevancias[idx])
                     + 0.20 * ganho_cov
+                    + bonus_coesao
                     - (1.0 - self._mmr_lambda) * fator_red * max_sim
                 )
                 if ganho > melhor_ganho:
@@ -773,51 +830,66 @@ class SintetizadorQFMDS:
         if not selecionadas:
             return SEM_RESPOSTA
 
-        # Ordenação preservando discurso: fonte mais relevante primeiro,
-        # mantendo (pos_bloco, pos_unidade) intactos dentro de cada bloco.
+        q_norm = _normalizar_ascii(pergunta)
+        pede_num = bool(_RE_INT_NUMERICA.search(q_norm))
+
+        # Gate de respondibilidade: em perguntas de prazo/valor, se nenhuma unidade
+        # selecionada contém número ou unidade temporal, sinaliza explicitamente e
+        # reduz texto colateral.
+        aviso_sem_num = ""
+        if pede_num and not any(_RE_TEM_VALOR_QUANTITATIVO.search(u.texto) for u, _ in selecionadas):
+            aviso_sem_num = (
+                "Os trechos recuperados não informam explicitamente o prazo ou valor numérico "
+                "solicitado. Informações relacionadas encontradas:"
+            )
+            selecionadas = selecionadas[:2]
+
+        # Agrupamento facetado por seção/fonte: fonte líder primeiro, preservando
+        # estritamente a ordem interna (pos_unidade) dentro de cada bloco.
         lider, _ = selecionadas[0]
-        ordenadas = [u for u, _ in selecionadas]
-        ordenadas.sort(key=lambda u: (0 if u.pos_bloco == lider.pos_bloco else 1, u.pos_bloco, u.pos_unidade))
+        grupos: dict[int, list[_Unidade]] = {}
+        for u, _ in selecionadas:
+            grupos.setdefault(u.pos_bloco, []).append(u)
+        ordem_blocos = sorted(grupos.keys(), key=lambda pb: (0 if pb == lider.pos_bloco else 1, pb))
+        mostrar_subtitulo = len(ordem_blocos) >= 2
 
         def _citar(u: _Unidade) -> str:
-            txt = u.texto.rstrip()
+            txt = re.sub(r"\s+", " ", u.texto).strip()
             if txt.endswith((".", "!", "?", ";")):
                 return f"{txt[:-1]} [Fonte {u.fonte_n}]{txt[-1]}"
             return f"{txt} [Fonte {u.fonte_n}]."
 
-        # Se todas (ou maioria) forem itens de lista, renderizar com lead-in e marcador adequado
-        n_itens = sum(1 for u in ordenadas if u.tipo == "item")
-        if n_itens >= 2 and (ordenadas[0].tipo == "item" or n_itens >= len(ordenadas) - 1):
-            linhas: list[str] = []
+        secoes_renderizadas: list[str] = []
+        for pb in ordem_blocos:
+            itens_bloco = sorted(grupos[pb], key=lambda u: u.pos_unidade)
+            sub = _formatar_subtitulo(itens_bloco[0].cabecalho)
+            linhas_bloco: list[str] = []
+            if mostrar_subtitulo and sub:
+                # Evita repetir se o próprio primeiro texto já abre com o título
+                if not _normalizar_ascii(itens_bloco[0].texto).startswith(_normalizar_ascii(sub)[:20]):
+                    linhas_bloco.append(f"**{sub}**")
+
             lead_emitido = ""
             num_seq = 0
-            for u in ordenadas:
-                if u.tipo == "item" and u.lead_in and u.lead_in != lead_emitido:
-                    linhas.append(f"{u.lead_in} [Fonte {u.fonte_n}]")
-                    lead_emitido = u.lead_in
-                if u.tipo == "item" and u.numerada:
-                    num_seq += 1
-                    linhas.append(f"{num_seq}. {_citar(u)}")
+            for u in itens_bloco:
+                if u.tipo == "item":
+                    if u.lead_in and u.lead_in != lead_emitido:
+                        linhas_bloco.append(f"{u.lead_in} [Fonte {u.fonte_n}]")
+                        lead_emitido = u.lead_in
+                    if u.numerada:
+                        num_seq += 1
+                        linhas_bloco.append(f"{num_seq}. {_citar(u)}")
+                    else:
+                        linhas_bloco.append(f"- {_citar(u)}")
                 else:
-                    linhas.append(f"- {_citar(u)}")
-            return "\n".join(linhas)
+                    num_seq = 0
+                    linhas_bloco.append(_citar(u))
+            secoes_renderizadas.append("\n".join(linhas_bloco))
 
-        if len(ordenadas) == 2 and all(u.tipo == "prosa" for u in ordenadas):
-            return f"{_citar(ordenadas[0])} {_citar(ordenadas[1])}"
-
-        partes: list[str] = [_citar(ordenadas[0])]
-        restantes = ordenadas[1:]
-        if restantes:
-            linhas_r: list[str] = []
-            num_seq = 0
-            for u in restantes:
-                if u.tipo == "item" and u.numerada:
-                    num_seq += 1
-                    linhas_r.append(f"{num_seq}. {_citar(u)}")
-                else:
-                    linhas_r.append(f"- {_citar(u)}")
-            partes.append("\n".join(linhas_r))
-        return "\n\n".join(partes)
+        corpo_final = "\n\n".join(secoes_renderizadas)
+        if aviso_sem_num:
+            return f"{aviso_sem_num}\n\n{corpo_final}"
+        return corpo_final
 
     def sintetizar(self, pergunta: str, contexto: str) -> str:
         blocos = _parsear_blocos(contexto)
