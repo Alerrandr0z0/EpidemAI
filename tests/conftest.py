@@ -111,22 +111,11 @@ def db(tmp_path) -> Path:
 
 @pytest.fixture
 def cfg(db, tmp_path) -> Settings:
-    """Settings apontando para o mini-corpus e um cache_dir descartável.
-
-    `Settings` é um dataclass **frozen** e não tem `model_copy` (armadilha já
-    paga nos experimentos): a forma de derivar uma variante é
-    `dataclasses.replace`.
-
-    `rerank_enabled=False` por omissão: com o reranker ligado o cross-encoder
-    de verdade entra no caminho e o teste deixa de ser unitário. (É também a
-    armadilha do harness que já custou uma medição: `buscar()` com rerank
-    ligado devolve o pool reranqueado, não a união do RRF.)
-    """
+    """Settings apontando para o mini-corpus e um cache_dir descartável."""
     return dataclasses.replace(
         Settings(),
         index_db=db,
         cache_dir=tmp_path / "cache",
-        rerank_enabled=False,
     )
 
 

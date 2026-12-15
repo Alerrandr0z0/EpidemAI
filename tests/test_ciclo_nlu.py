@@ -311,10 +311,10 @@ def test_calibracao_cacheada_equivale_a_avaliacao_direta(tmp_path):
         LimiaresNLU(bio=0.6, decisao=0.5, dependencia=0.6, margem_dependencia=0.05),
     ]
     lim_cache, avs_cache = _calibrar_limiares_cacheado(
-        modelo, [exemplo], cands, kwargs_dev={"decodificacao_dag": True},
+        modelo, [exemplo], cands, kwargs_dev={},
         prazo_monotonic=None, ao_progresso=None,
     )
-    avs_direto = [avaliar_desenvolvimento(modelo, [exemplo], c, decodificacao_dag=True) for c in cands]
+    avs_direto = [avaliar_desenvolvimento(modelo, [exemplo], c) for c in cands]
     assert len(avs_cache) == len(avs_direto)
     for c_item, d_item in zip(avs_cache, avs_direto, strict=True):
         assert c_item["metricas"]["loss"] == d_item["loss"]

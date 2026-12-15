@@ -1,1 +1,1 @@
-"""Recuperação híbrida BM25 + denso e reranking (ADR-008 Fatia 3)."""
+"""Recuperação híbrida BM25 + denso com fusão convexa (ADR-008 Fatia 3)."""

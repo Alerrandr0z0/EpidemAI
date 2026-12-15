@@ -218,7 +218,6 @@ def test_pipeline_responder_limpa_latex():
 
     pipe = RagPipeline.__new__(RagPipeline)
     pipe.cfg = MagicMock()
-    pipe.cfg.expansao_consultas = False
     pipe._recuperar_seguro = lambda p, h=None: _fake_hits(
         "Critério de notificação de SRAG hospitalizados."
     )
@@ -275,7 +274,6 @@ def test_pipeline_responder_preserva_pergunta_sem_topico_inventado():
 
     pipe = RagPipeline.__new__(RagPipeline)
     pipe.cfg = MagicMock()
-    pipe.cfg.expansao_consultas = False
     pipe._recuperar_seguro = lambda p, h=None: _fake_hits(
         "Renovação de livros na biblioteca."
     )

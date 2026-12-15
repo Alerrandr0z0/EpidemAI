@@ -174,18 +174,20 @@ def _commit_atual() -> str:
 def _configuracao(cfg: Settings) -> dict[str, object]:
     nomes = (
         "embedding_model",
-        "cross_encoder_model",
-        "rerank_engine",
-        "rerank_enabled",
-        "fusao",
+        "embedding_openvino_dir",
+        "fusao_convexa_alpha",
+        "coerencia_agravo_penalidade_convexo",
         "top_k_final",
         "top_k_denso",
         "top_k_pool",
-        "rrf_k",
         "pool_sem_backmatter",
         "pool_dedup",
     )
-    return {nome: getattr(cfg, nome) for nome in nomes if hasattr(cfg, nome)}
+    return {
+        nome: str(val) if isinstance((val := getattr(cfg, nome)), Path) else val
+        for nome in nomes
+        if hasattr(cfg, nome)
+    }
 
 
 def _identidade_indice(pipeline: RagPipeline) -> dict[str, object]:
@@ -216,7 +218,6 @@ def run(
     ranks: dict[str, list[int]] = {}
     detalhes: list[dict[str, object]] = []
     latencias_busca: list[float] = []
-    latencias_rerank: list[float] = []
 
     for caso in casos:
         trace = RetrievalTrace()
@@ -224,7 +225,6 @@ def run(
         hits = pipeline.recuperar(caso.pergunta, trace=trace)
         pipeline._empacotar(caso.pergunta, hits, trace=trace)
         latencias_busca.append((time.perf_counter() - inicio) * 1000)
-        latencias_rerank.append(trace.tempos_ms.get("rerank", 0.0))
         ids = [h.chunk_id for h in hits]
         ranks[caso.pergunta] = ids
         detalhes.append(
@@ -238,8 +238,8 @@ def run(
                     "denso": trace.denso,
                     "fundido": trace.fundido,
                     "filtrado": trace.filtrado,
-                    "pool_rerank": trace.pool_rerank,
-                    "rerank": trace.rerank,
+                    "pool": trace.pool,
+                    "selecionados": trace.selecionados,
                     "contexto": trace.contexto,
                     "tempos_ms": {
                         k: round(v, 3) for k, v in trace.tempos_ms.items()
@@ -263,7 +263,6 @@ def run(
         "metricas": metricas,
         "latencia_ms": {
             "busca": _percentis(latencias_busca),
-            "rerank": _percentis(latencias_rerank),
         },
         "assinaturas_gabarito": assinaturas,
         "perguntas": detalhes,

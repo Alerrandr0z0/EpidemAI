@@ -1,4 +1,4 @@
-"""Testes da Fase 3: presets A1/A2/A3, benchmark_ood_v5, empacotamento v5, avaliadores e smoke tests CPU."""
+"""Testes da Fase 3: benchmark_ood_v5, empacotamento v8, avaliadores e smoke test CPU."""
 
 from __future__ import annotations
 
@@ -9,24 +9,18 @@ from pathlib import Path
 from types import SimpleNamespace
 import zipfile
 
-import pytest
 import torch
 from transformers import AutoModel, AutoTokenizer, BertConfig, BertModel, BertTokenizerFast
 
 from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
 from experiments.dataset_analitico.avaliar_nlu_cli import criar_preditor_checkpoint
-from experiments.dataset_analitico.treinar_nlu_cli import (
-    CAMPOS_CONFIG_OBRIGATORIOS,
-    CAMPOS_CONFIG_OPCIONAIS,
-    principal as treinar_principal,
-    validar_config,
-)
+from experiments.dataset_analitico.treinar_nlu_cli import principal as treinar_principal
 from experiments.nlu_caminho_b.avaliar_bench180_nlu import avaliar_benchmark_nlu
 from experiments.nlu_caminho_b.avaliar_nlu_split import avaliar_split
 from experiments.nlu_caminho_b.empacotar_etapa5 import (
     ARQUIVOS_CEGOS_PROIBIDOS,
     empacotar_braco,
-    resolver_config_preset,
+    resolver_config_versao,
 )
 from experiments.nlu_caminho_b.run_etapa5_colab import (
     _caminhos_braco,
@@ -188,53 +182,6 @@ def _criar_micro_corpus(base: Path) -> dict[str, Path]:
     return manifestos
 
 
-def test_presets_a1_a2_a3_validos_e_consistentes_com_ablacao() -> None:
-    permitidos = CAMPOS_CONFIG_OBRIGATORIOS | CAMPOS_CONFIG_OPCIONAIS
-    cfgs = {}
-    for preset in ("a1", "a2", "a3"):
-        p = resolver_config_preset("v5", preset)
-        assert p.is_file()
-        cfg = _ler_json(p)
-        validar_config(cfg)
-        assert not (set(cfg) - permitidos)
-        assert cfg["semente"] == 42
-        assert cfg["usar_data_referencia"] is True
-        cfgs[preset] = cfg
-
-    # A1: +Dados v5 (base v4)
-    assert cfgs["a1"]["cabecas_v6"] is True
-    assert cfgs["a1"]["cabecas_v7"] is False
-    assert cfgs["a1"]["quebrar_digitos_datas"] is False
-    assert cfgs["a1"]["label_smoothing_decisao"] == pytest.approx(0.05)
-    assert cfgs["a1"]["pos_weight_dependencia"] == pytest.approx(1.0)
-    assert cfgs["a1"]["decodificacao_global_dag"] is False
-    assert cfgs["a1"]["knn_bank_tamanho"] == 0
-
-    # A2: +cabecas_v7 + digitos + relacao_temporal
-    assert cfgs["a2"]["cabecas_v6"] is True
-    assert cfgs["a2"]["cabecas_v7"] is True
-    assert cfgs["a2"]["quebrar_digitos_datas"] is True
-    assert cfgs["a2"]["peso_relacao_temporal"] == pytest.approx(0.3)
-    assert cfgs["a2"]["label_smoothing_decisao"] == pytest.approx(0.05)
-    assert cfgs["a2"]["knn_bank_tamanho"] == 0
-
-    # A3: +LogitNorm + Focal + V-REx + Deep k-NN + Calibração canônica
-    assert cfgs["a3"]["cabecas_v7"] is True
-    assert cfgs["a3"]["quebrar_digitos_datas"] is True
-    assert cfgs["a3"]["logit_norm_tau"] == pytest.approx(0.04)
-    assert cfgs["a3"]["label_smoothing_decisao"] == pytest.approx(0.0)
-    assert cfgs["a3"]["label_smoothing_dependencia"] == pytest.approx(0.0)
-    assert cfgs["a3"]["focal_gamma_dep"] == pytest.approx(2.0)
-    assert cfgs["a3"]["focal_alpha_dep"] == pytest.approx(0.70)
-    assert cfgs["a3"]["vrex_beta"] == pytest.approx(0.5)
-    assert cfgs["a3"]["knn_bank_tamanho"] == 1024
-    assert cfgs["a3"]["knn_k"] == 10
-    assert cfgs["a3"]["decodificacao_global_dag"] is True
-
-    # config_cb_v5.json espelha A3 completo
-    assert _ler_json(DIR_CB / "config_cb_v5.json") == cfgs["a3"]
-
-
 def test_benchmark_ood_v5_estruturado_e_balanceado() -> None:
     caminho = DIR_CB / "benchmark_ood_v5.jsonl"
     assert caminho.is_file()
@@ -256,49 +203,45 @@ def test_benchmark_ood_v5_estruturado_e_balanceado() -> None:
     assert all(x["espera_rejeicao_ood"] is False for x in itens if x["estrato_ood"] != "anomalia_entrada")
 
 
-def test_empacotar_v5_presets_e_caminhos_runner(tmp_path: Path) -> None:
-    dados = tmp_path / "dados_v5_micro"
+def test_empacotar_v8_e_caminhos_runner(tmp_path: Path) -> None:
+    dados = tmp_path / "dados_v8_micro"
     _criar_micro_corpus(dados)
-    for preset in ("a1", "a2", "a3"):
-        cfg_p = resolver_config_preset("v5", preset)
-        zip_p = tmp_path / f"pacote_v5_{preset}.zip"
-        info = empacotar_braco(
-            "candidata",
-            zip_p,
-            dados_dir=dados,
-            config_path=cfg_p,
-            versao="v5",
-            preset=preset,
-        )
-        assert info["versao"] == "v5"
-        assert info["preset"] == preset
-        with zipfile.ZipFile(zip_p) as zf:
-            nomes = set(zf.namelist())
-            assert "config_cb.json" in nomes
-            assert any(n.startswith("src/epidemai/") for n in nomes)
-            assert any(n.startswith("experiments/nlu_caminho_b/dados_etapa5_v5/") for n in nomes)
-            for proibido in ARQUIVOS_CEGOS_PROIBIDOS:
-                assert not any(n.endswith(proibido) for n in nomes)
-            cfg_zip = json.loads(zf.read("config_cb.json").decode("utf-8"))
-            assert cfg_zip == _ler_json(cfg_p)
+    cfg_p = resolver_config_versao("v8")
+    zip_p = tmp_path / "pacote_v8.zip"
+    info = empacotar_braco(
+        "candidata",
+        zip_p,
+        dados_dir=dados,
+        config_path=cfg_p,
+        versao="v8",
+    )
+    assert info["versao"] == "v8"
+    with zipfile.ZipFile(zip_p) as zf:
+        nomes = set(zf.namelist())
+        assert "config_cb.json" in nomes
+        assert any(n.startswith("src/epidemai/") for n in nomes)
+        assert any(n.startswith("experiments/nlu_caminho_b/dados_etapa5_v8/") for n in nomes)
+        for proibido in ARQUIVOS_CEGOS_PROIBIDOS:
+            assert not any(n.endswith(proibido) for n in nomes)
+        cfg_zip = json.loads(zf.read("config_cb.json").decode("utf-8"))
+        assert cfg_zip == _ler_json(cfg_p)
 
-        c_loc, c_drv = _caminhos_braco(tmp_path / "l", tmp_path / "d", "candidata", 42, versao="v5", preset=preset)
-        assert c_loc.name == f"cb_v5_{preset}_s42"
-        assert c_drv.name == f"cb_v5_{preset}_s42"
+    c_loc, c_drv = _caminhos_braco(tmp_path / "l", tmp_path / "d", "candidata", 42, versao="v8")
+    assert c_loc.name == "cb_v8_candidata_s42"
+    assert c_drv.name == "cb_v8_candidata_s42"
 
     trab = tmp_path / "trab"
-    (trab / "experiments" / "nlu_caminho_b" / "dados_etapa5_v5").mkdir(parents=True)
-    assert _resolver_dados_dir(trab, "v5").name == "dados_etapa5_v5"
-    assert _resolver_dados_dir(trab, None).name == "dados_etapa5_v5"
+    (trab / "experiments" / "nlu_caminho_b" / "dados_etapa5_v8").mkdir(parents=True)
+    assert _resolver_dados_dir(trab, "v8").name == "dados_etapa5_v8"
+    assert _resolver_dados_dir(trab, None).name == "dados_etapa5_v8"
 
 
-@pytest.mark.parametrize("preset", ["a1", "a2", "a3"])
-def test_smoke_cpu_uma_epoca_presets_a1_a2_a3_e_avaliadores(tmp_path: Path, preset: str) -> None:
+def test_smoke_cpu_v8_e_avaliadores(tmp_path: Path) -> None:
     modelo_dir = _criar_modelo_bert_micro(tmp_path / "modelo_micro")
     dados_dir = tmp_path / "dados_micro"
     manifestos = _criar_micro_corpus(dados_dir)
 
-    cfg = _ler_json(resolver_config_preset("v5", preset))
+    cfg = _ler_json(resolver_config_versao("v8"))
     cfg.update(
         {
             "modelo": str(modelo_dir),
@@ -323,13 +266,10 @@ def test_smoke_cpu_uma_epoca_presets_a1_a2_a3_e_avaliadores(tmp_path: Path, pres
             },
         }
     )
-    if preset == "a3":
-        cfg["knn_bank_tamanho"] = 16
-        cfg["knn_k"] = 2
 
-    cfg_path = tmp_path / f"cfg_{preset}.json"
+    cfg_path = tmp_path / "cfg_v8.json"
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
-    saida_dir = tmp_path / f"saida_{preset}"
+    saida_dir = tmp_path / "saida_v8"
 
     def _carregador_local(c: dict):
         tok = AutoTokenizer.from_pretrained(c["modelo"], local_files_only=True, use_fast=True)
@@ -362,10 +302,6 @@ def test_smoke_cpu_uma_epoca_presets_a1_a2_a3_e_avaliadores(tmp_path: Path, pres
     assert len(sha_fp16) == 64
 
     ckpt_fp16 = torch.load(fp16_path, map_location="cpu", weights_only=False)
-    if preset == "a3":
-        assert "knn_bank" in ckpt_fp16 and ckpt_fp16["knn_bank"] is not None
-    else:
-        assert ckpt_fp16.get("knn_bank") is None
 
     # 1) avaliar_split
     res_split = avaliar_split(
@@ -376,12 +312,10 @@ def test_smoke_cpu_uma_epoca_presets_a1_a2_a3_e_avaliadores(tmp_path: Path, pres
         tamanho_lote=2,
     )
     assert res_split["n"] == 2
-    assert res_split["cabecas_v7"] is (preset in ("a2", "a3"))
-    assert res_split["quebrar_digitos_datas"] is (preset in ("a2", "a3"))
-    assert "seletivo_v5" in res_split and "knn_ood" in res_split
+    assert "seletivo_v5" in res_split and "mahalanobis_ood" in res_split
 
     # 2) avaliar_bench180_nlu
-    bench_micro = tmp_path / f"bench_{preset}.jsonl"
+    bench_micro = tmp_path / "bench_v8.jsonl"
     bench_micro.write_text(
         "\n".join(
             json.dumps(x, ensure_ascii=False)
@@ -402,7 +336,7 @@ def test_smoke_cpu_uma_epoca_presets_a1_a2_a3_e_avaliadores(tmp_path: Path, pres
         tamanho_lote=2,
     )
     assert res_bench["n"] == 3
-    assert "seletivo_v5" in res_bench and "knn_ood" in res_bench
+    assert "seletivo_v5" in res_bench and "mahalanobis_ood" in res_bench
 
     # 3) avaliar_nlu_cli.criar_preditor_checkpoint (suporte v7 + logit_norm_tau + digitos)
     snapshots = {

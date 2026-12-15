@@ -1,12 +1,8 @@
-"""Testes das melhorias de acurácia para SLM 0.8B: compressão extrativa, Quote-Before-Answer e Guard clínico."""
+"""Testes das melhorias de acurácia para SLM 0.8B: compressão extrativa e Guard clínico."""
 
 from __future__ import annotations
 
-from epidemai.rag.geracao.contexto import (
-    GRAMATICA_QUOTE_BEFORE_ANSWER,
-    INSTRUCOES_QUOTE_BEFORE_ANSWER,
-    comprimir_trecho_extrativo,
-)
+from epidemai.rag.geracao.contexto import comprimir_trecho_extrativo
 from epidemai.rag.geracao.guard import CitationGuard
 
 
@@ -43,8 +39,3 @@ def test_guard_entidades_clinicas_criticas():
     assert reprovado.aprovado is False
     assert "ceftriaxona" in reprovado.numeros_sem_lastro
     assert "intravenosa" in reprovado.numeros_sem_lastro
-
-
-def test_quote_before_answer_constantes():
-    assert "Evidência:" in INSTRUCOES_QUOTE_BEFORE_ANSWER
-    assert "root ::=" in GRAMATICA_QUOTE_BEFORE_ANSWER

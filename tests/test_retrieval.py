@@ -51,44 +51,15 @@ class TestAncora:
 
 
 # --------------------------------------------------------------------------
-# RRF — Cormack et al. 2009, k=60
+# Fusão convexa — Colibri denso + BM25S
 # --------------------------------------------------------------------------
-class TestRRF:
-    """A fusão é por RANQUE e não por score. Isso é deliberado: BM25 é
-    ilimitado e cosseno é limitado a [-1,1], e calibrar uma escala comum
-    entre os dois é um parâmetro mais a afinar. `rrf_k=60` é o default
-    medido como near-optimal."""
+class TestConvexo:
+    def test_alpha_convexo_default(self, retriever):
+        assert retriever.cfg.fusao_convexa_alpha == pytest.approx(0.65)
 
-    def test_k_60(self, retriever):
-        assert retriever.cfg.rrf_k == 60
-
-    def test_score_de_um_documento_e_soma_das_fracoes(self, retriever):
-        """A fórmula, caracterizada: score = Σ 1/(k + posição), posição
-        começando em 1, uma parcela por lista em que o doc apareceu.
-
-        As posições NÃO são fixas no teste — são lidas das listas que a própria
-        busca produz. Fixar "bm25=3, denso=1" seria testar o ranking, e o
-        ranking é medido pelos experimentos; aqui o que se trava é a fórmula.
-        """
-        k = retriever.cfg.rrf_k
-        bm25 = retriever.buscar_bm25("dengue", retriever.cfg.top_k_denso)
-        denso = retriever.buscar_denso("dengue", retriever.cfg.top_k_denso)
-        pos = {cid: {} for cid in set(bm25) | set(denso)}
-        for nome, lista in (("bm25", bm25), ("denso", denso)):
-            for i, cid in enumerate(lista, start=1):
-                pos[cid][nome] = i
-
+    def test_score_convexo_no_intervalo_unitario(self, retriever):
         for h in retriever.buscar("dengue", top_k=10):
-            esperado = sum(1.0 / (k + p) for p in pos[h.chunk_id].values())
-            assert h.score == pytest.approx(esperado)
-
-    def test_nunca_dos_lados(self, retriever):
-        """O pior caso do RRF é um doc no fim das DUAS listas: 2/(k+N).
-        Não é teste de desempenho, é teste de sanidade da escala — o score é
-        sempre positivo e sempre < 2/k, o que faz o limiar de
-        `SCORE_MINIMO` no empacotamento ser comparável entre documentos."""
-        for h in retriever.buscar("dengue", top_k=10):
-            assert 0 < h.score < 2 / retriever.cfg.rrf_k
+            assert 0.0 <= h.score <= 1.0
 
     def test_ordem_e_por_score_decrescente(self, retriever):
         hits = retriever.buscar("dengue", top_k=10)
@@ -99,10 +70,9 @@ class TestRRF:
         ids = [h.chunk_id for h in hits]
         assert len(ids) == len(set(ids))
 
-    def test_origens_registram_as_duas_listas(self, retriever):
+    def test_origens_registram_canais(self, retriever):
         hits = {h.chunk_id: h.origens for h in retriever.buscar("dengue", top_k=10)}
-        um = next(v for v in hits.values() if len(v) == 2)
-        assert set(um) == {"bm25", "denso"}
+        assert any(set(v) & {"bm25", "denso", "convexo"} for v in hits.values())
 
 
 # --------------------------------------------------------------------------
@@ -276,8 +246,8 @@ def test_trace_observa_estagios_sem_mudar_resultado(retriever):
     com_trace = retriever.buscar("tratamento da dengue", trace=trace)
 
     assert [h.chunk_id for h in com_trace] == [h.chunk_id for h in sem_trace]
-    assert trace.pool_rerank
-    assert trace.rerank == [h.chunk_id for h in com_trace]
+    assert trace.pool
+    assert trace.selecionados == [h.chunk_id for h in com_trace]
 
 
 class _ModeloEmbeddingFalso:

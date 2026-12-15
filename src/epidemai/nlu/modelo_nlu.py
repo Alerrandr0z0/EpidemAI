@@ -268,6 +268,15 @@ class ModeloNLU(nn.Module):
             return estados[fim:gap_fim].mean(dim=0)
         return self.emb_sem_gap_dir.to(dtype=estados.dtype)
 
+    def _gap_com_dropout(self, vetor: torch.Tensor, fallback: torch.Tensor) -> torch.Tensor:
+        if (
+            self.training
+            and self.p_gap_dropout > 0.0
+            and float(torch.rand((), device=vetor.device).item()) < self.p_gap_dropout
+        ):
+            return fallback.to(dtype=vetor.dtype)
+        return vetor
+
     def _representar_spans(self, estados: torch.Tensor, spans: list[tuple[int, int]]) -> torch.Tensor:
         n_tokens, dimensao = estados.shape
         for inicio, fim in spans:
@@ -280,36 +289,12 @@ class ModeloNLU(nn.Module):
         for inicio, fim in spans:
             h_inicio = estados[inicio]
             h_fim = estados[fim - 1]
-            usar_gap_esq = not (
-                self.training
-                and self.p_gap_dropout > 0.0
-                and float(torch.rand((), device=estados.device).item()) < self.p_gap_dropout
-            )
-            gap_esq = (
-                self._vetor_gap_esquerdo(estados, spans, inicio)
-                if usar_gap_esq
-                else self.emb_sem_gap.to(dtype=estados.dtype)
-            )
-            usar_gap_dir = not (
-                self.training
-                and self.p_gap_dropout > 0.0
-                and float(torch.rand((), device=estados.device).item()) < self.p_gap_dropout
-            )
-            gap_dir = (
-                self._vetor_gap_direito(estados, spans, fim)
-                if usar_gap_dir
-                else self.emb_sem_gap_dir.to(dtype=estados.dtype)
-            )
+            gap_esq = self._gap_com_dropout(self._vetor_gap_esquerdo(estados, spans, inicio), self.emb_sem_gap)
+            gap_dir = self._gap_com_dropout(self._vetor_gap_direito(estados, spans, fim), self.emb_sem_gap_dir)
             seq_span = estados[inicio:fim]
             pesos = torch.softmax(self.attn_span_nucleo(seq_span).squeeze(-1), dim=0)
             h_centro = (pesos.unsqueeze(-1) * seq_span).sum(dim=0)
-            partes = [
-                h_inicio,
-                h_fim,
-                h_centro,
-                gap_esq,
-                gap_dir,
-            ]
+            partes = [h_inicio, h_fim, h_centro, gap_esq, gap_dir]
             representacoes.append(h_centro + self.projecao_span(torch.cat(partes, dim=-1)))
         return self.contexto_spans(torch.stack(representacoes).unsqueeze(0)).squeeze(0)
 

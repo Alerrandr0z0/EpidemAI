@@ -12,12 +12,6 @@ CONFIG_V8 = {
     "classes_decisao": list(decisoes_para_versao("2.0.0")),
     "limite": 384,
     "orcamento_tokens": 4096,
-    "cabecas_v5": True,
-    "cabecas_v6": True,
-    "cabecas_v7": True,
-    "usar_crf": True,
-    "decodificacao_dag": True,
-    "decodificacao_global_dag": True,
 }
 _lock = threading.Lock()
 _servicos: dict[tuple, Any] = {}

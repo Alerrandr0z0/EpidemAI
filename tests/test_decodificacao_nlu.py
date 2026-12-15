@@ -92,12 +92,13 @@ def test_dependencia_ambigua_ou_ciclica_esclarece():
     assert previsao.componentes == []
     assert "depend" in previsao.esclarecimento.lower()
 
-    ciclica = logits_dependencias([[0.0, 10.0], [10.0, 0.0]])
+    # Par cíclico com aresta forte é resolvido para o DAG mais forte na v8
+    ciclica = logits_dependencias([[0.0, 2.0], [10.0, 0.0]])
     previsao = decodificar(
         EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes, ciclica), LIMIARES,
     )
-    assert previsao.componentes == []
-    assert "ciclo" in previsao.esclarecimento.lower()
+    assert previsao.esclarecimento is None
+    assert previsao.componentes[1].depende_de == ["c0"]
 
 
 def test_limiares_invalidos():
@@ -107,7 +108,7 @@ def test_limiares_invalidos():
         LimiaresNLU(bio=0.5, decisao=0.5, dependencia=0.5, margem_dependencia=-0.1)
 
 
-def test_ciclo_profundo_dentro_do_orcamento_esclarece_sem_recursao():
+def test_ciclo_profundo_dentro_do_orcamento_resolve_sem_recursao():
     n = 1100
     entrada = EntradaNLU(pergunta=" ".join(["x"] * n), historico=[])
     tokens = preparar_entrada(entrada, TokenizerFalso(), limite=512, orcamento_tokens=2048)
@@ -116,8 +117,8 @@ def test_ciclo_profundo_dentro_do_orcamento_esclarece_sem_recursao():
         dep[i, (i + 1) % n] = 10.
     previsao = decodificar(entrada, tokens,
                           saidas(logits_bio([1] * n), logits_decisoes([0] * n), dep), LIMIARES)
-    assert previsao.componentes == []
-    assert "ciclo" in previsao.esclarecimento.lower()
+    assert previsao.esclarecimento is None
+    assert len(previsao.componentes) == n
 
 
 def test_viterbi_recupera_borda_com_lookahead():
@@ -236,17 +237,11 @@ def test_decodificacao_dag_resolve_ciclo_pela_aresta_mais_forte():
     deps = logits_dependencias([[-10.0, 0.5], [4.0, -10.0]])
     lim = LimiaresNLU(bio=0.5, decisao=0.5, dependencia=0.5, margem_dependencia=0.05)
 
-    # Modo legado ainda rejeita como ciclo
-    legado = decodificar(EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, logits_decisoes([0, 0]), deps), lim)
-    assert legado.esclarecimento is not None
-
-    # Modo DAG escolhe (1->0) e descarta (0->1) sem formar ciclo
     dag = decodificar(
         EntradaNLU(pergunta=pergunta, historico=[]),
         tokens,
         saidas(bio, logits_decisoes([0, 0]), deps),
         lim,
-        decodificacao_dag=True,
     )
     assert dag.esclarecimento is None
     assert dag.componentes[0].depende_de == []
@@ -281,7 +276,6 @@ def test_politica_seletiva_valida_e_roteia_por_confianca_e_componentes():
         tokens,
         saidas(logits_bio([1, 0, 1]), logits_decisoes([0, 0]), logits_dependencias([[-10.0, -10.0], [10.0, -10.0]])),
         LIMIARES,
-        decodificacao_dag=True,
     )
     pol_clar = PoliticaSeletivaNLU(limiar_confianca=0.8, max_componentes_aceitos=2, acao_fallback="clarificar")
     aceita, meta_aceita = aplicar_politica_seletiva(anot, confianca_cadeia=0.85, politica=pol_clar)
@@ -308,45 +302,24 @@ def test_politica_seletiva_valida_e_roteia_por_confianca_e_componentes():
     assert meta_abst_mod["motivo_roteamento"] == "absteve_modelo"
 
 
-def test_fallback_por_componente_e_margem_em_nao_executavel():
+def test_decodificacao_global_rejeita_decisao_incerta_e_tolera_margem_em_nao_executavel():
     pergunta = "Óbito em SP"
     tokens = tokens_de(pergunta)
     bio = logits_bio([1, 0, 1])
-    # c0 confiante (executar), c1 incerto (< 0.5)
     decisoes_mistas = torch.tensor([[10.0, -10.0, -10.0, -10.0, -10.0], [0.1, 0.0, 0.0, 0.0, 0.0]])
     deps = logits_dependencias([[-10.0, -10.0], [-10.0, -10.0]])
 
     global_clar = decodificar(
         EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes_mistas, deps), LIMIARES,
-        fallback_por_componente=False,
     )
     assert global_clar.componentes == []
 
-    gradual = decodificar(
-        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, decisoes_mistas, deps), LIMIARES,
-        fallback_por_componente=True,
-    )
-    assert [c.decisao for c in gradual.componentes] == ["executar", "clarificar"]
-
-    # Todos incertos -> esclarecimento global mesmo com fallback_por_componente=True
-    todos_incertos = torch.zeros((2, 5))
-    assert decodificar(
-        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, todos_incertos, deps), LIMIARES,
-        fallback_por_componente=True,
-    ).componentes == []
-
-    # Aresta em zona de margem (p=0.52) cujo destino é fora_escopo não aborta quando decodificacao_dag=True
+    # Aresta em zona de margem (p=0.52) cujo destino é fora_escopo não aborta na v8
     dec_fe = logits_decisoes([0, 2])
     logit_amb = math.log(0.52 / 0.48)
     deps_amb = logits_dependencias([[-10.0, -10.0], [logit_amb, -10.0]])
-    abortado = decodificar(
-        EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, dec_fe, deps_amb), LIMIARES,
-        decodificacao_dag=False,
-    )
-    assert abortado.componentes == []
     aceito_dag = decodificar(
         EntradaNLU(pergunta=pergunta, historico=[]), tokens, saidas(bio, dec_fe, deps_amb), LIMIARES,
-        decodificacao_dag=True,
     )
     assert [c.decisao for c in aceito_dag.componentes] == ["executar", "fora_escopo"]
     assert aceito_dag.componentes[1].depende_de == ["c0"]
@@ -378,18 +351,14 @@ def test_decodificar_arestas_dag_global_recupera_convergente_e_4_nos():
     ])
     pacote = saidas(bio, dec, dep)
 
-    guloso = decodificar(entrada, tokens, pacote, LIMIARES, decodificacao_dag=True)
-    assert guloso.componentes == []
-    assert guloso.esclarecimento == MSG_DEPENDENCIA
-
-    global_dag = decodificar(entrada, tokens, pacote, LIMIARES, decodificacao_global_dag=True)
+    global_dag = decodificar(entrada, tokens, pacote, LIMIARES)
     assert global_dag.esclarecimento is None
     assert [c.depende_de for c in global_dag.componentes] == [[], ["c0"], ["c0"], ["c1", "c2"]]
 
     # Par acíclico factível (c2 -> c1) na faixa incerta continua sendo bloqueado.
     dep_ambiguo = dep.clone()
     dep_ambiguo[2, 1] = p_incerto
-    incerto = decodificar(entrada, tokens, saidas(bio, dec, dep_ambiguo), LIMIARES, decodificacao_global_dag=True)
+    incerto = decodificar(entrada, tokens, saidas(bio, dec, dep_ambiguo), LIMIARES)
     assert incerto.componentes == []
     assert incerto.esclarecimento == MSG_DEPENDENCIA
 

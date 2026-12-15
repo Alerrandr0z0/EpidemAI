@@ -1,8 +1,4 @@
-"""Decodificação conservadora de BIO, decisões e dependências.
-
-Qualquer sinal insuficiente vira esclarecimento global nesta primeira versão.
-Nenhum resultado externo, SQL ou autorização é criado aqui.
-"""
+"""Decodificação conservadora de BIO, decisões e dependências (arquitetura v8)."""
 
 from __future__ import annotations
 
@@ -28,8 +24,32 @@ MSG_ESTRUTURA = "Não foi possível interpretar a estrutura do pedido; reformule
 MSG_EXCESSO = "A entrada excede o orçamento aprovado; reduza o histórico ou detalhe o pedido."
 MSG_DECISAO = "A decisão de um componente é incerta; esclareça o pedido."
 MSG_DEPENDENCIA = "As dependências entre componentes são ambíguas; esclareça a ordem."
-MSG_CICLO = "As dependências entre componentes formam um ciclo; esclareça o pedido."
 MSG_VAZIO = "Não foi possível identificar componentes; reformule o pedido."
+
+_DECISOES_ACIONAVEIS_SELETIVA = frozenset({"executar", "documental"})
+
+
+def _validar_float_intervalo(
+    valor: float | None,
+    nome: str,
+    *,
+    minimo: float | None = None,
+    maximo: float | None = None,
+    exclusivo_min: bool = False,
+    opcional: bool = True,
+) -> float | None:
+    if valor is None:
+        if opcional:
+            return None
+        raise ValueError(f"{nome} é obrigatório")
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+        raise ValueError(f"{nome} deve ser finito")
+    val = float(valor)
+    if minimo is not None and (val <= minimo if exclusivo_min else val < minimo):
+        raise ValueError(f"{nome} fora do intervalo permitido")
+    if maximo is not None and val > maximo:
+        raise ValueError(f"{nome} fora do intervalo permitido")
+    return val
 
 
 class LimiaresNLU(Fechado):
@@ -63,106 +83,46 @@ class PoliticaSeletivaNLU(BaseModel):
     acao_fallback: Literal["clarificar", "abster"] = "clarificar"
     limiar_energia: float | None = None
     aplicar_gate_energia: bool | None = None
-    tau_knn: float | None = None
-    knn_k: int | None = None
     tau_mahalanobis: float | None = None
     limiar_confianca_multi: float | None = None
     preservar_classes_seguras_baixa_confianca: bool | None = None
     preservar_classes_seguras_ood: bool | None = None
 
-    @field_validator("preservar_classes_seguras_baixa_confianca", mode="before")
+    @field_validator(
+        "preservar_classes_seguras_baixa_confianca",
+        "preservar_classes_seguras_ood",
+        "aplicar_gate_energia",
+        mode="before",
+    )
     @classmethod
-    def preservar_classes_seguras_valido(cls, valor: bool | None) -> bool | None:
+    def bool_opcional_valido(cls, valor: bool | None, info) -> bool | None:
         if valor is None:
             return None
         if not isinstance(valor, bool):
-            raise ValueError("preservar_classes_seguras_baixa_confianca deve ser booleano")
-        return valor
-
-    @field_validator("preservar_classes_seguras_ood", mode="before")
-    @classmethod
-    def preservar_classes_seguras_ood_valido(cls, valor: bool | None) -> bool | None:
-        if valor is None:
-            return None
-        if not isinstance(valor, bool):
-            raise ValueError("preservar_classes_seguras_ood deve ser booleano")
-        return valor
-
-    @field_validator("aplicar_gate_energia", mode="before")
-    @classmethod
-    def gate_energia_valido(cls, valor: bool | None) -> bool | None:
-        if valor is None:
-            return None
-        if not isinstance(valor, bool):
-            raise ValueError("aplicar_gate_energia deve ser booleano")
+            raise ValueError(f"{info.field_name} deve ser booleano")
         return valor
 
     @field_validator("limiar_energia", mode="before")
     @classmethod
     def energia_valida(cls, valor: float | None) -> float | None:
-        if valor is None:
-            return None
-        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
-            raise ValueError("limiar_energia deve ser finito")
-        return float(valor)
-
-    @field_validator("tau_knn", mode="before")
-    @classmethod
-    def tau_knn_valido(cls, valor: float | None) -> float | None:
-        if valor is None:
-            return None
-        if (
-            isinstance(valor, bool)
-            or not isinstance(valor, (int, float))
-            or not math.isfinite(valor)
-            or not 0.0 <= valor <= 2.0
-        ):
-            raise ValueError("tau_knn deve ser finito e estar em [0, 2]")
-        return float(valor)
-
-    @field_validator("knn_k", mode="before")
-    @classmethod
-    def knn_k_valido(cls, valor: int | None) -> int | None:
-        if valor is None:
-            return None
-        if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
-            raise ValueError("knn_k deve ser inteiro >= 1")
-        return valor
+        return _validar_float_intervalo(valor, "limiar_energia")
 
     @field_validator("tau_mahalanobis", mode="before")
     @classmethod
     def tau_mahalanobis_valido(cls, valor: float | None) -> float | None:
-        if valor is None:
-            return None
-        if (
-            isinstance(valor, bool)
-            or not isinstance(valor, (int, float))
-            or not math.isfinite(valor)
-            or valor <= 0.0
-        ):
-            raise ValueError("tau_mahalanobis deve ser finito e > 0")
-        return float(valor)
+        return _validar_float_intervalo(valor, "tau_mahalanobis", minimo=0.0, exclusivo_min=True)
 
     @field_validator("limiar_confianca_multi", mode="before")
     @classmethod
     def confianca_multi_valida(cls, valor: float | None) -> float | None:
-        if valor is None:
-            return None
-        if (
-            isinstance(valor, bool)
-            or not isinstance(valor, (int, float))
-            or not math.isfinite(valor)
-            or not 0.0 <= valor <= 1.0
-        ):
-            raise ValueError("limiar_confianca_multi deve ser finito e estar em [0, 1]")
-        return float(valor)
+        return _validar_float_intervalo(valor, "limiar_confianca_multi", minimo=0.0, maximo=1.0)
 
     @field_validator("limiar_confianca", mode="before")
     @classmethod
     def confianca_valida(cls, valor: float) -> float:
-        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) or not 0.0 <= valor <= 1.0:
-            raise ValueError("limiar_confianca deve ser finito e estar em [0, 1]")
-        return float(valor)
+        res = _validar_float_intervalo(valor, "limiar_confianca", minimo=0.0, maximo=1.0, opcional=False)
+        assert res is not None
+        return res
 
     @field_validator("max_componentes_aceitos", mode="before")
     @classmethod
@@ -174,61 +134,11 @@ class PoliticaSeletivaNLU(BaseModel):
 
 def validar_temperatura_decisao(temperatura_decisao: float) -> float:
     """Valida escalar positivo finito de Temperature Scaling para logits de decisão."""
-    if (
-        isinstance(temperatura_decisao, bool)
-        or not isinstance(temperatura_decisao, (int, float))
-        or not math.isfinite(temperatura_decisao)
-        or temperatura_decisao <= 0.0
-    ):
-        raise ValueError("temperatura_decisao deve ser finita e > 0")
-    return float(temperatura_decisao)
-
-
-def _validar_dist_nao_negativa(valor: float | None, nome: str) -> None:
-    if valor is not None and (
-        isinstance(valor, bool)
-        or not isinstance(valor, (int, float))
-        or not math.isfinite(valor)
-        or valor < 0.0
-    ):
-        raise ValueError(f"{nome} deve ser finita e não negativa")
-
-
-def _validar_entrada_politica_seletiva(
-    confianca_cadeia: float,
-    politica: PoliticaSeletivaNLU,
-    energia_max: float | None,
-    limiar_energia: float | None,
-    aplicar_gate_energia: bool | None,
-    distancia_knn: float | None = None,
-    distancia_mahalanobis: float | None = None,
-) -> float:
-    if (
-        isinstance(confianca_cadeia, bool)
-        or not isinstance(confianca_cadeia, (int, float))
-        or not math.isfinite(confianca_cadeia)
-        or not 0.0 <= confianca_cadeia <= 1.0
-    ):
-        raise ValueError("confianca_cadeia deve estar em [0, 1]")
-    for nome_eng, val_eng in (("energia_max", energia_max), ("limiar_energia", limiar_energia)):
-        if val_eng is not None and (
-            isinstance(val_eng, bool) or not isinstance(val_eng, (int, float)) or not math.isfinite(val_eng)
-        ):
-            raise ValueError(f"{nome_eng} deve ser finito")
-    _validar_dist_nao_negativa(distancia_knn, "distancia_knn")
-    _validar_dist_nao_negativa(distancia_mahalanobis, "distancia_mahalanobis")
-    if not isinstance(politica, PoliticaSeletivaNLU):
-        raise ValueError("politica deve ser PoliticaSeletivaNLU")
-    if aplicar_gate_energia is not None and not isinstance(aplicar_gate_energia, bool):
-        raise ValueError("aplicar_gate_energia deve ser booleano")
-    return float(confianca_cadeia)
-
-
-_DECISOES_ACIONAVEIS_SELETIVA = frozenset({"executar", "documental"})
-
-
-def _tem_componente_acionavel(anotacao: AnotacaoNLU) -> bool:
-    return any(c.decisao in _DECISOES_ACIONAVEIS_SELETIVA for c in anotacao.componentes)
+    res = _validar_float_intervalo(
+        temperatura_decisao, "temperatura_decisao", minimo=0.0, exclusivo_min=True, opcional=False
+    )
+    assert res is not None
+    return res
 
 
 def _motivo_rejeicao_seletiva(
@@ -239,7 +149,6 @@ def _motivo_rejeicao_seletiva(
     energia_max: float | None,
     limiar_energia: float | None,
     aplicar_gate_energia: bool | None,
-    distancia_knn: float | None = None,
     distancia_mahalanobis: float | None = None,
     tem_acionavel: bool = True,
 ) -> str | None:
@@ -250,23 +159,15 @@ def _motivo_rejeicao_seletiva(
         if n_orig > 1 and politica.limiar_confianca_multi is not None
         else politica.limiar_confianca
     )
-    exigir_conf = tem_acionavel or not bool(politica.preservar_classes_seguras_baixa_confianca)
-    if exigir_conf and conf_f < limiar_conf:
+    if (tem_acionavel or not bool(politica.preservar_classes_seguras_baixa_confianca)) and conf_f < limiar_conf:
         return "baixa_confianca"
-    exigir_ood = tem_acionavel or not bool(politica.preservar_classes_seguras_ood)
     if (
-        exigir_ood
+        (tem_acionavel or not bool(politica.preservar_classes_seguras_ood))
         and politica.tau_mahalanobis is not None
         and distancia_mahalanobis is not None
         and float(distancia_mahalanobis) > float(politica.tau_mahalanobis)
     ):
         return "mahalanobis_ood"
-    if (
-        politica.tau_knn is not None
-        and distancia_knn is not None
-        and float(distancia_knn) > float(politica.tau_knn)
-    ):
-        return "knn_ood"
     limiar_efetivo = limiar_energia if limiar_energia is not None else politica.limiar_energia
     usar_gate = (
         aplicar_gate_energia
@@ -291,26 +192,25 @@ def aplicar_politica_seletiva(
     energia_max: float | None = None,
     limiar_energia: float | None = None,
     aplicar_gate_energia: bool | None = None,
-    distancia_knn: float | None = None,
     distancia_mahalanobis: float | None = None,
 ) -> tuple[AnotacaoNLU, dict]:
     """Aplica política seletiva auditável sem alterar trechos canônicos quando clarifica."""
     anotacao = validar_anotacao(anotacao)
-    conf_f = _validar_entrada_politica_seletiva(
-        confianca_cadeia,
-        politica,
-        energia_max,
-        limiar_energia,
-        aplicar_gate_energia,
-        distancia_knn,
-        distancia_mahalanobis,
+    conf_f = _validar_float_intervalo(
+        confianca_cadeia, "confianca_cadeia", minimo=0.0, maximo=1.0, opcional=False
     )
+    assert conf_f is not None
+    _validar_float_intervalo(energia_max, "energia_max")
+    _validar_float_intervalo(limiar_energia, "limiar_energia")
+    _validar_float_intervalo(distancia_mahalanobis, "distancia_mahalanobis", minimo=0.0)
+    if not isinstance(politica, PoliticaSeletivaNLU):
+        raise ValueError("politica deve ser PoliticaSeletivaNLU")
+    if aplicar_gate_energia is not None and not isinstance(aplicar_gate_energia, bool):
+        raise ValueError("aplicar_gate_energia deve ser booleano")
 
     extra_meta: dict[str, float] = {}
     if energia_max is not None:
         extra_meta["energia_max"] = float(energia_max)
-    if distancia_knn is not None:
-        extra_meta["distancia_knn"] = float(distancia_knn)
     if distancia_mahalanobis is not None:
         extra_meta["distancia_mahalanobis"] = float(distancia_mahalanobis)
     n_orig = len(anotacao.componentes)
@@ -323,6 +223,7 @@ def aplicar_politica_seletiva(
             **extra_meta,
         }
 
+    tem_acionavel = any(c.decisao in _DECISOES_ACIONAVEIS_SELETIVA for c in anotacao.componentes)
     motivo = _motivo_rejeicao_seletiva(
         n_orig,
         conf_f,
@@ -330,9 +231,8 @@ def aplicar_politica_seletiva(
         energia_max=energia_max,
         limiar_energia=limiar_energia,
         aplicar_gate_energia=aplicar_gate_energia,
-        distancia_knn=distancia_knn,
         distancia_mahalanobis=distancia_mahalanobis,
-        tem_acionavel=_tem_componente_acionavel(anotacao),
+        tem_acionavel=tem_acionavel,
     )
     if motivo is None:
         return anotacao, {
@@ -344,13 +244,12 @@ def aplicar_politica_seletiva(
         }
 
     if politica.acao_fallback == "abster":
-        ajustada = AnotacaoNLU(
-            versao=anotacao.versao,
-            id=anotacao.id,
+        ajustada = _clarificar(
+            anotacao.entrada,
+            "Pedido encaminhado para confirmação por política seletiva.",
+            anotacao.versao,
+            identificador=anotacao.id,
             familia_id=anotacao.familia_id,
-            entrada=anotacao.entrada,
-            componentes=[],
-            esclarecimento="Pedido encaminhado para confirmação por política seletiva.",
         )
     else:
         ajustada = validar_anotacao(
@@ -380,10 +279,21 @@ def aplicar_politica_seletiva(
     }
 
 
-def _clarificar(entrada: EntradaNLU, mensagem: str, versao_contrato: str = "2.0.0") -> AnotacaoNLU:
+def _clarificar(
+    entrada: EntradaNLU,
+    mensagem: str,
+    versao_contrato: str = "2.0.0",
+    *,
+    identificador: str = "predicao",
+    familia_id: str = "nao_atribuida",
+) -> AnotacaoNLU:
     return AnotacaoNLU(
-        versao=versao_contrato, id="predicao", familia_id="nao_atribuida",
-        entrada=entrada, componentes=[], esclarecimento=mensagem,
+        versao=versao_contrato,  # type: ignore[arg-type]
+        id=identificador,
+        familia_id=familia_id,
+        entrada=entrada,
+        componentes=[],
+        esclarecimento=mensagem,
     )
 
 
@@ -434,7 +344,6 @@ def _tem_ciclo(quantidade: int, arestas: list[tuple[int, int]]) -> bool:
     adjacentes: dict[int, list[int]] = {i: [] for i in range(quantidade)}
     for origem, destino in arestas:
         adjacentes[origem].append(destino)
-
     try:
         ordenar_dependencias(adjacentes)
         return False
@@ -450,13 +359,10 @@ def _decodificar_bio_viterbi(log_probs: np.ndarray) -> list[int]:
     penalidade = -1e9
     viterbi = np.empty((comprimento, 3), dtype=np.float64)
     backpointers = np.zeros((comprimento, 3), dtype=np.int64)
-
-    mascara_inicio = np.array([0.0, 0.0, penalidade], dtype=np.float64)
-    viterbi[0] = log_probs[0].astype(np.float64) + mascara_inicio
+    viterbi[0] = log_probs[0].astype(np.float64) + np.array([0.0, 0.0, penalidade], dtype=np.float64)
 
     transicao = np.zeros((3, 3), dtype=np.float64)
     transicao[0, 2] = penalidade
-
     for t in range(1, comprimento):
         scores = viterbi[t - 1][:, None] + transicao + log_probs[t][None, :]
         backpointers[t] = scores.argmax(axis=0)
@@ -472,13 +378,10 @@ def _decodificar_bio_viterbi(log_probs: np.ndarray) -> list[int]:
 def _validar_mapa_e_bio(tokens: dict, bio) -> tuple[list[dict], np.ndarray, list[int], list[int]]:
     if tokens.get("excesso"):
         raise ValueError(MSG_EXCESSO)
-    mapa = [
-        item
-        for bloco in tokens.get("mapa_tokens", [])
-        for item in bloco
-        if item is not None
-    ]
-    mapa.sort(key=lambda item: item["global"])
+    mapa = sorted(
+        (item for bloco in tokens.get("mapa_tokens", []) for item in bloco if item is not None),
+        key=lambda item: item["global"],
+    )
     if not mapa or [item["global"] for item in mapa] != list(range(len(mapa))):
         raise ValueError(MSG_ESTRUTURA)
 
@@ -512,7 +415,6 @@ def _mascarar_historico_bio(
     probabilidades_bio = _softmax_np(bio)
     if not np.isfinite(probabilidades_bio).all():
         raise ValueError(MSG_ESTRUTURA)
-
     for idx_hist in indices_historico:
         classe_hist = int(probabilidades_bio[idx_hist].argmax())
         if classe_hist in (1, 2) and float(probabilidades_bio[idx_hist].max()) >= limiar_bio:
@@ -632,17 +534,19 @@ def extrair_spans(entrada: EntradaNLU, tokens: dict, bio, limiares: LimiaresNLU)
 @functools.lru_cache(maxsize=8)
 def _dags_validos(quantidade: int) -> tuple[tuple[tuple[int, int], ...], ...]:
     """Enumera todos os DAGs possíveis para 1..4 componentes (1, 3, 25, 543)."""
-    if quantidade < 1 or quantidade > 4:
+    if not 1 <= quantidade <= 4:
         raise ValueError("enumeração exata de DAGs requer 1 a 4 componentes")
     if quantidade == 1:
         return ((),)
     pares = [(dep, pre) for dep in range(quantidade) for pre in range(quantidade) if dep != pre]
-    validos: list[tuple[tuple[int, int], ...]] = []
-    for mascara in range(1 << len(pares)):
-        arestas = [pares[i] for i in range(len(pares)) if (mascara >> i) & 1]
-        if not _tem_ciclo(quantidade, arestas):
-            validos.append(tuple(arestas))
-    return tuple(validos)
+    return tuple(
+        tuple(arestas)
+        for mascara in range(1 << len(pares))
+        if not _tem_ciclo(
+            quantidade,
+            arestas := [pares[i] for i in range(len(pares)) if (mascara >> i) & 1],
+        )
+    )
 
 
 def _logit_calibrado(prob: float, tau: float) -> float:
@@ -669,30 +573,12 @@ def _melhor_dag_global(probabilidades_dependencia: np.ndarray, tau: float) -> tu
 
 def _pares_fronteira_dag(quantidade: int, dag: tuple[tuple[int, int], ...]) -> list[tuple[int, int]]:
     presentes = set(dag)
-    fronteira: list[tuple[int, int]] = []
-    for dep in range(quantidade):
-        for pre in range(quantidade):
-            if dep == pre:
-                continue
-            aresta = (dep, pre)
-            if aresta in presentes or not _tem_ciclo(quantidade, [*dag, aresta]):
-                fronteira.append(aresta)
-    return fronteira
-
-
-def _confianca_arestas_margem_dag(probs_dep: np.ndarray, tau: float) -> float:
-    n = int(probs_dep.shape[0])
-    if n <= 1:
-        return 1.0
-    if n > 4:
-        off = probs_dep[~np.eye(n, dtype=bool)]
-        return float(np.abs(off - tau).min()) * 2.0
-    melhor = _melhor_dag_global(probs_dep, tau)
-    margens: list[float] = []
-    for dep, pre in _pares_fronteira_dag(n, melhor):
-        p = float(probs_dep[dep, pre].item())
-        margens.append(((p - tau) / max(1.0 - tau, 1e-6)) if p >= tau else ((tau - p) / max(tau, 1e-6)))
-    return min(margens) if margens else 1.0
+    return [
+        (dep, pre)
+        for dep in range(quantidade)
+        for pre in range(quantidade)
+        if dep != pre and ((dep, pre) in presentes or not _tem_ciclo(quantidade, [*dag, (dep, pre)]))
+    ]
 
 
 def _confianca_arestas_saida(
@@ -705,11 +591,18 @@ def _confianca_arestas_saida(
     if n <= 1:
         return 1.0
     probs_dep = _sigmoid_np(dependencias)
-    if modo_confianca == "margem_dag":
+    if modo_confianca == "margem_dag" and n <= 4:
         tau = limiares.dependencia if limiares is not None else 0.5
-        return _confianca_arestas_margem_dag(probs_dep, tau)
+        melhor = _melhor_dag_global(probs_dep, tau)
+        margens = [
+            ((p - tau) / max(1.0 - tau, 1e-6)) if p >= tau else ((tau - p) / max(tau, 1e-6))
+            for dep, pre in _pares_fronteira_dag(n, melhor)
+            for p in (float(probs_dep[dep, pre].item()),)
+        ]
+        return min(margens) if margens else 1.0
+    tau_ref = (limiares.dependencia if limiares is not None else 0.5) if modo_confianca == "margem_dag" else 0.5
     off = probs_dep[~np.eye(n, dtype=bool)]
-    return float(np.abs(off - 0.5).min()) * 2.0
+    return float(np.abs(off - tau_ref).min()) * 2.0
 
 
 def calcular_energia_decisoes(
@@ -727,34 +620,6 @@ def calcular_energia_decisoes(
         return None
     energias = -temp * _logsumexp_np(decisoes.astype(np.float64) / temp, axis=-1)
     return float(np.max(energias))
-
-
-def calcular_distancia_knn(
-    embeddings_spans: Any,
-    knn_bank: Any,
-    *,
-    k: int = 10,
-) -> float | None:
-    """Calcula a distância cosseno máxima ao k-ésimo vizinho mais próximo no ``knn_bank``."""
-    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
-        raise ValueError("k deve ser inteiro >= 1")
-    embs = _matriz(embeddings_spans)
-    bank = _matriz(knn_bank)
-    if embs is None or bank is None or embs.ndim != 2 or bank.ndim != 2:
-        return None
-    if embs.shape[0] == 0 or bank.shape[0] == 0 or embs.shape[1] != bank.shape[1]:
-        return None
-    if not (np.isfinite(embs).all() and np.isfinite(bank).all()):
-        return None
-    embs_f = embs.astype(np.float32, copy=False)
-    bank_f = bank.astype(np.float32, copy=False)
-    embs_norm = embs_f / np.maximum(np.linalg.norm(embs_f, axis=-1, keepdims=True), 1e-12)
-    bank_norm = bank_f / np.maximum(np.linalg.norm(bank_f, axis=-1, keepdims=True), 1e-12)
-    sims = embs_norm @ bank_norm.T
-    k_ef = min(k, bank_norm.shape[0])
-    k_sims = np.partition(sims, -k_ef, axis=1)[:, -k_ef]
-    dists = np.clip(1.0 - k_sims, 0.0, 2.0)
-    return float(np.max(dists))
 
 
 def extrair_embedding_pergunta(estados: Any, tokens: dict) -> np.ndarray | None:
@@ -846,7 +711,6 @@ def _decodificar_decisoes(
     quantidade: int,
     limiares: LimiaresNLU,
     *,
-    fallback_por_componente: bool,
     versao_contrato: str = "2.0.0",
     temperatura_decisao: float = 1.0,
 ) -> list[int]:
@@ -857,101 +721,53 @@ def _decodificar_decisoes(
     probabilidades = _softmax_np(decisoes.astype(np.float64) / temp)
     if not np.isfinite(probabilidades).all():
         raise ValueError(MSG_DECISAO)
-    max_probs = probabilidades.max(axis=-1)
-    classes = probabilidades.argmax(axis=-1).tolist()
-    abaixo = [i for i in range(quantidade) if float(max_probs[i].item()) < limiares.decisao]
-    if not abaixo:
-        return classes
-    if not fallback_por_componente or len(abaixo) == quantidade:
+    if float(probabilidades.max(axis=-1).min()) < limiares.decisao:
         raise ValueError(MSG_DECISAO)
-    indice_clarificar = rotulos_contrato.index("clarificar")
-    for i in abaixo:
-        classes[i] = indice_clarificar
-    return classes
+    return probabilidades.argmax(axis=-1).tolist()
 
 
-def _deve_checar_margem_aresta(
-    dependente: int,
-    *,
-    decodificacao_dag: bool,
-    classes_decisao: list[int] | None,
-) -> bool:
-    if not decodificacao_dag:
+def _deve_checar_margem_aresta(dependente: int, classes_decisao: list[int] | None) -> bool:
+    if classes_decisao is None:
         return True
-    if classes_decisao is not None:
-        rotulos = decisoes_para_versao("2.0.0")
-        permitidos = {rotulos.index("executar"), rotulos.index("documental")}
-        if classes_decisao[dependente] not in permitidos:
-            return False
-    return True
+    rotulos = decisoes_para_versao("2.0.0")
+    return classes_decisao[dependente] in {rotulos.index("executar"), rotulos.index("documental")}
 
 
 def _decodificar_arestas_dag(
     probabilidades_dependencia: np.ndarray,
     limiares: LimiaresNLU,
     *,
-    decodificacao_dag: bool,
     classes_decisao: list[int] | None = None,
 ) -> list[tuple[int, int]]:
+    """Seleciona DAG ótimo global até 4 componentes ou DAG guloso acima de 4."""
     quantidade = int(probabilidades_dependencia.shape[0])
-    candidatas: list[tuple[float, int, int]] = []
-    for dependente in range(quantidade):
-        checar_margem = _deve_checar_margem_aresta(
-            dependente,
-            decodificacao_dag=decodificacao_dag,
-            classes_decisao=classes_decisao,
-        )
-        for prerequisito in range(quantidade):
-            if dependente == prerequisito:
+    if quantidade <= 4:
+        melhor = _melhor_dag_global(probabilidades_dependencia, limiares.dependencia)
+        for dep, pre in _pares_fronteira_dag(quantidade, melhor):
+            if not _deve_checar_margem_aresta(dep, classes_decisao):
                 continue
-            probabilidade = float(probabilidades_dependencia[dependente, prerequisito])
-            if checar_margem and abs(probabilidade - limiares.dependencia) <= limiares.margem_dependencia:
+            if abs(float(probabilidades_dependencia[dep, pre].item()) - limiares.dependencia) <= limiares.margem_dependencia:
                 raise ValueError(MSG_DEPENDENCIA)
-            if probabilidade > limiares.dependencia:
-                candidatas.append((probabilidade, dependente, prerequisito))
+        return list(melhor)
 
-    if not decodificacao_dag:
-        arestas = [(dep, pre) for _, dep, pre in candidatas]
-        if _tem_ciclo(quantidade, arestas):
-            raise ValueError(MSG_CICLO)
-        return arestas
+    candidatas: list[tuple[float, int, int]] = []
+    for dep in range(quantidade):
+        checar_margem = _deve_checar_margem_aresta(dep, classes_decisao)
+        for pre in range(quantidade):
+            if dep == pre:
+                continue
+            prob = float(probabilidades_dependencia[dep, pre])
+            if checar_margem and abs(prob - limiares.dependencia) <= limiares.margem_dependencia:
+                raise ValueError(MSG_DEPENDENCIA)
+            if prob > limiares.dependencia:
+                candidatas.append((prob, dep, pre))
 
-    # Seleciona as arestas mais prováveis mantendo aciclicidade sem abortar por ciclo fraco.
     candidatas.sort(key=lambda item: (-item[0], item[1], item[2]))
     arestas_dag: list[tuple[int, int]] = []
     for _, dep, pre in candidatas:
-        if not _tem_ciclo(quantidade, arestas_dag + [(dep, pre)]):
+        if not _tem_ciclo(quantidade, [*arestas_dag, (dep, pre)]):
             arestas_dag.append((dep, pre))
     return arestas_dag
-
-
-def _decodificar_arestas_dag_global(
-    probabilidades_dependencia: np.ndarray,
-    limiares: LimiaresNLU,
-    *,
-    classes_decisao: list[int] | None = None,
-) -> list[tuple[int, int]]:
-    """Seleciona o DAG ótimo dentre os 1/3/25/543 possíveis até 4 componentes."""
-    quantidade = int(probabilidades_dependencia.shape[0])
-    if quantidade > 4:
-        return _decodificar_arestas_dag(
-            probabilidades_dependencia,
-            limiares,
-            decodificacao_dag=True,
-            classes_decisao=classes_decisao,
-        )
-    melhor = _melhor_dag_global(probabilidades_dependencia, limiares.dependencia)
-    for dep, pre in _pares_fronteira_dag(quantidade, melhor):
-        if not _deve_checar_margem_aresta(
-            dep,
-            decodificacao_dag=True,
-            classes_decisao=classes_decisao,
-        ):
-            continue
-        probabilidade = float(probabilidades_dependencia[dep, pre].item())
-        if abs(probabilidade - limiares.dependencia) <= limiares.margem_dependencia:
-            raise ValueError(MSG_DEPENDENCIA)
-    return list(melhor)
 
 
 def decodificar(
@@ -960,9 +776,6 @@ def decodificar(
     saidas: dict,
     limiares: LimiaresNLU,
     *,
-    decodificacao_dag: bool = False,
-    decodificacao_global_dag: bool = False,
-    fallback_por_componente: bool = False,
     versao_contrato: str = "2.0.0",
     temperatura_decisao: float = 1.0,
 ) -> AnotacaoNLU:
@@ -972,17 +785,20 @@ def decodificar(
         spans = extrair_spans(entrada, tokens, saidas.get("bio"), limiares)
     except ValueError as erro:
         return _clarificar(entrada, str(erro), versao_contrato)
-    mapa = sorted((item for bloco in tokens["mapa_tokens"] for item in bloco if item is not None),
-                  key=lambda item: item["global"])
-    trechos = [(mapa[i]["inicio"], mapa[j - 1]["fim"],
-                entrada.pergunta[mapa[i]["inicio"]:mapa[j - 1]["fim"]]) for i, j in spans]
+    mapa = sorted(
+        (item for bloco in tokens["mapa_tokens"] for item in bloco if item is not None),
+        key=lambda item: item["global"],
+    )
+    trechos = [
+        (mapa[i]["inicio"], mapa[j - 1]["fim"], entrada.pergunta[mapa[i]["inicio"]:mapa[j - 1]["fim"]])
+        for i, j in spans
+    ]
 
     try:
         classes = _decodificar_decisoes(
             _matriz(saidas.get("decisoes")),
             len(trechos),
             limiares,
-            fallback_por_componente=fallback_por_componente,
             versao_contrato=versao_contrato,
             temperatura_decisao=temperatura_decisao,
         )
@@ -993,39 +809,24 @@ def decodificar(
         probabilidades_dependencia = _sigmoid_np(dependencias)
         if not np.isfinite(probabilidades_dependencia).all():
             raise ValueError(MSG_DEPENDENCIA)
-        if decodificacao_global_dag:
-            arestas = _decodificar_arestas_dag_global(
-                probabilidades_dependencia,
-                limiares,
-                classes_decisao=classes,
-            )
-        else:
-            arestas = _decodificar_arestas_dag(
-                probabilidades_dependencia,
-                limiares,
-                decodificacao_dag=decodificacao_dag,
-                classes_decisao=classes,
-            )
+        arestas = _decodificar_arestas_dag(probabilidades_dependencia, limiares, classes_decisao=classes)
     except ValueError as erro:
         return _clarificar(entrada, str(erro), versao_contrato)
 
-    componentes = []
-    for indice, (char_inicio, char_fim, texto) in enumerate(trechos):
-        depende_de = [
-            f"c{prerequisito}"
-            for dependente, prerequisito in sorted(arestas)
-            if dependente == indice
-        ]
-        componentes.append(ComponenteNLU(
+    componentes = [
+        ComponenteNLU(
             id=f"c{indice}",
-            trecho=Trecho(
-                fonte="pergunta", inicio=char_inicio, fim=char_fim, texto=texto,
-            ),
-            decisao=decisoes_contrato[classes[indice]],
-            depende_de=depende_de,
-        ))
-
+            trecho=Trecho(fonte="pergunta", inicio=char_inicio, fim=char_fim, texto=texto),
+            decisao=decisoes_contrato[classes[indice]],  # type: ignore[arg-type]
+            depende_de=[f"c{pre}" for dep, pre in sorted(arestas) if dep == indice],
+        )
+        for indice, (char_inicio, char_fim, texto) in enumerate(trechos)
+    ]
     return AnotacaoNLU(
-        versao=versao_contrato, id="predicao", familia_id="nao_atribuida",
-        entrada=entrada, componentes=componentes, esclarecimento=None,
+        versao=versao_contrato,  # type: ignore[arg-type]
+        id="predicao",
+        familia_id="nao_atribuida",
+        entrada=entrada,
+        componentes=componentes,
+        esclarecimento=None,
     )

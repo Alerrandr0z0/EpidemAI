@@ -132,23 +132,12 @@ def _criar_preditor_real(ckpt_path: Path, modelo_dir: Path, config_path: Path) -
     modelo.load_state_dict(ckpt["modelo"], strict=True)
     modelo.float().eval()
     lim = LimiaresNLU.model_validate(ckpt["limiares"])
-    dag = bool(cfg.get("decodificacao_dag", False))
-    dag_global = bool(cfg.get("decodificacao_global_dag", False))
-    fallback = bool(cfg.get("fallback_por_componente", False))
 
     def predizer(pergunta: str) -> Any:
         entrada = EntradaNLU(pergunta=pergunta, historico=[])
         tokens = preparar_entrada(entrada, tokenizer, limite=cfg["limite"], orcamento_tokens=cfg["orcamento_tokens"])
         with torch.inference_mode():
-            anot, _, _ = inferir_preparado(
-                modelo,
-                entrada,
-                tokens,
-                lim,
-                decodificacao_dag=dag,
-                decodificacao_global_dag=dag_global,
-                fallback_por_componente=fallback,
-            )
+            anot, _, _ = inferir_preparado(modelo, entrada, tokens, lim)
         return anot
 
     return predizer

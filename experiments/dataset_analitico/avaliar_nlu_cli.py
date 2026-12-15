@@ -326,11 +326,7 @@ def _validar_metadata_consumidor(checkpoint: dict, config: dict) -> str:
                 raise ValueError(f"{campo} do checkpoint divergente")
         if "classes_decisao" in metadata and tuple(metadata["classes_decisao"]) != decisoes_para_versao(versao):
             raise ValueError("classes_decisao do checkpoint divergentes")
-    # Localizadores (HF ID ou caminho) e seleção podem diferir; revisão e
-    # arquitetura não. A integridade dos assets é verificada pelos snapshots.
-    for campo in ("cabecas_v5", "cabecas_v6", "cabecas_v7", "usar_crf"):
-        if campo in embedded and campo in config and embedded[campo] != config[campo]:
-            raise ValueError(f"arquitetura do checkpoint divergente: {campo}")
+    # Localizadores (HF ID ou caminho) e seleção podem diferir; revisão não.
     for chave in ("decisao.weight", "decisao.bias"):
         peso = checkpoint["modelo"].get(chave)
         if peso is not None and (peso.ndim < 1 or peso.shape[0] != len(decisoes_para_versao(versao))):
@@ -393,9 +389,6 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
     modelo.eval()
     limite = config_treino["limite"]
     orcamento_tokens = config_treino["orcamento_tokens"]
-    decodificacao_dag = bool(config_treino.get("decodificacao_dag", False))
-    decodificacao_global_dag = bool(config_treino.get("decodificacao_global_dag", False))
-    fallback_por_componente = bool(config_treino.get("fallback_por_componente", False))
     quebrar_digitos_datas = bool(
         config_treino.get("quebrar_digitos_datas", cfg_ckpt.get("quebrar_digitos_datas", False))
     )
@@ -426,9 +419,6 @@ def _carregar_preditor_checkpoint(snapshots: dict[str, bytes]):
             entrada,
             tokens,
             limiares_validados,
-            decodificacao_dag=decodificacao_dag,
-            decodificacao_global_dag=decodificacao_global_dag,
-            fallback_por_componente=fallback_por_componente,
             temperatura_decisao=temperatura_decisao,
         )
         conf = (

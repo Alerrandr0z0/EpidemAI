@@ -9,34 +9,17 @@ def test_top_k_pool_default_e_vinte_e_customizavel():
         Settings(top_k_pool=-1)
 
 
-def test_rerank_batch_default_e_vinte_e_customizavel():
-    assert Settings().rerank_batch == 20
-    assert Settings(rerank_batch=16).rerank_batch == 16
+def test_fusao_convexa_alpha_default_e_validacao():
+    assert Settings().fusao_convexa_alpha == 0.65
+    assert Settings(fusao_convexa_alpha=0.5).fusao_convexa_alpha == 0.5
+    with pytest.raises(ValueError, match="fusao_convexa_alpha"):
+        Settings(fusao_convexa_alpha=1.5)
 
 
-def test_rerank_batch_le_variavel_ambiente(monkeypatch):
-    import importlib
-    import epidemai.core.config as cfg_mod
-    monkeypatch.setenv("EPIDEMAI_RERANK_BATCH", "16")
-    importlib.reload(cfg_mod)
-    try:
-        assert cfg_mod.Settings().rerank_batch == 16
-    finally:
-        monkeypatch.delenv("EPIDEMAI_RERANK_BATCH", raising=False)
-        importlib.reload(cfg_mod)
-
-
-
-def test_rerank_batch_invalido_rejeitado():
-    with pytest.raises(ValueError, match="rerank_batch deve ser positivo"):
-        Settings(rerank_batch=0)
-    with pytest.raises(ValueError, match="rerank_batch deve ser positivo"):
-        Settings(rerank_batch=-1)
-
-
-def test_colbert_rejeitado_como_motor():
-    with pytest.raises(ValueError, match="rerank_engine inválido"):
-        Settings(rerank_engine="colbert")
+def test_coerencia_agravo_penalidade_convexo_validacao():
+    assert Settings().coerencia_agravo_penalidade_convexo == 0.25
+    with pytest.raises(ValueError, match="coerencia_agravo_penalidade_convexo"):
+        Settings(coerencia_agravo_penalidade_convexo=-0.1)
 
 
 def test_dependencias_diretas_declaradas_em_pyproject():

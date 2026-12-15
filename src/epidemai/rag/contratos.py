@@ -6,12 +6,6 @@ from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
-class RerankerProtocol(Protocol):
-    def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]: ...
-    def status(self) -> dict[str, object]: ...
-
-
-@runtime_checkable
 class RecuperadorDocumental(Protocol):
     def buscar(
         self,
@@ -20,8 +14,6 @@ class RecuperadorDocumental(Protocol):
         topico: str | None = None,
         trace: Any = None,
     ) -> list[Any]: ...
-    def reranker_status(self) -> dict[str, object]: ...
-    def warmup_reranker(self) -> dict[str, object]: ...
     def fechar(self) -> None: ...
 
 
@@ -98,6 +90,5 @@ __all__ = [
     "PesquisadorWeb",
     "PipelineDocumental",
     "RecuperadorDocumental",
-    "RerankerProtocol",
     "VerificadorFidelidade",
 ]

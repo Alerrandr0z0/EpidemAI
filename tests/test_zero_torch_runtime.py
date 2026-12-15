@@ -130,7 +130,7 @@ def test_stack_zero_torch_nao_importa_torch_transformers_gliner2() -> None:
         "import sys; "
         "import epidemai.nlu.servico, epidemai.nlu.decodificacao_nlu, epidemai.nlu.runtime_numpy, "
         "epidemai.consultas.gliner2_numpy, epidemai.consultas.planejador_encoder, "
-        "epidemai.rag.recuperacao.openvino_embedder, epidemai.rag.recuperacao.openvino_reranker; "
+        "epidemai.rag.recuperacao.openvino_embedder; "
         "assert 'torch' not in sys.modules, 'torch imported!'; "
         "assert 'transformers' not in sys.modules, 'transformers imported!'; "
         "assert 'gliner2' not in sys.modules, 'gliner2 imported!'"

@@ -71,14 +71,14 @@ def test_inferir_lote_preparado_agrupa_encoder_e_preserva_excesso():
         preparar_entrada(entradas[2], TokenizerFalso(), limite=16, orcamento_tokens=1),
     ]
 
-    lote = inferir_lote_preparado(modelo, entradas, toks, lim, decodificacao_dag=True, tamanho_lote=8)
+    lote = inferir_lote_preparado(modelo, entradas, toks, lim, tamanho_lote=8)
     assert enc.chamadas == 1
     assert modelo.training is True
     assert len(lote) == 3
     assert lote[2][0].esclarecimento is not None
     assert lote[2][1] is None
 
-    unitarios = [inferir_preparado(modelo, e, t, lim, decodificacao_dag=True) for e, t in zip(entradas[:2], toks[:2], strict=True)]
+    unitarios = [inferir_preparado(modelo, e, t, lim) for e, t in zip(entradas[:2], toks[:2], strict=True)]
     for (pred_l, _, sp_l), (pred_u, _, sp_u) in zip(lote[:2], unitarios, strict=True):
         assert sp_l == sp_u
         assert pred_l.model_dump() == pred_u.model_dump()

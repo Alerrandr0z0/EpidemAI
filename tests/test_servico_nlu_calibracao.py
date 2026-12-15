@@ -130,7 +130,8 @@ def test_servico_nlu_fallback_defaults_quando_ausentes_no_checkpoint(tmp_path: P
     assert srv._politica.limiar_confianca == pytest.approx(0.75)
 
 
-def test_servico_nlu_heads_only_openvino_nao_instancia_automodel(tmp_path: Path, monkeypatch) -> None:
+def test_servico_nlu_numpy_openvino_nao_instancia_automodel(tmp_path: Path, monkeypatch) -> None:
+    from tokenizers import Tokenizer, models, pre_tokenizers
     import transformers
     from epidemai.nlu import servico as servico_mod
 
@@ -151,6 +152,10 @@ def test_servico_nlu_heads_only_openvino_nao_instancia_automodel(tmp_path: Path,
     ov_xml = ov_dir / "norberto_encoder_int8.xml"
     ov_xml.write_text("<net/>", encoding="utf-8")
 
+    tok = Tokenizer(models.WordLevel(vocab={"[UNK]": 0, "[CLS]": 1, "[SEP]": 2, "[PAD]": 3}, unk_token="[UNK]"))
+    tok.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
+    tok.save(str(ov_dir / "tokenizer.json"))
+
     raw = torch.load(ckpt, map_location="cpu", weights_only=True)
     heads = {k: v.contiguous() for k, v in raw["modelo"].items() if not k.startswith("encoder.")}
     heads_path = ov_dir / "norberto_heads.safetensors"
@@ -162,6 +167,7 @@ def test_servico_nlu_heads_only_openvino_nao_instancia_automodel(tmp_path: Path,
                 "checkpoint_sha256": sha,
                 "heads_sha256": heads_sha,
                 "hidden_size": 8,
+                "token_especiais": {"inicio": 1, "fim": 2, "pad": 3},
                 "config": cfg,
                 "limiares": raw["limiares"],
                 "politica_seletiva": raw["politica_seletiva"],
@@ -256,7 +262,6 @@ def test_servico_nlu_injeta_data_referencia_por_padrao_e_herda_config_artefato(t
     )
     raw = torch.load(ckpt, map_location="cpu", weights_only=False)
     raw["config"]["temperatura_decisao"] = 1.75
-    raw["config"]["fallback_por_componente"] = False
     raw["energia_p95_cal"] = -2.2
     torch.save(raw, ckpt)
     sha = hashlib.sha256(ckpt.read_bytes()).hexdigest()
@@ -269,7 +274,6 @@ def test_servico_nlu_injeta_data_referencia_por_padrao_e_herda_config_artefato(t
         sha256_checkpoint=sha,
     )
     assert srv._config["temperatura_decisao"] == pytest.approx(1.75)
-    assert srv._config["fallback_por_componente"] is False
     assert srv._politica.limiar_energia == pytest.approx(-2.2)
 
     capturado: dict = {}

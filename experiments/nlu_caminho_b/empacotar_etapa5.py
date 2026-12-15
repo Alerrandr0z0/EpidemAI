@@ -1,4 +1,4 @@
-"""Empacota os zips autossuficientes dos braços e presets (v4/v5, a1/a2/a3) da Etapa 5."""
+"""Empacota os zips autossuficientes dos braços da Etapa 5 (v8)."""
 
 from __future__ import annotations
 
@@ -12,26 +12,11 @@ import zipfile
 
 RAIZ = Path(__file__).resolve().parents[2]
 DIR_CAMINHO_B = Path(__file__).resolve().parent
-DADOS_PADRAO = DIR_CAMINHO_B / "dados_etapa5"
-CONFIG_PADRAO = DIR_CAMINHO_B / "config_cb.json"
+DADOS_PADRAO = DIR_CAMINHO_B / "dados_etapa5_v8"
+CONFIG_PADRAO = DIR_CAMINHO_B / "config_cb_v8.json"
 
-DADOS_POR_VERSAO = {
-    "v4": DIR_CAMINHO_B / "dados_etapa5_v4",
-    "v5": DIR_CAMINHO_B / "dados_etapa5_v5",
-    "v5_1": DIR_CAMINHO_B / "dados_etapa5_v5_1",
-    "v6": DIR_CAMINHO_B / "dados_etapa5_v6",
-    "v7": DIR_CAMINHO_B / "dados_etapa5_v7",
-    "v8": DIR_CAMINHO_B / "dados_etapa5_v8",
-}
-CONFIG_POR_VERSAO = {
-    "v4": DIR_CAMINHO_B / "config_cb_v4.json",
-    "v5": DIR_CAMINHO_B / "config_cb_v5.json",
-    "v5_1": DIR_CAMINHO_B / "config_cb_v5_1.json",
-    "v6": DIR_CAMINHO_B / "config_cb_v6.json",
-    "v7": DIR_CAMINHO_B / "config_cb_v7.json",
-    "v8": DIR_CAMINHO_B / "config_cb_v8.json",
-}
-PRESETS_V5 = ("a1", "a2", "a3")
+DADOS_POR_VERSAO = {"v8": DADOS_PADRAO}
+CONFIG_POR_VERSAO = {"v8": CONFIG_PADRAO}
 ARQUIVOS_CEGOS_PROIBIDOS = (
     "reconciled.jsonl",
     "reserva_confirmatoria.jsonl",
@@ -55,14 +40,8 @@ def _adicionar_arvore(zf: zipfile.ZipFile, origem: Path, prefixo_zip: str) -> No
         zf.write(arquivo, f"{prefixo_zip}/{rel}")
 
 
-def resolver_config_preset(versao: str | None, preset: str | None) -> Path:
-    """Resolve o arquivo de configuração para a combinação (versao, preset)."""
-    if preset is not None:
-        if preset not in PRESETS_V5:
-            raise ValueError(f"Preset inválido: {preset!r} (esperado: {PRESETS_V5})")
-        if versao is not None and versao != "v5":
-            raise ValueError("Presets a1/a2/a3 são suportados apenas com --versao v5")
-        return DIR_CAMINHO_B / f"config_cb_v5_{preset}.json"
+def resolver_config_versao(versao: str | None = None) -> Path:
+    """Resolve o arquivo de configuração para a versão (padrão v8)."""
     if versao is not None:
         if versao not in CONFIG_POR_VERSAO:
             raise ValueError(f"Versão inválida: {versao!r}")
@@ -78,15 +57,12 @@ def empacotar_braco(
     config_path: Path = CONFIG_PADRAO,
     raiz: Path = RAIZ,
     versao: str | None = None,
-    preset: str | None = None,
 ) -> dict[str, object]:
-    """Gera e valida offline o zip de um braço (`controle` ou `candidata`), suportando v4/v5 e presets a1/a2/a3."""
+    """Gera e valida offline o zip de um braço (`controle` ou `candidata`)."""
     if braco not in ("controle", "candidata"):
         raise ValueError(f"Braço inválido: {braco!r}")
     if versao is not None and versao not in DADOS_POR_VERSAO:
         raise ValueError(f"Versão inválida: {versao!r}")
-    if preset is not None and preset not in PRESETS_V5:
-        raise ValueError(f"Preset inválido: {preset!r}")
 
     treino_nome = "treino_controle.jsonl" if braco == "controle" else "treino_caminho_b.jsonl"
     manifesto_treino_src = (
@@ -107,18 +83,7 @@ def empacotar_braco(
     if not config_path.is_file():
         raise FileNotFoundError(f"Configuração ausente: {config_path}")
 
-    if versao == "v8":
-        subpasta_dados = "dados_etapa5_v8"
-    elif versao == "v7":
-        subpasta_dados = "dados_etapa5_v7"
-    elif versao == "v6":
-        subpasta_dados = "dados_etapa5_v6"
-    elif versao == "v5_1":
-        subpasta_dados = "dados_etapa5_v5_1"
-    elif versao == "v5":
-        subpasta_dados = "dados_etapa5_v5"
-    else:
-        subpasta_dados = "dados_etapa5"
+    subpasta_dados = "dados_etapa5_v8"
     prefixo_dados = f"experiments/nlu_caminho_b/{subpasta_dados}"
 
     destino_zip.parent.mkdir(parents=True, exist_ok=True)
@@ -138,8 +103,6 @@ def empacotar_braco(
             if arq_py.is_file():
                 zf.write(arq_py, f"experiments/nlu_caminho_b/{py}")
         zf.write(config_path, "config_cb.json")
-        if preset is not None:
-            zf.write(config_path, f"experiments/nlu_caminho_b/config_cb_v5_{preset}.json")
         for nome in arquivos_dados:
             zf.write(dados_dir / nome, f"{prefixo_dados}/{nome}")
         datas_ref = dados_dir / "datas_referencia_por_id.json"
@@ -190,7 +153,6 @@ def empacotar_braco(
     return {
         "braco": braco,
         "versao": versao,
-        "preset": preset,
         "dados_subpasta": subpasta_dados,
         "zip": str(destino_zip),
         "bytes": destino_zip.stat().st_size,
@@ -201,47 +163,25 @@ def empacotar_braco(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--saida-dir", type=Path, default=Path("/tmp"))
-    parser.add_argument("--versao", choices=("v4", "v5", "v5_1", "v6", "v7", "v8"), default=None)
-    parser.add_argument("--preset", choices=("a1", "a2", "a3", "todos"), default=None)
+    parser.add_argument("--versao", choices=("v8",), default="v8")
     parser.add_argument("--braco", choices=("controle", "candidata", "ambos"), default=None)
     parser.add_argument("--dados-dir", type=Path, default=None)
     parser.add_argument("--config", type=Path, default=None)
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
-    dados_dir = args.dados_dir or (DADOS_POR_VERSAO[args.versao] if args.versao else DADOS_PADRAO)
-    resultados: list[dict[str, object]] = []
-
-    if args.preset is not None:
-        versao_ef = args.versao or "v5"
-        presets = PRESETS_V5 if args.preset == "todos" else (args.preset,)
-        braco_ef = args.braco if args.braco in ("controle", "candidata") else "candidata"
-        for preset in presets:
-            cfg_path = args.config or resolver_config_preset(versao_ef, preset)
-            resultados.append(
-                empacotar_braco(
-                    braco_ef,
-                    args.saida_dir / f"pacote_{versao_ef}_{preset}.zip",
-                    dados_dir=dados_dir,
-                    config_path=cfg_path,
-                    versao=versao_ef,
-                    preset=preset,
-                )
-            )
-    else:
-        cfg_path = args.config or resolver_config_preset(args.versao, None)
-        bracos = ("controle", "candidata") if args.braco in (None, "ambos") else (args.braco,)
-        sufixo_v = f"_{args.versao}" if args.versao else ""
-        for braco in bracos:
-            resultados.append(
-                empacotar_braco(
-                    braco,
-                    args.saida_dir / f"pacote_cb_etapa5{sufixo_v}_{braco}.zip",
-                    dados_dir=dados_dir,
-                    config_path=cfg_path,
-                    versao=args.versao,
-                )
-            )
-
+    dados_dir = args.dados_dir or DADOS_POR_VERSAO[args.versao]
+    cfg_path = args.config or resolver_config_versao(args.versao)
+    bracos = ("controle", "candidata") if args.braco in (None, "ambos") else (args.braco,)
+    resultados = [
+        empacotar_braco(
+            braco,
+            args.saida_dir / f"pacote_cb_etapa5_{args.versao}_{braco}.zip",
+            dados_dir=dados_dir,
+            config_path=cfg_path,
+            versao=args.versao,
+        )
+        for braco in bracos
+    ]
     print(json.dumps(resultados, ensure_ascii=False, indent=2))
     return 0
 

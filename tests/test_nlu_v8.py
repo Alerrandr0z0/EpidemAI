@@ -9,7 +9,70 @@ from epidemai.nlu.decodificacao_nlu import calcular_distancia_mahalanobis
 from epidemai.nlu.modelo_nlu import ModeloNLU
 from experiments.dataset_analitico.ciclo_nlu import _ajustar_mahalanobis_ood
 from experiments.dataset_analitico.treinar_nlu_cli import validar_config
-from tests.test_nlu_v7 import _EncV7
+from test_tokens_nlu import TokenizerFalso
+
+
+class _EncV7(torch.nn.Module):
+    def __init__(self, dimensao: int = 8) -> None:
+        super().__init__()
+        self.embedding = torch.nn.Embedding(4096, dimensao)
+        self.proj = torch.nn.Linear(dimensao, dimensao)
+        self.config = type("_Cfg", (), {"hidden_size": dimensao})()
+
+    def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor):
+        h = self.proj(self.embedding(input_ids))
+        return (h * attention_mask.unsqueeze(-1),)
+
+
+def _criar_bert_micro(destino) -> None:
+    from tokenizers import Tokenizer
+    from tokenizers.models import WordLevel
+    from tokenizers.pre_tokenizers import Whitespace
+    from tokenizers.processors import TemplateProcessing
+    from transformers import BertConfig, BertModel, PreTrainedTokenizerFast
+
+    vocab = {
+        "[PAD]": 0, "[UNK]": 1, "[CLS]": 2, "[SEP]": 3, "[MASK]": 4,
+        "quantos": 5, "casos": 6, "em": 7, "srag": 8, "sp": 9,
+        "defina": 10, "gripe": 11, "qual": 12, "receita": 13,
+        "futuro": 14, "xyz": 15, "obitos": 16, "hoje": 17,
+    }
+    tok = Tokenizer(WordLevel(vocab=vocab, unk_token="[UNK]"))
+    tok.pre_tokenizer = Whitespace()
+    tok.post_processor = TemplateProcessing(
+        single="[CLS] $A [SEP]",
+        pair="[CLS] $A [SEP] $B:1 [SEP]:1",
+        special_tokens=[("[CLS]", vocab["[CLS]"]), ("[SEP]", vocab["[SEP]"])],
+    )
+    fast_tok = PreTrainedTokenizerFast(
+        tokenizer_object=tok,
+        unk_token="[UNK]", pad_token="[PAD]", cls_token="[CLS]", sep_token="[SEP]", mask_token="[MASK]",
+    )
+    cfg = BertConfig(
+        vocab_size=len(vocab), hidden_size=16, num_hidden_layers=1,
+        num_attention_heads=2, intermediate_size=32, max_position_embeddings=64,
+    )
+    destino.mkdir(parents=True, exist_ok=True)
+    BertModel(cfg).save_pretrained(destino)
+    fast_tok.save_pretrained(destino)
+
+
+def _exemplo_smoke(uid: str, pergunta: str, decisao: str, familia_id: str) -> dict:
+    return {
+        "id": uid,
+        "versao": "2.0.0",
+        "familia_id": familia_id,
+        "entrada": {"pergunta": pergunta, "historico": []},
+        "componentes": [
+            {
+                "id": "c1",
+                "trecho": {"fonte": "pergunta", "inicio": 0, "fim": len(pergunta), "texto": pergunta},
+                "decisao": decisao,
+                "depende_de": [],
+            }
+        ],
+        "esclarecimento": None,
+    }
 
 
 def test_modelo_nlu_p_gap_dropout_validacao_e_comportamento() -> None:
@@ -42,7 +105,6 @@ def test_modelo_nlu_p_gap_dropout_validacao_e_comportamento() -> None:
 def test_ajustar_mahalanobis_l2_nativo() -> None:
     from epidemai.nlu.contrato_nlu_unificado import AnotacaoNLU, ComponenteNLU, EntradaNLU, Trecho
     from epidemai.nlu.tokens_nlu import preparar_entrada
-    from tests.test_nlu_v5_1 import TokenizerFalso
 
     tok = TokenizerFalso()
     exemplos = []
@@ -86,7 +148,7 @@ def test_validar_config_v8_novas_chaves() -> None:
     from pathlib import Path
 
     cfg_base = json.loads(
-        (Path(__file__).resolve().parents[1] / "experiments" / "nlu_caminho_b" / "config_cb_v7.json").read_text(
+        (Path(__file__).resolve().parents[1] / "experiments" / "nlu_caminho_b" / "config_cb_v8.json").read_text(
             encoding="utf-8"
         )
     )
@@ -119,7 +181,6 @@ def test_pipeline_e2e_v8_micro_bert_empacotamento(tmp_path) -> None:
     from experiments.nlu_caminho_b.avaliar_ood_v5 import avaliar_ood_v5
     from experiments.nlu_caminho_b.empacotar_etapa5 import empacotar_braco
     from experiments.nlu_caminho_b.run_etapa5_colab import _caminhos_braco, _exportar_fp16, _resolver_dados_dir
-    from tests.test_nlu_v5_1 import _criar_bert_micro, _exemplo_smoke
 
     raiz = Path(__file__).resolve().parents[1]
     cfg_real = json.loads((raiz / "experiments" / "nlu_caminho_b" / "config_cb_v8.json").read_text(encoding="utf-8"))

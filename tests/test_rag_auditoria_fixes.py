@@ -5,8 +5,6 @@ import os
 import sqlite3
 import subprocess
 import sys
-import threading
-import time
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,7 +18,6 @@ from epidemai.rag.deepsearch import (
 )
 from epidemai.rag.recuperacao.lexical import BM25Lexical
 from epidemai.rag.recuperacao.openvino_embedder import OpenVinoEmbedder
-from epidemai.rag.recuperacao.openvino_reranker import OpenVinoReranker
 
 
 def test_retriever_zero_torch_nao_importa_torch_no_init(tmp_path: Path) -> None:
@@ -57,7 +54,7 @@ from pathlib import Path
 from epidemai.core.config import Settings
 from epidemai.rag.recuperacao.retriever import Retriever
 
-cfg = Settings(index_db=Path({str(db_path)!r}), rerank_engine="openvino")
+cfg = Settings(index_db=Path({str(db_path)!r}))
 r = Retriever(cfg, carregar_modelo=False)
 r.fechar()
 assert "torch" not in sys.modules, "torch foi importado no __init__ do Retriever"
@@ -117,50 +114,6 @@ def test_openvino_embedder_pad_dinamico_e_manifesto_invalida_cache(tmp_path: Pat
     emb._manifesto_cache = None
     m2 = emb.metadados_manifesto()
     assert m2["embedding_revision"] != m1["embedding_revision"]
-
-
-def test_openvino_reranker_carregar_thread_safe(tmp_path: Path, monkeypatch) -> None:
-    (tmp_path / "openvino_model_int8.xml").write_text("<net/>", encoding="utf-8")
-    compilacoes = 0
-
-    class _CoreFake:
-        def read_model(self, xml_path):
-            return object()
-
-        def compile_model(self, model, device, props=None):
-            nonlocal compilacoes
-            time.sleep(0.05)
-            compilacoes += 1
-            return SimpleNamespace(inputs=[])
-
-    monkeypatch.setitem(sys.modules, "openvino", SimpleNamespace(Core=_CoreFake))
-    monkeypatch.setattr(
-        "epidemai.core.openvino_runtime.obter_core_openvino",
-        lambda: _CoreFake(),
-    )
-    monkeypatch.setattr(
-        "epidemai.core.openvino_runtime.liberar_memoria_arena",
-        lambda: None,
-    )
-    monkeypatch.setattr(
-        "transformers.AutoTokenizer.from_pretrained",
-        lambda *a, **kw: object(),
-    )
-
-    reranker = OpenVinoReranker(tmp_path)
-    barreira = threading.Barrier(2)
-
-    def _worker():
-        barreira.wait()
-        reranker.carregar()
-
-    t1 = threading.Thread(target=_worker)
-    t2 = threading.Thread(target=_worker)
-    t1.start()
-    t2.start()
-    t1.join()
-    t2.join()
-    assert compilacoes == 1
 
 
 def test_bm25_buscar_k_nao_positivo_e_corpus_vazio() -> None:
@@ -276,59 +229,6 @@ def test_paginas_offset_direto_usa_impresso_do_sumario_sem_global() -> None:
     assert offset == 13
 
 
-def test_rerank_score_propagado_e_limiar_minimo_abstem(tmp_path: Path, monkeypatch) -> None:
-    import numpy as np
-    from epidemai.core.config import Settings
-    from epidemai.rag.contrato_indice import (
-        IndexIdentity,
-        calcular_corpus_hash,
-        gravar_identidade,
-        montar_contexto,
-    )
-    from epidemai.rag.recuperacao.retriever import Retriever
-
-    db_path = tmp_path / "idx.db"
-    db = sqlite3.connect(db_path)
-    db.execute(
-        "CREATE TABLE chunks (id INTEGER PRIMARY KEY, guide TEXT, capitulo TEXT, "
-        "secao TEXT, titulo TEXT, contexto TEXT, corpo TEXT, janela INTEGER, "
-        "n_palavras INTEGER, texto TEXT, pagina INTEGER)"
-    )
-    ctx = montar_contexto("guia-teste", ["Dengue", "DIAGNÓSTICO"], {})
-    texto = ctx + "\n\nDengue é uma arbovirose."
-    db.execute(
-        "INSERT INTO chunks VALUES (1,?,?,?,?,?,?,?,?,?,?)",
-        ("guia-teste", "Dengue", "1", "DIAGNÓSTICO", ctx, "Dengue é uma arbovirose.", 0, 10, texto, 1),
-    )
-    gravar_identidade(
-        db,
-        IndexIdentity(1, 1, "2026-11-02T00:00:00Z", calcular_corpus_hash([(1, texto)]), 1, None, None, None),
-    )
-    db.commit()
-    db.close()
-
-    cfg = Settings(
-        index_db=db_path,
-        rerank_enabled=True,
-        rerank_engine="openvino",
-        rerank_limiar_minimo=0.5,
-    )
-    r = Retriever(cfg, carregar_modelo=False)
-    r._V = np.ones((1, 4), dtype=np.float32)
-    r._ids = [1]
-    monkeypatch.setattr(r, "buscar_denso", lambda p, k: [1])
-    monkeypatch.setattr(r, "buscar_bm25", lambda p, k: [1])
-    monkeypatch.setattr(r, "_rerank_com_scores", lambda p, c, k: ([1], {1: -2.0}))
-    assert r.buscar("pergunta fora de escopo") == []
-
-    monkeypatch.setattr(r, "_rerank_com_scores", lambda p, c, k: ([1], {1: 1.5}))
-    hits = r.buscar("dengue")
-    assert len(hits) == 1
-    assert hits[0].rerank_score == 1.5
-    assert hits[0].como_dict()["rerank_score"] == 1.5
-    r.fechar()
-
-
 def test_build_context_max_blocos_limita_blocos_e_pula_residual() -> None:
     from epidemai.rag.geracao.contexto import build_context
     from epidemai.rag.recuperacao.retriever import SearchHit
@@ -352,11 +252,10 @@ def test_recusa_aceita_markdown_e_preambulos_de_modelos_pequenos() -> None:
 
 def test_config_e_pipeline_sub1b_parametrizacao() -> None:
     from epidemai.core.config import Settings
-    from epidemai.rag.geracao.contexto import INSTRUCOES_CONCISA
+    from epidemai.rag.geracao.contexto import INSTRUCOES
     from epidemai.rag.pipeline import RagPipeline
 
     cfg = Settings(
-        llm_prompt_conciso=True,
         contexto_max_blocos=3,
         llm_temperature=0.0,
         llm_top_k=20,
@@ -369,7 +268,7 @@ def test_config_e_pipeline_sub1b_parametrizacao() -> None:
     )
     p = RagPipeline.__new__(RagPipeline)
     p.cfg = cfg
-    assert p._instrucoes("o que é dengue?") == INSTRUCOES_CONCISA
+    assert p._instrucoes("o que é dengue?") == INSTRUCOES
     assert cfg.llm_repeat_penalty == 1.0
     assert cfg.llm_presence_penalty == 1.5
     assert cfg.llm_enable_thinking is False

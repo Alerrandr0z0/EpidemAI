@@ -1,16 +1,15 @@
-"""Utilitário reproduzível de quantização e calibração PT-BR para OpenVINO INT8."""
+"""Utilitários de integridade e exportação OpenVINO INT8 para o embedder."""
 from __future__ import annotations
 
 import argparse
 import hashlib
-from importlib import metadata
 import json
 import logging
-from pathlib import Path
 import sqlite3
-import shutil
 import sys
 import tempfile
+from importlib import metadata
+from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -34,13 +33,7 @@ _sha256 = sha256_arquivo
 
 
 def _snapshot_sha256(db_path: Path) -> str:
-    """Hash de um snapshot consistente do SQLite, incluindo o WAL.
-
-    O arquivo `.db` sozinho não contém transações ainda no WAL; hashear só
-    ele descreveria um corpus diferente do que a calibração leu. A API
-    `backup` copia o estado visível ao leitor, WAL incluso, sem alterar o
-    banco de origem.
-    """
+    """Hash de um snapshot consistente do SQLite, incluindo o WAL."""
     with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as arquivo:
         destino = Path(arquivo.name)
     try:
@@ -56,20 +49,33 @@ def _snapshot_sha256(db_path: Path) -> str:
         destino.unlink(missing_ok=True)
 
 
-def metadados_exportacao(db_path: Path, gabarito_path: Path, output_dir: Path,
-                         modelo_id: str, revisao: str | None,
-                         amostras: int,
-                         pares: list[tuple[str, str]] | None = None) -> dict:
-    """Identifica entradas e artefatos, sem atribuir uma revisão desconhecida."""
+def metadados_exportacao(
+    db_path: Path,
+    gabarito_path: Path,
+    output_dir: Path,
+    modelo_id: str,
+    revisao: str | None,
+    amostras: int = 0,
+    pares: list[tuple[str, str]] | None = None,
+) -> dict:
+    """Identifica entradas e artefatos da exportação OpenVINO INT8."""
     versoes = {}
     for pacote in ("nncf", "openvino", "optimum-intel", "transformers", "torch"):
         try:
             versoes[pacote] = metadata.version(pacote)
         except metadata.PackageNotFoundError:
             versoes[pacote] = None
-    arquivos = ("openvino_model_int8.xml", "openvino_model_int8.bin",
-                "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
-                "sentencepiece.bpe.model", "config.json")
+    arquivos = (
+        "openvino_model_int8.xml",
+        "openvino_model_int8.bin",
+        "bekko_int8.xml",
+        "bekko_int8.bin",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "sentencepiece.bpe.model",
+        "config.json",
+    )
     exclusoes: set[int] = set()
     try:
         casos = json.loads(gabarito_path.read_text(encoding="utf-8"))
@@ -82,8 +88,11 @@ def metadados_exportacao(db_path: Path, gabarito_path: Path, output_dir: Path,
     if pares:
         tamanhos = sorted(len(texto) for _, texto in pares)
         n = len(tamanhos)
-        mediana = (tamanhos[n // 2] if n % 2 != 0
-                   else (tamanhos[n // 2 - 1] + tamanhos[n // 2]) / 2.0)
+        mediana = (
+            tamanhos[n // 2]
+            if n % 2 != 0
+            else (tamanhos[n // 2 - 1] + tamanhos[n // 2]) / 2.0
+        )
         stats = {
             "min_chars": tamanhos[0],
             "max_chars": tamanhos[-1],
@@ -91,7 +100,9 @@ def metadados_exportacao(db_path: Path, gabarito_path: Path, output_dir: Path,
         }
 
     return {
-        "schema_version": 1, "variant": "openvino-int8", "model": modelo_id,
+        "schema_version": 1,
+        "variant": "openvino-int8",
+        "model": modelo_id,
         "model_revision": revisao,
         "corpus_sha256": _snapshot_sha256(db_path),
         "corpus_snapshot": "sqlite-backup",
@@ -99,126 +110,160 @@ def metadados_exportacao(db_path: Path, gabarito_path: Path, output_dir: Path,
         "gold_exclusions": sorted(exclusoes),
         "calibration_samples": amostras,
         "calibration_stats": stats,
-        "dependencies": versoes, "python": sys.version.split()[0],
-        "artefatos_sha256": {nome: sha256_arquivo(output_dir / nome) for nome in arquivos
-                              if (output_dir / nome).is_file()},
+        "dependencies": versoes,
+        "python": sys.version.split()[0],
+        "artefatos_sha256": {
+            nome: sha256_arquivo(output_dir / nome)
+            for nome in arquivos
+            if (output_dir / nome).is_file()
+        },
     }
 
 
-def gerar_pares_calibracao(
-    db_path: Path, gabarito_path: Path, num_amostras: int = 128
-) -> list[tuple[str, str]]:
-    """Gera pares representativos (pergunta, trecho) em português do domínio,
-    excluindo estritamente os chunks ouro de avaliação para evitar vazamento."""
-    gold_chunks: set[int] = set()
-    casos = json.loads(gabarito_path.read_text(encoding="utf-8"))
-    for c in casos:
-        gold_chunks.update(c.get("gabarito", []))
+def exportar_embedder_openvino(
+    modelo_id: str,
+    destino: Path | str,
+    *,
+    max_length: int = 768,
+    trim_vocab: bool = False,
+    quantizar_int8: bool = False,
+    vocab_alvo: int | None = None,
+    frequencias: dict[int, int] | None = None,
+) -> Path:
+    """Exporta um encoder HuggingFace com mean pooling + L2 para OpenVINO FP16/INT8."""
+    import openvino as ov
+    import torch
+    from transformers import AutoModel, AutoTokenizer
 
-    con = sqlite3.connect(f"file:{db_path.resolve()}?mode=ro", uri=True)
-    cur = con.cursor()
-    placeholders = ",".join("?" * len(gold_chunks)) if gold_chunks else "0"
-    query = (
-        f"SELECT id, capitulo, secao, texto FROM chunks WHERE id NOT IN ({placeholders}) "
-        "AND length(texto) > 100 ORDER BY id"
-    )
-    rows = cur.execute(query, list(gold_chunks)).fetchall()
-    con.close()
+    out_dir = Path(destino)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    xml_path = out_dir / "bekko_fp16.xml"
 
-    if not rows:
-        raise ValueError("nenhum chunk disponível para calibração")
+    tok = AutoTokenizer.from_pretrained(modelo_id, local_files_only=True)
+    tok.save_pretrained(str(out_dir))
+    modelo = AutoModel.from_pretrained(modelo_id, local_files_only=True)
+    modelo.eval()
 
-    n = min(num_amostras, len(rows))
-    step = len(rows) // n
-    sampled = [rows[i * step] for i in range(n)]
+    info_trim: dict | None = None
+    if trim_vocab:
+        from epidemai.core.vocab_trim import podar_tokenizer_bpe_json
 
-    templates = [
-        "Quais são as diretrizes para {tema}?",
-        "Como se define caso e conduta em {tema}?",
-        "Quais os critérios de vigilância para {tema}?",
-        "Qual o tratamento e manejo de {tema}?",
-    ]
+        tj_orig = json.loads(tok._tokenizer.to_str())
+        res = podar_tokenizer_bpe_json(
+            tj_orig, vocab_alvo=vocab_alvo, frequencias=frequencias
+        )
+        (out_dir / "tokenizer.json").write_text(
+            json.dumps(res.tokenizer_json, ensure_ascii=False), encoding="utf-8"
+        )
+        orig_emb = (
+            modelo.get_input_embeddings()
+            if hasattr(modelo, "get_input_embeddings")
+            else modelo.embeddings.tok_embeddings
+        )
+        orig_w = orig_emb.weight.detach()
+        novo_emb = torch.nn.Embedding(
+            res.vocab_podado,
+            orig_w.shape[1],
+            padding_idx=getattr(orig_emb, "padding_idx", None),
+        )
+        with torch.no_grad():
+            novo_emb.weight.copy_(orig_w[list(res.kept_old_ids)])
+        if hasattr(modelo, "set_input_embeddings"):
+            modelo.set_input_embeddings(novo_emb)
+        else:
+            modelo.embeddings.tok_embeddings = novo_emb
+        info_trim = {
+            "modelo_id": modelo_id,
+            "vocab_original": res.vocab_original,
+            "vocab_podado": res.vocab_podado,
+            "taxa_poda_pct": round(100.0 * (1.0 - res.vocab_podado / res.vocab_original), 2),
+        }
 
-    pairs: list[tuple[str, str]] = []
-    for i, (_, cap, sec, texto) in enumerate(sampled):
-        tema = sec if sec and len(sec) < 50 else (cap if cap and len(cap) < 50 else "vigilância em saúde")
-        pergunta = templates[i % len(templates)].format(tema=str(tema).lower())
-        pairs.append((pergunta, texto))
+    class _Pooler(torch.nn.Module):
+        def __init__(self, enc) -> None:
+            super().__init__()
+            self.enc = enc
 
-    return pairs
+        def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+            h = self.enc(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
+            mask = attention_mask.unsqueeze(-1).to(h.dtype)
+            pooled = (h * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1e-9)
+            return torch.nn.functional.normalize(pooled, p=2, dim=-1)
+
+    _ = max_length
+    dummy_ids = torch.ones((1, 32), dtype=torch.long)
+    dummy_mask = torch.ones((1, 32), dtype=torch.long)
+    ov_model = ov.convert_model(_Pooler(modelo), example_input=(dummy_ids, dummy_mask))
+    ov.save_model(ov_model, str(xml_path), compress_to_fp16=True)
+
+    if quantizar_int8:
+        from ...core.openvino_runtime import comprimir_pesos_openvino_int8
+
+        xml_int8 = out_dir / "bekko_int8.xml"
+        comprimir_pesos_openvino_int8(xml_path, xml_int8)
+        xml_path = xml_int8
+
+    if info_trim is not None:
+        bin_path = xml_path.with_suffix(".bin")
+        info_trim["quantizado_int8"] = bool(quantizar_int8)
+        info_trim["bin_bytes"] = bin_path.stat().st_size
+        info_trim["bin_sha256"] = sha256_arquivo(bin_path)
+        (out_dir / "manifesto_trim.json").write_text(
+            json.dumps(info_trim, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    return xml_path
 
 
-def exportar_openvino_int8(
+def exportar_embedder_int8(
     db_path: Path,
     gabarito_path: Path,
     output_dir: Path,
-    modelo_id: str = "unicamp-dl/mMiniLM-L6-v2-pt-v2",
-    num_amostras: int = 128,
+    modelo_id: str = "hotchpotch/bekko-embedding-v1-a25m",
+    max_length: int = 1024,
+    trim_vocab: bool = False,
 ) -> Path:
-    """Executa a exportação do modelo com calibração estática NNCF em PT-BR."""
+    """Exporta o encoder de embeddings (Colibri/Bekko) para OpenVINO INT8."""
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError(f"diretório de exportação não está vazio: {output_dir}")
-    import nncf
-    from optimum.intel.openvino import OVModelForSequenceClassification, OVQuantizer
-    from transformers import AutoTokenizer
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    pares = gerar_pares_calibracao(db_path, gabarito_path, num_amostras=num_amostras)
-    tokenizer = AutoTokenizer.from_pretrained(modelo_id)
-
-    def transform_fn(item: tuple[str, str]):
-        tokens = tokenizer(
-            item[0],
-            item[1],
-            padding="max_length",
-            max_length=512,
-            truncation=True,
-            return_tensors="np",
-        )
-        return {k: v for k, v in tokens.items()}
-
-    nncf_dataset = nncf.Dataset(pares, transform_fn)
-    log.info("exportando modelo OpenVINO %s para %s", modelo_id, output_dir)
-    ov_model = OVModelForSequenceClassification.from_pretrained(modelo_id, export=True)
-    quantizer = OVQuantizer.from_pretrained(ov_model)
-
-    quantizer.quantize(calibration_dataset=nncf_dataset, save_directory=str(output_dir))
-    tokenizer.save_pretrained(str(output_dir))
-
-    # Garante padrão openvino_model_int8.xml / .bin
-    xml_default = output_dir / "openvino_model.xml"
-    bin_default = output_dir / "openvino_model.bin"
-    xml_int8 = output_dir / "openvino_model_int8.xml"
-    bin_int8 = output_dir / "openvino_model_int8.bin"
-
-    if xml_default.is_file() and not xml_int8.is_file():
-        shutil.copy(xml_default, xml_int8)
-    if bin_default.is_file() and not bin_int8.is_file():
-        shutil.copy(bin_default, bin_int8)
-
-    revisao = getattr(getattr(ov_model, "config", None), "_commit_hash", None)
-    if revisao is None:
-        revisao = getattr(tokenizer, "init_kwargs", {}).get("_commit_hash")
-    meta = metadados_exportacao(db_path, gabarito_path, output_dir, modelo_id,
-                                revisao, len(pares), pares=pares)
+    log.info("exportando embedder OpenVINO INT8 %s para %s", modelo_id, output_dir)
+    exportar_embedder_openvino(
+        modelo_id,
+        output_dir,
+        max_length=max_length,
+        trim_vocab=trim_vocab,
+        quantizar_int8=True,
+    )
+    meta = metadados_exportacao(db_path, gabarito_path, output_dir, modelo_id, None, 0)
     (output_dir / "benchmark-metadata.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    log.info("modelo quantizado OpenVINO INT8 salvo com sucesso em %s", output_dir)
+    log.info("embedder OpenVINO INT8 salvo com sucesso em %s", output_dir)
     return output_dir
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Exporta modelo Cross-Encoder para OpenVINO INT8 com calibração PT-BR.")
+    parser = argparse.ArgumentParser(
+        description="Exporta o modelo de embeddings para OpenVINO INT8."
+    )
     parser.add_argument("--db", type=Path, default=Path("data/epidemai.db"))
     parser.add_argument("--gabarito", type=Path, default=Path("data/perguntas_dominio_v2.json"))
-    parser.add_argument("--output", type=Path, default=Path("data/models/unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8"))
-    parser.add_argument("--model", type=str, default="unicamp-dl/mMiniLM-L6-v2-pt-v2")
-    parser.add_argument("--samples", type=int, default=128)
+    parser.add_argument("--output", type=Path, default=Path("data/models/colibri-32k-ov-int8"))
+    parser.add_argument("--model", type=str, default="hotchpotch/bekko-embedding-v1-a25m")
+    parser.add_argument("--max-length", type=int, default=1024)
+    parser.add_argument("--trim-vocab", action="store_true")
     args = parser.parse_args()
 
-    exportar_openvino_int8(args.db, args.gabarito, args.output, args.model, args.samples)
+    exportar_embedder_int8(
+        args.db,
+        args.gabarito,
+        args.output,
+        modelo_id=args.model,
+        max_length=args.max_length,
+        trim_vocab=args.trim_vocab,
+    )
 
 
 if __name__ == "__main__":

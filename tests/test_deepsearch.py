@@ -205,11 +205,7 @@ def test_empacotar_nunca_devolve_bloco_zero_com_chunk_frase(monkeypatch):
     monkeypatch.setattr(ds, "coletar_fontes",
                         lambda r, **kw: _pagina(r.url, r.titulo, "", fatias=_fatiar_web(linha_unica)))
 
-    # BM25 real e CE trocado por "1º do pool": oque se usa do determinístico
-    # é a FATIA (chunks por frase) + empacotar — não o ranking.
-    monkeypatch.setattr(srv.reranker, "rerank",
-                        lambda pergunta, pool, textos, paginas=None,
-                        bonus_autoridade=0.0: (pool[:1], [1.0]))
+    # BM25 real determina a ordem do pool por fatia de frase.
     fim = list(srv.pesquisar_stream("o que diferencia o clade Ib do mpox?"))[-1]
     assert fim["selo"] == "WEB"
     assert fim["fontes"], "blocos=0 era o bug §83.1"
@@ -347,9 +343,6 @@ def _servico(monkeypatch, url="https://www.gov.br/x", titulo="Gov",
         [ds.ResultadoWeb(url=url, titulo=titulo)], 0.05))
     monkeypatch.setattr(ds, "coletar_fontes",
                         lambda r, **kw: _pagina(r.url, r.titulo, chunk))
-    monkeypatch.setattr(srv.reranker, "rerank",
-                        lambda pergunta, pool, textos, paginas=None,
-                        bonus_autoridade=0.0: ([0], [1.0]))
     return srv
 
 

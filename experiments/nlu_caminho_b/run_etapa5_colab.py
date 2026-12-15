@@ -296,44 +296,10 @@ def _caminhos_braco(
 
 def _resolver_dados_dir(trab_dir: Path, versao: str | None = None) -> Path:
     base_cb = trab_dir / "experiments" / "nlu_caminho_b"
-    if versao == "v8":
-        cand_v8 = base_cb / "dados_etapa5_v8"
-        if cand_v8.is_dir():
-            return cand_v8
-    if versao == "v7":
-        cand_v7 = base_cb / "dados_etapa5_v7"
-        if cand_v7.is_dir():
-            return cand_v7
-    if versao == "v6":
-        cand_v6 = base_cb / "dados_etapa5_v6"
-        if cand_v6.is_dir():
-            return cand_v6
-    if versao == "v5_1":
-        cand_v5_1 = base_cb / "dados_etapa5_v5_1"
-        if cand_v5_1.is_dir():
-            return cand_v5_1
-    if versao == "v5":
-        cand_v5 = base_cb / "dados_etapa5_v5"
-        if cand_v5.is_dir():
-            return cand_v5
-    cand_v8_auto = base_cb / "dados_etapa5_v8"
-    cand_v7_auto = base_cb / "dados_etapa5_v7"
-    cand_v6_auto = base_cb / "dados_etapa5_v6"
-    cand_v5_1_auto = base_cb / "dados_etapa5_v5_1"
-    cand_v5_auto = base_cb / "dados_etapa5_v5"
-    cand_padrao = base_cb / "dados_etapa5"
-    if versao is None and not cand_padrao.is_dir():
-        if cand_v8_auto.is_dir():
-            return cand_v8_auto
-        if cand_v7_auto.is_dir():
-            return cand_v7_auto
-        if cand_v6_auto.is_dir():
-            return cand_v6_auto
-        if cand_v5_1_auto.is_dir():
-            return cand_v5_1_auto
-        if cand_v5_auto.is_dir():
-            return cand_v5_auto
-    return cand_padrao
+    cand_v8 = base_cb / "dados_etapa5_v8"
+    if versao == "v8" or (versao is None and cand_v8.is_dir()):
+        return cand_v8
+    return base_cb / "dados_etapa5"
 
 
 def _executar_com_espelhamento(

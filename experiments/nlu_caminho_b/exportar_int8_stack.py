@@ -100,17 +100,6 @@ def exportar_norberto_int8(
     save_file(heads_only, str(heads_path))
     heads_sha = _sha256_arquivo(heads_path)
 
-    knn_bank_raw = raw.get("knn_bank")
-    knn_bank_meta: dict[str, Any] = {}
-    if knn_bank_raw is not None:
-        bank_t = torch.as_tensor(knn_bank_raw).contiguous()
-        knn_path = destino / "knn_bank.safetensors"
-        save_file({"knn_bank": bank_t}, str(knn_path))
-        knn_bank_meta = {
-            "knn_bank_arquivo": "knn_bank.safetensors",
-            "knn_bank_sha256": _sha256_arquivo(knn_path),
-        }
-
     mah_raw = raw.get("mahalanobis_ood")
     mah_meta: dict[str, Any] = {}
     if isinstance(mah_raw, dict) and "medias" in mah_raw and "precisao" in mah_raw:
@@ -155,7 +144,6 @@ def exportar_norberto_int8(
         "limiares": raw.get("limiares"),
         "politica_seletiva": raw.get("politica_seletiva"),
         "energia_p95_cal": raw.get("energia_p95_cal"),
-        **knn_bank_meta,
         **mah_meta,
     }
     (destino / "norberto_meta.json").write_text(

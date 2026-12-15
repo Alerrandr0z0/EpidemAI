@@ -1,4 +1,4 @@
-"""Serviço offline: saída NLU não constitui autorização para executar SQL."""
+"""Serviço offline NLU v8: OpenVINO NumPy em produção ou fallback PyTorch direto."""
 from __future__ import annotations
 
 import hashlib
@@ -10,7 +10,7 @@ import threading
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
@@ -27,52 +27,14 @@ from .decodificacao_nlu import (
     PoliticaSeletivaNLU,
     aplicar_politica_seletiva,
     calcular_confianca_saidas,
-    calcular_distancia_knn,
     calcular_distancia_mahalanobis,
     calcular_energia_decisoes,
     validar_temperatura_decisao,
 )
 
-if TYPE_CHECKING:
-    from .modelo_nlu import ModeloNLU
-
-
 _LOGGER = logging.getLogger(__name__)
 preparar_entrada: Any = None
 inferir_preparado: Any = None
-
-
-class _EncoderOpenVINO:
-    """Adaptador fino de encoder OpenVINO CPU compatível com `ModeloNLU`."""
-
-    def __init__(self, compiled_model) -> None:
-        self._req = compiled_model.create_infer_request()
-
-    def __call__(self, input_ids: Any, attention_mask: Any) -> tuple[Any]:
-        import torch
-
-        saida = self._req.infer({
-            "input_ids": input_ids.detach().cpu().numpy().astype(np.int64, copy=False),
-            "attention_mask": attention_mask.detach().cpu().numpy().astype(np.int64, copy=False),
-        })
-        arr = next(iter(saida.values()))
-        return (torch.from_numpy(arr),)
-
-
-def _tentar_ativar_openvino(modelo: ModeloNLU, openvino_xml: Path | None) -> bool:
-    """Substitui `modelo.encoder` por OpenVINO CPU se disponível; senão mantém PyTorch."""
-    if openvino_xml is None or not Path(openvino_xml).is_file():
-        return False
-    try:
-        compiled = obter_core_openvino().compile_model(
-            str(openvino_xml), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
-        )
-    except Exception as exc:
-        _LOGGER.warning("Falha ao ativar encoder OpenVINO (%s); mantendo PyTorch: %s", openvino_xml, exc)
-        return False
-    modelo.encoder = _EncoderOpenVINO(compiled)
-    liberar_memoria_arena()
-    return True
 
 
 def _sha256_arquivo(caminho: Path) -> str:
@@ -94,7 +56,8 @@ def _resolver_politica(politica: PoliticaSeletivaNLU | None, pesos_meta: dict) -
         return politica
     emb_pol = pesos_meta.get("politica_seletiva")
     if isinstance(emb_pol, dict):
-        dados = dict(emb_pol)
+        campos_validos = set(PoliticaSeletivaNLU.model_fields)
+        dados = {k: v for k, v in emb_pol.items() if k in campos_validos}
         eng_cal = pesos_meta.get("energia_p95_cal")
         if (
             "limiar_energia" not in dados
@@ -148,7 +111,7 @@ def validar_metadata_checkpoint(pesos: dict, config: dict, revisao: str) -> str:
         raise ValueError("checkpoint K5 exige versão e classes_decisao explícitas")
     if embedded["versao_contrato"] != versao:
         raise ValueError("versão do checkpoint divergente")
-    if embedded["classes_decisao"] != list(decisoes_para_versao(versao)) and embedded["classes_decisao"] != decisoes_para_versao(versao):
+    if list(embedded["classes_decisao"]) != list(decisoes_para_versao(versao)):
         raise ValueError("classes_decisao do checkpoint divergentes")
     if "revisao" in embedded and embedded["revisao"] != revisao:
         raise ValueError("revisão do checkpoint divergente")
@@ -162,7 +125,7 @@ class ResultadoNLU:
     seletiva: dict
 
 
-def _validar_numero_opcional_servico(config: dict, chave: str, *, positivo: bool = False) -> None:
+def _validar_numero_opcional(config: dict, chave: str, *, positivo: bool = False) -> None:
     if chave not in config or config[chave] is None:
         return
     val = config[chave]
@@ -173,6 +136,7 @@ def _validar_numero_opcional_servico(config: dict, chave: str, *, positivo: bool
 
 
 def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> None:
+    """Valida parâmetros vivos do serviço; tolera chaves extras de ``config_treino.json``."""
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout deve ser positivo e finito")
     if len(revisao) != 40 or any(c not in "0123456789abcdef" for c in revisao):
@@ -182,14 +146,9 @@ def _validar_parametros_servico(timeout: float, revisao: str, config: dict) -> N
             raise ValueError(f"{chave} deve ser inteiro positivo")
     if "temperatura_decisao" in config:
         validar_temperatura_decisao(config["temperatura_decisao"])
-    _validar_numero_opcional_servico(config, "limiar_energia")
-    _validar_numero_opcional_servico(config, "logit_norm_tau", positivo=True)
-    for chave_bool in (
-        "aplicar_gate_energia",
-        "quebrar_digitos_datas",
-        "cabecas_v7",
-        "logit_norm_apenas_treino",
-    ):
+    _validar_numero_opcional(config, "limiar_energia")
+    _validar_numero_opcional(config, "logit_norm_tau", positivo=True)
+    for chave_bool in ("aplicar_gate_energia", "quebrar_digitos_datas", "logit_norm_apenas_treino"):
         if chave_bool in config and not isinstance(config[chave_bool], bool):
             raise ValueError(f"{chave_bool} deve ser booleano")
 
@@ -198,19 +157,14 @@ def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
     """Mescla metadados calibrados do artefato sem exigir duplicação em config externo."""
     cfg_ckpt = pesos_meta.get("config") if isinstance(pesos_meta.get("config"), dict) else {}
     res = dict(config)
-    for chave in (
-        "fallback_por_componente",
-        "decodificacao_dag",
-        "decodificacao_global_dag",
-        "quebrar_digitos_datas",
-        "logit_norm_apenas_treino",
-    ):
+    for chave in ("quebrar_digitos_datas", "logit_norm_apenas_treino"):
         if chave in cfg_ckpt:
             res[chave] = bool(cfg_ckpt[chave])
-        elif chave in ("quebrar_digitos_datas", "logit_norm_apenas_treino") and chave not in res and chave in pesos_meta:
+        elif chave not in res and chave in pesos_meta:
             res[chave] = bool(pesos_meta[chave])
-    temp_bruta = config.get("temperatura_decisao", cfg_ckpt.get("temperatura_decisao", 1.0))
-    res["temperatura_decisao"] = validar_temperatura_decisao(temp_bruta)
+    res["temperatura_decisao"] = validar_temperatura_decisao(
+        config.get("temperatura_decisao", cfg_ckpt.get("temperatura_decisao", 1.0))
+    )
     for fonte in (cfg_ckpt, pesos_meta):
         if "logit_norm_tau" not in res and fonte.get("logit_norm_tau") is not None:
             res["logit_norm_tau"] = float(fonte["logit_norm_tau"])
@@ -221,23 +175,6 @@ def _mesclar_config_artefato(config: dict, pesos_meta: dict) -> dict:
     if "aplicar_gate_energia" not in res and "aplicar_gate_energia" in cfg_ckpt:
         res["aplicar_gate_energia"] = bool(cfg_ckpt["aplicar_gate_energia"])
     return res
-
-
-def _carregar_knn_bank_ov(ov_dir: Path, meta: dict) -> np.ndarray | None:
-    sha_esp = meta.get("knn_bank_sha256")
-    nome_arq = meta.get("knn_bank_arquivo") or ("knn_bank.safetensors" if sha_esp else None)
-    if not nome_arq:
-        return None
-    knn_path = ov_dir / str(nome_arq)
-    if not knn_path.is_file():
-        raise FileNotFoundError(f"knn_bank ausente: {knn_path}")
-    if sha_esp and _sha256_arquivo(knn_path) != sha_esp:
-        raise ValueError("knn_bank_sha256 divergente")
-    if knn_path.suffix == ".npy":
-        return np.asarray(np.load(str(knn_path), allow_pickle=False), dtype=np.float32)
-    from safetensors.numpy import load_file
-
-    return np.asarray(load_file(str(knn_path))["knn_bank"], dtype=np.float32)
 
 
 def _carregar_mahalanobis_ov(ov_dir: Path, meta: dict) -> dict[str, Any] | None:
@@ -277,8 +214,14 @@ def _carregar_mahalanobis_ckpt(pesos: dict) -> dict[str, Any] | None:
 
 class ServicoNLU:
     def __init__(
-        self, *, checkpoint: Path, base: str | Path, revisao: str,
-        config: dict, sha256_checkpoint: str, cache: Path | None = None,
+        self,
+        *,
+        checkpoint: Path,
+        base: str | Path,
+        revisao: str,
+        config: dict,
+        sha256_checkpoint: str,
+        cache: Path | None = None,
         timeout: float = 30.0,
         limiares: LimiaresNLU | None = None,
         politica: PoliticaSeletivaNLU | None = None,
@@ -286,69 +229,28 @@ class ServicoNLU:
     ):
         _validar_parametros_servico(timeout, revisao, config)
         self._motor_numpy: Any = None
-        self._knn_bank: np.ndarray | None = None
+        self._modelo: Any = None
         self._mahalanobis_ood: dict[str, Any] | None = None
+        self._openvino_ativo = False
 
         xml_cfg = config.get("openvino_encoder_xml")
         caminho_ov = openvino_xml or (Path(xml_cfg) if xml_cfg else None)
-        carregado_numpy = self._tentar_carregar_numpy_openvino(
+        pesos_meta = self._tentar_carregar_numpy_openvino(
             checkpoint=checkpoint,
             revisao=revisao,
             config=config,
             sha256_checkpoint=sha256_checkpoint,
             caminho_ov=caminho_ov,
         )
-        if carregado_numpy is not None:
-            pesos_meta = carregado_numpy
-        else:
-            from transformers import AutoConfig, AutoModel, AutoTokenizer
-
-            offline = dict(local_files_only=True, revision=revisao, trust_remote_code=False)
-            if cache is not None:
-                offline["cache_dir"] = str(cache)
-
-            carregado_leve = self._tentar_carregar_heads_openvino(
+        if pesos_meta is None:
+            pesos_meta = self._carregar_pytorch(
                 checkpoint=checkpoint,
                 base=base,
                 revisao=revisao,
                 config=config,
                 sha256_checkpoint=sha256_checkpoint,
-                offline=offline,
-                caminho_ov=caminho_ov,
+                cache=cache,
             )
-            if carregado_leve is not None:
-                pesos_meta = carregado_leve
-            else:
-                import torch
-                from .modelo_nlu import ModeloNLU
-
-                pesos = carregar_pesos_verificados(checkpoint, sha256_checkpoint)
-                versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
-                encoder_config = AutoConfig.from_pretrained(base, **offline)
-                encoder = AutoModel.from_config(encoder_config, trust_remote_code=False)
-                self._tokenizer = AutoTokenizer.from_pretrained(base, use_fast=True, **offline)
-                if not getattr(self._tokenizer, "is_fast", False):
-                    raise ValueError("tokenizer fast com offsets é obrigatório")
-                estado = pesos["modelo"]
-                cfg_efetivo = _mesclar_config_artefato(config, pesos)
-                kwargs_mod: dict[str, Any] = {
-                    "dimensao": encoder.config.hidden_size,
-                    "versao_contrato": versao_contrato,
-                }
-                if cfg_efetivo.get("logit_norm_tau") is not None:
-                    kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
-                if cfg_efetivo.get("logit_norm_apenas_treino") is not None:
-                    kwargs_mod["logit_norm_apenas_treino"] = bool(cfg_efetivo["logit_norm_apenas_treino"])
-                self._modelo = ModeloNLU(encoder, **kwargs_mod)
-                self._modelo.load_state_dict({
-                    k: v.float() if torch.is_floating_point(v) else v for k, v in estado.items()
-                }, strict=True)
-                self._modelo.eval()
-                if pesos.get("knn_bank") is not None:
-                    self._knn_bank = pesos["knn_bank"].detach().cpu().float().numpy()
-                self._mahalanobis_ood = _carregar_mahalanobis_ckpt(pesos)
-                self._openvino_ativo = _tentar_ativar_openvino(self._modelo, caminho_ov)
-                pesos_meta = pesos
 
         self._config = _mesclar_config_artefato(config, pesos_meta)
         self._limiares = _resolver_limiares(limiares, pesos_meta)
@@ -373,7 +275,6 @@ class ServicoNLU:
         tok_path = ov_dir / "tokenizer.json"
         if not (heads_path.is_file() and meta_path.is_file() and tok_path.is_file()):
             return None
-
         if _sha256_arquivo(checkpoint) != sha256_checkpoint:
             raise ValueError("SHA256 do checkpoint divergente")
 
@@ -385,10 +286,10 @@ class ServicoNLU:
 
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             if meta.get("checkpoint_sha256") != sha256_checkpoint:
-                _LOGGER.warning("checkpoint_sha256 divergente em %s; usando carga completa.", meta_path)
+                _LOGGER.warning("checkpoint_sha256 divergente em %s; usando carga PyTorch.", meta_path)
                 return None
             if _sha256_arquivo(heads_path) != meta.get("heads_sha256"):
-                _LOGGER.warning("heads_sha256 divergente em %s; usando carga completa.", heads_path)
+                _LOGGER.warning("heads_sha256 divergente em %s; usando carga PyTorch.", heads_path)
                 return None
             especiais = meta.get("token_especiais")
             if not isinstance(especiais, dict) or not all(k in especiais for k in ("inicio", "fim", "pad")):
@@ -405,7 +306,6 @@ class ServicoNLU:
                 str(caminho_ov), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
             )
             cfg_efetivo = _mesclar_config_artefato(config, meta)
-            self._knn_bank = _carregar_knn_bank_ov(ov_dir, meta)
             self._mahalanobis_ood = _carregar_mahalanobis_ov(ov_dir, meta)
             self._motor_numpy = MotorNLUNumPy(
                 infer_request=compiled.create_infer_request(),
@@ -419,16 +319,15 @@ class ServicoNLU:
                 logit_norm_apenas_treino=bool(cfg_efetivo.get("logit_norm_apenas_treino", False)),
                 quebrar_digitos_datas=bool(cfg_efetivo.get("quebrar_digitos_datas", False)),
             )
-            self._modelo = None
             self._tokenizer = tok
             self._openvino_ativo = True
             liberar_memoria_arena()
             return meta
         except Exception as exc:  # noqa: BLE001
-            _LOGGER.warning("Carga NumPy NLU indisponível (%s); tentando fallback: %s", caminho_ov, exc)
+            _LOGGER.warning("Carga NumPy NLU indisponível (%s); usando fallback PyTorch: %s", caminho_ov, exc)
             return None
 
-    def _tentar_carregar_heads_openvino(
+    def _carregar_pytorch(
         self,
         *,
         checkpoint: Path,
@@ -436,76 +335,42 @@ class ServicoNLU:
         revisao: str,
         config: dict,
         sha256_checkpoint: str,
-        offline: dict,
-        caminho_ov: Path | None,
-    ) -> dict | None:
-        if caminho_ov is None or not Path(caminho_ov).is_file():
-            return None
-        ov_dir = Path(caminho_ov).parent
-        heads_path = ov_dir / "norberto_heads.safetensors"
-        meta_path = ov_dir / "norberto_meta.json"
-        if not (heads_path.is_file() and meta_path.is_file()):
-            return None
+        cache: Path | None,
+    ) -> dict:
+        import torch
+        from transformers import AutoConfig, AutoModel, AutoTokenizer
 
-        if _sha256_arquivo(checkpoint) != sha256_checkpoint:
-            raise ValueError("SHA256 do checkpoint divergente")
+        from .modelo_nlu import ModeloNLU
 
-        try:
-            from safetensors.torch import load_file
-            import torch
-            from transformers import AutoTokenizer
+        pesos = carregar_pesos_verificados(checkpoint, sha256_checkpoint)
+        versao_contrato = validar_metadata_checkpoint(pesos, config, revisao)
+        offline: dict[str, Any] = {"local_files_only": True, "revision": revisao, "trust_remote_code": False}
+        if cache is not None:
+            offline["cache_dir"] = str(cache)
+        encoder_config = AutoConfig.from_pretrained(base, **offline)
+        encoder = AutoModel.from_config(encoder_config, trust_remote_code=False)
+        self._tokenizer = AutoTokenizer.from_pretrained(base, use_fast=True, **offline)
+        if not getattr(self._tokenizer, "is_fast", False):
+            raise ValueError("tokenizer fast com offsets é obrigatório")
 
-            from .modelo_nlu import ModeloNLU
+        cfg_efetivo = _mesclar_config_artefato(config, pesos)
+        kwargs_mod: dict[str, Any] = {
+            "dimensao": encoder.config.hidden_size,
+            "versao_contrato": versao_contrato,
+        }
+        if cfg_efetivo.get("logit_norm_tau") is not None:
+            kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
+        if cfg_efetivo.get("logit_norm_apenas_treino") is not None:
+            kwargs_mod["logit_norm_apenas_treino"] = bool(cfg_efetivo["logit_norm_apenas_treino"])
 
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            if meta.get("checkpoint_sha256") != sha256_checkpoint:
-                _LOGGER.warning("checkpoint_sha256 divergente em %s; usando carga completa.", meta_path)
-                return None
-            if _sha256_arquivo(heads_path) != meta.get("heads_sha256"):
-                _LOGGER.warning("heads_sha256 divergente em %s; usando carga completa.", heads_path)
-                return None
-
-            estado_heads = load_file(str(heads_path))
-            versao_contrato = validar_metadata_checkpoint(
-                {"modelo": estado_heads, "config": meta.get("config", {})},
-                config,
-                revisao,
-            )
-            tok = AutoTokenizer.from_pretrained(base, use_fast=True, **offline)
-            if not getattr(tok, "is_fast", False):
-                raise ValueError("tokenizer fast com offsets é obrigatório")
-
-            compiled = obter_core_openvino().compile_model(
-                str(caminho_ov), "CPU", {"PERFORMANCE_HINT": "LATENCY"}
-            )
-            cfg_efetivo = _mesclar_config_artefato(config, meta)
-            kwargs_mod: dict[str, Any] = {
-                "dimensao": int(meta["hidden_size"]),
-                "versao_contrato": versao_contrato,
-            }
-            if cfg_efetivo.get("logit_norm_tau") is not None:
-                kwargs_mod["logit_norm_tau"] = float(cfg_efetivo["logit_norm_tau"])
-            if cfg_efetivo.get("logit_norm_apenas_treino") is not None:
-                kwargs_mod["logit_norm_apenas_treino"] = bool(cfg_efetivo["logit_norm_apenas_treino"])
-            modelo = ModeloNLU(_EncoderOpenVINO(compiled), **kwargs_mod)
-            missing, _ = modelo.load_state_dict(
-                {k: v.float() if torch.is_floating_point(v) else v for k, v in estado_heads.items()},
-                strict=False,
-            )
-            faltantes_heads = [k for k in missing if not k.startswith(("encoder.", "relacao_temporal."))]
-            if faltantes_heads:
-                raise RuntimeError(f"pesos de cabeça ausentes: {faltantes_heads[:5]}")
-            modelo.eval()
-            self._knn_bank = _carregar_knn_bank_ov(ov_dir, meta)
-            self._mahalanobis_ood = _carregar_mahalanobis_ov(ov_dir, meta)
-            self._tokenizer = tok
-            self._modelo = modelo
-            self._openvino_ativo = True
-            liberar_memoria_arena()
-            return meta
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.warning("Carga heads-only NLU indisponível (%s); usando fallback completo: %s", caminho_ov, exc)
-            return None
+        self._modelo = ModeloNLU(encoder, **kwargs_mod)
+        self._modelo.load_state_dict(
+            {k: v.float() if torch.is_floating_point(v) else v for k, v in pesos["modelo"].items()},
+            strict=True,
+        )
+        self._modelo.eval()
+        self._mahalanobis_ood = _carregar_mahalanobis_ckpt(pesos)
+        return pesos
 
     def _executar_inferencia(
         self,
@@ -514,16 +379,9 @@ class ServicoNLU:
         config: dict,
         data_ref: str,
         temp_dec: float,
-        extra_emb: dict[str, bool],
+        incluir_emb_pergunta: bool,
     ):
-        flags_dec = {
-            k: bool(config.get(k, False))
-            for k in (
-                "decodificacao_dag",
-                "decodificacao_global_dag",
-                "fallback_por_componente",
-            )
-        }
+        extra_emb = {"incluir_embedding_pergunta": True} if incluir_emb_pergunta else {}
         if getattr(self, "_motor_numpy", None) is not None:
             return self._motor_numpy.inferir(
                 entrada,
@@ -533,8 +391,8 @@ class ServicoNLU:
                 data_referencia=data_ref,
                 temperatura_decisao=temp_dec,
                 **extra_emb,
-                **flags_dec,
             )
+
         import torch
 
         fn_prep = preparar_entrada
@@ -560,7 +418,6 @@ class ServicoNLU:
                 self._limiares,
                 temperatura_decisao=temp_dec,
                 **extra_emb,
-                **flags_dec,
             )
 
     def predizer(
@@ -578,13 +435,7 @@ class ServicoNLU:
             else date.today().isoformat()
         )
         temp_dec = float(config.get("temperatura_decisao", 1.0))
-        knn_bank = getattr(self, "_knn_bank", None)
         mah_ood = getattr(self, "_mahalanobis_ood", None)
-        extra_emb: dict[str, bool] = {}
-        if knn_bank is not None:
-            extra_emb["incluir_embeddings_spans"] = True
-        if mah_ood is not None:
-            extra_emb["incluir_embedding_pergunta"] = True
         if not self._lock.acquire(timeout=self._timeout):
             raise TimeoutError("inferência NLU ocupada")
         try:
@@ -593,33 +444,31 @@ class ServicoNLU:
                 config=config,
                 data_ref=data_ref,
                 temp_dec=temp_dec,
-                extra_emb=extra_emb,
+                incluir_emb_pergunta=mah_ood is not None,
             )
             modo_conf = config.get("modo_confianca_seletiva", "minimo")
             pronta = anotacao.esclarecimento is None and saidas is not None and bool(spans)
-            confianca = float(calcular_confianca_saidas(
-                saidas,
-                spans,
-                limiares=self._limiares,
-                modo_confianca=modo_conf,
-                temperatura_decisao=temp_dec,
-            )) if pronta else 0.0
+            confianca = (
+                float(
+                    calcular_confianca_saidas(
+                        saidas,
+                        spans,
+                        limiares=self._limiares,
+                        modo_confianca=modo_conf,
+                        temperatura_decisao=temp_dec,
+                    )
+                )
+                if pronta
+                else 0.0
+            )
             energia_max = (
                 calcular_energia_decisoes(saidas, spans, temperatura_decisao=temp_dec)
                 if pronta
                 else None
             )
-            emb_spans = saidas.get("embeddings_spans") if isinstance(saidas, dict) else None
             emb_q = saidas.get("embedding_pergunta") if isinstance(saidas, dict) else None
-            distancia_knn = (
-                calcular_distancia_knn(emb_spans, knn_bank, k=int(self._politica.knn_k or 10))
-                if pronta and knn_bank is not None
-                else None
-            )
             distancia_mahalanobis = (
-                calcular_distancia_mahalanobis(emb_q, mah_ood)
-                if mah_ood is not None
-                else None
+                calcular_distancia_mahalanobis(emb_q, mah_ood) if mah_ood is not None else None
             )
             gate_energia = bool(config.get("aplicar_gate_energia", self._politica.aplicar_gate_energia))
             ajustada, seletiva = aplicar_politica_seletiva(
@@ -629,7 +478,6 @@ class ServicoNLU:
                 energia_max=energia_max,
                 limiar_energia=config.get("limiar_energia"),
                 aplicar_gate_energia=gate_energia,
-                distancia_knn=distancia_knn,
                 distancia_mahalanobis=distancia_mahalanobis,
             )
             return ResultadoNLU(ajustada, confianca, seletiva)
