@@ -39,12 +39,20 @@ class ProvedorConsultasConfig:
             self.chave = None
             self.servico = None
 
-    def obter(self) -> OrquestradorConsultas:
+    def obter(self) -> OrquestradorConsultas | None:
         """Retorna o serviço correspondente à configuração atual ou falha de forma fechada."""
         with self._lock:
             try:
                 cfg = self._obter_settings()
                 path = cfg.capacidades_path
+                if (
+                    path is None
+                    and self._criar_servico is None
+                    and getattr(cfg, "geracao_modo", "llm") == "qfmds"
+                ):
+                    self.servico = None
+                    self.chave = None
+                    return None
                 conteudo = b""
                 if path is not None:
                     caminho = Path(path) if isinstance(path, str) else path
