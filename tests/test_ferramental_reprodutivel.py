@@ -64,7 +64,7 @@ def test_coleta_ci_encontra_experiments_sem_pythonpath_externo():
     ambiente = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     pytest = Path(sys.executable).with_name("pytest")
     resultado = subprocess.run(
-        [str(pytest), "--collect-only", "-q", "tests/test_avaliar_backends.py", "tests/test_reranker_backends.py"],
+        [str(pytest), "--collect-only", "-q", "tests/test_avaliar.py", "tests/test_benchmark_estagios.py"],
         env=ambiente, capture_output=True, text=True,
     )
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr

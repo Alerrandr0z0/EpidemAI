@@ -1,10 +1,5 @@
-"""Testes unitários para poda Top-K (Tardelli-style) e pad_id dinâmico no OpenVinoReranker."""
+"""Testes unitários para poda Top-K (Tardelli-style) em tokenizers BPE e Unigram."""
 from __future__ import annotations
-
-from pathlib import Path
-from types import SimpleNamespace
-
-import numpy as np
 
 from epidemai.core.vocab_trim import (
     podar_tokenizer_bpe_json,
@@ -34,7 +29,7 @@ def test_podar_unigram_vocab_alvo_e_frequencias() -> None:
             "cls": ["<s>", 1],
         },
     }
-    freq = {5: 100, 6: 50}  # '▁saúde' e '▁caso' mais frequentes
+    freq = {5: 100, 6: 50}
     res = podar_tokenizer_unigram_json(tj, vocab_alvo=7, frequencias=freq)
 
     assert res.vocab_podado == 7
@@ -69,46 +64,3 @@ def test_podar_bpe_vocab_alvo_e_consistencia_merges() -> None:
     for m in res.tokenizer_json["model"]["merges"]:
         a, b = m.split(" ", 1)
         assert a in new_vocab and b in new_vocab and (a + b) in new_vocab
-
-
-def test_openvino_reranker_resolve_pad_id_dinamico(tmp_path: Path, monkeypatch) -> None:
-    from tokenizers import Tokenizer, models
-
-    from epidemai.core import openvino_runtime as rt
-    from epidemai.rag.recuperacao.openvino_reranker import OpenVinoReranker
-
-    for pad_tok, expected_id in (("<pad>", 1), ("[PAD]", 2)):
-        d = tmp_path / f"dir_{expected_id}"
-        d.mkdir()
-        (d / "openvino_model_int8.xml").write_text("<net/>", encoding="utf-8")
-        vocab = {"<unk>": 0, pad_tok: expected_id, "srag": 3}
-        tok = Tokenizer(models.WordLevel(vocab=vocab, unk_token="<unk>"))
-        tok.save(str(d / "tokenizer.json"))
-
-        class _FakeCore:
-            def read_model(self, p):
-                return object()
-
-            def compile_model(self, m, dev, props=None):
-                return SimpleNamespace(inputs=[], __call__=lambda *a, **kw: [np.array([[0.1]], dtype=np.float32)])
-
-        monkeypatch.setattr(rt, "obter_core_openvino", lambda: _FakeCore())
-        rr = OpenVinoReranker(d)
-        rr.carregar()
-        assert rr._rust_tokenizer.padding["pad_id"] == expected_id
-        assert rr._rust_tokenizer.padding["pad_token"] == pad_tok
-
-
-def test_config_prefere_reranker_trim64k_quando_presente(tmp_path: Path, monkeypatch) -> None:
-    from epidemai.core import config as cfg_mod
-
-    raiz_fake = tmp_path
-    trim_dir = raiz_fake / "data" / "models" / "mMiniLM-L6-v2-pt-v2-ov-trim64k-int8"
-    legacy_dir = raiz_fake / "data" / "models" / "unicamp-dl--mMiniLM-L6-v2-pt-v2-openvino-int8"
-    monkeypatch.setattr(cfg_mod, "RAIZ", raiz_fake)
-
-    assert cfg_mod._default_openvino_reranker_dir() == legacy_dir
-
-    trim_dir.mkdir(parents=True)
-    (trim_dir / "openvino_model_int8.xml").write_text("<net/>", encoding="utf-8")
-    assert cfg_mod._default_openvino_reranker_dir() == trim_dir

@@ -210,14 +210,27 @@ def _rastrear_contexto(contexto: str, incluir: bool) -> dict:
 def _metadados_modelos(cfg) -> dict:
     from epidemai.rag.recuperacao.openvino_export import sha256_arquivo
 
-    nomes = ("openvino_model_int8.xml", "openvino_model_int8.bin",
-             "openvino_model.xml", "openvino_model.bin", "tokenizer.json",
-             "tokenizer_config.json", "config.json")
-    artefatos = {nome: sha256_arquivo(cfg.openvino_model_dir / nome) for nome in nomes
-                 if (cfg.openvino_model_dir / nome).is_file()}
-    return {"embedding": cfg.embedding_model, "cross_encoder": cfg.cross_encoder_model,
-            "rerank_engine": cfg.rerank_engine, "artefatos_sha256": artefatos,
-            "aviso": "identificadores de modelos remotos não fixam revisão nem cache"}
+    nomes = (
+        "openvino_model_int8.xml",
+        "openvino_model_int8.bin",
+        "bekko_int8.xml",
+        "bekko_int8.bin",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "config.json",
+    )
+    ov_dir = getattr(cfg, "embedding_openvino_dir", None)
+    artefatos = (
+        {nome: sha256_arquivo(ov_dir / nome) for nome in nomes if (ov_dir / nome).is_file()}
+        if ov_dir is not None
+        else {}
+    )
+    return {
+        "embedding": cfg.embedding_model,
+        "fusao": "convexo",
+        "artefatos_sha256": artefatos,
+        "aviso": "identificadores de modelos remotos não fixam revisão nem cache",
+    }
 
 
 def _percentis(valores: list[float]) -> dict[str, float]:

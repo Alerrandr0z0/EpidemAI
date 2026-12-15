@@ -82,8 +82,8 @@ def test_run_grava_json_por_rename_sem_deixar_temporario(tmp_path, monkeypatch):
             trace.denso = [1]
             trace.fundido = [1]
             trace.filtrado = [1]
-            trace.pool_rerank = [1]
-            trace.rerank = [1]
+            trace.pool = [1]
+            trace.selecionados = [1]
             return [type("Hit", (), {"chunk_id": 1})()]
 
         def _empacotar(self, pergunta, hits, trace=None):
@@ -270,16 +270,15 @@ def test_worker_aquece_e_mede_requests_reais_com_assinaturas(tmp_path, monkeypat
         def __init__(self, cfg, carregar_modelo):
             self._retriever = SimpleNamespace(
                 carregar_embeddings=lambda: chamadas.append("embeddings"),
-                warmup_reranker=lambda: chamadas.append("reranker"),
-                reranker_status=lambda: {"engine": "cross-encoder"},
+                warmup_lexical=lambda: chamadas.append("bm25"),
                 fechar=lambda: None,
             )
 
         def recuperar(self, pergunta, trace):
             chamadas.append("busca")
-            trace.pool_rerank = [1]
-            trace.rerank = [1]
-            trace.tempos_ms["rerank"] = 2.0
+            trace.pool = [1]
+            trace.selecionados = [1]
+            trace.tempos_ms["bm25"] = 2.0
             return [SimpleNamespace(chunk_id=1)]
 
         def _empacotar(self, pergunta, hits, trace):
@@ -288,52 +287,8 @@ def test_worker_aquece_e_mede_requests_reais_com_assinaturas(tmp_path, monkeypat
 
     monkeypatch.setattr(worker, "RagPipeline", Pipeline)
     resultado = worker.executar_worker(db, perguntas, baseline, "default", tmp_path / "cache")
-    assert chamadas == ["busca", "embeddings", "reranker", "busca"]
+    assert chamadas == ["busca", "embeddings", "bm25", "busca"]
     assert resultado["complete"] is True
     assert resultado["metricas"]["success_at"]["3"] == 100.0
     assert resultado["rss_kib"]["aquecido"] > 0
     assert resultado["cold_ms"] >= 0
-
-
-def test_worker_historico_aquece_cross_encoder_sem_adaptar_runtime(tmp_path, monkeypatch):
-    import hashlib
-    from types import SimpleNamespace
-
-    sys.modules["avaliar"] = avaliar
-    caminho = Path(__file__).parents[1] / "experiments" / "avaliar_worker.py"
-    spec = importlib.util.spec_from_file_location("worker_historico_em_teste", caminho)
-    worker = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(worker)
-    db = tmp_path / "indice.db"
-    with sqlite3.connect(db) as con:
-        con.execute("CREATE TABLE chunks (id INTEGER PRIMARY KEY, corpo TEXT)")
-        con.execute("INSERT INTO chunks VALUES (1, 'resposta')")
-    perguntas = tmp_path / "perguntas.json"
-    perguntas.write_text(json.dumps([{"pergunta": "q", "gabarito": [1]}]))
-    baseline = tmp_path / "baseline.json"
-    baseline.write_text(json.dumps({"assinaturas_gabarito": {
-        "q": {"1": hashlib.sha256(b"resposta").hexdigest()}}}))
-    chamadas = []
-
-    class Pipeline:
-        def __init__(self, cfg, carregar_modelo):
-            ce = SimpleNamespace(predict=lambda *a, **k: chamadas.append("ce_predict"))
-            self._retriever = SimpleNamespace(
-                carregar_embeddings=lambda: chamadas.append("embeddings"),
-                _ce=lambda *args: ce, fechar=lambda: None)
-
-        def recuperar(self, pergunta, trace):
-            trace.tempos_ms["rerank"] = 2
-            return [SimpleNamespace(chunk_id=1)]
-
-        def _empacotar(self, pergunta, hits, trace):
-            return "contexto", []
-
-    monkeypatch.setattr(worker, "RagPipeline", Pipeline)
-    monkeypatch.setenv("EPIDEMAI_CONTROL_COMMIT", "historico-verificado")
-    resultado = worker.executar_worker(db, perguntas, baseline, "default", tmp_path / "cache",
-                                       historical_control=True)
-    assert chamadas == ["embeddings", "ce_predict"]
-    assert resultado["indice"]["kind"] == "pre_contract_control"
-    assert resultado["reranker"]["engine"] == "cross-encoder"
-    assert resultado["commit"] == "historico-verificado"

@@ -99,7 +99,6 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
         PesquisadorWeb,
         PipelineDocumental,
         RecuperadorDocumental,
-        RerankerProtocol,
         VerificadorFidelidade,
     )
 
@@ -107,22 +106,9 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
         def predizer(self, pergunta: str, historico: list[str]):
             return None
 
-    class _RerankerFake:
-        def rerank(self, pergunta: str, candidatos: list[int], k: int) -> list[int]:
-            return candidatos[:k]
-
-        def status(self) -> dict[str, object]:
-            return {"ok": True}
-
     class _RecuperadorFake:
         def buscar(self, pergunta: str, top_k=None, topico=None, trace=None) -> list:
             return []
-
-        def reranker_status(self) -> dict[str, object]:
-            return {}
-
-        def warmup_reranker(self) -> dict[str, object]:
-            return {}
 
         def fechar(self) -> None:
             return None
@@ -176,7 +162,6 @@ def test_conformidade_estrutural_protocolos_producao_e_dubles() -> None:
     assert issubclass(OrquestradorChat, OrquestradorChatProtocol)
     assert issubclass(LlmClient, ClienteChatConsulta)
     assert isinstance(_AnalisadorFake(), AnalisadorNLU)
-    assert isinstance(_RerankerFake(), RerankerProtocol)
     assert isinstance(_RecuperadorFake(), RecuperadorDocumental)
     assert isinstance(_PipelineFake(), PipelineDocumental)
     assert isinstance(_PlanejadorFake(), PlanejadorConsultas)
@@ -278,12 +263,6 @@ def test_rag_pipeline_aceita_injecao_direta_sem_indice() -> None:
                 ),
             ]
 
-        def reranker_status(self) -> dict[str, object]:
-            return {"ativo": False}
-
-        def warmup_reranker(self) -> dict[str, object]:
-            return {}
-
         def fechar(self) -> None:
             return None
 
@@ -326,7 +305,6 @@ def test_orquestrador_chat_e_container_com_di_pura() -> None:
             self.cfg = SimpleNamespace(
                 llm_url="http://127.0.0.1:8081",
                 embedding_model="fake-emb",
-                rerank_enabled=False,
                 warmup_boot=False,
                 deepsearch_timeout=5.0,
             )

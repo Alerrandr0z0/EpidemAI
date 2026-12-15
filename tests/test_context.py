@@ -265,10 +265,9 @@ class TestFormatarCitacao:
 
 class TestInstrucoes:
     def test_instrucoes_enxuta_sem_paragrafo_global_srag(self):
-        from epidemai.rag.geracao.contexto import INSTRUCOES, INSTRUCOES_CONCISA
+        from epidemai.rag.geracao.contexto import INSTRUCOES
         assert "SRAG" not in INSTRUCOES
         assert "Síndrome Respiratória Aguda Grave" not in INSTRUCOES
-        assert "SRAG" not in INSTRUCOES_CONCISA
         assert "outro agravo" in INSTRUCOES.lower() or "outra doença" in INSTRUCOES.lower()
         assert "substituir" in INSTRUCOES.lower()
         assert "dispneia" not in INSTRUCOES.lower()

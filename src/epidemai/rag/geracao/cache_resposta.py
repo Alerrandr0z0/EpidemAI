@@ -79,9 +79,6 @@ def chave_cache_resposta(
         "llm_repeat_penalty": _cfg_primitivo(cfg, "llm_repeat_penalty"),
         "llm_presence_penalty": _cfg_primitivo(cfg, "llm_presence_penalty"),
         "llm_enable_thinking": _cfg_primitivo(cfg, "llm_enable_thinking"),
-        "llm_quote_before_answer": _cfg_primitivo(cfg, "llm_quote_before_answer"),
-        "llm_grammar_gbnf": _cfg_primitivo(cfg, "llm_grammar_gbnf"),
-        "llm_prompt_conciso": _cfg_primitivo(cfg, "llm_prompt_conciso"),
         "max_tokens": max_tokens,
     }
     blob = json.dumps(

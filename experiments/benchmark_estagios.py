@@ -2,7 +2,7 @@
 
 Mede o caminho de produção (`RagPipeline.recuperar` + `_empacotar`) e separa
 os tempos que o `RetrievalTrace` já registra: denso, BM25, fusão/filtros,
-rerank, empacotamento e total. Concorrência é medida em **processos**, porque
+empacotamento e total. Concorrência é medida em **processos**, porque
 o pipeline serializa a recuperação por lock dentro de um processo; threads
 mediriam fila, não capacidade.
 

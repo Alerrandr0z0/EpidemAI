@@ -98,9 +98,7 @@ def test_metadados_modelo_incluem_hashes_dos_artefatos(tmp_path):
     (tmp_path / "openvino_model_int8.xml").write_bytes(b"modelo")
     cfg = SimpleNamespace(
         embedding_model="emb",
-        cross_encoder_model="rerank",
-        rerank_engine="openvino",
-        openvino_model_dir=tmp_path,
+        embedding_openvino_dir=tmp_path,
     )
     dados = modulo._metadados_modelos(cfg)
     assert (
