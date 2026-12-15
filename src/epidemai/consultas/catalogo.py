@@ -39,6 +39,7 @@ CODIGOS = frozenset(
     {"denied", "unavailable", "cache_degraded", "timeout", "contract_invalid"}
 )
 _MAX_ITENS_RESULTADO = 500
+MAX_CATALOGO_BYTES = 256 * 1024
 
 
 class Fechado(BaseModel):
@@ -172,7 +173,7 @@ class Operacao(Fechado):
     url: str
     parametros: dict[str, Parametro] = Field(default_factory=dict)
     herdar_parametros: list[str] = Field(default_factory=list)
-    fixos: dict[str, str] = {}
+    fixos: dict[str, str] = Field(default_factory=dict)
     campo_resultado: str
     caminho_dados: list[str] | None = None
     tipo_resultado: TipoResultado = "inteiro"
@@ -182,7 +183,7 @@ class Operacao(Fechado):
     rotulo: str
     unidade: str
     fonte: str
-    campos_qualidade: dict[str, str] = {}
+    campos_qualidade: dict[str, str] = Field(default_factory=dict)
     metricas_suportadas: list[str] = Field(default_factory=list)
     dimensoes_suportadas: list[str] = Field(default_factory=list)
     escopo_fixo_aceito: list[str] = Field(default_factory=list)
@@ -262,8 +263,8 @@ class Catalogo(Fechado):
     @classmethod
     def carregar(cls, path: str | Path) -> Catalogo:
         with Path(path).open("rb") as arquivo:
-            dados = arquivo.read(256 * 1024 + 1)
-        if len(dados) > 256 * 1024:
+            dados = arquivo.read(MAX_CATALOGO_BYTES + 1)
+        if len(dados) > MAX_CATALOGO_BYTES:
             raise ValueError("catálogo excede limite")
         return cast(Catalogo, cls.model_validate_json(dados))
 
@@ -496,7 +497,12 @@ def _extrair_payload_sucesso(operacao: Operacao, dados: Any) -> tuple[Any, dict[
     bruto = _resolver_alvo_dados(operacao, dados)
     qualidade = _extrair_qualidade(operacao, dados)
     if operacao.tipo_resultado == "numero":
-        if type(bruto) not in (int, float) or not isinstance(bruto, (int, float)) or not math.isfinite(bruto) or bruto < 0:
+        if (
+            isinstance(bruto, bool)
+            or not isinstance(bruto, (int, float))
+            or not math.isfinite(bruto)
+            or bruto < 0
+        ):
             raise ConsultaExternaIndisponivel("contract_invalid")
         return bruto, qualidade
     if operacao.tipo_resultado == "inteiro":

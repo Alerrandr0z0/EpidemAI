@@ -7,12 +7,10 @@ from pathlib import Path
 import threading
 from typing import Any, cast
 
-from .catalogo import Catalogo
+from .catalogo import MAX_CATALOGO_BYTES, Catalogo
 from .contratos import OrquestradorConsultas
 from .orquestrador import ServicoConsultas
 from .planejador_encoder import PlanejadorEncoder
-
-_LIMITE_CATALOGO_BYTES = 256 * 1024
 
 
 class ProvedorConsultasConfig:
@@ -51,8 +49,8 @@ class ProvedorConsultasConfig:
                 if path is not None:
                     caminho = Path(path) if isinstance(path, str) else path
                     with caminho.open("rb") as arquivo:
-                        conteudo = arquivo.read(_LIMITE_CATALOGO_BYTES + 1)
-                    if len(conteudo) > _LIMITE_CATALOGO_BYTES:
+                        conteudo = arquivo.read(MAX_CATALOGO_BYTES + 1)
+                    if len(conteudo) > MAX_CATALOGO_BYTES:
                         raise ValueError("catálogo excede limite")
                 modo_planejador = getattr(cfg, "planejador_modo", "llm")
                 modelo_encoder = getattr(
@@ -86,7 +84,7 @@ class ProvedorConsultasConfig:
                             catalogo,
                             modelo_extrator=modelo_encoder,
                             modelo_embedding=getattr(
-                                cfg, "embedding_model", "hotchpotch/bekko-embedding-v1-a25m"
+                                cfg, "embedding_model", "colibri-32k-ov-int8"
                             ),
                             obter_modelo_embedding=self._obter_modelo_embedding,
                             openvino_xml=openvino_xml,

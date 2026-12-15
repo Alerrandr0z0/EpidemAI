@@ -403,7 +403,7 @@ class TestWarmupDeBoot:
     boot, é idempotente, e não muda o texto — o guard é o mesmo request."""
 
     def _retriever(self, calls):
-        ret = SimpleNamespace(_V=None, warmup_reranker=lambda: {})
+        ret = SimpleNamespace(_V=None)
 
         def carregar():
             calls.append("embeddings")
@@ -415,8 +415,7 @@ class TestWarmupDeBoot:
     def _pipeline(self, llm_erro=None, sem_indice=False):
         calls: list = []
         p = SimpleNamespace(
-            cfg=SimpleNamespace(rerank_enabled=True, cross_encoder_model="ce",
-                                rerank_trust_remote=False, rerank_max_length=512),
+            cfg=SimpleNamespace(rerank_enabled=False),
             _lock=threading.Lock(),
             _retriever=None if sem_indice else self._retriever(calls),
             indice_ok=not sem_indice,

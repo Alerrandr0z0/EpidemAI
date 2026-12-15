@@ -72,9 +72,6 @@ if [ -f data/models/colibri-32k-ov-int8/openvino_model_int8.xml ]; then
 else
   aviso "embedding OpenVINO INT8 ausente (fallback PyTorch)"
 fi
-[ -f data/models/mMiniLM-L6-v2-pt-v2-ov-trim64k-int8/openvino_model_int8.xml ] \
-  && verde "reranker OpenVINO INT8 (mMiniLM-L6-v2-pt-v2-ov-trim64k-int8)" \
-  || aviso "reranker OpenVINO INT8 trim64k ausente"
 [ -f data/models/gliner2-ov-int8/gliner2_encoder_int8.xml ] \
   && verde "planejador OpenVINO INT8 (gliner2-ov-int8)" \
   || aviso "planejador GLiNER2 OpenVINO INT8 ausente"

@@ -48,8 +48,8 @@ export EPIDEMAI_INDEX  := $(DB)
 export EPIDEMAI_CACHE  := $(CACHE)
 
 .PHONY: help subir parar reiniciar serve serve-parar llm llm-llama llm-parar \
-        indexar embeddings avaliar avaliar-evidencia benchmark-estagios sweep \
-        benchmark doctor instalar limpar-cache limpar-legado status \
+        indexar embeddings avaliar avaliar-evidencia benchmark-estagios \
+        doctor instalar limpar-cache limpar-legado status \
         test-fast test-all build lint format-check type-check audit arquitetura complexidade profile-memory export-openvino \
         verificar-testes
 
@@ -189,7 +189,7 @@ type-check:  ## tipagem incremental dos contratos; imports externos ignorados
 	  src/epidemai/rag/contratos.py src/epidemai/consultas/contratos.py \
 	  src/epidemai/aplicacao/contratos.py \
 	  src/epidemai/rag/contrato_indice.py \
-	  src/epidemai/rag/recuperacao/reranker.py src/epidemai/rag/geracao/guard.py \
+	  src/epidemai/rag/geracao/guard.py \
 	  src/epidemai/rag/geracao/contexto.py \
 	  src/epidemai/consultas/catalogo.py src/epidemai/consultas/fabrica.py src/epidemai/consultas/orquestrador.py \
 	  src/epidemai/aplicacao/orquestrador_chat.py src/epidemai/aplicacao/container.py
@@ -231,13 +231,6 @@ profile-memory:  ## executa profiling de memória com memray
 export-openvino:  ## exporta INT8 em ambiente uv isolado (exige OUTPUT vazio)
 	@test -n "$(OUTPUT)" || (echo "  defina OUTPUT como diretório vazio"; exit 1)
 	@uv run --project tools/openvino-export --locked python src/epidemai/rag/recuperacao/openvino_export.py --db "$(DB)" --gabarito data/perguntas_dominio_v2.json --output "$(OUTPUT)"
-
-sweep:  ## mede o tamanho ideal de chunk (150/250/350/450/600 palavras)
-	@echo "  cuidado: reindexa 5 vezes e re-embute cada uma (~20 min total)"
-	@$(CPU) $(PY) experiments/exp_chunk.py
-
-benchmark:  ## roda os experimentos abertos (rerankers, MonoPTT5)
-	@$(CPU) $(PY) experiments/exp_rerank.py
 
 limpar-cache:  ## apaga os embeddings em cache (recalcula do zero)
 	@rm -f $(CACHE)/emb_*.npy && echo "  cache limpo"

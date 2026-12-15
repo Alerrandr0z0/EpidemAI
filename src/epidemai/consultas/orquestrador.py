@@ -212,30 +212,29 @@ class ServicoConsultas:
             raise ValueError("relógio inválido")
         return agora
 
-    def _assinar(self, operacao: str, argumentos: dict[str, ValorArgumento]) -> tuple[str, int | float]:
-        exp = self._agora() + 300
-        payload = _Confirmacao(operacao=operacao, args=argumentos,
-                               digestcatalog=self._digest(), exp=exp)
+    def _assinar_payload(
+        self, payload: Fechado, *, exp: int | float, erro_limite: str
+    ) -> tuple[str, int | float]:
         corpo = _b64(_json(payload.model_dump()).encode())
         assinatura = _b64(hmac.digest(self._segredo, corpo.encode(), "sha256"))
-        token = corpo + "." + assinatura
+        token = f"{corpo}.{assinatura}"
         if len(token) > 8192:
-            raise ValueError("proposta excede limite")
+            raise ValueError(erro_limite)
         return token, exp
+
+    def _assinar(self, operacao: str, argumentos: dict[str, ValorArgumento]) -> tuple[str, int | float]:
+        exp = self._agora() + 300
+        payload = _Confirmacao(
+            operacao=operacao, args=argumentos, digestcatalog=self._digest(), exp=exp
+        )
+        return self._assinar_payload(payload, exp=exp, erro_limite="proposta excede limite")
 
     def _assinar_composto(self, passos: list[_PassoPlano]) -> tuple[str, int | float]:
         exp = self._agora() + 300
         payload = _ConfirmacaoComposta(
-            passos=passos,
-            digestcatalog=self._digest(),
-            exp=exp,
+            passos=passos, digestcatalog=self._digest(), exp=exp
         )
-        corpo = _b64(_json(payload.model_dump()).encode())
-        assinatura = _b64(hmac.digest(self._segredo, corpo.encode(), "sha256"))
-        token = corpo + "." + assinatura
-        if len(token) > 8192:
-            raise ValueError("proposta composta excede limite")
-        return token, exp
+        return self._assinar_payload(payload, exp=exp, erro_limite="proposta composta excede limite")
 
     def _decodificar_confirmacao(self, token: str) -> dict[str, Any]:
         if type(token) is not str or not 0 < len(token) <= 8192:
@@ -249,14 +248,21 @@ class ServicoConsultas:
             raise ValueError("payload inválido")
         return bruto
 
+    def _validar_envelope_token(self, exp: int | float, digestcatalog: str, *, erro_msg: str) -> None:
+        agora = self._agora()
+        if (
+            type(exp) not in (int, float)
+            or not math.isfinite(exp)
+            or exp <= agora
+            or exp > agora + 300
+            or not hmac.compare_digest(digestcatalog, self._digest())
+        ):
+            raise ValueError(erro_msg)
+
     def _validar(self, token: str) -> tuple[Operacao, dict[str, ValorArgumento]]:
         bruto = self._decodificar_confirmacao(token)
         payload = cast(_Confirmacao, _Confirmacao.model_validate(bruto))
-        agora = self._agora()
-        if (type(payload.exp) not in (int, float) or not math.isfinite(payload.exp)
-                or payload.exp <= agora or payload.exp > agora + 300
-                or not hmac.compare_digest(payload.digestcatalog, self._digest())):
-            raise ValueError("proposta inválida")
+        self._validar_envelope_token(payload.exp, payload.digestcatalog, erro_msg="proposta inválida")
         op = next(op for op in self.catalogo.operacoes if op.id == payload.operacao)
         op.validar_argumentos(payload.args)
         return op, dict(payload.args)
@@ -264,11 +270,10 @@ class ServicoConsultas:
     def _validar_composto(self, token: str) -> list[_PassoPlano]:
         bruto = self._decodificar_confirmacao(token)
         payload = cast(_ConfirmacaoComposta, _ConfirmacaoComposta.model_validate(bruto))
-        agora = self._agora()
-        if (type(payload.exp) not in (int, float) or not math.isfinite(payload.exp)
-                or payload.exp <= agora or payload.exp > agora + 300
-                or not hmac.compare_digest(payload.digestcatalog, self._digest())
-                or not payload.passos):
+        self._validar_envelope_token(
+            payload.exp, payload.digestcatalog, erro_msg="proposta composta inválida"
+        )
+        if not payload.passos:
             raise ValueError("proposta composta inválida")
         for passo in payload.passos:
             op = next(op for op in self.catalogo.operacoes if op.id == passo.operacao)

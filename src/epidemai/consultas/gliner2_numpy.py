@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, cast
 import unicodedata
 
 import numpy as np
@@ -31,20 +31,23 @@ def _dividir_palavras(texto: str) -> list[tuple[str, int, int]]:
 
 
 def _relu(x: np.ndarray) -> np.ndarray:
-    return np.maximum(x, 0.0)
+    return cast(np.ndarray, np.maximum(x, 0.0))
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
-    x64 = x.astype(np.float64)
-    return np.where(
-        x64 >= 0.0,
-        1.0 / (1.0 + np.exp(-x64)),
-        np.exp(x64) / (1.0 + np.exp(x64)),
-    ).astype(np.float32)
+    x64: np.ndarray = x.astype(np.float64)
+    return cast(
+        np.ndarray,
+        np.where(
+            x64 >= 0.0,
+            1.0 / (1.0 + np.exp(-x64)),
+            np.exp(x64) / (1.0 + np.exp(x64)),
+        ).astype(np.float32),
+    )
 
 
 def _linear_fp16(x: np.ndarray, w_f16: np.ndarray, b_f32: np.ndarray) -> np.ndarray:
-    return x @ w_f16.astype(np.float32, copy=False).T + b_f32
+    return cast(np.ndarray, x @ w_f16.astype(np.float32, copy=False).T + b_f32)
 
 
 class ExtratorGLiNER2NumPy:
@@ -139,8 +142,8 @@ class ExtratorGLiNER2NumPy:
         end_map = [p[2] for p in palavras]
 
         schema = ["(", "[P]", "entities", "("]
-        for r in rotulos:
-            schema.extend(("[E]", r))
+        for rot_label in rotulos:
+            schema.extend(("[E]", rot_label))
         schema.extend((")", ")"))
 
         schema_marker_indices = {1}
@@ -159,7 +162,7 @@ class ExtratorGLiNER2NumPy:
             elif idx > sep_idx:
                 text_word_first_pos.append(pos)
 
-        ids_arr = np.asarray([subword_ids], dtype=np.int64)
+        ids_arr: np.ndarray = np.asarray([subword_ids], dtype=np.int64)
         mask_arr = np.ones_like(ids_arr)
         saida = self._req.infer({"input_ids": ids_arr, "attention_mask": mask_arr})
         hidden = np.asarray(next(iter(saida.values())), dtype=np.float32)[0]
@@ -202,8 +205,8 @@ class ExtratorGLiNER2NumPy:
             for e in range(s, lim_e):
                 s_list.append(s)
                 e_list.append(e)
-        s_idx = np.asarray(s_list, dtype=np.int64)
-        e_idx = np.asarray(e_list, dtype=np.int64)
+        s_idx: np.ndarray = np.asarray(s_list, dtype=np.int64)
+        e_idx: np.ndarray = np.asarray(e_list, dtype=np.int64)
 
         cat_span = _relu(np.concatenate([start_rep[s_idx], end_rep[e_idx]], axis=-1))
         out_h = _relu(_linear_fp16(cat_span, self._w["span_rep.span_rep_layer.out_project.0.weight"], self._w["span_rep.span_rep_layer.out_project.0.bias"]))

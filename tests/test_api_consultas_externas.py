@@ -134,8 +134,7 @@ def test_singleton_conteudo_e_config_llm(monkeypatch, tmp_path):
     manifesto.write_text('{"operacoes": []}')
     cfg = SimpleNamespace(capacidades_path=manifesto, llm_url="local", llm_model="a")
     monkeypatch.setattr(api, "settings", cfg)
-    monkeypatch.setattr(api, "_consultas_chave", None)
-    monkeypatch.setattr(api, "_consultas_servico", None)
+    api._provedor_consultas_padrao.resetar()
     monkeypatch.setattr(api, "LlmClient", lambda cfg: object())
     monkeypatch.setattr(consultas_fabrica, "ServicoConsultas",
                         lambda *args, **kwargs: object())
@@ -179,8 +178,7 @@ def test_manifesto_snapshot_unica_coerente_com_digest(monkeypatch, cliente, tmp_
     alterado = json.dumps({"operacoes": [{**operacao, "rotulo": "Segundo"}]}).encode()
     manifesto.write_bytes(inicial)
     monkeypatch.setattr(api, "settings", SimpleNamespace(capacidades_path=manifesto))
-    monkeypatch.setattr(api, "_consultas_chave", None)
-    monkeypatch.setattr(api, "_consultas_servico", None)
+    api._provedor_consultas_padrao.resetar()
     monkeypatch.setattr(api, "LlmClient", lambda cfg: SimpleNamespace(
         chat=lambda *a, **kw: json.dumps(dict(
             acao="clarificar", operacao=None, argumentos={}, esclarecimento="Explique"))))
@@ -206,8 +204,8 @@ def test_manifesto_snapshot_unica_coerente_com_digest(monkeypatch, cliente, tmp_
         resposta = cliente.post("/perguntar", json={"mensagem": "contar"})
         assert resposta.status_code == 200
         assert resposta.json()["rota"] == "CLARIFICAR"
-        assert api._consultas_servico.catalogo == Catalogo.model_validate_json(esperado)
-        assert api._consultas_chave[1] == hashlib.sha256(esperado).digest()
+        assert api._provedor_consultas_padrao.servico.catalogo == Catalogo.model_validate_json(esperado)
+        assert api._provedor_consultas_padrao.chave[1] == hashlib.sha256(esperado).digest()
     assert leituras == [256 * 1024 + 1, 256 * 1024 + 1]
 
 
@@ -321,8 +319,7 @@ def test_mudanca_recorte_invalida_confirmacao_assinada(monkeypatch, cliente, tmp
               recorte_publico="Unidade fictícia Alfa; somente encerrados")
     manifesto.write_text(json.dumps({"operacoes": [op]}))
     monkeypatch.setattr(api, "settings", SimpleNamespace(capacidades_path=manifesto))
-    monkeypatch.setattr(api, "_consultas_chave", None)
-    monkeypatch.setattr(api, "_consultas_servico", None)
+    api._provedor_consultas_padrao.resetar()
     chamadas = []
 
     def chat(*args, **kwargs):

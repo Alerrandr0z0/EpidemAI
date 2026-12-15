@@ -5,6 +5,7 @@ from collections.abc import Callable
 import logging
 from typing import Any, cast
 
+from epidemai.consultas.contratos import OrquestradorConsultas
 from epidemai.core.config import settings
 from epidemai.rag.contratos import PesquisadorWeb, PipelineDocumental
 from epidemai.rag.deepsearch import deepsearch
@@ -14,6 +15,16 @@ from epidemai.rag.pipeline import pipeline
 from .contratos import DecisorRota, ProvedorConsultas
 from .orquestrador_chat import OrquestradorChat, ProvedorConsultasConfig
 from .roteador_nlu import RoteadorHibridoNLU
+
+
+class _ProvedorConsultasCallable:
+    """Adapta um callback simples de resolução de serviço para ``ProvedorConsultas``."""
+
+    def __init__(self, obter_fn: Callable[[], OrquestradorConsultas | None]) -> None:
+        self._obter_fn = obter_fn
+
+    def obter(self) -> OrquestradorConsultas | None:
+        return self._obter_fn()
 
 
 def _obter_servico_nlu_padrao() -> Any:
@@ -59,6 +70,7 @@ class ContainerApp:
         obter_pipeline: Callable[[], PipelineDocumental] | None = None,
         obter_deepsearch: Callable[[], PesquisadorWeb] | None = None,
         provedor_consultas: ProvedorConsultas | None = None,
+        obter_consultas: Callable[[], OrquestradorConsultas | None] | None = None,
         obter_nlu: Callable[[], Any] | None = None,
     ) -> ContainerApp:
         """Instancia a composição padrão apoiada em ``epidemai.core.config.settings``."""
@@ -72,11 +84,16 @@ class ContainerApp:
             obter = getattr(pipe, "obter_modelo_embedding", None)
             return obter() if callable(obter) else None
 
-        provedor = provedor_consultas or ProvedorConsultasConfig(
-            fn_settings,
-            lambda cfg: LlmClient(cfg),
-            obter_modelo_embedding=_obter_embedding_compartilhado,
-        )
+        if provedor_consultas is not None:
+            provedor = provedor_consultas
+        elif obter_consultas is not None:
+            provedor = _ProvedorConsultasCallable(obter_consultas)
+        else:
+            provedor = ProvedorConsultasConfig(
+                fn_settings,
+                lambda cfg: LlmClient(cfg),
+                obter_modelo_embedding=_obter_embedding_compartilhado,
+            )
         return cls(
             obter_settings=fn_settings,
             obter_pipeline=fn_pipeline,
@@ -106,10 +123,9 @@ class ContainerApp:
         logger.info("índice carregado=%s erro=%s", pipe.indice_ok, pipe.erro_indice)
         cfg = getattr(pipe, "cfg", None) or self.obter_settings()
         logger.info(
-            "LLM %s | embedding %s | rerank %s",
+            "LLM %s | embedding %s",
             cfg.llm_url,
             cfg.embedding_model,
-            cfg.rerank_enabled,
         )
         if cfg.warmup_boot and pipe.indice_ok:
             try:

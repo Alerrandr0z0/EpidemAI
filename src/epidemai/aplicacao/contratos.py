@@ -42,7 +42,6 @@ class PreparoAtendimento:
     resposta_direta: dict[str, Any] | None = None
     telemetria_nlu: dict[str, Any] | None = None
     subpedidos: tuple[SubpedidoRoteamento, ...] = ()
-    # --- fim PreparoAtendimento
 
 
 @runtime_checkable
@@ -80,6 +79,7 @@ class OrquestradorChatProtocol(Protocol):
         historico: list[dict[str, Any]],
         *,
         midia: dict[str, Any] | None = None,
+        ignorar_cache: bool = False,
     ) -> dict[str, Any]: ...
 
     def responder_stream(
@@ -90,6 +90,7 @@ class OrquestradorChatProtocol(Protocol):
         *,
         midia: dict[str, Any] | None = None,
         latencia_consulta_s: float | None = None,
+        ignorar_cache: bool = False,
     ) -> Iterator[dict[str, Any]]: ...
 
 

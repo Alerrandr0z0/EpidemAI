@@ -102,6 +102,7 @@ _RE_NEGACAO_JANELA = re.compile(
     r"(?:^|\s)(?:sem|nao|exceto|fora\s+d[eoa]?|menos|excluindo)"
     r"(?:\s+(?:os?|as?|um|uma|d[eoa]s?))*$"
 )
+_RE_ANO = re.compile(r"\b(19\d{2}|20[0-3]\d)\b")
 
 
 def _norm(texto: str) -> str:
@@ -125,6 +126,10 @@ def rotulos_para_operacao(op: Operacao) -> tuple[list[str], dict[str, str]]:
 
 def _sobrepoe(a_ini: int, a_fim: int, b_ini: int, b_fim: int) -> bool:
     return max(a_ini, b_ini) < min(a_fim, b_fim)
+
+
+def _sobrepoe_algum(ini: int, fim: int, spans: list[tuple[int, int]]) -> bool:
+    return any(_sobrepoe(ini, fim, b_ini, b_fim) for b_ini, b_fim in spans)
 
 
 def escopo_positivo_operacao(op: Operacao) -> str:
@@ -428,6 +433,71 @@ def operacao_compativel_com_intencao(
     return True
 
 
+def _preencher_candidatos_parametro(
+    pergunta: str,
+    op: Operacao,
+    nome: str,
+    param: Parametro,
+    candidatos: dict[str, list[tuple[Primitivo, int, int]]],
+    spans_alvo_ocupados: list[tuple[int, int]],
+) -> None:
+    if param.papel == "limite" and param.tipo == "inteiro":
+        if (m_lim := _RE_LIMITE_EXPLICITO.search(pergunta)) is not None:
+            bruto_lim = int(m_lim.group(1) or m_lim.group(2))
+            try:
+                param.validar_valor(bruto_lim)
+                candidatos[nome].append((bruto_lim, m_lim.start(), m_lim.end()))
+            except ValueError:
+                pass
+        elif (m_sup := _RE_SUPERLATIVO_SINGULAR.search(pergunta)) is not None:
+            try:
+                param.validar_valor(1)
+                candidatos[nome].append((1, m_sup.start(), m_sup.end()))
+            except ValueError:
+                pass
+        return
+    if param.papel == "ordem" and param.enum:
+        if (m_ord := _RE_ORDEM_ASC.search(pergunta)) is not None and "asc" in param.enum:
+            candidatos[nome].append(("asc", m_ord.start(), m_ord.end()))
+        elif (m_ord := _RE_ORDEM_DESC.search(pergunta)) is not None and "desc" in param.enum:
+            candidatos[nome].append(("desc", m_ord.start(), m_ord.end()))
+        return
+    if param.enum:
+        positivos, negados = _encontrar_ocorrencias_parametro(pergunta, param)
+        ocupados = [(c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]]
+        if param.apenas_negacao:
+            for val, neg_ini, fim, _ in negados:
+                if not _sobrepoe_algum(neg_ini, fim, ocupados):
+                    candidatos[nome].append((val, neg_ini, fim))
+                    ocupados.append((neg_ini, fim))
+        else:
+            for val, ini, fim in positivos:
+                if param.papel != "alvo" and _sobrepoe_algum(ini, fim, spans_alvo_ocupados):
+                    continue
+                if not _sobrepoe_algum(ini, fim, ocupados):
+                    candidatos[nome].append((val, ini, fim))
+                    ocupados.append((ini, fim))
+                    if param.papel == "alvo":
+                        spans_alvo_ocupados.append((ini, fim))
+        return
+    if candidatos[nome]:
+        return
+    if param.tipo == "booleano":
+        for m in re.finditer(r"\b(true|false)\b", pergunta, flags=re.IGNORECASE):
+            if not _tem_negacao_antes(pergunta, m.start()):
+                candidatos[nome].append((m.group(1).lower() == "true", m.start(), m.end()))
+    elif param.tipo == "inteiro" and (op.granularidade_temporal == "ano" or nome == "ano"):
+        for m in _RE_ANO.finditer(pergunta):
+            if _tem_negacao_antes(pergunta, m.start()):
+                continue
+            ano = int(m.group(0))
+            try:
+                param.validar_valor(ano)
+            except ValueError:
+                continue
+            candidatos[nome].append((ano, m.start(), m.end()))
+
+
 def _coletar_candidatos(
     pergunta: str,
     op: Operacao,
@@ -436,13 +506,6 @@ def _coletar_candidatos(
 ) -> dict[str, list[tuple[Primitivo, int, int]]]:
     candidatos: dict[str, list[tuple[Primitivo, int, int]]] = {k: [] for k in op.parametros}
     spans_alvo_ocupados: list[tuple[int, int]] = []
-
-    def _ordem_parametros() -> list[tuple[str, Parametro]]:
-        # Parâmetros de papel "alvo" (numerador de proporção) têm prioridade sobre
-        # filtros homólogos do denominador para evitar sobreposição do mesmo trecho.
-        alvos = [(n, p) for n, p in op.parametros.items() if p.papel == "alvo"]
-        restantes = [(n, p) for n, p in op.parametros.items() if p.papel != "alvo"]
-        return alvos + restantes
 
     spans_ordenados = sorted(
         spans_slots,
@@ -458,82 +521,25 @@ def _coletar_candidatos(
         if nome is None or nome not in op.parametros:
             continue
         param = op.parametros[nome]
-        eh_neg = _tem_negacao_antes(pergunta, sp.inicio)
-        if param.apenas_negacao != eh_neg:
+        if param.apenas_negacao != _tem_negacao_antes(pergunta, sp.inicio):
             continue
         val = _converter_valor(sp.texto, param, pergunta, sp.inicio, sp.fim)
-        if val is not None:
-            ini = _inicio_com_negacao(pergunta, sp.inicio) if param.apenas_negacao else sp.inicio
-            if param.papel == "alvo":
-                spans_alvo_ocupados.append((ini, sp.fim))
-            elif spans_alvo_ocupados and any(
-                _sobrepoe(ini, sp.fim, a_ini, a_fim) for a_ini, a_fim in spans_alvo_ocupados
-            ):
-                continue
-            candidatos[nome].append((val, ini, sp.fim))
+        if val is None:
+            continue
+        ini = _inicio_com_negacao(pergunta, sp.inicio) if param.apenas_negacao else sp.inicio
+        if param.papel == "alvo":
+            spans_alvo_ocupados.append((ini, sp.fim))
+        elif spans_alvo_ocupados and _sobrepoe_algum(ini, sp.fim, spans_alvo_ocupados):
+            continue
+        candidatos[nome].append((val, ini, sp.fim))
 
-    for nome, param in _ordem_parametros():
-        if param.papel == "limite" and param.tipo == "inteiro":
-            m_lim = _RE_LIMITE_EXPLICITO.search(pergunta)
-            if m_lim:
-                bruto_lim = int(m_lim.group(1) or m_lim.group(2))
-                try:
-                    param.validar_valor(bruto_lim)
-                    candidatos[nome].append((bruto_lim, m_lim.start(), m_lim.end()))
-                except ValueError:
-                    pass
-            elif _RE_SUPERLATIVO_SINGULAR.search(pergunta):
-                m_sup = _RE_SUPERLATIVO_SINGULAR.search(pergunta)
-                assert m_sup is not None
-                try:
-                    param.validar_valor(1)
-                    candidatos[nome].append((1, m_sup.start(), m_sup.end()))
-                except ValueError:
-                    pass
-            continue
-        if param.papel == "ordem" and param.enum:
-            if _RE_ORDEM_ASC.search(pergunta) and "asc" in param.enum:
-                m_ord = _RE_ORDEM_ASC.search(pergunta)
-                assert m_ord is not None
-                candidatos[nome].append(("asc", m_ord.start(), m_ord.end()))
-            elif _RE_ORDEM_DESC.search(pergunta) and "desc" in param.enum:
-                m_ord = _RE_ORDEM_DESC.search(pergunta)
-                assert m_ord is not None
-                candidatos[nome].append(("desc", m_ord.start(), m_ord.end()))
-            continue
-        if param.enum:
-            positivos, negados = _encontrar_ocorrencias_parametro(pergunta, param)
-            if param.apenas_negacao:
-                for val, neg_ini, fim, _ in negados:
-                    if not any(_sobrepoe(neg_ini, fim, c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]):
-                        candidatos[nome].append((val, neg_ini, fim))
-            else:
-                for val, ini, fim in positivos:
-                    if param.papel != "alvo" and any(
-                        _sobrepoe(ini, fim, a_ini, a_fim) for a_ini, a_fim in spans_alvo_ocupados
-                    ):
-                        continue
-                    if not any(_sobrepoe(ini, fim, c_ini, c_fim) for _, c_ini, c_fim in candidatos[nome]):
-                        candidatos[nome].append((val, ini, fim))
-                        if param.papel == "alvo":
-                            spans_alvo_ocupados.append((ini, fim))
-            continue
-        if candidatos[nome]:
-            continue
-        if param.tipo == "booleano":
-            for m in re.finditer(r"\b(true|false)\b", pergunta, flags=re.IGNORECASE):
-                if not _tem_negacao_antes(pergunta, m.start()):
-                    candidatos[nome].append((m.group(1).lower() == "true", m.start(), m.end()))
-        elif param.tipo == "inteiro" and (op.granularidade_temporal == "ano" or nome == "ano"):
-            for m in re.finditer(r"\b(19\d{2}|20[0-3]\d)\b", pergunta):
-                if _tem_negacao_antes(pergunta, m.start()):
-                    continue
-                ano = int(m.group(0))
-                try:
-                    param.validar_valor(ano)
-                except ValueError:
-                    continue
-                candidatos[nome].append((ano, m.start(), m.end()))
+    alvos = [(n, p) for n, p in op.parametros.items() if p.papel == "alvo"]
+    restantes = [(n, p) for n, p in op.parametros.items() if p.papel != "alvo"]
+    for nome, param in alvos + restantes:
+        _preencher_candidatos_parametro(
+            pergunta, op, nome, param, candidatos, spans_alvo_ocupados
+        )
+
     _preencher_limites_idade(pergunta, op, candidatos)
     if spans_alvo_ocupados:
         for nome, param in op.parametros.items():
@@ -541,10 +547,7 @@ def _coletar_candidatos(
                 candidatos[nome] = [
                     it
                     for it in candidatos[nome]
-                    if not any(
-                        _sobrepoe(it[1], it[2], a_ini, a_fim)
-                        for a_ini, a_fim in spans_alvo_ocupados
-                    )
+                    if not _sobrepoe_algum(it[1], it[2], spans_alvo_ocupados)
                 ]
     return candidatos
 
@@ -577,7 +580,7 @@ def extrair_argumentos_fechados(
         ):
             anos_lit = {
                 int(m.group(0))
-                for m in re.finditer(r"\b(19\d{2}|20[0-3]\d)\b", pergunta)
+                for m in _RE_ANO.finditer(pergunta)
                 if (param.minimo is None or int(m.group(0)) >= param.minimo)
                 and (param.maximo is None or int(m.group(0)) <= param.maximo)
             }
@@ -609,6 +612,7 @@ def _coletar_restricoes(
     score_shadow_min: float,
 ) -> list[str]:
     restricoes: list[str] = []
+    escopo_pos = escopo_positivo_operacao(op)
     intencao = detectar_intencao_estrutural(pergunta)
     compativel = operacao_compativel_com_intencao(op, intencao, pergunta)
     if intencao is not None and not compativel:
@@ -617,7 +621,7 @@ def _coletar_restricoes(
         restricoes.append("multiplicidade_parametro_escalar")
     if intencao is None and not op.permite_comparacao and not op.permite_serie:
         for m in _RE_METRICA_DERIVADA.finditer(pergunta):
-            if _norm(m.group(0)) not in escopo_positivo_operacao(op):
+            if _norm(m.group(0)) not in escopo_pos:
                 restricoes.append(f"metrica_derivada:{m.group(0)}")
     for m in _RE_NEGACAO_EXPLICITA.finditer(pergunta):
         restricoes.append(f"negacao_explicita:{m.group(0)}")
@@ -625,11 +629,10 @@ def _coletar_restricoes(
         if param.enum and not param.apenas_negacao:
             _, negados = _encontrar_ocorrencias_parametro(pergunta, param)
             for _, neg_ini, neg_fim, trecho in negados:
-                if any(_sobrepoe(neg_ini, neg_fim, u_ini, u_fim) for u_ini, u_fim in spans_usados):
+                if _sobrepoe_algum(neg_ini, neg_fim, spans_usados):
                     continue
                 restricoes.append(f"negacao:{trecho}")
 
-    escopo_pos = escopo_positivo_operacao(op)
     for m in _RE_DADOS_PESSOAIS.finditer(pergunta):
         if not _coberto_por_escopo_fixo(m.group(0), escopo_pos):
             restricoes.append(f"dado_pessoal:{m.group(0)}")
@@ -640,7 +643,7 @@ def _coletar_restricoes(
     for sp in spans_shadow:
         if sp.score < score_shadow_min:
             continue
-        if any(_sobrepoe(sp.inicio, sp.fim, u_ini, u_fim) for u_ini, u_fim in spans_usados):
+        if _sobrepoe_algum(sp.inicio, sp.fim, spans_usados):
             continue
         if _tem_negacao_antes(pergunta, sp.inicio):
             restricoes.append(f"negacao:{sp.texto}")
@@ -650,9 +653,9 @@ def _coletar_restricoes(
 
     shadows_ativos = [(sp.inicio, sp.fim) for sp in spans_shadow if sp.score >= score_shadow_min]
     for m in _RE_RECORTE_DEMOGRAFICO.finditer(pergunta):
-        if any(_sobrepoe(m.start(), m.end(), u_ini, u_fim) for u_ini, u_fim in spans_usados):
-            continue
-        if any(_sobrepoe(m.start(), m.end(), s_ini, s_fim) for s_ini, s_fim in shadows_ativos):
+        if _sobrepoe_algum(m.start(), m.end(), spans_usados) or _sobrepoe_algum(
+            m.start(), m.end(), shadows_ativos
+        ):
             continue
         if not _coberto_por_escopo_fixo(m.group(0), escopo_pos):
             restricoes.append(f"recorte_demografico:{m.group(0)}")

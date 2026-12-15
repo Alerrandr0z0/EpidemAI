@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import threading
 from types import SimpleNamespace
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from .catalogo import Catalogo, Operacao, Planejamento
 from .contratos import ExtratorSpans, SpanExtraido
@@ -54,7 +54,7 @@ def _codificar_com_prompt(modelo: Any, textos: list[str], *, prompt_name: str) -
 class _PareadorBekkoLazy:
     def __init__(
         self,
-        modelo_nome: str = "hotchpotch/bekko-embedding-v1-a25m",
+        modelo_nome: str = "colibri-32k-ov-int8",
         obter_modelo_embedding: Callable[[], Any] | None = None,
     ) -> None:
         self._modelo_nome = modelo_nome
@@ -130,6 +130,39 @@ class _PareadorBekkoLazy:
 log = logging.getLogger(__name__)
 
 
+def _compilar_ov_encoder(openvino_xml: Path, enc_cfg: Any, *, num_threads: int) -> Any:
+    """Compila o encoder OpenVINO CPU e devolve wrapper compatível com ``torch.nn.Module``."""
+    import numpy as np
+    import torch
+
+    from ..core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
+
+    core = obter_core_openvino()
+    compiled = core.compile_model(
+        str(openvino_xml),
+        "CPU",
+        {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": int(num_threads)},
+    )
+    liberar_memoria_arena()
+
+    class _OvEncoder(torch.nn.Module):
+        def __init__(self, comp: Any, cfg: Any) -> None:
+            super().__init__()
+            self._comp = comp
+            self.config = cfg
+
+        def forward(self, input_ids: Any = None, attention_mask: Any = None, **kwargs: Any) -> Any:
+            _ = kwargs
+            ids_np = input_ids.detach().cpu().numpy().astype(np.int64, copy=False)
+            mask_np = attention_mask.detach().cpu().numpy().astype(np.int64, copy=False)
+            out = self._comp([ids_np, mask_np])[0]
+            return SimpleNamespace(
+                last_hidden_state=torch.from_numpy(np.asarray(out, dtype=np.float32))
+            )
+
+    return _OvEncoder(compiled, enc_cfg)
+
+
 def _carregar_gliner2_openvino_leve(
     openvino_xml: Path | None,
     *,
@@ -154,7 +187,6 @@ def _carregar_gliner2_openvino_leve(
         return None
     try:
         import json
-        import numpy as np
         from safetensors import safe_open
         import torch
         from transformers import AutoConfig, PreTrainedTokenizerFast
@@ -187,32 +219,7 @@ def _carregar_gliner2_openvino_leve(
         if faltantes_heads:
             raise RuntimeError(f"pesos de cabeça ausentes: {faltantes_heads[:5]}")
 
-        from ..core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
-
-        core = obter_core_openvino()
-        compiled = core.compile_model(
-            str(xml_path),
-            "CPU",
-            {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": int(num_threads)},
-        )
-        liberar_memoria_arena()
-
-        class _OvEncoder(torch.nn.Module):
-            def __init__(self, comp: Any, cfg: Any) -> None:
-                super().__init__()
-                self._comp = comp
-                self.config = cfg
-
-            def forward(self, input_ids: Any = None, attention_mask: Any = None, **kwargs: Any) -> Any:
-                _ = kwargs
-                ids_np = input_ids.detach().cpu().numpy().astype(np.int64, copy=False)
-                mask_np = attention_mask.detach().cpu().numpy().astype(np.int64, copy=False)
-                out = self._comp([ids_np, mask_np])[0]
-                return SimpleNamespace(
-                    last_hidden_state=torch.from_numpy(np.asarray(out, dtype=np.float32))
-                )
-
-        modelo.encoder = _OvEncoder(compiled, enc_cfg)
+        modelo.encoder = _compilar_ov_encoder(xml_path, enc_cfg, num_threads=num_threads)
         modelo.eval()
         return modelo
     except Exception:  # noqa: BLE001
@@ -234,38 +241,14 @@ def _tentar_ativar_openvino_gliner2(
     if openvino_xml is None or not Path(openvino_xml).exists():
         return False
     try:
-        import numpy as np
-        import torch
-
-        from ..core.openvino_runtime import liberar_memoria_arena, obter_core_openvino
+        from ..core.openvino_runtime import liberar_memoria_arena
 
         cfg_enc = modelo.encoder.config
         modelo.encoder = None
         liberar_memoria_arena()
-        core = obter_core_openvino()
-        compiled = core.compile_model(
-            str(openvino_xml),
-            "CPU",
-            {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": int(num_threads)},
+        modelo.encoder = _compilar_ov_encoder(
+            Path(openvino_xml), cfg_enc, num_threads=num_threads
         )
-        liberar_memoria_arena()
-
-        class _OvEncoder(torch.nn.Module):
-            def __init__(self, comp: Any, cfg: Any) -> None:
-                super().__init__()
-                self._comp = comp
-                self.config = cfg
-
-            def forward(self, input_ids: Any = None, attention_mask: Any = None, **kwargs: Any) -> Any:
-                _ = kwargs
-                ids_np = input_ids.detach().cpu().numpy().astype(np.int64, copy=False)
-                mask_np = attention_mask.detach().cpu().numpy().astype(np.int64, copy=False)
-                out = self._comp([ids_np, mask_np])[0]
-                return SimpleNamespace(
-                    last_hidden_state=torch.from_numpy(np.asarray(out, dtype=np.float32))
-                )
-
-        modelo.encoder = _OvEncoder(compiled, cfg_enc)
         return True
     except Exception:  # noqa: BLE001
         log.warning("GLiNER2 OpenVINO indisponível (%s); usando PyTorch.", openvino_xml, exc_info=True)
@@ -299,7 +282,10 @@ class _ExtratorGLiNER2Lazy:
                 self.usando_openvino = True
 
         if self._modelo_numpy is not None:
-            return self._modelo_numpy.extrair(pergunta, rotulos, threshold=0.30)
+            return cast(
+                list[SpanExtraido],
+                self._modelo_numpy.extrair(pergunta, rotulos, threshold=0.30),
+            )
 
         from gliner2 import GLiNER2
         import torch
@@ -329,7 +315,7 @@ class _ExtratorGLiNER2Lazy:
                     txt = str(it.get("text", ""))
                     ini = int(it.get("start", max(0, pergunta.find(txt))))
                     fim = int(it.get("end", ini + len(txt)))
-                    sc = float(it.get("confidence", it.get("score", 0.5)))
+                    sc = float(it.get("confidence") or it.get("score") or 0.5)
                 else:
                     txt = str(it)
                     ini = max(0, pergunta.find(txt))
@@ -350,7 +336,7 @@ class PlanejadorEncoder:
         pareador: PareadorOperacao | None = None,
         extrator: ExtratorSpans | None = None,
         modelo_extrator: str = "fastino/gliner2-multi-v1",
-        modelo_embedding: str = "hotchpotch/bekko-embedding-v1-a25m",
+        modelo_embedding: str = "colibri-32k-ov-int8",
         score_shadow_min: float = 0.35,
         obter_modelo_embedding: Callable[[], Any] | None = None,
         openvino_xml: Path | None = None,

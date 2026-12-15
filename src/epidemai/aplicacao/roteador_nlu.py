@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import logging
 import time
-from typing import Any
+from typing import Any, cast
 
 from epidemai.core.contratos import criar_envelope_resposta
 from epidemai.nlu.contratos import AnalisadorNLU
@@ -29,6 +29,10 @@ _MSG_MULTI_ANALITICO = (
     "Por favor, envie uma pergunta por vez."
 )
 
+_RECUSAS_DIRETAS: dict[str, tuple[str, str, str]] = {
+    "fora_escopo": ("FORA_ESCOPO", _MSG_FORA_ESCOPO, "out_of_scope"),
+    "nao_respondível": ("NAO_RESPONDIVEL", _MSG_EPISTEMICO, "epistemic_unanswerable"),
+}
 
 _LOGGER = logging.getLogger(__name__)
 _MOTIVOS_ABSTENCAO = {
@@ -37,17 +41,11 @@ _MOTIVOS_ABSTENCAO = {
     "knn_ood": "nlu_ood_knn",
     "mahalanobis_ood": "nlu_ood_mahalanobis",
 }
-_MOTIVOS_CHECAR_CATALOGO = frozenset({"baixa_confianca", "energia_ood", "knn_ood", "mahalanobis_ood", "absteve_modelo"})
-
-
-def _envelope_direto(resposta: str, rota: str, motivo: str) -> dict[str, Any]:
-    return criar_envelope_resposta(resposta, selo="SEM_RESPOSTA", rota=rota, motivo=motivo)
-
-
-_PREFIXOS_BOILERPLATE_HIST = (
-    "proposta de consulta.",
-    "confirmar consulta",
+_MOTIVOS_CHECAR_CATALOGO = frozenset(
+    {"baixa_confianca", "energia_ood", "knn_ood", "mahalanobis_ood", "absteve_modelo"}
 )
+
+_PREFIXOS_BOILERPLATE_HIST = ("proposta de consulta.", "confirmar consulta")
 _MARCADORES_CORTE_HIST = (
     "\nrestrições fixas do provedor:",
     "\nrestricoes fixas do provedor:",
@@ -58,6 +56,13 @@ _MARCADORES_CORTE_HIST = (
 _MAX_TURNS_HIST_NLU = 4
 _MAX_CHARS_ITEM_HIST_NLU = 160
 _MAX_CHARS_TOTAL_HIST_NLU = 360
+
+
+def _envelope_direto(resposta: str, rota: str, motivo: str) -> dict[str, Any]:
+    return cast(
+        dict[str, Any],
+        criar_envelope_resposta(resposta, selo="SEM_RESPOSTA", rota=rota, motivo=motivo),
+    )
 
 
 def _limpar_item_historico_nlu(conteudo: str) -> str:
@@ -82,15 +87,12 @@ def _limpar_item_historico_nlu(conteudo: str) -> str:
 
 def _historico_texto(historico: list[dict[str, Any]]) -> list[str]:
     """Higieniza e limita o histórico (foco em falas do usuário) para o orçamento do NLU."""
-    limpos: list[str] = []
-    for m in historico:
-        if not isinstance(m, dict):
-            continue
-        if m.get("role") == "assistant":
-            continue
-        item = _limpar_item_historico_nlu(str(m.get("content", "")))
-        if item:
-            limpos.append(item)
+    limpos = [
+        item
+        for m in historico
+        if isinstance(m, dict) and m.get("role") != "assistant"
+        and (item := _limpar_item_historico_nlu(str(m.get("content", ""))))
+    ]
     selecionados: list[str] = []
     acum = 0
     for item in reversed(limpos[-_MAX_TURNS_HIST_NLU:]):
@@ -167,6 +169,27 @@ class RoteadorHibridoNLU:
             ),
         )
 
+    def _recusa_direta(
+        self,
+        classe: str,
+        *,
+        decisao_nlu: str,
+        latencia_ms: float,
+        confianca: float,
+        n_componentes: int,
+    ) -> DecisaoRoteamento:
+        rota, msg, motivo = _RECUSAS_DIRETAS[classe]
+        return self._decidir_direto(
+            modo="resposta_direta",
+            rota_final=rota,
+            decisao_nlu=decisao_nlu,
+            latencia_ms=latencia_ms,
+            confianca=confianca,
+            aceito=True,
+            n_componentes=n_componentes,
+            resposta_direta=_envelope_direto(msg, rota, motivo),
+        )
+
     def _despachar_multi(
         self,
         componentes: list[Any],
@@ -186,32 +209,15 @@ class RoteadorHibridoNLU:
                 n_componentes=n_comp,
             )
         if self._deve_executar_multi():
-            if all(d == "fora_escopo" for d in decisoes):
-                return self._decidir_direto(
-                    modo="resposta_direta",
-                    rota_final="FORA_ESCOPO",
-                    decisao_nlu="multi",
-                    latencia_ms=latencia_ms,
-                    confianca=confianca,
-                    aceito=True,
-                    n_componentes=n_comp,
-                    resposta_direta=_envelope_direto(
-                        _MSG_FORA_ESCOPO, "FORA_ESCOPO", "out_of_scope"
-                    ),
-                )
-            if all(d == "nao_respondível" for d in decisoes):
-                return self._decidir_direto(
-                    modo="resposta_direta",
-                    rota_final="NAO_RESPONDIVEL",
-                    decisao_nlu="multi",
-                    latencia_ms=latencia_ms,
-                    confianca=confianca,
-                    aceito=True,
-                    n_componentes=n_comp,
-                    resposta_direta=_envelope_direto(
-                        _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
-                    ),
-                )
+            for classe in ("fora_escopo", "nao_respondível"):
+                if all(d == classe for d in decisoes):
+                    return self._recusa_direta(
+                        classe,
+                        decisao_nlu="multi",
+                        latencia_ms=latencia_ms,
+                        confianca=confianca,
+                        n_componentes=n_comp,
+                    )
             subpedidos = tuple(
                 SubpedidoRoteamento(
                     id=str(c.id),
@@ -238,30 +244,15 @@ class RoteadorHibridoNLU:
                     rota_final=rota_final,
                 ),
             )
-        if "fora_escopo" in decisoes:
-            return self._decidir_direto(
-                modo="resposta_direta",
-                rota_final="FORA_ESCOPO",
-                decisao_nlu="multi",
-                latencia_ms=latencia_ms,
-                confianca=confianca,
-                aceito=True,
-                n_componentes=n_comp,
-                resposta_direta=_envelope_direto(_MSG_FORA_ESCOPO, "FORA_ESCOPO", "out_of_scope"),
-            )
-        if "nao_respondível" in decisoes:
-            return self._decidir_direto(
-                modo="resposta_direta",
-                rota_final="NAO_RESPONDIVEL",
-                decisao_nlu="multi",
-                latencia_ms=latencia_ms,
-                confianca=confianca,
-                aceito=True,
-                n_componentes=n_comp,
-                resposta_direta=_envelope_direto(
-                    _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
-                ),
-            )
+        for classe in ("fora_escopo", "nao_respondível"):
+            if classe in decisoes:
+                return self._recusa_direta(
+                    classe,
+                    decisao_nlu="multi",
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    n_componentes=n_comp,
+                )
         return self._decidir_direto(
             modo="resposta_direta",
             rota_final="CLARIFICAR",
@@ -302,29 +293,13 @@ class RoteadorHibridoNLU:
                 aceito=True,
                 n_componentes=1,
             )
-        if decisao == "fora_escopo":
-            return self._decidir_direto(
-                modo="resposta_direta",
-                rota_final="FORA_ESCOPO",
+        if decisao in _RECUSAS_DIRETAS:
+            return self._recusa_direta(
+                decisao,
                 decisao_nlu=decisao,
                 latencia_ms=latencia_ms,
                 confianca=confianca,
-                aceito=True,
                 n_componentes=1,
-                resposta_direta=_envelope_direto(_MSG_FORA_ESCOPO, "FORA_ESCOPO", "out_of_scope"),
-            )
-        if decisao == "nao_respondível":
-            return self._decidir_direto(
-                modo="resposta_direta",
-                rota_final="NAO_RESPONDIVEL",
-                decisao_nlu=decisao,
-                latencia_ms=latencia_ms,
-                confianca=confianca,
-                aceito=True,
-                n_componentes=1,
-                resposta_direta=_envelope_direto(
-                    _MSG_EPISTEMICO, "NAO_RESPONDIVEL", "epistemic_unanswerable"
-                ),
             )
         servico: Any = (
             self._provedor_consultas.obter() if self._provedor_consultas is not None else None
@@ -371,108 +346,112 @@ class RoteadorHibridoNLU:
             resposta_direta=_envelope_direto(_MSG_CLARIFICAR, "CLARIFICAR", "clarification_required"),
         )
 
+    def _tratar_abstencao(
+        self,
+        pergunta: str,
+        componentes: list[Any],
+        esclarecimento: str | None,
+        motivo_rot: Any,
+        latencia_ms: float,
+        confianca: float,
+    ) -> DecisaoRoteamento:
+        servico: Any = (
+            self._provedor_consultas.obter() if self._provedor_consultas is not None else None
+        )
+        if (
+            servico is not None
+            and motivo_rot == "baixa_confianca"
+            and esclarecimento is None
+            and len(componentes) >= 2
+            and self._deve_executar_multi()
+            and confianca > 0
+            and (confianca ** (1.0 / len(componentes))) >= 0.50
+        ):
+            analiticos = [c for c in componentes if str(c.decisao) in ("executar", "clarificar")]
+            if analiticos and all(
+                servico.planejar_subpedido(str(c.trecho.texto)).acao == "consultar"
+                for c in analiticos
+            ):
+                _LOGGER.info(
+                    "Multi-componente promovido via validação de catálogo (n=%d, conf_media=%.3f)",
+                    len(componentes),
+                    confianca ** (1.0 / len(componentes)),
+                )
+                return self._despachar_multi(componentes, latencia_ms, confianca)
+
+        if servico is not None and motivo_rot in _MOTIVOS_CHECAR_CATALOGO:
+            av = servico.avaliar_consulta(pergunta, [])
+            if (
+                motivo_rot == "baixa_confianca"
+                and esclarecimento is None
+                and len(componentes) == 1
+                and confianca >= 0.70
+                and str(componentes[0].decisao) in ("executar", "clarificar")
+                and av.acao == "consultar"
+                and av.pronta
+                and av.resposta is not None
+            ):
+                _LOGGER.info(
+                    "Pedido único de baixa confiança promovido via validação de catálogo (conf=%.3f)",
+                    confianca,
+                )
+                return DecisaoRoteamento(
+                    modo="consulta",
+                    resposta_consulta=av.resposta,
+                    telemetria_nlu=_telemetria(
+                        latencia_ms=latencia_ms,
+                        confianca=confianca,
+                        aceito=False,
+                        n_componentes=1,
+                        decisao_nlu="abstencao",
+                        rota_final="CONFIRMAR",
+                        divergencia_nlu_planejador=True,
+                    ),
+                )
+            if av.acao == "nao_suportado" and av.resposta is not None:
+                return self._decidir_direto(
+                    modo="resposta_direta",
+                    rota_final="NAO_RESPONDIVEL",
+                    decisao_nlu="abstencao",
+                    latencia_ms=latencia_ms,
+                    confianca=confianca,
+                    aceito=False,
+                    n_componentes=len(componentes),
+                    resposta_direta=av.resposta,
+                )
+
+        motivo = _MOTIVOS_ABSTENCAO.get(str(motivo_rot), "nlu_abstention")
+        msg = esclarecimento or _MSG_CLARIFICAR
+        return self._decidir_direto(
+            modo="resposta_direta",
+            rota_final="CLARIFICAR",
+            decisao_nlu="abstencao",
+            latencia_ms=latencia_ms,
+            confianca=confianca,
+            aceito=False,
+            n_componentes=len(componentes),
+            resposta_direta=_envelope_direto(msg, "CLARIFICAR", motivo),
+        )
+
     def decidir(self, pergunta: str, historico: list[dict[str, Any]]) -> DecisaoRoteamento:
-        """Executa NLU e retorna a decisão de roteamento tipada (fail-closed)."""
+        """Executa NLU em passagem única e retorna a decisão de roteamento tipada."""
         t0 = time.perf_counter()
-        hist_limpo = _historico_texto(historico)
-        nlu = self._obter_nlu()
-        resultado = nlu.predizer(pergunta, hist_limpo)
-        seletiva = resultado.seletiva if isinstance(resultado.seletiva, dict) else {}
-        if hist_limpo and (not bool(seletiva.get("aceito_seletivo", True)) or resultado.anotacao.esclarecimento is not None):
-            sem_hist = nlu.predizer(pergunta, [])
-            if sem_hist.confianca > resultado.confianca and sem_hist.anotacao.componentes:
-                resultado = sem_hist
-                seletiva = resultado.seletiva if isinstance(resultado.seletiva, dict) else {}
+        resultado = self._obter_nlu().predizer(pergunta, _historico_texto(historico))
         latencia_ms = (time.perf_counter() - t0) * 1000.0
+        seletiva = resultado.seletiva if isinstance(resultado.seletiva, dict) else {}
         anotacao = resultado.anotacao
         aceito = bool(seletiva.get("aceito_seletivo", True))
         confianca = float(resultado.confianca)
         componentes = list(anotacao.componentes)
         if not aceito or anotacao.esclarecimento is not None or not componentes:
-            motivo_rot = seletiva.get("motivo_roteamento")
-            if (
-                motivo_rot == "baixa_confianca"
-                and anotacao.esclarecimento is None
-                and len(componentes) >= 2
-                and self._deve_executar_multi()
-                and confianca > 0
-                and (confianca ** (1.0 / len(componentes))) >= 0.50
-                and self._provedor_consultas is not None
-            ):
-                servico: Any = self._provedor_consultas.obter()
-                if servico is not None:
-                    analiticos = [
-                        c for c in componentes if str(c.decisao) in ("executar", "clarificar")
-                    ]
-                    if analiticos and all(
-                        getattr(servico.planejar_subpedido(str(c.trecho.texto)), "acao", None)
-                        == "consultar"
-                        for c in analiticos
-                    ):
-                        _LOGGER.info(
-                            "Multi-componente promovido via validação de catálogo (n=%d, conf_media=%.3f)",
-                            len(componentes),
-                            confianca ** (1.0 / len(componentes)),
-                        )
-                        return self._despachar_multi(componentes, latencia_ms, confianca)
-            if (
-                motivo_rot == "baixa_confianca"
-                and anotacao.esclarecimento is None
-                and len(componentes) == 1
-                and confianca >= 0.70
-                and str(componentes[0].decisao) in ("executar", "clarificar")
-                and self._provedor_consultas is not None
-            ):
-                servico = self._provedor_consultas.obter()
-                if servico is not None:
-                    av = servico.avaliar_consulta(pergunta, [])
-                    if av.acao == "consultar" and av.pronta and av.resposta is not None:
-                        _LOGGER.info(
-                            "Pedido único de baixa confiança promovido via validação de catálogo (conf=%.3f)",
-                            confianca,
-                        )
-                        return DecisaoRoteamento(
-                            modo="consulta",
-                            resposta_consulta=av.resposta,
-                            telemetria_nlu=_telemetria(
-                                latencia_ms=latencia_ms,
-                                confianca=confianca,
-                                aceito=False,
-                                n_componentes=1,
-                                decisao_nlu="abstencao",
-                                rota_final="CONFIRMAR",
-                                divergencia_nlu_planejador=True,
-                            ),
-                        )
-            if motivo_rot in _MOTIVOS_CHECAR_CATALOGO and self._provedor_consultas is not None:
-                servico = self._provedor_consultas.obter()
-                if servico is not None:
-                    av = servico.avaliar_consulta(pergunta, [])
-                    if av.acao == "nao_suportado" and av.resposta is not None:
-                        return self._decidir_direto(
-                            modo="resposta_direta",
-                            rota_final="NAO_RESPONDIVEL",
-                            decisao_nlu="abstencao",
-                            latencia_ms=latencia_ms,
-                            confianca=confianca,
-                            aceito=False,
-                            n_componentes=len(componentes),
-                            resposta_direta=av.resposta,
-                        )
-            motivo = _MOTIVOS_ABSTENCAO.get(str(motivo_rot), "nlu_abstention")
-            msg = anotacao.esclarecimento or _MSG_CLARIFICAR
-            return self._decidir_direto(
-                modo="resposta_direta",
-                rota_final="CLARIFICAR",
-                decisao_nlu="abstencao",
-                latencia_ms=latencia_ms,
-                confianca=confianca,
-                aceito=False,
-                n_componentes=len(componentes),
-                resposta_direta=_envelope_direto(msg, "CLARIFICAR", motivo),
+            return self._tratar_abstencao(
+                pergunta,
+                componentes,
+                anotacao.esclarecimento,
+                seletiva.get("motivo_roteamento"),
+                latencia_ms,
+                confianca,
             )
         if len(componentes) > 1:
             return self._despachar_multi(componentes, latencia_ms, confianca)
-        return self._despachar_unico(
-            pergunta, componentes[0].decisao, latencia_ms, confianca
-        )
+        return self._despachar_unico(pergunta, componentes[0].decisao, latencia_ms, confianca)
