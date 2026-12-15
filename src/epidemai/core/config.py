@@ -243,6 +243,9 @@ class Settings:
     )
 
     # --- LLM e contexto
+    geracao_modo: str = field(
+        default_factory=lambda: os.environ.get("EPIDEMAI_GERACAO_MODO", "llm").strip().lower()
+    )
     llm_url: str = os.environ.get("EPIDEMAI_LLM_URL", "http://127.0.0.1:8081/v1")
     llm_model: str = os.environ.get("EPIDEMAI_LLM_MODEL", "Qwen3.5-0.8B-Q4_K_M.gguf")
     llm_timeout: int = _int("EPIDEMAI_LLM_TIMEOUT", 600)
@@ -303,6 +306,8 @@ class Settings:
             raise ValueError("denso_limiar_minimo deve ser finito")
         if self.planejador_modo not in {"llm", "encoder"}:
             raise ValueError(f"planejador_modo inválido: {self.planejador_modo!r}")
+        if self.geracao_modo not in {"llm", "qfmds"}:
+            raise ValueError(f"geracao_modo inválido: {self.geracao_modo!r}")
         if self.planejador_modo == "encoder" and not self.nlu_ativo:
             raise ValueError("planejador_modo='encoder' exige nlu_ativo=True")
         if self.nlu_limiar_confianca is not None and (

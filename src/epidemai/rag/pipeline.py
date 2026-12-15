@@ -28,6 +28,7 @@ from .geracao.contexto import (
 from .geracao.guard import CitationGuard
 from .geracao.llm_client import LlmClient, LlmIndisponivel, montar_mensagens
 from .geracao.recusa import eh_recusa
+from .geracao.sintetizador_qfmds import SintetizadorQFMDS
 from .recuperacao.retriever import RetrievalTrace, Retriever, consulta_ancora
 
 log = logging.getLogger(__name__)
@@ -99,7 +100,6 @@ class RagPipeline:
         self.cfg = cfg or settings
         self.indice_ok = False
         self.erro_indice: str | None = None
-        self.llm: ClienteLLMProtocol = llm if llm is not None else LlmClient(self.cfg)
         self._lock = threading.Lock()
         self._cache_respostas: CacheRespostaExacta | None = None
         self._retriever: RecuperadorDocumental | None = retriever
@@ -112,6 +112,15 @@ class RagPipeline:
             except Exception as e:  # noqa: BLE001 - índice ausente não derruba o serviço
                 self.erro_indice = str(e)
                 log.warning("índice RAG indisponível: %s", e)
+        if llm is not None:
+            self.llm: ClienteLLMProtocol = llm
+        elif getattr(self.cfg, "geracao_modo", "llm") == "qfmds":
+            self.llm = SintetizadorQFMDS(
+                self.cfg,
+                obter_modelo_embedding=self.obter_modelo_embedding if self._retriever is not None else None,
+            )
+        else:
+            self.llm = LlmClient(self.cfg)
 
     def llm_disponivel(self) -> bool:
         return self.llm.disponivel()
@@ -126,6 +135,7 @@ class RagPipeline:
         """Forma pública de /status."""
         status = {
             "llm_disponivel": self.llm_disponivel(),
+            "geracao_modo": getattr(self.cfg, "geracao_modo", "llm"),
             "indice_carregado": self.indice_ok,
             "embedding_model": self.cfg.embedding_model,
             "rerank": False,
