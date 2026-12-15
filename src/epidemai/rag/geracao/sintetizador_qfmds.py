@@ -102,19 +102,72 @@ def _tokens_conteudo(texto: str) -> set[str]:
     return {t for t in _RE_TOKEN.findall(_normalizar_ascii(texto)) if t not in _STOPWORDS}
 
 
+_RE_GRAVE = re.compile(r"\b(?:grave|graves|gravidade|uti|hospitaliz)\w*\b")
+_RE_SO_LEVE = re.compile(
+    r"\b(?:casos?\s+leves?|leptospirose\s+leve|atendimento\s+ambulatorial|tratamento\s+ambulatorial|fase\s+precoce)\b"
+)
+_RE_FIGURA_CLINICA = re.compile(
+    r"\b(?:algoritmo|conduta|tratamento|antibiotic|internacao|penicilina|ceftriaxona|sinais de alerta)\b"
+)
+_RE_CITACAO_INLINE = re.compile(
+    r"\s*\(\s*[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÀ-ÿ\s.&-]{1,35},\s*\d{4}[a-z]?(?:;\s*p\.\s*\d+)?\s*\)"
+)
+_RE_REF_CRUZADA = re.compile(
+    r"\s*\(\s*(?:ver|conforme|vide)\s+(?:quadro|tabela|figura)\s+\d+[^)]*\)", re.I
+)
+_RE_MARCADOR_ORFAO = re.compile(
+    r"^(?:Por isso|Portanto|Além disso|Ademais|Contudo|Entretanto|Todavia|Dessa forma|Desse modo),\s+",
+    re.I,
+)
+_RE_CONECTOR_FINAL = re.compile(r"\s+(?:OU|E)$")
+_TITULOS_GENERICOS = frozenset({
+    "indicacao", "notificacao", "observacao", "tratamento",
+    "antibioticoterapia", "definicao de caso", "manejo clinico",
+})
+
+_STEMMER_PT: Any = False
+
+
+def _stemmer_pt() -> Any:
+    global _STEMMER_PT
+    if _STEMMER_PT is False:
+        try:
+            import Stemmer
+
+            _STEMMER_PT = Stemmer.Stemmer("portuguese")
+        except Exception:  # noqa: BLE001
+            _STEMMER_PT = None
+    return _STEMMER_PT
+
+
+def _tokens_stem(texto: str) -> set[str]:
+    toks = _tokens_conteudo(texto)
+    st = _stemmer_pt()
+    if st is None or not toks:
+        return toks
+    return {st.stemWord(t) for t in toks}
+
+
 def _eh_ruido_ou_cabecalho_solto(texto: str) -> bool:
     t = texto.strip()
     if len(t) < 24:
         return True
-    if t.endswith(":"):
-        return True
     t_norm = _normalizar_ascii(t)
+    if t.endswith(":"):
+        if not (
+            len(t) >= 55
+            and (_RE_TEM_VALOR_QUANTITATIVO.search(t) or _RE_DEFINIDOR.search(t_norm))
+        ):
+            return True
+    if re.match(r"^(?:quadro|tabela|figura)\s+\d+\b", t_norm) or t_norm.startswith("guia de vigilancia"):
+        return True
     if len(t) < 120 and _RE_SO_REFERENCIA_QUADRO.search(t_norm):
         return True
     # Títulos curtos sem verbo nem pontuação final (ex.: "Categorias de risco clínico e indicações...")
     if len(t) < 110 and not re.search(r"[.!?]", t) and not _RE_TEM_TEMPO_OU_NUM.search(t):
-        if not re.search(
-            r"\b(?:deve|devem|pode|podem|e|sao|foi|ocorre|ocorrem|realizada|considerado|caracterizado|solicitar|notificado)\b",
+        tem_verbo_e = bool(re.search(r"\bé\b", t.lower()))
+        if not tem_verbo_e and not re.search(
+            r"\b(?:deve|devem|pode|podem|sao|foi|ocorre|ocorrem|realizada|considerado|caracterizado|solicitar|notificado)\b",
             t_norm,
         ):
             return True
@@ -125,9 +178,10 @@ def _titulo_curto(cabecalho: str) -> str:
     if not partes:
         return ""
     ultimo = partes[-1]
-    if len(ultimo) < 14 and len(partes) >= 2:
+    ultimo_norm = re.sub(r"^\d+(?:\.\d+)*\s+", "", _normalizar_ascii(ultimo)).strip()
+    if (len(ultimo) < 18 or ultimo_norm in _TITULOS_GENERICOS) and len(partes) >= 2:
         ultimo = f"{partes[-2]} — {ultimo}"
-    return ultimo[:80]
+    return ultimo[:95]
 
 
 def _formatar_subtitulo(cabecalho: str) -> str:
@@ -273,6 +327,18 @@ def _segmentar_unidades(blocos: list[tuple[int, str, str]]) -> list[_Unidade]:
                     grupo_tabela_atual = proximo_grupo
                     proximo_grupo += 1
                     continue
+                if (
+                    cabecalho_tabela is None
+                    and prox_raw.startswith("|")
+                    and prox_raw.endswith("|")
+                    and not _eh_separador_tabela(prox_raw)
+                    and len(_extrair_celulas_tabela(prox_raw)) == len(celulas)
+                    and not any(ch.isdigit() for ch in raw)
+                ):
+                    cabecalho_tabela = celulas
+                    grupo_tabela_atual = proximo_grupo
+                    proximo_grupo += 1
+                    continue
                 if grupo_tabela_atual < 0:
                     grupo_tabela_atual = proximo_grupo
                     proximo_grupo += 1
@@ -283,8 +349,9 @@ def _segmentar_unidades(blocos: list[tuple[int, str, str]]) -> list[_Unidade]:
                     limpa = " | ".join(c for c in celulas if c)
                 limpa = _limpar_texto_unidade(limpa)
                 if len(limpa) >= 8:
-                    prefixo = ultimo_lead_in or _titulo_curto(cabecalho)
-                    scoring = f"{limpa} ({prefixo})" if prefixo else limpa
+                    t_curto = _titulo_curto(cabecalho)
+                    partes_ctx = [p for p in (ultimo_lead_in, t_curto) if p]
+                    scoring = f"{limpa} ({' — '.join(partes_ctx)})" if partes_ctx else limpa
                     unidades.append(
                         _Unidade(
                             fonte_n,
@@ -311,8 +378,9 @@ def _segmentar_unidades(blocos: list[tuple[int, str, str]]) -> list[_Unidade]:
                 numerada = bool(_RE_LISTA_NUMERADA.match(raw))
                 limpa = _limpar_texto_unidade(m_item.group(1))
                 if len(limpa) >= 3:
-                    prefixo = ultimo_lead_in or _titulo_curto(cabecalho)
-                    scoring = f"{limpa} ({prefixo})" if prefixo else limpa
+                    t_curto = _titulo_curto(cabecalho)
+                    partes_ctx = [p for p in (ultimo_lead_in, t_curto) if p]
+                    scoring = f"{limpa} ({' — '.join(partes_ctx)})" if partes_ctx else limpa
                     unidades.append(
                         _Unidade(
                             fonte_n,
@@ -660,14 +728,15 @@ class SintetizadorQFMDS:
         if not unidades:
             return []
         q_norm = _normalizar_ascii(pergunta)
-        q_toks = _tokens_conteudo(pergunta)
-        u_toks = [_tokens_conteudo(u.texto_scoring or u.texto) for u in unidades]
+        q_toks = _tokens_stem(pergunta)
+        u_toks = [_tokens_stem(u.texto_scoring or u.texto) for u in unidades]
         u_toks_texto = [_tokens_conteudo(u.texto) for u in unidades]
 
         pede_num = bool(_RE_INT_NUMERICA.search(q_norm))
         pede_lista = bool(_RE_INT_LISTA.search(q_norm))
         pede_manejo = bool(_RE_INT_MANEJO.search(q_norm))
         pede_def = bool(_RE_INT_DEFINICAO.search(q_norm))
+        pede_grave = bool(_RE_GRAVE.search(q_norm)) and "leve" not in q_norm
         agravos_q = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", q_norm)}
 
         # Sinal lexical BM25/IDF local (valoriza termos raros e contexto de lead-in/cabeçalho)
@@ -695,8 +764,10 @@ class SintetizadorQFMDS:
                     b_pre += 0.14
                 if pede_def and _RE_DEFINIDOR.search(u_norm):
                     b_pre += 0.12
-                if "[texto extraido da figura]" in u_norm:
+                if "[texto extraido da figura]" in u_norm and not _RE_FIGURA_CLINICA.search(u_norm):
                     b_pre -= 0.15
+                if pede_grave and _RE_SO_LEVE.search(u_norm) and not _RE_GRAVE.search(u_norm):
+                    b_pre -= 0.22
                 if agravos_q:
                     agravos_u = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", u_norm)}
                     if agravos_u and not (agravos_u & agravos_q):
@@ -709,9 +780,11 @@ class SintetizadorQFMDS:
             u_toks_texto = [u_toks_texto[i] for i in keep_idx]
             bm25_norm = bm25_norm[keep_idx]
 
-        # Sinal denso (Colibri): usa vetores int8 pré-computados quando disponíveis
+        # Sinal denso (Colibri): usa vetores float32/int8 pré-computados quando disponíveis
         sim_q, sim_uu = self._pontuar_denso(pergunta, unidades, precomp=precomp)
         sim_q_max = float(sim_q.max()) if (sim_q is not None and sim_q.size) else None
+        if sim_q is not None and sim_q_max is not None and sim_q_max < 0.22:
+            return []
         if sim_q is not None and sim_q.size:
             d_max = float(sim_q.max())
             d_norm = np.clip(sim_q / d_max, 0.0, 1.0) if d_max > 1e-9 else np.ones_like(sim_q)
@@ -743,8 +816,10 @@ class SintetizadorQFMDS:
                 bonus += 0.12
             if pede_def and _RE_DEFINIDOR.search(u_norm):
                 bonus += 0.12
-            if "[texto extraido da figura]" in u_norm:
+            if "[texto extraido da figura]" in u_norm and not _RE_FIGURA_CLINICA.search(u_norm):
                 bonus -= 0.15
+            if pede_grave and _RE_SO_LEVE.search(u_norm) and not _RE_GRAVE.search(u_norm):
+                bonus -= 0.22
             if agravos_q:
                 agravos_u = {ag for ag in _AGRAVOS_COMUNS if re.search(rf"\b{re.escape(ag)}\b", u_norm)}
                 if agravos_u and not (agravos_u & agravos_q):
@@ -788,6 +863,7 @@ class SintetizadorQFMDS:
         usados_chars = 0
         candidatos = list(range(n_u))
         rel_lider: float | None = None
+        contagem_bloco: dict[int, int] = {}
 
         while candidatos and len(escolhidos) < max_u:
             melhor_idx = None
@@ -799,11 +875,12 @@ class SintetizadorQFMDS:
                     and any(unidades[j].grupo_id == u_cand.grupo_id for j in escolhidos)
                 )
                 if escolhidos:
-                    limiar_rel = 0.45 if irmao_escolhido else 0.58
+                    limiar_rel = 0.50 if irmao_escolhido else 0.58
                     if rel_lider is not None and float(relevancias[idx]) < max(0.30, limiar_rel * rel_lider):
                         continue
-                    if sim_q is not None and sim_q_max is not None and not irmao_escolhido:
-                        if float(sim_q[idx]) < max(0.32, sim_q_max - 0.14):
+                    if sim_q is not None and sim_q_max is not None:
+                        piso_q = max(0.28, sim_q_max - 0.22) if irmao_escolhido else max(0.32, sim_q_max - 0.14)
+                        if float(sim_q[idx]) < piso_q:
                             continue
                     max_sim = max(float(sim_mat[idx, j]) for j in escolhidos)
                     jac = max(_jaccard_tokens(u_toks_texto[idx], u_toks_texto[j]) for j in escolhidos)
@@ -815,6 +892,7 @@ class SintetizadorQFMDS:
                     max_sim = 0.0
 
                 ganho_cov = float(np.maximum(cobertura_atual, sim_mat[:, idx]).mean() - cobertura_atual.mean())
+                ganho_aspecto = 0.10 / float(np.sqrt(1.0 + contagem_bloco.get(u_cand.pos_bloco, 0)))
                 # Coerência discursiva conjunta (G-FLOW): favorece continuidade na mesma
                 # seção e unidades adjacentes, evitando saltos entre fontes desconexas.
                 bonus_coesao = 0.0
@@ -832,12 +910,14 @@ class SintetizadorQFMDS:
                     elif (pede_num or pede_def) and len({unidades[j].pos_bloco for j in escolhidos}) >= 2:
                         bonus_coesao -= 0.05
                 fator_red = 0.35 if irmao_escolhido else 1.0
-                ganho = (
+                ganho_bruto = (
                     self._mmr_lambda * float(relevancias[idx])
                     + 0.20 * ganho_cov
+                    + ganho_aspecto
                     + bonus_coesao
                     - (1.0 - self._mmr_lambda) * fator_red * max_sim
                 )
+                ganho = ganho_bruto / max(1.0, (len(u_cand.texto) / 160.0) ** 0.20)
                 if ganho > melhor_ganho:
                     melhor_ganho = ganho
                     melhor_idx = idx
@@ -850,6 +930,8 @@ class SintetizadorQFMDS:
             if rel_lider is None:
                 rel_lider = float(relevancias[melhor_idx])
             escolhidos.append(melhor_idx)
+            pb_m = unidades[melhor_idx].pos_bloco
+            contagem_bloco[pb_m] = contagem_bloco.get(pb_m, 0) + 1
             cobertura_atual = np.maximum(cobertura_atual, sim_mat[:, melhor_idx])
             usados_chars += tam
 
@@ -875,17 +957,56 @@ class SintetizadorQFMDS:
             )
             selecionadas = selecionadas[:2]
 
-        # Agrupamento facetado por seção/fonte: fonte líder primeiro, preservando
-        # estritamente a ordem interna (pos_unidade) dentro de cada bloco.
+        # Agrupamento facetado por seção/fonte com ordenação canônica de facetas
         lider, _ = selecionadas[0]
         grupos: dict[int, list[_Unidade]] = {}
         for u, _ in selecionadas:
             grupos.setdefault(u.pos_bloco, []).append(u)
-        ordem_blocos = sorted(grupos.keys(), key=lambda pb: (0 if pb == lider.pos_bloco else 1, pb))
+
+        pede_def = bool(_RE_INT_DEFINICAO.search(q_norm))
+        pede_manejo = bool(_RE_INT_MANEJO.search(q_norm))
+
+        def _prioridade_faceta(pb: int) -> tuple[int, int, int]:
+            cab_n = _normalizar_ascii(grupos[pb][0].cabecalho)
+            prio = 5
+            if pede_def or "criterios" in q_norm:
+                if "suspeito" in cab_n:
+                    prio = 0
+                elif "confirmado" in cab_n and "clinico" not in cab_n:
+                    prio = 1
+                elif "clinico-epidemiologico" in cab_n or "clinico epidemiologico" in cab_n:
+                    prio = 2
+                elif "descartado" in cab_n:
+                    prio = 3
+            elif pede_manejo:
+                if any(w in cab_n for w in ("assistencia", "internacao", "algoritmo", "grave", "sinais de alerta")):
+                    prio = 0
+                elif "antibiotic" in cab_n:
+                    prio = 1
+                elif any(w in cab_n for w in ("exame", "vigilancia", "monitoramento")):
+                    prio = 2
+                elif _RE_SO_LEVE.search(cab_n) or "amoxicilina" in cab_n:
+                    prio = 4
+            return (prio, 0 if pb == lider.pos_bloco else 1, pb)
+
+        ordem_blocos = sorted(grupos.keys(), key=_prioridade_faceta)
         mostrar_subtitulo = len(ordem_blocos) >= 2
+        chaves_sel = {(u.pos_bloco, u.pos_unidade) for u, _ in selecionadas}
+
+        def _limpar_ruido_editorial(txt: str) -> str:
+            t = _RE_CITACAO_INLINE.sub("", txt)
+            t = _RE_REF_CRUZADA.sub("", t)
+            t = _RE_CONECTOR_FINAL.sub("", t.rstrip())
+            return re.sub(r"\s+", " ", t).strip()
 
         def _citar(u: _Unidade) -> str:
-            txt = re.sub(r"\s+", " ", u.texto).strip()
+            txt = _limpar_ruido_editorial(u.texto)
+            if (u.pos_bloco, u.pos_unidade - 1) not in chaves_sel:
+                m_orf = _RE_MARCADOR_ORFAO.match(txt)
+                if m_orf:
+                    resto = txt[m_orf.end() :].lstrip()
+                    if resto:
+                        txt = resto[0].upper() + resto[1:]
             if txt.endswith((".", "!", "?", ";")):
                 return f"{txt[:-1]} [Fonte {u.fonte_n}]{txt[-1]}"
             return f"{txt} [Fonte {u.fonte_n}]."

@@ -176,7 +176,7 @@ class RagPipeline:
                 ):
                     self._retriever.carregar_embeddings()
                 kwargs_busca: dict = {"topico": None, "trace": trace}
-                if getattr(self, "geracao_modo", "llm") == "qfmds":
+                if getattr(getattr(self, "cfg", None), "geracao_modo", "llm") == "qfmds":
                     kwargs_busca["top_k"] = max(int(getattr(self.cfg, "top_k_final", 6) or 6), 16)
                 return self._retriever.buscar(
                     _ancorar_pergunta(pergunta, historico),
@@ -203,15 +203,17 @@ class RagPipeline:
             if isinstance(max_blocos_raw, int) and not isinstance(max_blocos_raw, bool)
             else None
         )
-        if getattr(self, "geracao_modo", "llm") == "qfmds":
+        modo_qfmds = getattr(getattr(self, "cfg", None), "geracao_modo", "llm") == "qfmds"
+        if modo_qfmds:
             limite = max(limite, 24000)
             max_blocos = max(max_blocos, 16) if max_blocos is not None else 16
+        comprimir = False if modo_qfmds else bool(getattr(self.cfg, "contexto_compressao_extrativa", False))
         contexto, blocos = build_context(
             hits,
             limite_caracteres=limite,
             max_blocos=max_blocos,
             pergunta=pergunta,
-            comprimir_extrativo=bool(getattr(self.cfg, "contexto_compressao_extrativa", False)),
+            comprimir_extrativo=comprimir,
         )
         if trace is not None:
             trace.contexto = [b.chunk_id for b in blocos]
@@ -344,7 +346,8 @@ class RagPipeline:
     ):
         """Gera resposta em streaming SSE emitindo ``inicio``, ``delta``, ``aviso_guard`` e ``fim``."""
         hits = self._recuperar_seguro(pergunta, historico)
-        contexto, blocos = self._empacotar(pergunta, hits)
+        pergunta_anc = _ancorar_pergunta(pergunta, historico)
+        contexto, blocos = self._empacotar(pergunta_anc, hits)
         fontes = _fontes(blocos)
 
         if not blocos:
@@ -359,8 +362,13 @@ class RagPipeline:
             }
             return
 
+        pergunta_llm = (
+            pergunta_anc
+            if getattr(getattr(self, "cfg", None), "geracao_modo", "llm") == "qfmds"
+            else pergunta
+        )
         mensagens, chave_cache, cached = self._preparar_chamada_llm(
-            pergunta, contexto, historico, midia, ignorar_cache=ignorar_cache
+            pergunta_llm, contexto, historico, midia, ignorar_cache=ignorar_cache
         )
         if cached is not None:
             yield {"tipo": "inicio", "n_hits": len(hits), "fontes": fontes, "contexto_chars": len(contexto)}
@@ -431,13 +439,19 @@ class RagPipeline:
         ignorar_cache: bool = False,
     ) -> dict:
         hits = self._recuperar_seguro(pergunta, historico)
-        contexto, blocos = self._empacotar(pergunta, hits)
+        pergunta_anc = _ancorar_pergunta(pergunta, historico)
+        contexto, blocos = self._empacotar(pergunta_anc, hits)
 
         if not blocos:
             return _payload_sem_resposta(hits)
 
+        pergunta_llm = (
+            pergunta_anc
+            if getattr(getattr(self, "cfg", None), "geracao_modo", "llm") == "qfmds"
+            else pergunta
+        )
         mensagens, chave_cache, cached = self._preparar_chamada_llm(
-            pergunta, contexto, historico, midia, ignorar_cache=ignorar_cache
+            pergunta_llm, contexto, historico, midia, ignorar_cache=ignorar_cache
         )
         if cached is not None:
             return cached

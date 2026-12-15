@@ -543,6 +543,8 @@ class Retriever:
         tokens = set(re.findall(r"[a-z0-9]+", sem_acento(pergunta)))
         if not tokens:
             return set()
+        if "srag" in tokens:
+            tokens |= {"influenza", "covid", "gripais", "respiratorios"}
         return {cap for cap, termos in self._indice_capitulos().items() if termos & tokens}
 
     def _aplicar_coerencia_agravo(
@@ -579,13 +581,16 @@ class Retriever:
         scores: dict[int, float] | None,
         denso_top: list[int],
         origens: dict[int, list[str]] | None = None,
+        *,
+        reordenar: bool = True,
+        n_pais: int = 2,
     ) -> list[int]:
         if not getattr(self.cfg, "expandir_vizinhos", True) or self._emb_model is None or not ordem:
             return ordem
         denso_set = set(denso_top)
         presentes = set(ordem)
         expandidos = list(ordem)
-        pais = ordem[:2]
+        pais = ordem[: max(1, int(n_pais))]
         ids_consulta = list({cid for p in pais for cid in (p - 1, p, p + 1) if cid > 0})
         meta = {
             r[0]: (r[1] or "", r[2] or "", r[3] or "", r[4] or 0)
@@ -613,11 +618,11 @@ class Retriever:
                     expandidos.append(nid)
                     presentes.add(nid)
                     if scores is not None and pai in scores and nid not in scores:
-                        scores[nid] = scores[pai] - 0.15
+                        scores[nid] = max(1e-3, scores[pai] - 0.15)
                     if origens is not None:
                         origens.setdefault(nid, ["vizinho"])
                     break
-        if scores:
+        if scores and reordenar:
             expandidos.sort(key=lambda cid: scores.get(cid, float("-inf")), reverse=True)
         return expandidos
 
@@ -628,6 +633,8 @@ class Retriever:
         k1: int,
         trace: RetrievalTrace | None,
         denso: list[int] | None = None,
+        *,
+        top_k_alvo: int | None = None,
     ) -> tuple[list[int], dict[int, float], dict[int, list[str]]]:
         """Funde Denso + BM25 via combinação convexa com normalização top-50 / P99."""
         alpha = float(getattr(self.cfg, "fusao_convexa_alpha", 0.65))
@@ -662,13 +669,14 @@ class Retriever:
             trace.tempos_ms["bm25"] = (time.perf_counter() - inicio) * 1000
 
         comb = alpha * d_norm + (1.0 - alpha) * b_norm
-        n_cand = min(max(k1, 30), len(comb))
+        alvo_exp = int(top_k_alvo or 0)
+        n_cand = min(max(k1, 30, alvo_exp * 4), len(comb))
         idx_c = np.argpartition(comb, -n_cand)[-n_cand:]
         idx_c = idx_c[np.argsort(comb[idx_c])[::-1]]
 
         score: dict[int, float] = {self._ids[i]: float(comb[i]) for i in idx_c}
         id_para_pos = {cid: pos for pos, cid in enumerate(self._ids)}
-        for cid in bm25_top[:10]:
+        for cid in bm25_top[: max(10, alvo_exp)]:
             if cid not in score and cid in id_para_pos:
                 score[cid] = float(comb[id_para_pos[cid]])
 
@@ -692,7 +700,12 @@ class Retriever:
             trace.filtrado = list(ordem)
             trace.tempos_ms["filtros"] = (time.perf_counter() - inicio_filtros) * 1000
 
-        pool = ordem[: self.cfg.top_k_pool] if self.cfg.top_k_pool > 0 else ordem
+        pool_lim = (
+            max(self.cfg.top_k_pool, alvo_exp * 2)
+            if alvo_exp > self.cfg.top_k_final
+            else self.cfg.top_k_pool
+        )
+        pool = ordem[:pool_lim] if pool_lim > 0 else ordem
         return pool, score, origens
 
     def _aplicar_ancora_bm25(
@@ -783,7 +796,10 @@ class Retriever:
                 trace.tempos_ms["total"] = (time.perf_counter() - inicio_total) * 1000
             return []
 
-        pool, score, origens = self._buscar_pool_convexo(pergunta, k1, trace, denso=denso)
+        kwargs_pool: dict = {"denso": denso}
+        if top_k > self.cfg.top_k_final:
+            kwargs_pool["top_k_alvo"] = top_k
+        pool, score, origens = self._buscar_pool_convexo(pergunta, k1, trace, **kwargs_pool)
         if trace is not None:
             trace.pool = list(pool)
         if not pool:
@@ -797,7 +813,12 @@ class Retriever:
         ancora = consulta_ancora(pergunta)
         if ancora:
             selecionados = self._aplicar_ancora_bm25(ancora, k1, top_k, selecionados, score, origens)
-        selecionados = self._expandir_vizinhos_adjacentes(selecionados, {}, denso, origens)
+        if top_k > self.cfg.top_k_final:
+            selecionados = self._expandir_vizinhos_adjacentes(
+                selecionados, score, denso, origens, reordenar=False, n_pais=4
+            )
+        else:
+            selecionados = self._expandir_vizinhos_adjacentes(selecionados, score, denso, origens)
         if trace is not None:
             trace.selecionados = list(selecionados)
 

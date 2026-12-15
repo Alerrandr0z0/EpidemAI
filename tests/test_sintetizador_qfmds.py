@@ -286,8 +286,10 @@ def test_qfmds_realizacao_facetada_e_gate_numerico():
         "- ELISA NS1 reagente para dengue.\n"
     )
     resp = s.sintetizar("Quais são os critérios de definição de caso de dengue?", ctx_multi)
-    assert "**Caso descartado**" in resp
-    assert "**Caso confirmado**" in resp
+    r_low = resp.lower()
+    assert "caso confirmado" in r_low
+    assert "caso descartado" in r_low
+    assert r_low.index("caso confirmado") < r_low.index("caso descartado")
 
     # 2. Gate de respondibilidade: pergunta de prazo sem número nos trechos
     ctx_sem_num = (
@@ -296,3 +298,38 @@ def test_qfmds_realizacao_facetada_e_gate_numerico():
     )
     resp_num = s.sintetizar("Qual o prazo para notificar um caso de SRAG?", ctx_sem_num)
     assert "não informam explicitamente o prazo ou valor numérico" in resp_num
+
+
+def test_qfmds_filtro_ruido_stemming_editorial_e_marcador_orfao():
+    from epidemai.rag.geracao.sintetizador_qfmds import (
+        _bm25_local,
+        _eh_ruido_ou_cabecalho_solto,
+        _tokens_stem,
+    )
+
+    # 1. Conjunção "e" não deve ser confundida com verbo "é"; legendas e cabeçalhos devem ser filtrados
+    assert _eh_ruido_ou_cabecalho_solto("Categorias de risco clínico e indicações para vacinação contra influenza") is True
+    assert _eh_ruido_ou_cabecalho_solto("QUADRO 15 - Grupos prioritários para vacinação") is True
+    assert _eh_ruido_ou_cabecalho_solto("GUIA DE VIGILÂNCIA INTEGRADA DA COVID-19") is True
+    assert _eh_ruido_ou_cabecalho_solto("A vacina influenza utilizada no Brasil é a trivalente.") is False
+
+    # 2. Stemming PT-BR casa "vacinados" e "vacinação"
+    q_toks = _tokens_stem("Quais grupos devem ser vacinados?")
+    u_toks = [_tokens_stem("Grupos prioritários para vacinação contra influenza")]
+    assert float(_bm25_local(q_toks, u_toks)[0]) > 0.0
+
+    # 3. Compressão editorial segura + reparo de marcador órfão + polaridade grave vs leve
+    s = SintetizadorQFMDS(obter_modelo_embedding=lambda: None)
+    ctx = (
+        "[Fonte 1] Guia › Leptospirose › ASSISTÊNCIA MÉDICA AO PACIENTE\n"
+        "Por isso, deve ocorrer hospitalização imediata dos casos graves (Brasil, 2022c).\n"
+        "\n---\n\n"
+        "[Fonte 2] Guia › Leptospirose › Amoxicilina:\n"
+        "Conduta em casos leves de leptospirose:\n"
+        "1. Doxiciclina 100 mg VO (50 mg/kg/dia em crianças) OU\n"
+    )
+    resp = s.sintetizar("Como deve ser feito o manejo clínico de casos graves de leptospirose?", ctx)
+    assert "Deve ocorrer hospitalização imediata" in resp
+    assert "(Brasil, 2022c)" not in resp
+    assert "(50 mg/kg/dia em crianças)" in resp
+    assert not resp.strip().endswith("OU.")
